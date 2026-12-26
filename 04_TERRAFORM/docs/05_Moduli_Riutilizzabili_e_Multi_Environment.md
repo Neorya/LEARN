@@ -85,4 +85,4 @@ infrastructure-repo/
         └── outputs.tf
 ```
 
-> 👉 **Prossimo Passo Pratico**: Nel **[Lab 02 (`labs/lab02-moduli-e-multi-environment/README.md`)](./labs/lab02-moduli-e-multi-environment/README.md)** costruirai esattamente questa architettura con `modules/` ed `environments/dev` vs `environments/prod`!
+> **Prossimo Passo Pratico**: Nel **[Lab 02 (`labs/lab02-moduli-e-multi-environment/README.md`)](./labs/lab02-moduli-e-multi-environment/README.md)**costruirai esattamente questa architettura con `modules/` ed `environments/dev` vs `environments/prod`!

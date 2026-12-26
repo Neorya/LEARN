@@ -1,11 +1,11 @@
-# 🧪 Lab 01 (Tutorial Guidato): Linux Internals, Il Problema del PID 1 e Graceful Shutdown
+# Lab 01 (Tutorial Guidato): Linux Internals, Il Problema del PID 1 e Graceful Shutdown
 
 > **Moduli di riferimento**: [Modulo 01 (Internals)](./docs/01_Fondamenti_e_Linux_Internals.md) e [Modulo 07 (PID 1 & Resilienza)](./docs/07_Security_Hardening_e_Resilienza.md).
 > **Modalità**: *Learn by Doing* — Questa cartella è intenzionalmente vuota (contiene solo questo tutorial). Costruirai tu ogni file passo dopo passo per capire esattamente cosa succede nel kernel Linux.
 
 ---
 
-## 🎯 Scenario di System Design
+## Scenario di System Design
 
 Sei il System Designer di un'architettura a microservizi. Il team lamenta che **ogni volta che viene effettuato un nuovo deploy o uno scale-down**, per circa 10 secondi il Load Balancer restituisce errori `HTTP 502 Bad Gateway` agli utenti e alcune transazioni sul database rimangono appese.
 
@@ -13,7 +13,7 @@ In questo laboratorio dimostrerai la causa radice a livello di kernel Linux (**i
 
 ---
 
-## 🛠️ Parte 1: Esplorare Namespaces e Cgroups dal Vivo
+## Parte 1: Esplorare Namespaces e Cgroups dal Vivo
 
 Prima di scrivere file, verifichiamo con i nostri occhi che un container non è una VM ma un normale processo sull'host Linux confinato da `namespaces` e `cgroups v2`.
 
@@ -59,7 +59,7 @@ docker rm -f lab01-probe
 
 ---
 
-## 🛠️ Parte 2: Riproduci il Disastro del PID 1 (L'Anti-Pattern)
+## Parte 2: Riproduci il Disastro del PID 1 (L'Anti-Pattern)
 
 Ora costruiamo un piccolo servizio che sa gestire il segnale di spegnimento gentile **`SIGTERM`**, ma vedremo come un errore comunissimo nel `Dockerfile` impedisca al segnale di arrivare all'applicazione!
 
@@ -75,7 +75,7 @@ Cosa deve fare questo script Python:
 4. Stampare all'avvio il proprio PID (`os.getpid()`) e il proprio UID (`os.getuid()`), e poi entrare in un ciclo `while True: time.sleep(1)`.
 
 <details>
-<summary>💡 <b>Clicca qui solo se vuoi verificare il codice di <code>app.py</code> dopo aver provato a scriverlo</b></summary>
+<summary> <b>Clicca qui solo se vuoi verificare il codice di <code>app.py</code> dopo aver provato a scriverlo</b></summary>
 
 ```python
 import os
@@ -159,7 +159,7 @@ Osserva cosa è successo:
 
 ---
 
-## 🛠️ Parte 3: Progetta il Container Production-Ready (`Dockerfile.good`)
+## Parte 3: Progetta il Container Production-Ready (`Dockerfile.good`)
 
 Ora correggiamo l'architettura creando un secondo file chiamato **`Dockerfile.good`**.
 
@@ -199,7 +199,7 @@ docker rm container-good
 
 ---
 
-## 🏆 Sfida Extra da System Designer (Fai da te)
+## Sfida Extra da System Designer (Fai da te)
 
 Cosa succede se avvii `container-good` con `--init` (`docker run -d --init --name container-init lab01:good`)?
 1. Esegui `docker exec container-init ps aux`: chi è adesso il **PID 1** e chi è il **PID 7**?

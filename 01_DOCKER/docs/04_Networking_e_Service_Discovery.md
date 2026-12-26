@@ -104,10 +104,10 @@ Immagina un'architettura classica a 3 livelli:
 2. **Application Server (`api-service`)** — contiene la logica di business.
 3. **Database (`postgres`) & Cache (`redis`)** — contengono tutti i dati critici dell'azienda.
 
-### ❌ L'Anti-Pattern: La "Flat Network"
+### L'Anti-Pattern: La "Flat Network"
 Se metti `nginx`, `api-service`, `postgres` e `redis` tutti sulla stessa rete `default`, nel momento in cui un attaccante trova una vulnerabilità in `nginx` (o in un container frontend statico), dalla shell di `nginx` **può connettersi direttamente a `postgres:5432` e `redis:6379`!** Inoltre, il database ha accesso a Internet in uscita (permettendo una facile *data exfiltration* verso server esterni).
 
-### ✅ Il Pattern Architetturale Corretto: Multi-Network Segmentation + `internal: true`
+### Il Pattern Architetturale Corretto: Multi-Network Segmentation + `internal: true`
 
 Un container Docker può essere connesso a **più reti contemporaneamente** (avrà due interfacce virtuali: `eth0` sulla prima rete ed `eth1` sulla seconda!).
 

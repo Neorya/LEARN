@@ -1,11 +1,11 @@
-# 🧪 Lab 02 (Tutorial Guidato): Backup Engine Enterprise con `flock`, Checksum SHA-256 e Rotazione
+# Lab 02 (Tutorial Guidato): Backup Engine Enterprise con `flock`, Checksum SHA-256 e Rotazione
 
 > **Modulo di riferimento**: [Modulo 04 — Pattern di Produzione (`flock`, Logging e `cron`)](../../docs/04_Pattern_Produzione_Locking_Logging_e_Cron.md).
 > **Modalità**: *Learn by Doing* — Progetterai un vero script di backup da System Administrator (`backup_engine.sh`) resistente a esecuzioni concorrenti (`flock`), dotato di verifica integrità (`sha256sum`) e rotazione automatica (mantiene solo gli ultimi 3 backup!).
 
 ---
 
-## 🎯 Requisiti Architetturali di `backup_engine.sh`
+## Requisiti Architetturali di `backup_engine.sh`
 
 Scrivi uno script **`backup_engine.sh`** (e rendilo eseguibile con `chmod +x backup_engine.sh`) che rispetti questi 5 requisiti:
 1. **Strict Mode**: `set -euo pipefail`.
@@ -19,7 +19,7 @@ Scrivi uno script **`backup_engine.sh`** (e rendilo eseguibile con `chmod +x bac
 5. **Simulazione Carico (`sleep 4`)**: aggiungi uno `sleep 4` dentro lo script per poter testare concretamente il blocco di **`flock`** lanciando due istanze in parallelo!
 
 <details>
-<summary>💡 <b>Verifica il tuo <code>backup_engine.sh</code> dopo averlo scritto</b></summary>
+<summary> <b>Verifica il tuo <code>backup_engine.sh</code> dopo averlo scritto</b></summary>
 
 ```bash
 #!/usr/bin/env bash
@@ -59,7 +59,7 @@ done
 
 ---
 
-## 🛠️ Passo 2: Testa `flock` (Concorrenza), `sha256sum` e la Rotazione!
+## Passo 2: Testa `flock` (Concorrenza), `sha256sum` e la Rotazione!
 
 ```bash
 # 1. Prepara dei dati di esempio

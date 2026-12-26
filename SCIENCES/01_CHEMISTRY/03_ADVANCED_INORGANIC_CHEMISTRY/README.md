@@ -49,3 +49,18 @@ flowchart LR
 - **Preparazione all'Esame:** [exam_prep/ESAME_ED_ESERCIZI_SVOLTI.md](exam_prep/ESAME_ED_ESERCIZI_SVOLTI.md) — 15 problemi d'esame universitario (gruppi puntuali, tavole dei caratteri, CFSE, magnetismo, bande, regola dei 18 elettroni, catalisi).
 - **Laboratorio Computazionale:** [labs/lab01_simulazione/README.md](labs/lab01_simulazione/README.md) — Calcolatore Python per configurazioni $d^1\text{–}d^{10}$ (alto/basso spin), CFSE, momento magnetico $\mu_{\text{so}}$ e verificatore automatico della regola dei 18 elettroni.
 - **Sorgente LaTeX della Guida:** [src_pdf/study_guide.tex](src_pdf/study_guide.tex)
+
+---
+
+<!-- UNIVERSITY_LECTURES_START -->
+## Lezioni Universitarie (Dispense LaTeX->PDF & Slide Beamer 16:9)
+
+Ogni capitolo del corso dispone di **Dispensa Universitaria PDF** e **Slide Beamer 16:9 PDF** (con sorgenti `.tex` in `lezioni/<capitolo>/src_latex/`):
+
+| Lez. | Argomento | Appunti MD | Dispensa PDF | Slide Beamer 16:9 |
+| :---: | :--- | :---: | :---: | :---: |
+| **01** | Capitolo 1 — Simmetria Molecolare e Teoria dei Gruppi | [MD](./docs/01_SIMMETRIA_MOLECOLARE_TEORIA_DEI_GRUPPI.md) | [Dispensa PDF](./lezioni/01_SIMMETRIA_MOLECOLARE_TEORIA_DEI_GRUPPI/dispensa_01_SIMMETRIA_MOLECOLARE_TEORIA_DEI_GRUPPI.pdf) | [Slide PDF](./lezioni/01_SIMMETRIA_MOLECOLARE_TEORIA_DEI_GRUPPI/slide_01_SIMMETRIA_MOLECOLARE_TEORIA_DEI_GRUPPI.pdf) |
+| **02** | Capitolo 2 — Chimica di Coordinazione: CFT, LFT, Colore, Magnetismo e Meccanismi di Sostituzione | [MD](./docs/02_CHIMICA_DI_COORDINAZIONE_CFT_LFT_MAGNETISMO.md) | [Dispensa PDF](./lezioni/02_CHIMICA_DI_COORDINAZIONE_CFT_LFT_MAGNETISMO/dispensa_02_CHIMICA_DI_COORDINAZIONE_CFT_LFT_MAGNETISMO.pdf) | [Slide PDF](./lezioni/02_CHIMICA_DI_COORDINAZIONE_CFT_LFT_MAGNETISMO/slide_02_CHIMICA_DI_COORDINAZIONE_CFT_LFT_MAGNETISMO.pdf) |
+| **03** | Capitolo 3 — Chimica dello Stato Solido: Reticoli, Difetti e Teoria delle Bande | [MD](./docs/03_STATO_SOLIDO_RETICOLI_DIFETTI_TEORIA_BANDE.md) | [Dispensa PDF](./lezioni/03_STATO_SOLIDO_RETICOLI_DIFETTI_TEORIA_BANDE/dispensa_03_STATO_SOLIDO_RETICOLI_DIFETTI_TEORIA_BANDE.pdf) | [Slide PDF](./lezioni/03_STATO_SOLIDO_RETICOLI_DIFETTI_TEORIA_BANDE/slide_03_STATO_SOLIDO_RETICOLI_DIFETTI_TEORIA_BANDE.pdf) |
+| **04** | Capitolo 4 — Chimica Organometallica, Catalisi e Bioinorganica | [MD](./docs/04_CHIMICA_ORGANOMETALLICA_CATALISI_BIOINORGANICA.md) | [Dispensa PDF](./lezioni/04_CHIMICA_ORGANOMETALLICA_CATALISI_BIOINORGANICA/dispensa_04_CHIMICA_ORGANOMETALLICA_CATALISI_BIOINORGANICA.pdf) | [Slide PDF](./lezioni/04_CHIMICA_ORGANOMETALLICA_CATALISI_BIOINORGANICA/slide_04_CHIMICA_ORGANOMETALLICA_CATALISI_BIOINORGANICA.pdf) |
+<!-- UNIVERSITY_LECTURES_END -->

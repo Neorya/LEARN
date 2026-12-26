@@ -53,3 +53,19 @@ flowchart LR
 - **Preparazione all'Esame:** [exam_prep/ESAME_ED_ESERCIZI_SVOLTI.md](exam_prep/ESAME_ED_ESERCIZI_SVOLTI.md) — 15 problemi d'esame universitario con soluzioni passo-passo in `<details>`.
 - **Laboratorio Computazionale:** [labs/lab01_simulazione/README.md](labs/lab01_simulazione/README.md) — Simulatore Python per calcolo del pH, curve di titolazione acido debole/base forte, capacità tamponante e potenziale di Nernst.
 - **Sorgente LaTeX della Guida:** [src_pdf/study_guide.tex](src_pdf/study_guide.tex)
+
+---
+
+<!-- UNIVERSITY_LECTURES_START -->
+## Lezioni Universitarie (Dispense LaTeX->PDF & Slide Beamer 16:9)
+
+Ogni capitolo del corso dispone di **Dispensa Universitaria PDF** e **Slide Beamer 16:9 PDF** (con sorgenti `.tex` in `lezioni/<capitolo>/src_latex/`):
+
+| Lez. | Argomento | Appunti MD | Dispensa PDF | Slide Beamer 16:9 |
+| :---: | :--- | :---: | :---: | :---: |
+| **01** | Capitolo 1 — Prerequisiti Matematici, Struttura Atomica e Tavola Periodica | [MD](./docs/01_PREREQUISITI_STRUTTURA_ATOMICA_PERIODICITA.md) | [Dispensa PDF](./lezioni/01_PREREQUISITI_STRUTTURA_ATOMICA_PERIODICITA/dispensa_01_PREREQUISITI_STRUTTURA_ATOMICA_PERIODICITA.pdf) | [Slide PDF](./lezioni/01_PREREQUISITI_STRUTTURA_ATOMICA_PERIODICITA/slide_01_PREREQUISITI_STRUTTURA_ATOMICA_PERIODICITA.pdf) |
+| **02** | Capitolo 2 — Legame Chimico: Lewis, VSEPR, Ibridazione e Teoria degli Orbitali Molecolari (MO) | [MD](./docs/02_LEGAME_CHIMICO_VSEPR_IBRIDAZIONE_MO.md) | [Dispensa PDF](./lezioni/02_LEGAME_CHIMICO_VSEPR_IBRIDAZIONE_MO/dispensa_02_LEGAME_CHIMICO_VSEPR_IBRIDAZIONE_MO.pdf) | [Slide PDF](./lezioni/02_LEGAME_CHIMICO_VSEPR_IBRIDAZIONE_MO/slide_02_LEGAME_CHIMICO_VSEPR_IBRIDAZIONE_MO.pdf) |
+| **03** | Capitolo 3 — Forze Intermolecolari, Stati della Materia, Gas e Diagrammi di Fase | [MD](./docs/03_STATI_MATERIA_GAS_FORZE_INTERMOLECOLARI_FASE.md) | [Dispensa PDF](./lezioni/03_STATI_MATERIA_GAS_FORZE_INTERMOLECOLARI_FASE/dispensa_03_STATI_MATERIA_GAS_FORZE_INTERMOLECOLARI_FASE.pdf) | [Slide PDF](./lezioni/03_STATI_MATERIA_GAS_FORZE_INTERMOLECOLARI_FASE/slide_03_STATI_MATERIA_GAS_FORZE_INTERMOLECOLARI_FASE.pdf) |
+| **04** | Capitolo 4 — Stechiometria, Redox, Soluzioni, Equilibrio Chimico, Acidi-Basi e $K_{ps}$ | [MD](./docs/04_STECHIOMETRIA_REDOX_SOLUZIONI_EQUILIBRIO_ACIDI_BASI.md) | [Dispensa PDF](./lezioni/04_STECHIOMETRIA_REDOX_SOLUZIONI_EQUILIBRIO_ACIDI_BASI/dispensa_04_STECHIOMETRIA_REDOX_SOLUZIONI_EQUILIBRIO_ACIDI_BASI.pdf) | [Slide PDF](./lezioni/04_STECHIOMETRIA_REDOX_SOLUZIONI_EQUILIBRIO_ACIDI_BASI/slide_04_STECHIOMETRIA_REDOX_SOLUZIONI_EQUILIBRIO_ACIDI_BASI.pdf) |
+| **05** | Capitolo 5 — Elettrochimica: Celle Galvaniche, Equazione di Nernst ed Elettrolisi | [MD](./docs/05_ELETTROCHIMICA_PILE_NERNST_ELETTROLISI.md) | [Dispensa PDF](./lezioni/05_ELETTROCHIMICA_PILE_NERNST_ELETTROLISI/dispensa_05_ELETTROCHIMICA_PILE_NERNST_ELETTROLISI.pdf) | [Slide PDF](./lezioni/05_ELETTROCHIMICA_PILE_NERNST_ELETTROLISI/slide_05_ELETTROCHIMICA_PILE_NERNST_ELETTROLISI.pdf) |
+<!-- UNIVERSITY_LECTURES_END -->

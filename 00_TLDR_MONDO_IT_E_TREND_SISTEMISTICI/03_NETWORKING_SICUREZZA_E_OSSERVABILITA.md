@@ -1,4 +1,4 @@
-# 🛡️ 03. Networking Moderno, Sicurezza & Observability (TL;DR)
+# 03. Networking Moderno, Sicurezza & Observability (TL;DR)
 
 > **In una frase:** La rete è diventata **software programmabile** (SDN/eBPF/WireGuard), la sicurezza si basa sull'**identità e non sull'IP** (Zero Trust), e il monitoring è evoluto in **Observability unificata** (OpenTelemetry).
 
@@ -22,21 +22,21 @@
 
 Il modello del *"castello con il fossato"* (firewall perimetrale esterno, fiducia cieca dentro la rete aziendale) è superato. Oggi dominano 4 pilastri:
 
-### 🔐 A. Zero Trust ("Never Trust, Always Verify")
+### A. Zero Trust ("Never Trust, Always Verify")
 * Nessuna richiesta è fidata solo perché arriva dalla LAN o da una VPN.
 * Ogni chiamata tra utenti, macchine e microservizi richiede **autenticazione forte, autorizzazione minima e cifratura in transito (mTLS)**.
 * **Credenziali effimere (Short-Lived)**: si eliminano password statiche e API key eterne a favore di **OIDC**, **Workload Identity** (SPIFFE/SPIRE) e gestori segreti dinamici (HashiCorp Vault / OpenBao, External Secrets Operator).
 
-### 📦 B. Software Supply Chain Security
+### B. Software Supply Chain Security
 Gli attaccanti oggi colpiscono sempre più spesso **dipendenze, immagini Docker e pipeline CI/CD**:
 * **SBOM (Software Bill of Materials)**: l'elenco preciso di ogni libreria contenuta in un'immagine o applicazione.
 * **Firma e verifica degli artefatti**: **Sigstore / Cosign** per firmare immagini container e verificare in cluster che girino solo immagini approvate.
 * **Vulnerability Scanning continuo**: Trivy, Grype, Falco (runtime security).
 
-### 📜 C. DevSecOps & Policy as Code
+### C. DevSecOps & Policy as Code
 * La sicurezza non è più un controllo manuale prima del rilascio ("Security Review" di 2 settimane), ma codice eseguito automaticamente in CI/CD e nei cluster (**OPA/Gatekeeper**, **Kyverno**): es. *"nessun pod può girare come root o senza limiti CPU/RAM"*.
 
-### 🇪🇺 D. Pressione Normativa (NIS2 & DORA)
+### D. Pressione Normativa (NIS2 & DORA)
 In Europa, direttive come **NIS2** (infrastrutture critiche e PMI nella supply chain) e **DORA** (settore finanziario) rendono obbligatori per legge: gestione del rischio, backup immutabili e testati (*ransomware resilience*), logging centralizzato, patching tracciato e piani di incident response.
 
 ---
@@ -59,7 +59,7 @@ Nei sistemi distribuiti moderni un servizio può essere "UP" (porta aperta, CPU 
 
 ---
 
-## 🔗 Dove Approfondire in Questo Repo
+## Dove Approfondire in Questo Repo
 * Networking (CCNA & Network+): [`CERTIFICATIONS/02_NETWORKING/`](../CERTIFICATIONS/02_NETWORKING/)
 * Security (Security+, SSCP, CISSP): [`CERTIFICATIONS/05_SECURITY/`](../CERTIFICATIONS/05_SECURITY/)
 * Linux SysAdmin & SRE: [`06_LINUX_SYSADMIN/README.md`](../06_LINUX_SYSADMIN/README.md)

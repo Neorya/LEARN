@@ -1,0 +1,150 @@
+\documentclass[aspectratio=169,10pt]{beamer}
+\usetheme{Madrid}
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage[italian]{babel}
+\usepackage{lmodern}
+\usepackage{booktabs}
+\usepackage{tabularx}
+\usepackage{array}
+\usepackage{xcolor}
+\usepackage{listings}
+
+\definecolor{navy}{HTML}{0F172A}
+\definecolor{academicblue}{HTML}{1D4ED8}
+\definecolor{tealaccent}{HTML}{0F766E}
+\definecolor{warmorange}{HTML}{C2410C}
+\definecolor{softbg}{HTML}{F1F5F9}
+
+\setbeamercolor{palette primary}{bg=navy,fg=white}
+\setbeamercolor{palette secondary}{bg=academicblue,fg=white}
+\setbeamercolor{palette tertiary}{bg=tealaccent,fg=white}
+\setbeamercolor{structure}{fg=academicblue}
+\setbeamercolor{frametitle}{bg=navy,fg=white}
+\setbeamercolor{title}{bg=navy,fg=white}
+\setbeamercolor{block title}{bg=academicblue,fg=white}
+\setbeamercolor{block body}{bg=softbg,fg=black}
+\setbeamercolor{block title example}{bg=tealaccent,fg=white}
+\setbeamercolor{block title alerted}{bg=warmorange,fg=white}
+\setbeamertemplate{navigation symbols}{}
+
+\lstset{
+    basicstyle=\ttfamily\scriptsize,
+    backgroundcolor=\color{softbg},
+    frame=single,
+    rulecolor=\color{navy!25},
+    breaklines=true,
+    columns=fullflexible
+}
+
+\title[05 APPLIED PHYSICS AND ENG --- Lez. 03]{Lezione 03: Capitolo 3 --- Fisica Computazionale e Simulazione Numerica}
+\subtitle{Corso Universitario --- 05 APPLIED PHYSICS AND ENGINEERING}
+\author[Accademia LEARN]{Accademia LEARN}
+\institute[LEARN]{Materiale Didattico Ufficiale}
+\date{A.A. 2026/2027}
+
+\begin{document}
+
+\begin{frame}
+    \titlepage
+\end{frame}
+
+\begin{frame}{Agenda della Lezione 03}
+    \begin{enumerate}
+        \item 3.1 Errori Numerici, Stabilità e Condizione CFL
+        \item 3.2 Integrazione Numerica di ODE: Runge-Kutta (RK4) e Velocity Verlet
+        \item 3.3 Metodo alle Differenze Finite (FDM) per PDE
+        \item 3.4 Metodo agli Elementi Finiti (FEM --- Finite Element Method)
+        \item 3.5 Metodi Monte Carlo e Algoritmo di Metropolis-Hastings
+        \item 3.6 Collegamenti con Embedded/IoT e Computer Graphics
+    \end{enumerate}
+\end{frame}
+
+\begin{frame}[fragile,allowframebreaks]{3.1 Errori Numerici, Stabilità e Condizione CFL}
+Nella simulazione scientifica esistono due fonti di errore in competizione: l'\textbf{errore di troncamento} (dovuto alla discretizzazione della formula continua, decresce al diminuire del passo \$h\$) e l'\textbf{errore di arrotondamento} (dovuto alla precisione finita IEEE 754 \texttt{float32}/\texttt{float64}, cresce al diminuire di \$h\$).\par\smallskip
+Per equazioni alle derivate parziali (PDE) iperboliche esplicite (come l'equazione del trasporto o delle onde con velocità \$c\$), la stabilità numerica impone la \textbf{condizione di Courant-Friedrichs-Lewy (CFL)}:\par\smallskip
+\$\$C = \textbackslash{}frac\{c\textbackslash{}, \textbackslash{}Delta t\}\{\textbackslash{}Delta x\} \textbackslash{}le C\_\{\textbackslash{}max\} \textbackslash{}approx 1\$\$\par\smallskip
+Fisicamente, il dominio di dipendenza numerico deve contenere il dominio di dipendenza fisico: l'informazione non può propagarsi più velocemente di una cella di griglia per singolo passo temporale.\par\smallskip
+\end{frame}
+
+\begin{frame}[fragile,allowframebreaks]{3.2 Integrazione Numerica di ODE: Runge-Kutta (RK4) e Velocity Verlet}
+Consideriamo un problema ai valori iniziali \$\textbackslash{}frac\{d\textbackslash{}mathbf\{y\}\}\{dt\} = \textbackslash{}mathbf\{f\}(t, \textbackslash{}mathbf\{y\})\$ con \$\textbackslash{}mathbf\{y\}(t\_0) = \textbackslash{}mathbf\{y\}\_0\$.\par\smallskip
+\medskip\textbf{\textcolor{academicblue}{Metodo di Runge-Kutta al 4\textdegree{} Ordine (RK4)}}\par\smallskip
+Lo schema \textbf{RK4} è lo standard di riferimento per sistemi dinamici generali non rigidi (\textit{non-stiff}). Ha errore di troncamento locale \$\textbackslash{}mathcal\{O\}(h\^{}5)\$ e globale \$\textbackslash{}mathcal\{O\}(h\^{}4)\$:\par\smallskip
+\$\$\textbackslash{}begin\{aligned\} \textbackslash{}mathbf\{k\}\_1 \&= \textbackslash{}mathbf\{f\}(t\_n, \textbackslash{}mathbf\{y\}\_n) \textbackslash{}\textbackslash{} \textbackslash{}mathbf\{k\}\_2 \&= \textbackslash{}mathbf\{f\}\textbackslash{}left(t\_n + \textbackslash{}frac\{h\}\{2\}, \textbackslash{}mathbf\{y\}\_n + \textbackslash{}frac\{h\}\{2\}\textbackslash{}mathbf\{k\}\_1\textbackslash{}right) \textbackslash{}\textbackslash{} \textbackslash{}mathbf\{k\}\_3 \&= \textbackslash{}mathbf\{f\}\textbackslash{}left(t\_n + \textbackslash{}frac\{h\}\{2\}, \textbackslash{}mathbf\{y\}\_n + \textbackslash{}frac\{h\}\{2\}\textbackslash{}mathbf\{k\}\_2\textbackslash{}right) \textbackslash{}\textbackslash{} \textbackslash{}mathbf\{k\}\_4 \&= \textbackslash{}mathbf\{f\}(t\_n + h, \textbackslash{}mathbf\{y\}\_n + h\textbackslash{}mathbf\{k\}\_3) \textbackslash{}\textbackslash{} \textbackslash{}mathbf\{y\}\_\{n+1\} \&= \textbackslash{}mathbf\{y\}\_n + \textbackslash{}frac\{h\}\{6\}\textbackslash{}left(\textbackslash{}mathbf\{k\}\_1 + 2\textbackslash{}mathbf\{k\}\_2 + 2\textbackslash{}mathbf\{k\}\_3 + \textbackslash{}mathbf\{k\}\_4\textbackslash{}right) \textbackslash{}end\{aligned\}\$\$\par\smallskip
+\medskip\textbf{\textcolor{academicblue}{Integratori Simplettici: Velocity Verlet}}\par\smallskip
+Nei sistemi Hamiltoniani conservativi (dinamica molecolare, meccanica celeste a lungo termine), RK4 introduce una lenta \textbf{deriva secolare dell'energia} perché non conserva la forma simplettica nello spazio delle fasi. L'integratore \textbf{Velocity Verlet} (ordine \$\textbackslash{}mathcal\{O\}(h\^{}2)\$, reversibile nel tempo e simplettico) mantiene l'energia limitata per milioni di orbite con una sola valutazione della forza \$\textbackslash{}mathbf\{a\}(\textbackslash{}mathbf\{x\}) = \textbackslash{}mathbf\{F\}(\textbackslash{}mathbf\{x\})/m\$ per passo:\par\smallskip
+\$\$\textbackslash{}begin\{aligned\} \textbackslash{}mathbf\{x\}\_\{n+1\} \&= \textbackslash{}mathbf\{x\}\_n + \textbackslash{}mathbf\{v\}\_n h + \textbackslash{}frac\{1\}\{2\}\textbackslash{}mathbf\{a\}\_n h\^{}2 \textbackslash{}\textbackslash{} \textbackslash{}mathbf\{a\}\_\{n+1\} \&= \textbackslash{}frac\{\textbackslash{}mathbf\{F\}(\textbackslash{}mathbf\{x\}\_\{n+1\})\}\{m\} \textbackslash{}\textbackslash{} \textbackslash{}mathbf\{v\}\_\{n+1\} \&= \textbackslash{}mathbf\{v\}\_n + \textbackslash{}frac\{1\}\{2\}(\textbackslash{}mathbf\{a\}\_n + \textbackslash{}mathbf\{a\}\_\{n+1\}) h \textbackslash{}end\{aligned\}\$\$\par\smallskip
+\par\vspace{4pt}
+{\scriptsize
+\begin{tabularx}{\textwidth}{>{\raggedright\arraybackslash}p{0.16\textwidth} >{\raggedright\arraybackslash}X >{\raggedright\arraybackslash}X >{\raggedright\arraybackslash}X >{\raggedright\arraybackslash}X}
+\toprule
+\textbf{Integratore} & \textbf{Ordine Globale} & \textbf{Valutazioni di \$\textbackslash{}mathbf\{f\}\$ per passo} & \textbf{Simplettico (Energia)} & \textbf{Uso Ottimale} \\
+\midrule
+\textbf{Eulero Esplicito} & \$\textbackslash{}mathcal\{O\}(h)\$ & 1 & No (energia diverge) & Solo didattico \\
+\textbf{RK4} & \$\textbackslash{}mathcal\{O\}(h\^{}4)\$ & 4 & No (deriva lenta) & Controllo, circuiti, ODE generiche \\
+\textbf{Velocity Verlet} & \$\textbackslash{}mathcal\{O\}(h\^{}2)\$ & 1 & \textbf{Sì} (oscilla senza deriva) & Dinamica molecolare, N-body, giochi \\
+\textbf{BDF / Radau (Implicito)} & \$\textbackslash{}mathcal\{O\}(h\^{}k)\$ & Sistema non lineare & No (A-stabile) & Sistemi \textit{stiff} (chimica, circuiti SPICE) \\
+\bottomrule
+\end{tabularx}}
+\par\vspace{4pt}
+\end{frame}
+
+\begin{frame}[fragile,allowframebreaks]{3.3 Metodo alle Differenze Finite (FDM) per PDE}
+Il metodo FDM sostituisce le derivate continue su una griglia regolare (\$x\_i = i\textbackslash{}Delta x\$, \$t\_n = n\textbackslash{}Delta t\$) con rapporti incrementali ottenuti da sviluppi di Taylor:\par\smallskip
+\$\$\textbackslash{}frac\{\textbackslash{}partial u\}\{\textbackslash{}partial x\} \textbackslash{}approx \textbackslash{}frac\{u\_\{i+1\} - u\_\{i-1\}\}\{2\textbackslash{}Delta x\} + \textbackslash{}mathcal\{O\}(\textbackslash{}Delta x\^{}2), \textbackslash{}qquad \textbackslash{}frac\{\textbackslash{}partial\^{}2 u\}\{\textbackslash{}partial x\^{}2\} \textbackslash{}approx \textbackslash{}frac\{u\_\{i+1\} - 2u\_i + u\_\{i-1\}\}\{\textbackslash{}Delta x\^{}2\} + \textbackslash{}mathcal\{O\}(\textbackslash{}Delta x\^{}2)\$\$\par\smallskip
+\medskip\textbf{\textcolor{academicblue}{Esempio: Equazione del Calore 1D (\$\textbackslash{}frac\{\textbackslash{}partial u\}\{\textbackslash{}partial t\} = \textbackslash{}alpha \textbackslash{}frac\{\textbackslash{}partial\^{}2 u\}\{\textbackslash{}partial x\^{}2\}\$)}}\par\smallskip
+\begin{itemize}
+  \item \textbf{Schema FTCS (Esplicito)}: \$\$u\_i\^{}\{n+1\} = u\_i\^{}n + r (u\_\{i+1\}\^{}n - 2u\_i\^{}n + u\_\{i-1\}\^{}n), \textbackslash{}qquad r = \textbackslash{}frac\{\textbackslash{}alpha \textbackslash{}Delta t\}\{\textbackslash{}Delta x\^{}2\}\$\$ L'analisi di stabilità di Von Neumann dimostra che FTCS è stabile solo per \$r \textbackslash{}le \textbackslash{}frac\{1\}\{2\}\$ (vincolo quadratico severo \$\textbackslash{}Delta t \textbackslash{}propto \textbackslash{}Delta x\^{}2\$).
+  \item \textbf{Schema di Crank-Nicolson (Semi-Implicito)}: media tra passo \$n\$ e passo \$n+1\$; è \textbf{incondizionatamente stabile} per ogni \$\textbackslash{}Delta t\$ e accurato al secondo ordine sia in spazio che in tempo \$\textbackslash{}mathcal\{O\}(\textbackslash{}Delta t\^{}2 + \textbackslash{}Delta x\^{}2)\$, richiedendo la risoluzione di un sistema lineare tridiagonale (algoritmo di Thomas in \$\textbackslash{}mathcal\{O\}(N)\$).
+\end{itemize}
+\end{frame}
+
+\begin{frame}[fragile,allowframebreaks]{3.4 Metodo agli Elementi Finiti (FEM --- Finite Element Method)}
+Quando la geometria del dominio \$\textbackslash{}Omega\$ è complessa (un motore, una protesi, un ponte), le griglie strutturate FDM diventano inadatte. Il \textbf{FEM} opera su mesh non strutturate (triangoli/tetraedri) partendo dalla \textbf{formulazione debole (variazionale)} della PDE.\par\smallskip
+\medskip\textbf{\textcolor{academicblue}{Pipeline del Metodo FEM (Formulazione di Galerkin)}}\par\smallskip
+Consideriamo l'equazione di Poisson 1D \$-u''(x) = f(x)\$ su \$[0, L]\$ con \$u(0) = u(L) = 0\$:\par\smallskip
+\begin{enumerate}
+  \item \textbf{Forma debole}: moltiplichiamo per una funzione test \$v(x)\$ nulla ai bordi e integriamo per parti: \$\$\textbackslash{}int\_0\^{}L u'(x) v'(x)\textbackslash{}, dx = \textbackslash{}int\_0\^{}L f(x) v(x)\textbackslash{}, dx\$\$
+  \item \textbf{Approssimazione di Galerkin}: esprimiamo \$u(x) \textbackslash{}approx \textbackslash{}sum\_\{j=1\}\^{}N u\_j \textbackslash{}phi\_j(x)\$, dove \$\textbackslash{}phi\_j(x)\$ sono le \textbf{funzioni di forma} (es. funzioni "a tenda" lineari a tratti, nulle ovunque tranne sugli elementi adiacenti al nodo \$j\$).
+  \item \textbf{Sistema lineare algebrico}: scegliendo \$v = \textbackslash{}phi\_i\$ otteniamo \$\textbackslash{}mathbf\{K\}\textbackslash{}mathbf\{u\} = \textbackslash{}mathbf\{F\}\$, dove: \$\$K\_\{ij\} = \textbackslash{}int\_0\^{}L \textbackslash{}phi\_i'(x) \textbackslash{}phi\_j'(x)\textbackslash{}, dx \textbackslash{}quad (\textbackslash{}text\{Matrice di Rigidezza, sparsa e simmetrica\}), \textbackslash{}qquad F\_i = \textbackslash{}int\_0\^{}L f(x)\textbackslash{}phi\_i(x)\textbackslash{}, dx\$\$ La sparsità di \$\textbackslash{}mathbf\{K\}\$ consente di risolvere sistemi con milioni di gradi di libertà mediante metodi iterativi come il \textbf{Gradiente Coniugato (CG)} precondizionato.
+\end{enumerate}
+\end{frame}
+
+\begin{frame}[fragile,allowframebreaks]{3.5 Metodi Monte Carlo e Algoritmo di Metropolis-Hastings}
+I metodi \textbf{Monte Carlo} usano il campionamento casuale per calcolare integrali ad alta dimensionalità o simulare sistemi stocastici/termodinamici.\par\smallskip
+\medskip\textbf{\textcolor{academicblue}{Integrazione Monte Carlo}}\par\smallskip
+Per stimare \$I = \textbackslash{}int\_\textbackslash{}Omega f(\textbackslash{}mathbf\{x\})\textbackslash{}, d\textbackslash{}mathbf\{x\}\$ in dimensione \$d\$ usando \$N\$ punti uniformi \$\textbackslash{}mathbf\{x\}\_k \textbackslash{}in \textbackslash{}Omega\$:\par\smallskip
+\$\$I\_N = \textbackslash{}frac\{\textbackslash{}text\{Vol\}(\textbackslash{}Omega)\}\{N\} \textbackslash{}sum\_\{k=1\}\^{}N f(\textbackslash{}mathbf\{x\}\_k), \textbackslash{}qquad \textbackslash{}sigma(I\_N) \textbackslash{}propto \textbackslash{}frac\{1\}\{\textbackslash{}sqrt\{N\}\}\$\$\par\smallskip
+A differenza delle quadrature deterministiche (il cui errore peggiora esponenzialmente con \$d\$, \textit{curse of dimensionality}), la convergenza \$\textbackslash{}mathcal\{O\}(N\^{}\{-1/2\})\$ è \textbf{indipendente dalla dimensione \$d\$}. La varianza può essere drasticamente ridotta con l'\textbf{Importance Sampling} (campionando \$\textbackslash{}mathbf\{x\}\_k\$ da una distribuzione \$p(\textbackslash{}mathbf\{x\}) \textbackslash{}propto |f(\textbackslash{}mathbf\{x\})|\$).\par\smallskip
+\medskip\textbf{\textcolor{academicblue}{Catene di Markov (MCMC) e Metropolis-Hastings}}\par\smallskip
+In meccanica statistica (es. modello di Ising 2D), calcolare la funzione di partizione \$Z = \textbackslash{}sum\_s e\^{}\{-\textbackslash{}beta H(s)\}\$ è intrattabile (\$2\^{}\{N\}\$ stati). L'algoritmo di \textbf{Metropolis-Hastings} genera configurazioni distribuite secondo Boltzmann \$\textbackslash{}pi(s) \textbackslash{}propto e\^{}\{-\textbackslash{}beta H(s)\}\$ senza conoscere \$Z\$:\par\smallskip
+\begin{enumerate}
+  \item Proponi una mossa locale \$s \textbackslash{}to s'\$ (es. \textit{flip} di uno spin) con variazione di energia \$\textbackslash{}Delta E = H(s') - H(s)\$.
+  \item Accetta la mossa con probabilità: \$\$P\_\{\textbackslash{}text\{acc\}\}(s \textbackslash{}to s') = \textbackslash{}min\textbackslash{}left(1,\textbackslash{}; e\^{}\{-\textbackslash{}beta \textbackslash{}Delta E\}\textbackslash{}right)\$\$ (Se \$\textbackslash{}Delta E \textbackslash{}le 0\$ accetta sempre; se \$\textbackslash{}Delta E > 0\$ accetta se un numero casuale \$u \textbackslash{}sim U(0,1)\$ soddisfa \$u < e\^{}\{-\textbackslash{}beta \textbackslash{}Delta E\}\$).
+\end{enumerate}
+\end{frame}
+
+\begin{frame}[fragile,allowframebreaks]{3.6 Collegamenti con Embedded/IoT e Computer Graphics}
+\medskip\textbf{\textcolor{academicblue}{Embedded / IoT}}\par\smallskip
+\begin{itemize}
+  \item \textbf{Calcolo Real-Time e Fixed-Point su MCU}: i microcontrollori privi di FPU eseguono integratori numerici leggeri (Verlet o RK2/RK4) in aritmetica \textit{fixed-point} (Q15/Q31) per la fusione sensoriale (quaternioni di orientamento IMU) e il controllo predittivo (MPC) a frequenze di \$1 - 10\textbackslash{}text\{ kHz\}\$.
+\end{itemize}
+\medskip\textbf{\textcolor{academicblue}{Computer Graphics}}\par\smallskip
+\begin{itemize}
+  \item \textbf{Path Tracing Monte Carlo}: il rendering fotorealistico risolve l'\textbf{Equazione del Rendering di Kajiya} (un integrale multidimensionale su tutti i cammini luminosi) tramite integrazione Monte Carlo con \textit{Multiple Importance Sampling} (MIS) e \textit{denoising} AI.
+  \item \textbf{Motori Fisici Real-Time}: \textit{Velocity Verlet} e \textit{XPBD} (\textit{Extended Position Based Dynamics}) alimentano la simulazione di corpi rigidi, corde e tessuti in Unity, Unreal Engine e Bullet Physics, mentre il FEM in tempo reale simula deformazioni elastiche e fratture.
+\end{itemize}
+\end{frame}
+
+\begin{frame}{Riepilogo e Prossimi Passi}
+    \begin{exampleblock}{Metodo di Studio Universitario}
+        \begin{enumerate}
+            \item Rileggi la \textbf{Dispensa PDF} completa e gli appunti Markdown del capitolo.
+            \item Esegui i laboratori pratici nella cartella \texttt{labs/} del corso.
+            \item Mettiti alla prova con i quesiti in \texttt{exam\_prep/} (se presenti) e consulta i testi in \texttt{BOOKS\_FREE\_PDF/}.
+        \end{enumerate}
+    \end{exampleblock}
+\end{frame}
+
+\end{document}

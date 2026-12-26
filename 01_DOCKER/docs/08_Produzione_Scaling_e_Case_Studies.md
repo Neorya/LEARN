@@ -84,9 +84,9 @@ flowchart LR
 | Criterio | Docker Compose (1 Nodo) | Docker Swarm / AWS ECS | Kubernetes (K8s) |
 | :--- | :--- | :--- | :--- |
 | **Complessità Operativa** | **Minima** (1 file `compose.yaml`) | **Bassa** (usa la stessa sintassi `compose.yaml` con `docker stack deploy`!) | **Molto Alta** (Control Plane, CNI, CSI, Ingress, RBAC, Helm, Upgrades) |
-| **Tolleranza al Guasto di un Nodo (HA)** | ❌ No (1 nodo = SPOF) | ✅ Sì (Raft Consensus tra Manager nodes, rischedulazione automatica) | ✅ Sì (etcd + Scheduler avanzato con Pod Anti-Affinity e Topology Spread) |
-| **Zero-Downtime Rolling Updates** | Limitato (richiede script/proxy) | ✅ Nativo (`update_config`: `parallelism`, `delay`, `order: start-first`, `failure_action: rollback`) | ✅ Nativo e avanzato (RollingUpdate, Argo Rollouts Canary / Blue-Green) |
-| **Networking Multi-Host** | ❌ Solo locale (`bridge`) | ✅ Rete `overlay` VXLAN integrata (con opzione `encrypted` IPsec in 1 flag) | ✅ CNI Plugin avanzati (Cilium eBPF, Calico, NetworkPolicies granulari) |
+| **Tolleranza al Guasto di un Nodo (HA)**| No (1 nodo = SPOF) | Sì (Raft Consensus tra Manager nodes, rischedulazione automatica) | Sì (etcd + Scheduler avanzato con Pod Anti-Affinity e Topology Spread) |
+| **Zero-Downtime Rolling Updates**| Limitato (richiede script/proxy) | Nativo (`update_config`: `parallelism`, `delay`, `order: start-first`, `failure_action: rollback`) | Nativo e avanzato (RollingUpdate, Argo Rollouts Canary / Blue-Green) |
+| **Networking Multi-Host**| Solo locale (`bridge`) | Rete `overlay` VXLAN integrata (con opzione `encrypted` IPsec in 1 flag) | CNI Plugin avanzati (Cilium eBPF, Calico, NetworkPolicies granulari) |
 
 > [!TIP]
 > **La Lezione per il System Designer**:

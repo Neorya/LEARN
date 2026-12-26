@@ -63,14 +63,14 @@ Per progettare un `Dockerfile` con tempi di build istantanei in CI/CD, devi ordi
 ### L'Errore Classico vs L'Approccio Ingegneristico
 
 ```dockerfile
-# ❌ ANTI-PATTERN: Copia tutto subito -> Ogni modifica a un file .js/.py/.go
+# ANTI-PATTERN: Copia tutto subito -> Ogni modifica a un file .js/.py/.go
 # invalida la cache e costringe a riscaricare tutte le dipendenze da zero!
 FROM node:20-alpine
 WORKDIR /app
 COPY . .
 RUN npm ci
 
-# ✅ PATTERN CORRETTO: Separa il grafo delle dipendenze dal codice sorgente
+# PATTERN CORRETTO: Separa il grafo delle dipendenze dal codice sorgente
 FROM node:20-alpine
 WORKDIR /app
 COPY package.json package-lock.json ./
@@ -160,7 +160,7 @@ Scegliere `FROM ubuntu`, `FROM alpine`, `FROM debian-slim` o `FROM distroless` n
 
 Uno degli errori più pericolosi in produzione riguarda la sintassi con cui viene dichiarato il comando di avvio del container. Docker supporta due forme sintattiche:
 
-### 1. *Shell Form* (❌ Da evitare per il processo principale)
+### 1. *Shell Form* ( Da evitare per il processo principale)
 ```dockerfile
 ENTRYPOINT node server.js
 ```
@@ -170,7 +170,7 @@ Quando usi la *Shell Form*, Docker avvia il comando avvolgendolo in `/bin/sh -c 
   Quando fai un deploy o `docker stop`, Docker invia il segnale **`SIGTERM` solo al PID 1** (`/bin/sh`). La shell `/bin/sh` standard **NON inoltra i segnali `SIGTERM` ai suoi processi figli**!
   Risultato: la tua applicazione `node` non sa che deve chiudere le connessioni HTTP e al database; dopo 10 secondi di timeout, Docker invia un brutale **`SIGKILL`**, troncando le richieste degli utenti in corso e corrompendo transazioni!
 
-### 2. *Exec Form* (✅ Obbligatoria in produzione)
+### 2. *Exec Form* ( Obbligatoria in produzione)
 ```dockerfile
 ENTRYPOINT ["node", "server.js"]
 ```
@@ -212,4 +212,4 @@ Comando di build:
 docker build --secret id=pip_config,src=./my-secret-pip.conf -t secure-app:1.0 .
 ```
 
-> 👉 **Prossimo Passo Pratico**: Vai nel **[Lab 02 (`labs/lab02-multistage-optimization/`)](./labs/lab02-multistage-optimization)** per confrontare dal vivo un Dockerfile "ingenuo" con un Dockerfile Multi-Stage hardened e misurare la differenza di dimensione, layer e superficie d'attacco.
+> **Prossimo Passo Pratico**: Vai nel **[Lab 02 (`labs/lab02-multistage-optimization/`)](./labs/lab02-multistage-optimization)**per confrontare dal vivo un Dockerfile "ingenuo" con un Dockerfile Multi-Stage hardened e misurare la differenza di dimensione, layer e superficie d'attacco.

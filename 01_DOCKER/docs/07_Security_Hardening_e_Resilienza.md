@@ -30,17 +30,17 @@ sequenceDiagram
     Orch->>Kernel: 1. docker stop (o Rolling Deploy)
     Kernel->>PID1: 2. Invia segnale SIGTERM (15)
     
-    alt Caso A: PID 1 gestisce SIGTERM (Graceful Shutdown ✅)
+ alt Caso A: PID 1 gestisce SIGTERM (Graceful Shutdown )
         PID1->>PID1: 3a. Chiude listening socket (no nuove richieste)
         PID1->>DB: 4a. Completa richieste HTTP in volo (es. 150ms)
         PID1->>DB: 5a. Flush buffer & chiude pool connessioni DB
         PID1->>Kernel: 6a. exit(0) in < 1 secondo!
-    else Caso B: PID 1 è /bin/sh o non gestisce SIGTERM (Brutal Kill ❌)
+ else Caso B: PID 1 è /bin/sh o non gestisce SIGTERM (Brutal Kill )
         Note over PID1: Ignora SIGTERM! Continua ad accettare traffico
         Note over Orch,PID1: Attesa inutile di stop_grace_period (default 10s)...
         Orch->>Kernel: 3b. Timeout scaduto! Invia SIGKILL (9)
         Kernel->>PID1: 4b. Terminazione immediata forzata (Exit Code 137)
-        Note over DB: ❌ Richieste HTTP troncate (502 Bad Gateway)\n❌ Connessioni DB lasciate appese!
+ Note over DB: Richieste HTTP troncate (502 Bad Gateway)\n Connessioni DB lasciate appese!
     end
 ```
 

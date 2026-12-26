@@ -195,4 +195,4 @@ docker inspect --format '{{json .GraphDriver.Data}}' test-internals
 docker rm -f test-internals
 ```
 
-> 👉 **Prossimo Passo Pratico**: Vai anche a esplorare il **[Lab 01 (`labs/lab01-internals-and-pid1/`)](./labs/lab01-internals-and-pid1)** per vedere cosa succede al processo PID 1 quando riceve i segnali del kernel e come implementare il Graceful Shutdown.
+> **Prossimo Passo Pratico**: Vai anche a esplorare il **[Lab 01 (`labs/lab01-internals-and-pid1/`)](./labs/lab01-internals-and-pid1)**per vedere cosa succede al processo PID 1 quando riceve i segnali del kernel e come implementare il Graceful Shutdown.

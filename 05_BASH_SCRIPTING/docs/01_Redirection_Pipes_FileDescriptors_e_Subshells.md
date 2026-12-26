@@ -10,7 +10,7 @@ Quando il kernel Linux avvia un processo, apre automaticamente **3 canali (File 
 
 ```mermaid
 flowchart LR
-    FD0["FD 0: stdin\n(Tastiera / File in ingresso)"] --> Proc["⚙️ Processo Linux\n(es. grep / awk / backup.sh)"]
+ FD0["FD 0: stdin\n(Tastiera / File in ingresso)"] --> Proc[" Processo Linux\n(es. grep / awk / backup.sh)"]
     Proc --> FD1["FD 1: stdout\n(Output normale / Dati utili)"]
     Proc --> FD2["FD 2: stderr\n(Messaggi di errore / Diagnostica)"]
 ```
@@ -34,9 +34,8 @@ flowchart LR
 > [!WARNING]
 > **Perché l'ordine in `> file.log 2>&1` conta?!**
 > Bash valuta le redirection **da sinistra a destra**:
-> * **`cmd > file.log 2>&1`** ✅: Prima punta FD 1 (`stdout`) verso `file.log`, poi punta FD 2 (`stderr`) **dove punta in quel momento FD 1** (cioè `file.log`). Risultato: entrambi vanno in `file.log`.
-> * **`cmd 2>&1 > file.log`** ❌: Prima punta FD 2 verso dove punta FD 1 in quel momento (lo schermo!), poi sposta FD 1 su `file.log`. Risultato: `stdout` va nel file, ma **`stderr` finisce comunque sullo schermo!**
-
+> * **`cmd > file.log 2>&1`**: Prima punta FD 1 (`stdout`) verso `file.log`, poi punta FD 2 (`stderr`) **dove punta in quel momento FD 1**(cioè `file.log`). Risultato: entrambi vanno in `file.log`.
+> * **`cmd 2>&1 > file.log`**: Prima punta FD 2 verso dove punta FD 1 in quel momento (lo schermo!), poi sposta FD 1 su `file.log`. Risultato: `stdout` va nel file, ma **`stderr` finisce comunque sullo schermo!**
 ---
 
 ## 3. Here-Documents (`<<'EOF'`), Here-Strings (`<<<`) e Process Substitution (`<(cmd)`)
@@ -78,14 +77,14 @@ Quando usi una pipe **`cmd1 | cmd2`**, Bash esegue `cmd1` e `cmd2` in **due proc
 Poiché un processo figlio Linux **non può mai modificare le variabili di ambiente del processo padre**, guarda cosa succede in questo bug classicissimo:
 
 ```bash
-# ❌ BUG DELLA SUBSHELL: COUNT resterà 0 alla fine del ciclo!
+# BUG DELLA SUBSHELL: COUNT resterà 0 alla fine del ciclo!
 COUNT=0
 cat /etc/passwd | while IFS= read -r line; do
     ((COUNT++))
 done
 echo "Righe contate: $COUNT"   # Stampa 0! Perché il while era in una subshell!
 
-# ✅ SOLUZIONE: Usa la redirection '< file' (o Process Substitution '< <(cmd)')!
+# SOLUZIONE: Usa la redirection '< file' (o Process Substitution '< <(cmd)')!
 COUNT=0
 while IFS= read -r line; do
     ((COUNT++))

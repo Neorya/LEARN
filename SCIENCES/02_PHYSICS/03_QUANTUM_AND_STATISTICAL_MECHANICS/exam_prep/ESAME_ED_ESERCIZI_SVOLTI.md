@@ -1,4 +1,4 @@
-# 📝 Esame ed Esercizi Svolti — Corso 03 (Meccanica Quantistica e Meccanica Statistica)
+# Esame ed Esercizi Svolti — Corso 03 (Meccanica Quantistica e Meccanica Statistica)
 
 > **15 problemi d'esame universitario** con soluzioni dettagliate passo-passo. Prova a risolverli autonomamente prima di aprire `<details>`.
 

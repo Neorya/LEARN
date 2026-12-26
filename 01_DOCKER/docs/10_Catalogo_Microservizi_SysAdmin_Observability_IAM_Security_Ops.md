@@ -54,6 +54,5 @@ Un SysAdmin non aspetta che un cliente chiami per sapere che il server è lento 
 
 ---
 
-## 🚀 Metti Subito in Pratica questi Microservizi!
-1. 🧪 **[Lab 05 — Edge Stack Zero-Trust: Traefik v3 + Docker Socket Proxy + Dozzle](../labs/lab05-sysadmin-edge-stack-traefik-socketproxy/README.md)**
-2. 🧪 **[Lab 06 — Observability Stack Completo: Prometheus + cAdvisor + Grafana](../labs/lab06-sysadmin-observability-prometheus-cadvisor-grafana/README.md)**
+## Metti Subito in Pratica questi Microservizi!
+1. **[Lab 05 — Edge Stack Zero-Trust: Traefik v3 + Docker Socket Proxy + Dozzle](../labs/lab05-sysadmin-edge-stack-traefik-socketproxy/README.md)**2. **[Lab 06 — Observability Stack Completo: Prometheus + cAdvisor + Grafana](../labs/lab06-sysadmin-observability-prometheus-cadvisor-grafana/README.md)**

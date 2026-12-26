@@ -1,4 +1,4 @@
-# 💻 Lab 01 — Risoluzione Numerica dell'Equazione di Schrödinger 1D e Modello di Ising 2D (Monte Carlo)
+# Lab 01 — Risoluzione Numerica dell'Equazione di Schrödinger 1D e Modello di Ising 2D (Monte Carlo)
 
 > **Corso**: 03 — Meccanica Quantistica e Meccanica Statistica  
 > **Obiettivo**: Unire i due pilastri del corso in Python:

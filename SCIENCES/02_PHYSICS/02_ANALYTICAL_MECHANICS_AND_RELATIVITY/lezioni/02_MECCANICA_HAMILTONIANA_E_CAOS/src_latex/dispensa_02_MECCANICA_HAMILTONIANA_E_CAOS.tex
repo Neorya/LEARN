@@ -1,0 +1,156 @@
+\documentclass[11pt,a4paper]{article}
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage[italian]{babel}
+\usepackage{lmodern}
+\usepackage[margin=2.0cm, headheight=15pt]{geometry}
+\usepackage{xcolor}
+\usepackage[most]{tcolorbox}
+\usepackage{listings}
+\usepackage{fancyhdr}
+\usepackage{hyperref}
+\usepackage{booktabs}
+\usepackage{tabularx}
+\usepackage{array}
+\usepackage{enumitem}
+
+\definecolor{navy}{HTML}{0F172A}
+\definecolor{academicblue}{HTML}{1D4ED8}
+\definecolor{tealaccent}{HTML}{0F766E}
+\definecolor{warmorange}{HTML}{C2410C}
+\definecolor{dangerred}{HTML}{B91C1C}
+\definecolor{slate}{HTML}{334155}
+\definecolor{codebg}{HTML}{F8FAFC}
+\definecolor{bluebg}{HTML}{EFF6FF}
+\definecolor{tealbg}{HTML}{F0FDFA}
+\definecolor{warnbg}{HTML}{FFF7ED}
+\definecolor{redbg}{HTML}{FEF2F2}
+
+\hypersetup{colorlinks=true, linkcolor=academicblue, urlcolor=tealaccent}
+\lstset{
+    basicstyle=\ttfamily\footnotesize,
+    backgroundcolor=\color{codebg},
+    frame=single,
+    rulecolor=\color{slate!30},
+    breaklines=true,
+    columns=fullflexible,
+    keepspaces=true,
+    xleftmargin=4pt,
+    xrightmargin=4pt
+}
+
+\pagestyle{fancy}\fancyhf{}
+\fancyhead[L]{\textcolor{slate}{\small\textbf{02 ANALYTICAL MECHANICS AND RELATIVITY --- Lezione 02}}}
+\fancyhead[R]{\textcolor{slate}{\small Capitolo 02 --- Meccanica Hamiltoniana, Spazio delle Fasi...}}
+\fancyfoot[C]{\textcolor{slate}{\small Accademia LEARN --- Pagina \thepage}}
+\renewcommand{\headrulewidth}{0.4pt}
+
+\newtcolorbox{defbox}[1]{colback=bluebg, colframe=academicblue, fonttitle=\bfseries, title={#1}, arc=3pt, boxrule=0.8pt, breakable}
+\newtcolorbox{profbox}[1]{colback=tealbg, colframe=tealaccent, fonttitle=\bfseries, title={#1}, arc=3pt, boxrule=0.8pt, breakable}
+\newtcolorbox{trapbox}[1]{colback=redbg, colframe=dangerred, fonttitle=\bfseries, title={#1}, arc=3pt, boxrule=0.8pt, breakable}
+
+\setlength{\parskip}{0.5em}
+\setlength{\parindent}{0pt}
+\setlist[itemize]{leftmargin=1.4em, itemsep=2pt, topsep=3pt}
+\setlist[enumerate]{leftmargin=1.6em, itemsep=2pt, topsep=3pt}
+
+\begin{document}
+
+\begin{tcolorbox}[colback=navy, colframe=navy, coltext=white, arc=4pt, boxrule=0pt, top=11pt, bottom=11pt, left=14pt, right=14pt]
+    {\small\texttt{ACCADEMIA LEARN --- CORSO UNIVERSITARIO: 02 ANALYTICAL MECHANICS AND RELATIVITY}}\\[0.25cm]
+    {\LARGE\bfseries Lezione 02: Capitolo 02 --- Meccanica Hamiltoniana, Spazio delle Fasi e Caos}\\[0.25cm]
+    {\small\textcolor{cyan!70!white}{Dispensa Accademica \LaTeX/PDF $\bullet$ Sorgente: \texttt{docs/02\_MECCANICA\_HAMILTONIANA\_E\_CAOS.md}}}
+\end{tcolorbox}
+
+\tableofcontents
+\vspace{0.35cm}
+
+\begin{profbox}{Nota Accademica}
+\textbf{Corso}: 02 --- Meccanica Analitica e Relatività Ristretta
+
+\textbf{Obiettivi}: Derivare il formalismo Hamiltoniano tramite la trasformata di Legendre, studiare la geometria dello spazio delle fasi (Teorema di Liouville), le parentesi di Poisson, le trasformazioni canoniche e l'insorgenza del caos deterministico.
+\end{profbox}
+
+\section{1. Trasformata di Legendre ed Equazioni Canoniche di Hamilton}
+
+Nella formulazione Lagrangiana le variabili indipendenti sono \$(q\_j, \textbackslash{}dot\{q\}\_j, t)\$ e le equazioni del moto sono \$n\$ ODE del \textbf{2\textdegree{} ordine}. Per passare alle variabili canoniche \$(q\_j, p\_j, t)\$ con \$p\_j = \textbackslash{}frac\{\textbackslash{}partial L\}\{\textbackslash{}partial \textbackslash{}dot\{q\}\_j\}\$, applichiamo la \textbf{trasformata di Legendre} per definire l'\textbf{Hamiltoniana}: \$\$H(q, p, t) = \textbackslash{}sum\_\{j=1\}\^{}n p\_j \textbackslash{}dot\{q\}\_j - L(q, \textbackslash{}dot\{q\}(q,p,t), t)\$\$
+
+Calcoliamo il differenziale totale di \$H\$ in due modi:
+
+\begin{enumerate}
+  \item Dalla definizione: \$dH = \textbackslash{}sum\_j (\textbackslash{}dot\{q\}\_j dp\_j + p\_j d\textbackslash{}dot\{q\}\_j) - \textbackslash{}sum\_j \textbackslash{}left(\textbackslash{}frac\{\textbackslash{}partial L\}\{\textbackslash{}partial q\_j\}dq\_j + \textbackslash{}frac\{\textbackslash{}partial L\}\{\textbackslash{}partial \textbackslash{}dot\{q\}\_j\}d\textbackslash{}dot\{q\}\_j\textbackslash{}right) - \textbackslash{}frac\{\textbackslash{}partial L\}\{\textbackslash{}partial t\}dt\$. I termini in \$d\textbackslash{}dot\{q\}\_j\$ si cancellano identicamente (perché \$p\_j = \textbackslash{}partial L/\textbackslash{}partial \textbackslash{}dot\{q\}\_j\$) e per Eulero-Lagrange \$\textbackslash{}frac\{\textbackslash{}partial L\}\{\textbackslash{}partial q\_j\} = \textbackslash{}dot\{p\}\_j\$, quindi: \$\$dH = \textbackslash{}sum\_\{j=1\}\^{}n (\textbackslash{}dot\{q\}\_j dp\_j - \textbackslash{}dot\{p\}\_j dq\_j) - \textbackslash{}frac\{\textbackslash{}partial L\}\{\textbackslash{}partial t\}dt\$\$
+  \item Come funzione di \$(q, p, t)\$: \$dH = \textbackslash{}sum\_j \textbackslash{}left(\textbackslash{}frac\{\textbackslash{}partial H\}\{\textbackslash{}partial q\_j\}dq\_j + \textbackslash{}frac\{\textbackslash{}partial H\}\{\textbackslash{}partial p\_j\}dp\_j\textbackslash{}right) + \textbackslash{}frac\{\textbackslash{}partial H\}\{\textbackslash{}partial t\}dt\$.
+\end{enumerate}
+
+Confrontando i coefficienti otteniamo le \textbf{Equazioni Canoniche di Hamilton} (\$2n\$ ODE del \textbf{1\textdegree{} ordine}): \$\$\textbackslash{}dot\{q\}\_j = \textbackslash{}frac\{\textbackslash{}partial H\}\{\textbackslash{}partial p\_j\}, \textbackslash{}qquad \textbackslash{}dot\{p\}\_j = -\textbackslash{}frac\{\textbackslash{}partial H\}\{\textbackslash{}partial q\_j\}, \textbackslash{}qquad \textbackslash{}frac\{\textbackslash{}partial H\}\{\textbackslash{}partial t\} = -\textbackslash{}frac\{\textbackslash{}partial L\}\{\textbackslash{}partial t\}\$\$
+
+\begin{profbox}{Nota Accademica}
+\textbf{Esempio Svolto 2.1 (Particella Carica in Campo Elettromagnetico)}
+
+Dalla Lagrangiana \$L = \textbackslash{}frac\{1\}\{2\}m\textbackslash{}mathbf\{v\}\^{}2 - q\textbackslash{}phi + q\textbackslash{}mathbf\{v\}\textbackslash{}cdot\textbackslash{}mathbf\{A\}\$, il momento canonico è \$\textbackslash{}mathbf\{p\} = \textbackslash{}frac\{\textbackslash{}partial L\}\{\textbackslash{}partial \textbackslash{}mathbf\{v\}\} = m\textbackslash{}mathbf\{v\} + q\textbackslash{}mathbf\{A\}\$ (diverso dal momento meccanico \$m\textbackslash{}mathbf\{v\}\$!). Invertendo \$\textbackslash{}mathbf\{v\} = \textbackslash{}frac\{\textbackslash{}mathbf\{p\} - q\textbackslash{}mathbf\{A\}\}\{m\}\$, otteniamo l'Hamiltoniana fondamentale della fisica classica e quantistica:
+
+\$\$H(\textbackslash{}mathbf\{r\}, \textbackslash{}mathbf\{p\}, t) = \textbackslash{}frac\{(\textbackslash{}mathbf\{p\} - q\textbackslash{}mathbf\{A\}(\textbackslash{}mathbf\{r\},t))\^{}2\}\{2m\} + q\textbackslash{}phi(\textbackslash{}mathbf\{r\},t)\$\$
+\end{profbox}
+
+\section{2. Spazio delle Fasi e Teorema di Liouville}
+
+Lo stato istantaneo di un sistema con \$n\$ gradi di libertà è rappresentato da un singolo punto \$\textbackslash{}mathbf\{z\} = (q\_1, \textbackslash{}dots, q\_n, p\_1, \textbackslash{}dots, p\_n)\$ nello \textbf{Spazio delle Fasi} \$\textbackslash{}Gamma\$ di dimensione \$2n\$.
+
+\begin{itemize}
+  \item Poiché le equazioni di Hamilton sono del 1\textdegree{} ordine, per un sistema autonomo (\$\textbackslash{}partial\_t H = 0\$) le traiettorie nello spazio delle fasi \textbf{non si intersecano mai}.
+  \item Consideriamo un insieme (nuvola) di condizioni iniziali di densità \$\textbackslash{}rho(q, p, t)\$ nello spazio delle fasi che fluisce con campo di velocità \$\textbackslash{}mathbf\{v\}\_\textbackslash{}Gamma = (\textbackslash{}dot\{q\}, \textbackslash{}dot\{p\})\$. Calcoliamone la divergenza: \$\$\textbackslash{}nabla\_\textbackslash{}Gamma \textbackslash{}cdot \textbackslash{}mathbf\{v\}\_\textbackslash{}Gamma = \textbackslash{}sum\_\{j=1\}\^{}n \textbackslash{}left(\textbackslash{}frac\{\textbackslash{}partial \textbackslash{}dot\{q\}\_j\}\{\textbackslash{}partial q\_j\} + \textbackslash{}frac\{\textbackslash{}partial \textbackslash{}dot\{p\}\_j\}\{\textbackslash{}partial p\_j\}\textbackslash{}right) = \textbackslash{}sum\_\{j=1\}\^{}n \textbackslash{}left(\textbackslash{}frac\{\textbackslash{}partial\^{}2 H\}\{\textbackslash{}partial q\_j \textbackslash{}partial p\_j\} - \textbackslash{}frac\{\textbackslash{}partial\^{}2 H\}\{\textbackslash{}partial p\_j \textbackslash{}partial q\_j\}\textbackslash{}right) = 0\$\$
+\end{itemize}
+
+\subsection{2.1 Teorema di Liouville}
+
+Poiché il flusso hamiltoniano è \textbf{incomprimibile} (\$\textbackslash{}nabla\_\textbackslash{}Gamma \textbackslash{}cdot \textbackslash{}mathbf\{v\}\_\textbackslash{}Gamma = 0\$), il volume nello spazio delle fasi \$\textbackslash{}Omega = \textbackslash{}int dq\_1\textbackslash{}cdots dq\_n dp\_1\textbackslash{}cdots dp\_n\$ si \textbf{conserva} lungo l'evoluzione temporale (anche se la forma della regione si deforma e si allunga enormemente!), e la densità soddisfa l'\textbf{Equazione di Liouville}: \$\$\textbackslash{}frac\{d\textbackslash{}rho\}\{dt\} = \textbackslash{}frac\{\textbackslash{}partial \textbackslash{}rho\}\{\textbackslash{}partial t\} + \textbackslash{}\{\textbackslash{}rho, H\textbackslash{}\} = 0\$\$ Questo teorema è il pilastro su cui poggia l'intera \textbf{Meccanica Statistica} (Corso 03).
+
+\section{3. Parentesi di Poisson e Ponte verso la Meccanica Quantistica}
+
+Date due funzioni regolari \$f(q, p, t)\$ e \$g(q, p, t)\$ sullo spazio delle fasi, la loro \textbf{Parentesi di Poisson} è definita come: \$\$\textbackslash{}\{f, g\textbackslash{}\} \textbackslash{}equiv \textbackslash{}sum\_\{j=1\}\^{}n \textbackslash{}left(\textbackslash{}frac\{\textbackslash{}partial f\}\{\textbackslash{}partial q\_j\}\textbackslash{}frac\{\textbackslash{}partial g\}\{\textbackslash{}partial p\_j\} - \textbackslash{}frac\{\textbackslash{}partial f\}\{\textbackslash{}partial p\_j\}\textbackslash{}frac\{\textbackslash{}partial g\}\{\textbackslash{}partial q\_j\}\textbackslash{}right)\$\$
+
+\subsection{3.1 Proprietà Algebriche (Algebra di Lie)}
+
+\begin{itemize}
+  \item Antisimmetria: \$\textbackslash{}\{f, g\textbackslash{}\} = -\textbackslash{}\{g, f\textbackslash{}\}\$
+  \item Regola di Leibniz: \$\textbackslash{}\{f, gh\textbackslash{}\} = \textbackslash{}\{f, g\textbackslash{}\}h + g\textbackslash{}\{f, h\textbackslash{}\}\$
+  \item Identità di Jacobi: \$\textbackslash{}\{f, \textbackslash{}\{g, h\textbackslash{}\}\textbackslash{}\} + \textbackslash{}\{g, \textbackslash{}\{h, f\textbackslash{}\}\textbackslash{}\} + \textbackslash{}\{h, \textbackslash{}\{f, g\textbackslash{}\}\textbackslash{}\} = 0\$
+  \item \textbf{Parentesi Fondamentali}: \$\textbackslash{}\{q\_i, q\_j\textbackslash{}\} = 0\$, \$\textbackslash{}; \textbackslash{}\{p\_i, p\_j\textbackslash{}\} = 0\$, \$\textbackslash{}; \textbackslash{}\{q\_i, p\_j\textbackslash{}\} = \textbackslash{}delta\_\{ij\}\$.
+\end{itemize}
+
+\subsection{3.2 Evoluzione Temporale e Teorema di Poisson}
+
+La derivata temporale totale di qualsiasi osservabile \$f(q, p, t)\$ è: \$\$\textbackslash{}frac\{df\}\{dt\} = \textbackslash{}\{f, H\textbackslash{}\} + \textbackslash{}frac\{\textbackslash{}partial f\}\{\textbackslash{}partial t\}\$\$ In particolare, \$\textbackslash{}dot\{q\}\_j = \textbackslash{}\{q\_j, H\textbackslash{}\}\$ e \$\textbackslash{}dot\{p\}\_j = \textbackslash{}\{p\_j, H\textbackslash{}\}\$. Un'osservabile priva di dipendenza esplicita da \$t\$ è una \textbf{costante del moto} se e solo se \$\textbackslash{}\{f, H\textbackslash{}\} = 0\$.
+
+\begin{profbox}{Nota Accademica}
+\textbf{Ponte verso la Meccanica Quantistica (Dirac)}: nella quantizzazione canonica, le parentesi di Poisson diventano commutatori fra operatori:
+
+\$\$\textbackslash{}\{A, B\textbackslash{}\} \textbackslash{};\textbackslash{}longrightarrow\textbackslash{}; \textbackslash{}frac\{1\}\{i\textbackslash{}hbar\}[\textbackslash{}hat\{A\}, \textbackslash{}hat\{B\}]\$\$
+\end{profbox}
+
+\subsection{3.3 Trasformazioni Canoniche e Cenni su Hamilton-Jacobi}
+
+Un cambio di coordinate \$(q, p) \textbackslash{}to (Q, P)\$ nello spazio delle fasi si dice \textbf{canonico} se preserva la forma delle equazioni di Hamilton (equivalentemente, preserva le parentesi fondamentali \$\textbackslash{}\{Q\_i, P\_j\textbackslash{}\} = \textbackslash{}delta\_\{ij\}\$). Le trasformazioni canoniche si costruiscono tramite funzioni generatrici (es. \$F\_2(q, P, t)\$); scegliendo una trasformazione che rende la nuova Hamiltoniana identicamente nulla (\$K = 0\$), si ottiene l'\textbf{equazione di Hamilton-Jacobi}: \$\$H\textbackslash{}left(q, \textbackslash{}frac\{\textbackslash{}partial S\}\{\textbackslash{}partial q\}, t\textbackslash{}right) + \textbackslash{}frac\{\textbackslash{}partial S\}\{\textbackslash{}partial t\} = 0\$\$ che costituisce il limite di ottica geometrica (\$\textbackslash{}hbar \textbackslash{}to 0\$) dell'equazione di Schrödinger!
+
+\section{4. Sistemi Integrabili vs Sistemi Caotici}
+
+\par\vspace{4pt}
+{\footnotesize
+\begin{tabularx}{\textwidth}{>{\raggedright\arraybackslash}p{0.24\textwidth} >{\raggedright\arraybackslash}p{0.28\textwidth} >{\raggedright\arraybackslash}X}
+\toprule
+\textbf{Caratteristica} & \textbf{Sistema Integrabile (es. Keplero, SHO)} & \textbf{Sistema Caotico (es. Doppio Pendolo, 3 Corpi)} \\
+\midrule
+\textbf{Costanti del moto} & \$n\$ integrali primi indipendenti in involuzione (\$\textbackslash{}\{I\_i, I\_j\textbackslash{}\}=0\$) & Meno di \$n\$ integrali primi \\
+\textbf{Geometria in \$\textbackslash{}Gamma\$} & Moto quasi-periodico su \textbf{tori invarianti} (Teorema di Liouville-Arnold) & Traiettorie che riempiono regioni estese / attrattori strani \\
+\textbf{Sensibilità a condizioni iniziali} & Divergenza lineare/polinomiale & Divergenza \textbf{esponenziale}: \$ \\
+\textbf{Esponente di Lyapunov \$\textbackslash{}lambda\$} & \$\textbackslash{}lambda \textbackslash{}le 0\$ & \textbf{Esponente massimo di Lyapunov} \$\textbackslash{}lambda\_\{\textbackslash{}max\} > 0\$ \\
+\bottomrule
+\end{tabularx}}
+\par\vspace{4pt}
+\begin{itemize}
+  \item \textbf{Sezione di Poincaré}: tecnica diagnostica che interseca la traiettoria nello spazio delle fasi con un iperpiano trasversale; un moto periodico produce punti isolati, un moto quasi-periodico produce curve chiuse, un moto \textbf{caotico} produce una nube diffusa di punti.
+  \item \textbf{Teorema KAM (Kolmogorov-Arnold-Moser)}: piccole perturbazioni di un sistema integrabile preservano la maggior parte dei tori invarianti (quelli con frequenze sufficientemente irrazionali), mentre i tori risonanti si distruggono generando isole di caos.
+\end{itemize}
+
+
+\end{document}

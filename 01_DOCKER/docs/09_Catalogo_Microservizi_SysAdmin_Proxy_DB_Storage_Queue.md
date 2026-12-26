@@ -4,7 +4,7 @@
 
 ---
 
-## 🗺️ Mappa Completa dei Microservizi Infrastrutturali di un SysAdmin
+## Mappa Completa dei Microservizi Infrastrutturali di un SysAdmin
 
 ```mermaid
 flowchart TB

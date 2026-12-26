@@ -1,4 +1,4 @@
-# 💻 Lab 01 — Simulazione Numerica di Fisica Classica in Python (RK4)
+# Lab 01 — Simulazione Numerica di Fisica Classica in Python (RK4)
 
 > **Corso**: 01 — Matematica per la Fisica e Fisica Classica  
 > **Obiettivo**: Implementare l'integratore numerico di **Runge-Kutta del 4° ordine (RK4)** da zero in Python per simulare due sistemi fondamentali della fisica classica:

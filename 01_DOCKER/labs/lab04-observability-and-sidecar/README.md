@@ -1,11 +1,11 @@
-# 🧪 Lab 04 (Tutorial Guidato): Pattern Sidecar, Condivisione Namespace e Observability
+# Lab 04 (Tutorial Guidato): Pattern Sidecar, Condivisione Namespace e Observability
 
 > **Moduli di riferimento**: [Modulo 06 (System Design Patterns: Sidecar/Adapter)](./docs/06_System_Design_Patterns.md) e [Modulo 08 (Observability)](./docs/08_Produzione_Scaling_e_Case_Studies.md).
 > **Modalità**: *Learn by Doing* — Costruirai passo dopo passo un'architettura basata sul **Sidecar Pattern** (sia a livello di Volume sia a livello di Network Namespace, esattamente come funziona un **Pod in Kubernetes**).
 
 ---
 
-## 🎯 Scenario di System Design
+## Scenario di System Design
 
 Hai un'applicazione legacy o critica per la sicurezza (`primary-app`) che:
 1. Per motivi di sicurezza **ascolta esclusivamente sull'interfaccia di loopback locale `127.0.0.1:9000`** (non su `0.0.0.0`!) per esporre le proprie metriche interne.
@@ -34,7 +34,7 @@ flowchart LR
 
 ---
 
-## 🛠️ Passo 1: Progetta il Container Primario in `compose.yaml`
+## Passo 1: Progetta il Container Primario in `compose.yaml`
 
 Nella cartella corrente (`labs/lab04-observability-and-sidecar`), crea un file **`compose.yaml`**.
 
@@ -48,7 +48,7 @@ Nella cartella corrente (`labs/lab04-observability-and-sidecar`), crea un file *
 
 ---
 
-## 🛠️ Passo 2: Aggiungi l'Init Container (`init-permissions`)
+## Passo 2: Aggiungi l'Init Container (`init-permissions`)
 
 Come abbiamo studiato nel [Modulo 03](./docs/03_Storage_Stato_e_Persistenza.md), un nuovo volume Docker appartiene di default a `root:root` (`0:0`). Poiché `primary-app` gira come utente non-root `10001:10001`, creiamo un **Init Container** nel `compose.yaml`:
 
@@ -67,7 +67,7 @@ Come abbiamo studiato nel [Modulo 03](./docs/03_Storage_Stato_e_Persistenza.md),
 
 ---
 
-## 🛠️ Passo 3: Aggiungi il Sidecar #1 — Volume Log Shipper (`:ro`)
+## Passo 3: Aggiungi il Sidecar #1 — Volume Log Shipper (`:ro`)
 
 Nello stesso `compose.yaml`, aggiungi il servizio **`log-shipper-sidecar`**:
 1. Usa `image: alpine:3.20`, `init: true`, `read_only: true`, `user: "10001:10001"`, `cap_drop: [ALL]`.
@@ -79,7 +79,7 @@ Nello stesso `compose.yaml`, aggiungi il servizio **`log-shipper-sidecar`**:
 
 ---
 
-## 🛠️ Passo 4: Aggiungi il Sidecar #2 — Network Namespace Sharing (`network_mode`)
+## Passo 4: Aggiungi il Sidecar #2 — Network Namespace Sharing (`network_mode`)
 
 Se un normale container sulla stessa rete `bridge` provasse a chiamare `http://primary-app:9000`, riceverebbe **`Connection Refused`** perché `primary-app` ascolta solo sulla propria interfaccia di loopback `127.0.0.1:9000` (e non su `eth0`!).
 
@@ -96,7 +96,7 @@ Aggiungi a `compose.yaml` il servizio **`net-sidecar`**:
    `wget -qO- http://127.0.0.1:9000` e stampa la risposta!
 
 <details>
-<summary>💡 <b>Clicca qui per confrontare il tuo <code>compose.yaml</code> completo dopo averlo scritto</b></summary>
+<summary> <b>Clicca qui per confrontare il tuo <code>compose.yaml</code> completo dopo averlo scritto</b></summary>
 
 ```yaml
 name: lab04-sidecar
@@ -194,7 +194,7 @@ volumes:
 
 ---
 
-## 🛠️ Passo 5: Esegui e Verifica a Livello Kernel
+## Passo 5: Esegui e Verifica a Livello Kernel
 
 Avvia la tua topologia e verifica il comportamento dei due Sidecar:
 
@@ -210,7 +210,7 @@ docker compose logs -f log-shipper-sidecar net-sidecar
 ### Verifica finale del Kernel Linux (Prova che è un vero "Pod"!)
 1. Verifica che `log-shipper-sidecar` **non può manomettere** i log di audit:
    ```bash
-   docker compose exec log-shipper-sidecar sh -c "rm /var/log/app/audit.jsonl" || echo "✅ SUCCESSO: Il Sidecar ha accesso solo Read-Only al volume!"
+ docker compose exec log-shipper-sidecar sh -c "rm /var/log/app/audit.jsonl" || echo " SUCCESSO: Il Sidecar ha accesso solo Read-Only al volume!"
    ```
 2. Verifica che `primary-app` e `net-sidecar` hanno **lo stesso identico ID di Network Namespace nel kernel Linux**:
    ```bash

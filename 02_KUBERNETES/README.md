@@ -1,22 +1,20 @@
-# ☸️ Kubernetes per System Designer: Corso Completo & Laboratorio Cloud-Native
+# Kubernetes per System Designer: Corso Completo & Laboratorio Cloud-Native
 
 Benvenuto nel corso **Kubernetes (`K8s`): Dall'Orchestrazione Base al Cloud-Native System Design**.
 Se con **Docker** hai imparato a progettare e isolare il singolo container su un singolo nodo, con **Kubernetes** impari a progettare un **Sistema Operativo Distribuito per il Data Center**: orchestrare centinaia di container su decine di macchine virtuali/fisiche, garantendo **Self-Healing**, **Zero-Downtime Rollout**, **Auto-Scaling orizzontale e verticale**, **Service Discovery L4/L7** e **Zero-Trust Security**.
 
 ---
 
-## 📚 Materiali PDF Pronti per lo Studio
+## Materiali PDF Pronti per lo Studio
 
 In questa directory trovi due documenti PDF tipografici pronti da studiare o stampare:
 
-1. 📘 **[`Kubernetes_System_Design_Masterbook.pdf`](./Kubernetes_System_Design_Masterbook.pdf)**
-   *Il manuale completo di Kubernetes System Design*: dall'architettura interna del Control Plane (`etcd`, `kube-apiserver`, `kube-scheduler`, `kubelet`, Reconciliation Loop) fino a Probes, CNI Networking, Storage CSI, StatefulSets, Autoscaling (HPA/VPA/KEDA), Security (RBAC/NetworkPolicies) e Case Studies di produzione.
-2. ⚡ **[`Kubernetes_Architecture_CheatSheet.pdf`](./Kubernetes_Architecture_CheatSheet.pdf)**
-   *Riferimento rapido 1-pagina landscape*: comandi `kubectl` essenziali, anatomia dei manifest YAML, matrici decisionali (`Deployment` vs `StatefulSet` vs `DaemonSet`, `ClusterIP` vs `NodePort` vs `LoadBalancer` vs `Ingress`), QoS Classes (`Guaranteed`, `Burstable`, `BestEffort`) e Troubleshooting.
+1. **[`Kubernetes_System_Design_Masterbook.pdf`](./Kubernetes_System_Design_Masterbook.pdf)**   *Il manuale completo di Kubernetes System Design*: dall'architettura interna del Control Plane (`etcd`, `kube-apiserver`, `kube-scheduler`, `kubelet`, Reconciliation Loop) fino a Probes, CNI Networking, Storage CSI, StatefulSets, Autoscaling (HPA/VPA/KEDA), Security (RBAC/NetworkPolicies) e Case Studies di produzione.
+2. **[`Kubernetes_Architecture_CheatSheet.pdf`](./Kubernetes_Architecture_CheatSheet.pdf)**   *Riferimento rapido 1-pagina landscape*: comandi `kubectl` essenziali, anatomia dei manifest YAML, matrici decisionali (`Deployment` vs `StatefulSet` vs `DaemonSet`, `ClusterIP` vs `NodePort` vs `LoadBalancer` vs `Ingress`), QoS Classes (`Guaranteed`, `Burstable`, `BestEffort`) e Troubleshooting.
 
 ---
 
-## 🗺️ Mappa del Corso (`docs/`)
+## Mappa del Corso (`docs/`)
 
 ```mermaid
 flowchart LR
@@ -49,7 +47,7 @@ flowchart LR
 
 ---
 
-## 🧪 Laboratori Pratici Guidati Passo-Passo (`labs/`)
+## Laboratori Pratici Guidati Passo-Passo (`labs/`)
 
 Tutti i laboratori sono progettati in modalità **Tutorial Passo-Passo (*Learn by Doing*)** ed eseguibili sul tuo PC usando un cluster locale leggero (**Minikube**, **Kind** — *Kubernetes IN Docker* — o **k3s**):
 
@@ -63,7 +61,7 @@ Tutti i laboratori sono progettati in modalità **Tutorial Passo-Passo (*Learn b
 ---
 
 <!-- UNIVERSITY_LECTURES_START -->
-## 🎓 Lezioni Universitarie (Dispense LaTeX→PDF & Slide Beamer 16:9)
+## Lezioni Universitarie (Dispense LaTeX→PDF & Slide Beamer 16:9)
 
 Ogni capitolo del corso dispone di **Dispensa Universitaria PDF** e **Slide Beamer 16:9 PDF** (con sorgenti `.tex` in `lezioni/<capitolo>/src_latex/`):
 

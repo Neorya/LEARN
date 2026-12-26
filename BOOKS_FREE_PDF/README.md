@@ -1,4 +1,4 @@
-# 📚 Libreria PDF Gratuiti & Legali (SysAdmin, Reti, OS, C, Low-Level)
+# Libreria PDF Gratuiti & Legali (SysAdmin, Reti, OS, C, Low-Level)
 
 Tutti i file in questa cartella sono **edizioni ufficiali rilasciate gratuitamente dagli autori o dalle università** (Creative Commons / Open Access).
 

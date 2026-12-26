@@ -1,0 +1,152 @@
+\documentclass[aspectratio=169,10pt]{beamer}
+\usetheme{Madrid}
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage[italian]{babel}
+\usepackage{lmodern}
+\usepackage{booktabs}
+\usepackage{tabularx}
+\usepackage{array}
+\usepackage{xcolor}
+\usepackage{listings}
+
+\definecolor{navy}{HTML}{0F172A}
+\definecolor{academicblue}{HTML}{1D4ED8}
+\definecolor{tealaccent}{HTML}{0F766E}
+\definecolor{warmorange}{HTML}{C2410C}
+\definecolor{softbg}{HTML}{F1F5F9}
+
+\setbeamercolor{palette primary}{bg=navy,fg=white}
+\setbeamercolor{palette secondary}{bg=academicblue,fg=white}
+\setbeamercolor{palette tertiary}{bg=tealaccent,fg=white}
+\setbeamercolor{structure}{fg=academicblue}
+\setbeamercolor{frametitle}{bg=navy,fg=white}
+\setbeamercolor{title}{bg=navy,fg=white}
+\setbeamercolor{block title}{bg=academicblue,fg=white}
+\setbeamercolor{block body}{bg=softbg,fg=black}
+\setbeamercolor{block title example}{bg=tealaccent,fg=white}
+\setbeamercolor{block title alerted}{bg=warmorange,fg=white}
+\setbeamertemplate{navigation symbols}{}
+
+\lstset{
+    basicstyle=\ttfamily\scriptsize,
+    backgroundcolor=\color{softbg},
+    frame=single,
+    rulecolor=\color{navy!25},
+    breaklines=true,
+    columns=fullflexible
+}
+
+\title[05 APPLIED PHYSICS AND ENG --- Lez. 02]{Lezione 02: Capitolo 2 --- Fluidodinamica (CFD), Aerodinamica e Meccanica dei Continui}
+\subtitle{Corso Universitario --- 05 APPLIED PHYSICS AND ENGINEERING}
+\author[Accademia LEARN]{Accademia LEARN}
+\institute[LEARN]{Materiale Didattico Ufficiale}
+\date{A.A. 2026/2027}
+
+\begin{document}
+
+\begin{frame}
+    \titlepage
+\end{frame}
+
+\begin{frame}{Agenda della Lezione 02}
+    \begin{enumerate}
+        \item 2.1 Meccanica dei Continui: Tensori di Stress, Strain ed Elasticità
+        \item 2.2 Fluidodinamica: Equazioni di Navier-Stokes
+        \item 2.3 Strato Limite, Turbolenza e Modelli CFD
+        \item 2.4 Aerodinamica: Portanza, Resistenza e Profili Alari
+        \item 2.5 Collegamenti con Embedded/IoT e Computer Graphics
+    \end{enumerate}
+\end{frame}
+
+\begin{frame}[fragile,allowframebreaks]{2.1 Meccanica dei Continui: Tensori di Stress, Strain ed Elasticità}
+Nell'ipotesi del \textbf{continuo}, la materia è modellata come una distribuzione continua di massa senza discontinuità atomiche.\par\smallskip
+\medskip\textbf{\textcolor{academicblue}{Cinematica e Tensore di Deformazione (Strain)}}\par\smallskip
+Sia \$\textbackslash{}mathbf\{u\}(\textbackslash{}mathbf\{x\}, t)\$ il campo vettoriale di spostamento di un punto materiale. Nell'ipotesi di piccole deformazioni (\$|\textbackslash{}nabla \textbackslash{}mathbf\{u\}| \textbackslash{}ll 1\$), il \textbf{tensore di deformazione infinitesima} (simmetrico, \$3\textbackslash{}times 3\$) è:\par\smallskip
+\$\$\textbackslash{}varepsilon\_\{ij\} = \textbackslash{}frac\{1\}\{2\} \textbackslash{}left( \textbackslash{}frac\{\textbackslash{}partial u\_i\}\{\textbackslash{}partial x\_j\} + \textbackslash{}frac\{\textbackslash{}partial u\_j\}\{\textbackslash{}partial x\_i\} \textbackslash{}right)\$\$\par\smallskip
+Gli elementi diagonali \$\textbackslash{}varepsilon\_\{xx\}, \textbackslash{}varepsilon\_\{yy\}, \textbackslash{}varepsilon\_\{zz\}\$ rappresentano allungamenti relativi (la traccia \$\textbackslash{}text\{tr\}(\textbackslash{}boldsymbol\{\textbackslash{}varepsilon\}) = \textbackslash{}nabla\textbackslash{}cdot\textbackslash{}mathbf\{u\} = \textbackslash{}frac\{\textbackslash{}Delta V\}\{V\}\$ è la dilatazione volumetrica), mentre i termini extradiagonali rappresentano le deformazioni di taglio (\textit{shear}).\par\smallskip
+\medskip\textbf{\textcolor{academicblue}{Tensore degli Sforzi di Cauchy (Stress) ed Equilibrio}}\par\smallskip
+Lo stato di tensione interno in un punto è descritto dal \textbf{tensore degli sforzi di Cauchy} \$\textbackslash{}sigma\_\{ij\}\$ (simmetrico per conservazione del momento angolare: \$\textbackslash{}sigma\_\{ij\} = \textbackslash{}sigma\_\{ji\}\$). Il vettore trazione agente su una superficie con normale unitaria \$\textbackslash{}mathbf\{n\}\$ è \$\textbackslash{}mathbf\{t\} = \textbackslash{}boldsymbol\{\textbackslash{}sigma\}\textbackslash{}mathbf\{n\}\$ (\$t\_i = \textbackslash{}sigma\_\{ij\} n\_j\$).\par\smallskip
+L'equazione locale del moto (seconda legge di Newton nel continuo) è:\par\smallskip
+\$\$\textbackslash{}rho \textbackslash{}frac\{\textbackslash{}partial\^{}2 u\_i\}\{\textbackslash{}partial t\^{}2\} = \textbackslash{}frac\{\textbackslash{}partial \textbackslash{}sigma\_\{ij\}\}\{\textbackslash{}partial x\_j\} + f\_i \textbackslash{}qquad \textbackslash{}left(\textbackslash{}text\{in forma vettoriale: \} \textbackslash{}rho \textbackslash{}ddot\{\textbackslash{}mathbf\{u\}\} = \textbackslash{}nabla \textbackslash{}cdot \textbackslash{}boldsymbol\{\textbackslash{}sigma\} + \textbackslash{}mathbf\{f\}\textbackslash{}right)\$\$\par\smallskip
+dove \$\textbackslash{}mathbf\{f\}\$ è la forza di volume (es. \$\textbackslash{}rho \textbackslash{}mathbf\{g\}\$).\par\smallskip
+\medskip\textbf{\textcolor{academicblue}{Legge di Hooke Generalizzata e Criterio di Von Mises}}\par\smallskip
+Per un materiale \textbf{elastico lineare e isotropo}, la relazione costitutiva dipende da soli due parametri indipendenti (le costanti di Lamé \$\textbackslash{}lambda, \textbackslash{}mu\$, oppure il modulo di Young \$E\$ e il coefficiente di Poisson \$\textbackslash{}nu\$):\par\smallskip
+\$\$\textbackslash{}sigma\_\{ij\} = \textbackslash{}lambda\textbackslash{}, \textbackslash{}varepsilon\_\{kk\} \textbackslash{}delta\_\{ij\} + 2\textbackslash{}mu\textbackslash{}, \textbackslash{}varepsilon\_\{ij\}, \textbackslash{}qquad \textbackslash{}lambda = \textbackslash{}frac\{E\textbackslash{}nu\}\{(1+\textbackslash{}nu)(1-2\textbackslash{}nu)\}, \textbackslash{}quad \textbackslash{}mu = G = \textbackslash{}frac\{E\}\{2(1+\textbackslash{}nu)\}\$\$\par\smallskip
+Per prevedere lo snervamento dei materiali duttili (metalli) in stati di sforzo 3D complessi si utilizza la \textbf{tensione equivalente di Von Mises}:\par\smallskip
+\$\$\textbackslash{}sigma\_\{\textbackslash{}text\{vM\}\} = \textbackslash{}sqrt\{\textbackslash{}frac\{1\}\{2\}\textbackslash{}left[ (\textbackslash{}sigma\_1 - \textbackslash{}sigma\_2)\^{}2 + (\textbackslash{}sigma\_2 - \textbackslash{}sigma\_3)\^{}2 + (\textbackslash{}sigma\_3 - \textbackslash{}sigma\_1)\^{}2 \textbackslash{}right]\} \textbackslash{}le \textbackslash{}sigma\_y\$\$\par\smallskip
+dove \$\textbackslash{}sigma\_1, \textbackslash{}sigma\_2, \textbackslash{}sigma\_3\$ sono le tensioni principali (autovalori di \$\textbackslash{}boldsymbol\{\textbackslash{}sigma\}\$) e \$\textbackslash{}sigma\_y\$ è la tensione di snervamento uniassiale.\par\smallskip
+\end{frame}
+
+\begin{frame}[fragile,allowframebreaks]{2.2 Fluidodinamica: Equazioni di Navier-Stokes}
+Un fluido newtoniano ha un tensore degli sforzi viscosi proporzionale al tensore velocità di deformazione: \$\textbackslash{}tau\_\{ij\} = \textbackslash{}mu \textbackslash{}left(\textbackslash{}frac\{\textbackslash{}partial v\_i\}\{\textbackslash{}partial x\_j\} + \textbackslash{}frac\{\textbackslash{}partial v\_j\}\{\textbackslash{}partial x\_i\}\textbackslash{}right)\$.\par\smallskip
+\medskip\textbf{\textcolor{academicblue}{Equazione di Continuità e Equazioni di Navier-Stokes}}\par\smallskip
+Adottando la descrizione \textbf{Euleriana} con derivata materiale \$\textbackslash{}frac\{D\}\{Dt\} = \textbackslash{}frac\{\textbackslash{}partial\}\{\textbackslash{}partial t\} + (\textbackslash{}mathbf\{v\}\textbackslash{}cdot\textbackslash{}nabla)\$:\par\smallskip
+\begin{enumerate}
+  \item \textbf{Conservazione della massa (continuità)}: \$\$\textbackslash{}frac\{\textbackslash{}partial \textbackslash{}rho\}\{\textbackslash{}partial t\} + \textbackslash{}nabla \textbackslash{}cdot (\textbackslash{}rho \textbackslash{}mathbf\{v\}) = 0 \textbackslash{}quad \textbackslash{}xrightarrow\{\textbackslash{}text\{incomprimibile \}(\textbackslash{}rho=\textbackslash{}text\{cost\})\} \textbackslash{}quad \textbackslash{}nabla \textbackslash{}cdot \textbackslash{}mathbf\{v\} = 0\$\$
+\end{enumerate}
+\begin{enumerate}
+  \item \textbf{Conservazione della quantità di moto (Navier-Stokes per fluido incomprimibile newtoniano)}: \$\$\textbackslash{}rho \textbackslash{}left( \textbackslash{}frac\{\textbackslash{}partial \textbackslash{}mathbf\{v\}\}\{\textbackslash{}partial t\} + (\textbackslash{}mathbf\{v\} \textbackslash{}cdot \textbackslash{}nabla)\textbackslash{}mathbf\{v\} \textbackslash{}right) = -\textbackslash{}nabla p + \textbackslash{}mu \textbackslash{}nabla\^{}2 \textbackslash{}mathbf\{v\} + \textbackslash{}rho \textbackslash{}mathbf\{g\}\$\$
+\end{enumerate}
+Nel caso di fluido ideale (\$\textbackslash{}mu = 0\$), stazionario e incomprimibile lungo una linea di flusso si recupera l'\textbf{equazione di Bernoulli}:\par\smallskip
+\$\$p + \textbackslash{}frac\{1\}\{2\}\textbackslash{}rho v\^{}2 + \textbackslash{}rho g z = \textbackslash{}text\{costante\}\$\$\par\smallskip
+\medskip\textbf{\textcolor{academicblue}{Numeri Adimensionali Fondamentali}}\par\smallskip
+\par\vspace{4pt}
+{\scriptsize
+\begin{tabularx}{\textwidth}{>{\raggedright\arraybackslash}p{0.20\textwidth} >{\raggedright\arraybackslash}p{0.22\textwidth} >{\raggedright\arraybackslash}p{0.24\textwidth} >{\raggedright\arraybackslash}X}
+\toprule
+\textbf{Numero Adimensionale} & \textbf{Formula} & \textbf{Significato Fisico} & \textbf{Regimi Caratteristici} \\
+\midrule
+\textbf{Reynolds (\$Re\$)} & \$Re = \textbackslash{}frac\{\textbackslash{}rho v L\}\{\textbackslash{}mu\} = \textbackslash{}frac\{v L\}\{\textbackslash{}nu\}\$ & Rapporto forze inerziali / forze viscose & Tubo: laminare (\$Re < 2300\$), turbolento (\$Re > 4000\$) \\
+\textbf{Mach (\$Ma\$)} & \$Ma = \textbackslash{}frac\{v\}\{c\_s\}\$ & Rapporto velocità fluido / velocità del suono & Incomprimibile (\$Ma < 0.3\$), transonico (\$\textbackslash{}sim 1\$), supersonico (\$> 1\$) \\
+\textbf{Strouhal (\$St\$)} & \$St = \textbackslash{}frac\{f L\}\{v\}\$ & Frequenza di distacco dei vortici (scia di von Kármán) & Cilindro: \$St \textbackslash{}approx 0.2\$ \\
+\textbf{Prandtl (\$Pr\$)} & \$Pr = \textbackslash{}frac\{\textbackslash{}nu\}\{\textbackslash{}alpha\_\{\textbackslash{}text\{th\}\}\}\$ & Diffusività quantità di moto / diffusività termica & Aria: \$0.71\$; Acqua: \$\textbackslash{}sim 7\$ \\
+\bottomrule
+\end{tabularx}}
+\par\vspace{4pt}
+\end{frame}
+
+\begin{frame}[fragile,allowframebreaks]{2.3 Strato Limite, Turbolenza e Modelli CFD}
+\medskip\textbf{\textcolor{academicblue}{Strato Limite di Prandtl}}\par\smallskip
+Ad alti numeri di Reynolds, gli effetti viscosi restano confinati in una sottile regione adiacente alle pareti solide (\textbf{strato limite}), dove la velocità cresce da \$0\$ (condizione di \textit{no-slip}) fino al \$99\textbackslash{}\%\$ della velocità esterna \$U\_\textbackslash{}infty\$. Per una lastra piana in regime laminare (\textbf{soluzione di Blasius}), lo spessore dello strato limite cresce come:\par\smallskip
+\$\$\textbackslash{}delta(x) \textbackslash{}approx \textbackslash{}frac\{5.0\textbackslash{}, x\}\{\textbackslash{}sqrt\{Re\_x\}\}, \textbackslash{}qquad Re\_x = \textbackslash{}frac\{U\_\textbackslash{}infty x\}\{\textbackslash{}nu\}\$\$\par\smallskip
+Quando il gradiente di pressione è avverso (\$\textbackslash{}frac\{dp\}\{dx\} > 0\$), lo strato limite può staccarsi dalla superficie (\textbf{separazione del flusso}), generando una scia vorticosa a bassa pressione che fa aumentare drasticamente la resistenza di forma (es. stallo aerodinamico).\par\smallskip
+\medskip\textbf{\textcolor{academicblue}{Turbolenza e Cascata Energetica di Kolmogorov}}\par\smallskip
+La turbolenza è un moto 3D caotico, rotazionale e multiscala. L'energia cinetica viene iniettata alle grandi scale \$L\$ e trasferita verso scale sempre più piccole senza dissipazione (spettro di energia \$E(k) \textbackslash{}propto \textbackslash{}varepsilon\^{}\{2/3\} k\^{}\{-5/3\}\$) fino alla \textbf{scala di Kolmogorov} \$\textbackslash{}eta = (\textbackslash{}nu\^{}3 / \textbackslash{}varepsilon)\^{}\{1/4\}\$, dove la viscosità la dissipa in calore.\par\smallskip
+In \textbf{CFD (Computational Fluid Dynamics)} esistono tre grandi livelli di simulazione:\par\smallskip
+\end{frame}
+
+\begin{frame}[fragile,allowframebreaks]{2.4 Aerodinamica: Portanza, Resistenza e Profili Alari}
+Un profilo alare immerso in una corrente di velocità \$U\_\textbackslash{}infty\$ genera due forze aerodinamiche: la \textbf{portanza} (\$L\$, perpendicolare al flusso) e la \textbf{resistenza} (\$D\$, parallela al flusso):\par\smallskip
+\$\$L = \textbackslash{}frac\{1\}\{2\} \textbackslash{}rho U\_\textbackslash{}infty\^{}2 S C\_L(\textbackslash{}alpha), \textbackslash{}qquad D = \textbackslash{}frac\{1\}\{2\} \textbackslash{}rho U\_\textbackslash{}infty\^{}2 S C\_D(\textbackslash{}alpha)\$\$\par\smallskip
+dove \$S\$ è la superficie alare e \$\textbackslash{}alpha\$ è l'angolo d'attacco.\par\smallskip
+\begin{itemize}
+  \item \textbf{Teorema di Kutta-Joukowski}: per un flusso potenziale 2D attorno a un profilo, la portanza per unità di apertura alare è proporzionale alla \textbf{circolazione} \$\textbackslash{}Gamma = \textbackslash{}oint \textbackslash{}mathbf\{v\}\textbackslash{}cdot d\textbackslash{}mathbf\{l\}\$: \$\$L' = \textbackslash{}rho U\_\textbackslash{}infty \textbackslash{}Gamma\$\$ La \textbf{condizione di Kutta} impone che il flusso lasci dolcemente il bordo d'uscita affilato, fissando univocamente il valore di \$\textbackslash{}Gamma\$.
+  \item \textbf{Resistenza indotta (3D)}: su un'ala finita di allungamento \$AR = b\^{}2 / S\$, i vortici d'estremità alare generano un \textit{downwash} e una resistenza indotta \$C\_\{D,i\} = \textbackslash{}frac\{C\_L\^{}2\}\{\textbackslash{}pi e AR\}\$ (minimizzata tramite \textit{winglet}).
+\end{itemize}
+\end{frame}
+
+\begin{frame}[fragile,allowframebreaks]{2.5 Collegamenti con Embedded/IoT e Computer Graphics}
+\medskip\textbf{\textcolor{academicblue}{Embedded / IoT}}\par\smallskip
+\begin{itemize}
+  \item \textbf{Avionica per Droni (UAV) e Sensori Pitot}: i flight controller embedded (PX4, ArduPilot) misurano la velocità all'aria (\textit{airspeed}) tramite tubi di Pitot collegati a sensori MEMS di pressione differenziale sfruttando Bernoulli: \$v = \textbackslash{}sqrt\{\textbackslash{}frac\{2(p\_\{\textbackslash{}text\{tot\}\} - p\_\{\textbackslash{}text\{stat\}\})\}\{\textbackslash{}rho\}\}\$.
+  \item \textbf{Manutenzione Predittiva Strutturale (SHM)}: estensimetri (\textit{strain gauge}) a ponte di Wheatstone collegati a nodi IoT misurano in tempo reale \$\textbackslash{}varepsilon\_\{ij\}\$ su ponti, pale eoliche e telai per prevenire la fatica meccanica oltre il limite di Von Mises.
+\end{itemize}
+\medskip\textbf{\textcolor{academicblue}{Computer Graphics}}\par\smallskip
+\begin{itemize}
+  \item *\textit{Simulazione Fluidi Real-Time (}Stable Fluids\textit{ di Jos Stam e SPH)}\textit{: i motori grafici e gli effetti visivi (Houdini, Blender Mantaflow, Unreal Niagara) risolvono le equazioni di Navier-Stokes incomprimibili su griglie Euleriane tramite }\textit{proiezione di Helmholtz-Hodge}\textit{ (risolvendo l'equazione di Poisson per la pressione per imporre \$\textbackslash{}nabla\textbackslash{}cdot\textbackslash{}mathbf\{v\} = 0\$) oppure con metodi particellari lagrangiani }\textit{SPH}\textit{ (}Smoothed Particle Hydrodynamics*).
+  \item \textbf{Corpi Deformabili e Tessuti}: i motori fisici simulano la meccanica dei continui iperelastica (Neo-Hookean / St. Venant-Kirchhoff) calcolando il gradiente di deformazione \$\textbackslash{}mathbf\{F\} = \textbackslash{}mathbf\{I\} + \textbackslash{}nabla\textbackslash{}mathbf\{u\}\$ su mesh tetraedriche.
+\end{itemize}
+\end{frame}
+
+\begin{frame}{Riepilogo e Prossimi Passi}
+    \begin{exampleblock}{Metodo di Studio Universitario}
+        \begin{enumerate}
+            \item Rileggi la \textbf{Dispensa PDF} completa e gli appunti Markdown del capitolo.
+            \item Esegui i laboratori pratici nella cartella \texttt{labs/} del corso.
+            \item Mettiti alla prova con i quesiti in \texttt{exam\_prep/} (se presenti) e consulta i testi in \texttt{BOOKS\_FREE\_PDF/}.
+        \end{enumerate}
+    \end{exampleblock}
+\end{frame}
+
+\end{document}

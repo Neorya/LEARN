@@ -49,7 +49,7 @@ Se lavori in un team di 3 System Designer e il file `terraform.tfstate` si trova
 1. Lo Sviluppatore B non può lanciare `terraform plan` perché non ha il file di stato aggiornato.
 2. Se lo Sviluppatore A e la pipeline CI/CD lanciano `terraform apply` **nello stesso secondo**, entrambi leggono il vecchio stato e sovrascrivono le modifiche l'uno dell'altro, corrompendo l'infrastruttura!
 
-### ✅ La Soluzione: Remote State Backend con Distributed Locking e Encryption at Rest
+### La Soluzione: Remote State Backend con Distributed Locking e Encryption at Rest
 
 ```mermaid
 flowchart LR
@@ -63,7 +63,7 @@ flowchart LR
 
     CICD == "1. Acquisisce Lock (ID: 8f9a...)" ==> Lock
     CICD == "2. Legge & Aggiorna tfstate\n(Cifrato AES-256 KMS)" ==> Bucket
-    DevA -. "3. Tenta operazione simultanea ->\n⏳ Attende o Riceve Error: State Locked!" .-> Lock
+ DevA -. "3. Tenta operazione simultanea ->\n Attende o Riceve Error: State Locked!" .-> Lock
 ```
 
 Configurando un blocco `backend` dentro `terraform {}`:

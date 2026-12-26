@@ -1,4 +1,4 @@
-# ⚛️ Fisica Universitaria (SCIENCES / 02_PHYSICS)
+# Fisica Universitaria (SCIENCES / 02_PHYSICS)
 
 Benvenuto nell'hub completo dedicato allo studio rigoroso della **Fisica Universitaria** (dal Livello 0 propedeutico al Livello 4 avanzato e applicato). Ogni corso è autonomo, approfondito dal punto di vista matematico e fisico, e dotato di:
 - **Dispense teoriche approfondite** (`docs/`) con derivazioni complete in LaTeX, diagrammi concettuali, tabelle comparative ed esempi svolti.
@@ -8,7 +8,7 @@ Benvenuto nell'hub completo dedicato allo studio rigoroso della **Fisica Univers
 
 ---
 
-## 🗺️ Roadmap di Studio (Livelli 0 → 4)
+## Roadmap di Studio (Livelli 0 → 4)
 
 ```mermaid
 flowchart TD
@@ -28,7 +28,7 @@ flowchart TD
 
 ---
 
-## 📚 Indice Completo dei 5 Corsi
+## Indice Completo dei 5 Corsi
 
 | # | Livello | Corso | Dispense & Hub | Esame Svolto (15 esercizi) | Study Guide PDF |
 | :-: | :-: | :--- | :--- | :--- | :--- |
@@ -40,7 +40,7 @@ flowchart TD
 
 ---
 
-## 🎯 Obiettivi Didattici per Livello
+## Obiettivi Didattici per Livello
 
 ### Livello 0 & 1 — Fondamenti Matematici e Fisica Classica (`01_MATH_AND_CLASSICAL_PHYSICS`)
 - Padroneggiare il calcolo differenziale e integrale multivariato, gli operatori differenziali ($\nabla f$, $\nabla\cdot\mathbf{F}$, $\nabla\times\mathbf{F}$), i teoremi di Gauss e Stokes, le equazioni differenziali (ODE/PDE), le trasformate di Fourier e Laplace e l'algebra tensoriale.
@@ -59,7 +59,7 @@ flowchart TD
 
 ---
 
-## 🌐 Risorse Gratuite Top per Studiare Fisica
+## Risorse Gratuite Top per Studiare Fisica
 
 | Risorsa | Autore / Istituzione | Livello | Descrizione e Link |
 | :--- | :--- | :---: | :--- |

@@ -1,20 +1,18 @@
-# 🌍 Terraform & Infrastructure as Code (IaC) per System Designer: Corso Completo
+# Terraform & Infrastructure as Code (IaC) per System Designer: Corso Completo
 
 Benvenuto nel corso **Terraform / OpenTofu: Dall'HCL Base al Cloud Infrastructure System Design**.
 Se **Docker**, **Vagrant** e **Kubernetes** gestiscono container, macchine virtuali e workload, **Terraform** è il direttore d'orchestra che **crea e governa come codice versionato su Git (`Infrastructure as Code`) l'intera infrastruttura sottostante**: reti VPC, subnet, regole firewall, DNS, bucket Object Storage S3, database gestiti, cluster Kubernetes (EKS/GKE/AKS) e persino container Docker locali!
 
 ---
 
-## 📚 Materiali PDF Pronti per lo Studio
+## Materiali PDF Pronti per lo Studio
 
-1. 📘 **[`Terraform_System_Design_Masterbook.pdf`](./Terraform_System_Design_Masterbook.pdf)**
-   *Il manuale completo di Terraform & IaC System Design*: comandi CLI e sintassi **HCL**, architettura interna del motore **DAG (Directed Acyclic Graph)** e dei **Provider gRPC**, **State Engineering (`terraform.tfstate`, Remote Backends, State Locking, Drift Detection)**, meta-argomenti (`for_each` vs `count`, `lifecycle`), progettazione di **Moduli Riutilizzabili Multi-Ambiente** e **GitOps CI/CD in Produzione**.
-2. ⚡ **[`Terraform_Architecture_CheatSheet.pdf`](./Terraform_Architecture_CheatSheet.pdf)**
-   *Riferimento rapido 1-pagina landscape*: workflow CLI, blocchi HCL, confronto `for_each` vs `count`, regole di sicurezza dello State file, `moved`/`import` blocks e struttura di repository enterprise.
+1. **[`Terraform_System_Design_Masterbook.pdf`](./Terraform_System_Design_Masterbook.pdf)**   *Il manuale completo di Terraform & IaC System Design*: comandi CLI e sintassi **HCL**, architettura interna del motore **DAG (Directed Acyclic Graph)** e dei **Provider gRPC**, **State Engineering (`terraform.tfstate`, Remote Backends, State Locking, Drift Detection)**, meta-argomenti (`for_each` vs `count`, `lifecycle`), progettazione di **Moduli Riutilizzabili Multi-Ambiente** e **GitOps CI/CD in Produzione**.
+2. **[`Terraform_Architecture_CheatSheet.pdf`](./Terraform_Architecture_CheatSheet.pdf)**   *Riferimento rapido 1-pagina landscape*: workflow CLI, blocchi HCL, confronto `for_each` vs `count`, regole di sicurezza dello State file, `moved`/`import` blocks e struttura di repository enterprise.
 
 ---
 
-## 🗺️ Mappa del Corso (`docs/`)
+## Mappa del Corso (`docs/`)
 
 ```mermaid
 flowchart LR
@@ -43,10 +41,9 @@ flowchart LR
 
 ---
 
-## 🧪 Laboratori Pratici Guidati Passo-Passo (`labs/`) — 100% Eseguibili in Locale!
+## Laboratori Pratici Guidati Passo-Passo (`labs/`) — 100% Eseguibili in Locale!
 
-> 💡 **Nessun account AWS/GCP o carta di credito richiesta!**
-> Poiché Terraform funziona con qualsiasi API tramite i suoi **Provider**, nei nostri laboratori useremo i provider ufficiali **`local`**, **`random`/`tls`** e **`kreuzwerker/docker`**: piloterai il tuo **Docker Engine locale** direttamente con Terraform per creare reti, volumi e cluster di container, sperimentando il 100% del motore DAG, dello State (`terraform.tfstate`), di `for_each` e dei Moduli a costo zero!
+> **Nessun account AWS/GCP o carta di credito richiesta!**> Poiché Terraform funziona con qualsiasi API tramite i suoi **Provider**, nei nostri laboratori useremo i provider ufficiali **`local`**, **`random`/`tls`** e **`kreuzwerker/docker`**: piloterai il tuo **Docker Engine locale** direttamente con Terraform per creare reti, volumi e cluster di container, sperimentando il 100% del motore DAG, dello State (`terraform.tfstate`), di `for_each` e dei Moduli a costo zero!
 
 | Laboratorio | Tutorial Passo-Passo | Concetto Architetturale che Costruirai |
 | :--- | :--- | :--- |
@@ -57,7 +54,7 @@ flowchart LR
 ---
 
 <!-- UNIVERSITY_LECTURES_START -->
-## 🎓 Lezioni Universitarie (Dispense LaTeX→PDF & Slide Beamer 16:9)
+## Lezioni Universitarie (Dispense LaTeX→PDF & Slide Beamer 16:9)
 
 Ogni capitolo del corso dispone di **Dispensa Universitaria PDF** e **Slide Beamer 16:9 PDF** (con sorgenti `.tex` in `lezioni/<capitolo>/src_latex/`):
 

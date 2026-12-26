@@ -1,4 +1,4 @@
-# 🧭 Guida Strategica alle Certificazioni e alle Migliori Piattaforme di Studio
+# Guida Strategica alle Certificazioni e alle Migliori Piattaforme di Studio
 
 Questa guida unisce tutte le **16 certificazioni** e le **4 piattaforme di riferimento** in una **Roadmap Operativa da 0 a Senior Cloud & Security Infrastructure Architect**.
 
@@ -8,10 +8,10 @@ Questa guida unisce tutte le **16 certificazioni** e le **4 piattaforme di rifer
 
 | Piattaforma / Autore | Specialità Imbattibile | Perché Sceglierla & Come Sfruttarla al Meglio |
 | :--- | :--- | :--- |
-| **🚀 KodeKloud** | **Linux, Docker, Ansible, Kubernetes (CKA/CKAD/CKS), Terraform** | **La #1 per l'apprendimento pratico in-browser**: ogni lezione di 5 minuti è seguita da un **laboratorio interattivo reale nel browser** senza dover configurare nulla sul PC! Il loro corso *CKA* di Mumshad Mannambeth + i *Mock Exams* sono lo standard aureo mondiale per superare il CKA al primo colpo. |
-| **🎩 Sander van Vugt** *(O'Reilly / Pearson)* | **RHCSA (EX200) & RHCE (EX294 / Ansible)** | **Il punto di riferimento assoluto per Red Hat**: i suoi video corsi e libri su O'Reilly/Pearson spiegano esattamente la mentalità Red Hat (SELinux, `nmcli`, `firewalld`, `podman`, Ansible Roles/Vault) e includono esami pratici identici per difficoltà e ritmo all'EX200/EX294 reale. |
-| **🌐 Jeremy's IT Lab** *(YouTube + Packet Tracer)* | **Cisco CCNA (200-301) Completo (100% Gratuito!)** | Probabilmente il miglior corso networking gratuito su Internet: **oltre 110 lezioni** con animazioni chiare dei pacchetti, **lab gratuiti in Cisco Packet Tracer** per ogni singola lezione e **mazzi di Flashcard Anki** già pronti per memorizzare porte, Administrative Distance, subnetting e comandi Cisco IOS! |
-| **☁️ Adrian Cantrill** *(learn.cantrill.io)* | **AWS SAA-C03, AWS SysOps (SOA-C02) & Solutions Architect Pro** | **Zero "memorizzazione per passare l'esame", 100% vero System Design su AWS**: corsi profondissimi con diagrammi animati e *Mini-Projects* reali (VPC Multi-AZ, Serverless, Hybrid DNS) che ti preparano non solo a superare `SAA-C03` / `SysOps`, ma a lavorare subito da Cloud Architect in azienda! |
+| **KodeKloud**| **Linux, Docker, Ansible, Kubernetes (CKA/CKAD/CKS), Terraform**| **La #1 per l'apprendimento pratico in-browser**: ogni lezione di 5 minuti è seguita da un **laboratorio interattivo reale nel browser**senza dover configurare nulla sul PC! Il loro corso *CKA* di Mumshad Mannambeth + i *Mock Exams* sono lo standard aureo mondiale per superare il CKA al primo colpo. |
+| **Sander van Vugt***(O'Reilly / Pearson)* | **RHCSA (EX200) & RHCE (EX294 / Ansible)**| **Il punto di riferimento assoluto per Red Hat**: i suoi video corsi e libri su O'Reilly/Pearson spiegano esattamente la mentalità Red Hat (SELinux, `nmcli`, `firewalld`, `podman`, Ansible Roles/Vault) e includono esami pratici identici per difficoltà e ritmo all'EX200/EX294 reale. |
+| **Jeremy's IT Lab***(YouTube + Packet Tracer)* | **Cisco CCNA (200-301) Completo (100% Gratuito!)**| Probabilmente il miglior corso networking gratuito su Internet: **oltre 110 lezioni**con animazioni chiare dei pacchetti, **lab gratuiti in Cisco Packet Tracer**per ogni singola lezione e **mazzi di Flashcard Anki**già pronti per memorizzare porte, Administrative Distance, subnetting e comandi Cisco IOS! |
+| **Adrian Cantrill***(learn.cantrill.io)* | **AWS SAA-C03, AWS SysOps (SOA-C02) & Solutions Architect Pro**| **Zero "memorizzazione per passare l'esame", 100% vero System Design su AWS**: corsi profondissimi con diagrammi animati e *Mini-Projects* reali (VPC Multi-AZ, Serverless, Hybrid DNS) che ti preparano non solo a superare `SAA-C03` / `SysOps`, ma a lavorare subito da Cloud Architect in azienda! |
 
 ---
 

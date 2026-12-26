@@ -1,11 +1,11 @@
-# 🧪 Lab 00 (Tutorial Guidato): Permessi POSIX, Special Bits, Segnali e il Mistero del "File Fantasma" (`lsof`)
+# Lab 00 (Tutorial Guidato): Permessi POSIX, Special Bits, Segnali e il Mistero del "File Fantasma" (`lsof`)
 
 > **Moduli di riferimento**: [Modulo 00 (Permessi & FHS)](../../docs/00_Filesystem_FHS_Permessi_ACL_e_Utenti.md) e [Modulo 01 (Processi, Segnali & `lsof`)](../../docs/01_Processi_Segnali_Systemd_e_Journald.md).
 > **Modalità**: *Learn by Doing* — Tutto si svolge in sicurezza dentro una cartella temporanea di lavoro senza bisogno di `sudo`!
 
 ---
 
-## 🛠️ Esercizio 1: Permessi Ottali, `umask` e Directory `x` Bit
+## Esercizio 1: Permessi Ottali, `umask` e Directory `x` Bit
 
 1. Crea una cartella di laboratorio temporanea:
    ```bash
@@ -27,7 +27,7 @@
 
 ---
 
-## 🛠️ Esercizio 2: Riproduci dal Vivo il Bug del "File Cancellato che Occupa Ancora Disco" (`lsof` & `/proc/<PID>/fd`)
+## Esercizio 2: Riproduci dal Vivo il Bug del "File Cancellato che Occupa Ancora Disco" (`lsof` & `/proc/<PID>/fd`)
 
 Questo è uno dei problemi più famosi dei colloqui da Linux System Administrator! Lo riproduciamo in 30 secondi in totale sicurezza:
 

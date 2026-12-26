@@ -1,11 +1,11 @@
-# 🧪 Lab 01 (Tutorial Guidato): Analizzatore di Log HTTP & JSON con `grep`, `awk`, `sed` e `jq`
+# Lab 01 (Tutorial Guidato): Analizzatore di Log HTTP & JSON con `grep`, `awk`, `sed` e `jq`
 
 > **Modulo di riferimento**: [Modulo 03 — Text Processing Avanzato (`grep`, `sed`, `awk`, `jq`)](../../docs/03_Text_Processing_Grep_Sed_Awk_e_Jq.md).
 > **Modalità**: *Learn by Doing* — Genererai un dataset di log realistici di produzione e scriverai le pipeline Unix da Senior SysAdmin per individuare un attacco IP, gli errori `5xx` e i microservizi lenti in 1 secondo.
 
 ---
 
-## 🛠️ Passo 1: Genera i Due File di Log di Produzione (`access.log` e `app.jsonl`)
+## Passo 1: Genera i Due File di Log di Produzione (`access.log` e `app.jsonl`)
 
 Esegui questi due comandi nel terminale per creare un log Nginx (`access.log`) e un log strutturato JSON (`app.jsonl`):
 
@@ -32,7 +32,7 @@ EOF
 
 ---
 
-## 🛠️ Passo 2: Risolvi le 5 Sfide di Incident Response dal Terminale!
+## Passo 2: Risolvi le 5 Sfide di Incident Response dal Terminale!
 
 Prova a scrivere tu i comandi prima di controllare le soluzioni:
 
@@ -43,7 +43,7 @@ Prova a scrivere tu i comandi prima di controllare le soluzioni:
 5. **Sfida 5 (Analisi JSON con `jq`, se installato)**: Estrai da `app.jsonl` solo i log con `level == "ERROR"` stampando `"<service>: <msg> (<latency_ms>ms)"`.
 
 <details>
-<summary>💡 <b>Soluzioni delle 5 Sfide</b></summary>
+<summary> <b>Soluzioni delle 5 Sfide</b></summary>
 
 ```bash
 # 1. Top IP con errori 401:
@@ -63,7 +63,7 @@ jq -r 'select(.level == "ERROR") | "\(.service): \(.msg) (\(.latency_ms)ms)"' ap
 ```
 </details>
 
-## 🧹 Pulizia
+## Pulizia
 ```bash
 rm -f access.log app.jsonl
 ```

@@ -1,10 +1,10 @@
-# 🧭 TL;DR del Mondo IT & Trend Sistemistici Oggi
+# TL;DR del Mondo IT & Trend Sistemistici Oggi
 
 > **Cos'è questa cartella?** Una guida sintetica ad alto segnale (*Too Long; Didn't Read*) per avere sempre davanti la **mappa generale dell'informatica moderna**: come si incastrano i vari livelli dello stack IT, come stanno evolvendo oggi le tecnologie sistemistiche e dove collocare ogni argomento che studi in questo repository.
 
 ---
 
-## 🗺️ La Mappa dello Stack IT Moderno (dal Ferro all'Utente)
+## La Mappa dello Stack IT Moderno (dal Ferro all'Utente)
 
 Ogni sistema informatico moderno poggia su strati precisi. Il lavoro del sistemista / infrastrutturista si è spostato sempre più in alto e verso l'automazione, ma **gli strati bassi restano le fondamenta di tutto**:
 
@@ -32,11 +32,11 @@ Ogni sistema informatico moderno poggia su strati precisi. Il lavoro del sistemi
 
 ---
 
-## ⚡ I 6 Grandi Shift Paradigmatici (Ieri → Oggi)
+## I 6 Grandi Shift Paradigmatici (Ieri → Oggi)
 
 Se dovessi riassumere gli ultimi 10–15 anni di evoluzione sistemistica in una sola tabella:
 
-| Ambito | 🕰️ Approccio Tradizionale (Ieri) | 🚀 Approccio Moderno (Oggi) | Perché è cambiato |
+| Ambito | Approccio Tradizionale (Ieri) | Approccio Moderno (Oggi) | Perché è cambiato |
 | :--- | :--- | :--- | :--- |
 | **Server & OS** | **Pets** (server curati a mano, aggiornati in-place, anni di uptime) | **Cattle & Immutabilità** (nodi usa-e-getta, ricostruiti da codice/immagine) | Ripetibilità, zero *configuration drift*, patching sicuro |
 | **Provisioning** | **ClickOps** (console web, wizard manuali, ticket) | **IaC & GitOps** (Terraform/OpenTofu, Ansible, ArgoCD; Git è la fonte di verità) | Auditabilità, rollback immediato, scalabilità |
@@ -47,7 +47,7 @@ Se dovessi riassumere gli ultimi 10–15 anni di evoluzione sistemistica in una 
 
 ---
 
-## 📚 Indice dei Moduli TL;DR
+## Indice dei Moduli TL;DR
 
 | Modulo | Cosa copre in sintesi | Collegamento nel Repo |
 | :--- | :--- | :--- |
@@ -58,7 +58,7 @@ Se dovessi riassumere gli ultimi 10–15 anni di evoluzione sistemistica in una 
 
 ---
 
-## 🎯 La Regola d'Oro del Sistemista Moderno
+## La Regola d'Oro del Sistemista Moderno
 
 > **Gli strumenti cambiano ogni 3–5 anni, i fondamentali durano decenni.**
 

@@ -1,0 +1,145 @@
+\documentclass[11pt,a4paper]{article}
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage[italian]{babel}
+\usepackage{lmodern}
+\usepackage[margin=2.0cm, headheight=15pt]{geometry}
+\usepackage{xcolor}
+\usepackage[most]{tcolorbox}
+\usepackage{listings}
+\usepackage{fancyhdr}
+\usepackage{hyperref}
+\usepackage{booktabs}
+\usepackage{tabularx}
+\usepackage{array}
+\usepackage{enumitem}
+
+\definecolor{navy}{HTML}{0F172A}
+\definecolor{academicblue}{HTML}{1D4ED8}
+\definecolor{tealaccent}{HTML}{0F766E}
+\definecolor{warmorange}{HTML}{C2410C}
+\definecolor{dangerred}{HTML}{B91C1C}
+\definecolor{slate}{HTML}{334155}
+\definecolor{codebg}{HTML}{F8FAFC}
+\definecolor{bluebg}{HTML}{EFF6FF}
+\definecolor{tealbg}{HTML}{F0FDFA}
+\definecolor{warnbg}{HTML}{FFF7ED}
+\definecolor{redbg}{HTML}{FEF2F2}
+
+\hypersetup{colorlinks=true, linkcolor=academicblue, urlcolor=tealaccent}
+\lstset{
+    basicstyle=\ttfamily\footnotesize,
+    backgroundcolor=\color{codebg},
+    frame=single,
+    rulecolor=\color{slate!30},
+    breaklines=true,
+    columns=fullflexible,
+    keepspaces=true,
+    xleftmargin=4pt,
+    xrightmargin=4pt
+}
+
+\pagestyle{fancy}\fancyhf{}
+\fancyhead[L]{\textcolor{slate}{\small\textbf{02 ANALYTICAL MECHANICS AND RELATIVITY --- Lezione 01}}}
+\fancyhead[R]{\textcolor{slate}{\small Capitolo 01 --- Meccanica Lagrangiana e Teorema di Noethe...}}
+\fancyfoot[C]{\textcolor{slate}{\small Accademia LEARN --- Pagina \thepage}}
+\renewcommand{\headrulewidth}{0.4pt}
+
+\newtcolorbox{defbox}[1]{colback=bluebg, colframe=academicblue, fonttitle=\bfseries, title={#1}, arc=3pt, boxrule=0.8pt, breakable}
+\newtcolorbox{profbox}[1]{colback=tealbg, colframe=tealaccent, fonttitle=\bfseries, title={#1}, arc=3pt, boxrule=0.8pt, breakable}
+\newtcolorbox{trapbox}[1]{colback=redbg, colframe=dangerred, fonttitle=\bfseries, title={#1}, arc=3pt, boxrule=0.8pt, breakable}
+
+\setlength{\parskip}{0.5em}
+\setlength{\parindent}{0pt}
+\setlist[itemize]{leftmargin=1.4em, itemsep=2pt, topsep=3pt}
+\setlist[enumerate]{leftmargin=1.6em, itemsep=2pt, topsep=3pt}
+
+\begin{document}
+
+\begin{tcolorbox}[colback=navy, colframe=navy, coltext=white, arc=4pt, boxrule=0pt, top=11pt, bottom=11pt, left=14pt, right=14pt]
+    {\small\texttt{ACCADEMIA LEARN --- CORSO UNIVERSITARIO: 02 ANALYTICAL MECHANICS AND RELATIVITY}}\\[0.25cm]
+    {\LARGE\bfseries Lezione 01: Capitolo 01 --- Meccanica Lagrangiana e Teorema di Noether}\\[0.25cm]
+    {\small\textcolor{cyan!70!white}{Dispensa Accademica \LaTeX/PDF $\bullet$ Sorgente: \texttt{docs/01\_MECCANICA\_LAGRANGIANA\_E\_NOETHER.md}}}
+\end{tcolorbox}
+
+\tableofcontents
+\vspace{0.35cm}
+
+\begin{profbox}{Nota Accademica}
+\textbf{Corso}: 02 --- Meccanica Analitica e Relatività Ristretta
+
+\textbf{Obiettivi}: Eliminare le incognite reazioni vincolari tramite coordinate generalizzate, derivare le equazioni di Eulero-Lagrange dal Principio di Minima Azione di Hamilton e dimostrare il legame profondo tra simmetrie e conservazione (Teorema di Noether).
+\end{profbox}
+
+\section{1. Vincoli e Coordinate Generalizzate}
+
+Un sistema di \$N\$ particelle libere in 3D ha \$3N\$ gradi di libertà. La presenza di \textbf{vincoli} (guide, fili inestensibili, superfici) riduce lo spazio accessibile:
+
+\begin{itemize}
+  \item \textbf{Vincoli olonomi}: esprimibili come equazioni algebriche fra le coordinate e il tempo: \$f\_\textbackslash{}alpha(\textbackslash{}mathbf\{r\}\_1, \textbackslash{}dots, \textbackslash{}mathbf\{r\}\_N, t) = 0\$ (\$\textbackslash{}alpha = 1, \textbackslash{}dots, k\$). Se non dipendono esplicitamente da \$t\$ sono detti \textbf{scleronomi}, altrimenti \textbf{reonomi}.
+  \item \textbf{Vincoli anolonomi}: espressi da disuguaglianze (es. particella su una sfera che può staccarsi) o da relazioni differenziali non integrabili sulle velocità (es. rotolamento puro di una sfera su un piano).
+\end{itemize}
+
+In presenza di \$k\$ vincoli olonomi indipendenti, il sistema possiede \$n = 3N - k\$ \textbf{gradi di libertà} descritti da \textbf{coordinate generalizzate} indipendenti \$q = (q\_1, \textbackslash{}dots, q\_n)\$ nello \textbf{spazio delle configurazioni} \$\textbackslash{}mathcal\{Q\}\$, tali che \$\textbackslash{}mathbf\{r\}\_i = \textbackslash{}mathbf\{r\}\_i(q\_1, \textbackslash{}dots, q\_n, t)\$.
+
+\subsection{1.1 Principio dei Lavori Virtuali e di D'Alembert}
+
+Per vincoli ideali (lisci), le reazioni vincolari \$\textbackslash{}mathbf\{R\}\_i\$ non compiono lavoro lungo spostamenti virtuali \$\textbackslash{}delta \textbackslash{}mathbf\{r\}\_i\$ compatibili con i vincoli a tempo congelato: \$\textbackslash{}sum\_i \textbackslash{}mathbf\{R\}\_i \textbackslash{}cdot \textbackslash{}delta\textbackslash{}mathbf\{r\}\_i = 0\$. Il \textbf{Principio di D'Alembert} generalizza questa idea alla dinamica: \$\$\textbackslash{}sum\_\{i=1\}\^{}N (\textbackslash{}mathbf\{F\}\_i\^{}\{\textbackslash{}text\{attive\}\} - \textbackslash{}dot\{\textbackslash{}mathbf\{p\}\}\_i) \textbackslash{}cdot \textbackslash{}delta \textbackslash{}mathbf\{r\}\_i = 0\$\$
+
+\section{2. Principio di Minima Azione di Hamilton ed Equazioni di Eulero-Lagrange}
+
+Definiamo la \textbf{Lagrangiana} di un sistema meccanico (con forze conservative \$U(q)\$ o potenziali generalizzati dipendenti dalla velocità, come nel campo EM): \$\$L(q, \textbackslash{}dot\{q\}, t) = T(q, \textbackslash{}dot\{q\}, t) - U(q, \textbackslash{}dot\{q\}, t)\$\$ e il \textbf{funzionale Azione} lungo una traiettoria \$q(t)\$ tra due configurazioni fissate \$q(t\_1) = q\_1\$ e \$q(t\_2) = q\_2\$: \$\$S[q] = \textbackslash{}int\_\{t\_1\}\^{}\{t\_2\} L(q(t), \textbackslash{}dot\{q\}(t), t)\textbackslash{},dt\$\$
+
+\subsection{2.1 Derivazione delle Equazioni di Eulero-Lagrange}
+
+\textbf{Principio di Hamilton (dell'Azione Stazionaria)}: il moto effettivo del sistema rende stazionaria l'azione (\$\textbackslash{}delta S = 0\$) rispetto a ogni variazione infinitesima \$\textbackslash{}delta q\_j(t)\$ che si annulla agli estremi (\$\textbackslash{}delta q\_j(t\_1) = \textbackslash{}delta q\_j(t\_2) = 0\$).
+
+Calcoliamo la variazione prima: \$\$\textbackslash{}delta S = \textbackslash{}int\_\{t\_1\}\^{}\{t\_2\} \textbackslash{}sum\_\{j=1\}\^{}n \textbackslash{}left(\textbackslash{}frac\{\textbackslash{}partial L\}\{\textbackslash{}partial q\_j\}\textbackslash{}delta q\_j + \textbackslash{}frac\{\textbackslash{}partial L\}\{\textbackslash{}partial \textbackslash{}dot\{q\}\_j\}\textbackslash{}delta \textbackslash{}dot\{q\}\_j\textbackslash{}right) dt = 0\$\$ Usando \$\textbackslash{}delta \textbackslash{}dot\{q\}\_j = \textbackslash{}frac\{d\}\{dt\}(\textbackslash{}delta q\_j)\$ e integrando per parti il secondo termine: \$\$\textbackslash{}delta S = \textbackslash{}sum\_\{j=1\}\^{}n \textbackslash{}underbrace\{\textbackslash{}left[\textbackslash{}frac\{\textbackslash{}partial L\}\{\textbackslash{}partial \textbackslash{}dot\{q\}\_j\}\textbackslash{}delta q\_j\textbackslash{}right]\_\{t\_1\}\^{}\{t\_2\}\}\_\{=0\} + \textbackslash{}int\_\{t\_1\}\^{}\{t\_2\} \textbackslash{}sum\_\{j=1\}\^{}n \textbackslash{}left(\textbackslash{}frac\{\textbackslash{}partial L\}\{\textbackslash{}partial q\_j\} - \textbackslash{}frac\{d\}\{dt\}\textbackslash{}frac\{\textbackslash{}partial L\}\{\textbackslash{}partial \textbackslash{}dot\{q\}\_j\}\textbackslash{}right)\textbackslash{}delta q\_j\textbackslash{},dt = 0\$\$ Per il lemma fondamentale del calcolo delle variazioni (essendo le \$\textbackslash{}delta q\_j\$ arbitrarie e indipendenti), otteniamo le \textbf{Equazioni di Eulero-Lagrange}: \$\$\textbackslash{}frac\{d\}\{dt\}\textbackslash{}left(\textbackslash{}frac\{\textbackslash{}partial L\}\{\textbackslash{}partial \textbackslash{}dot\{q\}\_j\}\textbackslash{}right) - \textbackslash{}frac\{\textbackslash{}partial L\}\{\textbackslash{}partial q\_j\} = 0 \textbackslash{}qquad (j = 1, \textbackslash{}dots, n)\$\$
+
+\subsection{2.2 Vantaggi della Formulazione Lagrangiana}
+
+\begin{enumerate}
+  \item \textbf{Invarianza di forma (covarianza)}: le equazioni hanno la stessa forma in \textit{qualunque} sistema di coordinate (cartesiane, polari, sferiche, curvilinee).
+  \item \textbf{Scalare invece di vettori}: basta scrivere due scalari (\$T\$ e \$U\$) invece di scomporre vettori forza e reazioni vincolari.
+  \item \textbf{Invarianza di Gauge}: aggiungere una derivata temporale totale \$L' = L + \textbackslash{}frac\{dF(q,t)\}\{dt\}\$ non cambia le equazioni del moto.
+  \item \textbf{Carica in campo EM}: \$L = \textbackslash{}frac\{1\}\{2\}m\textbackslash{}mathbf\{v\}\^{}2 - q\textbackslash{}phi + q\textbackslash{}mathbf\{v\}\textbackslash{}cdot\textbackslash{}mathbf\{A\}\$ riproduce esattamente la Forza di Lorentz!
+\end{enumerate}
+
+\begin{profbox}{Nota Accademica}
+\textbf{Esempio Svolto 1.1 (Pendolo su Carrello Mobile)}
+
+Un carrello di massa \$M\$ scorre senza attrito su un binario orizzontale (\$x\$). Ad esso è appeso un pendolo semplice di massa \$m\$ e lunghezza \$l\$ (angolo \$\textbackslash{}theta\$ dalla verticale). Trovare le equazioni del moto.
+
+\textbf{Soluzione}:
+
+Coordinate della massa \$m\$: \$x\_m = x + l\textbackslash{}sin\textbackslash{}theta\$, \$y\_m = -l\textbackslash{}cos\textbackslash{}theta\$.
+
+Velocità quadrata: \$\textbackslash{}dot\{x\}\_m\^{}2 + \textbackslash{}dot\{y\}\_m\^{}2 = \textbackslash{}dot\{x\}\^{}2 + l\^{}2\textbackslash{}dot\{\textbackslash{}theta\}\^{}2 + 2l\textbackslash{}dot\{x\}\textbackslash{}dot\{\textbackslash{}theta\}\textbackslash{}cos\textbackslash{}theta\$.
+
+Lagrangiana:
+
+\$\$L = \textbackslash{}frac\{1\}\{2\}(M+m)\textbackslash{}dot\{x\}\^{}2 + \textbackslash{}frac\{1\}\{2\}ml\^{}2\textbackslash{}dot\{\textbackslash{}theta\}\^{}2 + ml\textbackslash{}dot\{x\}\textbackslash{}dot\{\textbackslash{}theta\}\textbackslash{}cos\textbackslash{}theta + mgl\textbackslash{}cos\textbackslash{}theta\$\$
+
+- Coordinate ciclica \$x\$ (\$\textbackslash{}partial L/\textbackslash{}partial x = 0\$): si conserva \$p\_x = (M+m)\textbackslash{}dot\{x\} + ml\textbackslash{}dot\{\textbackslash{}theta\}\textbackslash{}cos\textbackslash{}theta = \textbackslash{}text\{cost\}\$.
+
+- Equazione per \$\textbackslash{}theta\$: \$ml\^{}2\textbackslash{}ddot\{\textbackslash{}theta\} + ml\textbackslash{}ddot\{x\}\textbackslash{}cos\textbackslash{}theta + mgl\textbackslash{}sin\textbackslash{}theta = 0\$.
+\end{profbox}
+
+\section{3. Momenti Coniugati, Coordinate Cicliche e Teorema di Noether}
+
+Definiamo il \textbf{momento generalizzato (coniugato)} a \$q\_j\$: \$\$p\_j \textbackslash{}equiv \textbackslash{}frac\{\textbackslash{}partial L\}\{\textbackslash{}partial \textbackslash{}dot\{q\}\_j\}\$\$ Se una coordinata \$q\_k\$ non compare esplicitamente in \$L\$ (\$\textbackslash{}frac\{\textbackslash{}partial L\}\{\textbackslash{}partial q\_k\} = 0\$), essa si dice \textbf{ciclica} (o ignorabile) e il corrispondente momento \$p\_k\$ è una \textbf{costante del moto} (\$\textbackslash{}dot\{p\}\_k = 0\$).
+
+\subsection{3.1 Teorema di Noether (1918)}
+
+\begin{profbox}{Nota Accademica}
+\textbf{Enunciato}: A ogni \textbf{simmetria continua differenziabile} dell'azione \$S[q]\$ corrisponde una \textbf{quantità conservata} lungo le traiettorie fisiche del sistema.
+\end{profbox}
+
+\textbf{Dimostrazione (simmetria spaziale ad un parametro \$\textbackslash{}varepsilon\$)}: Supponiamo che una trasformazione infinitesima \$q\_j \textbackslash{}to q\_j + \textbackslash{}varepsilon \textbackslash{}eta\_j(q, t)\$ lasci invariata la Lagrangiana fino a una derivata totale: \$\textbackslash{}delta L = \textbackslash{}varepsilon \textbackslash{}frac\{d\textbackslash{}Lambda\}\{dt\}\$. D'altra parte, usando le equazioni di Eulero-Lagrange: \$\$\textbackslash{}delta L = \textbackslash{}sum\_j \textbackslash{}left(\textbackslash{}frac\{\textbackslash{}partial L\}\{\textbackslash{}partial q\_j\}\textbackslash{}delta q\_j + \textbackslash{}frac\{\textbackslash{}partial L\}\{\textbackslash{}partial \textbackslash{}dot\{q\}\_j\}\textbackslash{}delta \textbackslash{}dot\{q\}\_j\textbackslash{}right) = \textbackslash{}sum\_j \textbackslash{}left[\textbackslash{}frac\{d\}\{dt\}\textbackslash{}left(\textbackslash{}frac\{\textbackslash{}partial L\}\{\textbackslash{}partial \textbackslash{}dot\{q\}\_j\}\textbackslash{}right)\textbackslash{}delta q\_j + \textbackslash{}frac\{\textbackslash{}partial L\}\{\textbackslash{}partial \textbackslash{}dot\{q\}\_j\}\textbackslash{}frac\{d\}\{dt\}(\textbackslash{}delta q\_j)\textbackslash{}right] = \textbackslash{}frac\{d\}\{dt\}\textbackslash{}left(\textbackslash{}sum\_j p\_j \textbackslash{}delta q\_j\textbackslash{}right)\$\$ Uguagliando le due espressioni otteniamo la \textbf{Carica di Noether conservata}: \$\$Q = \textbackslash{}sum\_\{j=1\}\^{}n \textbackslash{}frac\{\textbackslash{}partial L\}\{\textbackslash{}partial \textbackslash{}dot\{q\}\_j\}\textbackslash{}eta\_j - \textbackslash{}Lambda = \textbackslash{}text\{cost.\}, \textbackslash{}qquad \textbackslash{}frac\{dQ\}\{dt\} = 0\$\$
+
+\subsection{3.2 Conservazione dell'Energia (Funzione di Jacobi)}
+
+Calcoliamo la derivata totale della Lagrangiana rispetto al tempo: \$\$\textbackslash{}frac\{dL\}\{dt\} = \textbackslash{}sum\_j \textbackslash{}left(\textbackslash{}frac\{\textbackslash{}partial L\}\{\textbackslash{}partial q\_j\}\textbackslash{}dot\{q\}\_j + \textbackslash{}frac\{\textbackslash{}partial L\}\{\textbackslash{}partial \textbackslash{}dot\{q\}\_j\}\textbackslash{}ddot\{q\}\_j\textbackslash{}right) + \textbackslash{}frac\{\textbackslash{}partial L\}\{\textbackslash{}partial t\} = \textbackslash{}frac\{d\}\{dt\}\textbackslash{}left(\textbackslash{}sum\_j \textbackslash{}frac\{\textbackslash{}partial L\}\{\textbackslash{}partial \textbackslash{}dot\{q\}\_j\}\textbackslash{}dot\{q\}\_j\textbackslash{}right) + \textbackslash{}frac\{\textbackslash{}partial L\}\{\textbackslash{}partial t\}\$\$ Riordinando: \$\$\textbackslash{}frac\{d\}\{dt\}\textbackslash{}underbrace\{\textbackslash{}left(\textbackslash{}sum\_\{j=1\}\^{}n \textbackslash{}dot\{q\}\_j \textbackslash{}frac\{\textbackslash{}partial L\}\{\textbackslash{}partial \textbackslash{}dot\{q\}\_j\} - L\textbackslash{}right)\}\_\{h(q,\textbackslash{}dot\{q\},t)\} = -\textbackslash{}frac\{\textbackslash{}partial L\}\{\textbackslash{}partial t\}\$\$ Se \$L\$ non dipende esplicitamente dal tempo (\$\textbackslash{}frac\{\textbackslash{}partial L\}\{\textbackslash{}partial t\} = 0\$), l'\textbf{integrale dell'energia} \$h\$ si conserva. Se inoltre i vincoli sono scleronomi (\$T\$ quadratica omogenea nelle \$\textbackslash{}dot\{q\}\_j\$) e \$U = U(q)\$, allora per il teorema di Eulero sulle funzioni omogenee \$h = 2T - (T - U) = T + U = E\$.
+
+
+\end{document}

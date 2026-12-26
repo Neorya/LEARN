@@ -1,4 +1,4 @@
-# 📦 Vagrant & Hypervisors per System Designer: Corso Completo di Virtualizzazione Hardware
+# Vagrant & Hypervisors per System Designer: Corso Completo di Virtualizzazione Hardware
 
 Benvenuto nel corso **Vagrant & Hardware Virtualization: Dagli Hypervisor ai Cluster Multi-Macchina**.
 Mentre **Docker** virtualizza lo spazio utente condividendo il kernel dell'Host, **Vagrant** orchestra veri **Hypervisor (KVM/QEMU/libvirt, VirtualBox, VMware)** per creare e configurare **Macchine Virtuali complete con Kernel dedicato** a partire da un singolo file dichiarativo in codice (**`Vagrantfile`**).
@@ -10,16 +10,14 @@ Per un **System Designer**, padroneggiare Vagrant e gli Hypervisor significa:
 
 ---
 
-## 📚 Materiali PDF Pronti per lo Studio
+## Materiali PDF Pronti per lo Studio
 
-1. 📘 **[`Vagrant_System_Design_Masterbook.pdf`](./Vagrant_System_Design_Masterbook.pdf)**
-   *Manuale completo di Virtualizzazione Hardware & Vagrant*: architettura degli Hypervisor (`KVM/libvirt` vs `VirtualBox`), ciclo di vita delle VM, `Vagrantfile` Ruby DSL, performance delle Synced Folders (`virtiofs`/`NFS`/`rsync`), topologie di rete virtuale (`NAT`, `Host-Only`, `Bridged`), Provisioning idempotente e architetture Multi-Macchina.
-2. ⚡ **[`Vagrant_Architecture_CheatSheet.pdf`](./Vagrant_Architecture_CheatSheet.pdf)**
-   *Riferimento rapido 1-pagina landscape*: comandi CLI Vagrant, template `Vagrantfile` multi-macchina, matrici decisionali (KVM vs VirtualBox, NAT vs Private vs Public Network, Shared Folders vs NFS vs rsync) e troubleshooting.
+1. **[`Vagrant_System_Design_Masterbook.pdf`](./Vagrant_System_Design_Masterbook.pdf)**   *Manuale completo di Virtualizzazione Hardware & Vagrant*: architettura degli Hypervisor (`KVM/libvirt` vs `VirtualBox`), ciclo di vita delle VM, `Vagrantfile` Ruby DSL, performance delle Synced Folders (`virtiofs`/`NFS`/`rsync`), topologie di rete virtuale (`NAT`, `Host-Only`, `Bridged`), Provisioning idempotente e architetture Multi-Macchina.
+2. **[`Vagrant_Architecture_CheatSheet.pdf`](./Vagrant_Architecture_CheatSheet.pdf)**   *Riferimento rapido 1-pagina landscape*: comandi CLI Vagrant, template `Vagrantfile` multi-macchina, matrici decisionali (KVM vs VirtualBox, NAT vs Private vs Public Network, Shared Folders vs NFS vs rsync) e troubleshooting.
 
 ---
 
-## 🗺️ Mappa del Corso (`docs/`)
+## Mappa del Corso (`docs/`)
 
 ```mermaid
 flowchart LR
@@ -45,7 +43,7 @@ flowchart LR
 
 ---
 
-## 🧪 Laboratori Pratici Guidati Passo-Passo (`labs/`)
+## Laboratori Pratici Guidati Passo-Passo (`labs/`)
 
 | Laboratorio | Tutorial Passo-Passo | Concetto Architetturale che Costruirai |
 | :--- | :--- | :--- |
@@ -56,7 +54,7 @@ flowchart LR
 ---
 
 <!-- UNIVERSITY_LECTURES_START -->
-## 🎓 Lezioni Universitarie (Dispense LaTeX→PDF & Slide Beamer 16:9)
+## Lezioni Universitarie (Dispense LaTeX→PDF & Slide Beamer 16:9)
 
 Ogni capitolo del corso dispone di **Dispensa Universitaria PDF** e **Slide Beamer 16:9 PDF** (con sorgenti `.tex` in `lezioni/<capitolo>/src_latex/`):
 

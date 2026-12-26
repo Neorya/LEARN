@@ -1,4 +1,4 @@
-# 📝 Esame ed Esercizi Svolti — Corso 02 (Meccanica Analitica e Relatività Ristretta)
+# Esame ed Esercizi Svolti — Corso 02 (Meccanica Analitica e Relatività Ristretta)
 
 > **15 problemi d'esame universitario** con soluzioni dettagliate passo-passo. Prova a risolverli autonomamente prima di aprire `<details>`.
 

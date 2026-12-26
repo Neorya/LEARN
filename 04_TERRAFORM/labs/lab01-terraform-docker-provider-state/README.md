@@ -1,11 +1,11 @@
-# 🧪 Lab 01 (Tutorial Guidato): Provisionare Infrastruttura Docker Reale con Terraform (`for_each`, Validation e State)
+# Lab 01 (Tutorial Guidato): Provisionare Infrastruttura Docker Reale con Terraform (`for_each`, Validation e State)
 
 > **Moduli di riferimento**: [Modulo 01 (DAG & Providers)](../../docs/01_Architettura_Core_DAG_e_Providers.md), [Modulo 02 (Variables & Validation)](../../docs/02_Variables_Outputs_Locals_e_Functions.md) e [Modulo 04 (`for_each` vs `count`)](../../docs/04_Meta_Arguments_ForEach_e_Lifecycle.md).
 > **Modalità**: *Learn by Doing* — Userai Terraform e il provider **`kreuzwerker/docker`** per creare e governare sul tuo Docker Engine locale una rete bridge isolata e un cluster di container generati dinamicamente con **`for_each`**!
 
 ---
 
-## 🎯 Topologia Architetturale da Provisionare con Terraform
+## Topologia Architetturale da Provisionare con Terraform
 
 ```mermaid
 flowchart TB
@@ -29,7 +29,7 @@ flowchart TB
 
 ---
 
-## 🛠️ Passo 1: Scrivi `variables.tf` con Mappa Tipizzata e Blocco `validation`
+## Passo 1: Scrivi `variables.tf` con Mappa Tipizzata e Blocco `validation`
 
 Nella cartella corrente (`04_TERRAFORM/labs/lab01-terraform-docker-provider-state`), crea il file **`variables.tf`**:
 1. Definisci `variable "environment"` (`type = string`, `default = "dev"`) con un blocco **`validation`** che accetta solo `"dev"`, `"staging"` o `"prod"`.
@@ -40,7 +40,7 @@ Nella cartella corrente (`04_TERRAFORM/labs/lab01-terraform-docker-provider-stat
 
 ---
 
-## 🛠️ Passo 2: Scrivi `main.tf` con Provider Docker e `for_each`
+## Passo 2: Scrivi `main.tf` con Provider Docker e `for_each`
 
 Crea il file **`main.tf`** nella stessa cartella:
 1. Dichiara il provider `docker` (`source = "kreuzwerker/docker"`, `version = "~> 3.0"`).
@@ -55,7 +55,7 @@ Crea il file **`main.tf`** nella stessa cartella:
 5. Aggiungi un **`output "service_urls"`** che usa un'espressione `for` per stampare la mappa `{ for k, v in var.services : k => "http://127.0.0.1:${v.external_port}" }`.
 
 <details>
-<summary>💡 <b>Clicca qui per verificare <code>variables.tf</code> e <code>main.tf</code> dopo averli scritti</b></summary>
+<summary> <b>Clicca qui per verificare <code>variables.tf</code> e <code>main.tf</code> dopo averli scritti</b></summary>
 
 ```hcl
 # variables.tf
@@ -132,12 +132,12 @@ output "service_urls" {
 
 ---
 
-## 🛠️ Passo 3: Provisiona l'Infrastruttura e Testa la Superiorità di `for_each`!
+## Passo 3: Provisiona l'Infrastruttura e Testa la Superiorità di `for_each`!
 
 ```bash
 # 1. Inizializza e verifica che la regola validation blocchi un ambiente invalido!
 terraform init
-terraform plan -var="environment=ambiente_inventato" || echo "✅ Bloccato dal blocco validation!"
+terraform plan -var="environment=ambiente_inventato" || echo " Bloccato dal blocco validation!"
 
 # 2. Ora provisiona l'intero cluster Docker con apply!
 terraform apply -auto-approve
@@ -156,7 +156,7 @@ Guarda l'output di `terraform state list`:
 2. Esegui `terraform plan`:
    Noterai **`Plan: 0 to add, 0 to change, 1 to destroy`** (viene distrutto **solo** `microservices["auth"]`, mentre `orders` e `payments` non subiscono nemmeno 1 millisecondo di interruzione!).
 
-## 🧹 Pulizia
+## Pulizia
 ```bash
 terraform destroy -auto-approve
 ```

@@ -1,4 +1,4 @@
-# 🌌 Corso 02 — Meccanica Analitica e Relatività Ristretta
+# Corso 02 — Meccanica Analitica e Relatività Ristretta
 
 > **Livello**: 2 (Triennale Intermedio)  
 > **Prerequisiti**: [Corso 01 — Matematica per la Fisica e Fisica Classica](../01_MATH_AND_CLASSICAL_PHYSICS/README.md)  
@@ -8,7 +8,7 @@ Questo corso compie il salto dalla meccanica vettoriale di Newton alla formulazi
 
 ---
 
-## 🗺️ Mappa degli Argomenti
+## Mappa degli Argomenti
 
 ```mermaid
 flowchart LR
@@ -24,7 +24,7 @@ flowchart LR
 
 ---
 
-## 📖 Indice del Corso
+## Indice del Corso
 
 ### Dispense Teoriche (`docs/`)
 1. [01_MECCANICA_LAGRANGIANA_E_NOETHER.md](./docs/01_MECCANICA_LAGRANGIANA_E_NOETHER.md) — Vincoli olonomi/anolonomi, Coordinate generalizzate, Principio di D'Alembert, Principio di Minima Azione di Hamilton, Equazioni di Eulero-Lagrange, **Teorema di Noether** (simmetrie $\leftrightarrow$ leggi di conservazione).
@@ -33,6 +33,21 @@ flowchart LR
 4. [04_SPAZIOTEMPO_MINKOWSKI_E_DINAMICA_RELATIVISTICA.md](./docs/04_SPAZIOTEMPO_MINKOWSKI_E_DINAMICA_RELATIVISTICA.md) — Spazio-Tempo di Minkowski e metrica $\eta_{\mu\nu}$, Cono di luce e causalità, Quadrivettori, Dinamica Relativistica $E^2 = (pc)^2 + (mc^2)^2$, Urti relativistici e Tensore EM $F^{\mu\nu}$.
 
 ### Esami, Laboratori e PDF
-- 📝 **Esame Svolto (15 problemi universitari)**: [exam_prep/ESAME_ED_ESERCIZI_SVOLTI.md](./exam_prep/ESAME_ED_ESERCIZI_SVOLTI.md)
-- 💻 **Laboratorio Computazionale Python**: [labs/lab01_simulazione/README.md](./labs/lab01_simulazione/README.md)
-- 📄 **Study Guide PDF**: [02_ANALYTICAL_AND_RELATIVITY_Study_Guide.pdf](./02_ANALYTICAL_AND_RELATIVITY_Study_Guide.pdf) (sorgente: [src_pdf/study_guide.tex](./src_pdf/study_guide.tex))
+- **Esame Svolto (15 problemi universitari)**: [exam_prep/ESAME_ED_ESERCIZI_SVOLTI.md](./exam_prep/ESAME_ED_ESERCIZI_SVOLTI.md)
+- **Laboratorio Computazionale Python**: [labs/lab01_simulazione/README.md](./labs/lab01_simulazione/README.md)
+- **Study Guide PDF**: [02_ANALYTICAL_AND_RELATIVITY_Study_Guide.pdf](./02_ANALYTICAL_AND_RELATIVITY_Study_Guide.pdf) (sorgente: [src_pdf/study_guide.tex](./src_pdf/study_guide.tex))
+
+---
+
+<!-- UNIVERSITY_LECTURES_START -->
+## Lezioni Universitarie (Dispense LaTeX->PDF & Slide Beamer 16:9)
+
+Ogni capitolo del corso dispone di **Dispensa Universitaria PDF** e **Slide Beamer 16:9 PDF** (con sorgenti `.tex` in `lezioni/<capitolo>/src_latex/`):
+
+| Lez. | Argomento | Appunti MD | Dispensa PDF | Slide Beamer 16:9 |
+| :---: | :--- | :---: | :---: | :---: |
+| **01** | Capitolo 01 — Meccanica Lagrangiana e Teorema di Noether | [MD](./docs/01_MECCANICA_LAGRANGIANA_E_NOETHER.md) | [Dispensa PDF](./lezioni/01_MECCANICA_LAGRANGIANA_E_NOETHER/dispensa_01_MECCANICA_LAGRANGIANA_E_NOETHER.pdf) | [Slide PDF](./lezioni/01_MECCANICA_LAGRANGIANA_E_NOETHER/slide_01_MECCANICA_LAGRANGIANA_E_NOETHER.pdf) |
+| **02** | Capitolo 02 — Meccanica Hamiltoniana, Spazio delle Fasi e Caos | [MD](./docs/02_MECCANICA_HAMILTONIANA_E_CAOS.md) | [Dispensa PDF](./lezioni/02_MECCANICA_HAMILTONIANA_E_CAOS/dispensa_02_MECCANICA_HAMILTONIANA_E_CAOS.pdf) | [Slide PDF](./lezioni/02_MECCANICA_HAMILTONIANA_E_CAOS/slide_02_MECCANICA_HAMILTONIANA_E_CAOS.pdf) |
+| **03** | Capitolo 03 — Relatività Ristretta: Postulati e Cinematica | [MD](./docs/03_RELATIVITA_RISTRETTA_CINEMATICA.md) | [Dispensa PDF](./lezioni/03_RELATIVITA_RISTRETTA_CINEMATICA/dispensa_03_RELATIVITA_RISTRETTA_CINEMATICA.pdf) | [Slide PDF](./lezioni/03_RELATIVITA_RISTRETTA_CINEMATICA/slide_03_RELATIVITA_RISTRETTA_CINEMATICA.pdf) |
+| **04** | Capitolo 04 — Spaziotempo di Minkowski e Dinamica Relativistica | [MD](./docs/04_SPAZIOTEMPO_MINKOWSKI_E_DINAMICA_RELATIVISTICA.md) | [Dispensa PDF](./lezioni/04_SPAZIOTEMPO_MINKOWSKI_E_DINAMICA_RELATIVISTICA/dispensa_04_SPAZIOTEMPO_MINKOWSKI_E_DINAMICA_RELATIVISTICA.pdf) | [Slide PDF](./lezioni/04_SPAZIOTEMPO_MINKOWSKI_E_DINAMICA_RELATIVISTICA/slide_04_SPAZIOTEMPO_MINKOWSKI_E_DINAMICA_RELATIVISTICA.pdf) |
+<!-- UNIVERSITY_LECTURES_END -->

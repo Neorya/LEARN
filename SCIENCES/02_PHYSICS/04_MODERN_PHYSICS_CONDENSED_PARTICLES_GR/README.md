@@ -50,3 +50,18 @@ graph TD
 3. **Descrivere interazioni nucleari e subnucleari** nel linguaggio del Modello Standard, delle simmetrie di gauge e dei diagrammi di Feynman.
 4. **Applicare la geometria differenziale alla gravitazione** per studiare buchi neri, onde gravitazionali ed espansione cosmologica $\Lambda\text{CDM}$.
 5. **Collegare i principi fondamentali alle tecnologie moderne**, dall'elettronica rad-hard e GPS fino al geodesic ray-marching in Computer Graphics.
+
+---
+
+<!-- UNIVERSITY_LECTURES_START -->
+## Lezioni Universitarie (Dispense LaTeX->PDF & Slide Beamer 16:9)
+
+Ogni capitolo del corso dispone di **Dispensa Universitaria PDF** e **Slide Beamer 16:9 PDF** (con sorgenti `.tex` in `lezioni/<capitolo>/src_latex/`):
+
+| Lez. | Argomento | Appunti MD | Dispensa PDF | Slide Beamer 16:9 |
+| :---: | :--- | :---: | :---: | :---: |
+| **01** | Capitolo 1 — Fisica dello Stato Solido: Reticoli Cristallini, Spazio Reciproco e Fononi | [MD](./docs/01_STATO_SOLIDO_RETICOLI_E_FONONI.md) | [Dispensa PDF](./lezioni/01_STATO_SOLIDO_RETICOLI_E_FONONI/dispensa_01_STATO_SOLIDO_RETICOLI_E_FONONI.pdf) | [Slide PDF](./lezioni/01_STATO_SOLIDO_RETICOLI_E_FONONI/slide_01_STATO_SOLIDO_RETICOLI_E_FONONI.pdf) |
+| **02** | Capitolo 2 — Bande Elettroniche, Semiconduttori, Magnetismo e Superconduttività BCS | [MD](./docs/02_BANDE_SEMICONDUTTORI_MAGNETISMO_BCS.md) | [Dispensa PDF](./lezioni/02_BANDE_SEMICONDUTTORI_MAGNETISMO_BCS/dispensa_02_BANDE_SEMICONDUTTORI_MAGNETISMO_BCS.pdf) | [Slide PDF](./lezioni/02_BANDE_SEMICONDUTTORI_MAGNETISMO_BCS/slide_02_BANDE_SEMICONDUTTORI_MAGNETISMO_BCS.pdf) |
+| **03** | Capitolo 3 — Fisica Nucleare, Modello Standard e Introduzione alla QFT | [MD](./docs/03_FISICA_NUCLEARE_PARTICELLE_E_QFT.md) | [Dispensa PDF](./lezioni/03_FISICA_NUCLEARE_PARTICELLE_E_QFT/dispensa_03_FISICA_NUCLEARE_PARTICELLE_E_QFT.pdf) | [Slide PDF](./lezioni/03_FISICA_NUCLEARE_PARTICELLE_E_QFT/slide_03_FISICA_NUCLEARE_PARTICELLE_E_QFT.pdf) |
+| **04** | Capitolo 4 — Relatività Generale, Astrofisica e Cosmologia | [MD](./docs/04_RELATIVITA_GENERALE_ASTROFISICA_COSMOLOGIA.md) | [Dispensa PDF](./lezioni/04_RELATIVITA_GENERALE_ASTROFISICA_COSMOLOGIA/dispensa_04_RELATIVITA_GENERALE_ASTROFISICA_COSMOLOGIA.pdf) | [Slide PDF](./lezioni/04_RELATIVITA_GENERALE_ASTROFISICA_COSMOLOGIA/slide_04_RELATIVITA_GENERALE_ASTROFISICA_COSMOLOGIA.pdf) |
+<!-- UNIVERSITY_LECTURES_END -->

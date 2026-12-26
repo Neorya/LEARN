@@ -1,11 +1,11 @@
-# 🧪 Lab 02 (Tutorial Guidato): Progettare un Modulo Riutilizzabile e Topologia Multi-Ambiente (`dev` vs `prod`)
+# Lab 02 (Tutorial Guidato): Progettare un Modulo Riutilizzabile e Topologia Multi-Ambiente (`dev` vs `prod`)
 
 > **Modulo di riferimento**: [Modulo 05 — Architettura a Moduli Riutilizzabili e Multi-Environment](../../docs/05_Moduli_Riutilizzabili_e_Multi_Environment.md).
 > **Modalità**: *Learn by Doing* — Costruirai la vera architettura enterprise usata nelle grandi aziende Cloud: un **Child Module** riutilizzabile (`modules/app-tier/`) istanziato da due ambienti completamente isolati (`environments/dev/` e `environments/prod/`), ciascuno con il **proprio file `terraform.tfstate` indipendente** (Blast Radius zero!).
 
 ---
 
-## 🎯 Struttura Enterprise che Costruirai
+## Struttura Enterprise che Costruirai
 
 Crea subito l'albero delle directory dentro `04_TERRAFORM/labs/lab02-moduli-e-multi-environment`:
 ```bash
@@ -30,7 +30,7 @@ lab02-moduli-e-multi-environment/
 
 ---
 
-## 🛠️ Passo 1: Costruisci il Child Module (`modules/app-tier/`)
+## Passo 1: Costruisci il Child Module (`modules/app-tier/`)
 
 Ricorda la regola d'oro del Modulo 05: **un Child Module NON contiene mai `provider "docker" {}`**, ma solo `required_providers`, `variables`, `resources` e `outputs`!
 
@@ -48,7 +48,7 @@ Ricorda la regola d'oro del Modulo 05: **un Child Module NON contiene mai `provi
    * Espone `network_name` e la lista `endpoints` dei container creati.
 
 <details>
-<summary>💡 <b>Clicca qui per verificare i file del tuo Child Module <code>modules/app-tier/</code></b></summary>
+<summary> <b>Clicca qui per verificare i file del tuo Child Module <code>modules/app-tier/</code></b></summary>
 
 ```hcl
 # modules/app-tier/versions.tf
@@ -110,7 +110,7 @@ output "endpoints" {
 
 ---
 
-## 🛠️ Passo 2: Istanzia il Modulo in `environments/dev/main.tf` e `environments/prod/main.tf`
+## Passo 2: Istanzia il Modulo in `environments/dev/main.tf` e `environments/prod/main.tf`
 
 Ora guarda quanto diventano semplici, leggibili e sicuri i file dei singoli ambienti!
 
@@ -124,7 +124,7 @@ Ora guarda quanto diventano semplici, leggibili e sicuri i file dei singoli ambi
    * Aggiungi un `output "prod_endpoints" { value = module.api_stack.endpoints }`.
 
 <details>
-<summary>💡 <b>Verifica <code>environments/dev/main.tf</code> e <code>environments/prod/main.tf</code></b></summary>
+<summary> <b>Verifica <code>environments/dev/main.tf</code> e <code>environments/prod/main.tf</code></b></summary>
 
 ```hcl
 # environments/dev/main.tf
@@ -179,7 +179,7 @@ output "prod_endpoints" {
 
 ---
 
-## 🛠️ Passo 3: Verifica l'Isolamento del Blast Radius tra `dev` e `prod`!
+## Passo 3: Verifica l'Isolamento del Blast Radius tra `dev` e `prod`!
 
 ```bash
 # 1. Entra in DEV e fai il deploy dell'ambiente di sviluppo:
@@ -202,7 +202,7 @@ terraform destroy -auto-approve
 docker ps --filter "name=prod-"
 ```
 
-## 🧹 Pulizia Finale
+## Pulizia Finale
 ```bash
 cd ../prod && terraform destroy -auto-approve
 ```

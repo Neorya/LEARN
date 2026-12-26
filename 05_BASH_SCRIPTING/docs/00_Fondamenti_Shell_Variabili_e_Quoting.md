@@ -35,11 +35,11 @@ Uno degli errori più gravi in Bash è lasciare le variabili senza virgolette (*
 
 ### Command Substitution: Usa sempre `$(...)`, mai i backtick `` `...` ``
 ```bash
-# ✅ Moderno, leggibile e annidabile:
+# Moderno, leggibile e annidabile:
 TODAY=$(date +%Y-%m-%d)
 HOST_IP=$(hostname -I | awk '{print $1}')
 
-# ❌ Vecchio stile deprecato (difficile da leggere e annidare):
+# Vecchio stile deprecato (difficile da leggere e annidare):
 TODAY=`date +%Y-%m-%d`
 ```
 

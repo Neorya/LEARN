@@ -1,11 +1,11 @@
-# 🧪 Lab 02 (Tutorial Guidato): Multi-Stage Builds, Layer Caching e Riduzione dell'Attack Surface
+# Lab 02 (Tutorial Guidato): Multi-Stage Builds, Layer Caching e Riduzione dell'Attack Surface
 
 > **Modulo di riferimento**: [Modulo 02 (Image Engineering & Multi-Stage)](./docs/02_Image_Engineering_e_MultiStage.md).
 > **Modalità**: *Learn by Doing* — Segui i passi di questo tutorial per scrivere i tuoi file, compilare le immagini e misurare l'impatto architetturale delle tue scelte.
 
 ---
 
-## 🎯 Scenario di System Design
+## Scenario di System Design
 
 Un team di sviluppo ha creato un microservizio ad alte prestazioni, ma l'immagine Docker che viene distribuita in produzione pesa **oltre 450 MB**, impiega **40 secondi** per essere scaricata durante gli eventi di Auto-Scaling (Cold Start alto) e lo scanner di sicurezza aziendale segnala **decine di vulnerabilità CVE** perché dentro il container di produzione sono presenti `gcc`, `curl`, `git`, `apt` e una shell `bash` che gira come `root`.
 
@@ -15,7 +15,7 @@ Il tuo compito come System Designer è:
 
 ---
 
-## 🛠️ Passo 1: Crea il Microservizio Sorgente
+## Passo 1: Crea il Microservizio Sorgente
 
 Nella cartella corrente (`labs/lab02-multistage-optimization`), crea un semplice programma in C (o Go, se preferisci) chiamato **`engine.c`** che simula il binario core del tuo microservizio.
 
@@ -27,7 +27,7 @@ Scrivi un programma C di poche righe che include `<stdio.h>` e `<unistd.h>`, e n
 e restituisce `0`.
 
 <details>
-<summary>💡 <b>Suggerimento per <code>engine.c</code> se non ricordi la sintassi C</b></summary>
+<summary> <b>Suggerimento per <code>engine.c</code> se non ricordi la sintassi C</b></summary>
 
 ```c
 #include <stdio.h>
@@ -42,7 +42,7 @@ int main(void) {
 
 ---
 
-## 🛠️ Passo 2: Costruisci l'Anti-Pattern (`Dockerfile.naive`)
+## Passo 2: Costruisci l'Anti-Pattern (`Dockerfile.naive`)
 
 Per apprezzare il guadagno architetturale, crea prima il file **`Dockerfile.naive`** che rappresenta come il 70% degli sviluppatori alle prime armi scrive un Dockerfile:
 
@@ -74,7 +74,7 @@ docker run --rm --entrypoint sh lab02:naive -c "id && which gcc curl git bash"
 
 ---
 
-## 🛠️ Passo 3: Proteggi il Build Context con `.dockerignore`
+## Passo 3: Proteggi il Build Context con `.dockerignore`
 
 Prima di scrivere il Dockerfile di produzione, crea un file chiamato **`.dockerignore`** nella cartella corrente.
 
@@ -87,7 +87,7 @@ Fai in modo che il client Docker **non invii mai** al builder file inutili o sen
 
 ---
 
-## 🛠️ Passo 4: Progetta il Multi-Stage Build (`Dockerfile.production`)
+## Passo 4: Progetta il Multi-Stage Build (`Dockerfile.production`)
 
 Ora crea il file **`Dockerfile.production`** dividendolo in **due stage completamente separati**:
 
@@ -111,7 +111,7 @@ Ora crea il file **`Dockerfile.production`** dividendolo in **due stage completa
 
 ---
 
-## 🛠️ Passo 5: Confronta i Risultati Architetturali!
+## Passo 5: Confronta i Risultati Architetturali!
 
 Esegui nel terminale:
 ```bash
@@ -133,7 +133,7 @@ docker run --rm --entrypoint sh lab02:production -c "ls -la /src 2>/dev/null || 
 
 ---
 
-## 🏆 Sfida Extra da System Designer: Il Container da 20 KB con `FROM scratch`
+## Sfida Extra da System Designer: Il Container da 20 KB con `FROM scratch`
 
 Poiché nello Stage 1 hai compilato `engine.c` con il flag **`-static`** (nessuna dipendenza da librerie dinamiche `.so`), il binario `/out/engine` può comunicare direttamente con il kernel Linux tramite system calls senza bisogno di alcun file di sistema operativo!
 

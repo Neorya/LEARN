@@ -1,0 +1,137 @@
+\documentclass[11pt,a4paper]{article}
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage[italian]{babel}
+\usepackage{lmodern}
+\usepackage[margin=2.0cm, headheight=15pt]{geometry}
+\usepackage{xcolor}
+\usepackage[most]{tcolorbox}
+\usepackage{listings}
+\usepackage{fancyhdr}
+\usepackage{hyperref}
+\usepackage{booktabs}
+\usepackage{tabularx}
+\usepackage{array}
+\usepackage{enumitem}
+
+\definecolor{navy}{HTML}{0F172A}
+\definecolor{academicblue}{HTML}{1D4ED8}
+\definecolor{tealaccent}{HTML}{0F766E}
+\definecolor{warmorange}{HTML}{C2410C}
+\definecolor{dangerred}{HTML}{B91C1C}
+\definecolor{slate}{HTML}{334155}
+\definecolor{codebg}{HTML}{F8FAFC}
+\definecolor{bluebg}{HTML}{EFF6FF}
+\definecolor{tealbg}{HTML}{F0FDFA}
+\definecolor{warnbg}{HTML}{FFF7ED}
+\definecolor{redbg}{HTML}{FEF2F2}
+
+\hypersetup{colorlinks=true, linkcolor=academicblue, urlcolor=tealaccent}
+\lstset{
+    basicstyle=\ttfamily\footnotesize,
+    backgroundcolor=\color{codebg},
+    frame=single,
+    rulecolor=\color{slate!30},
+    breaklines=true,
+    columns=fullflexible,
+    keepspaces=true,
+    xleftmargin=4pt,
+    xrightmargin=4pt
+}
+
+\pagestyle{fancy}\fancyhf{}
+\fancyhead[L]{\textcolor{slate}{\small\textbf{03 QUANTUM AND STATISTICAL MECHANICS --- Lezione 02}}}
+\fancyhead[R]{\textcolor{slate}{\small Capitolo 02 --- Formalismo di Dirac, Momento Angolare, Id...}}
+\fancyfoot[C]{\textcolor{slate}{\small Accademia LEARN --- Pagina \thepage}}
+\renewcommand{\headrulewidth}{0.4pt}
+
+\newtcolorbox{defbox}[1]{colback=bluebg, colframe=academicblue, fonttitle=\bfseries, title={#1}, arc=3pt, boxrule=0.8pt, breakable}
+\newtcolorbox{profbox}[1]{colback=tealbg, colframe=tealaccent, fonttitle=\bfseries, title={#1}, arc=3pt, boxrule=0.8pt, breakable}
+\newtcolorbox{trapbox}[1]{colback=redbg, colframe=dangerred, fonttitle=\bfseries, title={#1}, arc=3pt, boxrule=0.8pt, breakable}
+
+\setlength{\parskip}{0.5em}
+\setlength{\parindent}{0pt}
+\setlist[itemize]{leftmargin=1.4em, itemsep=2pt, topsep=3pt}
+\setlist[enumerate]{leftmargin=1.6em, itemsep=2pt, topsep=3pt}
+
+\begin{document}
+
+\begin{tcolorbox}[colback=navy, colframe=navy, coltext=white, arc=4pt, boxrule=0pt, top=11pt, bottom=11pt, left=14pt, right=14pt]
+    {\small\texttt{ACCADEMIA LEARN --- CORSO UNIVERSITARIO: 03 QUANTUM AND STATISTICAL MECHANICS}}\\[0.25cm]
+    {\LARGE\bfseries Lezione 02: Capitolo 02 --- Formalismo di Dirac, Momento Angolare, Idrogeno e Spin 1/2}\\[0.25cm]
+    {\small\textcolor{cyan!70!white}{Dispensa Accademica \LaTeX/PDF $\bullet$ Sorgente: \texttt{docs/02\_FORMALISMO\_DI\_DIRAC\_E\_MOMENTO\_ANGOLARE.md}}}
+\end{tcolorbox}
+
+\tableofcontents
+\vspace{0.35cm}
+
+\begin{profbox}{Nota Accademica}
+\textbf{Corso}: 03 --- Meccanica Quantistica e Meccanica Statistica
+
+\textbf{Obiettivi}: Padroneggiare i postulati della meccanica quantistica nel formalismo bra-ket di Dirac, il principio di indeterminazione generalizzato, l'algebra del momento angolare orbitale, la soluzione esatta dell'atomo di idrogeno e la teoria dello spin \$1/2\$.
+\end{profbox}
+
+\section{1. Formalismo di Dirac e Postulati della Meccanica Quantistica}
+
+Lo spazio degli stati fisici è uno \textbf{spazio di Hilbert} complesso \$\textbackslash{}mathcal\{H\}\$ dotato di prodotto interno \$\textbackslash{}langle \textbackslash{}phi | \textbackslash{}psi \textbackslash{}rangle\$:
+
+\begin{itemize}
+  \item \textbf{Ket} \$|\textbackslash{}psi\textbackslash{}rangle\$: vettore colonna in \$\textbackslash{}mathcal\{H\}\$.
+  \item \textbf{Bra} \$\textbackslash{}langle\textbackslash{}phi|\$: funzionale lineare duale (vettore riga coniugato trasposto, \$|\textbackslash{}psi\textbackslash{}rangle\^{}\textbackslash{}dagger = \textbackslash{}langle\textbackslash{}psi|\$).
+  \item \textbf{Proprietà}: \$\textbackslash{}langle\textbackslash{}phi|\textbackslash{}psi\textbackslash{}rangle = \textbackslash{}langle\textbackslash{}psi|\textbackslash{}phi\textbackslash{}rangle\^{}*\$, norma \$\textbackslash{}|\textbackslash{}psi\textbackslash{}| = \textbackslash{}sqrt\{\textbackslash{}langle\textbackslash{}psi|\textbackslash{}psi\textbackslash{}rangle\} = 1\$.
+  \item \textbf{Relazione di completezza} su una base ortonormale \$\textbackslash{}\{|u\_n\textbackslash{}rangle\textbackslash{}\}\$: \$\textbackslash{}sum\_n |u\_n\textbackslash{}rangle\textbackslash{}langle u\_n| = \textbackslash{}hat\{I\}\$.
+\end{itemize}
+
+\subsection{1.1 I 5 Postulati Operativi}
+
+\begin{enumerate}
+  \item \textbf{Stato}: descritto da un raggio normalizzato \$|\textbackslash{}psi\textbackslash{}rangle \textbackslash{}in \textbackslash{}mathcal\{H\}\$.
+  \item \textbf{Osservabili}: ogni grandezza fisica misurabile è rappresentata da un \textbf{operatore Hermitiano (autoaggiunto)} \$\textbackslash{}hat\{A\} = \textbackslash{}hat\{A\}\^{}\textbackslash{}dagger\$. Gli autovalori \$a\_n\$ sono \textbf{reali} e gli autostati relativi ad autovalori distinti sono \textbf{ortogonali} (Teorema Spettrale).
+  \item \textbf{Misura e Regola di Born}: la misura di \$\textbackslash{}hat\{A\}\$ sullo stato \$|\textbackslash{}psi\textbackslash{}rangle\$ può dare solo uno degli autovalori \$a\_n\$, con probabilità \$P(a\_n) = |\textbackslash{}langle a\_n | \textbackslash{}psi \textbackslash{}rangle|\^{}2\$. Valore di aspettazione: \$\textbackslash{}langle \textbackslash{}hat\{A\} \textbackslash{}rangle = \textbackslash{}langle\textbackslash{}psi|\textbackslash{}hat\{A\}|\textbackslash{}psi\textbackslash{}rangle\$.
+  \item \textbf{Collasso della Funzione d'Onda}: subito dopo aver misurato \$a\_n\$, lo stato si proietta in \$|a\_n\textbackslash{}rangle\$.
+  \item \textbf{Evoluzione Unitaria}: tra una misura e l'altra, \$|\textbackslash{}psi(t)\textbackslash{}rangle = \textbackslash{}hat\{U\}(t)|\textbackslash{}psi(0)\textbackslash{}rangle\$ obbedisce a \$i\textbackslash{}hbar\textbackslash{}frac\{d\}\{dt\}|\textbackslash{}psi(t)\textbackslash{}rangle = \textbackslash{}hat\{H\}|\textbackslash{}psi(t)\textbackslash{}rangle\$ (per \$\textbackslash{}hat\{H\}\$ indipendente dal tempo, \$\textbackslash{}hat\{U\}(t) = e\^{}\{-i\textbackslash{}hat\{H\}t/\textbackslash{}hbar\}\$).
+\end{enumerate}
+
+\section{2. Commutatori e Indeterminazione Generalizzata di Heisenberg}
+
+Due osservabili \$\textbackslash{}hat\{A\}\$ e \$\textbackslash{}hat\{B\}\$ sono \textbf{compatibili} (ammettono una base comune di autostati e possono essere misurate simultaneamente con precisione arbitraria) se e solo se \textbf{commutano}: \$[\textbackslash{}hat\{A\}, \textbackslash{}hat\{B\}] = \textbackslash{}hat\{A\}\textbackslash{}hat\{B\} - \textbackslash{}hat\{B\}\textbackslash{}hat\{A\} = 0\$.
+
+\subsection{2.1 Relazione di Indeterminazione di Robertson-Heisenberg}
+
+Definita l'incertezza (deviazione standard) \$\textbackslash{}Delta A = \textbackslash{}sqrt\{\textbackslash{}langle\textbackslash{}hat\{A\}\^{}2\textbackslash{}rangle - \textbackslash{}langle\textbackslash{}hat\{A\}\textbackslash{}rangle\^{}2\}\$, applicando la disuguaglianza di Cauchy-Schwarz in \$\textbackslash{}mathcal\{H\}\$ si dimostra per qualsiasi coppia di operatori hermitiani: \$\$\textbackslash{}Delta A \textbackslash{}cdot \textbackslash{}Delta B \textbackslash{}ge \textbackslash{}frac\{1\}\{2\}\textbackslash{}left|\textbackslash{}langle [\textbackslash{}hat\{A\}, \textbackslash{}hat\{B\}] \textbackslash{}rangle\textbackslash{}right|\$\$ Per posizione e impulso, \$[\textbackslash{}hat\{x\}, \textbackslash{}hat\{p\}\_x] = i\textbackslash{}hbar\$, da cui il \textbf{Principio di Indeterminazione di Heisenberg}: \$\$\textbackslash{}Delta x \textbackslash{}cdot \textbackslash{}Delta p\_x \textbackslash{}ge \textbackslash{}frac\{\textbackslash{}hbar\}\{2\}\$\$ (Per energia-tempo: \$\textbackslash{}Delta E \textbackslash{}cdot \textbackslash{}Delta t \textbackslash{}ge \textbackslash{}hbar/2\$, dove \$\textbackslash{}Delta t\$ è la scala temporale su cui evolve sensibilmente il valore medio di un'osservabile).
+
+\section{3. Momento Angolare Orbitale e Armoniche Sferiche}
+
+L'operatore momento angolare orbitale \$\textbackslash{}hat\{\textbackslash{}mathbf\{L\}\} = \textbackslash{}hat\{\textbackslash{}mathbf\{r\}\} \textbackslash{}times \textbackslash{}hat\{\textbackslash{}mathbf\{p\}\}\$ soddisfa le relazioni di commutazione dell'algebra \$\textbackslash{}mathfrak\{so\}(3)\$: \$\$[\textbackslash{}hat\{L\}\_i, \textbackslash{}hat\{L\}\_j] = i\textbackslash{}hbar \textbackslash{}varepsilon\_\{ijk\} \textbackslash{}hat\{L\}\_k, \textbackslash{}qquad [\textbackslash{}hat\{L\}\^{}2, \textbackslash{}hat\{L\}\_i] = 0\$\$ Poiché \$\textbackslash{}hat\{L\}\^{}2\$ e \$\textbackslash{}hat\{L\}\_z\$ commutano, ammettono autostati simultanei \$|l, m\textbackslash{}rangle\$ (rappresentati in coordinate sferiche dalle \textbf{Armoniche Sferiche} \$Y\_l\^{}m(\textbackslash{}theta, \textbackslash{}varphi)\$): \$\$\textbackslash{}hat\{L\}\^{}2 |l, m\textbackslash{}rangle = \textbackslash{}hbar\^{}2 l(l+1)|l, m\textbackslash{}rangle, \textbackslash{}qquad \textbackslash{}hat\{L\}\_z |l, m\textbackslash{}rangle = \textbackslash{}hbar m |l, m\textbackslash{}rangle\$\$ dove \$l = 0, 1, 2, \textbackslash{}dots\$ e \$m = -l, -l+1, \textbackslash{}dots, +l\$ (\$2l+1\$ valori). Usando gli operatori di scala \$\textbackslash{}hat\{L\}\_\textbackslash{}pm = \textbackslash{}hat\{L\}\_x \textbackslash{}pm i\textbackslash{}hat\{L\}\_y\$: \$\$\textbackslash{}hat\{L\}\_\textbackslash{}pm |l, m\textbackslash{}rangle = \textbackslash{}hbar\textbackslash{}sqrt\{l(l+1) - m(m\textbackslash{}pm 1)\}|l, m\textbackslash{}pm 1\textbackslash{}rangle\$\$
+
+\section{4. L'Atomo di Idrogeno}
+
+Per un elettrone in campo coulombiano centrale \$V(r) = -\textbackslash{}frac\{e\^{}2\}\{4\textbackslash{}pi\textbackslash{}varepsilon\_0 r\}\$ (con massa ridotta \$\textbackslash{}mu \textbackslash{}approx m\_e\$), l'equazione di Schrödinger in coordinate sferiche si separa in \$\textbackslash{}psi\_\{nlm\}(r, \textbackslash{}theta, \textbackslash{}varphi) = R\_\{nl\}(r) Y\_l\^{}m(\textbackslash{}theta, \textbackslash{}varphi)\$.
+
+L'equazione radiale per \$u(r) = r R(r)\$ è un problema 1D col potenziale efficace \$V\_\{\textbackslash{}text\{eff\}\}(r) = -\textbackslash{}frac\{e\^{}2\}\{4\textbackslash{}pi\textbackslash{}varepsilon\_0 r\} + \textbackslash{}frac\{\textbackslash{}hbar\^{}2 l(l+1)\}\{2\textbackslash{}mu r\^{}2\}\$. Imponendo la normalizzabilità per \$r \textbackslash{}to \textbackslash{}infty\$ (troncamento dei polinomi associati di Laguerre), emergono tre numeri quantici e lo spettro di Bohr:
+
+\begin{itemize}
+  \item \textbf{Numero quantico principale}: \$n = 1, 2, 3, \textbackslash{}dots\$
+  \item \textbf{Numero quantico orbitale}: \$l = 0, 1, \textbackslash{}dots, n-1\$ (\$s, p, d, f, \textbackslash{}dots\$)
+  \item \textbf{Numero quantico magnetico}: \$m = -l, \textbackslash{}dots, +l\$
+  \item \textbf{Livelli energetici} (dipendenti solo da \$n\$, con degenerazione accidentale \$n\^{}2\$, o \$2n\^{}2\$ includendo lo spin): \$\$E\_n = -\textbackslash{}frac\{\textbackslash{}mu e\^{}4\}\{2(4\textbackslash{}pi\textbackslash{}varepsilon\_0)\^{}2 \textbackslash{}hbar\^{}2 n\^{}2\} = -\textbackslash{}frac\{13.6\textbackslash{},\textbackslash{}text\{eV\}\}\{n\^{}2\}\$\$
+  \item \textbf{Raggio di Bohr}: \$a\_0 = \textbackslash{}frac\{4\textbackslash{}pi\textbackslash{}varepsilon\_0 \textbackslash{}hbar\^{}2\}\{\textbackslash{}mu e\^{}2\} \textbackslash{}approx 0.529\textbackslash{},\textbackslash{}text\{\textbackslash{}AA\}\$. Lo stato fondamentale \$1s\$ è \$\textbackslash{}psi\_\{100\}(r) = \textbackslash{}frac\{1\}\{\textbackslash{}sqrt\{\textbackslash{}pi a\_0\^{}3\}\} e\^{}\{-r/a\_0\}\$.
+\end{itemize}
+
+\section{5. Spin \$1/2\$, Matrici di Pauli ed Esperimento di Stern-Gerlach}
+
+L'esperimento di \textbf{Stern-Gerlach (1922)} dimostrò che un fascio di atomi di argento in un campo magnetico disomogeneo si divide in \textbf{due soli fasci} (\$2s + 1 = 2 \textbackslash{}implies s = 1/2\$), rivelando l'esistenza di un momento angolare intrinseco puramente quantistico: lo \textbf{Spin} \$\textbackslash{}hat\{\textbackslash{}mathbf\{S\}\}\$, che obbedisce a \$[\textbackslash{}hat\{S\}\_i, \textbackslash{}hat\{S\}\_j] = i\textbackslash{}hbar\textbackslash{}varepsilon\_\{ijk\}\textbackslash{}hat\{S\}\_k\$.
+
+Per una particella di spin \$1/2\$ (elettrone, protone, quark), lo spazio di Hilbert è \$\textbackslash{}mathbb\{C\}\^{}2\$ (spinori) con base \$|\textbackslash{}uparrow\textbackslash{}rangle = \textbackslash{}binom\{1\}\{0\}\$ e \$|\textbackslash{}downarrow\textbackslash{}rangle = \textbackslash{}binom\{0\}\{1\}\$, e \$\textbackslash{}hat\{\textbackslash{}mathbf\{S\}\} = \textbackslash{}frac\{\textbackslash{}hbar\}\{2\}\textbackslash{}boldsymbol\{\textbackslash{}sigma\}\$, dove le \textbf{Matrici di Pauli} sono: \$\$\textbackslash{}sigma\_x = \textbackslash{}begin\{pmatrix\} 0 \& 1 \textbackslash{}\textbackslash{} 1 \& 0 \textbackslash{}end\{pmatrix\}, \textbackslash{}qquad \textbackslash{}sigma\_y = \textbackslash{}begin\{pmatrix\} 0 \& -i \textbackslash{}\textbackslash{} i \& 0 \textbackslash{}end\{pmatrix\}, \textbackslash{}qquad \textbackslash{}sigma\_z = \textbackslash{}begin\{pmatrix\} 1 \& 0 \textbackslash{}\textbackslash{} 0 \& -1 \textbackslash{}end\{pmatrix\}\$\$ Proprietà fondamentali: \$\textbackslash{}sigma\_i\^{}2 = I\$, \$\textbackslash{}; \textbackslash{}\{\textbackslash{}sigma\_i, \textbackslash{}sigma\_j\textbackslash{}\} = 2\textbackslash{}delta\_\{ij\}I\$, \$\textbackslash{}; [\textbackslash{}sigma\_i, \textbackslash{}sigma\_j] = 2i\textbackslash{}varepsilon\_\{ijk\}\textbackslash{}sigma\_k\$, \$\textbackslash{}; \textbackslash{}text\{Tr\}(\textbackslash{}sigma\_i) = 0\$, \$\textbackslash{}; \textbackslash{}det(\textbackslash{}sigma\_i) = -1\$.
+
+\subsection{5.1 Somma di Momenti Angolari}
+
+Componendo due momenti angolari \$\textbackslash{}hat\{\textbackslash{}mathbf\{J\}\} = \textbackslash{}hat\{\textbackslash{}mathbf\{J\}\}\_1 + \textbackslash{}hat\{\textbackslash{}mathbf\{J\}\}\_2\$, i possibili valori del numero quantico totale \$j\$ vanno da \$|j\_1 - j\_2|\$ a \$j\_1 + j\_2\$ a passi di 1. Per \textbf{due particelle di spin \$1/2\$} (\$1/2 \textbackslash{}otimes 1/2 = 1 \textbackslash{}oplus 0\$), i 4 stati si organizzano in:
+
+\begin{itemize}
+  \item \textbf{Tripletto (\$S = 1\$, simmetrico)}: \$|\textbackslash{}uparrow\textbackslash{}uparrow\textbackslash{}rangle\$, \$\textbackslash{};\textbackslash{}frac\{1\}\{\textbackslash{}sqrt\{2\}\}(|\textbackslash{}uparrow\textbackslash{}downarrow\textbackslash{}rangle + |\textbackslash{}downarrow\textbackslash{}uparrow\textbackslash{}rangle)\$, \$\textbackslash{};|\textbackslash{}downarrow\textbackslash{}downarrow\textbackslash{}rangle\$.
+  \item \textbf{Singoletto (\$S = 0\$, antisimmetrico)}: \$|\textbackslash{}Psi\^{}-\textbackslash{}rangle = \textbackslash{}frac\{1\}\{\textbackslash{}sqrt\{2\}\}(|\textbackslash{}uparrow\textbackslash{}downarrow\textbackslash{}rangle - |\textbackslash{}downarrow\textbackslash{}uparrow\textbackslash{}rangle)\$ (stato massimamente entangled!).
+\end{itemize}
+
+
+\end{document}

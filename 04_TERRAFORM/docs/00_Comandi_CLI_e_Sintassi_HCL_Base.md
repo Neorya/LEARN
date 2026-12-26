@@ -158,4 +158,4 @@ output "gateway_url" {
 | **`terraform state show <indirizzo>`** | Mostra tutti gli attributi reali (ID, IP, MAC, ARN) di una singola risorsa salvata nello stato. |
 | **`terraform console`** | Apre una shell interattiva (REPL) dove puoi testare al volo espressioni, variabili e funzioni Terraform (es. `cidrsubnet("10.0.0.0/16", 8, 1)`). |
 
-> 👉 **Prossimo Passo Pratico**: Vai nel **[Lab 00 (`labs/lab00-workflow-base-e-hcl/README.md`)](./labs/lab00-workflow-base-e-hcl/README.md)** per provare con mano `init`, `fmt`, `validate`, `plan`, `apply` e vedere come Terraform ripara automaticamente una modifica manuale non autorizzata (*Drift Detection*)!
+> **Prossimo Passo Pratico**: Vai nel **[Lab 00 (`labs/lab00-workflow-base-e-hcl/README.md`)](./labs/lab00-workflow-base-e-hcl/README.md)**per provare con mano `init`, `fmt`, `validate`, `plan`, `apply` e vedere come Terraform ripara automaticamente una modifica manuale non autorizzata (*Drift Detection*)!

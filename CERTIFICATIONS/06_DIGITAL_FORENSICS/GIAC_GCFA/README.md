@@ -69,7 +69,7 @@ Corso di preparazione completo e autosufficiente per la certificazione **GIAC Ce
 ---
 
 <!-- UNIVERSITY_LECTURES_START -->
-## 🎓 Lezioni Universitarie (Dispense LaTeX→PDF & Slide Beamer 16:9)
+## Lezioni Universitarie (Dispense LaTeX→PDF & Slide Beamer 16:9)
 
 Ogni capitolo del corso dispone di **Dispensa Universitaria PDF** e **Slide Beamer 16:9 PDF** (con sorgenti `.tex` in `lezioni/<capitolo>/src_latex/`):
 

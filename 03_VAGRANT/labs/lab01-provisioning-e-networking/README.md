@@ -1,11 +1,11 @@
-# 🧪 Lab 01 (Tutorial Guidato): Networking Privato, Port Forwarding e Script di Provisioning Idempotente
+# Lab 01 (Tutorial Guidato): Networking Privato, Port Forwarding e Script di Provisioning Idempotente
 
 > **Moduli di riferimento**: [Modulo 02 (`Vagrantfile` & Synced Folders)](../../docs/02_Vagrantfile_DSL_Boxes_e_Synced_Folders.md), [Modulo 03 (Networking Virtuale)](../../docs/03_Networking_Virtuale_e_Topologie_Rete.md) e [Modulo 04 (Provisioning Idempotente)](../../docs/04_Provisioning_Idempotente_Ansible_e_Docker.md).
 > **Modalità**: *Learn by Doing* — Progetterai una VM Web Server configurata automaticamente tramite uno script di provisioning idempotente esterno (`provision.sh`) ed esposta sia tramite Port Forwarding (`127.0.0.1:8089`) sia su una Rete Privata Host-Only (`192.168.56.15`).
 
 ---
 
-## 🛠️ Passo 1: Scrivi lo Script di Provisioning Idempotente (`provision.sh`)
+## Passo 1: Scrivi lo Script di Provisioning Idempotente (`provision.sh`)
 
 Nella cartella corrente (`03_VAGRANT/labs/lab01-provisioning-e-networking`), crea un file chiamato **`provision.sh`**.
 
@@ -17,7 +17,7 @@ Lo script verrà eseguito come `root` dentro la VM. Deve essere **100% Idempoten
 4. Assicura che il servizio `nginx` sia abilitato e avviato (`systemctl enable --now nginx`).
 
 <details>
-<summary>💡 <b>Verifica il tuo <code>provision.sh</code></b></summary>
+<summary> <b>Verifica il tuo <code>provision.sh</code></b></summary>
 
 ```bash
 #!/usr/bin/env bash
@@ -43,7 +43,7 @@ echo "[PROVISION] Configurazione completata con successo (Idempotente)!"
 
 ---
 
-## 🛠️ Passo 2: Scrivi il `Vagrantfile` con Doppia Rete e Provisioner Esterno
+## Passo 2: Scrivi il `Vagrantfile` con Doppia Rete e Provisioner Esterno
 
 Crea il file **`Vagrantfile`** con queste direttive:
 1. Box: `debian/bookworm64`, Hostname: `web-provisioned`.
@@ -55,7 +55,7 @@ Crea il file **`Vagrantfile`** con queste direttive:
    `config.vm.provision "shell", path: "provision.sh"`
 
 <details>
-<summary>💡 <b>Verifica il tuo <code>Vagrantfile</code></b></summary>
+<summary> <b>Verifica il tuo <code>Vagrantfile</code></b></summary>
 
 ```ruby
 Vagrant.configure("2") do |config|
@@ -83,7 +83,7 @@ end
 
 ---
 
-## 🛠️ Passo 3: Avvia e Testa Entrambi i Canali di Rete e l'Idempotenza!
+## Passo 3: Avvia e Testa Entrambi i Canali di Rete e l'Idempotenza!
 
 ```bash
 # 1. Avvia e provisiona la VM
@@ -103,7 +103,7 @@ vagrant ssh -c "ip -br addr"
 time vagrant provision
 ```
 
-## 🧹 Pulizia
+## Pulizia
 ```bash
 vagrant destroy -f
 ```

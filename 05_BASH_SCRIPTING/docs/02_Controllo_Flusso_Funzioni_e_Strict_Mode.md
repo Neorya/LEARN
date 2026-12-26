@@ -25,13 +25,13 @@ Usa **sempre `[[ ... ]]`** negli script Bash perché:
 ## 2. Leggere File e Cicli in Modo Sicuro
 
 ```bash
-# ✅ L'UNICO modo 100% sicuro per leggere un file riga per riga (preserva spazi e backslash):
+# L'UNICO modo 100% sicuro per leggere un file riga per riga (preserva spazi e backslash):
 while IFS= read -r line; do
     [[ -z "$line" || "$line" == \#* ]] && continue   # Salta righe vuote e commenti
     echo "Elaboro: $line"
 done < /etc/hosts
 
-# ✅ Usare 'case' invece di lunghe catene if/elif:
+# Usare 'case' invece di lunghe catene if/elif:
 case "${1:-}" in
     start)   echo "Avvio servizio..." ;;
     stop)    echo "Arresto servizio..." ;;

@@ -1,11 +1,11 @@
-# 🧪 Lab 01 (Tutorial Guidato): `Deployment`, Health Probes (`Readiness` vs `Liveness`), Self-Healing e Zero-Downtime Rollout
+# Lab 01 (Tutorial Guidato): `Deployment`, Health Probes (`Readiness` vs `Liveness`), Self-Healing e Zero-Downtime Rollout
 
 > **Modulo di riferimento**: [Modulo 02 — Pod Lifecycle, Probes e Workload Controllers](../../docs/02_Pod_Lifecycle_Probes_e_Workloads.md).
 > **Modalità**: *Learn by Doing* — Costruirai un `Deployment` resiliente a 3 repliche e sperimenterai il Self-Healing, la differenza tra Readiness e Liveness, i Rolling Updates e il Rollback istantaneo.
 
 ---
 
-## 🎯 Scenario di System Design
+## Scenario di System Design
 
 Un `Pod` singolo ("naked Pod" come quello del Lab 00) **non ha Self-Healing**: se lo cancelli o se il nodo su cui gira muore, il servizio sparisce.
 In questo laboratorio progetterai un **`Deployment`** con 3 repliche dotato di:
@@ -16,7 +16,7 @@ In questo laboratorio progetterai un **`Deployment`** con 3 repliche dotato di:
 
 ---
 
-## 🛠️ Passo 1: Scrivi il Manifesto `deployment.yaml`
+## Passo 1: Scrivi il Manifesto `deployment.yaml`
 
 Nella cartella corrente (`02_KUBERNETES/labs/lab01-deployments-probes-rollout`), crea il file **`deployment.yaml`** con queste specifiche:
 1. `apiVersion: apps/v1`, `kind: Deployment`, `metadata.name: orders-api`.
@@ -32,7 +32,7 @@ Nella cartella corrente (`02_KUBERNETES/labs/lab01-deployments-probes-rollout`),
    * `lifecycle.preStop.exec.command: ["sh", "-c", "sleep 3"]`.
 
 <details>
-<summary>💡 <b>Clicca qui per confrontare il tuo <code>deployment.yaml</code> dopo averlo scritto</b></summary>
+<summary> <b>Clicca qui per confrontare il tuo <code>deployment.yaml</code> dopo averlo scritto</b></summary>
 
 ```yaml
 apiVersion: apps/v1
@@ -81,7 +81,7 @@ spec:
 
 ---
 
-## 🛠️ Passo 2: Testa il Reconciliation Loop (Self-Healing Automatico!)
+## Passo 2: Testa il Reconciliation Loop (Self-Healing Automatico!)
 
 ```bash
 # 1. Applica il Deployment
@@ -102,7 +102,7 @@ Vedrai che nello stesso millisecondo in cui `$POD_VITTIMA` entra in stato `Termi
 
 ---
 
-## 🛠️ Passo 3: Simula il Fallimento della `readinessProbe` vs `livenessProbe`
+## Passo 3: Simula il Fallimento della `readinessProbe` vs `livenessProbe`
 
 Se cancelliamo il file `/usr/share/nginx/html/index.html` dentro uno dei 3 Pod, Nginx restituirà `403 Forbidden` (o `404`) su `GET /`, facendo fallire le sonde HTTP!
 Proviamo:
@@ -119,7 +119,7 @@ kubectl get pods -l app=orders-api -w
 
 ---
 
-## 🛠️ Passo 4: Zero-Downtime Rolling Update & Instant Rollback
+## Passo 4: Zero-Downtime Rolling Update & Instant Rollback
 
 1. **Aggiorna l'immagine** da `nginx:1.26-alpine` a `nginx:1.27-alpine` nel tuo file `deployment.yaml` e applica:
    ```bash
@@ -141,7 +141,7 @@ kubectl get pods -l app=orders-api -w
    kubectl rollout status deployment/orders-api
    ```
 
-## 🧹 Pulizia
+## Pulizia
 ```bash
 kubectl delete -f deployment.yaml
 ```

@@ -114,7 +114,7 @@ Cosa succede se un utente chiama `POST /api/orders` e il tuo container API deve:
 
 Se esegui tutto in modo **sincrono** dentro il container `api`, la richiesta HTTP dura **3.5 secondi**, i worker thread del container `api` si saturano con poche decine di utenti contemporanei, e se il server SMTP esterno è lento, l'intero sito web si blocca!
 
-#### ✅ La Soluzione di System Design: Split Sincrono / Asincrono
+#### La Soluzione di System Design: Split Sincrono / Asincrono
 
 ```mermaid
 flowchart LR
@@ -155,6 +155,5 @@ Ogni System Designer valuta la "Container-Readiness" di un'applicazione attraver
 | **IX. Disposability** | Tempi di avvio di 3 minuti e perdita di dati se il processo viene fermato. | **Fast Startup** (<2 secondi) e **Graceful Shutdown** su `SIGTERM` (smette di accettare nuove connessioni, completa quelle in volo, chiude il pool DB ed esce con `0`). |
 | **XI. Logs** | L'app gestisce file `/var/log/app.log`, logrotate e compressione su disco. | L'app scrive un **flusso continuo di eventi JSON su `stdout`/`stderr`** senza preoccuparsi dello storage; l'infrastruttura container cattura e instrada lo stream. |
 
-> 👉 **Dove vedere tutti questi pattern in azione nel codice?**
-> * Il pattern **API Gateway + Backend + Redis Queue + Async Worker + Postgres + Reti Zero-Trust** è implementato e pronto da eseguire nel **[Lab 03 (`labs/lab03-microservices-system-design/`)](./labs/lab03-microservices-system-design)**.
+> **Dove vedere tutti questi pattern in azione nel codice?**> * Il pattern **API Gateway + Backend + Redis Queue + Async Worker + Postgres + Reti Zero-Trust** è implementato e pronto da eseguire nel **[Lab 03 (`labs/lab03-microservices-system-design/`)](./labs/lab03-microservices-system-design)**.
 > * Il pattern **Sidecar Log/Metrics Collector + Read-Only Root FS** è implementato nel **[Lab 04 (`labs/lab04-observability-and-sidecar/`)](./labs/lab04-observability-and-sidecar)**.

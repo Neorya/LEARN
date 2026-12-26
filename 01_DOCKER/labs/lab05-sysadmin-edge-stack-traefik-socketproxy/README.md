@@ -1,11 +1,11 @@
-# 🧪 Lab 05 (Tutorial Guidato): Edge Stack di Produzione Zero-Trust — Traefik v3 + Docker Socket Proxy + Dozzle
+# Lab 05 (Tutorial Guidato): Edge Stack di Produzione Zero-Trust — Traefik v3 + Docker Socket Proxy + Dozzle
 
 > **Moduli di riferimento**: [Modulo 09 (Reverse Proxy & Traefik)](../../docs/09_Catalogo_Microservizi_SysAdmin_Proxy_DB_Storage_Queue.md) e [Modulo 10 (Docker Socket Proxy & Dozzle)](../../docs/10_Catalogo_Microservizi_SysAdmin_Observability_IAM_Security_Ops.md).
 > **Modalità**: *Learn by Doing* — Costruirai da zero l'architettura Edge che ogni Senior SysAdmin usa su un server Docker di produzione: **Traefik** (Ingress con discovery automatico via Labels) + **Docker Socket Proxy** (così Traefik non ha MAI accesso diretto a `/var/run/docker.sock`!) + **Dozzle** (live log viewer) + 2 servizi web instradati per hostname!
 
 ---
 
-## 🎯 Topologia Architetturale che Costruirai
+## Topologia Architetturale che Costruirai
 
 ```mermaid
 flowchart LR
@@ -26,7 +26,7 @@ flowchart LR
 
 ---
 
-## 🛠️ Passo 1: Scrivi il `compose.yaml` Zero-Trust
+## Passo 1: Scrivi il `compose.yaml` Zero-Trust
 
 Nella cartella corrente (`01_DOCKER/labs/lab05-sysadmin-edge-stack-traefik-socketproxy`), crea il file **`compose.yaml`** con questi 5 servizi e 2 reti:
 
@@ -59,7 +59,7 @@ Nella cartella corrente (`01_DOCKER/labs/lab05-sysadmin-edge-stack-traefik-socke
    * `labels`: `traefik.enable=true`, `traefik.http.routers.dozzle.rule=Host(\`logs.localhost\`)`, `traefik.http.services.dozzle.loadbalancer.server.port=8080`.
 
 <details>
-<summary>💡 <b>Clicca qui per verificare il tuo <code>compose.yaml</code> dopo averlo scritto</b></summary>
+<summary> <b>Clicca qui per verificare il tuo <code>compose.yaml</code> dopo averlo scritto</b></summary>
 
 ```yaml
 name: lab05
@@ -138,7 +138,7 @@ networks:
 
 ---
 
-## 🛠️ Passo 2: Avvia e Testa il Routing Dinamico e la Sicurezza del Socket Proxy!
+## Passo 2: Avvia e Testa il Routing Dinamico e la Sicurezza del Socket Proxy!
 
 ```bash
 # 1. Avvia lo stack Edge Zero-Trust
@@ -151,7 +151,7 @@ curl -s -H "Host: app2.localhost" http://127.0.0.1:8080 | grep -E "Hostname|Host
 # 3. Apri nel browser http://logs.localhost:8080 per vedere i log live di tutti i container in Dozzle!
 
 # 4. VERIFICA ZERO-TRUST: Controlla che Traefik NON ha alcun accesso a /var/run/docker.sock!
-docker compose exec traefik ls /var/run/docker.sock 2>&1 || echo "✅ Confermato: Traefik non tocca mai il socket dell'host!"
+docker compose exec traefik ls /var/run/docker.sock 2>&1 || echo " Confermato: Traefik non tocca mai il socket dell'host!"
 
 # 5. Pulizia
 docker compose down

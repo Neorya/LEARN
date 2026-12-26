@@ -1,4 +1,4 @@
-# 📝 Esame ed Esercizi Svolti — Corso 01 (Matematica per la Fisica e Fisica Classica)
+# Esame ed Esercizi Svolti — Corso 01 (Matematica per la Fisica e Fisica Classica)
 
 > **15 problemi d'esame universitario** con derivazioni e soluzioni passo-passo. Prova a risolvere ciascun esercizio prima di aprire il blocco `<details>`.
 

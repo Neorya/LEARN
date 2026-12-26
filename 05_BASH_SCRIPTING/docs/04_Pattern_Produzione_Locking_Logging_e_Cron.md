@@ -9,7 +9,7 @@
 **Lo scenario da incubo in produzione**:
 Hai un cron job che gira ogni 5 minuti per sincronizzare un database o fare un backup. Un giorno il server è lento e il backup dura **8 minuti**. Al minuto 5, `cron` lancia una **seconda istanza** dello stesso script contemporaneamente alla prima! Le due istanze scrivono nello stesso archivio, saturano il disco e corrompono il backup!
 
-### ✅ La Soluzione del Kernel Linux: `flock` (Advisory File Lock)
+### La Soluzione del Kernel Linux: `flock` (Advisory File Lock)
 Inserisci queste **3 righe** in cima a qualsiasi script periodico:
 ```bash
 LOCK_FILE="/tmp/my_backup.lock"

@@ -1,11 +1,11 @@
-# 🧪 Lab 02 (Tutorial Guidato): System Design Multi-Macchina — Cluster Load Balancer + 2 App Nodes con Ciclo Ruby
+# Lab 02 (Tutorial Guidato): System Design Multi-Macchina — Cluster Load Balancer + 2 App Nodes con Ciclo Ruby
 
 > **Modulo di riferimento**: [Modulo 05 — Multi-Machine System Design](../../docs/05_Multi_Machine_Clusters_e_System_Design.md).
 > **Modalità**: *Learn by Doing* — Progetterai in un unico `Vagrantfile` un cluster di **3 Macchine Virtuali** (`lb`, `app-1`, `app-2`) collegate da una rete privata `192.168.56.0/24`, usando un **ciclo Ruby** per generare i nodi applicativi senza duplicare codice.
 
 ---
 
-## 🎯 Topologia Architetturale da Costruire
+## Topologia Architetturale da Costruire
 
 ```mermaid
 flowchart LR
@@ -19,7 +19,7 @@ flowchart LR
 
 ---
 
-## 🛠️ Passo 1: Progetta il `Vagrantfile` Multi-Macchina con Ciclo Ruby
+## Passo 1: Progetta il `Vagrantfile` Multi-Macchina con Ciclo Ruby
 
 Nella cartella corrente (`03_VAGRANT/labs/lab02-multi-machine-cluster`), crea il file **`Vagrantfile`** seguendo questa struttura architetturale:
 
@@ -35,7 +35,7 @@ Nella cartella corrente (`03_VAGRANT/labs/lab02-multi-machine-cluster`), crea il
    * Provisioner Shell che installa Nginx e configura `/etc/nginx/sites-available/default` con un blocco `upstream backend_cluster` che bilancia il traffico su **`192.168.56.11:8000`** e **`192.168.56.12:8000`**!
 
 <details>
-<summary>💡 <b>Clicca qui per verificare il tuo <code>Vagrantfile</code> Multi-Macchina dopo averlo scritto</b></summary>
+<summary> <b>Clicca qui per verificare il tuo <code>Vagrantfile</code> Multi-Macchina dopo averlo scritto</b></summary>
 
 ```ruby
 # -*- mode: ruby -*-
@@ -110,7 +110,7 @@ end
 
 ---
 
-## 🛠️ Passo 2: Avvia il Cluster e Testa il Load Balancing e il Failover Hardware!
+## Passo 2: Avvia il Cluster e Testa il Load Balancing e il Failover Hardware!
 
 ```bash
 # 1. Controlla che le 3 macchine siano riconosciute da Vagrant
@@ -134,7 +134,7 @@ curl -s http://127.0.0.1:8090
 curl -s http://127.0.0.1:8090
 ```
 
-## 🧹 Pulizia
+## Pulizia
 ```bash
 vagrant destroy -f
 ```

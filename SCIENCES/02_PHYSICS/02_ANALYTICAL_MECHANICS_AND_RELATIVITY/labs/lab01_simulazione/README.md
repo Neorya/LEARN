@@ -1,4 +1,4 @@
-# 💻 Lab 01 — Doppio Pendolo Caotico, Esponente di Lyapunov e Diagramma di Minkowski
+# Lab 01 — Doppio Pendolo Caotico, Esponente di Lyapunov e Diagramma di Minkowski
 
 > **Corso**: 02 — Meccanica Analitica e Relatività Ristretta  
 > **Obiettivo**: Integrare numericamente le **equazioni di Eulero-Lagrange del doppio pendolo** in Python per osservare:

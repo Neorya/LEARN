@@ -17,7 +17,7 @@ In **Kubernetes**, invece, lavori in modo **Dichiarativo**:
 flowchart LR
     Dev["Sviluppatore / GitOps\n(File YAML)"] == "kubectl apply -f" ==> APIServer["Kubernetes API Server\n(Salva Desired State in etcd)"]
     APIServer <== "Controlla ogni secondo:\nDesired State (3) == Current State (2)?" ==> Controller["Control Loop\n(ReplicaSet / Deployment Controller)"]
-    Controller == "Avvia 1 nuovo Pod!" ==> Cluster["Worker Nodes\n(Ora Current State = 3 ✅)"]
+ Controller == "Avvia 1 nuovo Pod!" ==> Cluster["Worker Nodes\n(Ora Current State = 3 )"]
 ```
 
 ---
@@ -160,4 +160,4 @@ Per eseguire i laboratori di questo corso sul tuo PC Linux (dove hai già Docker
    minikube start --driver=docker
    ```
 
-> 👉 **Prossimo Passo Pratico**: Vai subito nel **[Lab 00 (`labs/lab00-kubectl-e-primo-pod/README.md`)](./labs/lab00-kubectl-e-primo-pod/README.md)** per mettere le mani su `kubectl` e scrivere il tuo primo Pod YAML da zero!
+> **Prossimo Passo Pratico**: Vai subito nel **[Lab 00 (`labs/lab00-kubectl-e-primo-pod/README.md`)](./labs/lab00-kubectl-e-primo-pod/README.md)**per mettere le mani su `kubectl` e scrivere il tuo primo Pod YAML da zero!

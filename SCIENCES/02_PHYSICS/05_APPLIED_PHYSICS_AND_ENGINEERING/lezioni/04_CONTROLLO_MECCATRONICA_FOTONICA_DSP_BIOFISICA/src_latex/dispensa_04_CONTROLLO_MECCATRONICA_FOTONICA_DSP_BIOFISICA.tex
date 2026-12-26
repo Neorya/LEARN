@@ -1,0 +1,174 @@
+\documentclass[11pt,a4paper]{article}
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage[italian]{babel}
+\usepackage{lmodern}
+\usepackage[margin=2.0cm, headheight=15pt]{geometry}
+\usepackage{xcolor}
+\usepackage[most]{tcolorbox}
+\usepackage{listings}
+\usepackage{fancyhdr}
+\usepackage{hyperref}
+\usepackage{booktabs}
+\usepackage{tabularx}
+\usepackage{array}
+\usepackage{enumitem}
+
+\definecolor{navy}{HTML}{0F172A}
+\definecolor{academicblue}{HTML}{1D4ED8}
+\definecolor{tealaccent}{HTML}{0F766E}
+\definecolor{warmorange}{HTML}{C2410C}
+\definecolor{dangerred}{HTML}{B91C1C}
+\definecolor{slate}{HTML}{334155}
+\definecolor{codebg}{HTML}{F8FAFC}
+\definecolor{bluebg}{HTML}{EFF6FF}
+\definecolor{tealbg}{HTML}{F0FDFA}
+\definecolor{warnbg}{HTML}{FFF7ED}
+\definecolor{redbg}{HTML}{FEF2F2}
+
+\hypersetup{colorlinks=true, linkcolor=academicblue, urlcolor=tealaccent}
+\lstset{
+    basicstyle=\ttfamily\footnotesize,
+    backgroundcolor=\color{codebg},
+    frame=single,
+    rulecolor=\color{slate!30},
+    breaklines=true,
+    columns=fullflexible,
+    keepspaces=true,
+    xleftmargin=4pt,
+    xrightmargin=4pt
+}
+
+\pagestyle{fancy}\fancyhf{}
+\fancyhead[L]{\textcolor{slate}{\small\textbf{05 APPLIED PHYSICS AND ENGINEERING --- Lezione 04}}}
+\fancyhead[R]{\textcolor{slate}{\small Capitolo 4 --- Controllo, Meccatronica, Fotonica, Acustic...}}
+\fancyfoot[C]{\textcolor{slate}{\small Accademia LEARN --- Pagina \thepage}}
+\renewcommand{\headrulewidth}{0.4pt}
+
+\newtcolorbox{defbox}[1]{colback=bluebg, colframe=academicblue, fonttitle=\bfseries, title={#1}, arc=3pt, boxrule=0.8pt, breakable}
+\newtcolorbox{profbox}[1]{colback=tealbg, colframe=tealaccent, fonttitle=\bfseries, title={#1}, arc=3pt, boxrule=0.8pt, breakable}
+\newtcolorbox{trapbox}[1]{colback=redbg, colframe=dangerred, fonttitle=\bfseries, title={#1}, arc=3pt, boxrule=0.8pt, breakable}
+
+\setlength{\parskip}{0.5em}
+\setlength{\parindent}{0pt}
+\setlist[itemize]{leftmargin=1.4em, itemsep=2pt, topsep=3pt}
+\setlist[enumerate]{leftmargin=1.6em, itemsep=2pt, topsep=3pt}
+
+\begin{document}
+
+\begin{tcolorbox}[colback=navy, colframe=navy, coltext=white, arc=4pt, boxrule=0pt, top=11pt, bottom=11pt, left=14pt, right=14pt]
+    {\small\texttt{ACCADEMIA LEARN --- CORSO UNIVERSITARIO: 05 APPLIED PHYSICS AND ENGINEERING}}\\[0.25cm]
+    {\LARGE\bfseries Lezione 04: Capitolo 4 --- Controllo, Meccatronica, Fotonica, Acustica/DSP e Biofisica}\\[0.25cm]
+    {\small\textcolor{cyan!70!white}{Dispensa Accademica \LaTeX/PDF $\bullet$ Sorgente: \texttt{docs/04\_CONTROLLO\_MECCATRONICA\_FOTONICA\_DSP\_BIOFISICA.md}}}
+\end{tcolorbox}
+
+\tableofcontents
+\vspace{0.35cm}
+
+\section{4.1 Teoria del Controllo, Meccatronica e Robotica}
+
+\subsection{Sistemi Dinamici LTI, Trasformata di Laplace e Stabilità}
+
+Un sistema lineare tempo-invariante (LTI) continuo descritto da una ODE lineare può essere portato nel dominio della frequenza complessa \$s = \textbackslash{}sigma + j\textbackslash{}omega\$ tramite la \textbf{Trasformata di Laplace}:
+
+\$\$X(s) = \textbackslash{}mathcal\{L\}\textbackslash{}\{x(t)\textbackslash{}\} = \textbackslash{}int\_0\^{}\textbackslash{}infty x(t) e\^{}\{-st\}\textbackslash{}, dt\$\$
+
+La \textbf{Funzione di Trasferimento} è il rapporto \$G(s) = \textbackslash{}frac\{Y(s)\}\{U(s)\}\$ (a condizioni iniziali nulle). Un sistema è \textbf{BIBO-stabile} se e solo se tutti i \textbf{poli} (radici del denominatore di \$G(s)\$) giacciono nel semipiano sinistro aperto (\$\textbackslash{}text\{Re\}(p\_i) < 0\$), verificabile algebricamente con il criterio di \textbf{Routh-Hurwitz} o graficamente con i diagrammi di \textbf{Bode} (margine di fase e margine di guadagno) e \textbf{Nyquist}.
+
+\subsection{Controllore PID (Proporzionale-Integrale-Derivativo)}
+
+In un anello di retroazione negativa con errore \$e(t) = r(t) - y(t)\$, la legge di controllo PID è:
+
+\$\$u(t) = K\_p\textbackslash{}, e(t) + K\_i \textbackslash{}int\_0\^{}t e(\textbackslash{}tau)\textbackslash{}, d\textbackslash{}tau + K\_d \textbackslash{}frac\{de(t)\}\{dt\} \textbackslash{}iff C(s) = K\_p + \textbackslash{}frac\{K\_i\}\{s\} + K\_d s\$\$
+
+\par\vspace{4pt}
+{\footnotesize
+\begin{tabularx}{\textwidth}{>{\raggedright\arraybackslash}p{0.24\textwidth} >{\raggedright\arraybackslash}p{0.28\textwidth} >{\raggedright\arraybackslash}X}
+\toprule
+\textbf{Termine} & \textbf{Effetto sulla Risposta} & \textbf{Rischi se Eccessivo} \\
+\midrule
+\textbf{Proporzionale (\$K\_p\$)} & Riduce il tempo di salita e l'errore a regime & Aumenta la sovraelongazione (\textit{overshoot}) e instabilità \\
+\textbf{Integrale (\$K\_i\$)} & Azzera l'errore a regime per ingressi a gradino & Rallenta la risposta, rischio di \textit{integrator windup} \\
+\textbf{Derivativo (\$K\_d\$)} & Smorza le oscillazioni, anticipa l'errore & Amplifica il rumore ad alta frequenza dei sensori (richiede filtro passa-basso) \\
+\bottomrule
+\end{tabularx}}
+\par\vspace{4pt}
+La taratura può essere eseguita empiricamente (metodo di \textbf{Ziegler-Nichols}) o analiticamente tramite \textit{pole placement}.
+
+\subsection{Rappresentazione nello Spazio di Stato e Filtro di Kalman}
+
+Per sistemi multi-ingresso multi-uscita (MIMO, es. bracci robotici, droni), si usa la \textbf{forma nello spazio di stato}:
+
+\$\$\textbackslash{}dot\{\textbackslash{}mathbf\{x\}\}(t) = \textbackslash{}mathbf\{A\}\textbackslash{}mathbf\{x\}(t) + \textbackslash{}mathbf\{B\}\textbackslash{}mathbf\{u\}(t), \textbackslash{}qquad \textbackslash{}mathbf\{y\}(t) = \textbackslash{}mathbf\{C\}\textbackslash{}mathbf\{x\}(t) + \textbackslash{}mathbf\{D\}\textbackslash{}mathbf\{u\}(t)\$\$
+
+La controllabilità richiede \$\textbackslash{}text\{rank\}[\textbackslash{}mathbf\{B\}, \textbackslash{}mathbf\{AB\}, \textbackslash{}dots, \textbackslash{}mathbf\{A\}\^{}\{n-1\}\textbackslash{}mathbf\{B\}] = n\$. Il controllore ottimo lineare-quadratico (\textbf{LQR}) minimizza \$J = \textbackslash{}int\_0\^{}\textbackslash{}infty (\textbackslash{}mathbf\{x\}\^{}T\textbackslash{}mathbf\{Q\}\textbackslash{}mathbf\{x\} + \textbackslash{}mathbf\{u\}\^{}T\textbackslash{}mathbf\{R\}\textbackslash{}mathbf\{u\})\textbackslash{},dt\$ mediante la retroazione \$\textbackslash{}mathbf\{u\} = -\textbackslash{}mathbf\{K\}\textbackslash{}mathbf\{x\}\$.
+
+\subsection{Filtro di Kalman Discreto}
+
+Dato un sistema lineare affetto da rumore di processo \$\textbackslash{}mathbf\{w\}\_k \textbackslash{}sim \textbackslash{}mathcal\{N\}(0, \textbackslash{}mathbf\{Q\})\$ e misure rumorose \$\textbackslash{}mathbf\{z\}\_k = \textbackslash{}mathbf\{H\}\textbackslash{}mathbf\{x\}\_k + \textbackslash{}mathbf\{v\}\_k\$ con \$\textbackslash{}mathbf\{v\}\_k \textbackslash{}sim \textbackslash{}mathcal\{N\}(0, \textbackslash{}mathbf\{R\})\$, il \textbf{Filtro di Kalman} è lo stimatore lineare ottimo a minima varianza (ciclo \textit{Predict--Update}):
+
+\section{4.2 Fotonica, Ottica Quantistica e Laser}
+
+\subsection{Coefficienti di Einstein e Principio del Laser}
+
+In un sistema atomico a due livelli (\$E\_2 - E\_1 = h\textbackslash{}nu\$), Einstein (1917) identificò tre processi: assorbimento (\$B\_\{12\}\$), emissione spontanea (\$A\_\{21\}\$) ed \textbf{emissione stimolata} (\$B\_\{21\}\$), nella quale un fotone incidente induce l'emissione di un secondo fotone identico in frequenza, fase, direzione e polarizzazione (\textbf{luce coerente}).
+
+Per ottenere amplificazione ottica (guadagno \$> 1\$) occorre l'\textbf{inversione di popolazione} (\$N\_2 > N\_1\$), realizzabile solo in sistemi a 3 o 4 livelli tramite pompaggio ottico o elettrico, racchiusi in una \textbf{cavità risonante Fabry-Pérot} di lunghezza \$L\$ (modi longitudinali \$\textbackslash{}nu\_m = m \textbackslash{}frac\{c\}\{2 n L\}\$, separati dal \textit{Free Spectral Range} \$\textbackslash{}Delta\textbackslash{}nu\_\{\textbackslash{}text\{FSR\}\} = \textbackslash{}frac\{c\}\{2nL\}\$).
+
+\subsection{Fibre Ottiche e Radiometria}
+
+\begin{itemize}
+  \item \textbf{Fibre Ottiche}: guidano la luce tramite \textbf{riflessione interna totale} tra un nucleo (\textit{core}, indice \$n\_1\$) e un mantello (\textit{cladding}, \$n\_2 < n\_1\$). L'\textbf{Apertura Numerica} è \$\textbackslash{}text\{NA\} = \textbackslash{}sqrt\{n\_1\^{}2 - n\_2\^{}2\} = \textbackslash{}sin\textbackslash{}theta\_\{\textbackslash{}max\}\$. Nelle fibre monomodali (\$V = \textbackslash{}frac\{2\textbackslash{}pi a\}\{\textbackslash{}lambda\}\textbackslash{}text\{NA\} < 2.405\$) si elimina la dispersione modale, raggiungendo attenuazioni minime di \$0.2\textbackslash{}text\{ dB/km\}\$ a \$\textbackslash{}lambda = 1550\textbackslash{}text\{ nm\}\$.
+  \item \textbf{Radiometria}: misura grandezze fisiche assolute della radiazione EM --- Flusso radiante \$\textbackslash{}Phi\$ [W], Irradianza \$E = \textbackslash{}frac\{d\textbackslash{}Phi\}\{dA\}\$ [\$\textbackslash{}text\{W/m\}\^{}2\$], \textbf{Radianza} \$L = \textbackslash{}frac\{d\^{}2\textbackslash{}Phi\}\{dA\_\textbackslash{}perp d\textbackslash{}Omega\}\$ [\$\textbackslash{}text\{W\}\textbackslash{}cdot\textbackslash{}text\{m\}\^{}\{-2\}\textbackslash{}cdot\textbackslash{}text\{sr\}\^{}\{-1\}\$], fondamentale perché invariante lungo un raggio nel vuoto.
+\end{itemize}
+
+\section{4.3 Acustica ed Elaborazione Numerica dei Segnali (DSP \& FFT)}
+
+\subsection{Fisica Acustica}
+
+Le onde sonore nei fluidi sono onde longitudinali di pressione governate da \$\textbackslash{}nabla\^{}2 p = \textbackslash{}frac\{1\}\{c\_s\^{}2\}\textbackslash{}frac\{\textbackslash{}partial\^{}2 p\}\{\textbackslash{}partial t\^{}2\}\$ (in aria a \$20\^{}\textbackslash{}circ\textbackslash{}text\{C\}\$, \$c\_s \textbackslash{}approx 343\textbackslash{}text\{ m/s\}\$). L'impedenza acustica specifica è \$Z = \textbackslash{}rho c\_s\$. Il livello di pressione sonora si esprime in decibel:
+
+\$\$L\_p = 20 \textbackslash{}log\_\{10\}\textbackslash{}left(\textbackslash{}frac\{p\_\{\textbackslash{}text\{rms\}\}\}\{p\_0\}\textbackslash{}right)\textbackslash{}text\{ dB SPL\}, \textbackslash{}qquad p\_0 = 20\textbackslash{} \textbackslash{}mu\textbackslash{}text\{Pa\}\$\$
+
+\subsection{Campionamento e Trasformata di Fourier Veloce (FFT)}
+
+Per il \textbf{Teorema di Nyquist-Shannon}, un segnale a banda limitata \$f\_\{\textbackslash{}max\}\$ può essere ricostruito esattamente solo se campionato a frequenza \$f\_s > 2 f\_\{\textbackslash{}max\}\$ (altrimenti si verifica \textit{aliasing}).
+
+La \textbf{Trasformata Discreta di Fourier (DFT)} di \$N\$ campioni \$x[n]\$ è:
+
+\$\$X[k] = \textbackslash{}sum\_\{n=0\}\^{}\{N-1\} x[n]\textbackslash{}, e\^{}\{-j \textbackslash{}frac\{2\textbackslash{}pi\}\{N\} k n\}, \textbackslash{}qquad k = 0, \textbackslash{}dots, N-1\$\$
+
+Il calcolo diretto richiede \$\textbackslash{}mathcal\{O\}(N\^{}2)\$ operazioni; l'algoritmo \textbf{FFT di Cooley-Tukey} (divide-et-impera su \$N = 2\^{}m\$) abbatte la complessità a \textbf{\$\textbackslash{}mathcal\{O\}(N \textbackslash{}log\_2 N)\$}, rendendo possibile l'analisi spettrale, la convoluzione veloce e il filtraggio digitale (\textbf{FIR} sempre stabili a fase lineare; \textbf{IIR} ricorsivi ad alta selettività) in tempo reale.
+
+\section{4.4 Biofisica e Fisica Medica: MRI, TAC, PET e Radioterapia}
+
+\par\vspace{4pt}
+{\footnotesize
+\begin{tabularx}{\textwidth}{>{\raggedright\arraybackslash}p{0.20\textwidth} >{\raggedright\arraybackslash}p{0.22\textwidth} >{\raggedright\arraybackslash}p{0.24\textwidth} >{\raggedright\arraybackslash}X}
+\toprule
+\textbf{Modalità} & \textbf{Principio Fisico Fondamentale} & \textbf{Radiazione} & \textbf{Applicazione Clinica Principale} \\
+\midrule
+\textbf{MRI (Risonanza Magnetica)} & Precessione di Larmor degli spin protonici (\$\{\}\^{}1\textbackslash{}text\{H\}\$) in campo magnetico \$B\_0\$: \$\textbackslash{}omega\_0 = \textbackslash{}gamma B\_0\$ (\$\textbackslash{}gamma/(2\textbackslash{}pi) \textbackslash{}approx 42.58\textbackslash{}text\{ MHz/T\}\$). Eccitazione RF e rilassamento secondo le \textbf{equazioni di Bloch} (\$T\_1\$ longitudinale, \$T\_2\$ trasversale). Codifica spaziale tramite gradienti nel \textbf{k-space} e ricostruzione tramite \textbf{2D/3D IFFT}. & \textbf{Non ionizzante} (RF) & Tessuti molli, encefalo, colonna, fMRI \\
+\textbf{TAC (Tomografia Computerizzata)} & Attenuazione dei raggi X secondo la legge di \textbf{Beer-Lambert} \$I = I\_0 e\^{}\{-\textbackslash{}int \textbackslash{}mu(x,y)\textbackslash{},ds\}\$. Le proiezioni angolari formano la \textbf{Trasformata di Radon} (sinogramma), invertita tramite \textbf{Retroproiezione Filtrata (FBP)} o ricostruzione iterativa. & Ionizzante (Raggi X) & Ossa, torace, traumi, angiografia \\
+\textbf{PET (Tomografia a Emissione di Positroni)} & Radiofarmaci \$\textbackslash{}beta\^{}+\$ (es. \$\{\}\^{}\{18\}\textbackslash{}text\{F\}\$-FDG). Il positrone si annichila con un elettrone emettendo \textbf{due fotoni \$\textbackslash{}gamma\$ da \$511\textbackslash{}text\{ keV\}\$ antiparalleli} (\$180\^{}\textbackslash{}circ\$) rilevati in coincidenza temporale lungo la \textit{Line of Response} (LOR). & Ionizzante (\$\textbackslash{}gamma\$ 511 keV) & Metabolismo oncologico, neurologia \\
+\textbf{Radioterapia \& Adroterapia} & Danno al DNA cellulare da radiazioni ionizzanti. Dose assorbita \$D = \textbackslash{}frac\{dE\}\{dm\}\$ [Gray, \$1\textbackslash{}text\{ Gy\} = 1\textbackslash{}text\{ J/kg\}\$]; dose equivalente \$H = w\_R D\$ [Sievert]. I protoni/ioni carbonio depositano l'energia nel \textbf{Picco di Bragg} a profondità precisa, risparmiando i tessuti sani circostanti. & Ionizzante (X, \$e\^{}-\$, \$p\^{}+\$, \$\{\}\^{}\{12\}\textbackslash{}text\{C\}\$) & Trattamento mirato dei tumori \\
+\bottomrule
+\end{tabularx}}
+\par\vspace{4pt}
+\section{4.5 Collegamenti con Embedded/IoT e Computer Graphics}
+
+\subsection{Embedded / IoT}
+
+\begin{itemize}
+  \item \textbf{Robotica e Droni}: i microcontrollori eseguono loop PID a cascata (angolo \$\textbackslash{}to\$ velocità angolare) e \textbf{Extended Kalman Filter (EKF)} per fondere accelerometro, giroscopio, magnetometro e GPS; i sensori \textbf{LiDAR / ToF} misurano il tempo di volo di impulsi laser IR per la mappatura SLAM; i DSP integrati (ARM CMSIS-DSP) eseguono FFT in tempo reale per il riconoscimento vocale e la diagnostica vibrazionale.
+\end{itemize}
+
+\subsection{Computer Graphics}
+
+\begin{itemize}
+  \item \textbf{Radiometria PBR}: i motori di rendering fisicamente basati lavorano direttamente in unità radiometriche (radianza \$L\$, irradianza \$E\$, BRDF) per simulare luci area, camere fotografiche e materiali realistici.
+  \item \textbf{Imaging Medicale 3D e Audio Spaziale}: i volumi DICOM provenienti da TAC e MRI vengono renderizzati in GPU tramite \textit{Volume Ray-Casting} o estrazione di isosuperfici (\textit{Marching Cubes}); l'audio 3D nei motori di gioco usa convoluzioni FFT con funzioni di trasferimento binaurali (\textbf{HRTF}).
+\end{itemize}
+
+
+\end{document}

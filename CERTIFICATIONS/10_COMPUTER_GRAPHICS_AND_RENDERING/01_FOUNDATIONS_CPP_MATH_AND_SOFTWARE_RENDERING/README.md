@@ -6,7 +6,7 @@
 
 ---
 
-## 🎯 Obiettivi Formativi
+## Obiettivi Formativi
 
 Al termine di questo corso sarai in grado di:
 1. Scrivere codice **C++20/23 Data-Oriented** ottimizzato per la gerarchia di cache CPU (SoA vs AoS, allocatori custom, allineamento SIMD, bit twiddling, Morton codes).
@@ -17,7 +17,7 @@ Al termine di questo corso sarai in grado di:
 
 ---
 
-## 🗺️ Roadmap di Studio
+## Roadmap di Studio
 
 ```mermaid
 flowchart LR
@@ -33,7 +33,7 @@ flowchart LR
 
 ---
 
-## 📚 Indice del Corso
+## Indice del Corso
 
 ### Capitoli Teorici (`docs/`)
 1. [01 — Modern C++, Data-Oriented Design, Cache Locality & Bit Twiddling](./docs/01_MODERN_CPP_AND_DATA_ORIENTED_DESIGN.md)
@@ -54,7 +54,7 @@ flowchart LR
 
 ---
 
-## 🛠️ Requisiti Tecnici per i Laboratori
+## Requisiti Tecnici per i Laboratori
 
 - Compilatore C++20: `g++ >= 11` o `clang++ >= 14` (o MSVC 2022)
 - Visualizzatore immagini PPM/TGA (es. GIMP, ImageMagick `convert`, VS Code extension *PBM/PPM/PGM Viewer* o Python/Pillow)
@@ -63,7 +63,7 @@ flowchart LR
 ---
 
 <!-- UNIVERSITY_LECTURES_START -->
-## 🎓 Lezioni Universitarie (Dispense LaTeX→PDF & Slide Beamer 16:9)
+## Lezioni Universitarie (Dispense LaTeX→PDF & Slide Beamer 16:9)
 
 Ogni capitolo del corso dispone di **Dispensa Universitaria PDF** e **Slide Beamer 16:9 PDF** (con sorgenti `.tex` in `lezioni/<capitolo>/src_latex/`):
 

@@ -1,17 +1,17 @@
-# 🧪 Lab 00 (Tutorial Guidato): Workflow Base `init / plan / apply`, Sintassi HCL e Drift Auto-Healing
+# Lab 00 (Tutorial Guidato): Workflow Base `init / plan / apply`, Sintassi HCL e Drift Auto-Healing
 
 > **Moduli di riferimento**: [Modulo 00 (CLI & HCL Base)](../../docs/00_Comandi_CLI_e_Sintassi_HCL_Base.md) e [Modulo 03 (State & Drift Detection)](../../docs/03_State_Engineering_Locking_e_Drift.md).
 > **Modalità**: *Learn by Doing* (100% Eseguibile in Locale, zero account Cloud richiesti!).
 
 ---
 
-## 🎯 Obiettivo Architetturale
+## Obiettivo Architetturale
 
 In questo primo laboratorio imparerai il ciclo di vita fondamentale di Terraform (`init` → `fmt` → `validate` → `plan` → `apply` → `destroy`) creando un generatore di configurazione infrastrutturale con i provider ufficiali **`local`** e **`random`**, e vedrai con i tuoi occhi come Terraform **rileva e ripara automaticamente una manomissione manuale (*Configuration Drift*)** grazie al file `terraform.tfstate`!
 
 ---
 
-## 🛠️ Passo 1: Verifica o Installa il Binario `terraform` (o `tofu`)
+## Passo 1: Verifica o Installa il Binario `terraform` (o `tofu`)
 
 Verifica nel terminale se hai `terraform` (o `tofu`, il fork open-source OpenTofu 100% compatibile):
 ```bash
@@ -21,7 +21,7 @@ which terraform tofu 2>&1 || true
 
 ---
 
-## 🛠️ Passo 2: Scrivi il tuo Primo File HCL (`main.tf`)
+## Passo 2: Scrivi il tuo Primo File HCL (`main.tf`)
 
 Nella cartella corrente (`04_TERRAFORM/labs/lab00-workflow-base-e-hcl`), crea un file chiamato **`main.tf`** con questi 5 blocchi:
 
@@ -35,7 +35,7 @@ Nella cartella corrente (`04_TERRAFORM/labs/lab00-workflow-base-e-hcl`), crea un
 5. **Blocco `output "generated_cluster_id"`**: stampa il valore dell'ID generato.
 
 <details>
-<summary>💡 <b>Clicca qui per verificare il tuo <code>main.tf</code> dopo averlo scritto</b></summary>
+<summary> <b>Clicca qui per verificare il tuo <code>main.tf</code> dopo averlo scritto</b></summary>
 
 ```hcl
 terraform {
@@ -79,7 +79,7 @@ output "generated_cluster_id" {
 
 ---
 
-## 🛠️ Passo 3: Esegui il Ciclo `init` → `fmt` → `validate` → `plan` → `apply`
+## Passo 3: Esegui il Ciclo `init` → `fmt` → `validate` → `plan` → `apply`
 
 Esegui questi comandi uno dopo l'altro osservando cosa crea Terraform:
 
@@ -106,7 +106,7 @@ terraform output
 
 ---
 
-## 🛠️ Passo 4: Simula un "Configuration Drift" (Manomissione Manuale) e Osserva l'Auto-Healing!
+## Passo 4: Simula un "Configuration Drift" (Manomissione Manuale) e Osserva l'Auto-Healing!
 
 Cosa succede se un amministratore indisciplinato cancella o modifica manualmente `generated_cluster.json` fuori da Terraform?
 
@@ -125,7 +125,7 @@ terraform apply -auto-approve
 cat generated_cluster.json && echo ""
 ```
 
-## 🧹 Passo 5: Smantellamento Pulito (`terraform destroy`)
+## Passo 5: Smantellamento Pulito (`terraform destroy`)
 ```bash
 terraform destroy -auto-approve
 ```

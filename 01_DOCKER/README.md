@@ -1,26 +1,23 @@
-# 🐳 Docker per System Designer: Corso Completo & Laboratorio Architetturale
+# Docker per System Designer: Corso Completo & Laboratorio Architetturale
 
 Benvenuto nel corso **Docker: Dai Fondamenti al System Design**.
 Questa directory è organizzata come un **percorso ingegneristico completo** pensato non solo per insegnarti i comandi della CLI di Docker, ma per farti ragionare come un **System Designer / Cloud Architect**: comprendere cosa accade nel kernel Linux, progettare topologie di rete isolate, gestire lo stato e la persistenza senza colli di bottiglia I/O, applicare pattern architetturali (Sidecar, API Gateway, 12-Factor, Outbox/Worker) e mettere in sicurezza un'infrastruttura containerizzata in produzione.
 
 ---
 
-## 📚 Materiali PDF Pronti per lo Studio
+## Materiali PDF Pronti per lo Studio
 
 Nella root del progetto trovi due documenti PDF tipografici pronti da leggere su tablet, stampare o tenere come manuale di riferimento:
 
-1. 📘 **[Docker_System_Design_Masterbook.pdf](./Docker_System_Design_Masterbook.pdf)**
-   *Il manuale completo (da zero ad architetture distribuite)*: include diagrammi architetturali vettoriali, analisi dei trade-off, internals del kernel Linux, pattern di System Design, sicurezza e casi studio reali.
-2. ⚡ **[Docker_Architecture_CheatSheet.pdf](./Docker_Architecture_CheatSheet.pdf)**
-   *Riferimento rapido per System Designer*: matrici decisionali (Volumes vs Bind vs tmpfs, Bridge vs Host vs Overlay), anatomia di un `Dockerfile` e `docker-compose.yml` enterprise, comandi di debugging avanzato e checklist di produzione.
-3. 🛠️ **[Docker_SysAdmin_Microservices_Catalog.pdf](./Docker_SysAdmin_Microservices_Catalog.pdf)**
-   *Catalogo operativo dei 20+ microservizi infrastrutturali SysAdmin su Docker*: Reverse Proxy (Nginx/Traefik/HAProxy/Caddy), DB & Storage (PostgreSQL+PgBouncer, Redis/Valkey, MinIO), Message Brokers (RabbitMQ, Kafka KRaft, NATS), Observability (Prometheus, cAdvisor, Grafana, Loki, Uptime Kuma, Dozzle) e Sicurezza/Ops (Docker Socket Proxy, Vault, Keycloak, WireGuard, Registry).
+1. **[Docker_System_Design_Masterbook.pdf](./Docker_System_Design_Masterbook.pdf)**   *Il manuale completo (da zero ad architetture distribuite)*: include diagrammi architetturali vettoriali, analisi dei trade-off, internals del kernel Linux, pattern di System Design, sicurezza e casi studio reali.
+2. **[Docker_Architecture_CheatSheet.pdf](./Docker_Architecture_CheatSheet.pdf)**   *Riferimento rapido per System Designer*: matrici decisionali (Volumes vs Bind vs tmpfs, Bridge vs Host vs Overlay), anatomia di un `Dockerfile` e `docker-compose.yml` enterprise, comandi di debugging avanzato e checklist di produzione.
+3. **[Docker_SysAdmin_Microservices_Catalog.pdf](./Docker_SysAdmin_Microservices_Catalog.pdf)**   *Catalogo operativo dei 20+ microservizi infrastrutturali SysAdmin su Docker*: Reverse Proxy (Nginx/Traefik/HAProxy/Caddy), DB & Storage (PostgreSQL+PgBouncer, Redis/Valkey, MinIO), Message Brokers (RabbitMQ, Kafka KRaft, NATS), Observability (Prometheus, cAdvisor, Grafana, Loki, Uptime Kuma, Dozzle) e Sicurezza/Ops (Docker Socket Proxy, Vault, Keycloak, WireGuard, Registry).
 
 *(I sorgenti LaTeX sono disponibili in [`src_pdf/`](./src_pdf) per qualsiasi personalizzazione).*
 
 ---
 
-## 🗺️ Mappa del Corso (Moduli Markdown)
+## Mappa del Corso (Moduli Markdown)
 
 Ogni modulo in [`docs/`](./docs) affronta la teoria, l'architettura sotto il cofano ("Under the Hood"), i **Trade-off di System Design** e gli esercizi pratici.
 
@@ -83,7 +80,7 @@ flowchart LR
 
 ---
 
-## 🧪 Laboratori Pratici Guidati Passo-Passo (`labs/`)
+## Laboratori Pratici Guidati Passo-Passo (`labs/`)
 
 Nella cartella [`labs/`](./labs) trovi **4 laboratori interattivi (*Learn by Doing*)**: ogni cartella contiene **solo il tutorial `README.md` passo-passo** (senza file di codice già pronti), così potrai progettare, scrivere ed eseguire tu stesso i `Dockerfile`, gli script e i `compose.yaml`, con suggerimenti a scomparsa (`<details>`) per verificare la tua soluzione:
 
@@ -100,7 +97,7 @@ Nella cartella [`labs/`](./labs) trovi **4 laboratori interattivi (*Learn by Doi
 
 ---
 
-## 🚀 Come Studiare con Questo Repository
+## Come Studiare con Questo Repository
 
 1. **Inizia dal PDF Masterbook o dal Modulo 01**:
    Apri [Docker_System_Design_Masterbook.pdf](./Docker_System_Design_Masterbook.pdf) oppure leggi [docs/01_Fondamenti_e_Linux_Internals.md](./docs/01_Fondamenti_e_Linux_Internals.md).
@@ -113,7 +110,7 @@ Nella cartella [`labs/`](./labs) trovi **4 laboratori interattivi (*Learn by Doi
 ---
 
 <!-- UNIVERSITY_LECTURES_START -->
-## 🎓 Lezioni Universitarie (Dispense LaTeX→PDF & Slide Beamer 16:9)
+## Lezioni Universitarie (Dispense LaTeX→PDF & Slide Beamer 16:9)
 
 Ogni capitolo del corso dispone di **Dispensa Universitaria PDF** e **Slide Beamer 16:9 PDF** (con sorgenti `.tex` in `lezioni/<capitolo>/src_latex/`):
 

@@ -36,9 +36,9 @@ flowchart LR
     ClientPod["Pod Client\n(chiama http://orders-svc:80)"] --> CoreDNS["1. CoreDNS\nRisolve 'orders-svc' ->\nClusterIP 10.96.45.12"]
     ClientPod == "2. Pacchetto TCP verso\n10.96.45.12:80" ==> Kernel["Kernel del Nodo Client\n(kube-proxy IPVS / Cilium eBPF)\nLoad Balancing Round-Robin\nsugli EndpointSlices Ready"]
     
-    Kernel == "DNAT -> 10.244.1.10:8000" ==> Pod1["🟢 Pod orders-api #1\n(Node 1 - Ready ✅)"]
-    Kernel == "DNAT -> 10.244.2.55:8000" ==> Pod2["🟢 Pod orders-api #2\n(Node 2 - Ready ✅)"]
-    Kernel -. "Escluso perché\nreadinessProbe fallita!" .-> Pod3["🔴 Pod orders-api #3\n(Node 3 - NotReady ❌)"]
+ Kernel == "DNAT -> 10.244.1.10:8000" ==> Pod1[" Pod orders-api #1\n(Node 1 - Ready )"]
+ Kernel == "DNAT -> 10.244.2.55:8000" ==> Pod2[" Pod orders-api #2\n(Node 2 - Ready )"]
+ Kernel -. "Escluso perché\nreadinessProbe fallita!" .-> Pod3[" Pod orders-api #3\n(Node 3 - NotReady )"]
 ```
 
 ---

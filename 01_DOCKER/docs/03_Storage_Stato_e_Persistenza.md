@@ -146,6 +146,6 @@ flowchart LR
 ```
 
 ### Checklist "Stateless Container" per il System Designer
-* ❌ **Dove salvi le sessioni utente?** Non in memoria locale del processo o in `/tmp/sessions` del container (altrimenti se il load balancer manda la seconda richiesta al Container #2, l'utente viene sloggato!). -> ✅ Salvale in **Redis** o usa token **JWT stateless**.
-* ❌ **Dove salvi i file caricati dagli utenti (avatar, fatture PDF)?** Non in una cartella `./uploads` dentro il container! -> ✅ Inviali tramite API a un **Object Storage (S3 / MinIO)** o, su singolo nodo, monta un **Named Volume condiviso** dedicato solo agli upload.
-* ❌ **Dove scrivi i log applicativi?** Non su file `/var/log/app.log` dentro il container! -> ✅ Scrivi log strutturati (JSON) direttamente su **`stdout` / `stderr`** (principio XI della *12-Factor App*), lasciando al logging driver o a un collector Sidecar/Daemon il compito di raccoglierli e ruotarli.
+* **Dove salvi le sessioni utente?**Non in memoria locale del processo o in `/tmp/sessions` del container (altrimenti se il load balancer manda la seconda richiesta al Container #2, l'utente viene sloggato!). -> Salvale in **Redis**o usa token **JWT stateless**.
+* **Dove salvi i file caricati dagli utenti (avatar, fatture PDF)?**Non in una cartella `./uploads` dentro il container! -> Inviali tramite API a un **Object Storage (S3 / MinIO)**o, su singolo nodo, monta un **Named Volume condiviso**dedicato solo agli upload.
+* **Dove scrivi i log applicativi?**Non su file `/var/log/app.log` dentro il container! -> Scrivi log strutturati (JSON) direttamente su **`stdout` / `stderr`**(principio XI della *12-Factor App*), lasciando al logging driver o a un collector Sidecar/Daemon il compito di raccoglierli e ruotarli.

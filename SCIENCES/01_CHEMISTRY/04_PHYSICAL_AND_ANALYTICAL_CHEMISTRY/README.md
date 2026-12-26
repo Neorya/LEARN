@@ -32,3 +32,18 @@ flowchart TD
 - Calcolo differenziale e integrale (derivate parziali, integrali definiti, equazioni differenziali ordinarie del 1° ordine).
 - Algebra lineare di base (autovalori, autovettori, determinanti) per il Capitolo 3.
 - Fondamenti di chimica generale (stechiometria, legame chimico, equilibrio chimico di base).
+
+---
+
+<!-- UNIVERSITY_LECTURES_START -->
+## Lezioni Universitarie (Dispense LaTeX->PDF & Slide Beamer 16:9)
+
+Ogni capitolo del corso dispone di **Dispensa Universitaria PDF** e **Slide Beamer 16:9 PDF** (con sorgenti `.tex` in `lezioni/<capitolo>/src_latex/`):
+
+| Lez. | Argomento | Appunti MD | Dispensa PDF | Slide Beamer 16:9 |
+| :---: | :--- | :---: | :---: | :---: |
+| **01** | Capitolo 1 — Termodinamica Chimica | [MD](./docs/01_TERMODINAMICA_CHIMICA.md) | [Dispensa PDF](./lezioni/01_TERMODINAMICA_CHIMICA/dispensa_01_TERMODINAMICA_CHIMICA.pdf) | [Slide PDF](./lezioni/01_TERMODINAMICA_CHIMICA/slide_01_TERMODINAMICA_CHIMICA.pdf) |
+| **02** | Capitolo 2 — Cinetica Chimica | [MD](./docs/02_CINETICA_CHIMICA.md) | [Dispensa PDF](./lezioni/02_CINETICA_CHIMICA/dispensa_02_CINETICA_CHIMICA.pdf) | [Slide PDF](./lezioni/02_CINETICA_CHIMICA/slide_02_CINETICA_CHIMICA.pdf) |
+| **03** | Capitolo 3 — Chimica Quantistica e Computazionale | [MD](./docs/03_CHIMICA_QUANTISTICA_E_COMPUTAZIONALE.md) | [Dispensa PDF](./lezioni/03_CHIMICA_QUANTISTICA_E_COMPUTAZIONALE/dispensa_03_CHIMICA_QUANTISTICA_E_COMPUTAZIONALE.pdf) | [Slide PDF](./lezioni/03_CHIMICA_QUANTISTICA_E_COMPUTAZIONALE/slide_03_CHIMICA_QUANTISTICA_E_COMPUTAZIONALE.pdf) |
+| **04** | Capitolo 4 — Chimica Analitica e Strumentale | [MD](./docs/04_CHIMICA_ANALITICA_E_STRUMENTALE.md) | [Dispensa PDF](./lezioni/04_CHIMICA_ANALITICA_E_STRUMENTALE/dispensa_04_CHIMICA_ANALITICA_E_STRUMENTALE.pdf) | [Slide PDF](./lezioni/04_CHIMICA_ANALITICA_E_STRUMENTALE/slide_04_CHIMICA_ANALITICA_E_STRUMENTALE.pdf) |
+<!-- UNIVERSITY_LECTURES_END -->

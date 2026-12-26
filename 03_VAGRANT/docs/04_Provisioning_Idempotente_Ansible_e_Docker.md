@@ -9,7 +9,7 @@
 In matematica e in System Design, un'operazione $f$ è **idempotente** se applicarla più volte produce lo stesso risultato dell'applicarla una sola volta:
 $$f(f(x)) = f(x)$$
 
-### ❌ Esempio di Script di Provisioning NON Idempotente (Pericoloso!)
+### Esempio di Script di Provisioning NON Idempotente (Pericoloso!)
 ```bash
 # Se esegui "vagrant provision" 3 volte, questo script:
 # 1) Aggiunge 3 volte la stessa riga a /etc/hosts!
@@ -19,7 +19,7 @@ echo "192.168.56.20 db-primary" >> /etc/hosts
 mkdir /var/data
 ```
 
-### ✅ Come Scrivere uno Script Shell 100% Idempotente e Robusto
+### Come Scrivere uno Script Shell 100% Idempotente e Robusto
 ```bash
 #!/usr/bin/env bash
 # Fail-fast: ferma subito lo script se un comando fallisce (-e),

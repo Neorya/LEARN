@@ -1,16 +1,16 @@
-# 🧪 Lab 06 (Tutorial Guidato): Stack Observability Completo — Prometheus + cAdvisor + Grafana
+# Lab 06 (Tutorial Guidato): Stack Observability Completo — Prometheus + cAdvisor + Grafana
 
 > **Modulo di riferimento**: [Modulo 10 — Observability Stack su Docker](../../docs/10_Catalogo_Microservizi_SysAdmin_Observability_IAM_Security_Ops.md).
 > **Modalità**: *Learn by Doing* — Costruirai da zero lo stack di monitoraggio standard di ogni System Administrator per raccogliere in tempo reale le **metriche kernel (`cgroups`) di tutti i container** (`cAdvisor`), storicizzarle in **Prometheus** e visualizzarle in **Grafana**!
 
 ---
 
-## 🛠️ Passo 1: Scrivi il file di configurazione `prometheus.yml`
+## Passo 1: Scrivi il file di configurazione `prometheus.yml`
 
 Nella cartella corrente (`01_DOCKER/labs/lab06-sysadmin-observability-prometheus-cadvisor-grafana`), crea il file **`prometheus.yml`** che dice a Prometheus di fare lo *scrape* ogni 5 secondi di se stesso (`localhost:9090`) e del container **`cadvisor:8080`**:
 
 <details>
-<summary>💡 <b>Verifica il tuo <code>prometheus.yml</code></b></summary>
+<summary> <b>Verifica il tuo <code>prometheus.yml</code></b></summary>
 
 ```yaml
 global:
@@ -29,7 +29,7 @@ scrape_configs:
 
 ---
 
-## 🛠️ Passo 2: Scrivi il `compose.yaml` dello Stack Observability
+## Passo 2: Scrivi il `compose.yaml` dello Stack Observability
 
 Crea **`compose.yaml`** con 3 servizi collegati a una rete dedicata `monitoring_net`:
 1. **`cadvisor`** (`gcr.io/cadvisor/cadvisor:v0.49.1`):
@@ -44,7 +44,7 @@ Crea **`compose.yaml`** con 3 servizi collegati a una rete dedicata `monitoring_
    * `environment`: `GF_SECURITY_ADMIN_USER=admin`, `GF_SECURITY_ADMIN_PASSWORD=admin`.
 
 <details>
-<summary>💡 <b>Verifica il tuo <code>compose.yaml</code></b></summary>
+<summary> <b>Verifica il tuo <code>compose.yaml</code></b></summary>
 
 ```yaml
 name: lab06-observability
@@ -104,7 +104,7 @@ volumes:
 
 ---
 
-## 🛠️ Passo 3: Avvia e Interroga le Metriche PromQL reali dei tuoi Container!
+## Passo 3: Avvia e Interroga le Metriche PromQL reali dei tuoi Container!
 
 ```bash
 # 1. Avvia lo stack

@@ -17,10 +17,10 @@ Se hai già visto Docker, ecco il parallelo perfetto per capire istantaneamente 
 
 ```mermaid
 flowchart LR
-    VF["📄 Vagrantfile\n(Codice Dichiarativo Ruby)"] == "vagrant up" ==> VCore["⚙️ Vagrant Engine"]
-    Box[("📦 Vagrant Box\n(es. debian/bookworm64)")] --> VCore
-    VCore == "1. Clona disco & Configura\nvCPU, vRAM, vNIC" ==> Prov["🖥️ Provider (Hypervisor)\nKVM/libvirt o VirtualBox"]
-    Prov == "2. Boot Kernel Guest &\nConnessione SSH" ==> Provision["🚀 Provisioners\n(Shell / Ansible / Docker)\nConfigurano il Server!"]
+ VF[" Vagrantfile\n(Codice Dichiarativo Ruby)"] == "vagrant up" ==> VCore[" Vagrant Engine"]
+ Box[(" Vagrant Box\n(es. debian/bookworm64)")] --> VCore
+ VCore == "1. Clona disco & Configura\nvCPU, vRAM, vNIC" ==> Prov[" Provider (Hypervisor)\nKVM/libvirt o VirtualBox"]
+ Prov == "2. Boot Kernel Guest &\nConnessione SSH" ==> Provision[" Provisioners\n(Shell / Ansible / Docker)\nConfigurano il Server!"]
 ```
 
 ---
@@ -131,4 +131,4 @@ Prima di testare un comando rischioso (es. modificare il firewall `iptables`, ag
 | **`vagrant box outdated`** / **`vagrant box update`** | Controlla se esiste una versione più recente della Box con patch di sicurezza e la scarica. |
 | **`vagrant box prune`** | Elimina le vecchie versioni non più utilizzate delle Box per liberare gigabyte sul tuo SSD. |
 
-> 👉 **Prossimo Passo Pratico**: Vai nel **[Lab 00 (`labs/lab00-cli-e-prima-vm/README.md`)](./labs/lab00-cli-e-prima-vm/README.md)** per provare questi comandi e creare la tua prima Macchina Virtuale dichiarativa!
+> **Prossimo Passo Pratico**: Vai nel **[Lab 00 (`labs/lab00-cli-e-prima-vm/README.md`)](./labs/lab00-cli-e-prima-vm/README.md)**per provare questi comandi e creare la tua prima Macchina Virtuale dichiarativa!

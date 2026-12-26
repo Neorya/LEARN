@@ -1,0 +1,182 @@
+\documentclass[aspectratio=169,10pt]{beamer}
+\usetheme{Madrid}
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage[italian]{babel}
+\usepackage{lmodern}
+\usepackage{booktabs}
+\usepackage{tabularx}
+\usepackage{array}
+\usepackage{xcolor}
+\usepackage{listings}
+
+\definecolor{navy}{HTML}{0F172A}
+\definecolor{academicblue}{HTML}{1D4ED8}
+\definecolor{tealaccent}{HTML}{0F766E}
+\definecolor{warmorange}{HTML}{C2410C}
+\definecolor{softbg}{HTML}{F1F5F9}
+
+\setbeamercolor{palette primary}{bg=navy,fg=white}
+\setbeamercolor{palette secondary}{bg=academicblue,fg=white}
+\setbeamercolor{palette tertiary}{bg=tealaccent,fg=white}
+\setbeamercolor{structure}{fg=academicblue}
+\setbeamercolor{frametitle}{bg=navy,fg=white}
+\setbeamercolor{title}{bg=navy,fg=white}
+\setbeamercolor{block title}{bg=academicblue,fg=white}
+\setbeamercolor{block body}{bg=softbg,fg=black}
+\setbeamercolor{block title example}{bg=tealaccent,fg=white}
+\setbeamercolor{block title alerted}{bg=warmorange,fg=white}
+\setbeamertemplate{navigation symbols}{}
+
+\lstset{
+    basicstyle=\ttfamily\scriptsize,
+    backgroundcolor=\color{softbg},
+    frame=single,
+    rulecolor=\color{navy!25},
+    breaklines=true,
+    columns=fullflexible
+}
+
+\title[04 PHYSICAL AND ANALYTICAL --- Lez. 02]{Lezione 02: Capitolo 2 --- Cinetica Chimica}
+\subtitle{Corso Universitario --- 04 PHYSICAL AND ANALYTICAL CHEMISTRY}
+\author[Accademia LEARN]{Accademia LEARN}
+\institute[LEARN]{Materiale Didattico Ufficiale}
+\date{A.A. 2026/2027}
+
+\begin{document}
+
+\begin{frame}
+    \titlepage
+\end{frame}
+
+\begin{frame}{Agenda della Lezione 02}
+    \begin{enumerate}
+        \item 1. Legge Cinetica, Ordini di Reazione e Tempo di Dimezzamento
+        \item 2. Dipendenza dalla Temperatura: Equazione di Arrhenius
+        \item 3. Meccanismi Multistep e Approssimazione dello Stato Stazionario (SSA)
+        \item 4. Teoria dello Stato di Transizione (Equazione di Eyring)
+        \item 5. Catalisi e Cinetica Enzimatica di Michaelis-Menten
+        \item 6. Esempio Numerico Svolto
+    \end{enumerate}
+\end{frame}
+
+\begin{frame}[fragile,allowframebreaks]{Inquadramento e Obiettivi}
+Mentre la termodinamica stabilisce \textit{se} una reazione è spontanea, la \textbf{cinetica chimica} determina \textit{quanto velocemente} avviene e attraverso quale \textbf{meccanismo molecolare}.\par\smallskip
+\end{frame}
+
+\begin{frame}[fragile,allowframebreaks]{1. Legge Cinetica, Ordini di Reazione e Tempo di Dimezzamento}
+Per una generica reazione \$a\textbackslash{}text\{A\} + b\textbackslash{}text\{B\} \textbackslash{}to c\textbackslash{}text\{C\}\$, la velocità è definita come: \$\$v = -\textbackslash{}frac\{1\}\{a\}\textbackslash{}frac\{d[\textbackslash{}text\{A\}]\}\{dt\} = -\textbackslash{}frac\{1\}\{b\}\textbackslash{}frac\{d[\textbackslash{}text\{B\}]\}\{dt\} = +\textbackslash{}frac\{1\}\{c\}\textbackslash{}frac\{d[\textbackslash{}text\{C\}]\}\{dt\}\$\$ La \textbf{legge cinetica empirica} assume spesso la forma \$v = k[\textbackslash{}text\{A\}]\^{}\textbackslash{}alpha[\textbackslash{}text\{B\}]\^{}\textbackslash{}beta\$, dove \$\textbackslash{}alpha\$ e \$\textbackslash{}beta\$ sono gli ordini parziali (determinati sperimentalmente, non necessariamente uguali ai coefficienti stechiometrici) e \$n = \textbackslash{}alpha + \textbackslash{}beta\$ è l'ordine globale.\par\smallskip
+\medskip\textbf{\textcolor{academicblue}{Tabella Comparativa degli Ordini Integrati (Reagente Unico \$\textbackslash{}text\{A\} \textbackslash{}to \textbackslash{}text\{Prodotti\}\$)}}\par\smallskip
+\par\vspace{4pt}
+{\scriptsize
+\begin{tabularx}{\textwidth}{>{\raggedright\arraybackslash}p{0.16\textwidth} >{\raggedright\arraybackslash}X >{\raggedright\arraybackslash}X >{\raggedright\arraybackslash}X >{\raggedright\arraybackslash}X}
+\toprule
+\textbf{Ordine \$n\$} & \textbf{Legge Differenziale} & \textbf{Legge Integrata} & \textbf{Grafico Lineare} & \textbf{Tempo di Dimezzamento \$t\_\{1/2\}\$} \\
+\midrule
+\textbf{0} & \$-\textbackslash{}dfrac\{d[\textbackslash{}text\{A\}]\}\{dt\} = k\$ & \$[\textbackslash{}text\{A\}]\_t = [\textbackslash{}text\{A\}]\_0 - kt\$ & \$[\textbackslash{}text\{A\}]\_t\$ vs \$t\$ & \$\textbackslash{}dfrac\{[\textbackslash{}text\{A\}]\_0\}\{2k\}\$ \\
+\textbf{1} & \$-\textbackslash{}dfrac\{d[\textbackslash{}text\{A\}]\}\{dt\} = k[\textbackslash{}text\{A\}]\$ & \$\textbackslash{}ln[\textbackslash{}text\{A\}]\_t = \textbackslash{}ln[\textbackslash{}text\{A\}]\_0 - kt\$ & \$\textbackslash{}ln[\textbackslash{}text\{A\}]\_t\$ vs \$t\$ & \$\textbackslash{}dfrac\{\textbackslash{}ln 2\}\{k\} \textbackslash{}approx \textbackslash{}dfrac\{0.693\}\{k\}\$ \\
+\textbf{2} & \$-\textbackslash{}dfrac\{d[\textbackslash{}text\{A\}]\}\{dt\} = k[\textbackslash{}text\{A\}]\^{}2\$ & \$\textbackslash{}dfrac\{1\}\{[\textbackslash{}text\{A\}]\_t\} = \textbackslash{}dfrac\{1\}\{[\textbackslash{}text\{A\}]\_0\} + kt\$ & \$\textbackslash{}dfrac\{1\}\{[\textbackslash{}text\{A\}]\_t\}\$ vs \$t\$ & \$\textbackslash{}dfrac\{1\}\{k[\textbackslash{}text\{A\}]\_0\}\$ \\
+\bottomrule
+\end{tabularx}}
+\par\vspace{4pt}
+\begin{exampleblock}{Nota Accademica}
+\textbf{Nota sul 1\textdegree{} Ordine}: il tempo di dimezzamento \$t\_\{1/2\} = (\textbackslash{}ln 2)/k\$ è \textbf{indipendente} dalla concentrazione iniziale \$[\textbackslash{}text\{A\}]\_0\$. Questo è il segno distintivo dei decadimenti radioattivi e delle reazioni unimolecolari pure.
+\end{exampleblock}
+\medskip\textbf{\textcolor{academicblue}{Reazioni di Secondo Ordine con Due Reagenti (\$\textbackslash{}text\{A\} + \textbackslash{}text\{B\} \textbackslash{}to \textbackslash{}text\{P\}\$)}}\par\smallskip
+Se \$[\textbackslash{}text\{A\}]\_0 \textbackslash{}neq [\textbackslash{}text\{B\}]\_0\$ con \$v = k[\textbackslash{}text\{A\}][\textbackslash{}text\{B\}]\$: \$\$\textbackslash{}frac\{1\}\{[\textbackslash{}text\{B\}]\_0 - [\textbackslash{}text\{A\}]\_0\}\textbackslash{}ln\textbackslash{}left(\textbackslash{}frac\{[\textbackslash{}text\{A\}]\_0[\textbackslash{}text\{B\}]\_t\}\{[\textbackslash{}text\{B\}]\_0[\textbackslash{}text\{A\}]\_t\}\textbackslash{}right) = kt\$\$ Quando \$[\textbackslash{}text\{B\}]\_0 \textbackslash{}gg [\textbackslash{}text\{A\}]\_0\$, \$[\textbackslash{}text\{B\}] \textbackslash{}approx [\textbackslash{}text\{B\}]\_0\$ rimane costante e si ottiene una cinetica di \textbf{pseudo-primo ordine} con \$k\_\{\textbackslash{}text\{oss\}\} = k[\textbackslash{}text\{B\}]\_0\$.\par\smallskip
+\end{frame}
+
+\begin{frame}[fragile,allowframebreaks]{2. Dipendenza dalla Temperatura: Equazione di Arrhenius}
+Svante Arrhenius formulò la relazione empirica tra costante cinetica \$k\$ e temperatura assoluta \$T\$: \$\$k(T) = A \textbackslash{}exp\textbackslash{}left(-\textbackslash{}frac\{E\_a\}\{RT\}\textbackslash{}right)\$\$ dove:\par\smallskip
+\begin{itemize}
+  \item \$A\$ è il \textbf{fattore pre-esponenziale} (o fattore di frequenza, stesse unità di \$k\$), legato alla frequenza degli urti e al fattore sterico;
+  \item \$E\_a\$ è l'\textbf{energia di attivazione} (\$\textbackslash{}text\{J mol\}\^{}\{-1\}\$).
+\end{itemize}
+In forma logaritmica (linearizzata per il plot di Arrhenius \$\textbackslash{}ln k\$ vs \$1/T\$): \$\$\textbackslash{}ln k = \textbackslash{}ln A - \textbackslash{}frac\{E\_a\}\{R\}\textbackslash{}cdot\textbackslash{}frac\{1\}\{T\}, \textbackslash{}qquad \textbackslash{}ln\textbackslash{}left(\textbackslash{}frac\{k\_2\}\{k\_1\}\textbackslash{}right) = -\textbackslash{}frac\{E\_a\}\{R\}\textbackslash{}left(\textbackslash{}frac\{1\}\{T\_2\} - \textbackslash{}frac\{1\}\{T\_1\}\textbackslash{}right)\$\$\par\smallskip
+\end{frame}
+
+\begin{frame}[fragile,allowframebreaks]{3. Meccanismi Multistep e Approssimazione dello Stato Stazionario (SSA)}
+Una reazione complessa procede attraverso una sequenza di \textbf{stadi elementari} (unimolecolari, bimolecolari, raramente termolecolari), per i quali la molecolarità coincide con l'ordine cinetico.\par\smallskip
+\medskip\textbf{\textcolor{academicblue}{3.1 Reazioni Consecutive e Approssimazione dello Stato Stazionario (SSA)}}\par\smallskip
+Consideriamo il meccanismo con un intermedio reattivo \$\textbackslash{}text\{I\}\$: \$\$\textbackslash{}text\{A\} \textbackslash{}xrightarrow\{k\_1\} \textbackslash{}text\{I\} \textbackslash{}xrightarrow\{k\_2\} \textbackslash{}text\{P\}\$\$ Le equazioni differenziali esatte danno: \$\$[\textbackslash{}text\{I\}]\_t = \textbackslash{}frac\{k\_1\}\{k\_2 - k\_1\}[\textbackslash{}text\{A\}]\_0\textbackslash{}left(e\^{}\{-k\_1 t\} - e\^{}\{-k\_2 t\}\textbackslash{}right)\$\$ Quando l'intermedio \$\textbackslash{}text\{I\}\$ è altamente reattivo (\$k\_2 \textbackslash{}gg k\_1\$), la sua concentrazione resta molto piccola e pressoché costante dopo un breve periodo di induzione. Si applica l'\textbf{Approssimazione dello Stato Stazionario (Steady-State Approximation, SSA)}: \$\$\textbackslash{}frac\{d[\textbackslash{}text\{I\}]\}\{dt\} \textbackslash{}approx 0\$\$\par\smallskip
+\medskip\textbf{\textcolor{academicblue}{3.2 Meccanismo di Lindemann-Hinshelwood (Reazioni Unimolecolari in Fase Gas)}}\par\smallskip
+Come fa una molecola isolata \$\textbackslash{}text\{A\}\$ a decomporsi con cinetica del 1\textdegree{} ordine?\par\smallskip
+\begin{enumerate}
+  \item Attivazione collisionale: \$\textbackslash{}text\{A\} + \textbackslash{}text\{M\} \textbackslash{}underset\{k\_\{-1\}\}\{\textbackslash{}overset\{k\_1\}\{\textbackslash{}rightleftharpoons\}\} \textbackslash{}text\{A\}\^{}* + \textbackslash{}text\{M\}\$
+  \item Decomposizione: \$\textbackslash{}text\{A\}\^{}* \textbackslash{}xrightarrow\{k\_2\} \textbackslash{}text\{P\}\$
+\end{enumerate}
+Applicando la SSA a \$[\textbackslash{}text\{A\}\^{}\textit{]\$: \$\$\textbackslash{}frac\{d[\textbackslash{}text\{A\}\^{}}]\}\{dt\} = k\_1[\textbackslash{}text\{A\}][\textbackslash{}text\{M\}] - k\_\{-1\}[\textbackslash{}text\{A\}\^{}\textit{][\textbackslash{}text\{M\}] - k\_2[\textbackslash{}text\{A\}\^{}}] = 0 \textbackslash{}implies [\textbackslash{}text\{A\}\^{}\textit{] = \textbackslash{}frac\{k\_1[\textbackslash{}text\{A\}][\textbackslash{}text\{M\}]\}\{k\_\{-1\}[\textbackslash{}text\{M\}] + k\_2\}\$\$ La velocità di formazione del prodotto è quindi: \$\$v = \textbackslash{}frac\{d[\textbackslash{}text\{P\}]\}\{dt\} = k\_2[\textbackslash{}text\{A\}\^{}}] = \textbackslash{}frac\{k\_1 k\_2 [\textbackslash{}text\{A\}][\textbackslash{}text\{M\}]\}\{k\_\{-1\}[\textbackslash{}text\{M\}] + k\_2\}\$\$\par\smallskip
+\begin{itemize}
+  \item \textbf{Alta pressione} (\$k\_\{-1\}[\textbackslash{}text\{M\}] \textbackslash{}gg k\_2\$): \$v \textbackslash{}approx \textbackslash{}frac\{k\_1 k\_2\}\{k\_\{-1\}\}[\textbackslash{}text\{A\}]\$ (\textbf{1\textdegree{} ordine}).
+  \item \textbf{Bassa pressione} (\$k\_\{-1\}[\textbackslash{}text\{M\}] \textbackslash{}ll k\_2\$): \$v \textbackslash{}approx k\_1[\textbackslash{}text\{A\}][\textbackslash{}text\{M\}]\$ (\textbf{2\textdegree{} ordine}, lo stadio lento diventa l'attivazione collisionale).
+\end{itemize}
+\end{frame}
+
+\begin{frame}[fragile,allowframebreaks]{4. Teoria dello Stato di Transizione (Equazione di Eyring)}
+La \textbf{Teoria dello Stato di Transizione (TST)}, sviluppata da Eyring, Evans e Polanyi, descrive la reazione come passaggio attraverso un \textbf{complesso attivato} (\$\textbackslash{}text\{X\}\^{}\textbackslash{}ddagger\$) posto al punto di sella della superficie di energia potenziale (PES), in quasi-equilibrio termodinamico con i reagenti: \$\$\textbackslash{}text\{A\} + \textbackslash{}text\{B\} \textbackslash{}rightleftharpoons \textbackslash{}text\{X\}\^{}\textbackslash{}ddagger \textbackslash{}longrightarrow \textbackslash{}text\{Prodotti\}\$\$\par\smallskip
+La costante cinetica è data dall'\textbf{equazione di Eyring}: \$\$k(T) = \textbackslash{}kappa \textbackslash{}frac\{k\_B T\}\{h\} \textbackslash{}exp\textbackslash{}left(-\textbackslash{}frac\{\textbackslash{}Delta\^{}\textbackslash{}ddagger G\^{}\textbackslash{}circ\}\{RT\}\textbackslash{}right) = \textbackslash{}kappa \textbackslash{}frac\{k\_B T\}\{h\} \textbackslash{}exp\textbackslash{}left(\textbackslash{}frac\{\textbackslash{}Delta\^{}\textbackslash{}ddagger S\^{}\textbackslash{}circ\}\{R\}\textbackslash{}right)\textbackslash{}exp\textbackslash{}left(-\textbackslash{}frac\{\textbackslash{}Delta\^{}\textbackslash{}ddagger H\^{}\textbackslash{}circ\}\{RT\}\textbackslash{}right)\$\$ dove:\par\smallskip
+\begin{itemize}
+  \item \$k\_B = 1.3806 \textbackslash{}times 10\^{}\{-23\}\textbackslash{}text\{ J K\}\^{}\{-1\}\$ è la costante di Boltzmann;
+  \item \$h = 6.6261 \textbackslash{}times 10\^{}\{-34\}\textbackslash{}text\{ J s\}\$ è la costante di Planck;
+  \item \$\textbackslash{}kappa \textbackslash{}in (0, 1]\$ è il coefficiente di trasmissione (spesso assunto \$\textbackslash{}kappa = 1\$);
+  \item \$\textbackslash{}Delta\^{}\textbackslash{}ddagger H\^{}\textbackslash{}circ\$ e \$\textbackslash{}Delta\^{}\textbackslash{}ddagger S\^{}\textbackslash{}circ\$ sono l'\textbf{entalpia} e l'\textbf{entropia di attivazione}.
+\end{itemize}
+Linearizzando (plot di Eyring \$\textbackslash{}ln(k/T)\$ vs \$1/T\$): \$\$\textbackslash{}ln\textbackslash{}left(\textbackslash{}frac\{k\}\{T\}\textbackslash{}right) = -\textbackslash{}frac\{\textbackslash{}Delta\^{}\textbackslash{}ddagger H\^{}\textbackslash{}circ\}\{R\}\textbackslash{}cdot\textbackslash{}frac\{1\}\{T\} + \textbackslash{}ln\textbackslash{}left(\textbackslash{}frac\{\textbackslash{}kappa k\_B\}\{h\}\textbackslash{}right) + \textbackslash{}frac\{\textbackslash{}Delta\^{}\textbackslash{}ddagger S\^{}\textbackslash{}circ\}\{R\}\$\$\par\smallskip
+\medskip\textbf{\textcolor{academicblue}{Relazione tra Parametri di Arrhenius ed Eyring}}\par\smallskip
+\begin{itemize}
+  \item In soluzione (fase condensata): \$E\_a = \textbackslash{}Delta\^{}\textbackslash{}ddagger H\^{}\textbackslash{}circ + RT\$.
+  \item In fase gas per reazioni bimolecolari (\$\textbackslash{}Delta\^{}\textbackslash{}ddagger n = -1\$): \$E\_a = \textbackslash{}Delta\^{}\textbackslash{}ddagger H\^{}\textbackslash{}circ + 2RT\$.
+  \item Segno di \$\textbackslash{}Delta\^{}\textbackslash{}ddagger S\^{}\textbackslash{}circ\$: \$\textbackslash{}Delta\^{}\textbackslash{}ddagger S\^{}\textbackslash{}circ < 0\$ indica un meccanismo \textbf{associativo} (stato di transizione più ordinato); \$\textbackslash{}Delta\^{}\textbackslash{}ddagger S\^{}\textbackslash{}circ > 0\$ indica un meccanismo \textbf{dissociativo}.
+\end{itemize}
+\end{frame}
+
+\begin{frame}[fragile,allowframebreaks]{5. Catalisi e Cinetica Enzimatica di Michaelis-Menten}
+Un \textbf{catalizzatore} accelera una reazione offrendo un percorso alternativo con energia di attivazione \$E\_a\$ inferiore, senza alterare \$\textbackslash{}Delta\_r G\^{}\textbackslash{}circ\$ né la posizione dell'equilibrio \$K\_\{\textbackslash{}text\{eq\}\}\$.\par\smallskip
+\medskip\textbf{\textcolor{academicblue}{5.1 Catalisi Eterogenea: Isoterma di Langmuir}}\par\smallskip
+L'adsorbimento chimico su una superficie omogenea (monostrato, siti equivalenti, nessuna interazione laterale) porta all'\textbf{isoterma di Langmuir}: \$\$\textbackslash{}theta = \textbackslash{}frac\{K P\}\{1 + K P\}\$\$ dove \$\textbackslash{}theta\$ è la frazione di siti occupati e \$K = k\_\{\textbackslash{}text\{ads\}\} / k\_\{\textbackslash{}text\{des\}\}\$. Se la reazione superficiale è lenta (\$v = k\textbackslash{}theta\$):\par\smallskip
+\begin{itemize}
+  \item A basse \$P\$: \$v \textbackslash{}approx k K P\$ (1\textdegree{} ordine).
+  \item Ad alte \$P\$ (saturazione, \$\textbackslash{}theta \textbackslash{}to 1\$): \$v \textbackslash{}approx k\$ (ordine zero).
+\end{itemize}
+\medskip\textbf{\textcolor{academicblue}{5.2 Cinetica Enzimatica di Michaelis-Menten}}\par\smallskip
+Consideriamo il meccanismo enzimatico classico (Briggs-Haldane): \$\$\textbackslash{}text\{E\} + \textbackslash{}text\{S\} \textbackslash{}underset\{k\_\{-1\}\}\{\textbackslash{}overset\{k\_1\}\{\textbackslash{}rightleftharpoons\}\} \textbackslash{}text\{ES\} \textbackslash{}xrightarrow\{k\_2\} \textbackslash{}text\{E\} + \textbackslash{}text\{P\}\$\$ Con la conservazione dell'enzima \$[\textbackslash{}text\{E\}]\_0 = [\textbackslash{}text\{E\}] + [\textbackslash{}text\{ES\}]\$ e la SSA su \$[\textbackslash{}text\{ES\}]\$: \$\$\textbackslash{}frac\{d[\textbackslash{}text\{ES\}]\}\{dt\} = k\_1([\textbackslash{}text\{E\}]\_0 - [\textbackslash{}text\{ES\}])[\textbackslash{}text\{S\}] - (k\_\{-1\} + k\_2)[\textbackslash{}text\{ES\}] = 0\$\$ Definendo la \textbf{costante di Michaelis} \$K\_M = \textbackslash{}frac\{k\_\{-1\} + k\_2\}\{k\_1\}\$ e la velocità massima \$V\_\{\textbackslash{}max\} = k\_2 [\textbackslash{}text\{E\}]\_0 = k\_\{\textbackslash{}text\{cat\}\}[\textbackslash{}text\{E\}]\_0\$: \$\$v = \textbackslash{}frac\{V\_\{\textbackslash{}max\}[\textbackslash{}text\{S\}]\}\{K\_M + [\textbackslash{}text\{S\}]\}\$\$\par\smallskip
+\begin{itemize}
+  \item Per \$[\textbackslash{}text\{S\}] \textbackslash{}ll K\_M\$: \$v \textbackslash{}approx \textbackslash{}frac\{V\_\{\textbackslash{}max\}\}\{K\_M\}[\textbackslash{}text\{S\}]\$ (1\textdegree{} ordine rispetto a \$[\textbackslash{}text\{S\}]\$; \$\textbackslash{}frac\{k\_\{\textbackslash{}text\{cat\}\}\}\{K\_M\}\$ è l'\textbf{efficienza catalitica}).
+  \item Per \$[\textbackslash{}text\{S\}] = K\_M\$: \$v = V\_\{\textbackslash{}max\}/2\$.
+  \item Per \$[\textbackslash{}text\{S\}] \textbackslash{}gg K\_M\$: \$v \textbackslash{}approx V\_\{\textbackslash{}max\}\$ (ordine zero, enzima saturo).
+\end{itemize}
+Linearizzazione di \textbf{Lineweaver-Burk} (doppi reciproci): \$\$\textbackslash{}frac\{1\}\{v\} = \textbackslash{}frac\{K\_M\}\{V\_\{\textbackslash{}max\}\}\textbackslash{}cdot\textbackslash{}frac\{1\}\{[\textbackslash{}text\{S\}]\} + \textbackslash{}frac\{1\}\{V\_\{\textbackslash{}max\}\}\$\$\par\smallskip
+\end{frame}
+
+\begin{frame}[fragile,allowframebreaks]{6. Esempio Numerico Svolto}
+\textbf{Problema}: Una reazione del primo ordine ha costante cinetica \$k\_1 = 2.5 \textbackslash{}times 10\^{}\{-4\}\textbackslash{}text\{ s\}\^{}\{-1\}\$ a \$300\textbackslash{}text\{ K\}\$ e \$k\_2 = 1.8 \textbackslash{}times 10\^{}\{-3\}\textbackslash{}text\{ s\}\^{}\{-1\}\$ a \$320\textbackslash{}text\{ K\}\$. Calcolare \$E\_a\$, \$A\$, il tempo di dimezzamento a \$300\textbackslash{}text\{ K\}\$ e \$\textbackslash{}Delta\^{}\textbackslash{}ddagger H\^{}\textbackslash{}circ\$ a \$310\textbackslash{}text\{ K\}\$ (in soluzione).\par\smallskip
+\textbf{Svolgimento:}\par\smallskip
+\begin{enumerate}
+  \item \textbf{Energia di attivazione \$E\_a\$}:
+\end{enumerate}
+\$\$\textbackslash{}ln\textbackslash{}left(\textbackslash{}frac\{1.8 \textbackslash{}times 10\^{}\{-3\}\}\{2.5 \textbackslash{}times 10\^{}\{-4\}\}\textbackslash{}right) = \textbackslash{}ln(7.2) = 1.9741\$\$ \$\$\textbackslash{}frac\{1\}\{T\_2\} - \textbackslash{}frac\{1\}\{T\_1\} = \textbackslash{}frac\{1\}\{320\} - \textbackslash{}frac\{1\}\{300\} = -2.0833 \textbackslash{}times 10\^{}\{-4\}\textbackslash{}text\{ K\}\^{}\{-1\}\$\$ \$\$E\_a = -\textbackslash{}frac\{8.3145 \textbackslash{}times 1.9741\}\{-2.0833 \textbackslash{}times 10\^{}\{-4\}\} = 78784\textbackslash{}text\{ J mol\}\^{}\{-1\} \textbackslash{}approx 78.8\textbackslash{}text\{ kJ mol\}\^{}\{-1\}\$\$\par\smallskip
+\begin{enumerate}
+  \item \textbf{Fattore pre-esponenziale \$A\$}:
+\end{enumerate}
+\$\$A = k\_1 \textbackslash{}exp\textbackslash{}left(\textbackslash{}frac\{E\_a\}\{RT\_1\}\textbackslash{}right) = 2.5 \textbackslash{}times 10\^{}\{-4\} \textbackslash{}cdot \textbackslash{}exp\textbackslash{}left(\textbackslash{}frac\{78784\}\{8.3145 \textbackslash{}times 300\}\textbackslash{}right) = 2.5 \textbackslash{}times 10\^{}\{-4\} \textbackslash{}cdot e\^{}\{31.585\} \textbackslash{}approx 1.30 \textbackslash{}times 10\^{}\{10\}\textbackslash{}text\{ s\}\^{}\{-1\}\$\$\par\smallskip
+\begin{enumerate}
+  \item \textbf{Tempo di dimezzamento a \$300\textbackslash{}text\{ K\}\$}:
+\end{enumerate}
+\$\$t\_\{1/2\} = \textbackslash{}frac\{\textbackslash{}ln 2\}\{k\_1\} = \textbackslash{}frac\{0.6931\}\{2.5 \textbackslash{}times 10\^{}\{-4\}\} = 2773\textbackslash{}text\{ s\} \textbackslash{}approx 46.2\textbackslash{}text\{ min\}\$\$\par\smallskip
+\begin{enumerate}
+  \item \textbf{Entalpia di attivazione \$\textbackslash{}Delta\^{}\textbackslash{}ddagger H\^{}\textbackslash{}circ\$ a \$310\textbackslash{}text\{ K\}\$}:
+\end{enumerate}
+\$\$\textbackslash{}Delta\^{}\textbackslash{}ddagger H\^{}\textbackslash{}circ = E\_a - RT = 78.78 - (8.3145 \textbackslash{}times 10\^{}\{-3\} \textbackslash{}times 310) = 76.2\textbackslash{}text\{ kJ mol\}\^{}\{-1\}\$\$\par\smallskip
+\end{frame}
+
+\begin{frame}{Riepilogo e Prossimi Passi}
+    \begin{exampleblock}{Metodo di Studio Universitario}
+        \begin{enumerate}
+            \item Rileggi la \textbf{Dispensa PDF} completa e gli appunti Markdown del capitolo.
+            \item Esegui i laboratori pratici nella cartella \texttt{labs/} del corso.
+            \item Mettiti alla prova con i quesiti in \texttt{exam\_prep/} (se presenti) e consulta i testi in \texttt{BOOKS\_FREE\_PDF/}.
+        \end{enumerate}
+    \end{exampleblock}
+\end{frame}
+
+\end{document}

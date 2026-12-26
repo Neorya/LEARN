@@ -1,11 +1,11 @@
-# 🧪 Lab 03 (Tutorial Guidato): Architettura Microservizi Completa con Zero-Trust Networking e Code Asincrone
+# Lab 03 (Tutorial Guidato): Architettura Microservizi Completa con Zero-Trust Networking e Code Asincrone
 
 > **Moduli di riferimento**: [Modulo 03 (Storage)](./docs/03_Storage_Stato_e_Persistenza.md), [Modulo 04 (Networking Zero-Trust)](./docs/04_Networking_e_Service_Discovery.md), [Modulo 05 (Docker Compose DAG)](./docs/05_Docker_Compose_e_Local_Topology.md) e [Modulo 06 (System Design Patterns)](./docs/06_System_Design_Patterns.md).
 > **Modalità**: *Learn by Doing* — Costruirai da zero un intero sistema distribuito multi-tier seguendo le specifiche architetturali passo dopo passo.
 
 ---
 
-## 🎯 Brief Architetturale (Cosa devi progettare)
+## Brief Architetturale (Cosa devi progettare)
 
 Devi progettare e mettere in funzione una piattaforma di elaborazione ordini composta da **5 componenti** distribuiti su **2 reti isolate (Zero-Trust)**:
 
@@ -41,7 +41,7 @@ flowchart LR
 
 ---
 
-## 🛠️ Passo 1: Prepara la Struttura delle Directory
+## Passo 1: Prepara la Struttura delle Directory
 
 Dentro questa cartella (`labs/lab03-microservices-system-design`), crea due sottocartelle:
 ```bash
@@ -61,7 +61,7 @@ lab03-microservices-system-design/
 
 ---
 
-## 🛠️ Passo 2: Costruisci il Microservizio Polimorfico (`app/server.py` e `app/Dockerfile`)
+## Passo 2: Costruisci il Microservizio Polimorfico (`app/server.py` e `app/Dockerfile`)
 
 ### 2.1 — Cosa scrivere in `app/server.py`
 Crea `app/server.py` (usando solo la libreria standard Python così il build è istantaneo e non richiede dipendenze esterne).
@@ -75,7 +75,7 @@ Lo script deve accettare un argomento da riga di comando `--role` (`api` oppure 
 * In entrambi i ruoli, registra un handler per **`SIGTERM`** per spegnersi immediatamente con `sys.exit(0)`.
 
 <details>
-<summary>💡 <b>Template pronto per <code>app/server.py</code> (clicca per espandere dopo aver progettato la logica)</b></summary>
+<summary> <b>Template pronto per <code>app/server.py</code> (clicca per espandere dopo aver progettato la logica)</b></summary>
 
 ```python
 import argparse
@@ -178,7 +178,7 @@ Scrivi tu `app/Dockerfile` applicando ciò che hai imparato nel Lab 01 e Lab 02:
 
 ---
 
-## 🛠️ Passo 3: Configura l'API Gateway Reverse Proxy (`gateway/nginx.conf`)
+## Passo 3: Configura l'API Gateway Reverse Proxy (`gateway/nginx.conf`)
 
 Crea il file **`gateway/nginx.conf`**.
 Come fa Nginx a sapere qual è l'indirizzo IP del container `api`?
@@ -190,7 +190,7 @@ Grazie al **DNS Embedded di Docker (`127.0.0.11`)**: nella configurazione `upstr
 3. Crea un blocco `server` che ascolta sulla porta `8080` (`listen 8080;`) e inoltra tutto (`location /`) a `proxy_pass http://api_backend;`.
 
 <details>
-<summary>💡 <b>Verifica il tuo <code>gateway/nginx.conf</code></b></summary>
+<summary> <b>Verifica il tuo <code>gateway/nginx.conf</code></b></summary>
 
 ```nginx
 worker_processes auto;
@@ -215,7 +215,7 @@ http {
 
 ---
 
-## 🛠️ Passo 4: Scrivi la Topologia Dichiarativa (`compose.yaml`)
+## Passo 4: Scrivi la Topologia Dichiarativa (`compose.yaml`)
 
 Ora sei pronto per scrivere il cuore del System Design: il file **`compose.yaml`** nella cartella `labs/lab03-microservices-system-design/`.
 
@@ -259,7 +259,7 @@ Ora sei pronto per scrivere il cuore del System Design: il file **`compose.yaml`
 
 ---
 
-## 🛠️ Passo 5: Avvia, Testa e Verifica l'Architettura!
+## Passo 5: Avvia, Testa e Verifica l'Architettura!
 
 Una volta scritto il tuo `compose.yaml`, esegui questi test di validazione da System Designer:
 
@@ -284,20 +284,20 @@ docker compose logs worker
 ### Test 3 — Pentest della Topologia Zero-Trust (Isolamento L3 & Air-Gap)
 1. **Simula un attaccante che ha compromesso il container `gateway` (DMZ) e cerca di raggiungere il database `postgres` o `redis`**:
    ```bash
-   docker compose exec gateway wget -qO- --timeout=2 http://postgres:5432 || echo "✅ SUCCESSO: Il Gateway non può risolvere né raggiungere Postgres!"
+ docker compose exec gateway wget -qO- --timeout=2 http://postgres:5432 || echo " SUCCESSO: Il Gateway non può risolvere né raggiungere Postgres!"
    ```
 2. **Simula un attaccante dentro `worker` o `postgres` che tenta di esfiltrare dati verso Internet (`8.8.8.8` o `example.com`)**:
    ```bash
-   docker compose exec worker python3 -c "import urllib.request; urllib.request.urlopen('http://1.1.1.1', timeout=2)" || echo "✅ SUCCESSO: La rete internal:true blocca ogni esfiltrazione verso Internet!"
+ docker compose exec worker python3 -c "import urllib.request; urllib.request.urlopen('http://1.1.1.1', timeout=2)" || echo " SUCCESSO: La rete internal:true blocca ogni esfiltrazione verso Internet!"
    ```
 3. **Simula un attaccante dentro `api` che tenta di modificare il codice sorgente o creare una backdoor sul filesystem**:
    ```bash
-   docker compose exec api sh -c "touch /app/hack.py" || echo "✅ SUCCESSO: Read-only file system impedisce qualsiasi modifica!"
+ docker compose exec api sh -c "touch /app/hack.py" || echo " SUCCESSO: Read-only file system impedisce qualsiasi modifica!"
    ```
 
 ---
 
-## 🏆 Sfida Extra da System Designer: Horizontal Scaling & Load Balancing
+## Sfida Extra da System Designer: Horizontal Scaling & Load Balancing
 
 Cosa succede se il traffico aumenta di 3 volte e hai bisogno di **3 repliche di `api`** e **2 repliche di `worker`**?
 1. Esegui:

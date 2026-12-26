@@ -1,11 +1,11 @@
-# 🧪 Lab 02 (Tutorial Guidato): Audit SRE di 60 Secondi — Rete, DNS, Memoria, Inode e Kernel `sysctl`
+# Lab 02 (Tutorial Guidato): Audit SRE di 60 Secondi — Rete, DNS, Memoria, Inode e Kernel `sysctl`
 
 > **Moduli di riferimento**: [Modulo 02 (Storage)](../../docs/02_Storage_Dischi_Partizioni_LVM_RAID_e_Mount.md), [Modulo 03 (Networking & SSH)](../../docs/03_Linux_Networking_DNS_Firewall_e_SSH_Hardening.md) e [Modulo 04 (Metodo USE & `sysctl`)](../../docs/04_Performance_Troubleshooting_Kernel_Sysctl_e_USE_Method.md).
 > **Modalità**: *Learn by Doing* — Eseguirai un vero audit diagnostico completo sul tuo sistema Linux, imparando a interpretare ciascun comando come in un intervento di Incident Response.
 
 ---
 
-## 🛠️ Parte 1: Radiografia Performance & Risorse (Metodo USE)
+## Parte 1: Radiografia Performance & Risorse (Metodo USE)
 
 Esegui questi comandi uno alla volta e rispondi alle domande di verifica:
 
@@ -29,7 +29,7 @@ ulimit -n
 
 ---
 
-## 🛠️ Parte 2: Radiografia Networking (`iproute2`, `ss`, DNS)
+## Parte 2: Radiografia Networking (`iproute2`, `ss`, DNS)
 
 ```bash
 # 1. Elenco compatto di tutte le interfacce di rete (inclusi i bridge Docker 'docker0' / 'br-*'!)
@@ -51,7 +51,7 @@ cat /etc/resolv.conf
 
 ---
 
-## 🛠️ Parte 3: Ispezione Parametri Live del Kernel (`sysctl`)
+## Parte 3: Ispezione Parametri Live del Kernel (`sysctl`)
 
 Leggi i 4 parametri di kernel tuning più importanti per i server di produzione e i nodi Docker/Kubernetes (senza modificare nulla):
 ```bash

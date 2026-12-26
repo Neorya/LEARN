@@ -13,7 +13,7 @@ In Kubernetes esistono due tipi di interruzioni (*Disruptions*):
 **Cosa succede senza un `PodDisruptionBudget`?**
 Se per caso tutte e 3 le repliche di `orders-api` si trovano su due nodi che vengono svuotati (`kubectl drain`) contemporaneamente, Kubernetes può terminare tutte e 3 le repliche nello stesso istante per ricrearle altrove, causando un **downtime di 20 secondi** mentre le nuove repliche si avviano!
 
-### ✅ La Soluzione: `PodDisruptionBudget` (PDB)
+### La Soluzione: `PodDisruptionBudget` (PDB)
 Un `PDB` impone un contratto inviolabile all'API Server durante qualsiasi operazione volontaria (`drain` / downscaling nodi):
 
 ```yaml

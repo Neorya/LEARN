@@ -1,4 +1,4 @@
-# 🤖 04. AI Infrastructure & Come Cambiano i Ruoli IT Oggi (TL;DR)
+# 04. AI Infrastructure & Come Cambiano i Ruoli IT Oggi (TL;DR)
 
 > **In una frase:** L'AI non sta sostituendo i sistemisti — sta creando **nuova infrastruttura complessa da gestire** (GPU, dati, sicurezza) e trasformando il lavoro quotidiano in direzione di **architettura, automazione e verifica critica**.
 
@@ -46,26 +46,26 @@ I titoli cambiano spesso da azienda ad azienda, ma ecco una mappa chiara di chi 
 
 Se vuoi orientare il tuo studio con il massimo ritorno sull'investimento:
 
-### 🟢 Competenze "Immortali" (Fondamenta su cui costruire tutto)
+### Competenze "Immortali" (Fondamenta su cui costruire tutto)
 * **Linux in profondità** (processi, systemd, storage, permessi, troubleshooting)
 * **Networking vero** (TCP/IP, DNS, HTTP/TLS, firewall, subnetting, VPN)
 * **Git + Scripting** (Bash e almeno un linguaggio come Python o Go)
 * **Security mindset** (minimo privilegio, crittografia, gestione segreti, backup)
 
-### 🚀 Competenze in Forte Crescita (Alta richiesta oggi)
+### Competenze in Forte Crescita (Alta richiesta oggi)
 * **Container & Kubernetes** (non solo "lanciare un pod", ma networking, storage, debug, sicurezza)
 * **IaC & Automazione dichiarativa** (Terraform/OpenTofu, Ansible, GitOps con ArgoCD)
 * **Observability** (OpenTelemetry, Prometheus, Grafana)
 * **Hybrid Cloud & Alternative Open-Source** (AWS/Azure + KVM/Proxmox/Linux enterprise)
 * **AI Infrastructure & Uso Critico dell'AI** per automatizzare e velocizzare il lavoro ops
 
-### 🟡 In Declino (Da non farci tutta la carriera sopra)
+### In Declino (Da non farci tutta la carriera sopra)
 * Amministrazione puramente manuale (*ClickOps* senza automazione)
 * Dipendenza da un singolo vendor proprietario chiuso (es. solo VMware senza basi Linux/KVM/Cloud)
 * Monitoring statico basato solo su check manuali e soglie fisse senza contesto
 
 ---
 
-## 🔗 Prossimo Passo nel Repo
+## Prossimo Passo nel Repo
 * Per trasformare questa mappa in un piano di studio concreto: [`12_CERTIFICATION_ROADMAP_AND_PLATFORMS/README.md`](../12_CERTIFICATION_ROADMAP_AND_PLATFORMS/README.md)
 * Per partire subito dalla pratica: [`01_DOCKER/README.md`](../01_DOCKER/README.md) → [`06_LINUX_SYSADMIN/README.md`](../06_LINUX_SYSADMIN/README.md)

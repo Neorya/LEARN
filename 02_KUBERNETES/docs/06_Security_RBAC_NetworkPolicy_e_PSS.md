@@ -131,8 +131,8 @@ Ad esempio, permettiamo al database **`postgres`** (`role: db`) di ricevere conn
 
 ```mermaid
 flowchart LR
-    Attacker["🔴 Pod Compromesso\n(app: frontend-ui)"] -- "TCP :5432\n❌ DROP by CNI!" --> PG[("Pod: postgres\n(role: db)")]
-    API["🟢 Pod Autorizzato\n(app: orders-api)"] == "TCP :5432\n✅ ALLOW!" ==> PG
+ Attacker[" Pod Compromesso\n(app: frontend-ui)"] -- "TCP :5432\n DROP by CNI!" --> PG[("Pod: postgres\n(role: db)")]
+ API[" Pod Autorizzato\n(app: orders-api)"] == "TCP :5432\n ALLOW!" ==> PG
 ```
 
 ```yaml

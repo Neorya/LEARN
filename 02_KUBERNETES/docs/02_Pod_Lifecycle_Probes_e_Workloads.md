@@ -52,7 +52,7 @@ Uno degli errori più disastrosi in produzione è confondere **Liveness** e **Re
 flowchart LR
     Start(("Pod Avviato")) --> SP["1. startupProbe\n'L'app ha finito di avviarsi?'\nDisabilita Liveness/Readiness\nfinché non ha successo!"]
     
-    SP -- "Fallisce oltre\nfailureThreshold" --> Kill1["🔄 Kubelet UCCIDE e\nRIAVVIA il Container"]
+ SP -- "Fallisce oltre\nfailureThreshold" --> Kill1[" Kubelet UCCIDE e\nRIAVVIA il Container"]
     
     SP -- "Successo (1 volta)!\nPassa il testimone a..." --> LP & RP
 
@@ -61,9 +61,9 @@ flowchart LR
         RP["3. readinessProbe\n'Può ricevere traffico ORA?'\nControlla che il Pod sia pronto\na servire richieste HTTP"]
     end
 
-    LP -- "Fallisce" --> Kill2["🔄 Kubelet UCCIDE e\nRIAVVIA il Container"]
-    RP -- "Fallisce" --> Unready["🚦 Rimuove l'IP del Pod\ndal Service (Load Balancer)\nSENZA riavviare il container!"]
-    RP -- "Torna OK" --> Ready["🟢 Riaggiunge l'IP del Pod\nal Service Load Balancer"]
+ LP -- "Fallisce" --> Kill2[" Kubelet UCCIDE e\nRIAVVIA il Container"]
+ RP -- "Fallisce" --> Unready[" Rimuove l'IP del Pod\ndal Service (Load Balancer)\nSENZA riavviare il container!"]
+ RP -- "Torna OK" --> Ready[" Riaggiunge l'IP del Pod\nal Service Load Balancer"]
 ```
 
 ### Matrice Decisionale e Regole d'Oro per il System Designer
@@ -91,7 +91,7 @@ Quando Kubernetes termina un Pod (durante un Rolling Update o uno scale-down), *
 **Il Problema della Race Condition**:
 Propagare la rimozione dell'IP a tutti i nodi del cluster e a Nginx richiede **1–3 secondi**. Ma se la tua applicazione riceve `SIGTERM` e chiude il socket HTTP in **50 millisecondi**, per i successivi 2 secondi Nginx continuerà a inviare nuove richieste HTTP a un Pod che ha già chiuso la porta, causando errori **`502 Bad Gateway`** agli utenti!
 
-### ✅ La Soluzione del System Designer: `preStop` Sleep + Graceful Drain
+### La Soluzione del System Designer: `preStop` Sleep + Graceful Drain
 
 ```yaml
 spec:

@@ -1,0 +1,126 @@
+\documentclass[aspectratio=169,10pt]{beamer}
+\usetheme{Madrid}
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage[italian]{babel}
+\usepackage{lmodern}
+\usepackage{booktabs}
+\usepackage{tabularx}
+\usepackage{array}
+\usepackage{xcolor}
+\usepackage{listings}
+
+\definecolor{navy}{HTML}{0F172A}
+\definecolor{academicblue}{HTML}{1D4ED8}
+\definecolor{tealaccent}{HTML}{0F766E}
+\definecolor{warmorange}{HTML}{C2410C}
+\definecolor{softbg}{HTML}{F1F5F9}
+
+\setbeamercolor{palette primary}{bg=navy,fg=white}
+\setbeamercolor{palette secondary}{bg=academicblue,fg=white}
+\setbeamercolor{palette tertiary}{bg=tealaccent,fg=white}
+\setbeamercolor{structure}{fg=academicblue}
+\setbeamercolor{frametitle}{bg=navy,fg=white}
+\setbeamercolor{title}{bg=navy,fg=white}
+\setbeamercolor{block title}{bg=academicblue,fg=white}
+\setbeamercolor{block body}{bg=softbg,fg=black}
+\setbeamercolor{block title example}{bg=tealaccent,fg=white}
+\setbeamercolor{block title alerted}{bg=warmorange,fg=white}
+\setbeamertemplate{navigation symbols}{}
+
+\lstset{
+    basicstyle=\ttfamily\scriptsize,
+    backgroundcolor=\color{softbg},
+    frame=single,
+    rulecolor=\color{navy!25},
+    breaklines=true,
+    columns=fullflexible
+}
+
+\title[03 QUANTUM AND STATISTICAL --- Lez. 01]{Lezione 01: Capitolo 01 --- Meccanica Quantistica: Fondamenti ed Equazione di Schrödinger}
+\subtitle{Corso Universitario --- 03 QUANTUM AND STATISTICAL MECHANICS}
+\author[Accademia LEARN]{Accademia LEARN}
+\institute[LEARN]{Materiale Didattico Ufficiale}
+\date{A.A. 2026/2027}
+
+\begin{document}
+
+\begin{frame}
+    \titlepage
+\end{frame}
+
+\begin{frame}{Agenda della Lezione 01}
+    \begin{enumerate}
+        \item 1. La Crisi della Fisica Classica (1900--1925)
+        \item 2. Funzione d'Onda ed Equazione di Schrödinger
+        \item 3. Sistemi 1D Fondamentali: Buche di Potenziale ed Effetto Tunnel
+        \item 4. Oscillatore Armonico Quantistico (Operatori di Scala)
+    \end{enumerate}
+\end{frame}
+
+\begin{frame}[fragile,allowframebreaks]{Inquadramento e Obiettivi}
+\begin{exampleblock}{Nota Accademica}
+\textbf{Corso}: 03 --- Meccanica Quantistica e Meccanica Statistica\\ \textbf{Obiettivi}: Comprendere la crisi della fisica classica, la funzione d'onda e l'interpretazione di Born, risolvere l'equazione di Schrödinger in 1D (buche di potenziale, effetto tunnel) e padroneggiare l'oscillatore armonico quantistico con il metodo algebrico degli operatori di scala.
+\end{exampleblock}
+\end{frame}
+
+\begin{frame}[fragile,allowframebreaks]{1. La Crisi della Fisica Classica (1900--1925)}
+\par\vspace{4pt}
+{\scriptsize
+\begin{tabularx}{\textwidth}{>{\raggedright\arraybackslash}p{0.24\textwidth} >{\raggedright\arraybackslash}p{0.28\textwidth} >{\raggedright\arraybackslash}X}
+\toprule
+\textbf{Fenomeno} & \textbf{Fallimento Classico} & \textbf{Soluzione Quantistica} \\
+\midrule
+\textbf{Radiazione di Corpo Nero} & Catastrofe ultravioletta di Rayleigh-Jeans (\$I \textbackslash{}propto \textbackslash{}nu\^{}2 T\$) & \textbf{Planck (1900)}: quanti di energia \$E = nh\textbackslash{}nu\$ (\$h = 6.626\textbackslash{}times 10\^{}\{-34\}\textbackslash{},\textbackslash{}text\{J\}\textbackslash{}cdot\textbackslash{}text\{s\}\$) \\
+\textbf{Effetto Fotoelettrico} & Emissione dipendente dall'intensità, nessuna soglia in frequenza & \textbf{Einstein (1905)}: fotoni di energia \$E = h\textbackslash{}nu\$, \$K\_\{\textbackslash{}max\} = h\textbackslash{}nu - W\_0\$ \\
+\textbf{Effetto Compton (1923)} & Scattering classico di Thomson non cambia \$\textbackslash{}lambda\$ & Fotone con impulso \$p = h/\textbackslash{}lambda\$: \$\textbackslash{}Delta\textbackslash{}lambda = \textbackslash{}frac\{h\}\{m\_e c\}(1 - \textbackslash{}cos\textbackslash{}theta)\$ \\
+\textbf{Stabilità Atomica e Spettri} & Elettrone accelerato collasserebbe sul nucleo in \$\textbackslash{}sim 10\^{}\{-11\}\textbackslash{},\textbackslash{}text\{s\}\$ & \textbf{Bohr (1913)}: \$L = n\textbackslash{}hbar\$, \$E\_n = -\textbackslash{}frac\{13.6\textbackslash{},\textbackslash{}text\{eV\}\}\{n\^{}2\}\$ \\
+\textbf{Dualismo Onda-Particella} & Onde e particelle categorie distinte & \textbf{de Broglie (1924)}: \$\textbackslash{}lambda = \textbackslash{}frac\{h\}\{p\}\$, \$\textbackslash{}mathbf\{p\} = \textbackslash{}hbar\textbackslash{}mathbf\{k\}\$, \$E = \textbackslash{}hbar\textbackslash{}omega\$ \\
+\bottomrule
+\end{tabularx}}
+\par\vspace{4pt}
+\end{frame}
+
+\begin{frame}[fragile,allowframebreaks]{2. Funzione d'Onda ed Equazione di Schrödinger}
+Lo stato di una particella di massa \$m\$ in un potenziale \$V(\textbackslash{}mathbf\{r\}, t)\$ è completamente descritto dalla \textbf{funzione d'onda complessa} \$\textbackslash{}psi(\textbackslash{}mathbf\{r\}, t) \textbackslash{}in L\^{}2(\textbackslash{}mathbb\{R\}\^{}3)\$.\par\smallskip
+\begin{itemize}
+  \item \textbf{Interpretazione Probabilistica di Born}: \$|\textbackslash{}psi(\textbackslash{}mathbf\{r\}, t)|\^{}2\textbackslash{},d\^{}3r\$ è la densità di probabilità di trovare la particella nell'elemento di volume \$d\^{}3r\$ al tempo \$t\$, con condizione di normalizzazione \$\textbackslash{}int\_\{\textbackslash{}mathbb\{R\}\^{}3\} |\textbackslash{}psi(\textbackslash{}mathbf\{r\},t)|\^{}2\textbackslash{},d\^{}3r = 1\$.
+\end{itemize}
+\medskip\textbf{\textcolor{academicblue}{2.1 Equazione di Schrödinger Dipendente dal Tempo (TDSE)}}\par\smallskip
+\$\$i\textbackslash{}hbar \textbackslash{}frac\{\textbackslash{}partial \textbackslash{}psi(\textbackslash{}mathbf\{r\}, t)\}\{\textbackslash{}partial t\} = \textbackslash{}hat\{H\}\textbackslash{}psi(\textbackslash{}mathbf\{r\}, t) = \textbackslash{}left(-\textbackslash{}frac\{\textbackslash{}hbar\^{}2\}\{2m\}\textbackslash{}nabla\^{}2 + V(\textbackslash{}mathbf\{r\}, t)\textbackslash{}right)\textbackslash{}psi(\textbackslash{}mathbf\{r\}, t)\$\$ La TDSE implica la conservazione locale della probabilità \$\textbackslash{}frac\{\textbackslash{}partial \textbackslash{}rho\}\{\textbackslash{}partial t\} + \textbackslash{}nabla \textbackslash{}cdot \textbackslash{}mathbf\{j\} = 0\$, dove \$\textbackslash{}rho = |\textbackslash{}psi|\^{}2\$ e la corrente di probabilità è \$\textbackslash{}mathbf\{j\} = \textbackslash{}frac\{\textbackslash{}hbar\}\{2mi\}(\textbackslash{}psi\^{}\textit{\textbackslash{}nabla\textbackslash{}psi - \textbackslash{}psi\textbackslash{}nabla\textbackslash{}psi\^{}})\$.\par\smallskip
+\medskip\textbf{\textcolor{academicblue}{2.2 Stati Stazionari ed Equazione Indipendente dal Tempo (TISE)}}\par\smallskip
+Se \$V(\textbackslash{}mathbf\{r\})\$ non dipende dal tempo, separando le variabili \$\textbackslash{}psi(\textbackslash{}mathbf\{r\}, t) = \textbackslash{}phi(\textbackslash{}mathbf\{r\})e\^{}\{-iEt/\textbackslash{}hbar\}\$ si ottiene il problema agli autovalori dell'Hamiltoniana (TISE): \$\$\textbackslash{}hat\{H\}\textbackslash{}phi(\textbackslash{}mathbf\{r\}) = E\textbackslash{}phi(\textbackslash{}mathbf\{r\}) \textbackslash{}implies -\textbackslash{}frac\{\textbackslash{}hbar\^{}2\}\{2m\}\textbackslash{}nabla\^{}2\textbackslash{}phi(\textbackslash{}mathbf\{r\}) + V(\textbackslash{}mathbf\{r\})\textbackslash{}phi(\textbackslash{}mathbf\{r\}) = E\textbackslash{}phi(\textbackslash{}mathbf\{r\})\$\$ La soluzione generale della TDSE è la sovrapposizione lineare \$\textbackslash{}psi(\textbackslash{}mathbf\{r\}, t) = \textbackslash{}sum\_n c\_n \textbackslash{}phi\_n(\textbackslash{}mathbf\{r\}) e\^{}\{-iE\_n t/\textbackslash{}hbar\}\$.\par\smallskip
+\end{frame}
+
+\begin{frame}[fragile,allowframebreaks]{3. Sistemi 1D Fondamentali: Buche di Potenziale ed Effetto Tunnel}
+\medskip\textbf{\textcolor{academicblue}{3.1 Buca di Potenziale Infinita (\$0 \textbackslash{}le x \textbackslash{}le L\$)}}\par\smallskip
+\$V(x) = 0\$ per \$0 < x < L\$, \$V(x) = \textbackslash{}infty\$ altrove. Le condizioni al contorno \$\textbackslash{}phi(0) = \textbackslash{}phi(L) = 0\$ quantizzano il numero d'onda \$k\_n = n\textbackslash{}pi/L\$: \$\$\textbackslash{}phi\_n(x) = \textbackslash{}sqrt\{\textbackslash{}frac\{2\}\{L\}\}\textbackslash{}sin\textbackslash{}left(\textbackslash{}frac\{n\textbackslash{}pi x\}\{L\}\textbackslash{}right), \textbackslash{}qquad E\_n = \textbackslash{}frac\{\textbackslash{}hbar\^{}2 \textbackslash{}pi\^{}2 n\^{}2\}\{2mL\^{}2\} \textbackslash{}quad (n = 1, 2, 3, \textbackslash{}dots)\$\$ Si noti che l'\textbf{energia di punto zero} \$E\_1 > 0\$ (conseguenza diretta del principio di indeterminazione di Heisenberg!).\par\smallskip
+\medskip\textbf{\textcolor{academicblue}{3.2 Buca di Potenziale Finita (\$V(x) = -V\_0\$ per \$|x| \textbackslash{}le a\$, \$0\$ per \$|x| > a\$)}}\par\smallskip
+All'esterno della buca (\$|x| > a\$, regione classicamente proibita per \$E < 0\$), la funzione d'onda \textbf{non si annulla} ma decade esponenzialmente: \$\textbackslash{}phi(x) \textbackslash{}sim e\^{}\{-\textbackslash{}kappa |x|\}\$ con \$\textbackslash{}kappa = \textbackslash{}sqrt\{2m|E|\}/\textbackslash{}hbar\$. Le energie legate risolvono equazioni trascendenti (es. \$k\textbackslash{}tan(ka) = \textbackslash{}kappa\$ per gli stati pari); in 1D esiste \textit{sempre} almeno uno stato legato per qualsiasi \$V\_0 > 0\$.\par\smallskip
+\medskip\textbf{\textcolor{academicblue}{3.3 Barriera di Potenziale ed Effetto Tunnel}}\par\smallskip
+Una particella di energia \$E < V\_0\$ incide su una barriera rettangolare di altezza \$V\_0\$ e larghezza \$a\$. Classicamente verrebbe riflessa al 100\%. Quantisticamente l'onda evanescente \$e\^{}\{-\textbackslash{}kappa x\}\$ (\$\textbackslash{}kappa = \textbackslash{}sqrt\{2m(V\_0 - E)\}/\textbackslash{}hbar\$) raggiunge il lato opposto generando un'onda trasmessa con \textbf{coefficiente di trasmissione}: \$\$T = \textbackslash{}left[1 + \textbackslash{}frac\{V\_0\^{}2 \textbackslash{}sinh\^{}2(\textbackslash{}kappa a)\}\{4E(V\_0 - E)\}\textbackslash{}right]\^{}\{-1\} \textbackslash{};\textbackslash{}xrightarrow\{\textbackslash{}kappa a \textbackslash{}gg 1\}\textbackslash{}; \textbackslash{}frac\{16E(V\_0 - E)\}\{V\_0\^{}2\}\textbackslash{},e\^{}\{-2\textbackslash{}kappa a\}\$\$ L'effetto tunnel spiega il \textbf{decadimento \$\textbackslash{}alpha\$} (teoria di Gamow), la \textbf{fusione nucleare nelle stelle} e il \textbf{microscopio a effetto tunnel (STM)}.\par\smallskip
+\end{frame}
+
+\begin{frame}[fragile,allowframebreaks]{4. Oscillatore Armonico Quantistico (Operatori di Scala)}
+Hamiltoniana: \$\textbackslash{}hat\{H\} = \textbackslash{}frac\{\textbackslash{}hat\{p\}\^{}2\}\{2m\} + \textbackslash{}frac\{1\}\{2\}m\textbackslash{}omega\^{}2 \textbackslash{}hat\{x\}\^{}2\$, con \$[\textbackslash{}hat\{x\}, \textbackslash{}hat\{p\}] = i\textbackslash{}hbar\$. Introduciamo gli \textbf{operatori di distruzione (\$a\$) e creazione (\$a\^{}\textbackslash{}dagger\$)} (non hermitiani): \$\$a = \textbackslash{}sqrt\{\textbackslash{}frac\{m\textbackslash{}omega\}\{2\textbackslash{}hbar\}\}\textbackslash{}left(\textbackslash{}hat\{x\} + \textbackslash{}frac\{i\}\{m\textbackslash{}omega\}\textbackslash{}hat\{p\}\textbackslash{}right), \textbackslash{}qquad a\^{}\textbackslash{}dagger = \textbackslash{}sqrt\{\textbackslash{}frac\{m\textbackslash{}omega\}\{2\textbackslash{}hbar\}\}\textbackslash{}left(\textbackslash{}hat\{x\} - \textbackslash{}frac\{i\}\{m\textbackslash{}omega\}\textbackslash{}hat\{p\}\textbackslash{}right)\$\$ Usando \$[\textbackslash{}hat\{x\}, \textbackslash{}hat\{p\}] = i\textbackslash{}hbar\$ si dimostra immediatamente il commutatore canonico e la riscrittura di \$\textbackslash{}hat\{H\}\$: \$\$[a, a\^{}\textbackslash{}dagger] = 1, \textbackslash{}qquad \textbackslash{}hat\{H\} = \textbackslash{}hbar\textbackslash{}omega\textbackslash{}left(a\^{}\textbackslash{}dagger a + \textbackslash{}frac\{1\}\{2\}\textbackslash{}right) = \textbackslash{}hbar\textbackslash{}omega\textbackslash{}left(\textbackslash{}hat\{N\} + \textbackslash{}frac\{1\}\{2\}\textbackslash{}right)\$\$ dove \$\textbackslash{}hat\{N\} = a\^{}\textbackslash{}dagger a\$ è l'\textbf{operatore numero} (\$\textbackslash{}hat\{N\}|n\textbackslash{}rangle = n|n\textbackslash{}rangle\$).\par\smallskip
+\medskip\textbf{\textcolor{academicblue}{4.1 Azione degli Operatori di Scala e Spettro}}\par\smallskip
+Poiché \$[\textbackslash{}hat\{H\}, a\^{}\textbackslash{}dagger] = +\textbackslash{}hbar\textbackslash{}omega a\^{}\textbackslash{}dagger\$ e \$[\textbackslash{}hat\{H\}, a] = -\textbackslash{}hbar\textbackslash{}omega a\$:\par\smallskip
+\begin{itemize}
+  \item \$a\^{}\textbackslash{}dagger |n\textbackslash{}rangle = \textbackslash{}sqrt\{n+1\}|n+1\textbackslash{}rangle\$ (alza l'energia di \$\textbackslash{}hbar\textbackslash{}omega\$)
+  \item \$a |n\textbackslash{}rangle = \textbackslash{}sqrt\{n\}|n-1\textbackslash{}rangle\$ (abbassa l'energia di \$\textbackslash{}hbar\textbackslash{}omega\$)
+  \item Poiché \$\textbackslash{}langle \textbackslash{}psi|\textbackslash{}hat\{H\}|\textbackslash{}psi\textbackslash{}rangle \textbackslash{}ge 0\$, deve esistere uno stato fondamentale \$|0\textbackslash{}rangle\$ annichilito da \$a\$: \$a|0\textbackslash{}rangle = 0\$ (che fornisce la gaussiana \$\textbackslash{}phi\_0(x) = \textbackslash{}left(\textbackslash{}frac\{m\textbackslash{}omega\}\{\textbackslash{}pi\textbackslash{}hbar\}\textbackslash{}right)\^{}\{1/4\} e\^{}\{-\textbackslash{}frac\{m\textbackslash{}omega\}\{2\textbackslash{}hbar\}x\^{}2\}\$).
+\end{itemize}
+Lo \textbf{spettro energetico equispaziato} dell'oscillatore armonico è: \$\$E\_n = \textbackslash{}hbar\textbackslash{}omega\textbackslash{}left(n + \textbackslash{}frac\{1\}\{2\}\textbackslash{}right), \textbackslash{}qquad n = 0, 1, 2, \textbackslash{}dots\$\$ con energia di punto zero \$E\_0 = \textbackslash{}frac\{1\}\{2\}\textbackslash{}hbar\textbackslash{}omega\$. Gli stati eccitati si ottengono per applicazione ripetuta: \$|n\textbackslash{}rangle = \textbackslash{}frac\{(a\^{}\textbackslash{}dagger)\^{}n\}\{\textbackslash{}sqrt\{n!\}\}|0\textbackslash{}rangle\$ (polinomi di Hermite).\par\smallskip
+\end{frame}
+
+\begin{frame}{Riepilogo e Prossimi Passi}
+    \begin{exampleblock}{Metodo di Studio Universitario}
+        \begin{enumerate}
+            \item Rileggi la \textbf{Dispensa PDF} completa e gli appunti Markdown del capitolo.
+            \item Esegui i laboratori pratici nella cartella \texttt{labs/} del corso.
+            \item Mettiti alla prova con i quesiti in \texttt{exam\_prep/} (se presenti) e consulta i testi in \texttt{BOOKS\_FREE\_PDF/}.
+        \end{enumerate}
+    \end{exampleblock}
+\end{frame}
+
+\end{document}

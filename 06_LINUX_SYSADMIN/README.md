@@ -1,20 +1,19 @@
-# 🐧 Linux System Administration & SRE Engineering: Corso Universitario Completo
+# Linux System Administration & SRE Engineering: Corso Universitario Completo
 
 Benvenuto nel corso **Linux System Administration & SRE Engineering: Dal Filesystem e VFS al Kernel Boot, Sicurezza MAC (SELinux/AppArmor), Performance eBPF & Kernel Internals**.
 Ogni modulo è strutturato come una vera unità didattica universitaria con **Appunti Markdown (`docs/`)**, **Dispensa Universitaria LaTeX→PDF (`lezioni/`)**, **Slide Beamer 16:9→PDF (`lezioni/`)** e **Laboratori Pratici (`labs/`)**.
 
 ---
 
-## 📚 Materiali Generali del Corso
+## Materiali Generali del Corso
 
-1. 📘 **[`Linux_SysAdmin_Masterbook.pdf`](./Linux_SysAdmin_Masterbook.pdf)** — Manuale compatto di riferimento rapido.
-2. ⚡ **[`Linux_SysAdmin_CheatSheet.pdf`](./Linux_SysAdmin_CheatSheet.pdf)** — CheatSheet 1-pagina landscape per audit SRE 60s ed emergenze.
-3. 🎓 **[Manifesto degli Studi Universitario](../00_TLDR_MONDO_IT_E_TREND_SISTEMISTICI/MANIFESTO_UNIVERSITARIO/Manifesto_degli_Studi_LEARN.pdf)** • **[Slide Prolusione](../00_TLDR_MONDO_IT_E_TREND_SISTEMISTICI/MANIFESTO_UNIVERSITARIO/Slide_Presentazione_Corso_di_Laurea_LEARN.pdf)**
-4. 📖 **Biblioteca Esterna Integrata (`BOOKS_FREE_PDF/`)**: *The Linux Command Line* (Shotts), *OSTEP* (68 cap.), *xv6 MIT*, *Computer Networks* (Dordal), *Beej's C & Network*, *Modern C*.
+1. **[`Linux_SysAdmin_Masterbook.pdf`](./Linux_SysAdmin_Masterbook.pdf)**— Manuale compatto di riferimento rapido.
+2. **[`Linux_SysAdmin_CheatSheet.pdf`](./Linux_SysAdmin_CheatSheet.pdf)**— CheatSheet 1-pagina landscape per audit SRE 60s ed emergenze.
+3. **[Manifesto degli Studi Universitario](../00_TLDR_MONDO_IT_E_TREND_SISTEMISTICI/MANIFESTO_UNIVERSITARIO/Manifesto_degli_Studi_LEARN.pdf)**• **[Slide Prolusione](../00_TLDR_MONDO_IT_E_TREND_SISTEMISTICI/MANIFESTO_UNIVERSITARIO/Slide_Presentazione_Corso_di_Laurea_LEARN.pdf)**4. **Biblioteca Esterna Integrata (`BOOKS_FREE_PDF/`)**: *The Linux Command Line* (Shotts), *OSTEP* (68 cap.), *xv6 MIT*, *Computer Networks* (Dordal), *Beej's C & Network*, *Modern C*.
 
 ---
 
-## 🗺️ Programma del Corso (`docs/` + `lezioni/` — Moduli 00 → 09)
+## Programma del Corso (`docs/` + `lezioni/` — Moduli 00 → 09)
 
 ```mermaid
 flowchart LR
@@ -44,7 +43,7 @@ flowchart LR
 
 ---
 
-## 🧪 Laboratori Pratici Guidati Passo-Passo (`labs/`)
+## Laboratori Pratici Guidati Passo-Passo (`labs/`)
 
 | Laboratorio | Tutorial Passo-Passo | Competenze Praticate |
 | :--- | :--- | :--- |

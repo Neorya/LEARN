@@ -8,7 +8,7 @@
 
 Immagina di dover creare 3 container o 3 subnet per i tuoi servizi: `["auth", "orders", "payments"]`.
 
-### ❌ L'Anti-Pattern: Usare `count` su una Lista (`[0]`, `[1]`, `[2]`)
+### L'Anti-Pattern: Usare `count` su una Lista (`[0]`, `[1]`, `[2]`)
 ```hcl
 variable "services" {
   default = ["auth", "orders", "payments"]
@@ -33,7 +33,7 @@ Come vengono salvate queste 3 risorse nel file `terraform.tfstate`? **Per indice
 
 ---
 
-### ✅ Il Pattern del System Designer: Usare SEMPRE `for_each` (Indicizzato per Chiave Stabile!)
+### Il Pattern del System Designer: Usare SEMPRE `for_each` (Indicizzato per Chiave Stabile!)
 
 Con **`for_each`** (che accetta una `map` o un `set` di stringhe), ogni risorsa viene salvata nello State file con **la sua chiave testuale immutabile** anziché un numero posizionale:
 

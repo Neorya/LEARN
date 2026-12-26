@@ -1,11 +1,11 @@
-# 🧪 Lab 01 (Tutorial Guidato): Scrivere un Servizio `systemd` con Auto-Restart & un `systemd.timer`
+# Lab 01 (Tutorial Guidato): Scrivere un Servizio `systemd` con Auto-Restart & un `systemd.timer`
 
 > **Modulo di riferimento**: [Modulo 01 — `systemd` e `journalctl`](../../docs/01_Processi_Segnali_Systemd_e_Journald.md).
 > **Modalità**: *Learn by Doing* — Useremo `systemctl --user` (`~/.config/systemd/user/`), così potrai creare, avviare, far crashare e monitorare una vera unit `systemd` e un `systemd.timer` **senza toccare i servizi di sistema di `root`**!
 
 ---
 
-## 🛠️ Passo 1: Crea la Directory delle Unit Utente di `systemd`
+## Passo 1: Crea la Directory delle Unit Utente di `systemd`
 
 ```bash
 mkdir -p ~/.config/systemd/user
@@ -13,7 +13,7 @@ mkdir -p ~/.config/systemd/user
 
 ---
 
-## 🛠️ Passo 2: Scrivi la tua Unit `learn-heartbeat.service`
+## Passo 2: Scrivi la tua Unit `learn-heartbeat.service`
 
 Crea il file **`~/.config/systemd/user/learn-heartbeat.service`** con queste specifiche:
 1. `[Unit]`: `Description=SysAdmin Lab Heartbeat Service`.
@@ -25,7 +25,7 @@ Crea il file **`~/.config/systemd/user/learn-heartbeat.service`** con queste spe
 3. `[Install]`: `WantedBy=default.target`.
 
 <details>
-<summary>💡 <b>Verifica il tuo file <code>~/.config/systemd/user/learn-heartbeat.service</code></b></summary>
+<summary> <b>Verifica il tuo file <code>~/.config/systemd/user/learn-heartbeat.service</code></b></summary>
 
 ```ini
 [Unit]
@@ -45,7 +45,7 @@ WantedBy=default.target
 
 ---
 
-## 🛠️ Passo 3: Avvia, Ispeziona i Log (`journalctl`) e Testa l'Auto-Healing!
+## Passo 3: Avvia, Ispeziona i Log (`journalctl`) e Testa l'Auto-Healing!
 
 ```bash
 # 1. Ricarica la configurazione di systemd (obbligatorio dopo ogni modifica!)
@@ -70,7 +70,7 @@ systemctl --user status learn-heartbeat.service --no-pager
 
 ---
 
-## 🧹 Passo 4: Spegnimento e Pulizia
+## Passo 4: Spegnimento e Pulizia
 ```bash
 systemctl --user stop learn-heartbeat.service
 rm -f ~/.config/systemd/user/learn-heartbeat.service

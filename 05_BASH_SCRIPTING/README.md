@@ -1,4 +1,4 @@
-# 💻 Bash Scripting Professionale & Automazione per System Administrator
+# Bash Scripting Professionale & Automazione per System Administrator
 
 Benvenuto nel corso **Bash Scripting & Text Processing per System Administrator e SRE**.
 Che tu stia scrivendo un `ENTRYPOINT` per un container Docker, un `provision.sh` per Vagrant, un hook per CI/CD o uno script di emergenza alle 3 di notte su un server Linux di produzione, **Bash è il linguaggio collante universale dell'infrastruttura**.
@@ -7,16 +7,14 @@ Questo corso ti porta **dalle basi del quoting e dei file descriptor fino allo s
 
 ---
 
-## 📚 Materiali PDF Pronti per lo Studio
+## Materiali PDF Pronti per lo Studio
 
-1. 📘 **[`Bash_SysAdmin_Masterbook.pdf`](./Bash_SysAdmin_Masterbook.pdf)**
-   *Manuale completo di Bash Scripting per SysAdmin*: quoting, parameter expansion, file descriptors & pipes, strict mode, `trap`, text processing (`grep`, `sed`, `awk`, `jq`, `xargs`), locking con `flock` e best practice per `cron`.
-2. ⚡ **[`Bash_Architecture_CheatSheet.pdf`](./Bash_Architecture_CheatSheet.pdf)**
-   *Riferimento rapido 1-pagina landscape*: tutte le espansioni `${VAR...}`, test `[[ ... ]]`, redirections (`2>&1`, `/dev/null`, `<(cmd)`), one-liner `awk`/`sed`/`jq` e template dello script difensivo di produzione.
+1. **[`Bash_SysAdmin_Masterbook.pdf`](./Bash_SysAdmin_Masterbook.pdf)**   *Manuale completo di Bash Scripting per SysAdmin*: quoting, parameter expansion, file descriptors & pipes, strict mode, `trap`, text processing (`grep`, `sed`, `awk`, `jq`, `xargs`), locking con `flock` e best practice per `cron`.
+2. **[`Bash_Architecture_CheatSheet.pdf`](./Bash_Architecture_CheatSheet.pdf)**   *Riferimento rapido 1-pagina landscape*: tutte le espansioni `${VAR...}`, test `[[ ... ]]`, redirections (`2>&1`, `/dev/null`, `<(cmd)`), one-liner `awk`/`sed`/`jq` e template dello script difensivo di produzione.
 
 ---
 
-## 🗺️ Mappa del Corso (`docs/`)
+## Mappa del Corso (`docs/`)
 
 ```mermaid
 flowchart LR
@@ -39,7 +37,7 @@ flowchart LR
 
 ---
 
-## 🧪 Laboratori Pratici Guidati Passo-Passo (`labs/`)
+## Laboratori Pratici Guidati Passo-Passo (`labs/`)
 
 | Laboratorio | Tutorial Passo-Passo | Cosa Costruirai |
 | :--- | :--- | :--- |
@@ -50,7 +48,7 @@ flowchart LR
 ---
 
 <!-- UNIVERSITY_LECTURES_START -->
-## 🎓 Lezioni Universitarie (Dispense LaTeX→PDF & Slide Beamer 16:9)
+## Lezioni Universitarie (Dispense LaTeX→PDF & Slide Beamer 16:9)
 
 Ogni capitolo del corso dispone di **Dispensa Universitaria PDF** e **Slide Beamer 16:9 PDF** (con sorgenti `.tex` in `lezioni/<capitolo>/src_latex/`):
 

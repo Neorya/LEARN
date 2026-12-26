@@ -1,11 +1,11 @@
-# 🧪 Lab 00 (Tutorial Guidato): Script Difensivo, Quoting Sicuro, `getopts` e Cleanup con `trap`
+# Lab 00 (Tutorial Guidato): Script Difensivo, Quoting Sicuro, `getopts` e Cleanup con `trap`
 
 > **Moduli di riferimento**: [Modulo 00 (Quoting & Parameter Expansion)](../../docs/00_Fondamenti_Shell_Variabili_e_Quoting.md) e [Modulo 02 (Strict Mode, `getopts` e `trap`)](../../docs/02_Controllo_Flusso_Funzioni_e_Strict_Mode.md).
 > **Modalità**: *Learn by Doing* — Scriverai tu stesso uno strumento CLI Bash production-ready (`audit_dir.sh`) che non si rompe con nomi file contenenti spazi e si auto-pulisce sempre all'uscita.
 
 ---
 
-## 🎯 Obiettivo Pratico
+## Obiettivo Pratico
 
 Costruire uno script eseguibile chiamato **`audit_dir.sh`** che:
 1. Usa **`set -euo pipefail`** (Strict Mode).
@@ -15,7 +15,7 @@ Costruire uno script eseguibile chiamato **`audit_dir.sh`** che:
 
 ---
 
-## 🛠️ Passo 1: Crea dei File di Test "Trappola" (con Spazi nel Nome!)
+## Passo 1: Crea dei File di Test "Trappola" (con Spazi nel Nome!)
 
 Nel terminale (dentro `05_BASH_SCRIPTING/labs/lab00-quoting-pipes-e-strict-mode`), crea una cartella di test con nomi file difficili:
 ```bash
@@ -25,7 +25,7 @@ touch "./test_data/access server 01.log" "./test_data/error app 02.log" "./test_
 
 ---
 
-## 🛠️ Passo 2: Scrivi `audit_dir.sh` Passo dopo Passo
+## Passo 2: Scrivi `audit_dir.sh` Passo dopo Passo
 
 Crea il file **`audit_dir.sh`** e rendilo eseguibile (`chmod +x audit_dir.sh`):
 1. Shebang `#!/usr/bin/env bash` + `set -euo pipefail`.
@@ -38,7 +38,7 @@ Crea il file **`audit_dir.sh`** e rendilo eseguibile (`chmod +x audit_dir.sh`):
    * Stampa il risultato e salva una riga di report in `"$TMP_DIR/report.txt"`.
 
 <details>
-<summary>💡 <b>Clicca qui per verificare il tuo <code>audit_dir.sh</code> dopo averlo scritto</b></summary>
+<summary> <b>Clicca qui per verificare il tuo <code>audit_dir.sh</code> dopo averlo scritto</b></summary>
 
 ```bash
 #!/usr/bin/env bash
@@ -86,7 +86,7 @@ done < <(find "$TARGET_DIR" -maxdepth 1 -type f -name "*.$EXT" -print0)
 
 ---
 
-## 🛠️ Passo 3: Testa lo Script e Verifica il `trap EXIT`!
+## Passo 3: Testa lo Script e Verifica il `trap EXIT`!
 
 ```bash
 # 1. Test normale sui file .log con spazi:

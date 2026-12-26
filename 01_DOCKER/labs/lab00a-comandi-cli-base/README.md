@@ -1,11 +1,11 @@
-# 🧪 Lab 00A (Tutorial Guidato): Padronanza della CLI di Docker da Zero
+# Lab 00A (Tutorial Guidato): Padronanza della CLI di Docker da Zero
 
 > **Modulo di riferimento**: [Modulo 00 — Comandi e Istruzioni Base di Docker](./docs/00_Comandi_e_Istruzioni_Base_Docker.md).
 > **Obiettivo**: Imparare a memoria "con le dita sulla tastiera" i comandi fondamentali della CLI di Docker: scaricare immagini, avviare container interattivi vs background, mappare porte, passare variabili d'ambiente, entrare nei container con `exec`, copiare file con `cp`, montare volumi e fare pulizia.
 
 ---
 
-## 🛠️ Esercizio 1: Il Tuo Primo Container Usa-e-Getta (`--rm`) e Interattivo (`-it`)
+## Esercizio 1: Il Tuo Primo Container Usa-e-Getta (`--rm`) e Interattivo (`-it`)
 
 Iniziamo capendo la differenza tra un container che esegue un comando singolo e muore subito, e un container in cui entriamo con una shell interattiva.
 
@@ -66,7 +66,7 @@ exit
 
 ---
 
-## 🛠️ Esercizio 2: Server in Background (`-d`), Port Mapping (`-p`), Logs ed `exec`
+## Esercizio 2: Server in Background (`-d`), Port Mapping (`-p`), Logs ed `exec`
 
 Un server web (come Nginx) o un database non deve bloccare il tuo terminale: deve girare in background (**`-d`**, *detached mode*) ed essere raggiungibile tramite una porta di rete (**`-p`**).
 
@@ -154,7 +154,7 @@ docker rm -f mio-web
 
 ---
 
-## 🛠️ Esercizio 3: Variabili d'Ambiente (`-e`) e Persistenza coi Volumi (`-v`)
+## Esercizio 3: Variabili d'Ambiente (`-e`) e Persistenza coi Volumi (`-v`)
 
 Cosa succede quando elimini un container con `docker rm`? **Tutto ciò che era stato scritto dentro il container sparisce per sempre!**
 Vediamo come conservare i dati usando un **Named Volume (`-v`)** e come configurare un container tramite **Variabili d'Ambiente (`-e`)**.
@@ -189,7 +189,7 @@ docker run --rm -e MIO_RUOLO="System Designer" alpine:3.20 sh -c 'echo "Il mio r
 
 ---
 
-## 🏆 Riepilogo & Autoverifica
+## Riepilogo & Autoverifica
 
 Prima di passare al **[Lab 00B (Il tuo primo Dockerfile)](./labs/lab00b-primo-dockerfile-da-zero/README.md)**, verifica di saper rispondere a queste 4 domande senza guardare gli appunti:
 1. Qual è la differenza tra `docker run -it` e `docker run -d`?

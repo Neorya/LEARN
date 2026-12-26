@@ -1,17 +1,17 @@
-# 🧪 Lab 00B (Tutorial Guidato): Scrivere e Capire il tuo Primo `Dockerfile` da Zero
+# Lab 00B (Tutorial Guidato): Scrivere e Capire il tuo Primo `Dockerfile` da Zero
 
 > **Modulo di riferimento**: [Modulo 00 — Comandi e Istruzioni Base di Docker](./docs/00_Comandi_e_Istruzioni_Base_Docker.md).
 > **Obiettivo**: Imparare a costruire la tua immagine personalizzata scrivendo un `Dockerfile` da zero e sperimentando in prima persona l'effetto di ogni singola istruzione: `FROM`, `ARG`, `ENV`, `WORKDIR`, `RUN`, `COPY`, `EXPOSE`, `USER`, `ENTRYPOINT` e `CMD`.
 
 ---
 
-## 🎯 Cosa Costruiremo
+## Cosa Costruiremo
 
 In questa cartella (`labs/lab00b-primo-dockerfile-da-zero`) creerai una piccola applicazione Python (`saluto.py`) che mostra informazioni sull'ambiente e risponde sia come strumento CLI sia come mini server HTTP, e la impacchetterai in un'immagine Docker chiamata `mia-prima-immagine:1.0`.
 
 ---
 
-## 🛠️ Passo 1: Crea lo Script dell'Applicazione (`saluto.py`)
+## Passo 1: Crea lo Script dell'Applicazione (`saluto.py`)
 
 Nella cartella corrente (`labs/lab00b-primo-dockerfile-da-zero`), crea un file chiamato **`saluto.py`**.
 
@@ -28,17 +28,17 @@ autore = os.environ.get("AUTORE_IMMAGINE", "Sconosciuto")
 argomenti = sys.argv[1:]
 
 print("==================================================")
-print(f"🚀 {titolo}")
-print(f"👤 Autore Build : {autore}")
-print(f"📂 Cartella (WORKDIR): {os.getcwd()}")
-print(f"🔒 User ID (UID)     : {os.getuid()}")
-print(f"⚙️  Argomenti (CMD)   : {argomenti}")
+print(f" {titolo}")
+print(f" Autore Build : {autore}")
+print(f" Cartella (WORKDIR): {os.getcwd()}")
+print(f" User ID (UID) : {os.getuid()}")
+print(f" Argomenti (CMD) : {argomenti}")
 print("==================================================")
 ```
 
 ---
 
-## 🛠️ Passo 2: Scrivi il `Dockerfile` Istruzione per Istruzione
+## Passo 2: Scrivi il `Dockerfile` Istruzione per Istruzione
 
 Ora crea nella stessa cartella un file chiamato esattamente **`Dockerfile`** (con la `D` maiuscola e senza nessuna estensione `.txt`).
 Scriviamolo insieme capendo il **perché** di ogni riga:
@@ -98,7 +98,7 @@ CMD ["--modalita=default", "--livello=base"]
 
 ---
 
-## 🛠️ Passo 3: Compila l'Immagine (`docker build`) e Sperimenta!
+## Passo 3: Compila l'Immagine (`docker build`) e Sperimenta!
 
 Salva il tuo `Dockerfile` ed esegui nel terminale:
 
@@ -170,7 +170,7 @@ docker run --rm --entrypoint cat mia-prima-immagine:2.0 /app/build_timestamp.txt
 
 ---
 
-## 🧹 Pulizia Finale
+## Pulizia Finale
 Quando hai terminato gli esperimenti, puoi rimuovere le immagini di prova:
 ```bash
 docker rmi mia-prima-immagine:1.0 mia-prima-immagine:2.0

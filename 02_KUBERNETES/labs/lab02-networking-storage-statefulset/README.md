@@ -1,11 +1,11 @@
-# 🧪 Lab 02 (Tutorial Guidato): `Service`, `ConfigMap`, Storage `PVC` e Database `StatefulSet`
+# Lab 02 (Tutorial Guidato): `Service`, `ConfigMap`, Storage `PVC` e Database `StatefulSet`
 
 > **Moduli di riferimento**: [Modulo 03 (Networking & Services)](../../docs/03_Networking_CNI_Services_e_Ingress.md) e [Modulo 04 (Config, CSI Storage & StatefulSets)](../../docs/04_Storage_CSI_Config_e_StatefulSets.md).
 > **Modalità**: *Learn by Doing* — Costruirai un cluster Stateful con `ConfigMap`, `Headless Service` e `StatefulSet` con `volumeClaimTemplates` per verificare l'identità DNS stabile (`db-0`, `db-1`) e la persistenza dei dischi dedicati.
 
 ---
 
-## 🎯 Obiettivo Architetturale
+## Obiettivo Architetturale
 
 Progettare e testare un livello dati Stateful composto da:
 1. Una **`ConfigMap`** (`db-config`) montata come file di configurazione.
@@ -14,7 +14,7 @@ Progettare e testare un livello dati Stateful composto da:
 
 ---
 
-## 🛠️ Passo 1: Scrivi la `ConfigMap` e l'`Headless Service` (`01-config-and-service.yaml`)
+## Passo 1: Scrivi la `ConfigMap` e l'`Headless Service` (`01-config-and-service.yaml`)
 
 Nella cartella corrente (`02_KUBERNETES/labs/lab02-networking-storage-statefulset`), crea il file **`01-config-and-service.yaml`** contenente due oggetti YAML separati da `---`:
 
@@ -26,7 +26,7 @@ Nella cartella corrente (`02_KUBERNETES/labs/lab02-networking-storage-statefulse
    * `spec.ports`: `port: 80`.
 
 <details>
-<summary>💡 <b>Verifica il tuo <code>01-config-and-service.yaml</code></b></summary>
+<summary> <b>Verifica il tuo <code>01-config-and-service.yaml</code></b></summary>
 
 ```yaml
 apiVersion: v1
@@ -54,7 +54,7 @@ spec:
 
 ---
 
-## 🛠️ Passo 2: Scrivi lo `StatefulSet` con `volumeClaimTemplates` (`02-statefulset.yaml`)
+## Passo 2: Scrivi lo `StatefulSet` con `volumeClaimTemplates` (`02-statefulset.yaml`)
 
 Crea il file **`02-statefulset.yaml`** con queste specifiche:
 1. `apiVersion: apps/v1`, `kind: StatefulSet`, `metadata.name: db`.
@@ -66,7 +66,7 @@ Crea il file **`02-statefulset.yaml`** con queste specifiche:
 5. In fondo a `spec:`, aggiungi **`volumeClaimTemplates:`** che richiede `100Mi` in modalità `ReadWriteOnce` per `metadata.name: db-storage`.
 
 <details>
-<summary>💡 <b>Verifica il tuo <code>02-statefulset.yaml</code></b></summary>
+<summary> <b>Verifica il tuo <code>02-statefulset.yaml</code></b></summary>
 
 ```yaml
 apiVersion: apps/v1
@@ -111,7 +111,7 @@ spec:
 
 ---
 
-## 🛠️ Passo 3: Applica e Verifica le 3 Garanzie dello `StatefulSet`
+## Passo 3: Applica e Verifica le 3 Garanzie dello `StatefulSet`
 
 ```bash
 # 1. Applica ConfigMap, Headless Service e StatefulSet
@@ -152,7 +152,7 @@ kubectl exec db-0 -- nslookup db-0.db-hl
 kubectl exec db-0 -- nslookup db-1.db-hl
 ```
 
-## 🧹 Pulizia
+## Pulizia
 *(Nota da System Designer: cancellare uno `StatefulSet` NON cancella automaticamente i suoi `PVC` per proteggere i dati in produzione! Devi cancellare i `PVC` esplicitamente).*
 ```bash
 kubectl delete -f 02-statefulset.yaml -f 01-config-and-service.yaml

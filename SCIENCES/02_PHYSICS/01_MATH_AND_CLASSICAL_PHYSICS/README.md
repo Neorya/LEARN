@@ -1,4 +1,4 @@
-# 📐 Corso 01 — Matematica per la Fisica e Fisica Classica
+# Corso 01 — Matematica per la Fisica e Fisica Classica
 
 > **Livello**: 0 → 1 (Propedeutico & Triennale Base)  
 > **Prerequisiti**: Algebra delle scuole superiori, trigonometria, nozioni elementari di funzioni.  
@@ -8,7 +8,7 @@ Questo corso fornisce l'intera impalcatura matematica e fisica necessaria per af
 
 ---
 
-## 🗺️ Mappa degli Argomenti
+## Mappa degli Argomenti
 
 ```mermaid
 flowchart LR
@@ -25,7 +25,7 @@ flowchart LR
 
 ---
 
-## 📖 Indice del Corso
+## Indice del Corso
 
 ### Dispense Teoriche (`docs/`)
 1. [01_MATEMATICA_PER_LA_FISICA.md](./docs/01_MATEMATICA_PER_LA_FISICA.md) — Analisi 1 e 2, Analisi Vettoriale ($\nabla f$, $\nabla\cdot\mathbf{F}$, $\nabla\times\mathbf{F}$), Teoremi di Gauss e Stokes, ODE e PDE, Trasformate di Fourier e Laplace, Algebra Tensoriale.
@@ -35,6 +35,22 @@ flowchart LR
 5. [05_ELETTROMAGNETISMO_E_OTTICA.md](./docs/05_ELETTROMAGNETISMO_E_OTTICA.md) — Elettrostatica e Legge di Gauss, circuiti RC/RL/RLC, Magnetostatica (Biot-Savart, Ampère), Induzione di Faraday-Lenz, **4 Equazioni di Maxwell**, Onde Elettromagnetiche e Vettore di Poynting, Ottica Geometrica e Ondulatoria (Young, Diffrazione, Polarizzazione).
 
 ### Esami, Laboratori e PDF
-- 📝 **Esame Svolto (15 problemi universitari)**: [exam_prep/ESAME_ED_ESERCIZI_SVOLTI.md](./exam_prep/ESAME_ED_ESERCIZI_SVOLTI.md)
-- 💻 **Laboratorio Computazionale Python**: [labs/lab01_simulazione/README.md](./labs/lab01_simulazione/README.md)
-- 📄 **Study Guide PDF**: [01_MATH_AND_CLASSICAL_PHYSICS_Study_Guide.pdf](./01_MATH_AND_CLASSICAL_PHYSICS_Study_Guide.pdf) (sorgente: [src_pdf/study_guide.tex](./src_pdf/study_guide.tex))
+- **Esame Svolto (15 problemi universitari)**: [exam_prep/ESAME_ED_ESERCIZI_SVOLTI.md](./exam_prep/ESAME_ED_ESERCIZI_SVOLTI.md)
+- **Laboratorio Computazionale Python**: [labs/lab01_simulazione/README.md](./labs/lab01_simulazione/README.md)
+- **Study Guide PDF**: [01_MATH_AND_CLASSICAL_PHYSICS_Study_Guide.pdf](./01_MATH_AND_CLASSICAL_PHYSICS_Study_Guide.pdf) (sorgente: [src_pdf/study_guide.tex](./src_pdf/study_guide.tex))
+
+---
+
+<!-- UNIVERSITY_LECTURES_START -->
+## Lezioni Universitarie (Dispense LaTeX->PDF & Slide Beamer 16:9)
+
+Ogni capitolo del corso dispone di **Dispensa Universitaria PDF** e **Slide Beamer 16:9 PDF** (con sorgenti `.tex` in `lezioni/<capitolo>/src_latex/`):
+
+| Lez. | Argomento | Appunti MD | Dispensa PDF | Slide Beamer 16:9 |
+| :---: | :--- | :---: | :---: | :---: |
+| **01** | Capitolo 01 — Matematica per la Fisica | [MD](./docs/01_MATEMATICA_PER_LA_FISICA.md) | [Dispensa PDF](./lezioni/01_MATEMATICA_PER_LA_FISICA/dispensa_01_MATEMATICA_PER_LA_FISICA.pdf) | [Slide PDF](./lezioni/01_MATEMATICA_PER_LA_FISICA/slide_01_MATEMATICA_PER_LA_FISICA.pdf) |
+| **02** | Capitolo 02 — Meccanica Classica | [MD](./docs/02_MECCANICA_CLASSICA.md) | [Dispensa PDF](./lezioni/02_MECCANICA_CLASSICA/dispensa_02_MECCANICA_CLASSICA.pdf) | [Slide PDF](./lezioni/02_MECCANICA_CLASSICA/slide_02_MECCANICA_CLASSICA.pdf) |
+| **03** | Capitolo 03 — Oscillazioni, Onde Meccaniche e Fluidi | [MD](./docs/03_OSCILLAZIONI_ONDE_FLUIDI.md) | [Dispensa PDF](./lezioni/03_OSCILLAZIONI_ONDE_FLUIDI/dispensa_03_OSCILLAZIONI_ONDE_FLUIDI.pdf) | [Slide PDF](./lezioni/03_OSCILLAZIONI_ONDE_FLUIDI/slide_03_OSCILLAZIONI_ONDE_FLUIDI.pdf) |
+| **04** | Capitolo 04 — Termodinamica | [MD](./docs/04_TERMODINAMICA.md) | [Dispensa PDF](./lezioni/04_TERMODINAMICA/dispensa_04_TERMODINAMICA.pdf) | [Slide PDF](./lezioni/04_TERMODINAMICA/slide_04_TERMODINAMICA.pdf) |
+| **05** | Capitolo 05 — Elettromagnetismo e Ottica | [MD](./docs/05_ELETTROMAGNETISMO_E_OTTICA.md) | [Dispensa PDF](./lezioni/05_ELETTROMAGNETISMO_E_OTTICA/dispensa_05_ELETTROMAGNETISMO_E_OTTICA.pdf) | [Slide PDF](./lezioni/05_ELETTROMAGNETISMO_E_OTTICA/slide_05_ELETTROMAGNETISMO_E_OTTICA.pdf) |
+<!-- UNIVERSITY_LECTURES_END -->

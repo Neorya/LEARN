@@ -6,7 +6,7 @@
 
 ---
 
-## 🎯 Obiettivi Formativi
+## Obiettivi Formativi
 
 Al termine di questo corso sarai in grado di:
 1. Spiegare **A Trip Through the Graphics Pipeline** dal vertex fetch fino al ROP, comprendendo **SM/CU**, **SIMT Warps/Wavefronts**, **Branch Divergence**, **Occupancy & Register Pressure**, **Shared Memory/LDS Bank Conflicts**, **Early-Z/Hi-Z** e **Compute Shaders**.
@@ -17,7 +17,7 @@ Al termine di questo corso sarai in grado di:
 
 ---
 
-## 🗺️ Roadmap di Studio
+## Roadmap di Studio
 
 ```mermaid
 flowchart LR
@@ -33,7 +33,7 @@ flowchart LR
 
 ---
 
-## 📚 Indice del Corso
+## Indice del Corso
 
 ### Capitoli Teorici (`docs/`)
 1. [01 — GPU Architecture & A Trip Through the Graphics Pipeline](./docs/01_GPU_ARCHITECTURE_AND_GRAPHICS_PIPELINE.md)
@@ -55,7 +55,7 @@ flowchart LR
 ---
 
 <!-- UNIVERSITY_LECTURES_START -->
-## 🎓 Lezioni Universitarie (Dispense LaTeX→PDF & Slide Beamer 16:9)
+## Lezioni Universitarie (Dispense LaTeX→PDF & Slide Beamer 16:9)
 
 Ogni capitolo del corso dispone di **Dispensa Universitaria PDF** e **Slide Beamer 16:9 PDF** (con sorgenti `.tex` in `lezioni/<capitolo>/src_latex/`):
 

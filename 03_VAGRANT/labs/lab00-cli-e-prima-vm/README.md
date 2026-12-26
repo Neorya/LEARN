@@ -1,11 +1,11 @@
-# 🧪 Lab 00 (Tutorial Guidato): Padronanza della CLI di Vagrant, Ciclo di Vita VM e Snapshot
+# Lab 00 (Tutorial Guidato): Padronanza della CLI di Vagrant, Ciclo di Vita VM e Snapshot
 
 > **Modulo di riferimento**: [Modulo 00 — Comandi CLI di Vagrant e Primo `Vagrantfile`](../../docs/00_Comandi_CLI_e_Vagrantfile_Base.md).
 > **Modalità**: *Learn by Doing* — Costruirai il tuo primo `Vagrantfile` da zero e sperimenterai il ciclo di vita completo di una Macchina Virtuale e la "macchina del tempo" degli Snapshot.
 
 ---
 
-## 🛠️ Passo 1: Verifica l'Ambiente Vagrant e il Provider (Hypervisor)
+## Passo 1: Verifica l'Ambiente Vagrant e il Provider (Hypervisor)
 
 Apri il terminale in questa cartella (`03_VAGRANT/labs/lab00-cli-e-prima-vm`) e verifica quale Hypervisor hai installato (`libvirt`/KVM o `virtualbox`):
 ```bash
@@ -15,7 +15,7 @@ which virsh VBoxManage 2>&1 || true
 
 ---
 
-## 🛠️ Passo 2: Scrivi il tuo Primo `Vagrantfile` Dichiarativo
+## Passo 2: Scrivi il tuo Primo `Vagrantfile` Dichiarativo
 
 Invece di usare `vagrant init` (che genera un file pieno di centinaia di righe di commenti), crea tu a mano un file pulito chiamato esattamente **`Vagrantfile`** (con la `V` maiuscola) nella cartella corrente.
 
@@ -28,7 +28,7 @@ Invece di usare `vagrant init` (che genera un file pieno di centinaia di righe d
 6. Chiudi il blocco con `end`.
 
 <details>
-<summary>💡 <b>Clicca qui per verificare il tuo <code>Vagrantfile</code> dopo averlo scritto</b></summary>
+<summary> <b>Clicca qui per verificare il tuo <code>Vagrantfile</code> dopo averlo scritto</b></summary>
 
 ```ruby
 # -*- mode: ruby -*-
@@ -54,7 +54,7 @@ end
 
 ---
 
-## 🛠️ Passo 3: Avvia la VM (`vagrant up`) ed Esplora il Kernel Isolato (`vagrant ssh`)
+## Passo 3: Avvia la VM (`vagrant up`) ed Esplora il Kernel Isolato (`vagrant ssh`)
 
 1. **Valida la sintassi Ruby del tuo `Vagrantfile` prima di avviare**:
    ```bash
@@ -88,7 +88,7 @@ end
 
 ---
 
-## 🛠️ Passo 4: Usa gli Snapshot come "Macchina del Tempo"
+## Passo 4: Usa gli Snapshot come "Macchina del Tempo"
 
 Uno dei superpoteri degli Hypervisor rispetto al bare-metal è poter salvare lo stato dell'intero sistema operativo prima di un'operazione pericolosa e ripristinarlo in 3 secondi.
 
@@ -104,12 +104,12 @@ vagrant ssh -c "sudo touch /etc/ERRORE_CRITICO && ls -l /etc/ERRORE_CRITICO"
 vagrant snapshot restore stato_pulito
 
 # 4. Verifica che /etc/ERRORE_CRITICO non è mai esistito!
-vagrant ssh -c "ls -l /etc/ERRORE_CRITICO || echo '✅ Sistema ripristinato allo stato pulito!'"
+vagrant ssh -c "ls -l /etc/ERRORE_CRITICO || echo ' Sistema ripristinato allo stato pulito!'"
 ```
 
 ---
 
-## 🛠️ Passo 5: `halt` vs `destroy` e Pulizia
+## Passo 5: `halt` vs `destroy` e Pulizia
 
 ```bash
 # 1. Spegni il sistema operativo della VM (conservando il disco)

@@ -13,11 +13,11 @@ Prima di digitare qualsiasi comando, fissa in mente questa analogia della progra
 
 ```mermaid
 flowchart LR
-    Dockerfile["📄 Dockerfile\n(Il Codice Sorgente / Ricetta)"]
-    Image["📦 Immagine Docker\n(La Classe / Stampo Immutabile\nin sola lettura)"]
-    C1["🟢 Container #1\n(Istanza in esecuzione\nPorta 8081)"]
-    C2["🟢 Container #2\n(Istanza in esecuzione\nPorta 8082)"]
-    C3["🟢 Container #3\n(Istanza in esecuzione\nPorta 8083)"]
+ Dockerfile[" Dockerfile\n(Il Codice Sorgente / Ricetta)"]
+ Image[" Immagine Docker\n(La Classe / Stampo Immutabile\nin sola lettura)"]
+ C1[" Container #1\n(Istanza in esecuzione\nPorta 8081)"]
+ C2[" Container #2\n(Istanza in esecuzione\nPorta 8082)"]
+ C3[" Container #3\n(Istanza in esecuzione\nPorta 8083)"]
 
     Dockerfile == "docker build" ==> Image
     Image == "docker run" ==> C1 & C2 & C3
@@ -158,19 +158,19 @@ CMD ["--port", "8000"]
 
 ### Approfondimento sulle Differenze che Confondono Sempre i Principianti
 
-#### 🔹 1. `RUN` vs `CMD` vs `ENTRYPOINT` (Quando vengono eseguiti?)
+#### 1. `RUN` vs `CMD` vs `ENTRYPOINT` (Quando vengono eseguiti?)
 Questa è la distinzione più importante di tutte:
 * **`RUN`**: Viene eseguito **SOLO durante `docker build`** (quando stai *costruendo* l'immagine). Serve per installare pacchetti (`RUN apt-get install...`, `RUN npm ci`, `RUN pip install`) e creare utenti o cartelle. Il risultato viene congelato in un layer dell'immagine.
 * **`ENTRYPOINT` e `CMD`**: **NON** vengono eseguiti durante `docker build`! Vengono eseguiti **SOLO quando avvii il container con `docker run`**!
   * **`ENTRYPOINT ["eseguibile"]`**: Definisce il programma principale fisso del container.
   * **`CMD ["arg1", "arg2"]`**: Definisce il comando di default (o gli argomenti di default passati all'`ENTRYPOINT`). Se l'utente passa degli argomenti alla fine di `docker run mia-app --port 9000`, quegli argomenti **sostituiscono `CMD`**, ma vengono passati a `ENTRYPOINT`!
 
-#### 🔹 2. `COPY` vs `ADD` (Quale usare?)
+#### 2. `COPY` vs `ADD` (Quale usare?)
 Entrambi copiano file dal tuo PC dentro l'immagine, ma:
 * **`COPY <sorgente> <destinazione>`**: Fa **solo** una copia semplice e trasparente di file e cartelle dal tuo PC all'immagine. **È l'istruzione che devi usare nel 99% dei casi.**
 * **`ADD <sorgente> <destinazione>`**: Ha due "comportamenti magici" nascosti: se il file sorgente è un archivio compresso locale (`.tar.gz`), lo **estrae automaticamente**; inoltre accetta URL remoti (`http://...`). Poiché scaricare file con `ADD` impedisce di cancellare l'archivio nello stesso layer, **le linee guida ufficiali Docker raccomandano di usare sempre `COPY`** (salvo quando vuoi estrarre automaticamente un `.tar.gz` locale).
 
-#### 🔹 3. `ARG` vs `ENV` (Costruzione vs Esecuzione)
+#### 3. `ARG` vs `ENV` (Costruzione vs Esecuzione)
 ```mermaid
 flowchart LR
     subgraph BuildTime["Fase 1: docker build (Build-Time)"]
@@ -185,7 +185,7 @@ flowchart LR
 * **`ARG`**: È una variabile temporanea che esiste **solo mentre Docker sta costruendo l'immagine** (`docker build --build-arg VERSION=2.0 .`). Quando il container parte con `docker run`, le variabili `ARG` non esistono più!
 * **`ENV`**: È una variabile d'ambiente **permanente**: esiste sia durante la build (dopo la riga in cui è dichiarata) sia **dentro il container in esecuzione** quando fai `docker run` (e la tua applicazione può leggerla con `os.environ` o `process.env`).
 
-#### 🔹 4. `WORKDIR /app` (Perché non usare `RUN cd /app`?)
+#### 4. `WORKDIR /app` (Perché non usare `RUN cd /app`?)
 Ogni riga `RUN` in un `Dockerfile` viene eseguita in una sub-shell nuova e separata!
 Se scrivi:
 ```dockerfile
@@ -194,7 +194,7 @@ RUN pwd      # -> Stampa "/"! Perché la riga precedente è terminata!
 ```
 L'istruzione **`WORKDIR /app`** invece crea la cartella `/app` (se non esiste) e **sposta permanentemente la directory di lavoro** per tutte le istruzioni `RUN`, `COPY`, `CMD` ed `ENTRYPOINT` successive!
 
-#### 🔹 5. `EXPOSE 8000` (Pubblica davvero la porta?)
+#### 5. `EXPOSE 8000` (Pubblica davvero la porta?)
 **No!** `EXPOSE 8000` nel `Dockerfile` **NON** apre né pubblica automaticamente la porta sul tuo PC! È una dichiarazione di documentazione (e un metadato per altri container/strumenti) che dice: *"Chi ha progettato questa immagine ti informa che il software all'interno ascolta sulla porta TCP 8000"*. Per renderla raggiungibile dal tuo PC devi comunque usare `-p 8000:8000` in `docker run` (o `ports:` in Docker Compose).
 
 ---
@@ -215,8 +215,7 @@ Quando il tuo progetto ha più di un container (es. `app` + `postgres` + `redis`
 
 ---
 
-## 🚀 Metti Subito in Pratica!
+## Metti Subito in Pratica!
 
 Ora che conosci tutti i comandi e le istruzioni base, apri nell'ordine i due nuovi laboratori pratici guidati progettati appositamente per questo modulo:
-1. 🧪 **[Lab 00A — Padronanza della CLI di Docker (`labs/lab00a-comandi-cli-base/README.md`)](./labs/lab00a-comandi-cli-base/README.md)**
-2. 🧪 **[Lab 00B — Costruire e Capire il tuo Primo `Dockerfile` da Zero (`labs/lab00b-primo-dockerfile-da-zero/README.md`)](./labs/lab00b-primo-dockerfile-da-zero/README.md)**
+1. **[Lab 00A — Padronanza della CLI di Docker (`labs/lab00a-comandi-cli-base/README.md`)](./labs/lab00a-comandi-cli-base/README.md)**2. **[Lab 00B — Costruire e Capire il tuo Primo `Dockerfile` da Zero (`labs/lab00b-primo-dockerfile-da-zero/README.md`)](./labs/lab00b-primo-dockerfile-da-zero/README.md)**

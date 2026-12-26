@@ -53,3 +53,19 @@ flowchart LR
 - **Preparazione all'Esame:** [exam_prep/ESAME_ED_ESERCIZI_SVOLTI.md](exam_prep/ESAME_ED_ESERCIZI_SVOLTI.md) — 15 problemi d'esame universitario (stereochimica, meccanismi, sintesi multistadio, determinazione strutturale NMR/IR/MS).
 - **Laboratorio Computazionale:** [labs/lab01_simulazione/README.md](labs/lab01_simulazione/README.md) — Script Python per calcolare l'IHD, simulare i multipletti $^1\text{H}$ NMR (triangolo di Pascal) e prevedere i pattern isotopici di massa ($\text{Cl}/\text{Br}$).
 - **Sorgente LaTeX della Guida:** [src_pdf/study_guide.tex](src_pdf/study_guide.tex)
+
+---
+
+<!-- UNIVERSITY_LECTURES_START -->
+## Lezioni Universitarie (Dispense LaTeX->PDF & Slide Beamer 16:9)
+
+Ogni capitolo del corso dispone di **Dispensa Universitaria PDF** e **Slide Beamer 16:9 PDF** (con sorgenti `.tex` in `lezioni/<capitolo>/src_latex/`):
+
+| Lez. | Argomento | Appunti MD | Dispensa PDF | Slide Beamer 16:9 |
+| :---: | :--- | :---: | :---: | :---: |
+| **01** | Capitolo 1 — Gruppi Funzionali, Nomenclatura IUPAC, Risonanza e Stereochimica | [MD](./docs/01_STRUTTURA_IUPAC_RISONANZA_STEREOCHIMICA.md) | [Dispensa PDF](./lezioni/01_STRUTTURA_IUPAC_RISONANZA_STEREOCHIMICA/dispensa_01_STRUTTURA_IUPAC_RISONANZA_STEREOCHIMICA.pdf) | [Slide PDF](./lezioni/01_STRUTTURA_IUPAC_RISONANZA_STEREOCHIMICA/slide_01_STRUTTURA_IUPAC_RISONANZA_STEREOCHIMICA.pdf) |
+| **02** | Capitolo 2 — Sostituzione Nucleofila ($S_N1/S_N2$), Eliminazione ($E1/E2$), Addizioni Elettrofile e Radicali | [MD](./docs/02_SOSTITUZIONE_ELIMINAZIONE_ADDIZIONE_RADICALI.md) | [Dispensa PDF](./lezioni/02_SOSTITUZIONE_ELIMINAZIONE_ADDIZIONE_RADICALI/dispensa_02_SOSTITUZIONE_ELIMINAZIONE_ADDIZIONE_RADICALI.pdf) | [Slide PDF](./lezioni/02_SOSTITUZIONE_ELIMINAZIONE_ADDIZIONE_RADICALI/slide_02_SOSTITUZIONE_ELIMINAZIONE_ADDIZIONE_RADICALI.pdf) |
+| **03** | Capitolo 3 — Aromaticità, Regola di Hückel e Sostituzione Elettrofila Aromatica (SEAr) | [MD](./docs/03_AROMATICITA_HUCKEL_SEAR.md) | [Dispensa PDF](./lezioni/03_AROMATICITA_HUCKEL_SEAR/dispensa_03_AROMATICITA_HUCKEL_SEAR.pdf) | [Slide PDF](./lezioni/03_AROMATICITA_HUCKEL_SEAR/slide_03_AROMATICITA_HUCKEL_SEAR.pdf) |
+| **04** | Capitolo 4 — Chimica del Carbonile, Enolati, Ammine, Retrosintesi e Cross-Coupling | [MD](./docs/04_CARBONILE_ENOLATI_AMMINE_RETROSINTESI_CROSS_COUPLING.md) | [Dispensa PDF](./lezioni/04_CARBONILE_ENOLATI_AMMINE_RETROSINTESI_CROSS_COUPLING/dispensa_04_CARBONILE_ENOLATI_AMMINE_RETROSINTESI_CROSS_COUPLING.pdf) | [Slide PDF](./lezioni/04_CARBONILE_ENOLATI_AMMINE_RETROSINTESI_CROSS_COUPLING/slide_04_CARBONILE_ENOLATI_AMMINE_RETROSINTESI_CROSS_COUPLING.pdf) |
+| **05** | Capitolo 5 — Spettroscopia Organica: IR, Spettrometria di Massa, $^1\text{H}$ e $^{13}\text{C}$ NMR | [MD](./docs/05_SPETTROSCOPIA_IR_MS_NMR.md) | [Dispensa PDF](./lezioni/05_SPETTROSCOPIA_IR_MS_NMR/dispensa_05_SPETTROSCOPIA_IR_MS_NMR.pdf) | [Slide PDF](./lezioni/05_SPETTROSCOPIA_IR_MS_NMR/slide_05_SPETTROSCOPIA_IR_MS_NMR.pdf) |
+<!-- UNIVERSITY_LECTURES_END -->
