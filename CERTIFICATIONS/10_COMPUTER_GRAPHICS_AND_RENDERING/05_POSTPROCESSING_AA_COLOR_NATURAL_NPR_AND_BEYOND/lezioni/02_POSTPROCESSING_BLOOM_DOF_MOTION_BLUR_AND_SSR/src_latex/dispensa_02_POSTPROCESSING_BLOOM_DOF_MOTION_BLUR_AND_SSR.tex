@@ -1,0 +1,265 @@
+\documentclass[11pt,a4paper]{article}
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage[italian]{babel}
+\usepackage{lmodern}
+\usepackage[margin=2.0cm, headheight=15pt]{geometry}
+\usepackage{xcolor}
+\usepackage[most]{tcolorbox}
+\usepackage{listings}
+\usepackage{fancyhdr}
+\usepackage{hyperref}
+\usepackage{booktabs}
+\usepackage{tabularx}
+\usepackage{array}
+\usepackage{enumitem}
+
+\definecolor{navy}{HTML}{0F172A}
+\definecolor{academicblue}{HTML}{1D4ED8}
+\definecolor{tealaccent}{HTML}{0F766E}
+\definecolor{warmorange}{HTML}{C2410C}
+\definecolor{dangerred}{HTML}{B91C1C}
+\definecolor{slate}{HTML}{334155}
+\definecolor{codebg}{HTML}{F8FAFC}
+\definecolor{bluebg}{HTML}{EFF6FF}
+\definecolor{tealbg}{HTML}{F0FDFA}
+\definecolor{warnbg}{HTML}{FFF7ED}
+\definecolor{redbg}{HTML}{FEF2F2}
+
+\hypersetup{colorlinks=true, linkcolor=academicblue, urlcolor=tealaccent}
+\lstset{
+    basicstyle=\ttfamily\footnotesize,
+    backgroundcolor=\color{codebg},
+    frame=single,
+    rulecolor=\color{slate!30},
+    breaklines=true,
+    columns=fullflexible,
+    keepspaces=true,
+    xleftmargin=4pt,
+    xrightmargin=4pt
+}
+
+\pagestyle{fancy}\fancyhf{}
+\fancyhead[L]{\textcolor{slate}{\small\textbf{05 POSTPROCESSING AA COLOR NATURAL NPR AND BEYOND --- Lezione 02}}}
+\fancyhead[R]{\textcolor{slate}{\small 02 --- Post-Processing HDR: Pyramidal Bloom, Bokeh DoF, P...}}
+\fancyfoot[C]{\textcolor{slate}{\small Accademia LEARN --- Pagina \thepage}}
+\renewcommand{\headrulewidth}{0.4pt}
+
+\newtcolorbox{defbox}[1]{colback=bluebg, colframe=academicblue, fonttitle=\bfseries, title={#1}, arc=3pt, boxrule=0.8pt, breakable}
+\newtcolorbox{profbox}[1]{colback=tealbg, colframe=tealaccent, fonttitle=\bfseries, title={#1}, arc=3pt, boxrule=0.8pt, breakable}
+\newtcolorbox{trapbox}[1]{colback=redbg, colframe=dangerred, fonttitle=\bfseries, title={#1}, arc=3pt, boxrule=0.8pt, breakable}
+
+\setlength{\parskip}{0.5em}
+\setlength{\parindent}{0pt}
+\setlist[itemize]{leftmargin=1.4em, itemsep=2pt, topsep=3pt}
+\setlist[enumerate]{leftmargin=1.6em, itemsep=2pt, topsep=3pt}
+
+\begin{document}
+
+\begin{tcolorbox}[colback=navy, colframe=navy, coltext=white, arc=4pt, boxrule=0pt, top=11pt, bottom=11pt, left=14pt, right=14pt]
+    {\small\texttt{ACCADEMIA LEARN --- CORSO UNIVERSITARIO: 05 POSTPROCESSING AA COLOR NATURAL NPR AND BEYOND}}\\[0.25cm]
+    {\LARGE\bfseries Lezione 02: 02 --- Post-Processing HDR: Pyramidal Bloom, Bokeh DoF, Per-Object Motion Blur \& Hi-Z Stochastic SSR}\\[0.25cm]
+    {\small\textcolor{cyan!70!white}{Dispensa Accademica \LaTeX/PDF $\bullet$ Sorgente: \texttt{docs/02\_POSTPROCESSING\_BLOOM\_DOF\_MOTION\_BLUR\_AND\_SSR.md}}}
+\end{tcolorbox}
+
+\tableofcontents
+\vspace{0.35cm}
+
+\section{1. L'Architettura di una Pipeline di Post-Processing HDR}
+
+In un motore PBR moderno, la passata di lighting scrive in un \textbf{HDR Scene Color Buffer} in formato \texttt{R11G11B10\_FLOAT} (32 bit/pixel, banda dimezzata, niente alpha) oppure \texttt{RGBA16F} (64 bit/pixel, se serve alpha o precisione extra), contenente \textbf{radianza lineare} \$[0, +\textbackslash{}infty)\$.
+
+L'ordine corretto degli stadi di post-processing è fisicamente e matematicamente critico:
+
+\begin{lstlisting}
+HDR Lighting Buffer (Linear, Jittered)
+   Hi-Z Depth Pyramid Generation
+   Hi-Z Stochastic SSR (composite in HDR Linear)
+   TAA / Temporal Upscaling (FSR 2 / DLSS / XeSS)  [in Linear HDR!]
+   Bokeh Depth of Field (in Linear HDR)
+   Per-Object Motion Blur (in Linear HDR)
+   Auto-Exposure / Luminance Histogram (Compute Shader)
+   Pyramidal Bloom (Downsample + Upsample in Linear HDR)
+   Tone Mapping (ACES Filmic / AgX) + Color Grading (3D LUT)
+   Vignette / Chromatic Aberration / Film Grain (LDR / Display Space)
+   OETF sRGB / PQ ST.2084 Output -> Swapchain
+\end{lstlisting}
+
+\begin{profbox}{Nota Accademica}
+*\textit{Perché il Bloom, il DoF e il Motion Blur DEVONO avvenire in spazio Lineare HDR }prima\textit{ del Tone Mapping?}*
+
+Una lampada o un riflesso solare con radianza \texttt{100.0} (20x più luminosa del muro circostante \texttt{1.0}), sfocata su un disco bokeh di 10 pixel, produce un disco luminoso (\texttt{\textasciitilde{}10.0}) che poi il tone mapper comprime morbidamente verso il bianco. Se applicassi DoF o Bloom \textit{dopo} il tone mapping (in LDR \texttt{[0, 1]}), la lampada varrebbe solo \texttt{1.0} e il bokeh/bloom apparirebbe spento, piatto e innaturale.
+\end{profbox}
+
+\section{2. Pyramidal Bloom --- Tecnica \textit{Call of Duty: Advanced Warfare} (Jorge Jimenez, SIGGRAPH 2014)}
+
+\subsection{Il Problema del Bloom Classico (Threshold + Gaussian Blur)}
+
+Il vecchio bloom faceva:
+
+\begin{enumerate}
+  \item Hard threshold (\texttt{color > 1.0 ? color : 0.0}).
+  \item Separable Gaussian blur a 1 risoluzione.
+\end{enumerate}
+
+Difetti fatali:
+
+\begin{itemize}
+  \item \textbf{Temporal Flickering / Firefly}: un singolo pixel speculare molto luminoso (es. \texttt{1000.0}) che entra ed esce tra due frame crea un lampo accecante pulsante.
+  \item \textbf{Halo troppo stretto o costoso}: un raggio ampio richiede decine di tap per pixel.
+  \item \textbf{Discontinuità di soglia}: l'hard threshold crea bordi netti attorno agli oggetti semi-luminosi.
+\end{itemize}
+
+\subsection{L'Algoritmo Piramidale di CoD: Advanced Warfare}
+
+Jorge Jimenez ha introdotto lo standard moderno (oggi usato in Unreal Engine, Unity URP/HDRP, Godot 4, Frostbite): una \textbf{piramide di mipmap (tipicamente 5--7 livelli)} con \textbf{downsample personalizzato a 13 tap} e \textbf{upsample progressivo con filtro a tenda 3x3}.
+
+\subsection{Fase A: Downsample a 13 Tap + Karis Average (Anti-Firefly)}
+
+Per passare da mip \$i\$ a mip \$i+1\$, il filtro campiona \textbf{13 texel} (sfruttando il filtraggio bilineare hardware) organizzati in \textbf{5 quadrati sovrapposti 2x2}:
+
+\begin{itemize}
+  \item 1 quadrato centrale (peso \texttt{0.5})
+  \item 4 quadrati d'angolo (peso \texttt{0.125} ciascuno)
+\end{itemize}
+
+\begin{lstlisting}
+a . b . c
+. d . e .
+f . g . h
+. i . j .
+k . l . m
+\end{lstlisting}
+
+Dove i 5 gruppi \texttt{2x2} sono:
+
+\begin{itemize}
+  \item \texttt{G0 = (d, e, i, j)} (peso \texttt{0.5})
+  \item \texttt{G1 = (a, b, f, g)} (peso \texttt{0.125})
+  \item \texttt{G2 = (b, c, g, h)} (peso \texttt{0.125})
+  \item \texttt{G3 = (f, g, k, l)} (peso \texttt{0.125})
+  \item \texttt{G4 = (g, h, l, m)} (peso \texttt{0.125})
+\end{itemize}
+
+\textbf{Trucco fondamentale (solo sul primo passaggio Mip 0 $\rightarrow$ Mip 1)}: per uccidere definitivamente i \textit{firefly} (sub-pixel speculari da \texttt{10000.0} che pulsano), si pesa ciascuno dei 5 gruppi tramite la \textbf{Media di Karis} (\textit{inverse luminance weighting}):
+
+\$\$w\_k = \textbackslash{}frac\{1\}\{1 + \textbackslash{}text\{luma\}(\textbackslash{}mathbf\{c\}\_k)\}, \textbackslash{}qquad \textbackslash{}mathbf\{c\}\_\{\textbackslash{}text\{out\}\} = \textbackslash{}frac\{\textbackslash{}sum\_\{k=0\}\^{}\{4\} p\_k w\_k \textbackslash{}mathbf\{c\}\_k\}\{\textbackslash{}sum\_\{k=0\}\^{}\{4\} p\_k w\_k\}\$\$
+
+Così un singolo pixel esplosivo contribuisce in modo limitato senza creare lampi temporali, mentre un'intera area luminosa preserva la propria energia.
+
+\subsection{Fase B: Upsample Progressivo con Filtro a Tenda 3x3 (9-Tap Tent Filter)}
+
+Si risale dal mip più piccolo (\$N-1\$) fino a Mip 1, sommando (\textit{additive blending}) il livello upsamplato al livello corrente tramite un filtro a tenda \texttt{3x3} (raggio scalato in unità di filtro):
+
+\$\$\textbackslash{}mathbf\{K\}\_\{\textbackslash{}text\{tent\}\} = \textbackslash{}frac\{1\}\{16\} \textbackslash{}begin\{bmatrix\} 1 \& 2 \& 1 \textbackslash{}\textbackslash{} 2 \& 4 \& 2 \textbackslash{}\textbackslash{} 1 \& 2 \& 1 \textbackslash{}end\{bmatrix\}\$\$
+
+\begin{lstlisting}
+// CoD:AW Upsample 3x3 Tent Filter (additive blend su mip[i-1])
+vec3 upsampleTent(sampler2D srcTex, vec2 uv, vec2 texelSize, float filterRadius) {
+    vec2 d = texelSize * filterRadius;
+    vec3 s = texture(srcTex, uv + vec2(-d.x,  d.y)).rgb * 1.0;
+    s     += texture(srcTex, uv + vec2( 0.0,  d.y)).rgb * 2.0;
+    s     += texture(srcTex, uv + vec2( d.x,  d.y)).rgb * 1.0;
+    s     += texture(srcTex, uv + vec2(-d.x,  0.0)).rgb * 2.0;
+    s     += texture(srcTex, uv                   ).rgb * 4.0;
+    s     += texture(srcTex, uv + vec2( d.x,  0.0)).rgb * 2.0;
+    s     += texture(srcTex, uv + vec2(-d.x, -d.y)).rgb * 1.0;
+    s     += texture(srcTex, uv + vec2( 0.0, -d.y)).rgb * 2.0;
+    s     += texture(srcTex, uv + vec2( d.x, -d.y)).rgb * 1.0;
+    return s * (1.0 / 16.0);
+}
+\end{lstlisting}
+
+\subsection{Fase C: Composizione Finale Energy-Conserving}
+
+Invece di una soglia brusca e somma additiva arbitraria, il bloom fisicamente plausibile (che simula lo \textit{scattering} nella lente e nella cornea) fonde l'immagine originale con la piramide upsamplata tramite \textbf{interpolazione lineare} con un fattore molto piccolo (\texttt{bloomStrength $\approx$ 0.04} --- 4\% di energia diffusa):
+
+\begin{lstlisting}
+vec3 finalHDR = mix(sceneHDR, bloomMip0, bloomStrength);
+\end{lstlisting}
+
+Questo garantisce \textbf{conservazione dell'energia} e un glow morbidissimo su più scale spaziali contemporaneamente (nucleo stretto ad alta frequenza + alone ampio a bassa frequenza) in meno di \textbf{0.3 ms} a 1440p.
+
+\section{3. Bokeh Depth of Field (Profondità di Campo Fisica)}
+
+\subsection{Equazione della Lente Sottile e Circle of Confusion (CoC)}
+
+Un punto a distanza \$z\$ dalla camera, con piano di messa a fuoco a distanza \$z\_f\$, lunghezza focale \$f\$ e numero f-stop \$N\$ (diametro apertura \$A = f / N\$), produce sul sensore un disco sfocato chiamato \textbf{Circle of Confusion (CoC)} di diametro:
+
+\$\$\textbackslash{}text\{CoC\}(z) = \textbackslash{}left| \textbackslash{}frac\{A \textbackslash{}cdot f\}\{z\_f - f\} \textbackslash{}cdot \textbackslash{}frac\{z - z\_f\}\{z\} \textbackslash{}right| = \textbackslash{}frac\{f\^{}2\}\{N (z\_f - f)\} \textbackslash{}cdot \textbackslash{}frac\{|z - z\_f|\}\{z\}\$\$
+
+In shader si utilizza spesso un \textbf{CoC con segno} (\texttt{signedCoC}):
+
+\begin{itemize}
+  \item \texttt{signedCoC < 0}: \textbf{Near Field} (oggetti davanti al piano focale --- devono "sbordare" sopra lo sfondo a fuoco!).
+  \item \texttt{signedCoC == 0}: \textbf{In-Focus} (a fuoco).
+  \item \texttt{signedCoC > 0}: \textbf{Far Field} (oggetti dietro il piano focale --- NON devono contaminare un oggetto in primo piano a fuoco!).
+\end{itemize}
+
+\subsection{Architettura Gather-Based a Campi Separati (Near / Far Field)}
+
+Un blur naive sul buffer colore produce artefatti di \textbf{color bleeding} (un oggetto sfocato sullo sfondo sanguina sopra il bordo nitido di un personaggio in primo piano). La pipeline AAA risolve il problema in 4 passaggi:
+
+\begin{enumerate}
+  \item \textbf{CoC Calculation \& Downsample (Half-Res)}: calcola \texttt{signedCoC} dal depth buffer e genera una \textbf{Tile Max Near CoC} dilatata (perché il \textit{near field} si espande verso l'esterno oltre i propri bordi geometrici).
+  \item \textbf{Far Field Gather}: campiona su un disco (spirale di Vogel o kernel poligonale esagonale/ottagonale per simulare le lamelle del diaframma), **pesando i campioni solo se hanno \texttt{depth >= centerDepth}** (o \texttt{farCoC > 0}) così lo sfondo non sanguina sul primo piano.
+  \item \textbf{Near Field Gather}: usa il raggio del \textbf{Dilated Max Near CoC} per sfocare gli oggetti vicini e calcolare un alpha di copertura morbido (\texttt{nearAlpha}) che permette al bordo sfocato di sovrapporsi realisticamente allo sfondo a fuoco.
+  \item \textbf{Composite}: ricombina \texttt{FarField}, \texttt{InFocus (Full-Res)} e \texttt{NearField} usando \texttt{nearAlpha} e \texttt{farCoC}.
+\end{enumerate}
+
+\begin{profbox}{Nota Accademica}
+\textbf{Gather vs Scatter}: il \textit{Gather} (ogni pixel legge il proprio intorno) è veloce e deterministico, ideale per 60+ FPS; lo \textit{Scatter} (ogni pixel luminoso proietta uno sprite bokeh additivo tramite compute/instancing) produce dischi bokeh perfetti su sorgenti puntiformi ma soffre di \textit{overdraw} enorme quando molti pixel sono fuori fuoco. I motori moderni usano spesso approcci \textbf{ibridi} (Gather per la scena + Scatter solo per i pixel con luminanza molto alta).
+\end{profbox}
+
+\section{4. Per-Object Motion Blur (McGuire et al. 2012 --- Reconstruction Filter)}
+
+Il solo \textbf{Camera Motion Blur} (calcolato riproiettando il depth buffer con la matrice View-Projection precedente) fallisce su oggetti in movimento rapido (es. una spada che fende l'aria o le ruote di un'auto). Serve il \textbf{Per-Object Motion Blur}, basato sul \textbf{Velocity Buffer} (vettori di moto screen-space \texttt{RG16F} prodotti durante il G-Buffer pass, esattamente gli stessi usati dal TAA!).
+
+\subsection{Pipeline a 3 Passaggi (A Reconstruction Filter for Plausible Motion Blur)}
+
+\begin{enumerate}
+  \item \textbf{Tile Max Velocity}: divide lo schermo in tile \texttt{K x K} (es. \texttt{20x20} pixel, dove \$K\$ è il raggio massimo di blur) e trova il vettore velocità di modulo massimo in ogni tile.
+  \item \textbf{Neighbor Max Velocity}: per ogni tile, prende il massimo tra la tile stessa e le sue 8 vicine \texttt{3x3}. Questo garantisce che un oggetto veloce possa sfocare anche sui pixel di sfondo immediatamente adiacenti alla sua sagoma.
+  \item \textbf{Reconstruction Gather Pass}: per ogni pixel \$X\$, campiona lungo la direzione del \texttt{NeighborMaxVelocity} (con jitter per-pixel per trasformare il banding in rumore facilmente filtrabile). Ogni campione \$Y\$ contribuisce con un peso fisico che combina: - \textbf{Soft Depth Comparison} (\texttt{softDepthCompare}): un oggetto veloce in primo piano sfoca sopra lo sfondo; uno sfondo fermo non sfoca sopra un oggetto in primo piano. - \textbf{Cone \& Cylinder Falloff}: il contributo decade con la distanza \$\textbackslash{}|X - Y\textbackslash{}|\$ rispetto alla velocità locale \$\textbackslash{}|v(Y)\textbackslash{}|\$ e \$\textbackslash{}|v(X)\textbackslash{}|\$.
+\end{enumerate}
+
+\section{5. Screen Space Reflections (SSR) \& Hi-Z Stochastic SSR}
+
+Le \textbf{Screen Space Reflections (SSR)} sfruttano il G-Buffer (Normali, Roughness, Depth) e il colore della scena del frame precedente (o corrente pre-trasparenze) per tracciare raggi riflessi \textbf{direttamente nello spazio schermo}, ottenendo riflessi locali dettagliati e gratuiti rispetto al Ray Tracing hardware.
+
+\subsection{5.1 Linear Raymarching \& Binary Refinement (SSR Classico)}
+
+Dato un punto \$\textbackslash{}mathbf\{P\}\_v\$ in View Space e il raggio riflesso \$\textbackslash{}mathbf\{R\}\_v = \textbackslash{}text\{reflect\}(\textbackslash{}mathbf\{V\}\_v, \textbackslash{}mathbf\{N\}\_v)\$:
+
+\begin{enumerate}
+  \item Si proiettano inizio e fine del raggio in Screen Space \texttt{(u, v, z)}.
+  \item Si avanza a passi lineari (preferibilmente in screen-space con \textbf{DDA} per non saltare pixel né sovracampionare la stessa cella).
+  \item Quando \texttt{rayDepth > sampledSceneDepth} (con un piccolo spessore \texttt{thickness} per evitare di colpire oggetti lontanissimi dietro una parete sottile), si rileva un'intersezione e si esegue una \textbf{ricerca binaria} (4--6 iterazioni) per raffinare il punto di contatto.
+\end{enumerate}
+
+\subsection{5.2 Accelerazione con Hierarchical-Z (Hi-Z) Depth Pyramid}
+
+Il raymarching lineare richiede 64--128 passi per coprire lunghi riflessi e può mancare geometrie sottili. \textbf{Hi-Z SSR} costruisce una piramide mipmap del depth buffer memorizzando in ogni mip il \textbf{valore minimo di profondità} (il punto più vicino alla camera nel blocco \texttt{2x2} --- o il massimo in Reverse-Z!).
+
+L'algoritmo di traversal (Uludag, \textit{GPU Pro 5}):
+
+\begin{itemize}
+  \item Inizia a livello mip \texttt{0} (o \texttt{2}), avanza fino al bordo della cella corrente del livello mip \texttt{level}.
+  \item Se il raggio è \textbf{davanti} alla profondità della cella (\texttt{rayZ < cellMinZ}), significa che l'intera regione \texttt{2\^{}level x 2\^{}level} è vuota davanti al raggio! Si \textbf{sale di livello} (\texttt{level++}) raddoppiando istantaneamente la lunghezza del passo!
+  \item Se il raggio interseca la profondità della cella (\texttt{rayZ >= cellMinZ}), si \textbf{scende di livello} (\texttt{level--}) per ispezionare con maggiore precisione, senza avanzare oltre l'intersezione.
+  \item Quando si raggiunge \texttt{level == 0} con intersezione valida, si ha un \textbf{hit esatto garantito} in soli 15--30 iterazioni su tutto lo schermo!
+\end{itemize}
+
+\subsection{5.3 Stochastic SSR (Stachowiak, SIGGRAPH 2015 --- \textit{Frostbite})}
+
+Le superfici reali non sono specchi perfetti (\texttt{roughness > 0}). Lo \textbf{Stochastic SSR} integra le riflessioni fisicamente con il modello PBR GGX:
+
+\begin{enumerate}
+  \item \textbf{GGX VNDF Importance Sampling}: invece di un solo raggio speculare perfetto, genera 1 raggio (a metà risoluzione) campionato stocasticamente dal lobo \textbf{GGX} in base alla \texttt{roughness} locale (usando sequenze Blue Noise per distribuire l'errore ad alta frequenza).
+  \item \textbf{BRDF-Weighted Spatial Reuse (Resolve Pass)}: ogni pixel raccoglie i risultati di 4--9 vicini, ripesandoli con la \textbf{PDF del proprio lobo BRDF GGX} (\textit{Importance Resampling}). Un raggio colpito da un pixel vicino è valido anche per me se il suo angolo rientra nel mio lobo di roughness!
+  \item \textbf{Temporal Accumulation + Variance Clamping}: accumula nel tempo con reprojection usando la \textbf{profondità del punto riflesso (virtual hit depth)} --- e non solo la profondità della superficie --- per evitare lo scia-effetto (\textit{parallax swimming}) sui riflessi di specchi piatti!
+  \item \textbf{Fallback Graceful}: quando il raggio esce dallo schermo, punta verso la camera o colpisce il retro di una superficie (\textit{back-face / occlusion miss}), si effettua un fade morbido verso le \textbf{Reflection Probes / IBL Cubemap} (o Hardware RT Reflections).
+\end{enumerate}
+
+
+\end{document}

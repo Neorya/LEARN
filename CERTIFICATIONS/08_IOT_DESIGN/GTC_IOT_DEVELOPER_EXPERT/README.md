@@ -68,3 +68,19 @@ Tutti i laboratori sono progettati per essere eseguiti in modo riproducibile su 
 2. **Distingui sempre Layer di Rete da Layer Applicativo**: LoRaWAN/6LoWPAN/Thread sono livelli di trasporto/rete; MQTT/CoAP sono livelli applicativi.
 3. **Attenzione ai numeri chiave**: duty cycle EU868 (1%), payload max LoRaWAN SF12 (~51 byte), porte standard (`1883`/`8883` MQTT, `5683`/`5684` CoAP/DTLS), risoluzioni ADC (10-bit = 1024, 12-bit = 4096).
 4. **Sicurezza prima della comodità**: in ogni domanda su credenziali condivise vs certificati X.509 per dispositivo, OTA non firmato vs firmato A/B, o HTTP in chiaro vs mTLS/DTLS, scegli sempre l'opzione *Security-by-Design*.
+
+---
+
+<!-- UNIVERSITY_LECTURES_START -->
+## 🎓 Lezioni Universitarie (Dispense LaTeX→PDF & Slide Beamer 16:9)
+
+Ogni capitolo del corso dispone di **Dispensa Universitaria PDF** e **Slide Beamer 16:9 PDF** (con sorgenti `.tex` in `lezioni/<capitolo>/src_latex/`):
+
+| Lez. | Argomento | Appunti MD | Dispensa PDF | Slide Beamer 16:9 |
+| :---: | :--- | :---: | :---: | :---: |
+| **01** | Dominio 1: Architettura IoT End-to-End & Hardware Layer (20%) | [MD](./docs/01_architettura_iot_hardware_layer.md) | [Dispensa PDF](./lezioni/01_architettura_iot_hardware_layer/dispensa_01_architettura_iot_hardware_layer.pdf) | [Slide PDF](./lezioni/01_architettura_iot_hardware_layer/slide_01_architettura_iot_hardware_layer.pdf) |
+| **02** | Dominio 2: Connettività & Protocolli di Rete IoT (20%) | [MD](./docs/02_connettivita_protocolli_rete_iot.md) | [Dispensa PDF](./lezioni/02_connettivita_protocolli_rete_iot/dispensa_02_connettivita_protocolli_rete_iot.pdf) | [Slide PDF](./lezioni/02_connettivita_protocolli_rete_iot/slide_02_connettivita_protocolli_rete_iot.pdf) |
+| **03** | Dominio 3: Protocolli Applicativi & Messaging (20%) | [MD](./docs/03_protocolli_applicativi_messaging.md) | [Dispensa PDF](./lezioni/03_protocolli_applicativi_messaging/dispensa_03_protocolli_applicativi_messaging.pdf) | [Slide PDF](./lezioni/03_protocolli_applicativi_messaging/slide_03_protocolli_applicativi_messaging.pdf) |
+| **04** | Dominio 4: Edge Computing, Cloud Ingestion & Time-Series Data (20%) | [MD](./docs/04_edge_computing_cloud_timeseries.md) | [Dispensa PDF](./lezioni/04_edge_computing_cloud_timeseries/dispensa_04_edge_computing_cloud_timeseries.pdf) | [Slide PDF](./lezioni/04_edge_computing_cloud_timeseries/slide_04_edge_computing_cloud_timeseries.pdf) |
+| **05** | Dominio 5: Security-by-Design, Provisioning & Ciclo di Vita Prodotto IoT (20%) | [MD](./docs/05_security_by_design_provisioning_lifecycle.md) | [Dispensa PDF](./lezioni/05_security_by_design_provisioning_lifecycle/dispensa_05_security_by_design_provisioning_lifecycle.pdf) | [Slide PDF](./lezioni/05_security_by_design_provisioning_lifecycle/slide_05_security_by_design_provisioning_lifecycle.pdf) |
+<!-- UNIVERSITY_LECTURES_END -->

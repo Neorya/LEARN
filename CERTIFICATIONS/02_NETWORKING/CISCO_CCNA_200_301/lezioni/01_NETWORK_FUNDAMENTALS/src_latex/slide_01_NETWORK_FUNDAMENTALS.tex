@@ -1,0 +1,345 @@
+\documentclass[aspectratio=169,10pt]{beamer}
+\usetheme{Madrid}
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage[italian]{babel}
+\usepackage{lmodern}
+\usepackage{booktabs}
+\usepackage{tabularx}
+\usepackage{array}
+\usepackage{xcolor}
+\usepackage{listings}
+
+\definecolor{navy}{HTML}{0F172A}
+\definecolor{academicblue}{HTML}{1D4ED8}
+\definecolor{tealaccent}{HTML}{0F766E}
+\definecolor{warmorange}{HTML}{C2410C}
+\definecolor{softbg}{HTML}{F1F5F9}
+
+\setbeamercolor{palette primary}{bg=navy,fg=white}
+\setbeamercolor{palette secondary}{bg=academicblue,fg=white}
+\setbeamercolor{palette tertiary}{bg=tealaccent,fg=white}
+\setbeamercolor{structure}{fg=academicblue}
+\setbeamercolor{frametitle}{bg=navy,fg=white}
+\setbeamercolor{title}{bg=navy,fg=white}
+\setbeamercolor{block title}{bg=academicblue,fg=white}
+\setbeamercolor{block body}{bg=softbg,fg=black}
+\setbeamercolor{block title example}{bg=tealaccent,fg=white}
+\setbeamercolor{block title alerted}{bg=warmorange,fg=white}
+\setbeamertemplate{navigation symbols}{}
+
+\lstset{
+    basicstyle=\ttfamily\scriptsize,
+    backgroundcolor=\color{softbg},
+    frame=single,
+    rulecolor=\color{navy!25},
+    breaklines=true,
+    columns=fullflexible
+}
+
+\title[CISCO CCNA 200 301 --- Lez. 01]{Lezione 01: Dominio 1: Network Fundamentals (20\%)}
+\subtitle{Corso Universitario --- CISCO CCNA 200 301}
+\author[Accademia LEARN]{Accademia LEARN}
+\institute[LEARN]{Materiale Didattico Ufficiale}
+\date{A.A. 2026/2027}
+
+\begin{document}
+
+\begin{frame}
+    \titlepage
+\end{frame}
+
+\begin{frame}{Agenda della Lezione 01}
+    \begin{enumerate}
+        \item 1. Modelli OSI e TCP/IP e Processo di Incapsulamento
+        \item 2. Dispositivi di Rete e Architetture Enterprise
+        \item 3. Interfacce Fisiche, Cablaggi e Power over Ethernet (PoE)
+        \item 4. TCP vs UDP
+        \item 5. Indirizzamento IPv4, Subnetting Binario, Magic Number, VLSM e Summarization
+        \item 6. Indirizzamento IPv6, NDP, SLAAC ed EUI-64
+        \item Riepilogo Rapido per l'Esame (Dominio 1)
+    \end{enumerate}
+\end{frame}
+
+\begin{frame}[fragile,allowframebreaks]{Inquadramento e Obiettivi}
+Il Dominio 1 costituisce le fondamenta di tutta l'ingegneria di rete Cisco. Una padronanza assoluta dell'incapsulamento, dei dispositivi di rete, del subnetting IPv4 e dell'indirizzamento IPv6 è indispensabile per affrontare l'intero esame CCNA 200-301.\par\smallskip
+\end{frame}
+
+\begin{frame}[fragile,allowframebreaks]{1. Modelli OSI e TCP/IP e Processo di Incapsulamento}
+\medskip\textbf{\textcolor{academicblue}{Confronto tra Modello OSI (7 livelli) e Modello TCP/IP (4/5 livelli)}}\par\smallskip
+\par\vspace{4pt}
+{\scriptsize
+\begin{tabularx}{\textwidth}{>{\raggedright\arraybackslash}p{0.16\textwidth} >{\raggedright\arraybackslash}X >{\raggedright\arraybackslash}X >{\raggedright\arraybackslash}X >{\raggedright\arraybackslash}X}
+\toprule
+\textbf{Livello OSI} & \textbf{Nome Livello OSI} & \textbf{PDU (Protocol Data Unit)} & \textbf{Modello TCP/IP (RFC 1122)} & \textbf{Dispositivi / Protocolli Principali} \\
+\midrule
+\textbf{7} & Application & Data & Application & HTTP/HTTPS, DNS, DHCP, SSH, SNMP, SMTP, FTP \\
+\textbf{6} & Presentation & Data & Application & TLS/SSL, JPEG, ASCII, UTF-8, compressione \\
+\textbf{5} & Session & Data & Application & NetBIOS, RPC, gestione dialoghi/sessioni \\
+\textbf{4} & Transport & \textbf{Segment} (TCP) / \textbf{Datagram} (UDP) & Transport & TCP, UDP (Porte 0--65535) \\
+\textbf{3} & Network & \textbf{Packet} & Internet & Router, Switch L3; IPv4, IPv6, ICMP, OSPF, IPsec \\
+\textbf{2} & Data Link & \textbf{Frame} & Network Access & Switch L2, Bridge, NIC; Ethernet (802.3), 802.1Q, Wi-Fi (802.11), ARP \\
+\textbf{1} & Physical & \textbf{Bits} & Network Access & Hub, Repeater, Cavi rame/fibra, Transceiver SFP \\
+\bottomrule
+\end{tabularx}}
+\par\vspace{4pt}
+\begin{exampleblock}{Nota Accademica}
+\textbf{Regola mnemonica OSI (dal livello 7 al livello 1):} \textit{All People Seem To Need Data Processing} (Application, Presentation, Session, Transport, Network, Data Link, Physical).
+\end{exampleblock}
+\medskip\textbf{\textcolor{academicblue}{Processo di Incapsulamento e Decapsulamento Passo-Passo}}\par\smallskip
+Quando un host A (\texttt{192.168.1.10}, MAC \texttt{AAAA.AAAA.AAAA}) invia una richiesta HTTP a un server B (\texttt{10.0.0.50}, MAC \texttt{BBBB.BBBB.BBBB}) attraverso un router R1:\par\smallskip
+\begin{enumerate}
+  \item \textbf{Livello 7--5 (Application):} Il browser genera i dati HTTP (\texttt{GET /index.html HTTP/1.1}).
+  \item \textbf{Livello 4 (Transport):} Viene aggiunto l'\textbf{Header TCP} con Porta Sorgente effimera (es. \texttt{51422}) e Porta Destinazione \texttt{80}. Il dato diventa un \textbf{Segmento}.
+  \item \textbf{Livello 3 (Network):} Viene aggiunto l'\textbf{Header IP} con IP Sorgente \texttt{192.168.1.10} e IP Destinazione \texttt{10.0.0.50}. Il segmento diventa un \textbf{Pacchetto}.
+  \item \textbf{Livello 2 (Data Link):} Host A confronta \texttt{10.0.0.50} con la propria subnet mask: è su una rete remota! Deve quindi inviare il frame al \textbf{Default Gateway (R1)}. Aggiunge l'\textbf{Header Ethernet} (MAC Sorgente \texttt{AAAA.AAAA.AAAA}, MAC Destinazione = MAC interfaccia LAN di R1, EtherType \texttt{0x0800} per IPv4) e il \textbf{Trailer FCS} (Frame Check Sequence, CRC-32 per rilevare errori). Diventa un \textbf{Frame}.
+  \item \textbf{Livello 1 (Physical):} Il frame viene convertito in segnali elettrici, impulsi luminosi o onde radio (\textbf{Bit}) e trasmesso sul mezzo fisico.
+\end{enumerate}
+\textbf{Cosa succede quando il frame attraversa il Router R1 (Routing Hop-by-Hop)?}\par\smallskip
+\begin{itemize}
+  \item R1 riceve i bit, verifica l'FCS, \textbf{rimuove (decapsula) l'Header Ethernet L2}.
+  \item R1 legge l'IP Destinazione \texttt{10.0.0.50}, decrementa il \textbf{TTL} di 1 (se TTL=0 scarta e invia ICMP Time Exceeded), ricalcola il checksum IP, consulta la tabella di routing.
+  \item R1 \textbf{crea un NUOVO Header Ethernet L2} con MAC Sorgente = interfaccia di uscita di R1 e MAC Destinazione = MAC del next-hop (o del server B se direttamente connesso).
+  \item \textbf{Regola d'oro d'esame:} Durante il transito attraverso i router, \textbf{gli indirizzi IP sorgente e destinazione NON cambiano mai} (salvo NAT), mentre \textbf{gli indirizzi MAC sorgente e destinazione cambiano a ogni singolo hop Layer 3}.
+\end{itemize}
+\end{frame}
+
+\begin{frame}[fragile,allowframebreaks]{2. Dispositivi di Rete e Architetture Enterprise}
+\medskip\textbf{\textcolor{academicblue}{Ruoli dei Dispositivi}}\par\smallskip
+\begin{itemize}
+  \item \textbf{Router (L3):} Interconnette reti diverse, separa i \textbf{domini di broadcast}, instrada i pacchetti basandosi sull'indirizzo IP di destinazione e sulla tabella di routing.
+  \item \textbf{Switch Layer 2:} Interconnette host nella stessa LAN usando la \textbf{MAC Address Table (CAM Table)}. Ogni porta è un \textbf{dominio di collisione} separato, ma tutte le porte nella stessa VLAN condividono lo stesso \textbf{dominio di broadcast}.
+  \item \textbf{Switch Layer 3 (Multilayer Switch):} Combina switching hardware L2 (ASIC) e routing L3 ad altissima velocità tramite SVI (\textit{Switched Virtual Interfaces}) o porte \textit{routed} (\texttt{no switchport}).
+  \item \textbf{Next-Generation Firewall (NGFW):} Stateful packet inspection + Deep Packet Inspection (DPI), Application Visibility and Control (AVC), IPS integrato, URL filtering e protezione malware (es. Cisco Firepower / Secure Firewall).
+  \item \textbf{Access Point (AP) e Wireless LAN Controller (WLC):} Gli AP \textit{lightweight} creano tunnel CAPWAP verso il WLC per gestione centralizzata di SSID, canali, potenza e sicurezza.
+  \item \textbf{Cisco DNA Center / Catalyst Center:} Controller SDN enterprise per automazione, assurance e SD-Access.
+\end{itemize}
+\medskip\textbf{\textcolor{academicblue}{Architetture di Rete Enterprise}}\par\smallskip
+\begin{enumerate}
+  \item \textbf{Two-Tier (Collapsed Core):} Composta da \textbf{Access Layer} (collegamento endpoint, PoE, Port Security) e \textbf{Distribution/Core Layer collassato} (routing inter-VLAN, policy, ridondanza). Ideale per campus piccoli e medi.
+  \item \textbf{Three-Tier (Hierarchical):} Separa esplicitamente: - \textbf{Access Layer:} Connessione dispositivi finali, VLAN, PoE. - \textbf{Distribution Layer:} Aggregazione degli switch di accesso, confine L2/L3, routing, ACL, QoS, FHRP (HSRP/VRRP). - \textbf{Core Layer:} Backbone ad altissima velocità (10/40/100 Gbps), \textbf{nessuna ACL o ispezione complessa}, priorità assoluta a bassa latenza e ridondanza.
+  \item \textbf{Spine-Leaf (Data Center / Clos Architecture):} - Ogni \textbf{Leaf switch} (dove si connettono i server) è connesso a \textbf{ogni Spine switch} (full mesh tra i due livelli). - Gli Spine NON si connettono tra loro; i Leaf NON si connettono tra loro. - \textbf{Vantaggio:} Latenza deterministica e costante (sempre 2 hop tra qualsiasi coppia di server), traffico \textbf{East-West} ottimizzato, scalabilità orizzontale immediata.
+  \item \textbf{SOHO (Small Office / Home Office):} Un unico dispositivo all-in-one che svolge funzioni di router, switch, AP wireless, server DHCP e firewall NAT.
+  \item \textbf{On-Premises vs Cloud:} IaaS, PaaS, SaaS; connessioni dedicate (Direct Connect / ExpressRoute) o VPN IPsec site-to-site verso VPC cloud.
+\end{enumerate}
+\end{frame}
+
+\begin{frame}[fragile,allowframebreaks]{3. Interfacce Fisiche, Cablaggi e Power over Ethernet (PoE)}
+\medskip\textbf{\textcolor{academicblue}{Cablaggio in Rame (Twisted Pair --- UTP/STP)}}\par\smallskip
+\begin{itemize}
+  \item \textbf{Standard Ethernet:}
+  \item \texttt{10BASE-T}: 10 Mbps, Cat3, 100 m
+  \item \texttt{100BASE-TX} (FastEthernet): 100 Mbps, Cat5, 100 m (usa 2 coppie: pin 1-2, 3-6)
+  \item \texttt{1000BASE-T} (GigabitEthernet): 1 Gbps, Cat5e/Cat6, 100 m (usa tutte e 4 le coppie)
+  \item \texttt{10GBASE-T}: 10 Gbps, Cat6 (fino a 55 m) o \textbf{Cat6A} (fino a 100 m)
+  \item \textbf{Straight-Through vs Crossover:}
+  \item \textit{Straight-Through (dritto):} Stesso standard (T568B--T568B) ai due capi; collega dispositivi di livello diverso (PC--Switch, Switch--Router).
+  \item \textit{Crossover (incrociato):} T568A--T568B; collega dispositivi simili (Switch--Switch, Router--Router, PC--Router). Oggi gestito automaticamente da \textbf{Auto-MDIX} (\texttt{mdix auto}).
+\end{itemize}
+\medskip\textbf{\textcolor{academicblue}{Fibra Ottica: Single-Mode (SMF) vs Multi-Mode (MMF)}}\par\smallskip
+\par\vspace{4pt}
+{\scriptsize
+\begin{tabularx}{\textwidth}{>{\raggedright\arraybackslash}p{0.24\textwidth} >{\raggedright\arraybackslash}p{0.28\textwidth} >{\raggedright\arraybackslash}X}
+\toprule
+\textbf{Caratteristica} & \textbf{Multi-Mode Fiber (MMF)} & \textbf{Single-Mode Fiber (SMF)} \\
+\midrule
+\textbf{Diametro Core} & 50 $\mu$m (OM3/OM4/OM5) o 62.5 $\mu$m (OM1) & \textbf{9 $\mu$m} \\
+\textbf{Sorgente Luminosa} & LED o VCSEL (850 nm / 1300 nm) & \textbf{Laser} (1310 nm / 1550 nm) \\
+\textbf{Distanza Tipica} & Fino a 300--550 m (10G su OM3/OM4) & \textbf{10 km, 40 km, 80+ km} \\
+\textbf{Colore Guaina Tipico} & Arancione (OM1/OM2), \textbf{Acqua} (OM3/OM4) & \textbf{Giallo} \\
+\textbf{Costo} & Transceiver e installazione più economici & Transceiver laser più costosi \\
+\textbf{Standard Esempio} & \texttt{1000BASE-SX}, \texttt{10GBASE-SR} & \texttt{1000BASE-LX}, \texttt{10GBASE-LR} \\
+\bottomrule
+\end{tabularx}}
+\par\vspace{4pt}
+\medskip\textbf{\textcolor{academicblue}{Power over Ethernet (PoE)}}\par\smallskip
+\par\vspace{4pt}
+{\scriptsize
+\begin{tabularx}{\textwidth}{>{\raggedright\arraybackslash}p{0.16\textwidth} >{\raggedright\arraybackslash}X >{\raggedright\arraybackslash}X >{\raggedright\arraybackslash}X >{\raggedright\arraybackslash}X}
+\toprule
+\textbf{Standard IEEE} & \textbf{Nome Commerciale} & \textbf{Potenza max PSE (Switch)} & \textbf{Potenza garantita PD (Device)} & \textbf{Coppie Usate} \\
+\midrule
+\textbf{802.3af} & PoE & 15.4 W & 12.95 W & 2 coppie \\
+\textbf{802.3at} & \textbf{PoE+} & 30.0 W & 25.5 W & 2 coppie \\
+\textbf{802.3bt Type 3} & \textbf{UPoE / 4PPoE} & 60.0 W & 51.0 W & 4 coppie \\
+\textbf{802.3bt Type 4} & \textbf{UPoE+ / PoE++} & 90--100 W & 71.3 W & 4 coppie \\
+\bottomrule
+\end{tabularx}}
+\par\vspace{4pt}
+\medskip\textbf{\textcolor{academicblue}{Errori di Interfaccia (\texttt{show interfaces})}}\par\smallskip
+\begin{itemize}
+  \item \textbf{Runts:} Frame più piccoli di 64 byte con errore CRC (tipico di collisioni).
+  \item \textbf{Giants:} Frame più grandi di 1518 byte (1522 con 802.1Q) con errore CRC.
+  \item \textbf{CRC Errors:} Frame danneggiati durante la trasmissione (cavo difettoso, interferenze EMI, duplex mismatch).
+  \item \textbf{Late Collisions:} Collisioni avvenute dopo i primi 64 byte (sintomo classico di \textbf{Duplex Mismatch}: un lato Half-Duplex e l'altro Full-Duplex, oppure cavo > 100 m).
+  \item \textbf{Speed/Duplex Mismatch:} Se un lato ha \texttt{speed 1000} / \texttt{duplex full} fisso e l'altro è \texttt{auto}, l'autonegoziazione fallisce e il lato \texttt{auto} ripiega su \textbf{Half-Duplex} (per 10/100 Mbps).
+\end{itemize}
+\end{frame}
+
+\begin{frame}[fragile,allowframebreaks]{4. TCP vs UDP}
+\par\vspace{4pt}
+{\scriptsize
+\begin{tabularx}{\textwidth}{>{\raggedright\arraybackslash}p{0.24\textwidth} >{\raggedright\arraybackslash}p{0.28\textwidth} >{\raggedright\arraybackslash}X}
+\toprule
+\textbf{Caratteristica} & \textbf{TCP (Transmission Control Protocol)} & \textbf{UDP (User Datagram Protocol)} \\
+\midrule
+\textbf{Tipo di Connessione} & Connection-oriented (\textbf{3-Way Handshake}: SYN $\rightarrow$ SYN-ACK $\rightarrow$ ACK) & Connectionless (nessun handshake) \\
+\textbf{Affidabilità} & Sì (ACK, ritrasmissione pacchetti persi) & No (Best-Effort) \\
+\textbf{Ordinamento} & Sì (Sequence Numbers) & No \\
+\textbf{Controllo di Flusso} & Sì (\textbf{Windowing} dinamico / Sliding Window) & No \\
+\textbf{Header Size} & 20 byte (minimo) & \textbf{8 byte} \\
+\textbf{Chiusura Connessione} & 4-Way Termination (FIN/ACK) o RST & Nessuna \\
+\textbf{Protocolli Tipici} & HTTP (80), HTTPS (443), SSH (22), Telnet (23), FTP (20/21), SMTP (25), BGP (179) & DNS (53), DHCP (67/68), TFTP (69), SNMP (161/162), NTP (123), Syslog (514), VoIP/RTP \\
+\bottomrule
+\end{tabularx}}
+\par\vspace{4pt}
+\end{frame}
+
+\begin{frame}[fragile,allowframebreaks]{5. Indirizzamento IPv4, Subnetting Binario, Magic Number, VLSM e Summarization}
+\medskip\textbf{\textcolor{academicblue}{Struttura e Classi IPv4}}\par\smallskip
+Un indirizzo IPv4 è lungo \textbf{32 bit}, diviso in 4 ottetti da 8 bit ciascuno (\texttt{0}--\texttt{255}).\par\smallskip
+\begin{itemize}
+  \item \textbf{Indirizzi Privati (RFC 1918 --- non instradabili su Internet):}
+  \item Classe A: \texttt{10.0.0.0/8} (\texttt{10.0.0.0} -- \texttt{10.255.255.255})
+  \item Classe B: \texttt{172.16.0.0/12} (\texttt{172.16.0.0} -- \texttt{172.31.255.255})
+  \item Classe C: \texttt{192.168.0.0/16} (\texttt{192.168.0.0} -- \texttt{192.168.255.255})
+  \item \textbf{Indirizzi Speciali:}
+  \item Loopback: \texttt{127.0.0.0/8} (tipicamente \texttt{127.0.0.1})
+  \item APIPA / Link-Local: \texttt{169.254.0.0/16} (assegnato automaticamente se il server DHCP non risponde)
+  \item Multicast: \texttt{224.0.0.0/4} (\texttt{224.0.0.0} -- \texttt{239.255.255.255})
+\end{itemize}
+\medskip\textbf{\textcolor{academicblue}{Tabella di Conversione Binaria e CIDR Fondamentale}}\par\smallskip
+I pesi degli 8 bit di un ottetto sono: \texttt{128 | 64 | 32 | 16 | 8 | 4 | 2 | 1}.\par\smallskip
+\par\vspace{4pt}
+{\scriptsize
+\begin{tabularx}{\textwidth}{>{\raggedright\arraybackslash}p{0.16\textwidth} >{\raggedright\arraybackslash}X >{\raggedright\arraybackslash}X >{\raggedright\arraybackslash}X >{\raggedright\arraybackslash}X}
+\toprule
+\textbf{Prefix} & \textbf{Subnet Mask} & \textbf{Ottetto Interessante} & \textbf{Magic Number (Block Size)} & \textbf{Host Utilizzabili (\$2\^{}h - 2\$)} \\
+\midrule
+\texttt{/24} & \texttt{255.255.255.0} & 4\textdegree{} & 256 (0) & 254 \\
+\texttt{/25} & \texttt{255.255.255.128} & 4\textdegree{} & \textbf{128} & 126 \\
+\texttt{/26} & \texttt{255.255.255.192} & 4\textdegree{} & \textbf{64} & 62 \\
+\texttt{/27} & \texttt{255.255.255.224} & 4\textdegree{} & \textbf{32} & 30 \\
+\texttt{/28} & \texttt{255.255.255.240} & 4\textdegree{} & \textbf{16} & 14 \\
+\texttt{/29} & \texttt{255.255.255.248} & 4\textdegree{} & \textbf{8} & 6 \\
+\texttt{/30} & \texttt{255.255.255.252} & 4\textdegree{} & \textbf{4} & 2 (link punto-punto) \\
+\texttt{/31} & \texttt{255.255.255.254} & 4\textdegree{} & \textbf{2} & 2 (RFC 3021 P2P) \\
+\texttt{/32} & \texttt{255.255.255.255} & 4\textdegree{} & \textbf{1} & 1 (Host route / Loopback) \\
+\bottomrule
+\end{tabularx}}
+\par\vspace{4pt}
+\medskip\textbf{\textcolor{academicblue}{Metodo del Magic Number (Passo-Passo)}}\par\smallskip
+\textbf{Problema:} Trova Network ID, Broadcast, Primo e Ultimo Host per \texttt{172.16.75.200/20}.\par\smallskip
+\begin{enumerate}
+  \item \textbf{Converti il prefisso in Subnet Mask:} \texttt{/20} = 8 + 8 + 4 bit a \texttt{1} $\rightarrow$ \texttt{255.255.240.0} (perché \texttt{128+64+32+16 = 240}).
+  \item \textbf{Identifica l'ottetto interessante:} È il primo ottetto diverso da \texttt{255} (qui il \textbf{3\textdegree{} ottetto}, valore mask = \texttt{240}, valore IP = \texttt{75}).
+  \item \textbf{Calcola il Magic Number:} \$\textbackslash{}text\{Magic Number\} = 256 - 240 = 16\$.
+  \item \textbf{Trova il multiplo del Magic Number \$\textbackslash{}le\$ valore IP (75):} - Multipli di 16: \texttt{0, 16, 32, 48, 64, 80...} - Il multiplo più vicino senza superare 75 è **\texttt{64}**. Il successivo è \texttt{80}.
+  \item \textbf{Ricava i 4 parametri:} - \textbf{Network ID:} \texttt{172.16.64.0} (tutti gli ottetti a destra diventano \texttt{0}). - \textbf{Prossima Subnet:} \texttt{172.16.80.0}. - \textbf{Broadcast Address:} \texttt{172.16.79.255} (un indirizzo prima della prossima subnet). - \textbf{Range Host Utilizzabili:} \texttt{172.16.64.1} -- \texttt{172.16.79.254}. - \textbf{Numero di host:} \$32 - 20 = 12\$ bit host $\rightarrow$ \$2\^{}\{12\} - 2 = 4094\$ host.
+\end{enumerate}
+\medskip\textbf{\textcolor{academicblue}{VLSM (Variable Length Subnet Masking)}}\par\smallskip
+Il VLSM consente di suddividere una rete in sottoreti di dimensioni diverse per non sprecare indirizzi. \textbf{Regola d'oro:} \textbf{Ordina sempre i requisiti dal numero di host PIÙ GRANDE al PIÙ PICCOLO!}\par\smallskip
+\textbf{Esempio:} Blocco assegnato \texttt{192.168.10.0/24}. Requisiti:\par\smallskip
+\begin{itemize}
+  \item LAN Vendite: 100 host
+  \item LAN IT: 50 host
+  \item LAN Gestione: 20 host
+  \item Link WAN R1--R2: 2 host
+\end{itemize}
+\textbf{Allocazione passo-passo:}\par\smallskip
+\begin{enumerate}
+  \item \textbf{Vendite (100 host):} Serve \$2\^{}h - 2 \textbackslash{}ge 100 \textbackslash{}Rightarrow h = 7\$ (\$126\$ host) $\rightarrow$ \texttt{/25} (block size 128). - Subnet: \texttt{192.168.10.0/25} | Host: \texttt{.1}--\texttt{.126} | Broadcast: \texttt{.127}
+  \item \textbf{IT (50 host):} Serve \$2\^{}h - 2 \textbackslash{}ge 50 \textbackslash{}Rightarrow h = 6\$ (\$62\$ host) $\rightarrow$ \texttt{/26} (block size 64). - Subnet: \texttt{192.168.10.128/26} | Host: \texttt{.129}--\texttt{.190} | Broadcast: \texttt{.191}
+  \item \textbf{Gestione (20 host):} Serve \$2\^{}h - 2 \textbackslash{}ge 20 \textbackslash{}Rightarrow h = 5\$ (\$30\$ host) $\rightarrow$ \texttt{/27} (block size 32). - Subnet: \texttt{192.168.10.192/27} | Host: \texttt{.193}--\texttt{.222} | Broadcast: \texttt{.223}
+  \item \textbf{Link WAN (2 host):} Serve \$2\^{}h - 2 \textbackslash{}ge 2 \textbackslash{}Rightarrow h = 2\$ (\$2\$ host) $\rightarrow$ \texttt{/30} (block size 4). - Subnet: \texttt{192.168.10.224/30} | Host: \texttt{.225}--\texttt{.226} | Broadcast: \texttt{.227}
+\end{enumerate}
+\medskip\textbf{\textcolor{academicblue}{Route Summarization (Supernetting)}}\par\smallskip
+Riassumi le seguenti 4 reti contigue in una singola rotta: \texttt{10.1.4.0/24}, \texttt{10.1.5.0/24}, \texttt{10.1.6.0/24}, \texttt{10.1.7.0/24}.\par\smallskip
+\begin{enumerate}
+  \item Converti in binario il 3\textdegree{} ottetto (i primi due \texttt{10.1} sono identici = 16 bit uguali): - \texttt{4} = \texttt{000001 | 00} - \texttt{5} = \texttt{000001 | 01} - \texttt{6} = \texttt{000001 | 10} - \texttt{7} = \texttt{000001 | 11}
+  \item Conta i bit uguali da sinistra: \texttt{16 + 6 = 22} bit $\rightarrow$ prefisso **\texttt{/22}**.
+  \item Poni i bit diversi a \texttt{0}: \texttt{00000100} = \texttt{4}.
+  \item \textbf{Rotta Riassunta:} **\texttt{10.1.4.0/22}** (\texttt{255.255.252.0}).
+\end{enumerate}
+\end{frame}
+
+\begin{frame}[fragile,allowframebreaks]{6. Indirizzamento IPv6, NDP, SLAAC ed EUI-64}
+\medskip\textbf{\textcolor{academicblue}{Formato e Regole di Compressione IPv6}}\par\smallskip
+Un indirizzo IPv6 è lungo \textbf{128 bit}, scritto in 8 gruppi (hextet) da 4 cifre esadecimali separati da \texttt{:}.\par\smallskip
+\begin{itemize}
+  \item \textbf{Regola 1 (Leading Zeros):} Ometti gli zeri iniziali di ogni hextet (\texttt{0042} $\rightarrow$ \texttt{42}, \texttt{0000} $\rightarrow$ \texttt{0}).
+  \item **Regola 2 (Double Colon \texttt{::}):** Sostituisci una singola sequenza contigua di hextet tutti a zero con \texttt{::} (\textbf{una sola volta per indirizzo!}).
+  \item \textbf{Esempio:} \texttt{2001:0db8:0000:0000:000a:0000:0000:0001} $\rightarrow$ \texttt{2001:db8::a:0:0:1}.
+\end{itemize}
+\medskip\textbf{\textcolor{academicblue}{Tipi di Indirizzi IPv6}}\par\smallskip
+\par\vspace{4pt}
+{\scriptsize
+\begin{tabularx}{\textwidth}{>{\raggedright\arraybackslash}p{0.24\textwidth} >{\raggedright\arraybackslash}p{0.28\textwidth} >{\raggedright\arraybackslash}X}
+\toprule
+\textbf{Tipo} & \textbf{Prefisso} & \textbf{Equivalente IPv4 / Scopo} \\
+\midrule
+\textbf{Global Unicast (GUA)} & \texttt{2000::/3} (\texttt{2000::}--\texttt{3fff::}) & IPv4 Pubblico (instradabile su Internet) \\
+\textbf{Unique Local (ULA)} & \texttt{fc00::/7} (usato \texttt{fd00::/8}) & IPv4 Privato RFC 1918 (uso interno) \\
+\textbf{Link-Local (LLA)} & \texttt{fe80::/10} & Solo segmento locale; \textbf{obbligatorio} su ogni interfaccia IPv6; usato come Next-Hop dai protocolli di routing e come Default Gateway \\
+\textbf{Multicast} & \texttt{ff00::/8} & \texttt{ff02::1} (All Nodes), \texttt{ff02::2} (All Routers), \texttt{ff02::5} (OSPFv3 Routers), \texttt{ff02::6} (OSPFv3 DR) \\
+\textbf{Anycast} & Stesso spazio di GUA & Assegnato a più server; il pacchetto raggiunge il nodo topologicamente più vicino \\
+\textbf{Loopback / Unspecified} & \texttt{::1/128} e \texttt{::/128} & \texttt{127.0.0.1} e \texttt{0.0.0.0} \\
+\bottomrule
+\end{tabularx}}
+\par\vspace{4pt}
+\begin{exampleblock}{Nota Accademica}
+\textbf{Nota fondamentale:} In IPv6 \textbf{non esiste il Broadcast}! È stato completamente sostituito dal \textbf{Multicast}.
+\end{exampleblock}
+\medskip\textbf{\textcolor{academicblue}{Calcolo Modified EUI-64 (Passo-Passo)}}\par\smallskip
+Trasforma un MAC address a 48 bit in un Interface ID IPv6 a 64 bit:\par\smallskip
+\begin{itemize}
+  \item MAC esempio: \texttt{00:1A:2B:3C:4D:5E}
+\end{itemize}
+\begin{enumerate}
+  \item \textbf{Dividi il MAC a metà} e inserisci \texttt{FF:FE} al centro $\rightarrow$ \texttt{001A:2BFF:FE3C:4D5E}.
+  \item \textbf{Inverti il 7\textdegree{} bit} (bit U/L, Universal/Local) del primo byte (\texttt{00}): - \texttt{00} in binario = \texttt{00000000} $\rightarrow$ inverti il 7\textdegree{} bit $\rightarrow$ \texttt{00000010} = **\texttt{02}*\textit{ in hex. - }Scorciatoia esame:* XOR del 2\textdegree{} carattere esadecimale con \texttt{2} (\texttt{0}$\leftrightarrow$\texttt{2}, \texttt{1}$\leftrightarrow$\texttt{3}, \texttt{4}$\leftrightarrow$\texttt{6}, \texttt{5}$\leftrightarrow$\texttt{7}, \texttt{8}$\leftrightarrow$\texttt{A}, \texttt{9}$\leftrightarrow$\texttt{B}, \texttt{C}$\leftrightarrow$\texttt{E}, \texttt{D}$\leftrightarrow$\texttt{F}).
+  \item \textbf{Risultato EUI-64:} \texttt{021a:2bff:fe3c:4d5e} $\rightarrow$ con prefisso \texttt{2001:db8:1::/64} diventa \texttt{2001:db8:1::21a:2bff:fe3c:4d5e/64}.
+\end{enumerate}
+\medskip\textbf{\textcolor{academicblue}{NDP (Neighbor Discovery Protocol) e SLAAC}}\par\smallskip
+In IPv6, \textbf{ARP è sostituito da NDP} (basato su ICMPv6):\par\smallskip
+\begin{itemize}
+  \item \textbf{NS (Neighbor Solicitation, Type 135) \& NA (Neighbor Advertisement, Type 136):} Risolvono IPv6 $\rightarrow$ MAC ed eseguono \textbf{DAD (Duplicate Address Detection)}.
+  \item \textbf{RS (Router Solicitation, Type 133) \& RA (Router Advertisement, Type 134):} L'host invia un RS a \texttt{ff02::2}; il router risponde con un RA contenente prefisso, lunghezza \texttt{/64} e il proprio Link-Local come gateway.
+  \item \textbf{SLAAC (Stateless Address Autoconfiguration):} L'host combina il prefisso ricevuto nel RA con un Interface ID (EUI-64 o casuale per privacy) senza bisogno di DHCPv6. Per ricevere solo il server DNS si abbina \textbf{Stateless DHCPv6} (flag \texttt{O=1, M=0} nel RA). Per gestione completa si usa \textbf{Stateful DHCPv6} (flag \texttt{M=1}).
+\end{itemize}
+\medskip\textbf{\textcolor{academicblue}{Comandi Cisco IOS Essenziali IPv6}}\par\smallskip
+\begin{lstlisting}
+Router(config)# ipv6 unicast-routing
+Router(config)# interface GigabitEthernet0/0
+Router(config-if)# ipv6 address 2001:db8:acad:1::1/64
+Router(config-if)# ipv6 address 2001:db8:acad:2::/64 eui-64
+Router(config-if)# ipv6 address fe80::1 link-local
+Router(config-if)# no shutdown
+
+Router# show ipv6 interface brief
+Router# show ipv6 neighbors
+\end{lstlisting}
+\end{frame}
+
+\begin{frame}[fragile,allowframebreaks]{Riepilogo Rapido per l'Esame (Dominio 1)}
+\begin{itemize}
+  \item Router = L3 (separa domini di broadcast); Switch = L2 (separa domini di collisione, 1 dominio di broadcast per VLAN).
+  \item IP non cambia da hop a hop (senza NAT); MAC cambia a ogni router.
+  \item Spine-Leaf = 2 hop deterministici, ottimo per traffico East-West nei Data Center.
+  \item Late Collisions = quasi sempre \textbf{Duplex Mismatch} o cavo troppo lungo.
+  \item VLSM = parti sempre dalla sottorete più grande.
+  \item IPv6 Link-Local = \texttt{fe80::/10}; All-Routers = \texttt{ff02::2}; NDP sostituisce ARP; EUI-64 inserisce \texttt{FFFE} e inverte il 7\textdegree{} bit.
+\end{itemize}
+\end{frame}
+
+\begin{frame}{Riepilogo e Prossimi Passi}
+    \begin{exampleblock}{Metodo di Studio Universitario}
+        \begin{enumerate}
+            \item Rileggi la \textbf{Dispensa PDF} completa e gli appunti Markdown del capitolo.
+            \item Esegui i laboratori pratici nella cartella \texttt{labs/} del corso.
+            \item Mettiti alla prova con i quesiti in \texttt{exam\_prep/} (se presenti) e consulta i testi in \texttt{BOOKS\_FREE\_PDF/}.
+        \end{enumerate}
+    \end{exampleblock}
+\end{frame}
+
+\end{document}

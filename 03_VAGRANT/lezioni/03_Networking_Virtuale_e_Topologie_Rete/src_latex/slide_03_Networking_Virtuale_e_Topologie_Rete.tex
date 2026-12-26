@@ -1,0 +1,122 @@
+\documentclass[aspectratio=169,10pt]{beamer}
+\usetheme{Madrid}
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage[italian]{babel}
+\usepackage{lmodern}
+\usepackage{booktabs}
+\usepackage{tabularx}
+\usepackage{array}
+\usepackage{xcolor}
+\usepackage{listings}
+
+\definecolor{navy}{HTML}{0F172A}
+\definecolor{academicblue}{HTML}{1D4ED8}
+\definecolor{tealaccent}{HTML}{0F766E}
+\definecolor{warmorange}{HTML}{C2410C}
+\definecolor{softbg}{HTML}{F1F5F9}
+
+\setbeamercolor{palette primary}{bg=navy,fg=white}
+\setbeamercolor{palette secondary}{bg=academicblue,fg=white}
+\setbeamercolor{palette tertiary}{bg=tealaccent,fg=white}
+\setbeamercolor{structure}{fg=academicblue}
+\setbeamercolor{frametitle}{bg=navy,fg=white}
+\setbeamercolor{title}{bg=navy,fg=white}
+\setbeamercolor{block title}{bg=academicblue,fg=white}
+\setbeamercolor{block body}{bg=softbg,fg=black}
+\setbeamercolor{block title example}{bg=tealaccent,fg=white}
+\setbeamercolor{block title alerted}{bg=warmorange,fg=white}
+\setbeamertemplate{navigation symbols}{}
+
+\lstset{
+    basicstyle=\ttfamily\scriptsize,
+    backgroundcolor=\color{softbg},
+    frame=single,
+    rulecolor=\color{navy!25},
+    breaklines=true,
+    columns=fullflexible
+}
+
+\title[03 VAGRANT --- Lez. 04]{Lezione 04: Modulo 03: Networking Virtuale --- NAT Engine, Port Forwarding, Host-Only Private Networks e Bridged}
+\subtitle{Corso Universitario --- 03 VAGRANT}
+\author[Accademia LEARN]{Accademia LEARN}
+\institute[LEARN]{Materiale Didattico Ufficiale}
+\date{A.A. 2026/2027}
+
+\begin{document}
+
+\begin{frame}
+    \titlepage
+\end{frame}
+
+\begin{frame}{Agenda della Lezione 04}
+    \begin{enumerate}
+        \item 1. La Prima Regola di Vagrant Networking: Il Ruolo Sacro di \texttt{eth0} (NAT)
+        \item 2. Le 3 Modalità di Rete Dichiarabili nel \texttt{Vagrantfile}
+        \item 3. Pattern di System Design: Segmentazione Multi-Subnet (Frontend Subnet vs Backend Subnet)
+    \end{enumerate}
+\end{frame}
+
+\begin{frame}[fragile,allowframebreaks]{Inquadramento e Obiettivi}
+\begin{exampleblock}{Nota Accademica}
+\textbf{Obiettivo per il System Designer}: Progettare la topologia di rete virtuale tra l'Host, le Macchine Virtuali e la rete esterna. Capire perché **ogni VM Vagrant possiede sempre \texttt{eth0} in NAT\textbf{, come funzionano gli switch virtuali }Host-Only (\texttt{private\_network})\textbf{ per isolare il traffico backend tra VM, e quando usare }\texttt{public\_network} (Bridged)**.
+\end{exampleblock}
+\end{frame}
+
+\begin{frame}[fragile,allowframebreaks]{1. La Prima Regola di Vagrant Networking: Il Ruolo Sacro di \texttt{eth0} (NAT)}
+Quando entri in qualsiasi Macchina Virtuale creata da Vagrant ed esegui \texttt{ip addr}, noterai che la **prima scheda di rete (\texttt{eth0} / \texttt{enp0s3})** ha sempre un IP del tipo \texttt{10.0.2.15/24} (VirtualBox) o \texttt{192.168.121.x/24} (libvirt) collegato a un \textbf{NAT Engine}.\par\smallskip
+\begin{exampleblock}{Nota Accademica}
+**Perché Vagrant impone che \texttt{eth0} sia SEMPRE una scheda NAT?**\\ 1. **Accesso a Internet per i pacchetti (\texttt{apt}/\texttt{dnf})**: Permette alla VM di scaricare aggiornamenti in uscita usando la connessione del tuo PC senza bisogno di configurare la rete aziendale.\\ 2. **Il canale di controllo \texttt{vagrant ssh}**: Vagrant crea automaticamente un port forwarding sul loopback dell'Host (\texttt{127.0.0.1:2222 -> eth0:22}) attraverso cui \texttt{vagrant ssh} e i \texttt{provisioner} (Ansible/Shell) entrano nella VM!\\ \textit{ }\textit{Regola}*: Non disabilitare e non sovrascrivere mai \texttt{eth0}! Tutte le reti aggiuntive che dichiari nel \texttt{Vagrantfile} verranno aggiunte da Vagrant come **seconde o terze schede di rete (\texttt{eth1}, \texttt{eth2})**!
+\end{exampleblock}
+\end{frame}
+
+\begin{frame}[fragile,allowframebreaks]{2. Le 3 Modalità di Rete Dichiarabili nel \texttt{Vagrantfile}}
+\medskip\textbf{\textcolor{academicblue}{Matrice Decisionale delle 3 Reti Vagrant}}\par\smallskip
+\par\vspace{4pt}
+{\scriptsize
+\begin{tabularx}{\textwidth}{>{\raggedright\arraybackslash}p{0.24\textwidth} >{\raggedright\arraybackslash}p{0.28\textwidth} >{\raggedright\arraybackslash}X}
+\toprule
+\textbf{Tipo di Rete nel \texttt{Vagrantfile}} & \textbf{Chi può raggiungere la VM?} & \textbf{Caso d'Uso nel System Design} \\
+\midrule
+**1. \texttt{forwarded\_port}**<br>\texttt{config.vm.network "forwarded\_port", guest: 80, host: 8080, host\_ip: "127.0.0.1"} & Solo il tuo PC su \texttt{localhost:8080} (a meno che non ometti \texttt{host\_ip: "127.0.0.1"}, esponendo la porta sulla LAN!). & Esporre velocemente la porta di una singola VM (es. una dashboard web o API) sul browser del tuo PC. **Aggiungi sempre \texttt{host\_ip: "127.0.0.1"} per sicurezza** e \texttt{auto\_correct: true} per evitare conflitti di porta tra più VM! \\
+**2. \texttt{private\_network} (Host-Only)**<br>\texttt{config.vm.network "private\_network", ip: "192.168.56.10"} & **Solo il tuo PC Host (\texttt{192.168.56.1}) e le altre VM collegate alla stessa subnet**. Invisibile dall'esterno del tuo PC! & \textbf{Lo standard per tutte le architetture Multi-Macchina}: permette al Load Balancer (\texttt{192.168.56.10}), agli App Server (\texttt{.11}, \texttt{.12}) e al Database (\texttt{.20}) di comunicare su tutte le porte con IP fissi e predicibili in totale isolamento! \\
+**3. \texttt{public\_network} (Bridged)**<br>\texttt{config.vm.network "public\_network"} & \textbf{Tutti i computer, telefoni e dispositivi collegati alla tua stessa rete Wi-Fi / LAN fisica aziendale!} (La VM richiede un IP direttamente al router DHCP della tua casa/ufficio). & Testare un servizio con colleghi sulla stessa LAN, testare PXE boot o appliance di rete che devono apparire come macchine fisiche reali sullo switch. \\
+\bottomrule
+\end{tabularx}}
+\par\vspace{4pt}
+\end{frame}
+
+\begin{frame}[fragile,allowframebreaks]{3. Pattern di System Design: Segmentazione Multi-Subnet (Frontend Subnet vs Backend Subnet)}
+Proprio come abbiamo visto con le reti Docker e le \texttt{NetworkPolicy} di Kubernetes, anche con Vagrant puoi creare \textbf{due switch virtuali Layer-2 completamente separati} in un cluster Multi-Macchina per simulare una vera architettura \textbf{DMZ + Rete Dati Interna}:\par\smallskip
+\begin{lstlisting}
+Vagrant.configure("2") do |config|
+  config.vm.box = "debian/bookworm64"
+
+  # 1. Nodo Bastion / Load Balancer (Dual-Homed: collegato a ENTRAMBE le subnet!)
+  config.vm.define "gateway" do |gw|
+    gw.vm.hostname = "gateway"
+    gw.vm.network "private_network", ip: "192.168.56.10"  # eth1: Subnet DMZ (56.0/24)
+    gw.vm.network "private_network", ip: "192.168.57.10"  # eth2: Subnet Backend (57.0/24)
+  end
+
+  # 2. Nodo Database (Collegato SOLO alla Subnet Backend 192.168.57.0/24!)
+  config.vm.define "database" do |db|
+    db.vm.hostname = "database"
+    db.vm.network "private_network", ip: "192.168.57.20"  # eth1: Subnet Backend (57.0/24)
+  end
+end
+\end{lstlisting}
+Con questa configurazione, \texttt{gateway} e \texttt{database} possono comunicare sulla rete \texttt{192.168.57.0/24}, mentre qualsiasi macchina che si trovi solo nella rete DMZ \texttt{192.168.56.0/24} è isolata a livello Layer-2/Layer-3 dal database!\par\smallskip
+\end{frame}
+
+\begin{frame}{Riepilogo e Prossimi Passi}
+    \begin{exampleblock}{Metodo di Studio Universitario}
+        \begin{enumerate}
+            \item Rileggi la \textbf{Dispensa PDF} completa e gli appunti Markdown del capitolo.
+            \item Esegui i laboratori pratici nella cartella \texttt{labs/} del corso.
+            \item Mettiti alla prova con i quesiti in \texttt{exam\_prep/} (se presenti) e consulta i testi in \texttt{BOOKS\_FREE\_PDF/}.
+        \end{enumerate}
+    \end{exampleblock}
+\end{frame}
+
+\end{document}

@@ -1,0 +1,167 @@
+\documentclass[aspectratio=169,10pt]{beamer}
+\usetheme{Madrid}
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage[italian]{babel}
+\usepackage{lmodern}
+\usepackage{booktabs}
+\usepackage{tabularx}
+\usepackage{array}
+\usepackage{xcolor}
+\usepackage{listings}
+
+\definecolor{navy}{HTML}{0F172A}
+\definecolor{academicblue}{HTML}{1D4ED8}
+\definecolor{tealaccent}{HTML}{0F766E}
+\definecolor{warmorange}{HTML}{C2410C}
+\definecolor{softbg}{HTML}{F1F5F9}
+
+\setbeamercolor{palette primary}{bg=navy,fg=white}
+\setbeamercolor{palette secondary}{bg=academicblue,fg=white}
+\setbeamercolor{palette tertiary}{bg=tealaccent,fg=white}
+\setbeamercolor{structure}{fg=academicblue}
+\setbeamercolor{frametitle}{bg=navy,fg=white}
+\setbeamercolor{title}{bg=navy,fg=white}
+\setbeamercolor{block title}{bg=academicblue,fg=white}
+\setbeamercolor{block body}{bg=softbg,fg=black}
+\setbeamercolor{block title example}{bg=tealaccent,fg=white}
+\setbeamercolor{block title alerted}{bg=warmorange,fg=white}
+\setbeamertemplate{navigation symbols}{}
+
+\lstset{
+    basicstyle=\ttfamily\scriptsize,
+    backgroundcolor=\color{softbg},
+    frame=single,
+    rulecolor=\color{navy!25},
+    breaklines=true,
+    columns=fullflexible
+}
+
+\title[02 GPU ARCHITECTURE SHADER --- Lez. 03]{Lezione 03: 03 --- OpenGL Moderno: DSA (Direct State Access), AZDO \& MultiDrawIndirect}
+\subtitle{Corso Universitario --- 02 GPU ARCHITECTURE SHADERS AND GRAPHICS APIS}
+\author[Accademia LEARN]{Accademia LEARN}
+\institute[LEARN]{Materiale Didattico Ufficiale}
+\date{A.A. 2026/2027}
+
+\begin{document}
+
+\begin{frame}
+    \titlepage
+\end{frame}
+
+\begin{frame}{Agenda della Lezione 03}
+    \begin{enumerate}
+        \item 1. DSA --- Direct State Access (OpenGL 4.5+)
+        \item 2. AZDO: Persistent Mapped Buffers \& Ring Buffering
+        \item 3. UBO vs SSBO e Trappole di Layout (\texttt{std140} vs \texttt{std430})
+        \item 4. GPU-Driven Rendering: \texttt{glMultiDrawElementsIndirect} (MDI)
+    \end{enumerate}
+\end{frame}
+
+\begin{frame}[fragile,allowframebreaks]{Inquadramento e Obiettivi}
+L'OpenGL "classico" che si trova nei vecchi tutorial (\texttt{glBindBuffer} ovunque, 1 draw call per mesh, \texttt{glBufferData} ogni frame) soffre di enorme \textbf{CPU Driver Overhead}. L'\textbf{OpenGL 4.6 Core Moderno} con \textbf{DSA} e \textbf{AZDO} (\textit{Approaching Zero Driver Overhead}, presentato da NVIDIA/Valve/AMD a GDC 2014) elimina quasi tutto questo overhead avvicinandosi alle performance di Vulkan/DX12.\par\smallskip
+\end{frame}
+
+\begin{frame}[fragile,allowframebreaks]{1. DSA --- Direct State Access (OpenGL 4.5+)}
+Il vecchio modello "Bind-to-Edit" di OpenGL era una macchina a stati globale piena di bug silenziosi: per modificare una texture o un buffer dovevi prima farne il bind (sporcandolo stato globale), poi modificarlo.\par\smallskip
+Con \textbf{DSA}, ogni oggetto si crea con \texttt{glCreate*} (non \texttt{glGen*}!) e si modifica direttamente tramite il suo handle senza alcun bind:\par\smallskip
+\begin{lstlisting}
+// --- VECCHIO OPENGL (Bind-to-Edit: lento e fragile) ---
+GLuint vbo;
+glGenBuffers(1, &vbo);
+glBindBuffer(GL_ARRAY_BUFFER, vbo);
+glBufferData(GL_ARRAY_BUFFER, size, data, GL_STATIC_DRAW);
+
+// --- OPENGL 4.5+ DSA (Direct State Access: pulito e moderno) ---
+GLuint vbo = 0;
+glCreateBuffers(1, &vbo);
+glNamedBufferStorage(vbo, size, data, GL_DYNAMIC_STORAGE_BIT);
+
+// Configurazione VAO con DSA (Separazione Vertex Format da Vertex Buffer!)
+GLuint vao = 0;
+glCreateVertexArrays(1, &vao);
+glVertexArrayVertexBuffer(vao, /*bindingIndex=*/0, vbo, /*offset=*/0, sizeof(Vertex));
+glVertexArrayElementBuffer(vao, ebo);
+# ...
+\end{lstlisting}
+\begin{exampleblock}{Nota Accademica}
+**Perché \texttt{glNamedBufferStorage} è superiore a \texttt{glBufferData}?**\\ \texttt{glNamedBufferStorage} crea un buffer \textbf{immutabile} (la dimensione non cambia mai): il driver non deve fare controlli di riallocazione o \textit{buffer orphaning} ad ogni draw call, e abilita il \textbf{Persistent Mapping}.
+\end{exampleblock}
+\end{frame}
+
+\begin{frame}[fragile,allowframebreaks]{2. AZDO: Persistent Mapped Buffers \& Ring Buffering}
+Chiamare \texttt{glBufferSubData} o \texttt{glMapBuffer} ogni frame causa stalli di sincronizzazione CPU-GPU. Con \textbf{Persistent Mapping}, mappiamo un buffer una sola volta all'avvio e otteniamo un puntatore CPU fisso \texttt{void* ptr} che resta valido per tutta la durata dell'applicazione:\par\smallskip
+\begin{lstlisting}
+constexpr GLbitfield flags = GL_MAP_WRITE_BIT | GL_MAP_PERSISTENT_BIT | GL_MAP_COHERENT_BIT;
+glCreateBuffers(1, &frameUBO);
+glNamedBufferStorage(frameUBO, sizeof(FrameData) * 3, nullptr, flags);
+FrameData* mappedPtr = static_cast<FrameData*>(
+    glMapNamedBufferRange(frameUBO, 0, sizeof(FrameData) * 3, flags)
+);
+\end{lstlisting}
+\textbf{Sincronizzazione Triple-Buffered (Ring Buffer):} dividiamo il buffer in 3 slice (Frame 0, 1, 2). Prima di scrivere nella slice \texttt{frameIdx \% 3}, attendiamo solo la fence del frame di 3 giri fa usando \texttt{GLsync} (\texttt{glFenceSync(GL\_SYNC\_GPU\_COMMANDS\_COMPLETE, 0)} + \texttt{glClientWaitSync}): \textbf{zero stalli della pipeline!}\par\smallskip
+\end{frame}
+
+\begin{frame}[fragile,allowframebreaks]{3. UBO vs SSBO e Trappole di Layout (\texttt{std140} vs \texttt{std430})}
+\par\vspace{4pt}
+{\scriptsize
+\begin{tabularx}{\textwidth}{>{\raggedright\arraybackslash}p{0.24\textwidth} >{\raggedright\arraybackslash}p{0.28\textwidth} >{\raggedright\arraybackslash}X}
+\toprule
+\textbf{Caratteristica} & \textbf{UBO (\texttt{uniform})} & \textbf{SSBO (\texttt{buffer})} \\
+\midrule
+Dimensione massima garantita & 16 KB (tip. 64 KB) & \textbf{128 MB -- diversi GB (VRAM)} \\
+Accesso & Read-Only (veloce in constant cache) & \textbf{Read / Write + Atomics} \\
+Array a dimensione dinamica & No & Sì (\texttt{Item items[];}) \\
+Layout di memoria & \texttt{std140} & **\texttt{std430} (molto più compatto!)** \\
+\bottomrule
+\end{tabularx}}
+\par\vspace{4pt}
+\medskip\textbf{\textcolor{academicblue}{Trappola Mortale di \texttt{std140} (Causa \#1 di bug shader!)}}\par\smallskip
+In **\texttt{std140}**:\par\smallskip
+\begin{enumerate}
+  \item Un \texttt{vec3} ha allineamento di \textbf{16 byte} (come un \texttt{vec4}!). Mai usare \texttt{vec3} in una struct condivisa C++/GLSL senza padding esplicito: usa \texttt{vec4} oppure \texttt{vec3} + \texttt{float} impacchettato!
+  \item Ogni elemento di un \textbf{array} (es. \texttt{float weights[16]}) viene arrotondato a \textbf{16 byte} (spreco del 75\% di memoria!).
+\end{enumerate}
+In **\texttt{std430}** (disponibile solo per SSBO), gli array di scalari/struct non hanno il padding forzato a 16 byte per elemento, quindi \texttt{float weights[]} occupa esattamente 4 byte per elemento come in C++.\par\smallskip
+\end{frame}
+
+\begin{frame}[fragile,allowframebreaks]{4. GPU-Driven Rendering: \texttt{glMultiDrawElementsIndirect} (MDI)}
+In un renderer classico, 10.000 oggetti = 10.000 chiamate \texttt{glDrawElements} dalla CPU (CPU-bound!). Con \textbf{AZDO + MDI}:\par\smallskip
+\begin{enumerate}
+  \item Tutte le mesh vengono impacchettate in \textbf{un unico mega-VBO e un unico mega-EBO}.
+  \item I parametri di draw risiedono in un SSBO (\texttt{GL\_DRAW\_INDIRECT\_BUFFER}):
+\end{enumerate}
+\begin{lstlisting}
+   struct DrawElementsIndirectCommand {
+       uint32_t count;         // numero indici
+       uint32_t instanceCount; // numero istanze (0 se cullato dal Compute Shader!)
+       uint32_t firstIndex;    // offset nel mega-EBO
+       int32_t  baseVertex;    // offset nel mega-VBO
+       uint32_t baseInstance;  // indice nella tabella per-object transforms/materials!
+   };
+\end{lstlisting}
+\begin{enumerate}
+  \item Un \textbf{Compute Shader} esegue il Frustum + Hi-Z Occlusion Culling su tutti i 10.000 oggetti in parallelo su GPU e scrive \texttt{instanceCount = 0} per quelli invisibili (o compatta il buffer con \texttt{atomicAdd}).
+  \item La CPU emette \textbf{UNA SOLA DRAW CALL} per l'intera scena:
+\end{enumerate}
+\begin{lstlisting}
+   glMemoryBarrier(GL_COMMAND_BARRIER_BIT | GL_SHADER_STORAGE_BARRIER_BIT);
+   glBindBuffer(GL_DRAW_INDIRECT_BUFFER, indirectCmdBuffer);
+   glMultiDrawElementsIndirect(GL_TRIANGLES, GL_UNSIGNED_INT, nullptr, maxDraws, 0);
+\end{lstlisting}
+\begin{enumerate}
+  \item Nel Vertex Shader si legge \texttt{gl\_DrawID} (o \texttt{gl\_BaseInstance}) per indicizzare lo SSBO delle matrici Model e l'handle della \textbf{Bindless Texture} (\texttt{GL\_ARB\_bindless\_texture}, un \texttt{uint64\_t} passato direttamente via buffer senza mai chiamare \texttt{glBindTextureUnit}!).
+\end{enumerate}
+\end{frame}
+
+\begin{frame}{Riepilogo e Prossimi Passi}
+    \begin{exampleblock}{Metodo di Studio Universitario}
+        \begin{enumerate}
+            \item Rileggi la \textbf{Dispensa PDF} completa e gli appunti Markdown del capitolo.
+            \item Esegui i laboratori pratici nella cartella \texttt{labs/} del corso.
+            \item Mettiti alla prova con i quesiti in \texttt{exam\_prep/} (se presenti) e consulta i testi in \texttt{BOOKS\_FREE\_PDF/}.
+        \end{enumerate}
+    \end{exampleblock}
+\end{frame}
+
+\end{document}

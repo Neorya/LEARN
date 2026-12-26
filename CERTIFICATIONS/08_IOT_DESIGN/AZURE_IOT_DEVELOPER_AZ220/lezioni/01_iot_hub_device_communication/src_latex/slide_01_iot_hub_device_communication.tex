@@ -1,0 +1,310 @@
+\documentclass[aspectratio=169,10pt]{beamer}
+\usetheme{Madrid}
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage[italian]{babel}
+\usepackage{lmodern}
+\usepackage{booktabs}
+\usepackage{tabularx}
+\usepackage{array}
+\usepackage{xcolor}
+\usepackage{listings}
+
+\definecolor{navy}{HTML}{0F172A}
+\definecolor{academicblue}{HTML}{1D4ED8}
+\definecolor{tealaccent}{HTML}{0F766E}
+\definecolor{warmorange}{HTML}{C2410C}
+\definecolor{softbg}{HTML}{F1F5F9}
+
+\setbeamercolor{palette primary}{bg=navy,fg=white}
+\setbeamercolor{palette secondary}{bg=academicblue,fg=white}
+\setbeamercolor{palette tertiary}{bg=tealaccent,fg=white}
+\setbeamercolor{structure}{fg=academicblue}
+\setbeamercolor{frametitle}{bg=navy,fg=white}
+\setbeamercolor{title}{bg=navy,fg=white}
+\setbeamercolor{block title}{bg=academicblue,fg=white}
+\setbeamercolor{block body}{bg=softbg,fg=black}
+\setbeamercolor{block title example}{bg=tealaccent,fg=white}
+\setbeamercolor{block title alerted}{bg=warmorange,fg=white}
+\setbeamertemplate{navigation symbols}{}
+
+\lstset{
+    basicstyle=\ttfamily\scriptsize,
+    backgroundcolor=\color{softbg},
+    frame=single,
+    rulecolor=\color{navy!25},
+    breaklines=true,
+    columns=fullflexible
+}
+
+\title[AZURE IOT DEVELOPER AZ220 --- Lez. 01]{Lezione 01: Capitolo 1 --- Azure IoT Hub \& Device Communication}
+\subtitle{Corso Universitario --- AZURE IOT DEVELOPER AZ220}
+\author[Accademia LEARN]{Accademia LEARN}
+\institute[LEARN]{Materiale Didattico Ufficiale}
+\date{A.A. 2026/2027}
+
+\begin{document}
+
+\begin{frame}
+    \titlepage
+\end{frame}
+
+\begin{frame}{Agenda della Lezione 01}
+    \begin{enumerate}
+        \item 1. Architettura, Tier e Dimensionamento (Basic vs Standard)
+        \item 2. Protocolli di Comunicazione e Porte
+        \item 3. I 4 Pattern di Comunicazione in IoT Hub
+        \item 4. Message Routing \& Message Enrichment
+        \item 5. File Upload da Dispositivo
+        \item 6. Riepilogo Rapido per l'Esame
+    \end{enumerate}
+\end{frame}
+
+\begin{frame}[fragile,allowframebreaks]{Inquadramento e Obiettivi}
+\begin{exampleblock}{Nota Accademica}
+\textbf{Peso d'esame AZ-220}: \textasciitilde{}20--25\% (Implement the IoT Solution Infrastructure \& Device Communication)
+\end{exampleblock}
+Azure IoT Hub è il servizio PaaS gestito che funge da \textbf{cloud gateway bidirezionale} sicuro e scalabile per milioni di dispositivi IoT. A differenza di Event Hubs (unidirezionale, orientato a big data ingestion), IoT Hub mantiene un \textbf{Identity Registry} per singolo dispositivo, supporta autenticazione per-device (SAS token / X.509) e offre primitivi specifici per il controllo remoto e la gestione dello stato.\par\smallskip
+\end{frame}
+
+\begin{frame}[fragile,allowframebreaks]{1. Architettura, Tier e Dimensionamento (Basic vs Standard)}
+La scelta del tier è una delle domande più frequenti nell'esame AZ-220.\par\smallskip
+\medskip\textbf{\textcolor{academicblue}{Confronto Tier: Free, Basic (B1/B2/B3) vs Standard (S1/S2/S3)}}\par\smallskip
+\par\vspace{4pt}
+{\scriptsize
+\begin{tabularx}{\textwidth}{>{\raggedright\arraybackslash}p{0.20\textwidth} >{\raggedright\arraybackslash}p{0.22\textwidth} >{\raggedright\arraybackslash}p{0.24\textwidth} >{\raggedright\arraybackslash}X}
+\toprule
+\textbf{Caratteristica} & \textbf{Free (F1)} & \textbf{Basic (B1 / B2 / B3)} & \textbf{Standard (S1 / S2 / S3)} \\
+\midrule
+\textbf{Messaggi/giorno per unità} & 8.000 (fisso, 1 unità max) & B1: 400k / B2: 6M / B3: 300M & S1: 400k / S2: 6M / S3: 300M \\
+\textbf{Dimensione blocco fatturazione (meter)} & 0.5 KB & 4 KB & 4 KB \\
+\textbf{Device-to-Cloud (D2C) Telemetry} & Sì & Sì & Sì \\
+\textbf{Per-device Identity \& Security} & Sì & Sì & Sì \\
+\textbf{Message Routing \& File Upload} & Sì & Sì & Sì \\
+\textbf{Cloud-to-Device (C2D) Messages} & Sì & \textbf{NO} & \textbf{Sì} \\
+\textbf{Device Twins \& Module Twins} & Sì & \textbf{NO} & \textbf{Sì} \\
+\textbf{Direct Methods} & Sì & \textbf{NO} & \textbf{Sì} \\
+\textbf{Azure IoT Edge \& Device Management} & Sì & \textbf{NO} & \textbf{Sì} \\
+\textbf{Device Streams (Preview)} & Sì & \textbf{NO} & \textbf{Sì} \\
+\bottomrule
+\end{tabularx}}
+\par\vspace{4pt}
+\begin{exampleblock}{Nota Accademica}
+\textbf{Trappola d'esame}: Se uno scenario richiede \textbf{solo} telemetria D2C, routing verso Storage/Event Hub e ottimizzazione massima dei costi, la risposta corretta è \textbf{Basic Tier (B1/B2/B3)}. Appena lo scenario menziona \textit{Device Twins}, \textit{Direct Methods}, \textit{C2D}, \textit{IoT Edge} o \textit{Automatic Device Management}, il Basic Tier è \textbf{escluso} e serve \textbf{Standard Tier (S1/S2/S3)}. Inoltre, \textbf{non è possibile} effettuare il downgrade da Standard a Basic né modificare il numero di partizioni D2C (default 4, max 32) dopo la creazione dell'IoT Hub!
+\end{exampleblock}
+\medskip\textbf{\textcolor{academicblue}{Calcolo della Capacità e Throttling}}\par\smallskip
+\begin{itemize}
+  \item \textbf{Dimensione massima messaggio D2C}: \textbf{256 KB} (ma la fatturazione conta blocchi da \textbf{4 KB} su Basic/Standard; un messaggio da 5 KB consuma \textbf{2} messaggi dalla quota giornaliera).
+  \item \textbf{Dimensione massima messaggio C2D}: \textbf{64 KB}.
+  \item \textbf{Numero massimo di dispositivi registrati}: fino a \textbf{1.000.000} per IoT Hub.
+  \item \textbf{Partizioni D2C}: impostate alla creazione (default \texttt{4}, range \texttt{2--32}, max \texttt{128} tramite supporto). Non modificabili successivamente.
+\end{itemize}
+\begin{lstlisting}
+# Creazione IoT Hub Standard S1 con 2 unita e 4 partizioni D2C
+az iot hub create \
+  --name ih-prod-eu-01 \
+  --resource-group rg-iot-prod \
+  --location westeurope \
+  --sku S1 \
+  --unit 2 \
+  --partition-count 4
+
+# Registrazione di un dispositivo con autenticazione Symmetric Key
+az iot hub device-identity create \
+  --hub-name ih-prod-eu-01 \
+  --device-id sensor-pump-001 \
+  --auth-method shared_private_key
+
+# Recupero della Connection String del dispositivo
+# ...
+\end{lstlisting}
+\end{frame}
+
+\begin{frame}[fragile,allowframebreaks]{2. Protocolli di Comunicazione e Porte}
+IoT Hub espone endpoint nativi su tre protocolli principali (+ variante WebSockets per superare firewall aziendali che bloccano porte non-HTTPS).\par\smallskip
+\par\vspace{4pt}
+{\scriptsize
+\begin{tabularx}{\textwidth}{>{\raggedright\arraybackslash}p{0.16\textwidth} >{\raggedright\arraybackslash}X >{\raggedright\arraybackslash}X >{\raggedright\arraybackslash}X >{\raggedright\arraybackslash}X}
+\toprule
+\textbf{Protocollo} & \textbf{Porta TCP} & \textbf{WebSockets (443)} & \textbf{Supporto Direct Methods / Twins / C2D} & \textbf{Quando usarlo} \\
+\midrule
+\textbf{MQTT v3.1.1} & \texttt{8883} (TLS) & \texttt{443} (\texttt{MQTT over WS}) & Sì (completo) & Dispositivi constrained (MCU, bassa banda/RAM), connessione 1-to-1 per device \\
+\textbf{AMQP 1.0} & \texttt{5671} (TLS) & \texttt{443} (\texttt{AMQP over WS}) & Sì (completo) & Field gateway che \textbf{multiplexano} più identità dispositivo su una singola connessione TLS \\
+\textbf{HTTPS 1.1} & \texttt{443} (TLS) & N/A & \textbf{Parziale} (solo D2C, polling C2D, File Upload; \textbf{NO Direct Methods}, \textbf{NO push Desired Properties}) & Dispositivi che inviano pochi dati sporadici senza mantenere connessioni persistenti \\
+\bottomrule
+\end{tabularx}}
+\par\vspace{4pt}
+\medskip\textbf{\textcolor{academicblue}{Topic MQTT Ufficiali di IoT Hub (da memorizzare per l'esame!)}}\par\smallskip
+Quando un client usa MQTT nativo (senza Azure IoT SDK), deve rispettare esattamente questi topic:\par\smallskip
+\begin{itemize}
+  \item \textbf{Invio D2C Telemetry}: \texttt{devices/\{device\_id\}/messages/events/\{property\_bag\}}
+  \item \textbf{Ricezione C2D Messages}: \texttt{devices/\{device\_id\}/messages/devicebound/\#}
+  \item \textbf{Invocazione Direct Method (subscribe)}: \texttt{\$iothub/methods/POST/\#}
+  \item \textbf{Risposta Direct Method (publish)}: \texttt{\$iothub/methods/res/\{status\}/?\$rid=\{request id\}}
+  \item \textbf{Aggiornamento Reported Properties (publish)}: \texttt{\$iothub/twin/PATCH/properties/reported/?\$rid=\{request id\}}
+  \item \textbf{Notifica Desired Properties (subscribe)}: \texttt{\$iothub/twin/PATCH/properties/desired/\#}
+  \item \textbf{Richiesta Device Twin completo (publish)}: \texttt{\$iothub/twin/GET/?\$rid=\{request id\}}
+\end{itemize}
+\begin{exampleblock}{Nota Accademica}
+\textbf{Trappola d'esame}: Un firewall aziendale blocca le porte \texttt{8883} e \texttt{5671} consentendo solo \texttt{443} in uscita. Il dispositivo deve comunque ricevere \textbf{Direct Methods} e aggiornamenti \textbf{Device Twin} in tempo reale. La soluzione \textbf{NON} è passare a HTTPS (che non supporta Direct Methods), bensì usare \textbf{MQTT over WebSockets} o \textbf{AMQP over WebSockets} sulla porta \texttt{443}.
+\end{exampleblock}
+\end{frame}
+
+\begin{frame}[fragile,allowframebreaks]{3. I 4 Pattern di Comunicazione in IoT Hub}
+\begin{lstlisting}
+                    +------------------------------------------+
+                    |              AZURE IOT HUB               |
+                    |                                          |
+   [Device] ------> | 1. D2C Telemetry (Event Hub endpoint /   | ---> Stream Analytics / Storage / Eve...
+                    |    Custom Routing Endpoints)             |
+                    |                                          |
+   [Device] <------ | 2. C2D Messages (Asincrono, TTL, Queue)  | <--- Cloud Backend Service
+                    |                                          |
+   [Device] <=====> | 3. Direct Methods (Sincrono, Request/    | <==> Cloud Backend Service (Timeout 5...
+                    |    Response, Solo se device ONLINE)      |
+                    |                                          |
+   [Device] <-----> | 4. Device Twin (JSON State Sync:         | <--> Cloud Backend Service (Desired /...
+                    |    Reported Properties <-> Desired)      |
+                    +------------------------------------------+
+\end{lstlisting}
+\medskip\textbf{\textcolor{academicblue}{Matrice Decisionale: Quando usare C2D vs Direct Methods vs Device Twins}}\par\smallskip
+\par\vspace{4pt}
+{\scriptsize
+\begin{tabularx}{\textwidth}{>{\raggedright\arraybackslash}p{0.20\textwidth} >{\raggedright\arraybackslash}p{0.22\textwidth} >{\raggedright\arraybackslash}p{0.24\textwidth} >{\raggedright\arraybackslash}X}
+\toprule
+\textbf{Criterio} & \textbf{Cloud-to-Device (C2D)} & \textbf{Direct Methods} & \textbf{Device Twins (Desired/Reported)} \\
+\midrule
+\textbf{Modello} & One-way asincrono (coda per-device, max 50 msg) & Request-Response \textbf{sincrono} (HTTP-like) & Sincronizzazione di \textbf{stato persistente} JSON \\
+\textbf{Dispositivo Offline} & Messaggio accodato fino al \textbf{TTL} (default 1h, max 48h) & \textbf{Fallisce immediatamente} (\texttt{404103 DeviceNotOnline}) & Lo stato Desired resta salvato e viene applicato al riconnettersi \\
+\textbf{Feedback immediato} & Solo delivery feedback asincrono (\texttt{Complete}, \texttt{Reject}, \texttt{Abandon}) & Sì: HTTP status code + payload JSON (max 128 KB) entro timeout (5--300s) & Eventual consistency tramite aggiornamento delle \texttt{reported} properties \\
+\textbf{Caso d'uso tipico} & Comandi fire-and-forget accodabili, notifiche & Riavvio immediato (\texttt{reboot}), scatto foto live, reset valvola & Configurazione firmware, intervallo telemetria, metadata (\texttt{tags}) \\
+\bottomrule
+\end{tabularx}}
+\par\vspace{4pt}
+\medskip\textbf{\textcolor{academicblue}{Struttura JSON di un Device Twin}}\par\smallskip
+Un Device Twin ha una dimensione massima di \textbf{32 KB per sezione} (\texttt{tags}, \texttt{properties.desired}, \texttt{properties.reported}) e profondità massima di \textbf{10 livelli} (senza array di oggetti complessi consigliati per query):\par\smallskip
+\begin{lstlisting}
+{
+  "deviceId": "sensor-pump-001",
+  "etag": "AAAAAAAAAAE=",
+  "status": "enabled",
+  "tags": {
+    "location": { "plant": "Milan-01", "line": "A3" },
+    "owner": "OT-Maintenance"
+  },
+  "properties": {
+    "desired": {
+      "telemetryIntervalSec": 15,
+      "fanSpeed": 80,
+      "$version": 4
+    },
+    "reported": {
+      "telemetryIntervalSec": 15,
+# ...
+\end{lstlisting}
+\begin{itemize}
+  \item **\texttt{tags}\textbf{: letti e scritti }solo dal backend cloud** (invisibili al dispositivo). Ideali per targetizzare query e deployment IoT Edge (\texttt{tags.location.plant = 'Milan-01'}).
+  \item **\texttt{properties.desired}**: scritte dal backend cloud, lette dal dispositivo.
+  \item **\texttt{properties.reported}**: scritte dal dispositivo, lette dal backend cloud.
+\end{itemize}
+\begin{lstlisting}
+# Aggiornare Tags e Desired Properties via Azure CLI
+az iot hub device-twin update \
+  --hub-name ih-prod-eu-01 \
+  --device-id sensor-pump-001 \
+  --tags '{"location":{"plant":"Milan-01"}}' \
+  --desired '{"telemetryIntervalSec":30}'
+
+# Invocare un Direct Method sincrono con timeout di 15 secondi
+az iot hub invoke-device-method \
+  --hub-name ih-prod-eu-01 \
+  --device-id sensor-pump-001 \
+  --method-name "rebootPump" \
+  --method-payload '{"delaySeconds":5}' \
+  --timeout 15
+
+# Query SQL sui Device Twin (supportata su tags, properties.desired, properties.reported)
+# ...
+\end{lstlisting}
+\end{frame}
+
+\begin{frame}[fragile,allowframebreaks]{4. Message Routing \& Message Enrichment}
+Il \textbf{Message Routing} consente di instradare messaggi D2C, eventi di cambio stato del Device Twin e eventi di ciclo di vita (Device Created/Deleted/Connected/Disconnected) verso \textbf{Custom Endpoints} senza scrivere codice di smistamento.\par\smallskip
+\medskip\textbf{\textcolor{academicblue}{Custom Endpoints Supportati}}\par\smallskip
+\begin{enumerate}
+  \item **Built-in Event Hubs-compatible endpoint (\texttt{events})** --- default quando non ci sono rotte o come fallback.
+  \item \textbf{Azure Storage Containers} (Blob Storage / ADLS Gen2) --- supporta formati \textbf{Avro} (default) e \textbf{JSON} (richiede \texttt{contentType=application/json} e \texttt{contentEncoding=utf-8}).
+  \item \textbf{Azure Service Bus Queues \& Topics} (solo senza sessioni o duplicate detection abilitati).
+  \item \textbf{Azure Event Hubs} custom.
+  \item \textbf{Azure Cosmos DB} (API NoSQL --- anteprima/GA recente).
+\end{enumerate}
+\medskip\textbf{\textcolor{academicblue}{Sintassi delle Query di Routing (SQL-like)}}\par\smallskip
+\begin{itemize}
+  \item \textbf{Proprietà applicative (Application Properties)}: \texttt{level = 'critical' AND region = 'eu'}
+  \item **Proprietà di sistema (prefisso \texttt{\$})**: \texttt{\$contentType = 'application/json' AND \$connectionDeviceId = 'sensor-pump-001'}
+  \item **Body del messaggio (prefisso \texttt{\$body.})**: \texttt{\$body.temperature > 85.5 AND \$body.vibration.rms > 4.2}
+  \item **Proprietà del Twin (solo per routing su \texttt{TwinChangeEvents})**: \texttt{\$twin.tags.location.plant = 'Milan-01'}
+\end{itemize}
+\begin{exampleblock}{Nota Accademica}
+\textbf{Trappola d'esame}: Una query sul body come \texttt{\$body.temperature > 80} \textbf{non effettua il match} (il messaggio finisce nella Fallback Route o viene scartato) se il dispositivo \textbf{non} ha impostato esplicitamente nelle System Properties del messaggio:\\ \texttt{contentType = "application/json"} \textbf{E} \texttt{contentEncoding = "utf-8"} (o \texttt{utf-16}/\texttt{utf-32}). Inoltre, appena si crea \textbf{una} rotta personalizzata, i messaggi smettono di arrivare al built-in endpoint \texttt{events} a meno che non si crei esplicitamente una rotta verso \texttt{events} (o non si abiliti la \textbf{Fallback Route} per i messaggi che non corrispondono a nessuna rotta).
+\end{exampleblock}
+\medskip\textbf{\textcolor{academicblue}{Message Enrichment}}\par\smallskip
+Permette di aggiungere fino a \textbf{10 coppie chiave-valore} (come Application Properties) ai messaggi prima che raggiungano uno o più endpoint di routing. I valori possono essere:\par\smallskip
+\begin{itemize}
+  \item Stringhe statiche (\texttt{"plant": "Milan-01"})
+  \item Nome dell'IoT Hub (\texttt{\$iothubname})
+  \item Campi del \textbf{Device Twin} (\texttt{\$twin.tags.location.plant}, \texttt{\$twin.properties.reported.firmwareVersion})
+\end{itemize}
+\begin{lstlisting}
+# Creazione di un Custom Endpoint verso Blob Storage (formato JSON)
+az iot hub routing-endpoint create \
+  --hub-name ih-prod-eu-01 \
+  --endpoint-name cold-storage-ep \
+  --endpoint-type azurestoragecontainer \
+  --endpoint-resource-group rg-iot-prod \
+  --endpoint-subscription-id 00000000-0000-0000-0000-000000000000 \
+  --connection-string "$STORAGE_CONN_STR" \
+  --container-name telemetry-archive \
+  --encoding json \
+  --batch-frequency 60 \
+  --chunk-size 10
+
+# Creazione di una Route filtrata sul body JSON
+az iot hub route create \
+  --hub-name ih-prod-eu-01 \
+# ...
+\end{lstlisting}
+\end{frame}
+
+\begin{frame}[fragile,allowframebreaks]{5. File Upload da Dispositivo}
+Per payload di grandi dimensioni (immagini, log diagnostici, video > 256 KB), IoT Hub offre \textbf{File Upload} diretto verso Azure Blob Storage:\par\smallskip
+\begin{enumerate}
+  \item Il dispositivo richiede a IoT Hub un \textbf{SAS URI temporaneo} per un blob specifico (via HTTPS).
+  \item Il dispositivo carica il file \textbf{direttamente su Azure Blob Storage} usando il SAS URI (non attraversa il data plane di IoT Hub e non consuma la quota messaggi D2C).
+  \item Il dispositivo notifica a IoT Hub il completamento (\texttt{completeFileUpload}).
+  \item IoT Hub emette una \textbf{File Upload Notification} verso il backend cloud.
+\end{enumerate}
+\end{frame}
+
+\begin{frame}[fragile,allowframebreaks]{6. Riepilogo Rapido per l'Esame}
+\begin{itemize}
+  \item \textbf{Max D2C size}: 256 KB (billing chunk 4 KB su B/S, 0.5 KB su F1).
+  \item \textbf{Max C2D size}: 64 KB; coda per-device max 50 messaggi; TTL max 48 ore.
+  \item \textbf{Direct Method}: sincrono, richiede device online, timeout 5--300s, payload max 128 KB.
+  \item **Body Routing (\texttt{\$body.*})**: obbligatori \texttt{contentType=application/json} e \texttt{contentEncoding=utf-8}.
+  \item \textbf{Custom Route attiva}: interrompe l'invio automatico al built-in \texttt{events} endpoint salvo rotta esplicita o Fallback Route.
+  \item \textbf{Amministrazione SDK}: Service SDK gestisce IoT Hub dal cloud (\texttt{RegistryManager}, \texttt{ServiceClient}); Device SDK gira sul dispositivo (\texttt{DeviceClient}, \texttt{ModuleClient}).
+\end{itemize}
+\end{frame}
+
+\begin{frame}{Riepilogo e Prossimi Passi}
+    \begin{exampleblock}{Metodo di Studio Universitario}
+        \begin{enumerate}
+            \item Rileggi la \textbf{Dispensa PDF} completa e gli appunti Markdown del capitolo.
+            \item Esegui i laboratori pratici nella cartella \texttt{labs/} del corso.
+            \item Mettiti alla prova con i quesiti in \texttt{exam\_prep/} (se presenti) e consulta i testi in \texttt{BOOKS\_FREE\_PDF/}.
+        \end{enumerate}
+    \end{exampleblock}
+\end{frame}
+
+\end{document}

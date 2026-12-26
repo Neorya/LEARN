@@ -1,0 +1,299 @@
+\documentclass[11pt,a4paper]{article}
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage[italian]{babel}
+\usepackage{lmodern}
+\usepackage[margin=2.0cm, headheight=15pt]{geometry}
+\usepackage{xcolor}
+\usepackage[most]{tcolorbox}
+\usepackage{listings}
+\usepackage{fancyhdr}
+\usepackage{hyperref}
+\usepackage{booktabs}
+\usepackage{tabularx}
+\usepackage{array}
+\usepackage{enumitem}
+
+\definecolor{navy}{HTML}{0F172A}
+\definecolor{academicblue}{HTML}{1D4ED8}
+\definecolor{tealaccent}{HTML}{0F766E}
+\definecolor{warmorange}{HTML}{C2410C}
+\definecolor{dangerred}{HTML}{B91C1C}
+\definecolor{slate}{HTML}{334155}
+\definecolor{codebg}{HTML}{F8FAFC}
+\definecolor{bluebg}{HTML}{EFF6FF}
+\definecolor{tealbg}{HTML}{F0FDFA}
+\definecolor{warnbg}{HTML}{FFF7ED}
+\definecolor{redbg}{HTML}{FEF2F2}
+
+\hypersetup{colorlinks=true, linkcolor=academicblue, urlcolor=tealaccent}
+\lstset{
+    basicstyle=\ttfamily\footnotesize,
+    backgroundcolor=\color{codebg},
+    frame=single,
+    rulecolor=\color{slate!30},
+    breaklines=true,
+    columns=fullflexible,
+    keepspaces=true,
+    xleftmargin=4pt,
+    xrightmargin=4pt
+}
+
+\pagestyle{fancy}\fancyhf{}
+\fancyhead[L]{\textcolor{slate}{\small\textbf{CEH V13 --- Lezione 01}}}
+\fancyhead[R]{\textcolor{slate}{\small 01 --- Footprinting, Reconnaissance \& Scanning Networks (...}}
+\fancyfoot[C]{\textcolor{slate}{\small Accademia LEARN --- Pagina \thepage}}
+\renewcommand{\headrulewidth}{0.4pt}
+
+\newtcolorbox{defbox}[1]{colback=bluebg, colframe=academicblue, fonttitle=\bfseries, title={#1}, arc=3pt, boxrule=0.8pt, breakable}
+\newtcolorbox{profbox}[1]{colback=tealbg, colframe=tealaccent, fonttitle=\bfseries, title={#1}, arc=3pt, boxrule=0.8pt, breakable}
+\newtcolorbox{trapbox}[1]{colback=redbg, colframe=dangerred, fonttitle=\bfseries, title={#1}, arc=3pt, boxrule=0.8pt, breakable}
+
+\setlength{\parskip}{0.5em}
+\setlength{\parindent}{0pt}
+\setlist[itemize]{leftmargin=1.4em, itemsep=2pt, topsep=3pt}
+\setlist[enumerate]{leftmargin=1.6em, itemsep=2pt, topsep=3pt}
+
+\begin{document}
+
+\begin{tcolorbox}[colback=navy, colframe=navy, coltext=white, arc=4pt, boxrule=0pt, top=11pt, bottom=11pt, left=14pt, right=14pt]
+    {\small\texttt{ACCADEMIA LEARN --- CORSO UNIVERSITARIO: CEH V13}}\\[0.25cm]
+    {\LARGE\bfseries Lezione 01: 01 --- Footprinting, Reconnaissance \& Scanning Networks (Moduli 01--03)}\\[0.25cm]
+    {\small\textcolor{cyan!70!white}{Dispensa Accademica \LaTeX/PDF $\bullet$ Sorgente: \texttt{docs/01\_footprint\_recon\_scanning.md}}}
+\end{tcolorbox}
+
+\tableofcontents
+\vspace{0.35cm}
+
+Questo capitolo copre i primi tre moduli del blueprint \textbf{CEH v13}: fondamenta dell'Ethical Hacking (metodologia, legalità, Cyber Kill Chain), raccolta informazioni passiva e attiva (\textbf{Footprinting \& Reconnaissance}) e mappatura della rete (\textbf{Scanning Networks}).
+
+\section{1. Fondamenti dell'Ethical Hacking (Modulo 01)}
+
+\subsection{1.1 Le 5 Fasi dell'Ethical Hacking}
+
+Un assessment autorizzato segue una sequenza strutturata, spesso affiancata alla \textbf{Cyber Kill Chain} di Lockheed Martin e al framework \textbf{MITRE ATT\&CK}:
+
+\begin{lstlisting}
++--------------------+     +--------------------+     +--------------------+
+| 1. Reconnaissance  | --> |    2. Scanning     | --> | 3. Gaining Access  |
+| (Passiva / Attiva) |     | (Porte / Servizi)  |     | (Verifica vulner.) |
++--------------------+     +--------------------+     +--------------------+
+                                                                |
+                                                                v
+                           +--------------------+     +--------------------+
+                           | 5. Clearing Tracks | <-- | 4. Maintaining Acc.|
+                           | (Audit log/cleanup)|     | (Persistenza conc.)|
+                           +--------------------+     +--------------------+
+\end{lstlisting}
+
+\begin{itemize}
+  \item \textbf{Regole di Ingaggio (RoE --- Rules of Engagement)}: Definiscono scope (IP, domini, finestre orarie), limiti (es. divieto di test DoS), contatti di emergenza e NDA. Senza autorizzazione scritta esplicita, qualsiasi attività di scansione invasiva è illegale.
+  \item \textbf{Tipologie di Test}:
+  \item \textbf{Black Box}: Nessuna conoscenza preventiva dell'infrastruttura (simula attaccante esterno).
+  \item \textbf{White Box (Crystal Box)}: Accesso completo a diagrammi, credenziali e codice sorgente (massima profondità in minor tempo).
+  \item \textbf{Gray Box}: Conoscenza parziale (es. credenziali di utente standard per simulare insider o compromissione iniziale).
+\end{itemize}
+
+\subsection{1.2 Tipologie di Attori e Terminologia d'Esame}
+
+\par\vspace{4pt}
+{\footnotesize
+\begin{tabularx}{\textwidth}{>{\raggedright\arraybackslash}p{0.32\textwidth} >{\raggedright\arraybackslash}X}
+\toprule
+\textbf{Categoria} & \textbf{Motivazione e Caratteristiche} \\
+\midrule
+\textbf{White Hat} & Ethical hacker autorizzato che opera con contratto e RoE per migliorare la postura di sicurezza. \\
+\textbf{Black Hat} & Attaccante malevolo che agisce senza autorizzazione per profitto, sabotaggio o spionaggio. \\
+\textbf{Gray Hat} & Opera talvolta senza autorizzazione formale ma senza intento distruttivo (comunque illegale). \\
+\textbf{Hacktivist} & Motivato da cause politiche, ideologiche o sociali (defacement, DDoS, leak). \\
+\textbf{State-Sponsored (APT)} & Gruppi altamente finanziati con obiettivi geopolitici, spionaggio persistente e infrastrutture critiche. \\
+\textbf{Insider Threat} & Dipendente, ex dipendente o fornitore con accesso legittimo (intenzionale o negligente). \\
+\bottomrule
+\end{tabularx}}
+\par\vspace{4pt}
+\begin{profbox}{Nota Accademica}
+\textbf{Trappola d'esame}: Non confondere \textbf{Vulnerability Assessment (VA)} e \textbf{Penetration Testing (PT)}. Il VA identifica, classifica e prioritizza le vulnerabilità in modo ampio (spesso senza sfruttarle); il PT tenta di validare attivamente l'impatto reale su obiettivi specifici entro lo scope autorizzato.
+\end{profbox}
+
+\section{2. Footprinting \& Reconnaissance (Modulo 02)}
+
+Il \textbf{Footprinting} ha l'obiettivo di costruire il profilo completo dell'organizzazione target riducendo l'area di indagine prima di interagire direttamente con i sistemi.
+
+\subsection{2.1 Footprinting Passivo vs Attivo}
+
+\par\vspace{4pt}
+{\footnotesize
+\begin{tabularx}{\textwidth}{>{\raggedright\arraybackslash}p{0.24\textwidth} >{\raggedright\arraybackslash}p{0.28\textwidth} >{\raggedright\arraybackslash}X}
+\toprule
+\textbf{Criterio} & \textbf{Footprinting Passivo} & \textbf{Footprinting Attivo} \\
+\midrule
+\textbf{Interazione con il target} & Nessuna (solo fonti terze / OSINT) & Diretta (pacchetti verso host/servizi del target) \\
+\textbf{Rilevabilità (Log/IDS)} & Praticamente nulla & Alta (log web, firewall, DNS server) \\
+\textbf{Esempi di fonti/tecniche} & WHOIS, DNS pubblici, Certificate Transparency (\texttt{crt.sh}), Shodan, Censys, Google Dorks, LinkedIn, Wayback Machine & Zone transfer DNS, banner grabbing diretto, email tracking, social engineering telefonico \\
+\bottomrule
+\end{tabularx}}
+\par\vspace{4pt}
+\subsection{2.2 Operatori di Ricerca Avanzata (Google Dorks) per OSINT Difensivo}
+
+Gli analisti usano i motori di ricerca per verificare se documenti riservati o pannelli amministrativi siano esposti accidentalmente all'indicizzazione:
+
+\par\vspace{4pt}
+{\footnotesize
+\begin{tabularx}{\textwidth}{>{\raggedright\arraybackslash}p{0.24\textwidth} >{\raggedright\arraybackslash}p{0.28\textwidth} >{\raggedright\arraybackslash}X}
+\toprule
+\textbf{Operatore} & \textbf{Funzione} & \textbf{Esempio di Audit Autorizzato} \\
+\midrule
+\texttt{site:} & Limita la ricerca a un dominio o sottodominio & \texttt{site:example.org} \\
+\texttt{filetype:} / \texttt{ext:} & Cerca estensioni di file specifiche & \texttt{site:example.org filetype:pdf} \\
+\texttt{intitle:} / \texttt{allintitle:} & Cerca parole nel tag \texttt{<title>} & \texttt{site:example.org intitle:"index of"} \\
+\texttt{inurl:} & Cerca stringhe nell'URL & \texttt{site:example.org inurl:admin} \\
+\texttt{cache:} & Mostra la copia memorizzata nella cache del motore & \texttt{cache:example.org} \\
+\bottomrule
+\end{tabularx}}
+\par\vspace{4pt}
+\subsection{2.3 Strumenti CLI e Record DNS Fondamentali}
+
+L'interrogazione DNS e WHOIS fornisce informazioni cruciali su infrastruttura, provider cloud, record email e superfici esposte:
+
+\begin{lstlisting}
+# 1. Interrogazione WHOIS per registrar, blocchi IP (ASN) e contatti tecnici
+whois example.org
+
+# 2. Interrogazione record DNS specifici con dig
+dig example.org A +short          # Indirizzi IPv4
+dig example.org AAAA +short       # Indirizzi IPv6
+dig example.org MX +short         # Mail Exchange (server posta)
+dig example.org NS +short         # Name Server autorevoli
+dig example.org TXT +short        # Record SPF, DMARC, verifiche SaaS/Cloud
+dig example.org SOA +short        # Start of Authority (serial, email admin)
+
+# 3. Reverse DNS lookup (record PTR)
+dig -x 93.184.216.34 +short
+
+# 4. Verifica configurazione errata di Zone Transfer (AXFR) su NS autorizzato
+dig @ns1.example.org example.org AXFR
+
+# 5. Tracciamento del percorso di rete (Network Footprinting)
+traceroute -n example.org         # Linux (UDP di default; -I usa ICMP, -T usa TCP)
+tracert -d example.org            # Windows (ICMP Echo Request di default)
+\end{lstlisting}
+
+\begin{profbox}{Nota Accademica}
+\textbf{Trappola d'esame}: Su Linux \texttt{traceroute} invia pacchetti \textbf{UDP} verso porte alte (33434+) per default, mentre su Windows \texttt{tracert} usa \textbf{ICMP Echo Request}. Entrambi sfruttano l'incremento progressivo del campo \textbf{TTL (Time-To-Live)} provocando risposte \texttt{ICMP Time Exceeded (Type 11, Code 0)} dai router intermedi.
+\end{profbox}
+
+\subsection{2.4 Analisi Header Email e Metadati}
+
+\begin{itemize}
+  \item \textbf{Email Footprinting}: L'analisi degli header \texttt{Received:} (letti \textbf{dal basso verso l'alto}, dal mittente originale al destinatario finale) rivela IP dei mail relay, versioni di MTA e configurazioni \texttt{SPF} (\texttt{v=spf1}), \texttt{DKIM} e \texttt{DMARC} (\texttt{v=DMARC1; p=reject}).
+  \item \textbf{Metadati Documenti}: Strumenti come \texttt{exiftool} o FOCA estraggono autore, sistema operativo, software di creazione e percorsi di rete interni da PDF, DOCX e immagini pubblicati sul sito aziendale.
+  \item \textbf{Contromisure Footprinting}: Minimizzare le informazioni nei record WHOIS (privacy protection), disabilitare Zone Transfer (\texttt{allow-transfer \{ none; \};} in BIND), rimuovere metadati dai documenti pubblici, configurare \texttt{robots.txt} senza elencare percorsi sensibili, monitorare Certificate Transparency e Shodan.
+\end{itemize}
+
+\section{3. Scanning Networks (Modulo 03)}
+
+La fase di \textbf{Scanning} trasforma i dati OSINT in una mappa tecnica precisa di host attivi, porte aperte, servizi in ascolto, versioni software e sistemi operativi.
+
+\subsection{3.1 Handshake TCP e Flag di Controllo}
+
+Per interpretare correttamente i risultati degli scanner è indispensabile conoscere i 6 flag TCP principali:
+
+\begin{itemize}
+  \item \texttt{SYN} (Synchronize): Avvia la connessione.
+  \item \texttt{ACK} (Acknowledge): Conferma la ricezione.
+  \item \texttt{FIN} (Finish): Chiusura ordinata della connessione.
+  \item \texttt{RST} (Reset): Interruzione immediata (indica tipicamente porta chiusa o blocco attivo).
+  \item \texttt{PSH} (Push): Consegna immediata dei dati al livello applicativo.
+  \item \texttt{URG} (Urgent): Dati urgenti indicati dall'Urgent Pointer.
+\end{itemize}
+
+\begin{lstlisting}
+  Normal TCP 3-Way Handshake (-sT)        Half-Open / SYN Scan (-sS)
+  Client                  Server          Scanner                 Target
+    | ------ SYN -------> |                 | ------ SYN -------> |
+    | <--- SYN/ACK ------ |                 | <--- SYN/ACK ------ | (Porta OPEN)
+    | ------ ACK -------> |                 | ------ RST -------> | (Chiude subito)
+    |   (Connessione OK)  |                 |  (Nessun log app.)  |
+\end{lstlisting}
+
+\subsection{3.2 Nmap: Tecniche di Scansione e Risposte Attese}
+
+Nmap è lo strumento cardine tanto nell'esame \texttt{312-50} quanto nel \texttt{CEH Practical}.
+
+\par\vspace{4pt}
+{\footnotesize
+\begin{tabularx}{\textwidth}{>{\raggedright\arraybackslash}p{0.16\textwidth} >{\raggedright\arraybackslash}X >{\raggedright\arraybackslash}X >{\raggedright\arraybackslash}X >{\raggedright\arraybackslash}X}
+\toprule
+\textbf{Tecnica} & \textbf{Flag Nmap} & \textbf{Pacchetto Inviato} & \textbf{Risposta: Porta \textbf{Open}} & \textbf{Risposta: Porta \textbf{Closed}} \\
+\midrule
+\textbf{TCP Connect} & \texttt{-sT} & \texttt{SYN} (handshake completo) & \texttt{SYN/ACK} -> \texttt{ACK} & \texttt{RST/ACK} \\
+\textbf{TCP SYN (Stealth)} & \texttt{-sS} & \texttt{SYN} (half-open) & \texttt{SYN/ACK} -> \texttt{RST} & \texttt{RST/ACK} \\
+\textbf{TCP FIN} & \texttt{-sF} & \texttt{FIN} & Nessuna (`open\textbackslash{} & filtered`) \\
+\textbf{TCP Xmas} & \texttt{-sX} & \texttt{FIN + PSH + URG} & Nessuna (`open\textbackslash{} & filtered`) \\
+\textbf{TCP Null} & \texttt{-sN} & Nessun flag (\texttt{0}) & Nessuna (`open\textbackslash{} & filtered`) \\
+\textbf{TCP ACK} & \texttt{-sA} & \texttt{ACK} & \texttt{RST} -> \textbf{Unfiltered} & Nessuna/ICMP -> \textbf{Filtered} \\
+\textbf{UDP Scan} & \texttt{-sU} & Pacchetto UDP & Risposta UDP o nessuna (`open\textbackslash{} & filtered`) \\
+\textbf{Idle (Zombie) Scan} & \texttt{-sI <zombie>} & \texttt{SYN} spoofato con IP zombie & Incremento IPID dello zombie (+2) & Incremento IPID (+1) \\
+\bottomrule
+\end{tabularx}}
+\par\vspace{4pt}
+\begin{profbox}{Nota Accademica}
+\textbf{Trappola d'esame}: Se una domanda chiede quale scansione Nmap usare per \textbf{determinare se un firewall è stateful o stateless} (e mappare quali porte sono filtrate vs non filtrate), la risposta è **TCP ACK Scan (\texttt{-sA})**, NON \texttt{-sS} o \texttt{-sF}.
+\end{profbox}
+
+\subsection{3.3 Comandi Nmap e Masscan Essenziali per l'Esame}
+
+\begin{lstlisting}
+# Host Discovery (Ping Sweep) senza port scan
+nmap -sn 192.168.10.0/24
+
+# Scansione SYN veloce con rilevamento versioni (-sV), OS (-O) e script default (-sC)
+# -Pn tratta tutti gli host come attivi (salta ping discovery se ICMP e bloccato)
+sudo nmap -sS -sV -O -sC -Pn -p 1-1000 192.168.10.50 -oA scan_report
+
+# Scansione UDP mirata sulle porte piu comuni (DNS, SNMP, NTP, DHCP)
+sudo nmap -sU --top-ports 20 192.168.10.50
+
+# Controllo Timing Templates: -T0 (Paranoid) fino a -T5 (Insane); -T3 e il default
+sudo nmap -sS -T4 -p- 192.168.10.50
+
+# Nmap Scripting Engine (NSE): categorie safe, default, discovery, vuln
+nmap --script=banner,http-title -p 80,443,8080 192.168.10.50
+
+# Masscan: scansione asincrona ad altissima velocita per grandi reti (/16, /8)
+sudo masscan 10.0.0.0/16 -p80,443,22 --rate=1000 -oG masscan_out.txt
+\end{lstlisting}
+
+\subsection{3.4 Quando Usare Nmap vs Masscan vs Hping3}
+
+\par\vspace{4pt}
+{\footnotesize
+\begin{tabularx}{\textwidth}{>{\raggedright\arraybackslash}p{0.24\textwidth} >{\raggedright\arraybackslash}p{0.28\textwidth} >{\raggedright\arraybackslash}X}
+\toprule
+\textbf{Strumento} & \textbf{Punto di Forza} & \textbf{Caso d'Uso Ottimale} \\
+\midrule
+\textbf{Nmap} & Precisione, fingerprinting OS/servizi (\texttt{-O}, \texttt{-sV}), libreria NSE estesa & Assessment dettagliato su singoli host o subnet \texttt{/24} -- \texttt{/22}. \\
+\textbf{Masscan} & Stack TCP/IP custom asincrono, milioni di pacchetti/sec & Discovery iniziale rapido di porte su spazi IP molto estesi (\texttt{/16}+), seguito da Nmap sugli host trovati. \\
+\textbf{Hping3} & Creazione artigianale di singoli pacchetti TCP/UDP/ICMP con flag personalizzati & Test puntuale di regole firewall, verifica TTL, MTU e comportamenti anomali di rete. \\
+\bottomrule
+\end{tabularx}}
+\par\vspace{4pt}
+\subsection{3.5 OS Fingerprinting e Banner Grabbing}
+
+\begin{itemize}
+  \item **OS Fingerprinting Attivo (Nmap \texttt{-O})\textbf{: Invia sonde TCP/UDP/ICMP specifiche e analizza risposte come }TTL iniziale\textbf{, }TCP Window Size\textbf{, }DF (Don't Fragment) bit** e ordine delle opzioni TCP.
+  \item Valori TTL tipici di riferimento: \textbf{Linux/Unix = 64}, \textbf{Windows = 128}, \textbf{Cisco/Solaris = 255}.
+  \item **OS Fingerprinting Passivo (\texttt{p0f})**: Analizza il traffico già presente in rete senza inviare alcun pacchetto al target.
+  \item \textbf{Banner Grabbing}: Lettura delle stringhe identificative restituite dai servizi (es. \texttt{SSH-2.0-OpenSSH\_9.2}, header HTTP \texttt{Server:}). In ambito difensivo si mitiga tramite \textit{banner hardening} (es. \texttt{ServerTokens Prod} e \texttt{ServerSignature Off} in Apache, \texttt{server\_tokens off;} in Nginx).
+\end{itemize}
+
+\section{4. Riepilogo Rapido Pre-Esame}
+
+\begin{itemize}
+  \item \textbf{Formati Output Nmap}: \texttt{-oN} (normale), \texttt{-oX} (XML), \texttt{-oG} (greppable), \texttt{-oA} (tutti e tre contemporaneamente).
+  \item \textbf{Stati porte Nmap}: \texttt{open}, \texttt{closed}, \texttt{filtered} (firewall blocca), \texttt{unfiltered} (raggiungibile ma stato ignoto, tipico di \texttt{-sA}), \texttt{open|filtered}, \texttt{closed|filtered}.
+  \item \textbf{Contromisure Scanning}: Firewall stateful con drop silenzioso, IDS/IPS con soglie di rilevamento port-scan, port knocking, disabilitazione servizi non necessari, segmentazione VLAN/DMZ.
+\end{itemize}
+
+
+\end{document}

@@ -1,0 +1,443 @@
+\documentclass[11pt,a4paper]{article}
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage[italian]{babel}
+\usepackage{lmodern}
+\usepackage[margin=2.0cm, headheight=15pt]{geometry}
+\usepackage{xcolor}
+\usepackage[most]{tcolorbox}
+\usepackage{listings}
+\usepackage{fancyhdr}
+\usepackage{hyperref}
+\usepackage{booktabs}
+\usepackage{tabularx}
+\usepackage{array}
+\usepackage{enumitem}
+
+\definecolor{navy}{HTML}{0F172A}
+\definecolor{academicblue}{HTML}{1D4ED8}
+\definecolor{tealaccent}{HTML}{0F766E}
+\definecolor{warmorange}{HTML}{C2410C}
+\definecolor{dangerred}{HTML}{B91C1C}
+\definecolor{slate}{HTML}{334155}
+\definecolor{codebg}{HTML}{F8FAFC}
+\definecolor{bluebg}{HTML}{EFF6FF}
+\definecolor{tealbg}{HTML}{F0FDFA}
+\definecolor{warnbg}{HTML}{FFF7ED}
+\definecolor{redbg}{HTML}{FEF2F2}
+
+\hypersetup{colorlinks=true, linkcolor=academicblue, urlcolor=tealaccent}
+\lstset{
+    basicstyle=\ttfamily\footnotesize,
+    backgroundcolor=\color{codebg},
+    frame=single,
+    rulecolor=\color{slate!30},
+    breaklines=true,
+    columns=fullflexible,
+    keepspaces=true,
+    xleftmargin=4pt,
+    xrightmargin=4pt
+}
+
+\pagestyle{fancy}\fancyhf{}
+\fancyhead[L]{\textcolor{slate}{\small\textbf{AZURE ADMINISTRATOR AZ 104 --- Lezione 06}}}
+\fancyhead[R]{\textcolor{slate}{\small Deep Dive Tecnico, Internals, Matrici Decisionali e Pla...}}
+\fancyfoot[C]{\textcolor{slate}{\small Accademia LEARN --- Pagina \thepage}}
+\renewcommand{\headrulewidth}{0.4pt}
+
+\newtcolorbox{defbox}[1]{colback=bluebg, colframe=academicblue, fonttitle=\bfseries, title={#1}, arc=3pt, boxrule=0.8pt, breakable}
+\newtcolorbox{profbox}[1]{colback=tealbg, colframe=tealaccent, fonttitle=\bfseries, title={#1}, arc=3pt, boxrule=0.8pt, breakable}
+\newtcolorbox{trapbox}[1]{colback=redbg, colframe=dangerred, fonttitle=\bfseries, title={#1}, arc=3pt, boxrule=0.8pt, breakable}
+
+\setlength{\parskip}{0.5em}
+\setlength{\parindent}{0pt}
+\setlist[itemize]{leftmargin=1.4em, itemsep=2pt, topsep=3pt}
+\setlist[enumerate]{leftmargin=1.6em, itemsep=2pt, topsep=3pt}
+
+\begin{document}
+
+\begin{tcolorbox}[colback=navy, colframe=navy, coltext=white, arc=4pt, boxrule=0pt, top=11pt, bottom=11pt, left=14pt, right=14pt]
+    {\small\texttt{ACCADEMIA LEARN --- CORSO UNIVERSITARIO: AZURE ADMINISTRATOR AZ 104}}\\[0.25cm]
+    {\LARGE\bfseries Lezione 06: Deep Dive Tecnico, Internals, Matrici Decisionali e Playbook di Troubleshooting (AZ-104)}\\[0.25cm]
+    {\small\textcolor{cyan!70!white}{Dispensa Accademica \LaTeX/PDF $\bullet$ Sorgente: \texttt{docs/99\_DEEP\_DIVE\_TECNICO\_E\_SCENARI\_ESAME.md}}}
+\end{tcolorbox}
+
+\tableofcontents
+\vspace{0.35cm}
+
+\begin{profbox}{Nota Accademica}
+\textbf{Scopo del documento}: Questo manuale avanzato raccoglie i dettagli tecnici di alto livello, le architetture interne, le configurazioni JSON/Bicep complete, i comandi Azure CLI/PowerShell esatti, le matrici decisionali \textit{"Quando usare X vs Y"} e i playbook di troubleshooting passo-passo necessari per superare le domande più difficili (Case Study, Hot Area, Drag \& Drop, Build List e Troubleshooting) dell'esame \textbf{Microsoft Certified: Azure Administrator Associate (AZ-104)}.
+\end{profbox}
+
+\section{1. Architettura Enterprise Hub-and-Spoke AZ-104 (Diagramma ASCII)}
+
+Lo scenario più frequente nei \textbf{Case Study} AZ-104 combina rete Hub-and-Spoke, sicurezza Zero Trust (Private Endpoints + Private DNS), identità (Managed Identities), compute (VMSS/AKS/App Service) e continuità operativa (Backup + ASR).
+
+\begin{lstlisting}
+                       [ On-Premises Data Center ]
+                            192.168.0.0/16
+                                  
+                     IPsec S2S VPN / ExpressRoute
+                                  
+                                  
++===========================================================================+
+|  VNet-Hub (10.0.0.0/16) -- Region: westeurope                              |
+|                                                                           |
+|  +-----------------------+  +-----------------------+  +----------------+ |
+|  | GatewaySubnet (/27)   |  | AzureFirewallSubnet   |  | AzureBastion   | |
+|  | 10.0.0.0/27           |  | 10.0.1.0/26 (min /26) |  | Subnet (/26)   | |
+|  | VPN/ER Gateway        |  | AzFW Private:10.0.1.4 |  | 10.0.2.0/26    | |
+|  +-----------+-----------+  +-----------+-----------+  +----------------+ |
++==============|==========================|=================================+
+                 VNet Peering              VNet Peering
+                 Hub: AllowGatewayTransit  Hub: AllowGatewayTransit
+                 Spoke: UseRemoteGateways  Spoke: UseRemoteGateways
+        
+                                                
++-------------------------------+    +-------------------------------------+
+| VNet-Spoke1-App (10.10.0.0/16)|    | VNet-Spoke2-Data (10.20.0.0/16)     |
+|                               |    |                                     |
+| snet-agw (10.10.0.0/24)       |    | snet-pe (10.20.1.0/24)              |
+|   Application Gateway v2+WAF|    |   PE Storage (10.20.1.4)          |
+|                               |    |   PE KeyVault (10.20.1.5)         |
+| snet-aks (10.10.1.0/24)       |    |                                     |
+|   AKS (Azure CNI, 3 AZ)     |    | snet-db (10.20.2.0/24)              |
+|   UDR: 0.0.0.0/0 ->10.0.1.4 |    |   VM SQL (ASG-DB + NSG-DB)        |
+|                               |    |   UDR: 10.10.0.0/16 -> 10.0.1.4   |
+| snet-appsvc (10.10.2.0/24)    |    |                                     |
+|   App Service VNet Integr.  |    | Private DNS Zones (VNet Linked):    |
+|     (Delegation: ServerFarms) |    |  - privatelink.blob.core.windows.net|
++-------------------------------+    |  - privatelink.vaultcore.azure.net  |
+                                     +-------------------------------------+
+\end{lstlisting}
+
+\subsection{Punti Architetturali Chiave da Ricordare all'Esame}
+
+\begin{enumerate}
+  \item \textbf{Spoke1 $\leftrightarrow$ Spoke2 non comunicano tramite il solo peering}: servono \textbf{UDR} sulle subnet degli Spoke che puntano all'IP privato del Firewall (\texttt{10.0.1.4}, \texttt{NextHopType: VirtualAppliance}) e \texttt{Allow Forwarded Traffic} abilitato sui peering.
+  \item \textbf{Subnet Delegation per App Service VNet Integration}: richiede una subnet dedicata delegata a \texttt{Microsoft.Web/serverFarms} (almeno \texttt{/26} consigliato, \texttt{/28} minimo).
+  \item \textbf{Private Endpoint Subnet}: le regole NSG sulla subnet del Private Endpoint non vengono valutate di default a meno di abilitare \texttt{PrivateEndpointNetworkPolicies = Enabled} (e \texttt{PrivateLinkServiceNetworkPolicies} per i Private Link Services).
+\end{enumerate}
+
+\section{2. Internals e Protocolli Critici d'Esame}
+
+\subsection{2.1 Managed Identity \& Azure Instance Metadata Service (IMDS)}
+
+Come fa una Azure VM o un App Service a ottenere un token OAuth2 Entra ID senza segreti nel codice?
+
+\begin{lstlisting}
+[App su Azure VM]
+         1. HTTP GET http://169.254.169.254/metadata/identity/oauth2/token
+            ?api-version=2018-02-01&resource=https://storage.azure.com/
+            Header: Metadata: true
+       
+[IMDS Endpoint locale non instradabile (169.254.169.254)]
+         2. Richiede token firmato a Microsoft Entra ID usando il certificato
+            gestito internamente dalla piattaforma Azure per la Managed Identity
+       
+[Microsoft Entra ID]  3. Restituisce JWT Access Token (valido ~24h)
+       
+       
+[App su Azure VM]  4. Chiamata HTTPS a Storage/KeyVault con Bearer Token
+                         (valutato da Azure RBAC DataActions!)
+\end{lstlisting}
+
+\begin{itemize}
+  \item \textbf{Verifica rapida da dentro una VM Linux}:
+\end{itemize}
+
+\begin{lstlisting}
+curl -s -H "Metadata:true" \
+  "http://169.254.169.254/metadata/identity/oauth2/token?api-version=2018-02-01&resource=https://vault...
+\end{lstlisting}
+
+\begin{itemize}
+  \item \textbf{Edge Case d'Esame}: Se una VM ha sia una \textbf{System-Assigned} sia una o più \textbf{User-Assigned Managed Identities}, la chiamata a IMDS \textbf{fallisce} se non specifichi esplicitamente \texttt{\&client\_id=<USER\_ASSIGNED\_CLIENT\_ID>} (o \texttt{object\_id} / \texttt{msi\_res\_id})!
+\end{itemize}
+
+\subsection{2.2 Azure Policy: Ordine di Valutazione Effetti e JSON Completo (\texttt{Modify} \& \texttt{DeployIfNotExists})}
+
+Quando una richiesta di creazione/aggiornamento risorsa arriva ad ARM, Azure Policy valuta gli effetti in questo \textbf{ordine rigoroso}:
+
+\begin{enumerate}
+  \item **\texttt{Disabled}** (policy ignorata)
+  \item **\texttt{Append}\textbf{ / }\texttt{Modify}*\textit{ (modificano il payload della richiesta }prima* del salvataggio; \texttt{Modify} può anche aggiungere/rimuovere/aggiornare tag e proprietà su risorse esistenti tramite Remediation Task)
+  \item **\texttt{Deny}** (blocca immediatamente la richiesta con HTTP 403 se non conforme)
+  \item **\texttt{Audit}** (consente la richiesta ma registra un evento di non conformità nell'Activity Log / Policy Compliance)
+  \item **\texttt{AuditIfNotExists}\textbf{ / }\texttt{DeployIfNotExists} (DINE)*\textit{ (valutati }dopo\textit{ il completamento del deploy della risorsa principale; DINE esegue un template ARM secondario usando la }\textit{Managed Identity}* dell'assegnazione della Policy!)
+\end{enumerate}
+
+\subsection{Esempio JSON Reale --- Policy \texttt{Modify} (Ereditarietà Tag dal Resource Group)}
+
+\begin{lstlisting}
+{
+  "mode": "Indexed",
+  "parameters": {
+    "tagName": {
+      "type": "String",
+      "metadata": { "displayName": "Tag Name" }
+    }
+  },
+  "policyRule": {
+    "if": {
+      "allOf": [
+        {
+          "field": "[concat('tags[', parameters('tagName'), ']')]",
+          "exists": "false"
+        },
+        {
+          "value": "[resourceGroup().tags[parameters('tagName')]]",
+          "notEquals": ""
+        }
+      ]
+    },
+    "then": {
+      "effect": "modify",
+      "details": {
+        "roleDefinitionIds": [
+          "/providers/microsoft.authorization/roleDefinitions/4a9ae827-6dc8-4573-8ac7-8239d42aa03f"
+        ],
+        "operations": [
+          {
+            "operation": "add",
+            "field": "[concat('tags[', parameters('tagName'), ']')]",
+            "value": "[resourceGroup().tags[parameters('tagName')]]"
+          }
+        ]
+      }
+    }
+  }
+}
+\end{lstlisting}
+
+\begin{profbox}{Nota Accademica}
+**Nota critica su \texttt{mode}**:
+
+- \texttt{mode: "All"} valuta Resource Groups, Subscriptions e \textbf{tutti} i tipi di risorse.
+
+- \texttt{mode: "Indexed"} valuta \textbf{solo} i tipi di risorse che supportano \textbf{tags e location} (es. VM, Storage, VNet --- consigliato per policy su tag e location).
+\end{profbox}
+
+\subsection{2.3 Anatomia di un Token SAS (Shared Access Signature)}
+
+Un URL con token SAS contiene parametri specifici che spesso compaiono nelle domande di troubleshooting AZ-104:
+
+\begin{lstlisting}
+https://stprod001.blob.core.windows.net/invoices/2026.pdf
+  ?sv=2022-11-02          <- Storage API Version
+  &ss=b                   <- Services (Account SAS: b=blob, f=file, q=queue, t=table)
+  &srt=o                  <- Resource Types (Account SAS: s=service, c=container, o=object)
+  &sp=r                   <- Permissions (r=read, w=write, d=delete, l=list, a=add, c=create)
+  &se=2026-12-31T23:59:59Z<- Expiry Time (UTC!)
+  &st=2026-12-01T00:00:00Z<- Start Time (UTC! Attenzione al clock skew: anticipare di 15 min)
+  &sip=203.0.113.10-203.0.113.20 <- IP Range consentito (opzionale)
+  &spr=https              <- Protocollo consentito (https vs https,http)
+  &si=partner-read-policy <- Stored Access Policy ID (presente solo se legato a policy!)
+  &sig=aBcDeFgH...%3D     <- Firma crittografica HMAC-SHA256
+\end{lstlisting}
+
+\begin{itemize}
+  \item \textbf{Come riconoscere una User Delegation SAS a colpo d'occhio}: contiene i parametri \texttt{skoid} (Object ID Entra ID), \texttt{sktid} (Tenant ID), \texttt{skt} (key start), \texttt{ske} (key expiry), \texttt{sks=b} e \texttt{skv}. Non è firmata con l'Account Key!
+\end{itemize}
+
+\subsection{2.4 Outbound Connectivity \& SNAT Port Exhaustion su Azure}
+
+Uno degli scenari più insidiosi di networking AZ-104 riguarda le connessioni in uscita verso Internet da VM dietro uno \textbf{Standard Load Balancer} (senza IP pubblici sulle VM):
+
+\textbf{Ordine di precedenza del traffico Outbound su Azure (dal più prioritario al meno prioritario):}
+
+\begin{enumerate}
+  \item \textbf{Azure NAT Gateway} associato alla subnet \textit{(Best practice Microsoft! Fornisce fino a }\textit{64.512 porte SNAT per ogni IP pubblico}\textit{, fino a 16 IP = >1 milione di porte; elimina SNAT exhaustion; risolve il traffico outbound prima di qualsiasi Load Balancer).}
+  \item \textbf{Standard Load Balancer Outbound Rules} (allocazione esplicita porte SNAT per istanza).
+  \item \textbf{Instance-Level Public IP} (IP pubblico associato direttamente alla NIC della VM).
+  \item \textbf{Default Outbound Access} (IP implicito Azure --- \textbf{disabilitato di default} su VM dietro Standard Load Balancer interno/pubblico senza regole outbound e deprecato sulle nuove subnet private!).
+\end{enumerate}
+
+\begin{profbox}{Nota Accademica}
+\textbf{Trappola d'esame}: Se le VM in una subnet privata dietro uno Standard Internal Load Balancer non riescono a scaricare patch da Internet (o vanno in SNAT port exhaustion sotto carico), la soluzione raccomandata a minima manutenzione è associare un \textbf{Azure NAT Gateway} alla subnet!
+\end{profbox}
+
+\subsection{2.5 Azure Monitor Agent (AMA) e Data Collection Rules (DCR)}
+
+Con la dismissione del vecchio Log Analytics Agent (MMA/OMS), AZ-104 testa l'architettura \textbf{AMA + DCR}:
+
+\begin{itemize}
+  \item Una \textbf{DCR} è una risorsa ARM che separa \textit{cosa raccogliere} (\texttt{dataSources}: Windows Event Logs XPath, Syslog facilities, Performance Counters) da \textit{dove inviarlo} (\texttt{destinations}: Log Analytics Workspace, Azure Monitor Metrics) tramite \texttt{dataFlows}.
+  \item Una singola VM può essere associata a \textbf{più DCR} (relazione molti-a-molti) tramite \texttt{Data Collection Rule Associations (DCRA)}.
+\end{itemize}
+
+\subsection{Query KQL Avanzate da Padroneggiare}
+
+\begin{lstlisting}
+// 1. Correlare eventi di arresto/riavvio VM con chi li ha eseguiti (AzureActivity)
+AzureActivity
+| where TimeGenerated > ago(7d)
+| where OperationNameValue has_any ("MICROSOFT.COMPUTE/VIRTUALMACHINES/DEALLOCATE/ACTION", "MICROSOFT....
+| where ActivityStatusValue == "Success"
+| project TimeGenerated, Caller, OperationNameValue, ResourceGroup, _ResourceId
+| order by TimeGenerated desc
+
+// 2. Trovare l'ultimo Heartbeat per ciascuna VM e segnalarne lo stato (arg_max)
+Heartbeat
+| summarize arg_max(TimeGenerated, ComputerIP, OSType, Version) by Computer
+| extend MinutesSinceLastHB = datetime_diff('minute', now(), TimeGenerated)
+| where MinutesSinceLastHB > 15
+| project Computer, ComputerIP, OSType, MinutesSinceLastHB
+
+// 3. Calcolare il 95 percentile di memoria libera per VM in blocchi da 15 minuti
+Perf
+| where TimeGenerated > ago(4h)
+| where ObjectName == "Memory" and CounterName == "% Committed Bytes In Use"
+| summarize P95_Mem = percentile(CounterValue, 95) by Computer, bin(TimeGenerated, 15m)
+| where P95_Mem > 85
+\end{lstlisting}
+
+\section{3. Matrici Decisionali "Quando usare X vs Y"}
+
+\subsection{3.1 Governance: RBAC vs Entra ID Roles vs Azure Policy vs Resource Locks}
+
+\par\vspace{4pt}
+{\footnotesize
+\begin{tabularx}{\textwidth}{>{\raggedright\arraybackslash}p{0.24\textwidth} >{\raggedright\arraybackslash}p{0.28\textwidth} >{\raggedright\arraybackslash}X}
+\toprule
+\textbf{Requisito di Scenario} & \textbf{Soluzione Corretta} & \textbf{Perché NON le alternative} \\
+\midrule
+Consentire a un team di gestire VM in \texttt{rg-app} ma \textbf{non} assegnare permessi & **Azure RBAC: \texttt{Contributor}** (o \texttt{Virtual Machine Contributor}) & \texttt{Owner} permetterebbe di assegnare RBAC; Entra ID Roles non governano risorse Azure \\
+Delegare il reset password solo per gli utenti della filiale Milano & \textbf{Entra ID Administrative Unit} + \texttt{User Administrator} / \texttt{Helpdesk Administrator} & Azure RBAC non gestisce gli utenti Entra ID \\
+Impedire la creazione di VM di serie G/M costose \textbf{anche agli Owner} & **Azure Policy (\texttt{Allowed virtual machine size SKUs}, effetto \texttt{Deny})** & RBAC non filtra per SKU; i Locks bloccano tutte le modifiche \\
+Impedire l'eliminazione accidentale di una VNet di produzione anche agli Owner & **Resource Lock: \texttt{CanNotDelete}** & \texttt{ReadOnly} impedirebbe di aggiungere subnet o peerings \\
+Applicare automaticamente tag \texttt{Env=Prod} a risorse esistenti e future & **Azure Policy (\texttt{Modify}) + Managed Identity + Remediation Task** & I tag su RG non si ereditano nativamente \\
+\bottomrule
+\end{tabularx}}
+\par\vspace{4pt}
+\subsection{3.2 Storage Authentication: Quale Metodo Scegliere?}
+
+\par\vspace{4pt}
+{\footnotesize
+\begin{tabularx}{\textwidth}{>{\raggedright\arraybackslash}p{0.24\textwidth} >{\raggedright\arraybackslash}p{0.28\textwidth} >{\raggedright\arraybackslash}X}
+\toprule
+\textbf{Scenario} & \textbf{Metodo Migliore} & \textbf{Note Critiche} \\
+\midrule
+App su Azure VM / App Service / AKS accede a Blob/Queue & \textbf{Managed Identity + Azure RBAC} (\texttt{Storage Blob Data Reader/Contributor}) & Zero segreti, audit per identità Entra ID \\
+Partner esterno necessita accesso temporaneo in lettura a 1 blob (massima sicurezza) & \textbf{User Delegation SAS} (firmato con credenziali Entra ID) & Non espone Account Key; revocabile revocando la delegation key \\
+App legacy usa Service SAS su un container e deve poter essere revocato subito & \textbf{Service SAS + Stored Access Policy} (max 5 policy per container) & Modificare/eliminare la policy revoca il SAS all'istante \\
+Condivisione file SMB 3.0 per server Windows/Linux domain-joined & \textbf{Azure Files + Identity-based auth (AD DS / Entra Kerberos)} & Permessi NTFS + Azure RBAC a livello share (\texttt{Storage File Data SMB Share Contributor}) \\
+\bottomrule
+\end{tabularx}}
+\par\vspace{4pt}
+\subsection{3.3 Compute \& Container: Quando Scegliere Cosa}
+
+\par\vspace{4pt}
+{\footnotesize
+\begin{tabularx}{\textwidth}{>{\raggedright\arraybackslash}p{0.24\textwidth} >{\raggedright\arraybackslash}p{0.28\textwidth} >{\raggedright\arraybackslash}X}
+\toprule
+\textbf{Requisito} & \textbf{Servizio Corretto} & \textbf{Dettaglio Chiave d'Esame} \\
+\midrule
+Singolo container batch/script per pochi minuti, fatturazione al secondo, zero gestione & \textbf{Azure Container Instances (ACI)} & Supporta Container Groups (sidecar) + mount Azure Files; no autoscaling nativo \\
+Microservizi containerizzati event-driven con \textbf{scale-to-zero}, Dapr, KEDA, HTTPS ingress & \textbf{Azure Container Apps (ACA)} & Serverless su K8s gestito; ideale se NON serve accesso diretto alle API Kubernetes \\
+Controllo completo Kubernetes, Helm, DaemonSet, StatefulSet, CRD, Network Policies & \textbf{Azure Kubernetes Service (AKS)} & Control plane gratuito (Standard tier per SLA uptime); scegli \textbf{Azure CNI} se i Pod necessitano IP della VNet \\
+Web App PaaS con zero-downtime swap, custom domain e autoscale integrato & \textbf{Azure App Service (minimo Standard S1)} & Deployment Slots da S1 in su; Private Endpoint e VNet Integration per isolamento \\
+Centinaia di VM identiche o miste con autoscaling su metrica/schedule & \textbf{VM Scale Sets (VMSS) --- Flexible Orchestration} & Combina Availability Zones, Spot VM e gestione standard delle singole VM \\
+\bottomrule
+\end{tabularx}}
+\par\vspace{4pt}
+\subsection{3.4 Networking \& Load Balancing}
+
+\par\vspace{4pt}
+{\footnotesize
+\begin{tabularx}{\textwidth}{>{\raggedright\arraybackslash}p{0.24\textwidth} >{\raggedright\arraybackslash}p{0.28\textwidth} >{\raggedright\arraybackslash}X}
+\toprule
+\textbf{Requisito} & \textbf{Servizio Corretto} & \textbf{Dettaglio Chiave d'Esame} \\
+\midrule
+Bilanciamento TCP/UDP Layer 4 regionale a bassissima latenza (es. SQL, LDAP, custom TCP) & \textbf{Azure Load Balancer (Standard SKU)} & Richiede NSG esplicito (\textit{secure by default}); supporta HA Ports per NVA \\
+Routing HTTP/S basato su URL path (\texttt{/api/*}) o Hostname + SSL Offloading + \textbf{WAF} regionale & \textbf{Azure Application Gateway (v2 + WAF)} & Richiede subnet dedicata (no altre risorse nella subnet); supporta Autoscaling e AZ \\
+Failover \textbf{globale} HTTP/S con CDN caching, Anycast Edge e WAF globale & \textbf{Azure Front Door} & Opera sui PoP edge globali Microsoft a Layer 7 \\
+Failover \textbf{globale} per protocolli \textbf{non-HTTP} (es. SMTP, TCP custom) o routing DNS geografico & \textbf{Azure Traffic Manager} & Basato su DNS (TTL influenza il tempo di failover); non fa da proxy \\
+Accesso privato a Storage/SQL da \textbf{on-premises via VPN/ExpressRoute} senza IP pubblici & \textbf{Private Endpoint (Azure Private Link)} & Service Endpoint NON è raggiungibile da on-premises! \\
+\bottomrule
+\end{tabularx}}
+\par\vspace{4pt}
+\subsection{3.5 Backup vs Disaster Recovery (RPO / RTO)}
+
+\par\vspace{4pt}
+{\footnotesize
+\begin{tabularx}{\textwidth}{>{\raggedright\arraybackslash}p{0.24\textwidth} >{\raggedright\arraybackslash}p{0.28\textwidth} >{\raggedright\arraybackslash}X}
+\toprule
+\textbf{Requisito} & \textbf{Servizio Corretto} & \textbf{Parametri Chiave} \\
+\midrule
+Recuperare file/VM cancellati o corrotti da ransomware fino a 90 giorni prima & \textbf{Azure Backup (Recovery Services Vault + Soft Delete)} & RPO tipico 24h (o fino a 4h con Enhanced Policy); Instant Restore 1--5 giorni \\
+Proteggere Azure Blobs, Managed Disks standalone, AKS o PostgreSQL PaaS & \textbf{Azure Backup (Backup Vault)} & Diverso dal Recovery Services Vault! \\
+Failover rapido di VM critiche in un'altra Region con \textbf{RPO < 5 minuti e RTO < 15 minuti} & \textbf{Azure Site Recovery (ASR)} & Replica continua a livello blocco; validare con \textbf{Test Failover} in VNet isolata \\
+Backup file/cartelle da Windows Server on-premises senza installare un server di backup dedicato & \textbf{Agente MARS} (registrato su Recovery Services Vault) & Solo file/cartelle/System State Windows (no Linux, no Hyper-V/VMware VM intere $\rightarrow$ usa MABS) \\
+\bottomrule
+\end{tabularx}}
+\par\vspace{4pt}
+\section{4. Playbook di Troubleshooting Passo-Passo (Scenari d'Esame)}
+
+\subsection{Playbook 1 --- Connettività Fallita tra VM (Same VNet o Hub-and-Spoke)}
+
+\begin{enumerate}
+  \item **Verifica NSG con Network Watcher $\rightarrow$ \texttt{IP Flow Verify}**: controlla sia \texttt{Outbound} sulla VM sorgente sia \texttt{Inbound} sulla VM destinazione. Se \texttt{Denied}, leggi il nome esatto della regola (ricorda: \textbf{Subnet NSG + NIC NSG} devono entrambi fare \texttt{Allow}!).
+  \item **Verifica Routing con \texttt{Next Hop} ed \texttt{Effective Routes} sulla NIC**: - In Hub-and-Spoke, verifica che la route verso lo Spoke remoto abbia \texttt{NextHopType = VirtualAppliance} e punti all'IP privato dell'Azure Firewall / NVA. - Verifica che sulla NIC della NVA sia abilitato **\texttt{Enable IP Forwarding = True}\textbf{ (e nel Guest OS della NVA il forwarding sia attivo). - Controlla se c'è }routing asimmetrico** (andata via NVA, ritorno diretto via System Route $\rightarrow$ aggiungi UDR speculare sulla subnet di ritorno).
+  \item \textbf{Verifica Peering State}: lo stato deve essere \texttt{Connected} su \textbf{entrambi} i lati; verifica \texttt{Allow Forwarded Traffic} (e \texttt{Allow Gateway Transit} / \texttt{Use Remote Gateways} se coinvolge VPN/ER).
+  \item \textbf{Verifica Guest OS Firewall \& Servizio in ascolto}: usa \texttt{Connection Troubleshoot} di Network Watcher o \texttt{Run Command} sulla VM (\texttt{ss -tulpn} / \texttt{Get-NetTCPConnection}) se NSG e UDR risultano corretti.
+\end{enumerate}
+
+\subsection{Playbook 2 --- Errore \texttt{403 AuthorizationFailure} o \texttt{403 AuthorizationPermissionMismatch} su Storage Account}
+
+\begin{enumerate}
+  \item \textbf{Distingui il codice errore}: - \texttt{AuthorizationPermissionMismatch} $\rightarrow$ L'identità Entra ID è autenticata ma \textbf{manca il ruolo Data Plane}! Ricorda: \texttt{Owner} e \texttt{Contributor} hanno solo permessi Control Plane e \textbf{NON} possono leggere i dati dei Blob via Entra ID! Assegna **\texttt{Storage Blob Data Reader}\textbf{ o }\texttt{Storage Blob Data Contributor}**. - \texttt{AuthorizationFailure} (con Firewall abilitato) $\rightarrow$ Il client è bloccato dal \textbf{Storage Firewall} (\textit{Selected networks}).
+  \item \textbf{Se usi Private Endpoint}: esegui \texttt{nslookup <account>.blob.core.windows.net} dalla VM/client. - Se risolve un \textbf{IP pubblico} invece dell'IP privato (\texttt{10.x.x.x}), manca il \textbf{Virtual Network Link} alla Private DNS Zone \texttt{privatelink.blob.core.windows.net} (oppure da on-premises manca il Conditional Forwarder verso Azure DNS Private Resolver).
+  \item \textbf{Se usi SAS Token}: verifica \texttt{st}/\texttt{se} (fuso orario UTC e clock skew), \texttt{spr=https} (chiamata HTTP rifiutata), \texttt{sip} (IP del client fuori range) e se la \textbf{Stored Access Policy} (\texttt{si}) è stata modificata o eliminata.
+\end{enumerate}
+
+\subsection{Playbook 3 --- App Service Deployment Slot Swap Fallito o Bug Post-Swap}
+
+\begin{enumerate}
+  \item \textbf{Controlla le Slot Settings}: se dopo lo swap la produzione punta al database di staging, la connection string \texttt{SQL\_CONN} \textbf{non} era marcata come **\texttt{Deployment slot setting}** (sticky to slot)!
+  \item \textbf{Verifica il Warm-up}: durante lo swap Azure applica le impostazioni di produzione allo slot di staging, riavvia lo slot e invia una richiesta HTTP \texttt{/} per riscaldarlo. Se \texttt{/} restituisce 500 o timeout, lo swap fallisce (configura \texttt{WEBSITE\_SWAP\_WARMUP\_PING\_PATH} e \texttt{WEBSITE\_SWAP\_WARMUP\_PING\_STATUSES}).
+  \item \textbf{Controlla lo SKU dell'App Service Plan}: se \textit{Add Slot} è disabilitato, lo SKU è \texttt{Free}, \texttt{Shared} o \texttt{Basic} $\rightarrow$ esegui \textbf{Scale-Up} almeno a **\texttt{Standard (S1)}**.
+\end{enumerate}
+
+\subsection{Playbook 4 --- Azure Policy \texttt{DeployIfNotExists} / \texttt{Modify} Non Corregge Risorse Esistenti}
+
+\begin{enumerate}
+  \item \textbf{Verifica la Managed Identity dell'assegnazione}: gli effetti \texttt{Modify} e \texttt{DeployIfNotExists} richiedono obbligatoriamente una Managed Identity (System o User-Assigned) con il \textbf{ruolo RBAC appropriato} sullo scope target (es. \texttt{Tag Contributor} o \texttt{Log Analytics Contributor}).
+  \item \textbf{Lancia un Remediation Task}: Azure Policy corregge automaticamente le \textit{nuove} risorse al momento della creazione/modifica, ma le risorse \textbf{già esistenti} restano \texttt{Non-compliant} finché non crei ed esegui manualmente un \textbf{Remediation Task}!
+\end{enumerate}
+
+\subsection{Playbook 5 --- Backup VM Fallito o VM Non Selezionabile nel Recovery Services Vault}
+
+\begin{enumerate}
+  \item \textbf{VM non appare nella lista del Vault}: - Il Recovery Services Vault è in una \textbf{Region diversa} dalla VM (devono coincidere!). - La VM è già protetta da un altro Recovery Services Vault (una VM può appartenere a un solo Vault alla volta).
+  \item **Job di backup in errore (\texttt{UserErrorVmProvisioningStateFailed} / \texttt{ExtensionSnapshotFailed})\textbf{: - Verifica che l'}Azure VM Agent** (Windows Guest Agent / \texttt{waagent} su Linux) sia in esecuzione e aggiornato. - Controlla se c'è un **Resource Lock \texttt{ReadOnly}** sul Resource Group della VM o dello Storage Account (può bloccare la creazione degli snapshot/tag di backup!). - Verifica che l'NSG Outbound consenta traffico HTTPS (443) verso i Service Tags \texttt{AzureBackup}, \texttt{AzureActiveDirectory} e \texttt{Storage}.
+\end{enumerate}
+
+\section{5. Tabella Edge-Case e Limiti Numerici d'Esame AZ-104}
+
+\par\vspace{4pt}
+{\footnotesize
+\begin{tabularx}{\textwidth}{>{\raggedright\arraybackslash}p{0.32\textwidth} >{\raggedright\arraybackslash}X}
+\toprule
+\textbf{Voce / Servizio} & \textbf{Valore / Limite Esatto da Sapere} \\
+\midrule
+\textbf{IP riservati per ogni subnet Azure} & \textbf{5 IP} (\texttt{.0}, \texttt{.1}, \texttt{.2}, \texttt{.3}, ultimo IP broadcast) \\
+**Dimensione minima \texttt{AzureBastionSubnet} / \texttt{AzureFirewallSubnet}** & **\texttt{/26}** (64 IP totali, 59 utilizzabili) \\
+**Dimensione consigliata \texttt{GatewaySubnet}** & **\texttt{/27}** (minimo \texttt{/29}, sconsigliato per ExpressRoute+VPN coexist) \\
+\textbf{Priorità regole NSG personalizzate} & Da \textbf{100} a \textbf{4096} (default Azure: 65000, 65001, 65500) \\
+\textbf{Max Stored Access Policies per Container/Share} & \textbf{5} \\
+\textbf{Early Deletion Blob Tiers} & Cool: \textbf{30g} \textbackslash{} \\
+\textbf{Tempo Rehydration Archive Blob} & Standard: fino a \textbf{15 ore} \textbackslash{} \\
+\textbf{Retention Azure Monitor Metrics / Activity Log} & Metrics: \textbf{93 giorni} \textbackslash{} \\
+\textbf{Soft Delete Recovery Services Vault} & Minimo \textbf{14 giorni} (gratuito, estendibile fino a 180 giorni) \\
+\textbf{Instant Restore Snapshot Backup VM} & \textbf{1--5 giorni} (default: \textbf{2 giorni}; Enhanced Policy fino a 30 giorni) \\
+\textbf{SLA VM (Single Premium / AvSet / AvZones)} & \textbf{99.9\%} / \textbf{99.95\%} / \textbf{99.99\%} \\
+\textbf{Fault Domains / Update Domains (Availability Set)} & Max \textbf{3 FD} (default 2) / Max \textbf{20 UD} (default 5) \\
+\textbf{Deployment Slots App Service} & Free/Shared/Basic: \textbf{0} \textbackslash{} \\
+\textbf{Max Custom RBAC Roles per Tenant Entra ID} & \textbf{5.000} \\
+\textbf{Private DNS Zone Auto-Registration per VNet} & Max \textbf{1} zona con auto-registration per VNet (fino a 1.000 zone in sola risoluzione) \\
+\bottomrule
+\end{tabularx}}
+\par\vspace{4pt}
+
+\end{document}

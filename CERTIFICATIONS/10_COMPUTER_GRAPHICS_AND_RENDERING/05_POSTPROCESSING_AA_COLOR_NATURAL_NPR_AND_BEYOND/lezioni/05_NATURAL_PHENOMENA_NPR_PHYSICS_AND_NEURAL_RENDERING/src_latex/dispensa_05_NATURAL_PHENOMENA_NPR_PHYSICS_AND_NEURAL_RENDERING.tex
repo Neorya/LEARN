@@ -1,0 +1,262 @@
+\documentclass[11pt,a4paper]{article}
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage[italian]{babel}
+\usepackage{lmodern}
+\usepackage[margin=2.0cm, headheight=15pt]{geometry}
+\usepackage{xcolor}
+\usepackage[most]{tcolorbox}
+\usepackage{listings}
+\usepackage{fancyhdr}
+\usepackage{hyperref}
+\usepackage{booktabs}
+\usepackage{tabularx}
+\usepackage{array}
+\usepackage{enumitem}
+
+\definecolor{navy}{HTML}{0F172A}
+\definecolor{academicblue}{HTML}{1D4ED8}
+\definecolor{tealaccent}{HTML}{0F766E}
+\definecolor{warmorange}{HTML}{C2410C}
+\definecolor{dangerred}{HTML}{B91C1C}
+\definecolor{slate}{HTML}{334155}
+\definecolor{codebg}{HTML}{F8FAFC}
+\definecolor{bluebg}{HTML}{EFF6FF}
+\definecolor{tealbg}{HTML}{F0FDFA}
+\definecolor{warnbg}{HTML}{FFF7ED}
+\definecolor{redbg}{HTML}{FEF2F2}
+
+\hypersetup{colorlinks=true, linkcolor=academicblue, urlcolor=tealaccent}
+\lstset{
+    basicstyle=\ttfamily\footnotesize,
+    backgroundcolor=\color{codebg},
+    frame=single,
+    rulecolor=\color{slate!30},
+    breaklines=true,
+    columns=fullflexible,
+    keepspaces=true,
+    xleftmargin=4pt,
+    xrightmargin=4pt
+}
+
+\pagestyle{fancy}\fancyhf{}
+\fancyhead[L]{\textcolor{slate}{\small\textbf{05 POSTPROCESSING AA COLOR NATURAL NPR AND BEYOND --- Lezione 05}}}
+\fancyhead[R]{\textcolor{slate}{\small 05 --- Natural Phenomena, NPR, Fisica Real-Time \& Neural ...}}
+\fancyfoot[C]{\textcolor{slate}{\small Accademia LEARN --- Pagina \thepage}}
+\renewcommand{\headrulewidth}{0.4pt}
+
+\newtcolorbox{defbox}[1]{colback=bluebg, colframe=academicblue, fonttitle=\bfseries, title={#1}, arc=3pt, boxrule=0.8pt, breakable}
+\newtcolorbox{profbox}[1]{colback=tealbg, colframe=tealaccent, fonttitle=\bfseries, title={#1}, arc=3pt, boxrule=0.8pt, breakable}
+\newtcolorbox{trapbox}[1]{colback=redbg, colframe=dangerred, fonttitle=\bfseries, title={#1}, arc=3pt, boxrule=0.8pt, breakable}
+
+\setlength{\parskip}{0.5em}
+\setlength{\parindent}{0pt}
+\setlist[itemize]{leftmargin=1.4em, itemsep=2pt, topsep=3pt}
+\setlist[enumerate]{leftmargin=1.6em, itemsep=2pt, topsep=3pt}
+
+\begin{document}
+
+\begin{tcolorbox}[colback=navy, colframe=navy, coltext=white, arc=4pt, boxrule=0pt, top=11pt, bottom=11pt, left=14pt, right=14pt]
+    {\small\texttt{ACCADEMIA LEARN --- CORSO UNIVERSITARIO: 05 POSTPROCESSING AA COLOR NATURAL NPR AND BEYOND}}\\[0.25cm]
+    {\LARGE\bfseries Lezione 05: 05 --- Natural Phenomena, NPR, Fisica Real-Time \& Neural Rendering}\\[0.25cm]
+    {\small\textcolor{cyan!70!white}{Dispensa Accademica \LaTeX/PDF $\bullet$ Sorgente: \texttt{docs/05\_NATURAL\_PHENOMENA\_NPR\_PHYSICS\_AND\_NEURAL\_RENDERING.md}}}
+\end{tcolorbox}
+
+\tableofcontents
+\vspace{0.35cm}
+
+\section{1. Simulazione Oceano Spettrale: Tessendorf FFT in Compute Shaders}
+
+Le onde sinusoidali semplici (onde di Gerstner, 4--8 onde) sono adatte a laghi o acque stilizzate, ma un oceano realistico (come in \textit{Assassin's Creed}, \textit{Sea of Thieves} o \textit{Titanic} in VFX) è la sovrapposizione di \textbf{decine di migliaia di onde stocastiche} governate dalla fisica oceanografica.
+
+Jerry Tessendorf (\textit{Simulating Ocean Water}, SIGGRAPH 2001) ha formulato la simulazione nel \textbf{dominio delle frequenze spaziali} sfruttando la \textbf{2D Inverse Fast Fourier Transform (IFFT)} in tempo \$O(N\^{}2 \textbackslash{}log N)\$ direttamente su GPU!
+
+\subsection{Pipeline in 4 Compute Shader}
+
+\subsection{1. Spettro Iniziale \$\textbackslash{}tilde\{h\}\_0(\textbackslash{}mathbf\{k\})\$ (Spettro di Phillips o JONSWAP)}
+
+Su una griglia di frequenze \$N \textbackslash{}times N\$ (tipicamente \$N = 256\$ o \$512\$, tile di lato fisico \$L\$ metri), ogni vettore d'onda è \$\textbackslash{}mathbf\{k\} = \textbackslash{}left(\textbackslash{}frac\{2\textbackslash{}pi n\}\{L\}, \textbackslash{}frac\{2\textbackslash{}pi m\}\{L\}\textbackslash{}right)\$. Lo \textbf{Spettro di Phillips} modella l'energia delle onde generate dal vento \$\textbackslash{}mathbf\{w\}\$ di velocità \$V\$:
+
+\$\$P\_h(\textbackslash{}mathbf\{k\}) = A \textbackslash{}frac\{\textbackslash{}exp\textbackslash{}left(-1 / (k L\_w)\^{}2\textbackslash{}right)\}\{k\^{}4\} |\textbackslash{}hat\{\textbackslash{}mathbf\{k\}\} \textbackslash{}cdot \textbackslash{}hat\{\textbackslash{}mathbf\{w\}\}|\^{}2, \textbackslash{}qquad L\_w = \textbackslash{}frac\{V\^{}2\}\{g\}\$\$
+
+Dove \$g = 9.81\textbackslash{}text\{ m/s\}\^{}2\$. Si generano numeri casuali gaussiani complessi \$(\textbackslash{}xi\_r, \textbackslash{}xi\_i) \textbackslash{}sim \textbackslash{}mathcal\{N\}(0, 1)\$ per costruire il campo iniziale:
+
+\$\$\textbackslash{}tilde\{h\}\_0(\textbackslash{}mathbf\{k\}) = \textbackslash{}frac\{1\}\{\textbackslash{}sqrt\{2\}\} (\textbackslash{}xi\_r + i \textbackslash{}xi\_i) \textbackslash{}sqrt\{P\_h(\textbackslash{}mathbf\{k\})\}\$\$
+
+\textit{(In produzione moderna si sostituisce spesso Phillips con lo spettro }\textit{JONSWAP + Hasselmann}\textit{, che parametrizza fetch, profondità dell'acqua e swell in modo oceanograficamente più fedele.)}
+
+\subsection{2. Evoluzione Temporale nel Dominio delle Frequenze}
+
+La \textbf{relazione di dispersione} delle onde di gravità in acque profonde lega frequenza angolare \$\textbackslash{}omega\$ e numero d'onda \$k = \textbackslash{}|\textbackslash{}mathbf\{k\}\textbackslash{}|\$:
+
+\$\$\textbackslash{}omega(k) = \textbackslash{}sqrt\{g k\}\$\$
+
+Al tempo \$t\$, l'ampiezza complessa (con simmetria coniugata per garantire un'altezza reale dopo l'IFFT) è:
+
+\$\$\textbackslash{}tilde\{h\}(\textbackslash{}mathbf\{k\}, t) = \textbackslash{}tilde\{h\}\_0(\textbackslash{}mathbf\{k\}) e\^{}\{i \textbackslash{}omega(k) t\} + \textbackslash{}tilde\{h\}\_0\^{}*(-\textbackslash{}mathbf\{k\}) e\^{}\{-i \textbackslash{}omega(k) t\}\$\$
+
+Per ottenere creste appuntite e valli larghe (\textbf{Choppy Waves}), si calcolano in parallelo gli spettri di spostamento orizzontale \$(D\_x, D\_z)\$:
+
+\$\$\textbackslash{}tilde\{\textbackslash{}mathbf\{D\}\}(\textbackslash{}mathbf\{k\}, t) = -i \textbackslash{}frac\{\textbackslash{}mathbf\{k\}\}\{\textbackslash{}|\textbackslash{}mathbf\{k\}\textbackslash{}|\} \textbackslash{}tilde\{h\}(\textbackslash{}mathbf\{k\}, t)\$\$
+
+\subsection{3. 2D IFFT Separabile su GPU (Stockham / Cooley-Tukey Butterfly)}
+
+La 2D IFFT si scompone in \textbf{1D IFFT su tutte le righe} seguita da \textbf{1D IFFT su tutte le colonne}. In Compute Shader si eseguono \$\textbackslash{}log\_2 N\$ passaggi \textit{butterfly} (per \$N=256\$, soli 8 stadi!) tenendo l'intera riga in \textbf{Shared Memory} (1 solo dispatch orizzontale + 1 verticale) oppure con texture ping-pong e \textit{twiddle factor} precalcolati.
+
+\subsection{4. Displacement, Normali e Schiuma tramite Determinante Jacobiano}
+
+Il vertice \$(x, z)\$ viene spostato in \$(x + \textbackslash{}lambda D\_x,\textbackslash{}; h,\textbackslash{}; z + \textbackslash{}lambda D\_z)\$. Quando le onde diventano troppo ripide, la superficie si ripiega su se stessa: possiamo rilevare con precisione matematica dove si forma la \textbf{schiuma (whitecaps / foam)} calcolando il \textbf{Determinante Jacobiano} \$J\$ della mappa di spostamento:
+
+\$\$J = \textbackslash{}left(1 + \textbackslash{}lambda \textbackslash{}frac\{\textbackslash{}partial D\_x\}\{\textbackslash{}partial x\}\textbackslash{}right)\textbackslash{}left(1 + \textbackslash{}lambda \textbackslash{}frac\{\textbackslash{}partial D\_z\}\{\textbackslash{}partial z\}\textbackslash{}right) - \textbackslash{}left(\textbackslash{}lambda \textbackslash{}frac\{\textbackslash{}partial D\_x\}\{\textbackslash{}partial z\}\textbackslash{}right)\textbackslash{}left(\textbackslash{}lambda \textbackslash{}frac\{\textbackslash{}partial D\_z\}\{\textbackslash{}partial x\}\textbackslash{}right)\$\$
+
+Quando \$J < 0\$ (o sotto una soglia \$J < 0.2\$), la superficie si sta comprimendo/frangendo $\rightarrow$ si accumula schiuma persistente che decade esponenzialmente nel tempo! Per eliminare il tiling visibile all'orizzonte, si sommano \textbf{3--4 cascate FFT} a scale spaziali non multiple (es. \$L = 250\textbackslash{}text\{ m\}, 47\textbackslash{}text\{ m\}, 11\textbackslash{}text\{ m\}\$).
+
+\section{2. Separable Subsurface Scattering (SSSS) per Pelle Umana in <0.5 ms}
+
+La pelle umana non è opaca: la luce penetra nell'epidermide e nel derma, si diffonde internamente (\textbf{Subsurface Scattering --- SSS}) e riemerge a qualche millimetro di distanza. Poiché l'emoglobina assorbe blu e verde ma lascia passare il rosso, i bordi delle ombre sulla pelle mostrano una caratteristica \textbf{sfumatura calda rossastra} (senza SSS, i volti 3D sembrano fatti di plastica o cera grigia).
+
+\subsection{La Soluzione Screen-Space di Jorge Jimenez (2015)}
+
+Integrare la BSSRDF in spazio 3D (o in texture space) è troppo costoso. Jimenez approssima il profilo di diffusione \$R(r)\$ della pelle con una somma di gaussiane che può essere \textbf{fattorizzata in soli 2 passaggi 1D separabili in Screen Space} (1 blur orizzontale + 1 blur verticale):
+
+\begin{enumerate}
+  \item Durante il Deferred Lighting, si separano i contributi \textbf{Diffuse} e \textbf{Specular} (lo speculare \textit{non} subisce SSS perché riflette sullo strato oleoso superficiale!). Si marca la pelle nel \textbf{Stencil Buffer}.
+  \item \textbf{Pass 1 (Orizzontale)} e \textbf{Pass 2 (Verticale)}: eseguiti \textit{solo} sui pixel marcati dallo stencil, applicano un kernel 1D di \textasciitilde{}11--17 campioni con \textbf{pesi RGB distinti per canale} (raggio ampio sul Rosso, medio sul Verde, stretto sul Blu).
+  \item \textbf{Depth-Aware Scaling \& Falloff}: - L'ampiezza del kernel in screen-space viene scalata inversamente alla profondità \texttt{1.0 / linearDepth} (così la diffusione resta costante in millimetri nel mondo reale!). - Se un campione vicino ha una discontinuità di profondità grande (\texttt{|z\_sample - z\_center|}), il suo peso viene azzerato (o sostituito col centro) per impedire alla pelle di sanguinare sullo sfondo.
+  \item \textbf{Costo}: meno di \textbf{0.4--0.5 ms} a 1080p/1440p con qualità quasi indistinguibile da un path tracer sui volti in primo piano!
+\end{enumerate}
+
+\section{3. Adaptive GPU Terrain con Concurrent Binary Trees (CBT --- Jonathan Dupuy, 2020)}
+
+I sistemi di terreno tradizionali (Clipmap, CDLOD, Quadtree CPU) soffrono di \textit{T-junctions} (crepe tra livelli LOD adiacenti), gestione complessa delle cuciture o latenza CPU$\rightarrow$GPU.
+
+I \textbf{Concurrent Binary Trees (CBT)} risolvono la suddivisione adattiva \textbf{interamente su GPU} (100\% Compute Shader, zero readback CPU, zero T-junctions):
+
+\begin{itemize}
+  \item La mesh del terreno è rappresentata da una gerarchia di triangoli rettangoli isosceli suddivisi tramite \textbf{Longest-Edge Bisection (LEB)}: tagliando sempre l'ipotenusa, ogni triangolo genera due figli perfettamente conformi; se un triangolo si suddivide, forza automaticamente la suddivisione del proprio vicino lungo l'ipotenusa condivisa $\rightarrow$ \textbf{garanzia topologica di zero crepe (crack-free)}!
+  \item L'albero binario completo delle foglie è compattato in un \textbf{bitfield} (1 bit per nodo foglia) sormontato da un \textbf{albero di somme (sum-reduction tree)} che memorizza il numero di foglie attive in ogni sottoalbero.
+  \item Un \textbf{Compute Shader di Update} valuta in parallelo per ogni triangolo foglia la metrica di errore proiettato sullo schermo (\textit{screen-space error} / frustum culling) e decide se fare \texttt{split} (suddividere) o \texttt{merge} (fondere).
+  \item La \textbf{Sum Reduction} (tipo Prefix Sum parallela) ricostruisce in microsecondi gli indici contigui per un'unica chiamata **\texttt{vkCmdDrawIndirect}** (\texttt{DrawIndirect}), ottenendo terreni planetari adattivi a dettaglio sub-pixel a 120+ FPS!
+\end{itemize}
+
+\section{4. Non-Photorealistic Rendering (NPR): Toon Shading, Outlines \& Hatching}
+
+\subsection{4.1 Toon / Cel Shading Moderno}
+
+Invece di una sfumatura Lambertiana continua \$\textbackslash{}max(\textbackslash{}mathbf\{N\}\textbackslash{}cdot\textbackslash{}mathbf\{L\}, 0)\$, il Toon Shading quantizza l'irradianza in bande nette (\textit{stepped lighting}):
+
+\begin{itemize}
+  \item \textbf{Ramp Texture 1D} (o \texttt{smoothstep} con ampiezza derivata da \texttt{fwidth(NdotL)} per avere bordi d'ombra sempre anti-aliased indipendentemente dalla distanza!).
+  \item \textbf{Stylized Specular}: \texttt{smoothstep(0.95, 0.96, NdotH)} per highlight netti anime-style.
+  \item \textbf{Rim Lighting (Fresnel)}: \texttt{smoothstep(0.6, 0.65, 1.0 - NdotV) * NdotL} per staccare il personaggio dallo sfondo.
+  \item \textbf{Shadow Color Tinting}: le ombre non sono semplicemente nero/grigio, ma tinte verso tonalità fredde (blu/viola) o calde in base all'art direction (es. \textit{Guilty Gear Strive}, dove le normali dei volti vengono persino modificate a mano dagli artisti per controllare la forma esatta delle ombre!).
+\end{itemize}
+
+\subsection{4.2 Tecniche di Outline: Inverted Hull vs Edge Detection vs Jump Flood (JFA)}
+
+\par\vspace{4pt}
+{\footnotesize
+\begin{tabularx}{\textwidth}{>{\raggedright\arraybackslash}p{0.20\textwidth} >{\raggedright\arraybackslash}p{0.22\textwidth} >{\raggedright\arraybackslash}p{0.24\textwidth} >{\raggedright\arraybackslash}X}
+\toprule
+\textbf{Tecnica} & \textbf{Come Funziona} & \textbf{Pro} & \textbf{Contro} \\
+\midrule
+\textbf{Inverted Hull (Backface Extrusion)} & Disegna la mesh una seconda volta con \textbf{Front-Face Culling}, estrudendo i vertici lungo la normale \$\textbackslash{}mathbf\{P\}' = \textbackslash{}mathbf\{P\} + d \textbackslash{}cdot \textbackslash{}mathbf\{N\}\_\{\textbackslash{}text\{smooth\}\}\$. & Semplicissimo, funziona in 3D con depth buffer, spessore variabile per vertice (vertex color). & \textbf{Spigoli vivi si staccano} se non si calcolano normali medie (\textit{smoothed normals}) in un canale UV extra; raddoppia i vertici processati. \\
+\textbf{Screen-Space Edge Detection (Sobel / Roberts Cross)} & Applica un filtro derivativo su Depth + Normal Buffer del G-Buffer. & Cattura anche pieghe interne (\textit{crease lines}) e intersezioni geometriche; costo costante O(pixel). & Spessore limitato a 1--2 pixel; difficile ottenere linee spesse uniformi e pulite senza artefatti su angoli radenti. \\
+\textbf{Jump Flood Algorithm (JFA) Outlines} & Genera una \textbf{Signed Distance Field (SDF) 2D esatta} della silhouette in screen-space in soli \$\textbackslash{}lceil \textbackslash{}log\_2 R \textbackslash{}rceil\$ passaggi (es. 5 pass per un raggio di 32 px!). & \textbf{Outlines perfettamente lisce, arrotondate e di spessore arbitrario (1--64+ px)}, ideali per selezioni UI/editor, glow e stile fumetto ultra-nitido. & Richiede una maschera/stencil dell'oggetto e \$\textbackslash{}log\_2 R\$ ping-pong pass (comunque <0.2 ms su GPU moderna). \\
+\bottomrule
+\end{tabularx}}
+\par\vspace{4pt}
+\subsection{Come Funziona il Jump Flood Algorithm (JFA --- Rong \& Tan, 2006)}
+
+\begin{enumerate}
+  \item \textbf{Init Pass}: per ogni pixel dentro la silhouette dell'oggetto (seed), memorizza le proprie coordinate \texttt{(x, y)} in una texture \texttt{RG16F}; fuori dalla silhouette memorizza un valore sentinella \texttt{(-1, -1)}.
+  \item \textbf{JFA Passes} con passo \$k = 2\^{}\{\textbackslash{}lceil \textbackslash{}log\_2 R \textbackslash{}rceil - 1\},\textbackslash{}; \textbackslash{}dots,\textbackslash{}; 4,\textbackslash{}; 2,\textbackslash{}; 1\$: ogni pixel legge sé stesso e gli \textbf{8 vicini a distanza \$k\$} (\texttt{(-k,-k)} ... \texttt{(+k,+k)}) e conserva le coordinate del seed a \textbf{distanza euclidea minima}.
+  \item \textbf{Outline Composite Pass}: calcola \texttt{dist = length(pixelCoord - nearestSeed)} e traccia un bordo nitido anti-aliased tramite \texttt{smoothstep(width + 1.0, width - 1.0, dist)}.
+\end{enumerate}
+
+\subsection{4.3 Hatching (Tratteggio Artistico --- Tonal Art Maps)}
+
+Per emulare incisioni a penna/china (\textit{cross-hatching}):
+
+\begin{itemize}
+  \item \textbf{Tonal Art Maps (TAM --- Praun et al., SIGGRAPH 2001)}: una collezione di texture di tratteggio a densità crescente (6 livelli di tono, con mipmap personalizzati che mantengono lo spessore costante dei tratti a tutte le distanze!). Il tono di illuminazione \texttt{NdotL} seleziona e miscela i livelli di tratteggio in modo temporalmente coerente, evitando lo \textit{shower-door effect} (tratteggio fisso allo schermo che scivola sull'oggetto).
+\end{itemize}
+
+\section{5. Going Further: Fisica Real-Time \& Neural Rendering}
+
+\subsection{5.1 Fisica Real-Time: XPBD e Rigid Body Constraints (Erin Catto / Box2D)}
+
+\subsection{XPBD (Extended Position Based Dynamics --- Macklin, Müller \& Chentanez, 2016)}
+
+Evoluzione moderna del PBD classico (usato in PhysX, Unreal Chaos, Jolt, simulazioni di stoffe, capelli, corde, soft body e fluidi):
+
+\begin{itemize}
+  \item Lavora direttamente sulle \textbf{posizioni} \$\textbackslash{}mathbf\{x\}\$ anziché integrare forze esplicite rigide (eliminando le esplosioni numeriche).
+  \item Introduce un parametro fisico rigoroso di \textbf{cedevolezza (compliance)} \$\textbackslash{}alpha = 1 / k\$ (inverso della rigidezza) scalato dal passo temporale \$\textbackslash{}tilde\{\textbackslash{}alpha\} = \textbackslash{}alpha / \textbackslash{}Delta t\^{}2\$, rendendo la rigidezza \textbf{indipendente dal numero di iterazioni e dal timestep}!
+  \item Aggiornamento del moltiplicatore di Lagrange per un vincolo \$C(\textbackslash{}mathbf\{x\}) = 0\$:
+\end{itemize}
+
+\$\$\textbackslash{}Delta \textbackslash{}lambda = \textbackslash{}frac\{-C(\textbackslash{}mathbf\{x\}) - \textbackslash{}tilde\{\textbackslash{}alpha\}\textbackslash{}lambda\}\{\textbackslash{}nabla C \textbackslash{}, \textbackslash{}mathbf\{M\}\^{}\{-1\} \textbackslash{}nabla C\^{}T + \textbackslash{}tilde\{\textbackslash{}alpha\}\}, \textbackslash{}qquad \textbackslash{}Delta \textbackslash{}mathbf\{x\} = \textbackslash{}mathbf\{M\}\^{}\{-1\} \textbackslash{}nabla C\^{}T \textbackslash{}Delta \textbackslash{}lambda\$\$
+
+\begin{itemize}
+  \item \textbf{Substepping}: invece di fare 20 iterazioni di solver su un singolo step \$\textbackslash{}Delta t\$, eseguire 10--20 \textbf{substep} con 1 sola iterazione ciascuno aumenta drasticamente la convergenza e la stabilità con lo stesso costo computazionale!
+\end{itemize}
+
+\subsection{Rigid Body Dynamics \& Sequential Impulses (Erin Catto / Box2D)}
+
+Lo standard per i corpi rigidi (Box2D, Jolt Physics, Bullet, Havok):
+
+\begin{itemize}
+  \item \textbf{Collision Detection}: fase \textit{Broad-phase} (Dynamic BVH / Sweep-and-Prune) $\rightarrow$ fase \textit{Narrow-phase} tramite \textbf{GJK} (\textit{Gilbert-Johnson-Keerthi}) per testare intersezioni tra solidi convessi e \textbf{EPA} (\textit{Expanding Polytope Algorithm}) / \textbf{SAT} per calcolare normale di contatto e penetrazione.
+  \item \textbf{Sequential Impulses (Projected Gauss-Seidel)}: risolve il sistema di vincoli di velocità (contatti non-penetranti, giunti, attrito di Coulomb) applicando impulsi correttivi iterativamente a ogni contatto.
+  \item \textbf{Warm Starting}: riutilizza gli impulsi accumulati dal frame precedente come stima iniziale per far convergere pile di casse stabili in sole 8--10 iterazioni.
+  \item \textbf{Baumgarte Stabilization / Position Projection}: corregge gradualmente la penetrazione residua (\textit{slop}) senza iniettare energia elastica artificiale.
+\end{itemize}
+
+\subsection{5.2 Machine Learning \& Neural Rendering}
+
+\subsection{NeRF (Neural Radiance Fields --- Mildenhall et al., ECCV 2020)}
+
+Rappresenta un'intera scena 3D come una \textbf{funzione continua implicita} approssimata da una rete neurale MLP:
+
+\$\$F\_\textbackslash{}Theta : (\textbackslash{}mathbf\{x\}, \textbackslash{}mathbf\{d\}) \textbackslash{}longrightarrow (\textbackslash{}mathbf\{c\}, \textbackslash{}sigma)\$\$
+
+Dato un punto 3D \$\textbackslash{}mathbf\{x\}\$ (codificato con \textit{Positional Encoding} ad alta frequenza o \textit{Hash Grid} come in \textbf{Instant-NGP}) e una direzione di vista \$\textbackslash{}mathbf\{d\}\$, la rete restituisce colore emesso \$\textbackslash{}mathbf\{c\}\$ e densità volumetrica \$\textbackslash{}sigma\$. Il rendering avviene tramite \textbf{Volumetric Ray Marching} differenziabile lungo ogni raggio.
+
+\begin{itemize}
+  \item \textbf{Pro}: qualità fotorealistica straordinaria su riflessi complessi e geometrie sottili.
+  \item \textbf{Contro}: lento da renderizzare in real-time (centinaia di valutazioni MLP per pixel) e difficile da editare/animare.
+\end{itemize}
+
+\subsection{3D Gaussian Splatting (3DGS --- Kerbl et al., SIGGRAPH 2023)}
+
+Ha rivoluzionato il Novel View Synthesis portando qualità NeRF a \textbf{100+ FPS in 1080p}! Invece di una rete neurale implicita e ray marching, la scena è rappresentata esplicitamente da milioni di \textbf{Gaussiane 3D anisotrope} (ellissoidi morbidi), ciascuna parametrizzata da:
+
+\begin{itemize}
+  \item Posizione \$\textbackslash{}boldsymbol\{\textbackslash{}mu\} \textbackslash{}in \textbackslash{}mathbb\{R\}\^{}3\$
+  \item Matrice di covarianza \$\textbackslash{}boldsymbol\{\textbackslash{}Sigma\} = \textbackslash{}mathbf\{R\}\textbackslash{}mathbf\{S\}\textbackslash{}mathbf\{S\}\^{}T\textbackslash{}mathbf\{R\}\^{}T\$ (rotazione quaternione \$\textbackslash{}mathbf\{R\}\$ + scala 3D \$\textbackslash{}mathbf\{S\}\$)
+  \item Opacità \$\textbackslash{}alpha\$
+  \item Colore dipendente dalla vista codificato con \textbf{Spherical Harmonics (SH)} di grado 3.
+\end{itemize}
+
+\textbf{Rendering via Differentiable Tile-Based Rasterizer}:
+
+\begin{enumerate}
+  \item Proietta ogni Gaussiana 3D in una Gaussiana 2D nello spazio schermo tramite approssimazione Jacobiana (\textbf{EWA Splatting}).
+  \item Divide lo schermo in tile \texttt{16x16} e ordina le Gaussiane per profondità con un \textbf{Radix Sort ultra-veloce su GPU}.
+  \item Fonde le Gaussiane \textit{front-to-back} con alpha-blending (terminando anticipatamente appena la trasmittanza \$T < \textbackslash{}epsilon\$).
+\end{enumerate}
+
+\begin{itemize}
+  \item \textbf{Pro}: fotorealismo eccezionale, 100+ FPS, integrabile in pipeline di rasterizzazione tradizionali e motori di gioco (Unity/Unreal/WebGPU).
+\end{itemize}
+
+\subsection{Neural Denoisers \& Neural Frame Generation}
+
+\begin{itemize}
+  \item \textbf{Neural Denoisers (NVIDIA OptiX Denoiser, DLSS 3.5 Ray Reconstruction)}: sostituiscono gli euristici filtri spazio-temporali (SVGF/NRD) con reti neurali addestrate a ricostruire illuminazione globale, ombre morbide e riflessi speculari da \textbf{1 solo raggio per pixel (1 SPP)} usando G-Buffer (Albedo, Normal, Roughness, Depth, Motion Vectors), preservando dettagli nitidi nei riflessi in movimento.
+  \item \textbf{Neural Frame Generation (DLSS 3/4, FSR 3)}: stima il flusso ottico bidirezionale (\textit{Optical Flow}) tra il frame \$t-1\$ e il frame \$t\$ e sintetizza uno o più frame intermedi completi interamente su GPU, raddoppiando o quadruplicando la fluidità percepita (al costo di una lieve latenza aggiuntiva, mitigata da tecnologie come \textit{NVIDIA Reflex} / \textit{AMD Anti-Lag}).
+\end{itemize}
+
+
+\end{document}

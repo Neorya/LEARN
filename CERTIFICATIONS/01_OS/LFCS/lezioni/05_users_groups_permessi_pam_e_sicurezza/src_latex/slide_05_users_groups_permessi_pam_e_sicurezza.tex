@@ -1,0 +1,289 @@
+\documentclass[aspectratio=169,10pt]{beamer}
+\usetheme{Madrid}
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage[italian]{babel}
+\usepackage{lmodern}
+\usepackage{booktabs}
+\usepackage{tabularx}
+\usepackage{array}
+\usepackage{xcolor}
+\usepackage{listings}
+
+\definecolor{navy}{HTML}{0F172A}
+\definecolor{academicblue}{HTML}{1D4ED8}
+\definecolor{tealaccent}{HTML}{0F766E}
+\definecolor{warmorange}{HTML}{C2410C}
+\definecolor{softbg}{HTML}{F1F5F9}
+
+\setbeamercolor{palette primary}{bg=navy,fg=white}
+\setbeamercolor{palette secondary}{bg=academicblue,fg=white}
+\setbeamercolor{palette tertiary}{bg=tealaccent,fg=white}
+\setbeamercolor{structure}{fg=academicblue}
+\setbeamercolor{frametitle}{bg=navy,fg=white}
+\setbeamercolor{title}{bg=navy,fg=white}
+\setbeamercolor{block title}{bg=academicblue,fg=white}
+\setbeamercolor{block body}{bg=softbg,fg=black}
+\setbeamercolor{block title example}{bg=tealaccent,fg=white}
+\setbeamercolor{block title alerted}{bg=warmorange,fg=white}
+\setbeamertemplate{navigation symbols}{}
+
+\lstset{
+    basicstyle=\ttfamily\scriptsize,
+    backgroundcolor=\color{softbg},
+    frame=single,
+    rulecolor=\color{navy!25},
+    breaklines=true,
+    columns=fullflexible
+}
+
+\title[LFCS --- Lez. 05]{Lezione 05: Capitolo 5 --- Users, Groups, Permessi, PAM e Sicurezza (AppArmor/SELinux)}
+\subtitle{Corso Universitario --- LFCS}
+\author[Accademia LEARN]{Accademia LEARN}
+\institute[LEARN]{Materiale Didattico Ufficiale}
+\date{A.A. 2026/2027}
+
+\begin{document}
+
+\begin{frame}
+    \titlepage
+\end{frame}
+
+\begin{frame}{Agenda della Lezione 05}
+    \begin{enumerate}
+        \item 1. Database degli Account Linux
+        \item 2. Gestione Utenti, Gruppi, \texttt{/etc/skel} e Scadenza Password (\texttt{chage})
+        \item 3. Delega Privilegi: \texttt{sudo} e \texttt{/etc/sudoers.d/}
+        \item 4. Permessi POSIX, \texttt{umask} e Bit Speciali (SUID, SGID, Sticky Bit)
+        \item 5. ACL (\texttt{setfacl}/\texttt{getfacl}) e Attributi Estesi (\texttt{chattr}/\texttt{lsattr})
+        \item 6. PAM e Limiti di Risorse (\texttt{/etc/security/limits.conf})
+        \item 7. Mandatory Access Control (MAC): AppArmor vs SELinux
+        \item 8. Trappole d'Esame LFCS (Capitolo 5)
+    \end{enumerate}
+\end{frame}
+
+\begin{frame}[fragile,allowframebreaks]{Inquadramento e Obiettivi}
+\begin{exampleblock}{Nota Accademica}
+\textbf{Dominio LFCS}: \textit{Users and Groups} --- \textbf{Peso d'esame: 10\%}\\ \textbf{Obiettivo}: amministrare account utente e gruppi, scadenze password, delega privilegiata con \texttt{sudo}, permessi POSIX standard e speciali (SUID, SGID, Sticky Bit), Access Control List (ACL), attributi estesi \texttt{ext4}, limiti risorse PAM e Mandatory Access Control (AppArmor su Ubuntu e confronto con SELinux).
+\end{exampleblock}
+\end{frame}
+
+\begin{frame}[fragile,allowframebreaks]{1. Database degli Account Linux}
+\par\vspace{4pt}
+{\scriptsize
+\begin{tabularx}{\textwidth}{>{\raggedright\arraybackslash}p{0.24\textwidth} >{\raggedright\arraybackslash}p{0.28\textwidth} >{\raggedright\arraybackslash}X}
+\toprule
+\textbf{File} & \textbf{Permessi Tipici} & \textbf{Formato dei Campi (separati da \texttt{:})} \\
+\midrule
+\texttt{/etc/passwd} & \texttt{0644} & \texttt{user:x:UID:GID:GECOS(comment):home\_dir:login\_shell} \\
+\texttt{/etc/shadow} & \texttt{0640} (\texttt{root:shadow}) & \texttt{user:hash:lastchg:min:max:warn:inactive:expire:reserved} \\
+\texttt{/etc/group} & \texttt{0644} & \texttt{group\_name:x:GID:member1,member2} \\
+\texttt{/etc/gshadow} & \texttt{0640} (\texttt{root:shadow}) & \texttt{group\_name:hash:admins:members} \\
+\bottomrule
+\end{tabularx}}
+\par\vspace{4pt}
+\begin{itemize}
+  \item \textbf{UID}: \texttt{0} = \texttt{root}; \texttt{1--999} = account di sistema (demoni); \texttt{1000+} = utenti regolari (definiti in \texttt{/etc/login.defs}).
+  \item \textbf{Account bloccato}: in \texttt{/etc/shadow} un \texttt{!} o \texttt{*} davanti all'hash disabilita il login via password (ma \textbf{attenzione}: se l'utente ha una chiave SSH in \texttt{\textasciitilde{}/.ssh/authorized\_keys}, può ancora accedere via SSH a meno che non si imposti anche la shell a \texttt{/usr/sbin/nologin} o una data di scadenza account nel passato!).
+\end{itemize}
+\end{frame}
+
+\begin{frame}[fragile,allowframebreaks]{2. Gestione Utenti, Gruppi, \texttt{/etc/skel} e Scadenza Password (\texttt{chage})}
+\begin{lstlisting}
+# Creare gruppo con GID specifico
+sudo groupadd -g 2050 devops
+
+# Creare utente con home (-m), shell (-s), commento (-c), gruppo primario (-g), secondari (-G)
+sudo useradd -m -s /bin/bash -c "Alice Rossi" -g devops -G sudo,adm alice
+sudo passwd alice
+
+# Creare utente di sistema senza home e senza shell interattiva
+sudo useradd -r -M -s /usr/sbin/nologin svc_backup
+
+# Aggiungere un utente a un gruppo secondario SENZA rimuoverlo dagli altri (-aG!)
+sudo usermod -aG docker alice
+
+# Bloccare / Sbloccare account e forzare cambio password al primo login
+sudo usermod -L -e 1 alice        # Blocca password + scadenza account (blocca anche SSH!)
+sudo usermod -U -e "" alice       # Sblocca
+# ...
+\end{lstlisting}
+\medskip\textbf{\textcolor{academicblue}{Policy Scadenza Password (\texttt{chage})}}\par\smallskip
+\begin{lstlisting}
+# Min 7 giorni tra cambi, Max 90 giorni validita, Warning 14 giorni prima, Inactivity 7 giorni, Scaden...
+sudo chage -m 7 -M 90 -W 14 -I 7 -E 2027-12-31 alice
+
+# Visualizzare lo stato delle scadenze
+sudo chage -l alice
+\end{lstlisting}
+\medskip\textbf{\textcolor{academicblue}{Template Home (\texttt{/etc/skel}) e Default Globali (\texttt{/etc/login.defs})}}\par\smallskip
+\begin{itemize}
+  \item Tutto ciò che viene collocato in \texttt{/etc/skel/} (es. \texttt{.bashrc}, \texttt{.profile}, directory \texttt{projects/}) viene copiato automaticamente nella home di ogni nuovo utente creato con \texttt{useradd -m}.
+  \item \texttt{/etc/login.defs} definisce i default di creazione: \texttt{PASS\_MAX\_DAYS}, \texttt{PASS\_MIN\_DAYS}, \texttt{PASS\_WARN\_AGE}, \texttt{UID\_MIN}, \texttt{UMASK}, \texttt{CREATE\_HOME}.
+\end{itemize}
+\end{frame}
+
+\begin{frame}[fragile,allowframebreaks]{3. Delega Privilegi: \texttt{sudo} e \texttt{/etc/sudoers.d/}}
+Non modificare mai \texttt{/etc/sudoers} con un editor normale: un errore di sintassi blocca \texttt{sudo} per tutto il sistema! Usa \textbf{sempre} \texttt{visudo} (che valida la sintassi prima di salvare) e preferisci file drop-in in \texttt{/etc/sudoers.d/}:\par\smallskip
+\begin{lstlisting}
+sudo visudo -f /etc/sudoers.d/devops
+\end{lstlisting}
+Sintassi della regola: \texttt{WHO  HOSTS=(RUNAS\_USER:RUNAS\_GROUP)  [NOPASSWD:] COMMANDS}\par\smallskip
+\begin{lstlisting}
+# /etc/sudoers.d/devops
+# L'utente alice puo gestire solo nginx senza password
+alice ALL=(root) NOPASSWD: /usr/bin/systemctl restart nginx, /usr/bin/systemctl reload nginx, /usr/bin...
+
+# Il gruppo devops (%gruppo) ha accesso completo come root
+%devops ALL=(ALL:ALL) ALL
+
+# Utente bob puo eseguire comandi come utente postgres
+bob ALL=(postgres) /usr/bin/psql
+\end{lstlisting}
+Verifica:\par\smallskip
+\begin{lstlisting}
+sudo visudo -c                  # Controllo sintassi di sudoers e tutti i drop-in
+sudo -l -U alice                # Elenca i privilegi effettivi di alice
+\end{lstlisting}
+\end{frame}
+
+\begin{frame}[fragile,allowframebreaks]{4. Permessi POSIX, \texttt{umask} e Bit Speciali (SUID, SGID, Sticky Bit)}
+\par\vspace{4pt}
+{\scriptsize
+\begin{tabularx}{\textwidth}{>{\raggedright\arraybackslash}p{0.20\textwidth} >{\raggedright\arraybackslash}p{0.22\textwidth} >{\raggedright\arraybackslash}p{0.24\textwidth} >{\raggedright\arraybackslash}X}
+\toprule
+\textbf{Permesso} & \textbf{Valore Ottale} & \textbf{Su File} & \textbf{Su Directory} \\
+\midrule
+\texttt{r} (read) & \texttt{4} & Leggere il contenuto & Elencare i nomi dei file (\texttt{ls}) \\
+\texttt{w} (write) & \texttt{2} & Modificare il contenuto & Creare, rinominare, \textbf{eliminare} file dentro la dir \\
+\texttt{x} (execute) & \texttt{1} & Eseguire come programma/script & \textbf{Attraversare} la directory (\texttt{cd}, accedere agli inode) \\
+\bottomrule
+\end{tabularx}}
+\par\vspace{4pt}
+\medskip\textbf{\textcolor{academicblue}{\texttt{umask} --- Maschera di Sottrazione dei Permessi}}\par\smallskip
+I permessi di default alla creazione sono \texttt{666} per i file (mai eseguibili di default) e \texttt{777} per le directory. La \texttt{umask} \textbf{sottrae} bit (bitwise \texttt{AND NOT}):\par\smallskip
+\begin{itemize}
+  \item \texttt{umask 0022} (standard root/server): file = \texttt{644} (\texttt{rw-r--r--}), dir = \texttt{755} (\texttt{rwxr-xr-x}).
+  \item \texttt{umask 0027} (hardened): file = \texttt{640}, dir = \texttt{750}.
+  \item \texttt{umask 0002} (gruppo collaborativo): file = \texttt{664}, dir = \texttt{775}.
+\end{itemize}
+\medskip\textbf{\textcolor{academicblue}{Bit Speciali (4 cifra ottale)}}\par\smallskip
+\par\vspace{4pt}
+{\scriptsize
+\begin{tabularx}{\textwidth}{>{\raggedright\arraybackslash}p{0.16\textwidth} >{\raggedright\arraybackslash}X >{\raggedright\arraybackslash}X >{\raggedright\arraybackslash}X >{\raggedright\arraybackslash}X}
+\toprule
+\textbf{Bit} & \textbf{Ottale} & \textbf{Simbolo (\texttt{ls -l})} & \textbf{Effetto su File} & \textbf{Effetto su Directory} \\
+\midrule
+\textbf{SUID} & \texttt{4000} & \texttt{s}/\texttt{S} in user \texttt{x} & Il processo gira con l'\textbf{EUID del proprietario} del file (es. \texttt{/usr/bin/passwd}) & Ignorato su Linux \\
+\textbf{SGID} & \texttt{2000} & \texttt{s}/\texttt{S} in group \texttt{x} & Il processo gira con l'\textbf{EGID del gruppo} del file & \textbf{Nuovi file/dir ereditano il gruppo della directory} (collaborazione di team!) \\
+\textbf{Sticky Bit} & \texttt{1000} & \texttt{t}/\texttt{T} in other \texttt{x} & Ignorato su Linux & Solo il proprietario del file, il proprietario della dir o \texttt{root} può \textbf{eliminare} un file (es. \texttt{/tmp} = \texttt{1777}) \\
+\bottomrule
+\end{tabularx}}
+\par\vspace{4pt}
+*(Nota: lettera minuscola \texttt{s}/\texttt{t} indica che il bit \texttt{x} sottostante è attivo; lettera MAIUSCOLA \texttt{S}/\texttt{T} indica che il bit \texttt{x} NON è attivo).*\par\smallskip
+\begin{lstlisting}
+# Configurazione classica directory collaborativa per il gruppo devops (SGID + Sticky)
+sudo mkdir -p /srv/shared
+sudo chown root:devops /srv/shared
+sudo chmod 3770 /srv/shared          # 2000 (SGID) + 1000 (Sticky) + 0770
+\end{lstlisting}
+\end{frame}
+
+\begin{frame}[fragile,allowframebreaks]{5. ACL (\texttt{setfacl}/\texttt{getfacl}) e Attributi Estesi (\texttt{chattr}/\texttt{lsattr})}
+\medskip\textbf{\textcolor{academicblue}{Access Control Lists (ACL)}}\par\smallskip
+Quando i soli \texttt{user/group/other} non bastano (es. dare permessi di lettura a \texttt{bob} e scrittura a \texttt{charlie} su un file di \texttt{alice} senza creare nuovi gruppi):\par\smallskip
+\begin{lstlisting}
+# Dare rwx a bob su un file
+setfacl -m u:bob:rwx /srv/shared/report.txt
+
+# Impostare ACL di default (-d) su una directory (ereditata dai futuri file/sottodir)
+setfacl -m d:g:auditors:rx /srv/shared
+
+# Ispezionare le ACL (un '+' a fine permessi in ls -l indica ACL attiva)
+getfacl /srv/shared/report.txt
+
+# Rimuovere una voce specifica (-x) o tutte le ACL (-b)
+setfacl -x u:bob /srv/shared/report.txt
+setfacl -b /srv/shared/report.txt
+\end{lstlisting}
+\medskip\textbf{\textcolor{academicblue}{Attributi Estesi Filesystem (\texttt{chattr} / \texttt{lsattr})}}\par\smallskip
+Indipendenti dai permessi POSIX: si applicano anche a \texttt{root}!\par\smallskip
+\begin{itemize}
+  \item \texttt{+i} (\textit{immutable}): il file non può essere modificato, rinominato, linkato né cancellato nemmeno da \texttt{root}.
+  \item \texttt{+a} (\textit{append-only}): si può solo accodare contenuto (perfetto per audit log).
+\end{itemize}
+\begin{lstlisting}
+sudo chattr +i /etc/resolv.conf      # Blocca modifiche
+lsattr /etc/resolv.conf              # Mostra attributi (----i---------e-------)
+sudo chattr -i /etc/resolv.conf      # Sblocca
+\end{lstlisting}
+\end{frame}
+
+\begin{frame}[fragile,allowframebreaks]{6. PAM e Limiti di Risorse (\texttt{/etc/security/limits.conf})}
+\textbf{PAM (Pluggable Authentication Modules)} gestisce autenticazione (\texttt{auth}), autorizzazione (\texttt{account}), password (\texttt{password}) e setup sessione (\texttt{session}) tramite file in \texttt{/etc/pam.d/}.\par\smallskip
+Il modulo \texttt{pam\_limits.so} applica i limiti di risorse di processo configurati in \texttt{/etc/security/limits.conf} e \texttt{/etc/security/limits.d/*.conf}:\par\smallskip
+\begin{lstlisting}
+# /etc/security/limits.d/99-appuser.conf
+# <domain>   <type>  <item>    <value>
+appuser      soft    nofile    8192
+appuser      hard    nofile    65536
+@devops      hard    nproc     512
+*            hard    core      0
+\end{lstlisting}
+\begin{itemize}
+  \item \textbf{Item comuni}: \texttt{nofile} (max file descriptor aperti), \texttt{nproc} (max processi), \texttt{fsize} (max dimensione file in KB), \texttt{memlock}, \texttt{core} (core dump).
+  \item \textbf{Soft vs Hard}: un utente può alzare il proprio limite \texttt{soft} fino al \texttt{hard} con \texttt{ulimit}; solo \texttt{root} può alzare il limite \texttt{hard}.
+  \item \textbf{Verifica}: \texttt{su - appuser -c "ulimit -a"} (oppure \texttt{ulimit -Sn} / \texttt{ulimit -Hn} per \texttt{nofile}).
+\end{itemize}
+\begin{exampleblock}{Nota Accademica}
+**Nota fondamentale su \texttt{systemd}**: i servizi avviati da \texttt{systemd} **NON leggono \texttt{/etc/security/limits.conf}**! Per i servizi systemd devi usare \texttt{LimitNOFILE=65536} o \texttt{LimitNPROC=512} dentro la unit \texttt{.service} (o un drop-in override).
+\end{exampleblock}
+\end{frame}
+
+\begin{frame}[fragile,allowframebreaks]{7. Mandatory Access Control (MAC): AppArmor vs SELinux}
+Mentre i permessi POSIX sono \textbf{DAC} (\textit{Discretionary Access Control}, dove il proprietario del file decide chi accede), \textbf{AppArmor} (default su Ubuntu/Debian/SUSE) e \textbf{SELinux} (default su RHEL/Fedora/Rocky) implementano \textbf{MAC} (\textit{Mandatory Access Control}), confinando i processi secondo policy imposte dal kernel.\par\smallskip
+\par\vspace{4pt}
+{\scriptsize
+\begin{tabularx}{\textwidth}{>{\raggedright\arraybackslash}p{0.24\textwidth} >{\raggedright\arraybackslash}p{0.28\textwidth} >{\raggedright\arraybackslash}X}
+\toprule
+\textbf{Caratteristica} & \textbf{AppArmor (Ubuntu LTS --- Esame LFCS)} & \textbf{SELinux (RHEL / Rocky)} \\
+\midrule
+\textbf{Modello di controllo} & \textbf{Path-based} (profili associati al percorso dell'eseguibile in \texttt{/etc/apparmor.d/}) & \textbf{Label-based} (contesti di sicurezza salvati negli xattr degli inode) \\
+\textbf{Modalità operative} & \texttt{enforce} (blocca + log), \texttt{complain} (solo log), \texttt{unconfined} & \texttt{enforcing}, \texttt{permissive}, \texttt{disabled} \\
+\textbf{Verifica stato} & \texttt{sudo aa-status} & \texttt{sestatus} / \texttt{getenforce} \\
+\textbf{Cambio modalità} & \texttt{aa-enforce <profilo>}, \texttt{aa-complain <profilo>}, \texttt{aa-disable <profilo>} & `setenforce 0\textbackslash{} \\
+\textbf{Log violazioni} & `dmesg \textbackslash{} & grep apparmor\texttt{ o }/var/log/kern.log\texttt{ / }journalctl` \\
+\bottomrule
+\end{tabularx}}
+\par\vspace{4pt}
+\medskip\textbf{\textcolor{academicblue}{Comandi Essenziali AppArmor (Ubuntu)}}\par\smallskip
+\begin{lstlisting}
+sudo aa-status                                # Mostra profili caricati in enforce/complain
+sudo aa-complain /usr/sbin/mysqld             # Mette mysqld in modalita complain (logga senza bloccare)
+sudo aa-enforce /usr/sbin/mysqld              # Riporta mysqld in enforce
+sudo apparmor_parser -r /etc/apparmor.d/usr.sbin.mysqld   # Ricarica un profilo modificato
+\end{lstlisting}
+*(Su Ubuntu i comandi \texttt{aa-complain}/\texttt{aa-enforce} sono nel pacchetto \texttt{apparmor-utils}.)*\par\smallskip
+\end{frame}
+
+\begin{frame}[fragile,allowframebreaks]{8. Trappole d'Esame LFCS (Capitolo 5)}
+\begin{enumerate}
+  \item **\texttt{usermod -G} senza \texttt{-a}**: eseguire \texttt{usermod -G docker alice} \textbf{rimuove} \texttt{alice} da tutti i suoi gruppi secondari precedenti (incluso \texttt{sudo}!). Usa \textbf{sempre} \texttt{usermod -aG}.
+  \item **Dimenticare \texttt{systemd} vs \texttt{limits.conf}**: \texttt{/etc/security/limits.conf} si applica solo alle sessioni utente gestite da PAM (login SSH, \texttt{su}, \texttt{sudo}), \textbf{non} ai daemon avviati da \texttt{systemd}.
+  \item **Sudoers senza path assoluto o senza \texttt{visudo}**: in \texttt{/etc/sudoers.d/} usa sempre percorsi assoluti dei binari (verifica con \texttt{which <cmd>}, su Ubuntu es. \texttt{/usr/bin/systemctl}) e valida sempre con \texttt{visudo -c}.
+  \item **Account bloccato solo con \texttt{usermod -L}**: blocca l'autenticazione tramite password ma lascia passare le chiavi SSH! Per bloccare completamente un account aggiungi \texttt{-e 1} (\texttt{usermod -L -e 1 <user>}) e/o \texttt{-s /usr/sbin/nologin}.
+  \item \textbf{ACL mask}: se modifichi i permessi di gruppo con \texttt{chmod g-w} su un file che ha ACL attive, \texttt{chmod} modifica la \textbf{ACL mask}, riducendo i permessi effettivi di tutte le voci ACL utente/gruppo! Verifica sempre con \texttt{getfacl}.
+\end{enumerate}
+\end{frame}
+
+\begin{frame}{Riepilogo e Prossimi Passi}
+    \begin{exampleblock}{Metodo di Studio Universitario}
+        \begin{enumerate}
+            \item Rileggi la \textbf{Dispensa PDF} completa e gli appunti Markdown del capitolo.
+            \item Esegui i laboratori pratici nella cartella \texttt{labs/} del corso.
+            \item Mettiti alla prova con i quesiti in \texttt{exam\_prep/} (se presenti) e consulta i testi in \texttt{BOOKS\_FREE\_PDF/}.
+        \end{enumerate}
+    \end{exampleblock}
+\end{frame}
+
+\end{document}

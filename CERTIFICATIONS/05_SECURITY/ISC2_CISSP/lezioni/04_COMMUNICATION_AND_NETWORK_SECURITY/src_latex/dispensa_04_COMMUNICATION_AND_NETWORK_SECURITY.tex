@@ -1,0 +1,147 @@
+\documentclass[11pt,a4paper]{article}
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage[italian]{babel}
+\usepackage{lmodern}
+\usepackage[margin=2.0cm, headheight=15pt]{geometry}
+\usepackage{xcolor}
+\usepackage[most]{tcolorbox}
+\usepackage{listings}
+\usepackage{fancyhdr}
+\usepackage{hyperref}
+\usepackage{booktabs}
+\usepackage{tabularx}
+\usepackage{array}
+\usepackage{enumitem}
+
+\definecolor{navy}{HTML}{0F172A}
+\definecolor{academicblue}{HTML}{1D4ED8}
+\definecolor{tealaccent}{HTML}{0F766E}
+\definecolor{warmorange}{HTML}{C2410C}
+\definecolor{dangerred}{HTML}{B91C1C}
+\definecolor{slate}{HTML}{334155}
+\definecolor{codebg}{HTML}{F8FAFC}
+\definecolor{bluebg}{HTML}{EFF6FF}
+\definecolor{tealbg}{HTML}{F0FDFA}
+\definecolor{warnbg}{HTML}{FFF7ED}
+\definecolor{redbg}{HTML}{FEF2F2}
+
+\hypersetup{colorlinks=true, linkcolor=academicblue, urlcolor=tealaccent}
+\lstset{
+    basicstyle=\ttfamily\footnotesize,
+    backgroundcolor=\color{codebg},
+    frame=single,
+    rulecolor=\color{slate!30},
+    breaklines=true,
+    columns=fullflexible,
+    keepspaces=true,
+    xleftmargin=4pt,
+    xrightmargin=4pt
+}
+
+\pagestyle{fancy}\fancyhf{}
+\fancyhead[L]{\textcolor{slate}{\small\textbf{ISC2 CISSP --- Lezione 04}}}
+\fancyhead[R]{\textcolor{slate}{\small Dominio 4 --- Communication and Network Security (13\%)}}
+\fancyfoot[C]{\textcolor{slate}{\small Accademia LEARN --- Pagina \thepage}}
+\renewcommand{\headrulewidth}{0.4pt}
+
+\newtcolorbox{defbox}[1]{colback=bluebg, colframe=academicblue, fonttitle=\bfseries, title={#1}, arc=3pt, boxrule=0.8pt, breakable}
+\newtcolorbox{profbox}[1]{colback=tealbg, colframe=tealaccent, fonttitle=\bfseries, title={#1}, arc=3pt, boxrule=0.8pt, breakable}
+\newtcolorbox{trapbox}[1]{colback=redbg, colframe=dangerred, fonttitle=\bfseries, title={#1}, arc=3pt, boxrule=0.8pt, breakable}
+
+\setlength{\parskip}{0.5em}
+\setlength{\parindent}{0pt}
+\setlist[itemize]{leftmargin=1.4em, itemsep=2pt, topsep=3pt}
+\setlist[enumerate]{leftmargin=1.6em, itemsep=2pt, topsep=3pt}
+
+\begin{document}
+
+\begin{tcolorbox}[colback=navy, colframe=navy, coltext=white, arc=4pt, boxrule=0pt, top=11pt, bottom=11pt, left=14pt, right=14pt]
+    {\small\texttt{ACCADEMIA LEARN --- CORSO UNIVERSITARIO: ISC2 CISSP}}\\[0.25cm]
+    {\LARGE\bfseries Lezione 04: Dominio 4 --- Communication and Network Security (13\%)}\\[0.25cm]
+    {\small\textcolor{cyan!70!white}{Dispensa Accademica \LaTeX/PDF $\bullet$ Sorgente: \texttt{docs/04\_COMMUNICATION\_AND\_NETWORK\_SECURITY.md}}}
+\end{tcolorbox}
+
+\tableofcontents
+\vspace{0.35cm}
+
+Il Dominio 4 copre l'architettura sicura delle reti aziendali e cloud, i modelli OSI e TCP/IP, i protocolli convergenti, le VPN, Zero Trust/SASE e la mitigazione degli attacchi di rete avanzati.
+
+\section{4.1 Modelli OSI / TCP-IP e Protocolli Sicuri}
+
+\par\vspace{4pt}
+{\footnotesize
+\begin{tabularx}{\textwidth}{>{\raggedright\arraybackslash}p{0.20\textwidth} >{\raggedright\arraybackslash}p{0.22\textwidth} >{\raggedright\arraybackslash}p{0.24\textwidth} >{\raggedright\arraybackslash}X}
+\toprule
+\textbf{Livello OSI} & \textbf{Incapsulamento} & \textbf{Protocolli Chiave} & \textbf{Controlli di Sicurezza} \\
+\midrule
+\textbf{7 --- Application} & Data & HTTP/S, DNS, SMTP, SSH, BGP & WAF, DNSSEC, DoH/DoT, SPF/DKIM/DMARC, RPKI \\
+\textbf{6 --- Presentation} & Data & TLS, X.509, codifiche & TLS 1.3, HSTS, validazione formati \\
+\textbf{5 --- Session} & Data & RPC, NetBIOS, SIP & Token sicuri, timeout, SIPS \\
+\textbf{4 --- Transport} & Segment / Datagram & TCP, UDP, QUIC & Stateful Firewall, SYN Cookies, rate limiting \\
+\textbf{3 --- Network} & Packet & IPv4/IPv6, ICMP, IPsec & \textbf{IPsec (AH/ESP)}, ACL, uRPF, routing autenticato \\
+\textbf{2 --- Data Link} & Frame & Ethernet, ARP, VLAN, 802.11 & \textbf{802.1X NAC, Port Security, DAI, DHCP Snooping, MACsec, WPA3} \\
+\textbf{1 --- Physical} & Bit & Fibra ottica, rame, RF & Fibra ottica (immune a EMI, difficile da intercettare), armadi chiusi \\
+\bottomrule
+\end{tabularx}}
+\par\vspace{4pt}
+\subsection{Protocolli Convergenti e Moderni}
+
+\begin{itemize}
+  \item \textbf{FCoE (Fibre Channel over Ethernet)} e \textbf{iSCSI}: traffico storage su reti IP/Ethernet (richiede VLAN dedicate, CHAP/IPsec e isolamento dal traffico utente).
+  \item \textbf{MPLS (Multiprotocol Label Switching)}: instradamento tramite label per WAN multi-sede (isolamento logico, ma \textbf{non cifra} nativamente \$\textbackslash{}rightarrow\$ aggiungere IPsec sopra MPLS se serve confidenzialità!).
+  \item \textbf{SDN (Software-Defined Networking)} \& \textbf{VXLAN}: disaccoppiamento tra Control Plane centralizzato (orchestratore software) e Data Plane; attenzione a proteggere rigidamente il Controller SDN (SPOF critico!).
+  \item \textbf{CDN (Content Delivery Network)} \& \textbf{Anycast}: caching globale e assorbimento attacchi DDoS volumetrici.
+\end{itemize}
+
+\section{4.2 Architetture di Rete Sicure: Zero Trust, SASE e Segmentazione}
+
+\begin{itemize}
+  \item \textbf{Zero Trust Architecture (NIST SP 800-207)}: nessuna fiducia implicita nella LAN interna; autenticazione continua e accesso per-sessione mediato da \textbf{Policy Engine (PE)}, \textbf{Policy Administrator (PA)} e \textbf{Policy Enforcement Point (PEP)}.
+  \item \textbf{SASE (Secure Access Service Edge)}: integra \textbf{SD-WAN} con servizi di sicurezza cloud-native (\textbf{SSE}: SWG, CASB, ZTNA, FWaaS) per proteggere una forza lavoro ibrida e distribuita.
+  \item \textbf{Microsegmentazione}: applica policy firewall granulari a livello di singolo workload/VM/container (protegge il traffico \textbf{East-West}).
+  \item \textbf{DMZ (Screened Subnet)}: isola i server esposti a Internet dalla LAN interna tramite firewall dual-homed o doppio firewall (preferibilmente di vendor diversi per \textit{Defense in Depth}).
+  \item \textbf{Firewall Evoluti}:
+  \item \textit{Packet Filtering (Stateless)}: L3/L4, veloce ma cieco allo stato.
+  \item \textit{Stateful Inspection}: traccia la tabella di stato TCP/UDP.
+  \item \textit{Application Proxy / Circuit-Level Gateway}: termina e rigenera la connessione proteggendo la topologia interna.
+  \item \textit{NGFW}: DPI Layer 7, App-ID, IPS integrato, TLS decryption.
+  \item \textit{WAF}: ispezione semantica HTTP/API contro OWASP Top 10.
+\end{itemize}
+
+\section{4.3 Canali di Comunicazione Sicuri: IPsec, TLS, Wireless e NAC}
+
+\subsection{IPsec in Profondità (Classico CISSP!)}
+
+IPsec opera a \textbf{Layer 3} ed è costituito da due protocolli principali e due modalità:
+
+\begin{itemize}
+  \item \textbf{AH (Authentication Header --- Protocollo IP 51)}: fornisce integrità, autenticità e protezione anti-replay, ma \textbf{NON fornisce confidenzialità (nessuna cifratura)} e non funziona bene con il NAT.
+  \item \textbf{ESP (Encapsulating Security Payload --- Protocollo IP 50)}: fornisce \textbf{confidenzialità (cifratura)} + integrità/autenticità + anti-replay.
+  \item \textbf{Transport Mode}: cifra solo il payload del pacchetto IP lasciando intatto l'header IP originale (uso: \textit{host-to-host}).
+  \item \textbf{Tunnel Mode}: incapsula e cifra l'\textbf{intero pacchetto IP originale} dentro un nuovo pacchetto IP (uso: \textit{VPN gateway-to-gateway / site-to-site}).
+  \item \textbf{IKEv2 (UDP 500 / 4500 NAT-T)}: negozia le \textbf{Security Associations (SA)} e le chiavi di sessione tramite Diffie-Hellman (sostituisce IKEv1 Fase 1/Fase 2).
+\end{itemize}
+
+\subsection{Sicurezza Wireless e NAC (802.1X)}
+
+\begin{itemize}
+  \item \textbf{802.1X}: architettura con 3 ruoli --- \textbf{Supplicant} (endpoint), \textbf{Authenticator} (switch/AP), \textbf{Authentication Server} (RADIUS).
+  \item \textbf{Metodi EAP}: \textbf{EAP-TLS} (massima sicurezza: certificati reciproci client + server), \textbf{PEAP / EAP-TTLS} (certificato solo sul server + tunnel TLS per proteggere le credenziali client).
+  \item \textbf{WPA3-Personal (SAE)} vs \textbf{WPA3-Enterprise (192-bit Suite-B + 802.1X)} + \textbf{802.11w (PMF)} contro attacchi deauth.
+  \item \textbf{Bluetooth}: evitare pairing insicuro, disabilitare quando non usato; rischi: \textit{Bluejacking} (invio messaggi), \textit{Bluesnarfing} (furto dati), \textit{Bluebugging} (controllo remoto del dispositivo).
+\end{itemize}
+
+\section{4.4 Attacchi di Rete e Contromisure}
+
+\begin{itemize}
+  \item \textbf{Layer 2}: ARP Spoofing (\textit{DAI + DHCP Snooping}), MAC Flooding (\textit{Port Security}), VLAN Hopping (\textit{disabilitare DTP + cambiare Native VLAN}).
+  \item \textbf{Routing \& DNS}:
+  \item \textbf{BGP Hijacking}: mitigato tramite \textbf{RPKI (Resource Public Key Infrastructure)} e filtri prefissi.
+  \item \textbf{DNS Spoofing / Cache Poisoning}: mitigato con \textbf{DNSSEC} (firme crittografiche). Confidenzialità DNS con \textbf{DoH/DoT}.
+  \item \textbf{DDoS}: Volumetrici (amplificazione DNS/NTP/SSDP), Protocollo (SYN Flood \$\textbackslash{}rightarrow\$ \textit{SYN Cookies}), Applicativi (HTTP Flood/Slowloris \$\textbackslash{}rightarrow\$ \textit{WAF + Rate Limiting + CDN}).
+  \item \textbf{Email Security}: **SPF + DKIM + DMARC (\texttt{p=reject})\textbf{ + }MTA-STS / DANE** per la cifratura obbligatoria in transito.
+\end{itemize}
+
+
+\end{document}

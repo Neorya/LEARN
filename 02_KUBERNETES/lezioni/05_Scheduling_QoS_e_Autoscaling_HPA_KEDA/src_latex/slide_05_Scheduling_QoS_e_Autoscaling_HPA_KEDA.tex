@@ -1,0 +1,144 @@
+\documentclass[aspectratio=169,10pt]{beamer}
+\usetheme{Madrid}
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage[italian]{babel}
+\usepackage{lmodern}
+\usepackage{booktabs}
+\usepackage{tabularx}
+\usepackage{array}
+\usepackage{xcolor}
+\usepackage{listings}
+
+\definecolor{navy}{HTML}{0F172A}
+\definecolor{academicblue}{HTML}{1D4ED8}
+\definecolor{tealaccent}{HTML}{0F766E}
+\definecolor{warmorange}{HTML}{C2410C}
+\definecolor{softbg}{HTML}{F1F5F9}
+
+\setbeamercolor{palette primary}{bg=navy,fg=white}
+\setbeamercolor{palette secondary}{bg=academicblue,fg=white}
+\setbeamercolor{palette tertiary}{bg=tealaccent,fg=white}
+\setbeamercolor{structure}{fg=academicblue}
+\setbeamercolor{frametitle}{bg=navy,fg=white}
+\setbeamercolor{title}{bg=navy,fg=white}
+\setbeamercolor{block title}{bg=academicblue,fg=white}
+\setbeamercolor{block body}{bg=softbg,fg=black}
+\setbeamercolor{block title example}{bg=tealaccent,fg=white}
+\setbeamercolor{block title alerted}{bg=warmorange,fg=white}
+\setbeamertemplate{navigation symbols}{}
+
+\lstset{
+    basicstyle=\ttfamily\scriptsize,
+    backgroundcolor=\color{softbg},
+    frame=single,
+    rulecolor=\color{navy!25},
+    breaklines=true,
+    columns=fullflexible
+}
+
+\title[02 KUBERNETES --- Lez. 06]{Lezione 06: Modulo 05: Resource Management (\texttt{requests} vs \texttt{limits}), Classi QoS, Scheduling Avanzato e Autoscaling}
+\subtitle{Corso Universitario --- 02 KUBERNETES}
+\author[Accademia LEARN]{Accademia LEARN}
+\institute[LEARN]{Materiale Didattico Ufficiale}
+\date{A.A. 2026/2027}
+
+\begin{document}
+
+\begin{frame}
+    \titlepage
+\end{frame}
+
+\begin{frame}{Agenda della Lezione 06}
+    \begin{enumerate}
+        \item 1. \texttt{requests} vs \texttt{limits}: La Differenza più Importante dello Scheduling
+        \item 2. Le 3 Classi di Quality of Service (QoS): Chi Muore per Primo se il Nodo Esaurisce la RAM?
+        \item 3. Controllare Dove Vengono Piazzati i Pod: Taints, Affinity e Topology Spread
+        \item 4. L'Architettura Completa di Autoscaling a 3 Dimensioni
+    \end{enumerate}
+\end{frame}
+
+\begin{frame}[fragile,allowframebreaks]{Inquadramento e Obiettivi}
+\begin{exampleblock}{Nota Accademica}
+\textbf{Obiettivo per il System Designer}: In un cluster condiviso da 50 microservizi, come garantisci che un job di reportistica non rubi CPU e RAM al servizio di pagamento? E come fai scalare automaticamente sia il numero di Pod (\textbf{HPA / KEDA}) sia il numero di Server del cluster (\textbf{Cluster Autoscaler / Karpenter})?
+\end{exampleblock}
+\end{frame}
+
+\begin{frame}[fragile,allowframebreaks]{1. \texttt{requests} vs \texttt{limits}: La Differenza più Importante dello Scheduling}
+In ogni container di un Pod puoi dichiarare due soglie per \texttt{cpu} (misurata in \textbf{millicores}, dove \texttt{1000m = 1 vCPU core}) e \texttt{memory} (misurata in **\texttt{Mi}\textbf{ o }\texttt{Gi}**):\par\smallskip
+\begin{lstlisting}
+resources:
+  requests:
+    cpu: "250m"       # 0.25 vCPU garantiti
+    memory: "512Mi"   # 512 MB di RAM garantiti
+  limits:
+    cpu: "1000m"      # Tetto massimo: 1 vCPU
+    memory: "512Mi"   # Tetto massimo: 512 MB
+\end{lstlisting}
+\medskip\textbf{\textcolor{academicblue}{Chi usa \texttt{requests} e chi usa \texttt{limits}?}}\par\smallskip
+\begin{itemize}
+  \item \textbf{La differenza tra CPU (Risorsa Comprimibile) e RAM (Risorsa Incomprimibile)}:
+  \item \textbf{CPU}: Se il tuo Pod tenta di usare più CPU del suo \texttt{limit}, \textbf{non muore}: il kernel Linux semplicemente lo rallenta (\textbf{CPU Throttling}).
+  \item \textbf{Memoria RAM}: Il kernel non può "rallentare" la RAM. Se il tuo Pod alloca 1 solo megabyte oltre \texttt{limits.memory}, il kernel Linux invoca l'**OOM Killer (\texttt{SIGKILL})\textbf{ e Kubernetes segna il container come }\texttt{OOMKilled} (\texttt{Exit Code 137})** e lo riavvia!
+\end{itemize}
+\end{frame}
+
+\begin{frame}[fragile,allowframebreaks]{2. Le 3 Classi di Quality of Service (QoS): Chi Muore per Primo se il Nodo Esaurisce la RAM?}
+In base a come configuri \texttt{requests} e \texttt{limits}, Kubernetes assegna automaticamente a ogni Pod una delle \textbf{3 Classi QoS}. Quando un Worker Node va sotto pressione di memoria (\textit{Node Memory Pressure}), il \texttt{kubelet} deve \textbf{sacrificare (Evict/Kill)} dei Pod per salvare il server. L'ordine di sacrificio è determinato dalla classe QoS:\par\smallskip
+\par\vspace{4pt}
+{\scriptsize
+\begin{tabularx}{\textwidth}{>{\raggedright\arraybackslash}p{0.20\textwidth} >{\raggedright\arraybackslash}p{0.22\textwidth} >{\raggedright\arraybackslash}p{0.24\textwidth} >{\raggedright\arraybackslash}X}
+\toprule
+\textbf{Classe QoS} & \textbf{Come si ottiene nel YAML} & \textbf{Priorità di Sopravvivenza} & \textbf{Quando usarla nel System Design} \\
+\midrule
+**1. \texttt{Guaranteed}*\textit{ }(Intoccabile)* & Per ogni container del Pod, **\texttt{requests == limits}** sia per \texttt{cpu} sia per \texttt{memory} (o per \texttt{memory} e \texttt{requests == limits}). & \textbf{Massima (Ultimi a essere uccisi!)}: Non vengono mai uccisi per la memoria consumata da altri Pod. & **Database (\texttt{StatefulSet}), Pagamenti, API Core mission-critical*\textit{. }(Best practice moderna: per la memoria imposta sempre \texttt{requests.memory == limits.memory}!)*. \\
+**2. \texttt{Burstable}*\textit{ }(Intermedia)* & Almeno un container ha \texttt{requests < limits} (o ha definito solo \texttt{requests}). & \textbf{Media}: Uccisi se non ci sono più Pod \texttt{BestEffort} e se stanno superando la propria \texttt{request} di memoria. & \textbf{Il 70\% dei microservizi web standard}, che hanno un consumo medio basso ma picchi temporanei di CPU. \\
+**3. \texttt{BestEffort}*\textit{ }(Carne da cannone)* & \textbf{Nessuna} \texttt{request} e \textbf{nessun} \texttt{limit} specificato su alcun container. & \textbf{Minima (I PRIMI a essere uccisi istantaneamente!)} non appena il nodo ha bisogno di RAM. & Solo per job batch sacrificabili e non critici in ambienti di sviluppo. \textbf{Vietato in produzione!} \\
+\bottomrule
+\end{tabularx}}
+\par\vspace{4pt}
+\end{frame}
+
+\begin{frame}[fragile,allowframebreaks]{3. Controllare Dove Vengono Piazzati i Pod: Taints, Affinity e Topology Spread}
+Come fa un System Designer a imporre regole topologiche come:\par\smallskip
+\begin{itemize}
+  \item \textit{"I 3 Pod del database devono finire su 3 Server diversi in 3 Availability Zones diverse (così se cade un rack o un data center il servizio resta online)"}?
+  \item \textit{"Nessun microservizio normale deve finire sui costosi nodi con GPU NVIDIA riservati ai modelli AI"}?
+\end{itemize}
+\medskip\textbf{\textcolor{academicblue}{I 3 Strumenti di Piazzamento Topologico}}\par\smallskip
+\begin{enumerate}
+  \item **\texttt{Taints} (sul Nodo) \& \texttt{Tolerations} (sul Pod) --- \textit{"Esclusione / Nodi Riservati"}*\textit{: } Applichi un \textbf{Taint ("repellente")} sul nodo GPU: \texttt{kubectl taint nodes gpu-node-1 hardware=gpu:NoSchedule}. \textit{ Ora }\textit{nessun Pod del cluster}* potrà essere piazzato su \texttt{gpu-node-1}, \textbf{a meno che} il Pod non dichiari nel proprio YAML la corrispondente **\texttt{toleration}**!
+  \item **\texttt{Node Affinity} --- \textit{"Attrazione verso specifici Nodi"}*\textit{: Dice allo Scheduler: }"Piazza questo Pod solo su nodi che hanno l'etichetta \texttt{node.kubernetes.io/instance-type: c6i.2xlarge} o che si trovano nella zona \texttt{eu-west-1a}"*.
+  \item **\texttt{Pod Anti-Affinity} \& \texttt{topologySpreadConstraints} --- \textit{"High Availability \& Anti-SPOF"}**: Impedisce allo Scheduler di mettere tutte le repliche dello stesso servizio sullo stesso server o nella stessa Availability Zone!
+\end{enumerate}
+\begin{lstlisting}
+   topologySpreadConstraints:
+     - maxSkew: 1
+       topologyKey: topology.kubernetes.io/zone   # Distribuisci equamente tra le Availability Zones!
+       whenUnsatisfiable: DoNotSchedule
+       labelSelector:
+         matchLabels:
+           app: orders-api
+\end{lstlisting}
+\end{frame}
+
+\begin{frame}[fragile,allowframebreaks]{4. L'Architettura Completa di Autoscaling a 3 Dimensioni}
+In Kubernetes lo scaling automatico avviene su \textbf{tre assi coordinati}:\par\smallskip
+\begin{enumerate}
+  \item **HPA (\texttt{HorizontalPodAutoscaler})**: Controlla ogni 15 secondi il consumo medio dei Pod rispetto alla \texttt{targetAverageUtilization} (es. 70\% delle \texttt{requests.cpu}) usando la formula: \$\$\textbackslash{}text\{DesiredReplicas\} = \textbackslash{}lceil \textbackslash{}text\{CurrentReplicas\} \textbackslash{}times \textbackslash{}frac\{\textbackslash{}text\{CurrentMetricValue\}\}\{\textbackslash{}text\{DesiredMetricValue\}\} \textbackslash{}rceil\$\$ > \textbf{Regola fondamentale}: L'HPA calcola la percentuale CPU dividendo il consumo reale per **\texttt{resources.requests.cpu}\textbf{! }Se dimentichi di impostare \texttt{resources.requests.cpu} nel Deployment, l'HPA NON può funzionare!**
+  \item *\textit{KEDA (}Kubernetes Event-Driven Autoscaling\textit{)}\textit{: Per i worker asincroni (che consumano code Kafka, RabbitMQ, Redis, AWS SQS), scalare sulla CPU è sbagliato (un worker bloccato su I/O di rete consuma poca CPU anche con 50.000 messaggi in coda!). }\textit{KEDA}* interroga direttamente la lunghezza della coda (\texttt{queue\_length}) e può scalare i Pod anche \textbf{da 0 a \$N\$} (risparmiando il 100\% delle risorse quando la coda è vuota!).
+  \item **VPA (\texttt{VerticalPodAutoscaler})*\textit{: Invece di cambiare il }numero* di Pod, analizza lo storico dei consumi e regola automaticamente le \texttt{requests} e i \texttt{limits} di CPU/RAM del singolo Pod (ottimo per database o servizi non scalabili orizzontalmente; \textbf{non usare VPA sulla CPU/RAM contemporaneamente a un HPA sulla stessa metrica CPU/RAM} per evitare conflitti di oscillazione!).
+\end{enumerate}
+\end{frame}
+
+\begin{frame}{Riepilogo e Prossimi Passi}
+    \begin{exampleblock}{Metodo di Studio Universitario}
+        \begin{enumerate}
+            \item Rileggi la \textbf{Dispensa PDF} completa e gli appunti Markdown del capitolo.
+            \item Esegui i laboratori pratici nella cartella \texttt{labs/} del corso.
+            \item Mettiti alla prova con i quesiti in \texttt{exam\_prep/} (se presenti) e consulta i testi in \texttt{BOOKS\_FREE\_PDF/}.
+        \end{enumerate}
+    \end{exampleblock}
+\end{frame}
+
+\end{document}

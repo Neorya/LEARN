@@ -1,0 +1,185 @@
+\documentclass[11pt,a4paper]{article}
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage[italian]{babel}
+\usepackage{lmodern}
+\usepackage[margin=2.0cm, headheight=15pt]{geometry}
+\usepackage{xcolor}
+\usepackage[most]{tcolorbox}
+\usepackage{listings}
+\usepackage{fancyhdr}
+\usepackage{hyperref}
+\usepackage{booktabs}
+\usepackage{tabularx}
+\usepackage{array}
+\usepackage{enumitem}
+
+\definecolor{navy}{HTML}{0F172A}
+\definecolor{academicblue}{HTML}{1D4ED8}
+\definecolor{tealaccent}{HTML}{0F766E}
+\definecolor{warmorange}{HTML}{C2410C}
+\definecolor{dangerred}{HTML}{B91C1C}
+\definecolor{slate}{HTML}{334155}
+\definecolor{codebg}{HTML}{F8FAFC}
+\definecolor{bluebg}{HTML}{EFF6FF}
+\definecolor{tealbg}{HTML}{F0FDFA}
+\definecolor{warnbg}{HTML}{FFF7ED}
+\definecolor{redbg}{HTML}{FEF2F2}
+
+\hypersetup{colorlinks=true, linkcolor=academicblue, urlcolor=tealaccent}
+\lstset{
+    basicstyle=\ttfamily\footnotesize,
+    backgroundcolor=\color{codebg},
+    frame=single,
+    rulecolor=\color{slate!30},
+    breaklines=true,
+    columns=fullflexible,
+    keepspaces=true,
+    xleftmargin=4pt,
+    xrightmargin=4pt
+}
+
+\pagestyle{fancy}\fancyhf{}
+\fancyhead[L]{\textcolor{slate}{\small\textbf{GIAC GCFA --- Lezione 03}}}
+\fancyhead[R]{\textcolor{slate}{\small Dominio 3: Super Timeline Analysis \& NTFS Deep Dive}}
+\fancyfoot[C]{\textcolor{slate}{\small Accademia LEARN --- Pagina \thepage}}
+\renewcommand{\headrulewidth}{0.4pt}
+
+\newtcolorbox{defbox}[1]{colback=bluebg, colframe=academicblue, fonttitle=\bfseries, title={#1}, arc=3pt, boxrule=0.8pt, breakable}
+\newtcolorbox{profbox}[1]{colback=tealbg, colframe=tealaccent, fonttitle=\bfseries, title={#1}, arc=3pt, boxrule=0.8pt, breakable}
+\newtcolorbox{trapbox}[1]{colback=redbg, colframe=dangerred, fonttitle=\bfseries, title={#1}, arc=3pt, boxrule=0.8pt, breakable}
+
+\setlength{\parskip}{0.5em}
+\setlength{\parindent}{0pt}
+\setlist[itemize]{leftmargin=1.4em, itemsep=2pt, topsep=3pt}
+\setlist[enumerate]{leftmargin=1.6em, itemsep=2pt, topsep=3pt}
+
+\begin{document}
+
+\begin{tcolorbox}[colback=navy, colframe=navy, coltext=white, arc=4pt, boxrule=0pt, top=11pt, bottom=11pt, left=14pt, right=14pt]
+    {\small\texttt{ACCADEMIA LEARN --- CORSO UNIVERSITARIO: GIAC GCFA}}\\[0.25cm]
+    {\LARGE\bfseries Lezione 03: Dominio 3: Super Timeline Analysis \& NTFS Deep Dive}\\[0.25cm]
+    {\small\textcolor{cyan!70!white}{Dispensa Accademica \LaTeX/PDF $\bullet$ Sorgente: \texttt{docs/03\_super\_timeline\_ntfs\_deep\_dive.md}}}
+\end{tcolorbox}
+
+\tableofcontents
+\vspace{0.35cm}
+
+La ricostruzione temporale ad alta risoluzione (\textbf{Super Timeline}) e l'analisi approfondita delle strutture interne del file system \textbf{NTFS} rappresentano il cuore dell'esame GCFA (\textasciitilde{}25\% del punteggio).
+
+\section{1. Super Timeline con Plaso (\texttt{log2timeline} \& \texttt{psort})}
+
+Una \textbf{Super Timeline} aggrega in un unico flusso cronologico artefatti eterogenei: file system (\texttt{\$MFT}, \texttt{\$UsnJrnl}), Windows Event Logs, Registry Hives, Prefetch, browser history e LNK files.
+
+\subsection{Workflow a Due Fasi}
+
+\begin{lstlisting}
+[ Immagine Disco / Raccolta KAPE ]
+               
+                 (Fase 1: Estrazione e Parsing)
+      log2timeline.py    timeline.plaso (Storage file)
+               
+                 (Fase 2: Filtraggio e Formattazione)
+          psort.py       super_timeline.csv (L2TCSV / Dynamic)
+\end{lstlisting}
+
+\subsection{Comandi CLI Reali}
+
+\begin{lstlisting}
+# Fase 1: Creazione del file .plaso da immagine disco o directory di triage
+log2timeline.py --storage-file /cases/host01.plaso /cases/host01_image.E01
+
+# Fase 1 (Mirata): Limitare i parser per velocizzare il triage
+log2timeline.py --parsers "win7,mft,usnjrnl" --storage-file /cases/host01.plaso /cases/host01_triage/
+
+# Fase 2: Esportazione filtrata per finestra temporale (UTC) in formato CSV
+psort.py -o l2tcsv -w /cases/host01_window.csv /cases/host01.plaso \
+  "date > '2026-10-01 00:00:00' AND date < '2026-10-05 23:59:59'"
+
+# Analisi statistiche rapide sul contenitore .plaso
+pinfo.py /cases/host01.plaso
+\end{lstlisting}
+
+\subsection{Analisi della Timeline: Pivot Point}
+
+Non si legge mai una Super Timeline dalla prima all'ultima riga. Si identifica un \textbf{Pivot Point} (es. timestamp di un alert, creazione di un file malevolo o logon anomalo) e si analizza la finestra temporale immediatamente precedente e successiva (es. $\pm$15 minuti), applicando filtri per rimuovere il rumore di fondo.
+
+\section{2. NTFS Deep Dive: \texttt{\$MFT} (Master File Table)}
+
+In NTFS, ogni file e directory è descritto da un record di \textbf{1024 byte} all'interno di \texttt{\$MFT}. I file molto piccoli (tipicamente < \textasciitilde{}700 byte) possono essere memorizzati direttamente all'interno del record MFT stesso (\textbf{Resident Data}); i file più grandi usano puntatori a cluster esterni (\textbf{Non-Resident Data}).
+
+\subsection{Attributi Critici del Record \texttt{\$MFT}}
+
+\par\vspace{4pt}
+{\footnotesize
+\begin{tabularx}{\textwidth}{>{\raggedright\arraybackslash}p{0.24\textwidth} >{\raggedright\arraybackslash}p{0.28\textwidth} >{\raggedright\arraybackslash}X}
+\toprule
+\textbf{Attributo} & \textbf{Codice Hex} & \textbf{Descrizione} \\
+\midrule
+**\texttt{\$STANDARD\_INFORMATION} (\texttt{\$SI})** & \texttt{0x10} & Contiene i timestamp MACB mostrati da Windows Explorer e strumenti standard. \textbf{Facilmente modificabile} da API user-mode (\texttt{SetFileTime}). \\
+**\texttt{\$FILE\_NAME} (\texttt{\$FN})** & \texttt{0x30} & Contiene il nome del file, il riferimento alla directory padre e un secondo set di timestamp MACB. \textbf{Modificato solo dal kernel NTFS} (non alterabile tramite standard API user-mode). \\
+**\texttt{\$DATA}** & \texttt{0x80} & Contiene i dati del file (resident o runlist non-resident). Può avere \textbf{Alternate Data Streams (ADS)} come \texttt{:Zone.Identifier}. \\
+**\texttt{\$INDEX\_ROOT} / \texttt{\$INDEX\_ALLOCATION}** & \texttt{0x90} / \texttt{0xA0} & Strutture B-Tree utilizzate dalle directory per elencare i file contenuti (\texttt{\$I30}). \\
+\bottomrule
+\end{tabularx}}
+\par\vspace{4pt}
+\section{3. Rilevazione del Timestomping: \texttt{\$SI} vs \texttt{\$FN}}
+
+Il \textbf{timestomping} è una tecnica anti-forense in cui l'attaccante retrodata i timestamp di un eseguibile malevolo per mimetizzarlo tra i file di sistema.
+
+\subsection{Regole Forensi per Identificare il Timestomping}
+
+Confrontando i timestamp MACB (Modified, Accessed, Changed, Born/Created) di \texttt{\$STANDARD\_INFORMATION} e \texttt{\$FILE\_NAME}:
+
+\begin{enumerate}
+  \item **\texttt{\$SI} Born < \texttt{\$FN} Born**: in condizioni normali su NTFS, la data di creazione (\texttt{Born}) in \texttt{\$SI} non dovrebbe essere precedente a quella in \texttt{\$FN} (a meno di copia del file tra volumi con mantenimento del Modified, ma \texttt{Born} in \texttt{\$FN} riflette quando il file è apparso in quel volume/directory). Se \texttt{\$SI} mostra un anno remoto (es. \texttt{2019}) mentre \texttt{\$FN} mostra la data dell'incidente (es. \texttt{2026}), è un forte indicatore di timestomping.
+  \item \textbf{Azzeramento dei nanosecondi}: molti strumenti di timestomping impostano i timestamp a precisione di secondi, lasciando zeri finali nei nanosecondi (es. \texttt{.0000000}) nel campo \texttt{\$SI}, mentre i timestamp genuini NTFS hanno risoluzione a 100 nanosecondi.
+  \item **Discrepanza con \texttt{\$MFT} Entry Number**: i record MFT vengono assegnati sequenzialmente. Un file con Entry Number alto (adiacente a file creati oggi) ma con timestamp \texttt{\$SI} di 5 anni fa è altamente sospetto.
+\end{enumerate}
+
+\begin{lstlisting}
+# Parsing della $MFT con MFTECmd (Eric Zimmerman)
+MFTECmd.exe -f C:\Cases\HOST01\$MFT --csv C:\Cases\HOST01\out --csvf mft.csv
+\end{lstlisting}
+
+\begin{profbox}{Nota Accademica}
+\textbf{Trappola d'esame}: Quando un file viene \textbf{spostato} sullo stesso volume NTFS, i timestamp \texttt{\$SI} e \texttt{\$FN} in genere restano invariati (cambia solo il puntatore alla directory padre e il campo \texttt{Entry Modified}). Quando viene \textbf{copiato}, il campo \texttt{Created (Born)} viene aggiornato al momento della copia, mentre \texttt{Modified} mantiene il timestamp originale del file sorgente (\texttt{Modified < Created} è quindi normale per un file copiato, non è di per sé timestomping!).
+\end{profbox}
+
+\section{4. \texttt{\$UsnJrnl}, \texttt{\$LogFile} e \texttt{\$I30} Slack}
+
+Oltre a \texttt{\$MFT}, NTFS mantiene tre artefatti essenziali per tracciare file cancellati, rinominati o modificati:
+
+\par\vspace{4pt}
+{\footnotesize
+\begin{tabularx}{\textwidth}{>{\raggedright\arraybackslash}p{0.20\textwidth} >{\raggedright\arraybackslash}p{0.22\textwidth} >{\raggedright\arraybackslash}p{0.24\textwidth} >{\raggedright\arraybackslash}X}
+\toprule
+\textbf{Artefatto NTFS} & \textbf{Percorso / Struttura} & \textbf{Funzione Forense} & \textbf{Finestra Temporale} \\
+\midrule
+**\texttt{\$UsnJrnl:\$J}** & \texttt{\$Extend\textbackslash{}\$UsnJrnl} (stream \texttt{\$J}) & Change Journal: registra ogni creazione, modifica, rinomina e cancellazione di file con \textbf{Reason Flags} (es. \texttt{FILE\_CREATE}, \texttt{RENAME\_NEW\_NAME}, \texttt{FILE\_DELETE}). & Da giorni a settimane (buffer circolare) \\
+**\texttt{\$LogFile}** & Root del volume (\texttt{\$LogFile}) & Transaction Journal NTFS per crash recovery: registra operazioni a livello di metadati con altissima granularità. & Poche ore (tipicamente 64 MB, si sovrascrive rapidamente) \\
+**\texttt{\$I30} (Directory Index)** & Attributi \texttt{0x90}/\texttt{0xA0} delle directory & Indice B-Tree dei file in una cartella. Lo \textbf{slack space} del B-Tree conserva spesso voci \texttt{\$FN} di file già eliminati (nome, dimensione, timestamp \texttt{\$FN}). & Finché il nodo B-Tree non viene riallocato \\
+\bottomrule
+\end{tabularx}}
+\par\vspace{4pt}
+\subsection{Comandi CLI per Parsing Artefatti NTFS}
+
+\begin{lstlisting}
+# Parsing di $UsnJrnl:$J con MFTECmd
+MFTECmd.exe -f C:\Cases\HOST01\$J -m C:\Cases\HOST01\$MFT --csv C:\Cases\HOST01\out --csvf usnjrnl.csv
+
+# Parsing degli indici di directory $I30 (incluso slack space)
+MFTECmd.exe -f C:\Cases\HOST01\$I30 --csv C:\Cases\HOST01\out --csvf i30_slack.csv
+\end{lstlisting}
+
+\section{5. Checklist Rapida Dominio 3}
+
+\begin{itemize}
+  \item Conoscere i due comandi Plaso: \texttt{log2timeline.py} (estrazione) e \texttt{psort.py} (filtraggio/esportazione).
+  \item Ricordare che \texttt{\$SI} è modificabile in user-mode, mentre \texttt{\$FN} è gestito dal kernel NTFS.
+  \item Non confondere un file \textbf{copiato} (\texttt{Modified < Created}) con il \textbf{timestomping} (\texttt{\$SI Born < \$FN Born} o nanosecondi azzerati).
+  \item Usare \texttt{\$UsnJrnl:\$J} per tracciare creazione/rinomina/cancellazione su giorni/settimane, \texttt{\$LogFile} per le ultime ore e \texttt{\$I30} slack per recuperare metadati di file eliminati da una directory.
+\end{itemize}
+
+
+\end{document}

@@ -1,0 +1,169 @@
+\documentclass[11pt,a4paper]{article}
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage[italian]{babel}
+\usepackage{lmodern}
+\usepackage[margin=2.0cm, headheight=15pt]{geometry}
+\usepackage{xcolor}
+\usepackage[most]{tcolorbox}
+\usepackage{listings}
+\usepackage{fancyhdr}
+\usepackage{hyperref}
+\usepackage{booktabs}
+\usepackage{tabularx}
+\usepackage{array}
+\usepackage{enumitem}
+
+\definecolor{navy}{HTML}{0F172A}
+\definecolor{academicblue}{HTML}{1D4ED8}
+\definecolor{tealaccent}{HTML}{0F766E}
+\definecolor{warmorange}{HTML}{C2410C}
+\definecolor{dangerred}{HTML}{B91C1C}
+\definecolor{slate}{HTML}{334155}
+\definecolor{codebg}{HTML}{F8FAFC}
+\definecolor{bluebg}{HTML}{EFF6FF}
+\definecolor{tealbg}{HTML}{F0FDFA}
+\definecolor{warnbg}{HTML}{FFF7ED}
+\definecolor{redbg}{HTML}{FEF2F2}
+
+\hypersetup{colorlinks=true, linkcolor=academicblue, urlcolor=tealaccent}
+\lstset{
+    basicstyle=\ttfamily\footnotesize,
+    backgroundcolor=\color{codebg},
+    frame=single,
+    rulecolor=\color{slate!30},
+    breaklines=true,
+    columns=fullflexible,
+    keepspaces=true,
+    xleftmargin=4pt,
+    xrightmargin=4pt
+}
+
+\pagestyle{fancy}\fancyhf{}
+\fancyhead[L]{\textcolor{slate}{\small\textbf{GIAC GRID --- Lezione 04}}}
+\fancyhead[R]{\textcolor{slate}{\small 04 --- Active Defense \& Threat Hunting in Ambienti ICS}}
+\fancyfoot[C]{\textcolor{slate}{\small Accademia LEARN --- Pagina \thepage}}
+\renewcommand{\headrulewidth}{0.4pt}
+
+\newtcolorbox{defbox}[1]{colback=bluebg, colframe=academicblue, fonttitle=\bfseries, title={#1}, arc=3pt, boxrule=0.8pt, breakable}
+\newtcolorbox{profbox}[1]{colback=tealbg, colframe=tealaccent, fonttitle=\bfseries, title={#1}, arc=3pt, boxrule=0.8pt, breakable}
+\newtcolorbox{trapbox}[1]{colback=redbg, colframe=dangerred, fonttitle=\bfseries, title={#1}, arc=3pt, boxrule=0.8pt, breakable}
+
+\setlength{\parskip}{0.5em}
+\setlength{\parindent}{0pt}
+\setlist[itemize]{leftmargin=1.4em, itemsep=2pt, topsep=3pt}
+\setlist[enumerate]{leftmargin=1.6em, itemsep=2pt, topsep=3pt}
+
+\begin{document}
+
+\begin{tcolorbox}[colback=navy, colframe=navy, coltext=white, arc=4pt, boxrule=0pt, top=11pt, bottom=11pt, left=14pt, right=14pt]
+    {\small\texttt{ACCADEMIA LEARN --- CORSO UNIVERSITARIO: GIAC GRID}}\\[0.25cm]
+    {\LARGE\bfseries Lezione 04: 04 --- Active Defense \& Threat Hunting in Ambienti ICS}\\[0.25cm]
+    {\small\textcolor{cyan!70!white}{Dispensa Accademica \LaTeX/PDF $\bullet$ Sorgente: \texttt{docs/04\_active\_defense\_threat\_hunting\_ics.md}}}
+\end{tcolorbox}
+
+\tableofcontents
+\vspace{0.35cm}
+
+\section{1. La Sliding Scale of Cyber Security (SANS / Robert M. Lee)}
+
+La \textbf{Sliding Scale of Cyber Security} definisce cinque categorie di investimenti difensivi. La sicurezza efficace nasce dalla progressione ordinata da sinistra verso destra:
+
+\begin{lstlisting}
++--------------+   +---------------+   +---------------+   +--------------+   +-----------+
+| Architecture |-->| Passive       |-->| Active        |-->| Intelligence |-->| Offense   |
+| (Progettaz.) |   | Defense       |   | Defense       |   | (CTI)        |   | (Solo     |
+|              |   | (Controlli)   |   | (Analisti)    |   |              |   |  Stati)   |
++--------------+   +---------------+   +---------------+   +--------------+   +-----------+
+  Purdue, IDMZ       Firewall, AV,       NSM, Hunting,       Sfruttare CTI      Fuori scope
+  Data Diodes        Whitelisting        IR, Asset Vis.      per guidare AD     aziendale
+\end{lstlisting}
+
+\subsection{Cosa significa "Active Defense" in GIAC GRID?}
+
+In ambito SANS ICS515 / GIAC GRID, \textbf{Active Defense} \textbf{NON} significa "hack-back" o contrattacco. Significa avere \textbf{analisti umani} che monitorano attivamente la rete, formulano ipotesi di minaccia, rispondono agli incidenti e imparano dall'avversario per migliorare continuamente l'architettura.
+
+\begin{profbox}{Nota Accademica}
+\textbf{Trappola d'esame}: Se un'opzione definisce Active Defense come "contrattaccare l'infrastruttura dell'attaccante", è certamente errata. L'Active Defense è il ciclo continuo svolto dai difensori all'interno del proprio perimetro.
+\end{profbox}
+
+\section{2. L'Active Cyber Defense Cycle (ACDC)}
+
+L'\textbf{Active Cyber Defense Cycle} descrive il ciclo operativo continuo del team di difesa OT:
+
+\begin{enumerate}
+  \item \textbf{Threat Intelligence Consumption}: comprendere quali avversari e capacità minacciano il proprio settore e i propri vendor.
+  \item \textbf{Asset Identification \& Network Security Monitoring}: conoscere cosa è presente in impianto (IP, firmware, ruoli, relazioni) e monitorarne il traffico.
+  \item \textbf{Incident Response}: contenere ed eradicare le anomalie identificate con sicurezza operativa.
+  \item \textbf{Threat \& Environment Manipulation}: modificare l'architettura o i controlli difensivi (es. segmentazione aggiuntiva, honeypot OT in IDMZ, rimozione di percorsi superflui) per aumentare il costo per l'avversario.
+\end{enumerate}
+
+\section{3. Threat Hunting in Ambienti OT}
+
+Il \textbf{Threat Hunting} è la ricerca proattiva di attività anomale che non hanno generato alert automatici. In OT si basa su \textbf{ipotesi concrete} legate al processo industriale:
+
+\subsection{Esempi di Ipotesi di Hunting ICS}
+
+\begin{itemize}
+  \item \textit{Ipotesi 1 (Accesso Remoto)}: "Esistono connessioni RDP, VNC o VPN verso workstation di Level 3/2 al di fuori delle finestre di manutenzione approvate?"
+  \item \textit{Ipotesi 2 (Modifica Logica)}: "Qualche host diverso dalla Engineering Workstation autorizzata ha instaurato sessioni verso la porta di programmazione dei PLC?"
+  \item \textit{Ipotesi 3 (Falsificazione / Disallineamento)}: "I valori visualizzati sull'HMI coincidono con lo storico dello Historian e con le letture dirette di campo?"
+\end{itemize}
+
+\subsection{Metodologia di Hunting Non Invasivo}
+
+\begin{enumerate}
+  \item \textbf{Partire dai dati passivi}: log Zeek, PCAP storici, log firewall IDMZ, log Historian.
+  \item \textbf{Correlare con il calendario operativo (MoC)}: molte "anomalie" in OT sono interventi legittimi di manutenzione non comunicati al SOC; verificare sempre con gli ingegneri di impianto.
+  \item \textbf{Passare all'endpoint solo se necessario}: se un host Windows (HMI, EWS, Jump Host) mostra traffico sospetto, raccogliere artefatti live con strumenti leggeri e testati.
+\end{enumerate}
+
+\section{4. Raccolta Artefatti su HMI, EWS e PLC Senza Fermare l'Impianto}
+
+A differenza dell'IT, spegnere un'HMI o scollegare un PLC per acquisire un'immagine disco può compromettere la visibilità degli operatori o arrestare il processo.
+
+\subsection{Tabella di Raccolta Sicura per Tipo di Asset}
+
+\par\vspace{4pt}
+{\footnotesize
+\begin{tabularx}{\textwidth}{>{\raggedright\arraybackslash}p{0.20\textwidth} >{\raggedright\arraybackslash}p{0.22\textwidth} >{\raggedright\arraybackslash}p{0.24\textwidth} >{\raggedright\arraybackslash}X}
+\toprule
+\textbf{Asset OT} & \textbf{Impatto Operativo} & \textbf{Artefatti Prioritari da Raccogliere} & \textbf{Precauzioni Critiche} \\
+\midrule
+\textbf{Jump Host / IDMZ (Level 3.5)} & Basso / Ridondato & Log autenticazione, processi attivi, connessioni di rete, cronologia sessioni RDP/SSH. & Verificare presenza di sessioni vendor attive prima di isolare. \\
+\textbf{Engineering Workstation (Level 3)} & Medio (spesso non in ciclo real-time) & File di progetto PLC (hash e timestamp), log software di programmazione, dispositivi USB collegati, servizi/task pianificati. & Non modificare i progetti; conservare una copia read-only per il confronto con i PLC. \\
+\textbf{HMI / SCADA Server (Level 2)} & Alto (visibilità operatore) & Connessioni di rete, processi in memoria, log applicativi SCADA/allarmi, file di configurazione schermate. & Verificare se esiste un'HMI ridondante prima di qualsiasi operazione che consumi CPU/I/O. \\
+\textbf{PLC / RTU / SIS (Level 1)} & \textbf{Critico} (controllo fisico diretto) & Diagnostica buffer PLC (via software vendor autorizzato), confronto checksum logica in esecuzione vs backup offline, traffico NSM. & \textbf{Mai} eseguire scansioni attive, riavvii non pianificati o dump non supportati dal vendor. \\
+\bottomrule
+\end{tabularx}}
+\par\vspace{4pt}
+\subsection{Raccolta Triage Leggera su Host Windows/Linux (Simulazione Comandi)}
+
+Su una EWS o un Jump Host, raccogliere informazioni volatili con comandi nativi a bassissimo impatto (senza installare software pesanti):
+
+\begin{lstlisting}
+# Linux (es. NSM sensor, gateway OT, Linux HMI) -- raccolta volatile read-only
+mkdir -p /tmp/ot_triage_$(date +%Y%m%d)
+ss -tunap > /tmp/ot_triage_$(date +%Y%m%d)/network_sockets.txt
+ps -eo pid,ppid,user,lstart,cmd > /tmp/ot_triage_$(date +%Y%m%d)/processes.txt
+last -a > /tmp/ot_triage_$(date +%Y%m%d)/logins.txt
+sha256sum /opt/ics_projects/* > /tmp/ot_triage_$(date +%Y%m%d)/project_hashes.txt 2>/dev/null
+\end{lstlisting}
+
+Su workstation Windows (EWS/HMI) si utilizzano utility leggere eseguite da supporto fidato o script PowerShell read-only (\texttt{Get-NetTCPConnection}, \texttt{Get-Process}, \texttt{Get-FileHash} sui file di progetto PLC) evitando operazioni ad alto carico di disco durante fasi critiche di produzione.
+
+\subsection{Confronto Integrità Logica PLC (Upload vs Offline Golden Backup)}
+
+Una tecnica cardine di GRID consiste nel verificare se la logica attualmente in esecuzione sul PLC corrisponde al \textbf{Golden Backup} approvato:
+
+\begin{itemize}
+  \item Con il supporto dell'ingegnere di processo, si esegue un \textbf{Upload} (lettura dal PLC verso una EWS pulita --- attenzione: in terminologia PLC, \textit{Upload} = dal PLC al PC; \textit{Download} = dal PC al PLC!).
+  \item Si confrontano i blocchi logici e gli hash rispetto alla copia archiviata offline.
+\end{itemize}
+
+\begin{profbox}{Nota Accademica}
+\textbf{Trappola d'esame}: In ambito PLC/automazione, \textbf{Upload} significa leggere la logica \textit{dal} PLC \textit{verso} la workstation, mentre \textbf{Download} significa scrivere la logica \textit{dalla} workstation \textit{verso} il PLC. Confondere i due termini può portare a sovrascrivere un controller in produzione!
+\end{profbox}
+
+
+\end{document}

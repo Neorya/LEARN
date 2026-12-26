@@ -64,3 +64,19 @@ I laboratori traducono i concetti manageriali CISM in artefatti concreti (Policy
 2. **Leggi prima l'ultima riga della domanda**: identifica il qualificatore (`FIRST`, `BEST`, `MOST effective`, `PRIMARY`, `GREATEST`) e il ruolo da cui rispondi (quasi sempre *Information Security Manager*).
 3. **Applica il filtro ISACA**: scarta le risposte puramente tecniche/tattiche se esiste un'opzione che risolve il problema a livello di *business alignment*, *risk assessment*, *policy/governance* o *executive sponsorship*.
 4. **Nessuna penalità per risposte errate**: rispondi sempre a tutte le 150 domande.
+
+---
+
+<!-- UNIVERSITY_LECTURES_START -->
+## 🎓 Lezioni Universitarie (Dispense LaTeX→PDF & Slide Beamer 16:9)
+
+Ogni capitolo del corso dispone di **Dispensa Universitaria PDF** e **Slide Beamer 16:9 PDF** (con sorgenti `.tex` in `lezioni/<capitolo>/src_latex/`):
+
+| Lez. | Argomento | Appunti MD | Dispensa PDF | Slide Beamer 16:9 |
+| :---: | :--- | :---: | :---: | :---: |
+| **01** | Dominio 1 — Information Security Governance (17%) | [MD](./docs/01_information_security_governance.md) | [Dispensa PDF](./lezioni/01_information_security_governance/dispensa_01_information_security_governance.pdf) | [Slide PDF](./lezioni/01_information_security_governance/slide_01_information_security_governance.pdf) |
+| **02** | Dominio 2 — Information Security Risk Management (20%) | [MD](./docs/02_information_security_risk_management.md) | [Dispensa PDF](./lezioni/02_information_security_risk_management/dispensa_02_information_security_risk_management.pdf) | [Slide PDF](./lezioni/02_information_security_risk_management/slide_02_information_security_risk_management.pdf) |
+| **03** | Dominio 3 — Information Security Program (33%) | [MD](./docs/03_information_security_program.md) | [Dispensa PDF](./lezioni/03_information_security_program/dispensa_03_information_security_program.pdf) | [Slide PDF](./lezioni/03_information_security_program/slide_03_information_security_program.pdf) |
+| **04** | Dominio 4 — Incident Management (30%) | [MD](./docs/04_incident_management.md) | [Dispensa PDF](./lezioni/04_incident_management/dispensa_04_incident_management.pdf) | [Slide PDF](./lezioni/04_incident_management/slide_04_incident_management.pdf) |
+| **05** | Capitolo 5 — ISACA Mindset & Trappole d'Esame | [MD](./docs/05_isaca_mindset_e_trappole_esame.md) | [Dispensa PDF](./lezioni/05_isaca_mindset_e_trappole_esame/dispensa_05_isaca_mindset_e_trappole_esame.pdf) | [Slide PDF](./lezioni/05_isaca_mindset_e_trappole_esame/slide_05_isaca_mindset_e_trappole_esame.pdf) |
+<!-- UNIVERSITY_LECTURES_END -->

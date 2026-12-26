@@ -1,0 +1,545 @@
+\documentclass[11pt,a4paper]{article}
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage[italian]{babel}
+\usepackage{lmodern}
+\usepackage[margin=2.0cm, headheight=15pt]{geometry}
+\usepackage{xcolor}
+\usepackage[most]{tcolorbox}
+\usepackage{listings}
+\usepackage{fancyhdr}
+\usepackage{hyperref}
+\usepackage{booktabs}
+\usepackage{tabularx}
+\usepackage{array}
+\usepackage{enumitem}
+
+\definecolor{navy}{HTML}{0F172A}
+\definecolor{academicblue}{HTML}{1D4ED8}
+\definecolor{tealaccent}{HTML}{0F766E}
+\definecolor{warmorange}{HTML}{C2410C}
+\definecolor{dangerred}{HTML}{B91C1C}
+\definecolor{slate}{HTML}{334155}
+\definecolor{codebg}{HTML}{F8FAFC}
+\definecolor{bluebg}{HTML}{EFF6FF}
+\definecolor{tealbg}{HTML}{F0FDFA}
+\definecolor{warnbg}{HTML}{FFF7ED}
+\definecolor{redbg}{HTML}{FEF2F2}
+
+\hypersetup{colorlinks=true, linkcolor=academicblue, urlcolor=tealaccent}
+\lstset{
+    basicstyle=\ttfamily\footnotesize,
+    backgroundcolor=\color{codebg},
+    frame=single,
+    rulecolor=\color{slate!30},
+    breaklines=true,
+    columns=fullflexible,
+    keepspaces=true,
+    xleftmargin=4pt,
+    xrightmargin=4pt
+}
+
+\pagestyle{fancy}\fancyhf{}
+\fancyhead[L]{\textcolor{slate}{\small\textbf{RHCSA EX200 --- Lezione 02}}}
+\fancyhead[R]{\textcolor{slate}{\small Capitolo 02 --- Gestione Sistemi, Processo di Boot, Syste...}}
+\fancyfoot[C]{\textcolor{slate}{\small Accademia LEARN --- Pagina \thepage}}
+\renewcommand{\headrulewidth}{0.4pt}
+
+\newtcolorbox{defbox}[1]{colback=bluebg, colframe=academicblue, fonttitle=\bfseries, title={#1}, arc=3pt, boxrule=0.8pt, breakable}
+\newtcolorbox{profbox}[1]{colback=tealbg, colframe=tealaccent, fonttitle=\bfseries, title={#1}, arc=3pt, boxrule=0.8pt, breakable}
+\newtcolorbox{trapbox}[1]{colback=redbg, colframe=dangerred, fonttitle=\bfseries, title={#1}, arc=3pt, boxrule=0.8pt, breakable}
+
+\setlength{\parskip}{0.5em}
+\setlength{\parindent}{0pt}
+\setlist[itemize]{leftmargin=1.4em, itemsep=2pt, topsep=3pt}
+\setlist[enumerate]{leftmargin=1.6em, itemsep=2pt, topsep=3pt}
+
+\begin{document}
+
+\begin{tcolorbox}[colback=navy, colframe=navy, coltext=white, arc=4pt, boxrule=0pt, top=11pt, bottom=11pt, left=14pt, right=14pt]
+    {\small\texttt{ACCADEMIA LEARN --- CORSO UNIVERSITARIO: RHCSA EX200}}\\[0.25cm]
+    {\LARGE\bfseries Lezione 02: Capitolo 02 --- Gestione Sistemi, Processo di Boot, Systemd, Utenti e Scheduling}\\[0.25cm]
+    {\small\textcolor{cyan!70!white}{Dispensa Accademica \LaTeX/PDF $\bullet$ Sorgente: \texttt{docs/02\_gestione\_sistemi\_systemd\_boot\_e\_utenti.md}}}
+\end{tcolorbox}
+
+\tableofcontents
+\vspace{0.35cm}
+
+Questo capitolo copre in profondità i domini \textbf{Operate running systems}, \textbf{Manage users and groups} e la parte di scheduling/servizi di \textbf{Deploy, configure, and maintain systems} su Red Hat Enterprise Linux 9.
+
+\section{1. Processo di Boot di RHEL 9}
+
+Comprendere esattamente ogni fase dell'avvio di RHEL 9 è indispensabile per diagnosticare sistemi che non si avviano e per eseguire il **reset della password di \texttt{root}** senza corrompere SELinux.
+
+\subsection{Dettaglio delle fasi chiave}
+
+\begin{enumerate}
+  \item \textbf{UEFI / BIOS}: inizializza l'hardware (POST) e carica il bootloader (su UEFI dalla partizione ESP \texttt{/boot/efi/EFI/redhat/grubx64.efi}; su BIOS dal MBR).
+  \item \textbf{GRUB2 e BLS (Boot Loader Specification)}: in RHEL 9 i menu di boot non sono più scritti direttamente dentro \texttt{grub.cfg}, ma definiti come file individuali in \texttt{/boot/loader/entries/*.conf}. Per modificare permanentemente i parametri del kernel (es. \texttt{quiet}, \texttt{rhgb}, \texttt{crashkernel}) si usa **\texttt{grubby}**:
+\end{enumerate}
+
+\begin{lstlisting}
+   # Mostra tutte le entry del kernel e gli argomenti correnti
+   grubby --info=ALL
+   # Aggiunge un parametro kernel a tutti i kernel installati
+   grubby --update-kernel=ALL --args="console=ttyS0,115200"
+   # Rimuove un parametro
+   grubby --update-kernel=ALL --remove-args="rhgb quiet"
+\end{lstlisting}
+
+\begin{enumerate}
+  \item **Kernel \& \texttt{initramfs}**: il kernel scompatta \texttt{initramfs} (un archivio \texttt{cpio} compresso contenente driver storage, LVM, moduli filesystem e una mini-istanza di \texttt{systemd}) in RAM per poter montare il vero filesystem root \texttt{/} (che può trovarsi su LVM, RAID o disco cifrato).
+  \item **\texttt{switch-root} e \texttt{systemd} (PID 1)**: una volta montato il root filesystem reale in \texttt{/sysroot}, \texttt{initramfs} cede il controllo al vero \texttt{/usr/lib/systemd/systemd} (PID 1), che rimonta \texttt{/} in lettura/scrittura e attiva il target di default (\texttt{/etc/systemd/system/default.target}).
+\end{enumerate}
+
+\section{2. Reset della Password di \texttt{root} su RHEL 9 (Procedura Ufficiale d'Esame)}
+
+All'esame EX200, su uno dei due nodi non conoscerai la password di \texttt{root}. Esistono due metodi ufficiali su RHEL 9: **\texttt{rd.break}\textbf{ (il più pulito e storico) e }\texttt{init=/bin/sh}** (utile se \texttt{rd.break} chiede la password di root per \texttt{sulogin} o se \texttt{rhgb}/\texttt{console} interferiscono).
+
+\subsection{Metodo A: \texttt{rd.break} (Interruzione nell'initramfs)}
+
+\begin{enumerate}
+  \item Riavvia il nodo e al menu di \textbf{GRUB2} premi un tasto freccia per fermare il timer, seleziona il kernel RHEL 9 e premi **\texttt{e}** (edit).
+  \item Trova la riga che inizia con \texttt{linux} (può estendersi su più righe). Vai alla fine della riga (\texttt{Ctrl+e} o \texttt{End}) e aggiungi:
+\end{enumerate}
+
+\begin{lstlisting}
+   rd.break
+\end{lstlisting}
+
+*(Consiglio: se sulla riga è presente \texttt{console=ttyS0} e stai lavorando sulla console grafica VGA, assicurati di avere \texttt{console=tty0} o rimuovi la redirezione seriale se non vedi l'output).*
+
+\begin{enumerate}
+  \item Premi **\texttt{Ctrl+x}** per avviare. Entrerai nella shell di emergenza dell'initramfs (\texttt{switch\_root:/\#}), dove il vero \texttt{/} è montato in sola lettura su \texttt{/sysroot}.
+  \item Esegui in sequenza esatta:
+\end{enumerate}
+
+\begin{lstlisting}
+   # 1. Rimonta /sysroot in lettura/scrittura
+   mount -o remount,rw /sysroot
+
+   # 2. Cambia la root directory nel sistema reale
+   chroot /sysroot
+
+   # 3. Reimposta la password di root
+   passwd root
+   # (inserisci la nuova password due volte)
+
+   # 4. OBBLIGATORIO: forza il relabeling SELinux al prossimo boot!
+   touch /.autorelabel
+
+   # 5. Esci da chroot e dalla shell initramfs (il sistema si riavviera)
+   exit
+   exit
+\end{lstlisting}
+
+\begin{trapbox}{Attenzione \& Trappola di Produzione}
+**Perché \texttt{touch /.autorelabel} è ASSOLUTAMENTE OBBLIGATORIO?**
+
+Nell'ambiente \texttt{rd.break} la policy SELinux non è caricata. Quando \texttt{passwd} aggiorna \texttt{/etc/shadow}, crea un nuovo file temporaneo e lo rinomina in \texttt{/etc/shadow} \textbf{senza contesto SELinux} (oppure con contesto \texttt{unlabeled\_t}). Al riavvio successivo, con SELinux in \texttt{Enforcing}, \texttt{systemd}/\texttt{login}/\texttt{sshd} **non potranno leggere \texttt{/etc/shadow}** e nessun utente (neanche \texttt{root}) riuscirà più ad accedere! Il file \texttt{/.autorelabel} istruisce systemd a rieseguire \texttt{restorecon} su tutto il filesystem al boot e poi cancellarsi automaticamente.
+\end{trapbox}
+
+\subsection{Metodo B: \texttt{init=/bin/sh} (Alternativa su RHEL 9)}
+
+In alcune build di RHEL 9 con console particolari, \texttt{init=/bin/sh} è ancora più diretto:
+
+\begin{enumerate}
+  \item Alla riga \texttt{linux} di GRUB2 aggiungi \texttt{init=/bin/sh} (e opzionalmente rimuovi \texttt{ro} sostituendolo con \texttt{rw}, oppure rimonta dopo) e premi \texttt{Ctrl+x}.
+  \item Alla shell \texttt{sh-5.1\#}:
+\end{enumerate}
+
+\begin{lstlisting}
+   mount -o remount,rw /
+   passwd root
+   # In alternativa a /.autorelabel, puoi caricare la policy e fare restorecon mirato:
+   # /usr/sbin/load_policy -i
+   # restorecon -v /etc/shadow
+   # Ma touch /.autorelabel resta il metodo piu sicuro e garantito!
+   touch /.autorelabel
+   exec /sbin/init
+\end{lstlisting}
+
+*(Nota: con \texttt{init=/bin/sh}, \texttt{reboot} non funziona perché systemd non è PID 1; usa \texttt{exec /sbin/init} oppure \texttt{/sbin/reboot -f} dopo \texttt{sync}).*
+
+\section{3. Gestione di \texttt{systemd}: Unit, Servizi e Target}
+
+\texttt{systemd} gestisce tutte le risorse di sistema tramite \textbf{Unit} (\texttt{.service}, \texttt{.socket}, \texttt{.target}, \texttt{.mount}, \texttt{.timer}, \texttt{.path}).
+
+\subsection{3.1 Gerarchia di Precedenza dei File Unit}
+
+\par\vspace{4pt}
+{\footnotesize
+\begin{tabularx}{\textwidth}{>{\raggedright\arraybackslash}p{0.24\textwidth} >{\raggedright\arraybackslash}p{0.28\textwidth} >{\raggedright\arraybackslash}X}
+\toprule
+\textbf{Percorso} & \textbf{Ruolo} & \textbf{Priorità} \\
+\midrule
+\texttt{/etc/systemd/system/} & Unit create/modificate dall'amministratore (e drop-in \texttt{.d/}) & \textbf{1 (Massima)} \\
+\texttt{/run/systemd/system/} & Unit generate dinamicamente a runtime (perse al reboot) & 2 \\
+\texttt{/usr/lib/systemd/system/} & Unit fornite dai pacchetti RPM (MAI modificare direttamente!) & 3 (Minima) \\
+\bottomrule
+\end{tabularx}}
+\par\vspace{4pt}
+\subsection{3.2 Comandi \texttt{systemctl} Essenziali}
+
+\begin{lstlisting}
+# Stato, avvio, arresto, riavvio, ricaricamento configurazione senza downtime
+systemctl status httpd.service
+systemctl start httpd
+systemctl stop httpd
+systemctl restart httpd
+systemctl reload httpd
+
+# Abilitazione persistente al boot + avvio immediato in un solo comando (--now!)
+systemctl enable --now httpd
+systemctl disable --now postfix
+
+# Mascheramento: impedisce l'avvio anche manuale o come dipendenza (symlink a /dev/null)
+systemctl mask iptables.service
+systemctl unmask iptables.service
+
+# Verifica rapida per script e check post-reboot
+systemctl is-active httpd
+systemctl is-enabled httpd
+systemctl --failed
+
+# Modifica sicura di una unit tramite drop-in override (/etc/systemd/system/<unit>.d/override.conf)
+systemctl edit httpd.service
+systemctl daemon-reload
+\end{lstlisting}
+
+\subsection{3.3 Systemd Targets (ex Runlevel)}
+
+\par\vspace{4pt}
+{\footnotesize
+\begin{tabularx}{\textwidth}{>{\raggedright\arraybackslash}p{0.24\textwidth} >{\raggedright\arraybackslash}p{0.28\textwidth} >{\raggedright\arraybackslash}X}
+\toprule
+\textbf{Target Systemd} & \textbf{Vecchio Runlevel} & \textbf{Descrizione} \\
+\midrule
+\texttt{poweroff.target} & 0 & Spegnimento del sistema \\
+\texttt{rescue.target} & 1 & Modalità single-user con filesystem montati e servizi base \\
+\texttt{multi-user.target} & 3 & Multi-utente, rete attiva, solo CLI (standard server RHEL 9) \\
+\texttt{graphical.target} & 5 & Multi-utente con interfaccia grafica (GDM/GNOME) \\
+\texttt{reboot.target} & 6 & Riavvio del sistema \\
+\texttt{emergency.target} & --- & Shell minimale di emergenza (\texttt{/} in read-only, nessun servizio) \\
+\bottomrule
+\end{tabularx}}
+\par\vspace{4pt}
+\begin{lstlisting}
+# Controlla il target di default corrente
+systemctl get-default
+
+# Imposta il target di default persistente (crea symlink /etc/systemd/system/default.target)
+systemctl set-default multi-user.target
+
+# Passa immediatamente a un altro target senza riavviare
+systemctl isolate rescue.target
+\end{lstlisting}
+
+\section{4. Logging Persistente con \texttt{systemd-journald}}
+
+Per impostazione predefinita, se la directory \texttt{/var/log/journal} esiste (in RHEL 9 \texttt{Storage=auto} è il default), \texttt{journald} salva i log in modo persistente; se invece la directory non esiste o \texttt{Storage=volatile}, i log vengono tenuti in \texttt{/run/log/journal} (tmpfs in RAM) e \textbf{persi al reboot}.
+
+\subsection{Configurare \texttt{journald} Persistente (Task Frequente EX200)}
+
+\begin{enumerate}
+  \item Modifica \texttt{/etc/systemd/journald.conf} (o meglio crea un drop-in \texttt{/etc/systemd/journald.conf.d/persistent.conf}):
+\end{enumerate}
+
+\begin{lstlisting}
+   [Journal]
+   Storage=persistent
+   SystemMaxUse=500M
+\end{lstlisting}
+
+\begin{enumerate}
+  \item Crea la directory (se assente) e riavvia \texttt{systemd-journald}:
+\end{enumerate}
+
+\begin{lstlisting}
+   mkdir -p /var/log/journal
+   systemd-tmpfiles --create --prefix /var/log/journal
+   systemctl restart systemd-journald
+\end{lstlisting}
+
+\begin{enumerate}
+  \item Verifica dopo un reboot:
+\end{enumerate}
+
+\begin{lstlisting}
+   journalctl --list-boots
+\end{lstlisting}
+
+Se compaiono almeno due righe (\texttt{-1} e \texttt{0}), i log sono persistenti!
+
+\subsection{Interrogare \texttt{journalctl}}
+
+\begin{lstlisting}
+# Log di una specifica unit dall'ultimo boot (-b), in tempo reale (-f)
+journalctl -u sshd.service -b -f
+
+# Filtra per priorita (emerg, alert, crit, err, warning, notice, info, debug)
+journalctl -p err..emerg --since "2026-01-01 09:00:00" --until "1 hour ago"
+
+# Filtra per PID o UID o eseguibile
+journalctl _PID=1234
+journalctl _UID=1000
+\end{lstlisting}
+
+\section{5. Gestione Processi, Segnali, Priorità (\texttt{nice}/\texttt{renice}) e \texttt{tuned}}
+
+\subsection{5.1 Ispezione e Segnali}
+
+\begin{lstlisting}
+# Vista completa processi con albero (-f / axf) o ordinata per CPU/MEM
+ps aux --sort=-%cpu | head -n 10
+ps -eo pid,ppid,user,ni,pri,%cpu,%mem,comm --sort=-%mem
+
+# Trova PID per nome o utente
+pgrep -u apache -l httpd
+
+# Invia segnali (kill -l lista tutti i segnali)
+kill -15 <PID>      # SIGTERM (default): chiusura pulita
+kill -9 <PID>       # SIGKILL: terminazione forzata immediata dal kernel
+kill -1 <PID>       # SIGHUP: ricarica configurazione
+pkill -u harry      # Termina tutti i processi dell'utente harry
+\end{lstlisting}
+
+\subsection{5.2 Priorità di Scheduling (\texttt{nice} e \texttt{renice})}
+
+Lo scheduler CFS (Completely Fair Scheduler) del kernel Linux assegna il tempo CPU in base al \textbf{valore di nice} compreso tra **\texttt{-20}\textbf{ (massima priorità) e }\texttt{+19}** (minima priorità). Default: \texttt{0}. Solo \texttt{root} può impostare valori negativi o abbassare il nice di un processo esistente.
+
+\begin{lstlisting}
+# Avvia un processo con priorita ridotta (+10) o elevata (-5, solo root)
+nice -n 10 tar -czf /tmp/backup.tar.gz /usr
+nice -n -5 /usr/local/bin/critical_job
+
+# Modifica la priorita di un processo gia in esecuzione (PID 2450)
+renice -n -10 -p 2450
+
+# Modifica la priorita di tutti i processi dell'utente natasha
+renice -n 5 -u natasha
+\end{lstlisting}
+
+\subsection{5.3 Profili di Performance con \texttt{tuned}}
+
+\texttt{tuned} è il demone RHEL 9 che ottimizza dinamicamente parametri kernel (\texttt{sysctl}), governor CPU, I/O scheduler e gestione energetica tramite profili predefiniti.
+
+\begin{lstlisting}
+# Assicurati che tuned sia attivo e abilitato
+systemctl enable --now tuned
+
+# Verifica il profilo consigliato per questo hardware/VM
+tuned-adm recommend
+# Output tipico su VM KVM: virtual-guest
+
+# Elenca tutti i profili disponibili e quello attivo
+tuned-adm list
+tuned-adm active
+
+# Applica il profilo consigliato (o quello richiesto dall'esame, es. throughput-performance)
+tuned-adm profile virtual-guest
+\end{lstlisting}
+
+\section{6. Gestione Utenti, Gruppi, Password Aging e \texttt{sudo}}
+
+\subsection{6.1 File Fondamentali}
+
+\par\vspace{4pt}
+{\footnotesize
+\begin{tabularx}{\textwidth}{>{\raggedright\arraybackslash}p{0.32\textwidth} >{\raggedright\arraybackslash}X}
+\toprule
+\textbf{File} & \textbf{Contenuto} \\
+\midrule
+\texttt{/etc/passwd} & \texttt{user:x:UID:GID:GECOS:home:shell} (leggibile da tutti; \texttt{x} indica password in shadow) \\
+\texttt{/etc/shadow} & Hash password (SHA-512/yescrypt), data ultima modifica, parametri aging (solo \texttt{root}) \\
+\texttt{/etc/group} & \texttt{groupname:x:GID:membri\_supplementari} \\
+\texttt{/etc/login.defs} & Valori \textbf{di default per i NUOVI utenti} (range UID/GID, \texttt{PASS\_MAX\_DAYS}, \texttt{PASS\_MIN\_DAYS}, \texttt{PASS\_WARN\_AGE}, \texttt{UMASK}) \\
+\texttt{/etc/skel/} & File template copiati nella home di ogni nuovo utente creato con \texttt{useradd -m} \\
+\bottomrule
+\end{tabularx}}
+\par\vspace{4pt}
+\subsection{6.2 Creazione e Modifica Utenti/Gruppi}
+
+\begin{lstlisting}
+# Crea gruppo con GID specifico
+groupadd -g 3000 sysmgrs
+
+# Crea utente con UID specifico (-u), gruppo supplementare (-G), commento (-c), shell non interattiva ...
+useradd -u 3533 -G sysmgrs -c "Service Account" -s /sbin/nologin sarah
+
+# ATTENZIONE: per AGGIUNGERE un gruppo supplementare a un utente esistente usa SEMPRE -aG!
+# Senza -a, usermod -G SOVRASCRIVE e rimuove tutti gli altri gruppi supplementari!
+usermod -aG wheel,sysmgrs natasha
+
+# Imposta password in modo non interattivo
+echo "RedHat123!" | passwd --stdin natasha
+
+# Blocca (-L) e sblocca (-U) un account (aggiunge/rimuove '!' in /etc/shadow)
+usermod -L harry
+usermod -U harry
+
+# Elimina utente e la sua home directory (-r)
+userdel -r tempuser
+\end{lstlisting}
+
+\subsection{6.3 Password Aging (\texttt{chage} e \texttt{/etc/login.defs})}
+
+\begin{itemize}
+  \item \textbf{Per i nuovi utenti futuri}: modifica \texttt{/etc/login.defs}:
+\end{itemize}
+
+\begin{lstlisting}
+  PASS_MAX_DAYS   90
+  PASS_MIN_DAYS   1
+  PASS_WARN_AGE   7
+\end{lstlisting}
+
+\begin{itemize}
+  \item \textbf{Per gli utenti già esistenti}: \texttt{login.defs} NON è retroattivo! Usa \texttt{chage}:
+\end{itemize}
+
+\begin{lstlisting}
+  # Visualizza policy corrente dell'utente
+  chage -l natasha
+
+  # Imposta scadenza password ogni 90 giorni (-M), avviso 7 giorni prima (-W),
+  # inattivita post-scadenza 10 giorni (-I), scadenza account il 2027-12-31 (-E)
+  chage -M 90 -W 7 -I 10 -E 2027-12-31 natasha
+
+  # Forza il cambio password al prossimo login
+  chage -d 0 natasha
+\end{lstlisting}
+
+\subsection{6.4 Privilegi \texttt{sudo} (\texttt{/etc/sudoers.d/})}
+
+Non modificare mai direttamente \texttt{/etc/sudoers}: crea sempre un file drop-in in \texttt{/etc/sudoers.d/} e validalo con \texttt{visudo}!
+
+\begin{lstlisting}
+# Crea regola: il gruppo sysmgrs puo eseguire qualsiasi comando come root senza password
+visudo -f /etc/sudoers.d/sysmgrs
+\end{lstlisting}
+
+Contenuto di \texttt{/etc/sudoers.d/sysmgrs}:
+
+\begin{lstlisting}
+%sysmgrs ALL=(ALL) NOPASSWD: ALL
+\end{lstlisting}
+
+Verifica sintassi di tutti i file sudoers:
+
+\begin{lstlisting}
+visudo -c
+\end{lstlisting}
+
+\section{7. Scheduling dei Task: \texttt{at}, \texttt{cron} e Systemd Timers}
+
+\subsection{7.1 \texttt{at} (Esecuzione Singola Pianificata)}
+
+Richiede il pacchetto \texttt{at} e il demone \texttt{atd} attivo (\texttt{systemctl enable --now atd}):
+
+\begin{lstlisting}
+echo "/usr/local/bin/backup.sh" | at now + 2 hours
+at 14:30 tomorrow <<< "logger 'Manutenzione avviata'"
+atq          # Lista job in coda
+atrm 3       # Rimuove job #3
+\end{lstlisting}
+
+\subsection{7.2 \texttt{cron} (Esecuzione Ricorrente)}
+
+Richiede \texttt{crond} attivo (\texttt{systemctl enable --now crond}).
+
+Sintassi dei 5 campi temporali:
+
+\begin{lstlisting}
+ minuto (0 - 59)
+  ora (0 - 23)
+   giorno del mese (1 - 31)
+    mese (1 - 12 o jan-dec)
+     giorno della settimana (0 - 7, 0 e 7 = domenica, sun-sat)
+    
+* * * * *  [utente (solo in /etc/cron.d/)]  comando
+\end{lstlisting}
+
+\begin{itemize}
+  \item \textbf{Crontab utente} (salvati in \texttt{/var/spool/cron/<user>}):
+\end{itemize}
+
+\begin{lstlisting}
+  # Modifica il crontab dell'utente natasha (come root)
+  crontab -u natasha -e
+  # Esempio: esegui ogni giorno alle 14:23
+  23 14 * * * /usr/bin/logger "EX200 in progress"
+
+  # Verifica
+  crontab -u natasha -l
+\end{lstlisting}
+
+\begin{itemize}
+  \item \textbf{Cron di sistema} (\texttt{/etc/cron.d/miojob}): include il \textbf{6\textdegree{} campo username}!
+\end{itemize}
+
+\begin{lstlisting}
+  # /etc/cron.d/healthcheck -- esegui ogni 5 minuti dal lunedi al venerdi come root
+  */5 * * * 1-5 root /usr/local/bin/check.sh
+\end{lstlisting}
+
+\begin{itemize}
+  \item \textbf{Controllo accessi}: \texttt{/etc/cron.allow} (se esiste, solo gli utenti elencati possono usare \texttt{cron}) e \texttt{/etc/cron.deny}.
+\end{itemize}
+
+\subsection{7.3 Systemd Timers (Alternativa Moderna a \texttt{cron})}
+
+Un systemd timer richiede \textbf{due unit} con lo stesso nome base in \texttt{/etc/systemd/system/}:
+
+\begin{enumerate}
+  \item \texttt{backup.service} (\texttt{Type=oneshot})
+  \item \texttt{backup.timer} (definisce la pianificazione \texttt{OnCalendar=} o \texttt{OnUnitActiveSec=})
+\end{enumerate}
+
+\begin{lstlisting}
+# /etc/systemd/system/backup.service
+[Unit]
+Description=Backup giornaliero configurazioni
+
+[Service]
+Type=oneshot
+ExecStart=/usr/bin/tar -czf /var/backups/etc.tar.gz /etc
+\end{lstlisting}
+
+\begin{lstlisting}
+# /etc/systemd/system/backup.timer
+[Unit]
+Description=Esegue backup.service ogni giorno alle 02:30
+
+[Timer]
+OnCalendar=*-*-* 02:30:00
+Persistent=true
+
+[Install]
+WantedBy=timers.target
+\end{lstlisting}
+
+Attivazione e verifica (si abilita il **\texttt{.timer}**, NON il \texttt{.service}!):
+
+\begin{lstlisting}
+systemctl daemon-reload
+systemctl enable --now backup.timer
+systemctl list-timers --all
+# Verifica la sintassi di un'espressione OnCalendar
+systemd-analyze calendar "Mon..Fri *-*-* 08:00:00"
+\end{lstlisting}
+
+\section{8. Trappole d'Esame EX200}
+
+\begin{enumerate}
+  \item **Dimenticare \texttt{touch /.autorelabel} durante il reset di \texttt{root}**: il sistema si riavvia, ma SELinux blocca il login di \texttt{root} e di tutti gli utenti. Se ti succede, rientra in \texttt{rd.break}, rimonta \texttt{/sysroot} in \texttt{rw}, \texttt{touch /sysroot/.autorelabel} e riavvia.
+  \item **Dimenticare \texttt{-a} in \texttt{usermod -aG}**: \texttt{usermod -G wheel natasha} rimuove \texttt{natasha} da tutti gli altri gruppi configurati nei task precedenti!
+  \item **Confondere \texttt{/etc/login.defs} con \texttt{chage}**: \texttt{login.defs} vale solo per i \textbf{nuovi} utenti creati \textit{dopo} la modifica; per utenti esistenti serve sempre \texttt{chage}.
+  \item **Dimenticare il campo utente in \texttt{/etc/cron.d/}** o metterlo in \texttt{crontab -e}: in \texttt{crontab -e} NON va messo lo username; in \texttt{/etc/cron.d/*} e \texttt{/etc/crontab} è obbligatorio.
+  \item **Usare \texttt{PATH} incompleto in \texttt{cron}**: \texttt{cron} ha un \texttt{\$PATH} minimale (\texttt{/usr/bin:/bin}). Usa sempre percorsi assoluti (es. \texttt{/usr/bin/logger}, \texttt{/usr/sbin/logrotate}).
+  \item **Abilitare \texttt{.service} invece di \texttt{.timer}**: per i systemd timers si esegue \texttt{systemctl enable --now nome.timer}.
+  \item **Dimenticare \texttt{systemctl enable} oltre a \texttt{start}**: un servizio avviato solo con \texttt{start} sarà spento dopo il reboot di grading. Usa sempre \texttt{systemctl enable --now}.
+\end{enumerate}
+
+
+\end{document}

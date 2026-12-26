@@ -1,0 +1,175 @@
+\documentclass[11pt,a4paper]{article}
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage[italian]{babel}
+\usepackage{lmodern}
+\usepackage[margin=2.0cm, headheight=15pt]{geometry}
+\usepackage{xcolor}
+\usepackage[most]{tcolorbox}
+\usepackage{listings}
+\usepackage{fancyhdr}
+\usepackage{hyperref}
+\usepackage{booktabs}
+\usepackage{tabularx}
+\usepackage{array}
+\usepackage{enumitem}
+
+\definecolor{navy}{HTML}{0F172A}
+\definecolor{academicblue}{HTML}{1D4ED8}
+\definecolor{tealaccent}{HTML}{0F766E}
+\definecolor{warmorange}{HTML}{C2410C}
+\definecolor{dangerred}{HTML}{B91C1C}
+\definecolor{slate}{HTML}{334155}
+\definecolor{codebg}{HTML}{F8FAFC}
+\definecolor{bluebg}{HTML}{EFF6FF}
+\definecolor{tealbg}{HTML}{F0FDFA}
+\definecolor{warnbg}{HTML}{FFF7ED}
+\definecolor{redbg}{HTML}{FEF2F2}
+
+\hypersetup{colorlinks=true, linkcolor=academicblue, urlcolor=tealaccent}
+\lstset{
+    basicstyle=\ttfamily\footnotesize,
+    backgroundcolor=\color{codebg},
+    frame=single,
+    rulecolor=\color{slate!30},
+    breaklines=true,
+    columns=fullflexible,
+    keepspaces=true,
+    xleftmargin=4pt,
+    xrightmargin=4pt
+}
+
+\pagestyle{fancy}\fancyhf{}
+\fancyhead[L]{\textcolor{slate}{\small\textbf{04 TERRAFORM --- Lezione 04}}}
+\fancyhead[R]{\textcolor{slate}{\small Modulo 03: State Engineering --- `terraform.tfstate`, Rem...}}
+\fancyfoot[C]{\textcolor{slate}{\small Accademia LEARN --- Pagina \thepage}}
+\renewcommand{\headrulewidth}{0.4pt}
+
+\newtcolorbox{defbox}[1]{colback=bluebg, colframe=academicblue, fonttitle=\bfseries, title={#1}, arc=3pt, boxrule=0.8pt, breakable}
+\newtcolorbox{profbox}[1]{colback=tealbg, colframe=tealaccent, fonttitle=\bfseries, title={#1}, arc=3pt, boxrule=0.8pt, breakable}
+\newtcolorbox{trapbox}[1]{colback=redbg, colframe=dangerred, fonttitle=\bfseries, title={#1}, arc=3pt, boxrule=0.8pt, breakable}
+
+\setlength{\parskip}{0.5em}
+\setlength{\parindent}{0pt}
+\setlist[itemize]{leftmargin=1.4em, itemsep=2pt, topsep=3pt}
+\setlist[enumerate]{leftmargin=1.6em, itemsep=2pt, topsep=3pt}
+
+\begin{document}
+
+\begin{tcolorbox}[colback=navy, colframe=navy, coltext=white, arc=4pt, boxrule=0pt, top=11pt, bottom=11pt, left=14pt, right=14pt]
+    {\small\texttt{ACCADEMIA LEARN --- CORSO UNIVERSITARIO: 04 TERRAFORM}}\\[0.25cm]
+    {\LARGE\bfseries Lezione 04: Modulo 03: State Engineering --- \texttt{terraform.tfstate}, Remote Backends, State Locking, Drift e Import}\\[0.25cm]
+    {\small\textcolor{cyan!70!white}{Dispensa Accademica \LaTeX/PDF $\bullet$ Sorgente: \texttt{docs/03\_State\_Engineering\_Locking\_e\_Drift.md}}}
+\end{tcolorbox}
+
+\tableofcontents
+\vspace{0.35cm}
+
+\begin{profbox}{Nota Accademica}
+\textbf{Obiettivo per il System Designer}: Lo **State (\texttt{terraform.tfstate})\textbf{ è il cuore pulsante --- e anche il componente più delicato --- di qualsiasi architettura Terraform. In questo modulo capiamo perché Terraform non può funzionare senza uno State, }perché committare \texttt{terraform.tfstate} su Git è una grave vulnerabilità di sicurezza\textbf{, come progettare un }Remote Backend con State Locking\textbf{, come funziona la }Drift Detection\textbf{ e come importare infrastruttura preesistente con i blocchi }\texttt{import \{\}}**.
+\end{profbox}
+
+\section{1. Perché Terraform Ha Bisogno del File \texttt{terraform.tfstate}?}
+
+Quando nel tuo file \texttt{main.tf} scrivi:
+
+\begin{lstlisting}
+resource "docker_network" "backend" {
+  name = "prod-backend-net"
+}
+\end{lstlisting}
+
+e lanci \texttt{terraform apply}, il Docker Daemon (o AWS) crea la rete e le assegna un ID univoco reale (es. \texttt{id = "7f83b1657ff1..."}). La prossima volta che lanci \texttt{terraform plan}, **come fa Terraform a sapere che il blocco HCL \texttt{docker\_network.backend} corrisponde esattamente alla rete con ID \texttt{"7f83b1657ff1..."} nel mondo reale?**
+
+Grazie al file JSON **\texttt{terraform.tfstate}\textbf{! Il file di stato svolge }3 funzioni vitali**:
+
+\begin{enumerate}
+  \item \textbf{Mapping Codice HCL \$\textbackslash{}leftrightarrow\$ Mondo Reale}: Associa il nome logico \texttt{docker\_network.backend} all'ID fisico \texttt{"7f83b1657ff1..."}.
+  \item \textbf{Tracciamento dei Metadati e delle Dipendenze}: Ricorda l'ordine di distruzione delle risorse anche dopo che hai rimosso il blocco dal file \texttt{.tf}!
+  \item \textbf{Performance \& Caching su Larga Scala}: In un cluster con 2.000 risorse cloud, permette di conoscere gli attributi senza dover attendere minuti di rate-limiting API (o con \texttt{terraform plan -refresh=false}).
+\end{enumerate}
+
+\section{2. Le 2 Regole d'Oro di Sicurezza dello State File}
+
+\begin{trapbox}{Attenzione \& Trappola di Produzione}
+**REGOLA 1: Non committare MAI \texttt{terraform.tfstate} o \texttt{terraform.tfstate.backup} su Git!**
+
+Perché? Perché **Terraform salva tutti gli attributi delle risorse in chiaro (Plaintext JSON) dentro \texttt{terraform.tfstate}**!
+
+Anche se hai marcato una variabile o un output con \texttt{sensitive = true} (che la nasconde con \texttt{(sensitive value)} sul terminale), la password del database generata, il certificato TLS privato o il token creato da una risorsa **sono scritti in chiaro dentro \texttt{terraform.tfstate}**!
+
+Aggiungi sempre nel tuo \texttt{.gitignore}:
+
+```gitignore
+
+.terraform/
+
+*.tfstate
+
+\textit{.tfstate.}
+
+*.tfvars
+
+tfplan
+
+\texttt{`}
+
+**REGOLA 2: Non modificare MAI \texttt{terraform.tfstate} a mano con un editor di testo!**
+
+Un singolo errore di sintassi JSON o numero \texttt{serial} errato corrompe lo stato dell'intera infrastruttura. Usa sempre i comandi ufficiali \texttt{terraform state mv} / \texttt{terraform state rm} o i blocchi dichiarativi \texttt{moved \{\}} e \texttt{removed \{\}}.
+\end{trapbox}
+
+\section{3. Architettura di Produzione per Team: Remote Backend + State Locking}
+
+Se lavori in un team di 3 System Designer e il file \texttt{terraform.tfstate} si trova solo sul laptop dello Sviluppatore A:
+
+\begin{enumerate}
+  \item Lo Sviluppatore B non può lanciare \texttt{terraform plan} perché non ha il file di stato aggiornato.
+  \item Se lo Sviluppatore A e la pipeline CI/CD lanciano \texttt{terraform apply} \textbf{nello stesso secondo}, entrambi leggono il vecchio stato e sovrascrivono le modifiche l'uno dell'altro, corrompendo l'infrastruttura!
+\end{enumerate}
+
+\subsection{ La Soluzione: Remote State Backend con Distributed Locking e Encryption at Rest}
+
+Configurando un blocco \texttt{backend} dentro \texttt{terraform \{\}}:
+
+\begin{enumerate}
+  \item \textbf{Condivisione Automatica}: Prima di ogni \texttt{plan} o \texttt{apply}, Terraform scarica in memoria l'ultima versione di \texttt{tfstate} dal bucket remoto (senza mai salvarla su disco locale!).
+  \item \textbf{State Locking Atomico}: Prima di iniziare, Terraform acquisisce un \textbf{Lock distribuito}. Se un collega o un'altra pipeline tenta di lanciare \texttt{apply} mentre il tuo è in corso, Terraform lo blocca dicendogli \textit{chi} detiene il lock e da quando!
+  \item \textbf{Object Versioning per Disaster Recovery}: Abilitando il \textit{Versioning} sul bucket S3/GCS dello stato, se un'operazione corrompe lo stato puoi ripristinare la versione di 5 minuti prima in 1 clic.
+\end{enumerate}
+
+\section{4. Drift Detection e Auto-Healing: Cosa Succede se Qualcuno Modifica le Risorse Fuori da Terraform?}
+
+Il \textbf{Configuration Drift} si verifica quando qualcuno modifica o cancella manualmente una risorsa gestita da Terraform (ad esempio eseguendo \texttt{docker rm -f <container>} a mano o modificando una porta dalla console web AWS).
+
+Come reagisce Terraform durante il successivo **\texttt{terraform plan}**?
+
+\begin{itemize}
+  \item **\texttt{terraform plan -refresh-only}\textbf{: Comando utilissimo in produzione per }rilevare il Drift senza modificare alcuna risorsa reale**: ti mostra semplicemente se qualcuno ha toccato manualmente qualcosa sul cloud rispetto all'ultimo \texttt{terraform apply}!
+\end{itemize}
+
+\section{5. Portare Risorse Preesistenti Sotto il Controllo di Terraform: Il Blocco Dichiarativo \texttt{import \{\}}}
+
+Cosa fai se in azienda esistono già 20 server o container creati a mano anni fa e vuoi iniziare a gestirli con Terraform \textbf{senza spegnerli né ricrearli}?
+
+Nelle versioni moderne di Terraform (\$\textbackslash{}ge 1.5\$), non serve più usare solo il vecchio comando imperativo \texttt{terraform import}: puoi usare il blocco dichiarativo **\texttt{import \{\}}** (che può persino generare il codice HCL per te!):
+
+\begin{lstlisting}
+# 1. Dichiari quale oggetto reale esistente (id) vuoi importare e a quale blocco resource associarlo:
+import {
+  id = "id-reale-della-risorsa-esistente"
+  to = docker_network.legacy_net
+}
+
+# 2. Scrivi (o fai generare a Terraform con: terraform plan -generate-config-out=generated.tf)
+#    il blocco resource corrispondente:
+resource "docker_network" "legacy_net" {
+  name   = "rete-creata-a-mano"
+  driver = "bridge"
+}
+\end{lstlisting}
+
+Quando esegui \texttt{terraform plan} e \texttt{terraform apply}, Terraform **importa la risorsa esistente nel file \texttt{terraform.tfstate} a caldo, con zero downtime e zero distruzioni**!
+
+
+\end{document}

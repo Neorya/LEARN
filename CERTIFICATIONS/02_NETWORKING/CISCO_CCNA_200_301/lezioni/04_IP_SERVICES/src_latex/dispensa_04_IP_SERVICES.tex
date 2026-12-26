@@ -1,0 +1,271 @@
+\documentclass[11pt,a4paper]{article}
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage[italian]{babel}
+\usepackage{lmodern}
+\usepackage[margin=2.0cm, headheight=15pt]{geometry}
+\usepackage{xcolor}
+\usepackage[most]{tcolorbox}
+\usepackage{listings}
+\usepackage{fancyhdr}
+\usepackage{hyperref}
+\usepackage{booktabs}
+\usepackage{tabularx}
+\usepackage{array}
+\usepackage{enumitem}
+
+\definecolor{navy}{HTML}{0F172A}
+\definecolor{academicblue}{HTML}{1D4ED8}
+\definecolor{tealaccent}{HTML}{0F766E}
+\definecolor{warmorange}{HTML}{C2410C}
+\definecolor{dangerred}{HTML}{B91C1C}
+\definecolor{slate}{HTML}{334155}
+\definecolor{codebg}{HTML}{F8FAFC}
+\definecolor{bluebg}{HTML}{EFF6FF}
+\definecolor{tealbg}{HTML}{F0FDFA}
+\definecolor{warnbg}{HTML}{FFF7ED}
+\definecolor{redbg}{HTML}{FEF2F2}
+
+\hypersetup{colorlinks=true, linkcolor=academicblue, urlcolor=tealaccent}
+\lstset{
+    basicstyle=\ttfamily\footnotesize,
+    backgroundcolor=\color{codebg},
+    frame=single,
+    rulecolor=\color{slate!30},
+    breaklines=true,
+    columns=fullflexible,
+    keepspaces=true,
+    xleftmargin=4pt,
+    xrightmargin=4pt
+}
+
+\pagestyle{fancy}\fancyhf{}
+\fancyhead[L]{\textcolor{slate}{\small\textbf{CISCO CCNA 200 301 --- Lezione 04}}}
+\fancyhead[R]{\textcolor{slate}{\small Dominio 4: IP Services (10\%)}}
+\fancyfoot[C]{\textcolor{slate}{\small Accademia LEARN --- Pagina \thepage}}
+\renewcommand{\headrulewidth}{0.4pt}
+
+\newtcolorbox{defbox}[1]{colback=bluebg, colframe=academicblue, fonttitle=\bfseries, title={#1}, arc=3pt, boxrule=0.8pt, breakable}
+\newtcolorbox{profbox}[1]{colback=tealbg, colframe=tealaccent, fonttitle=\bfseries, title={#1}, arc=3pt, boxrule=0.8pt, breakable}
+\newtcolorbox{trapbox}[1]{colback=redbg, colframe=dangerred, fonttitle=\bfseries, title={#1}, arc=3pt, boxrule=0.8pt, breakable}
+
+\setlength{\parskip}{0.5em}
+\setlength{\parindent}{0pt}
+\setlist[itemize]{leftmargin=1.4em, itemsep=2pt, topsep=3pt}
+\setlist[enumerate]{leftmargin=1.6em, itemsep=2pt, topsep=3pt}
+
+\begin{document}
+
+\begin{tcolorbox}[colback=navy, colframe=navy, coltext=white, arc=4pt, boxrule=0pt, top=11pt, bottom=11pt, left=14pt, right=14pt]
+    {\small\texttt{ACCADEMIA LEARN --- CORSO UNIVERSITARIO: CISCO CCNA 200 301}}\\[0.25cm]
+    {\LARGE\bfseries Lezione 04: Dominio 4: IP Services (10\%)}\\[0.25cm]
+    {\small\textcolor{cyan!70!white}{Dispensa Accademica \LaTeX/PDF $\bullet$ Sorgente: \texttt{docs/04\_IP\_SERVICES.md}}}
+\end{tcolorbox}
+
+\tableofcontents
+\vspace{0.35cm}
+
+Il Dominio 4 copre i servizi essenziali che rendono operativa, osservabile e controllabile una rete aziendale: NAT/PAT, NTP, DHCP, DNS, SNMP, Syslog, QoS, SSH e trasferimento file.
+
+\section{1. NAT (Network Address Translation) e PAT (Port Address Translation)}
+
+NAT traduce indirizzi IPv4 privati (RFC 1918) in indirizzi pubblici instradabili su Internet, risolvendo l'esaurimento degli indirizzi IPv4.
+
+\subsection{I 4 Indirizzi NAT (Terminologia Cisco Obbligatoria)}
+
+\par\vspace{4pt}
+{\footnotesize
+\begin{tabularx}{\textwidth}{>{\raggedright\arraybackslash}p{0.24\textwidth} >{\raggedright\arraybackslash}p{0.28\textwidth} >{\raggedright\arraybackslash}X}
+\toprule
+\textbf{Termine} & \textbf{Significato} & \textbf{Esempio Tipico} \\
+\midrule
+\textbf{Inside Local (IL)} & IP privato assegnato a un host dentro la LAN & \texttt{192.168.1.10} \\
+\textbf{Inside Global (IG)} & IP pubblico con cui l'host interno appare su Internet & \texttt{203.0.113.5} \\
+\textbf{Outside Global (OG)} & IP pubblico reale del server remoto su Internet & \texttt{8.8.8.8} \\
+\textbf{Outside Local (OL)} & IP con cui il server esterno appare dentro la LAN (quasi sempre uguale a OG) & \texttt{8.8.8.8} \\
+\bottomrule
+\end{tabularx}}
+\par\vspace{4pt}
+\subsection{Le 3 Tipologie di NAT}
+
+\begin{enumerate}
+  \item \textbf{Static NAT (1:1):} Mappa permanentemente 1 IP privato a 1 IP pubblico (ideale per pubblicare un web server interno raggiungibile da Internet).
+  \item \textbf{Dynamic NAT (Pool M:N):} Mappa un IP privato al primo IP pubblico libero di un pool; se il pool si esaurisce, i nuovi host non navigano.
+  \item \textbf{PAT / NAT Overload (Molti:1):} Mappa migliaia di host privati su \textbf{un singolo IP pubblico} (o sull'interfaccia WAN), distinguendo le sessioni grazie a \textbf{numeri di porta sorgente TCP/UDP univoci} (fino a \textasciitilde{}65.000 sessioni per IP).
+\end{enumerate}
+
+\subsection{Configurazione Cisco IOS --- Static NAT e PAT (Overload)}
+
+\begin{lstlisting}
+! 1. Definizione delle interfacce Inside e Outside (OBBLIGATORIO!):
+Router(config)# interface GigabitEthernet0/0
+Router(config-if)# ip nat inside
+Router(config)# interface GigabitEthernet0/1
+Router(config-if)# ip nat outside
+
+! 2A. Static NAT (Web Server interno 192.168.1.100 -> Pubblico 203.0.113.10):
+Router(config)# ip nat inside source static 192.168.1.100 203.0.113.10
+
+! 2B. PAT / NAT Overload sull'interfaccia WAN:
+Router(config)# access-list 1 permit 192.168.1.0 0.0.0.255
+Router(config)# ip nat inside source list 1 interface GigabitEthernet0/1 overload
+
+! 2C. PAT su Pool di IP pubblici:
+Router(config)# ip nat pool PUB_POOL 203.0.113.10 203.0.113.14 netmask 255.255.255.248
+Router(config)# ip nat inside source list 1 pool PUB_POOL overload
+
+! Comandi di verifica:
+Router# show ip nat translations
+Router# show ip nat statistics
+Router# clear ip nat translation *
+\end{lstlisting}
+
+\section{2. NTP (Network Time Protocol --- UDP 123)}
+
+Mantiene sincronizzati gli orologi di tutti i dispositivi di rete (fondamentale per correlare log Syslog, certificati PKI e indagini forensi).
+
+\begin{itemize}
+  \item \textbf{Architettura a Stratum (0--15):}
+  \item \textbf{Stratum 0:} Sorgenti atomiche / GPS (non connesse direttamente in rete IP).
+  \item \textbf{Stratum 1:} Server NTP sincronizzati direttamente con uno Stratum 0.
+  \item \textbf{Stratum 2..15:} Client/server a \$N\$ hop da uno Stratum 0 (\textbf{Stratum 16 = non sincronizzato}).
+  \item Un router può fungere da sorgente locale con \texttt{ntp master <stratum>}.
+\end{itemize}
+
+\begin{lstlisting}
+Router(config)# ntp server 10.0.0.10 prefer
+Router(config)# ntp master 3
+Router# show ntp status
+Router# show ntp associations
+\end{lstlisting}
+
+\section{3. DHCP (Dynamic Host Configuration Protocol --- UDP 67/68) e DNS}
+
+\subsection{Processo DORA (DHCPv4)}
+
+\begin{enumerate}
+  \item \textbf{Discover} (Client $\rightarrow$ Broadcast \texttt{255.255.255.255}, src \texttt{0.0.0.0}, dst port \texttt{67})
+  \item \textbf{Offer} (Server $\rightarrow$ Client, propone IP, mask, gateway, DNS, lease time)
+  \item \textbf{Request} (Client $\rightarrow$ Broadcast, accetta l'offerta di uno specifico server)
+  \item \textbf{Acknowledge} (Server $\rightarrow$ Client, conferma finale e registra il binding)
+\end{enumerate}
+
+\subsection{DHCP Relay Agent (\texttt{ip helper-address})}
+
+Poiché i router \textbf{bloccano i broadcast} tra VLAN diverse, se il server DHCP si trova in una VLAN centralizzata (\texttt{10.0.100.10}), si configura \texttt{ip helper-address} sull'\textbf{interfaccia del router (o SVI) rivolta verso i client}: il router trasforma il broadcast DHCP Discover in un pacchetto \textbf{unicast} verso il server DHCP.
+
+\begin{lstlisting}
+! Router come DHCP Server:
+Router(config)# ip dhcp excluded-address 192.168.10.1 192.168.10.20
+Router(config)# ip dhcp pool LAN_VENDITE
+Router(dhcp-config)# network 192.168.10.0 255.255.255.0
+Router(dhcp-config)# default-router 192.168.10.1
+Router(dhcp-config)# dns-server 8.8.8.8 1.1.1.1
+Router(dhcp-config)# lease 3
+
+! Router come DHCP Relay Agent (sull'interfaccia verso i client!):
+Router(config)# interface GigabitEthernet0/0.10
+Router(config-subif)# ip helper-address 10.0.100.10
+
+! Router come DHCP Client (es. verso ISP):
+Router(config)# interface GigabitEthernet0/1
+Router(config-if)# ip address dhcp
+
+Router# show ip dhcp binding
+\end{lstlisting}
+
+\subsection{DNS (Domain Name System --- UDP/TCP 53)}
+
+Traduce nomi FQDN in indirizzi IP (\texttt{A} per IPv4, \texttt{AAAA} per IPv6, \texttt{CNAME} alias, \texttt{MX} mail, \texttt{PTR} reverse lookup).
+
+\begin{itemize}
+  \item \textbf{UDP 53:} Query standard. \textbf{TCP 53:} Zone transfer (AXFR/IXFR) e risposte > 512 byte (o DNSSEC).
+  \item Su Cisco IOS: \texttt{ip domain lookup}, \texttt{ip name-server 8.8.8.8}.
+\end{itemize}
+
+\section{4. SNMP (Simple Network Management Protocol) e Syslog}
+
+\subsection{SNMP (UDP 161 Polling / UDP 162 Trap \& Inform)}
+
+Consente a un \textbf{NMS (Network Management Station)} di monitorare e gestire i dispositivi di rete tramite variabili organizzate gerarchicamente nel \textbf{MIB (Management Information Base)} identificate da \textbf{OID}.
+
+\begin{itemize}
+  \item \textbf{Operazioni:} \texttt{Get} / \texttt{GetNext} / \texttt{GetBulk} (NMS legge l'Agent), \texttt{Set} (NMS modifica l'Agent), \texttt{Trap} (notifica asincrona non confermata dall'Agent all'NMS), \texttt{Inform} (Trap con ACK di conferma!).
+  \item \textbf{Versioni SNMP:}
+  \item \textbf{SNMPv1 / SNMPv2c:} Autenticazione tramite \textit{Community String} in chiaro (\texttt{RO} Read-Only, \texttt{RW} Read-Write) $\rightarrow$ \textbf{insicure}.
+  \item \textbf{SNMPv3 (Raccomandato):} Supporta modelli di sicurezza:
+  \item \texttt{noAuthNoPriv}: solo username, nessuna cifratura.
+  \item \texttt{authNoPriv}: autenticazione (SHA/MD5), nessuna cifratura.
+  \item **\texttt{authPriv}\textbf{: autenticazione (SHA) + cifratura payload (}AES**) $\rightarrow$ massimo livello di sicurezza!
+\end{itemize}
+
+\subsection{Syslog (UDP 514) --- I 8 Livelli di Severità (0--7)}
+
+\begin{profbox}{Nota Accademica}
+\textbf{Regola mnemonica (0 $\rightarrow$ 7):} \textit{Every Awesome Cisco Engineer Will Need Icecream Daily}
+\end{profbox}
+
+\par\vspace{4pt}
+{\footnotesize
+\begin{tabularx}{\textwidth}{>{\raggedright\arraybackslash}p{0.24\textwidth} >{\raggedright\arraybackslash}p{0.28\textwidth} >{\raggedright\arraybackslash}X}
+\toprule
+\textbf{Livello} & \textbf{Nome} & \textbf{Descrizione} \\
+\midrule
+\textbf{0} & \textbf{Emergencies} & Sistema inutilizzabile \\
+\textbf{1} & \textbf{Alerts} & Azione immediata richiesta \\
+\textbf{2} & \textbf{Critical} & Condizioni critiche \\
+\textbf{3} & \textbf{Errors} & Condizioni di errore \\
+\textbf{4} & \textbf{Warnings} & Avvisi di potenziali problemi \\
+\textbf{5} & \textbf{Notifications} & Eventi normali ma significativi (es. interfaccia \texttt{up/down}) \\
+\textbf{6} & \textbf{Informational} & Messaggi informativi \\
+\textbf{7} & \textbf{Debugging} & Output di debug dettagliato \\
+\bottomrule
+\end{tabularx}}
+\par\vspace{4pt}
+\begin{profbox}{Nota Accademica}
+\textbf{Regola d'esame:} Se configuri \texttt{logging trap warnings} (livello 4), il dispositivo invierà al server Syslog tutti i messaggi di severità \textbf{da 0 fino a 4} (cioè i livelli numericamente \textbf{inferiori o uguali} al livello configurato!).
+\end{profbox}
+
+\begin{lstlisting}
+Router(config)# logging host 10.0.100.50
+Router(config)# logging trap informational
+Router(config)# service timestamps log datetime msec
+Router(config)# logging buffered 16384
+Router# show logging
+\end{lstlisting}
+
+\section{5. Fondamenti di QoS (Quality of Service)}
+
+La QoS gestisce la congestione di rete dando priorità al traffico sensibile a \textbf{Latenza (Delay)}, \textbf{Jitter} (variazione della latenza) e \textbf{Packet Loss} (come \textbf{VoIP} e \textbf{Video Conferencing}, che richiedono: latenza < 150 ms, jitter < 30 ms, loss < 1\%).
+
+\subsection{I 4 Meccanismi Principali di QoS}
+
+\begin{enumerate}
+  \item \textbf{Classification \& Marking (Trust Boundary):} - Identifica i flussi (ACL, NBAR2) e li marca il più vicino possibile alla sorgente (Telefono IP o Switch Access). - \textbf{Layer 2 (Frame 802.1Q):} Campo \textbf{CoS (Class of Service / PCP)} --- 3 bit (valori \texttt{0}--\texttt{7}; VoIP = \textbf{CoS 5}). - \textbf{Layer 3 (Header IP):} Campo \textbf{DSCP (Differentiated Services Code Point)} --- 6 bit (64 valori \texttt{0}--\texttt{63}): - **\texttt{EF} (Expedited Forwarding, DSCP 46):\textbf{ Traffico }VoIP\textbf{ (bassa latenza prioritaria). - }\texttt{AF} (Assured Forwarding, es. AF41):\textbf{ Video, applicazioni critiche. - }\texttt{CS} (Class Selector):\textbf{ Retrocompatibilità con IP Precedence (es. CS3 segnalazione VoIP). - }\texttt{BE} (Best Effort, DSCP 0):** Traffico dati standard.
+  \item \textbf{Queuing \& Congestion Management:} - \textbf{CBWFQ (Class-Based Weighted Fair Queuing):} Garantisce banda minima a ciascuna classe. - \textbf{LLQ (Low Latency Queuing):} Aggiunge una \textbf{Priority Queue (PQ)} rigorosa sopra CBWFQ per VoIP/Video, evitando che la PQ monopolizzi l'intero link.
+  \item \textbf{Congestion Avoidance:} - \textbf{WRED (Weighted Random Early Detection):} Scarta selettivamente pacchetti TCP prima che la coda si riempia del tutto, prevenendo il \textit{TCP Global Synchronization} (Tail Drop).
+  \item \textbf{Policing vs Shaping:} - \textbf{Policing:} Scarta (o rimarca) immediatamente il traffico che supera il limite (usato in ingresso/uscita dagli ISP; crea picchi a dente di sega e ritrasmissioni TCP). - \textbf{Shaping:} \textbf{Bufferizza (accoda)} il traffico in eccesso e lo rilascia in modo fluido nel tempo (usato solo in \textbf{uscita / egress}; riduce i drop ma aumenta leggermente la latenza).
+\end{enumerate}
+
+\section{6. Gestione Remota Sicura (SSH vs Telnet) e Trasferimento File}
+
+\begin{itemize}
+  \item \textbf{Telnet (TCP 23):} Trasmette credenziali e comandi \textbf{in chiaro} $\rightarrow$ vietato in produzione.
+  \item \textbf{SSHv2 (TCP 22):} Cifra l'intera sessione di gestione. Requisiti su Cisco IOS: 1. Hostname (diverso da \texttt{Router}) + \texttt{ip domain-name azienda.local} 2. Generazione chiavi RSA (\texttt{crypto key generate rsa modulus 2048}) 3. Utente locale (\texttt{username admin privilege 15 secret C1sc0!2026}) 4. \texttt{ip ssh version 2} 5. Su \texttt{line vty 0 15}: \texttt{login local} e \texttt{transport input ssh}
+  \item \textbf{TFTP (UDP 69):} Semplice, nessuna autenticazione, nessuna cifratura (usato per piccoli trasferimenti in LAN protetta).
+  \item \textbf{FTP (TCP 21 Control / TCP 20 Data):} Autenticazione in chiaro, affidabile (TCP).
+  \item \textbf{SCP / SFTP (TCP 22):} Trasferimento cifrato su SSH (consigliato per backup di IOS e configurazioni).
+\end{itemize}
+
+\section{Riepilogo Rapido per l'Esame (Dominio 4)}
+
+\begin{itemize}
+  \item PAT = \texttt{ip nat inside source list <ACL> interface <OUT\_IF> overload} + \texttt{ip nat inside} / \texttt{ip nat outside}.
+  \item \texttt{ip helper-address <DHCP\_SERVER\_IP>} va sull'interfaccia del router \textbf{verso i client}.
+  \item SNMPv3 **\texttt{authPriv}** = autenticazione + cifratura (AES). Trap = non confermato; Inform = confermato.
+  \item Syslog \texttt{logging trap <livello>} invia **da 0 fino a \texttt{<livello>}** (0 = Emergencies, 7 = Debugging).
+  \item QoS VoIP = \textbf{DSCP EF (46)} / \textbf{CoS 5} / \textbf{LLQ}. \textbf{Shaping} bufferizza (solo egress); \textbf{Policing} scarta/rimarca.
+\end{itemize}
+
+
+\end{document}

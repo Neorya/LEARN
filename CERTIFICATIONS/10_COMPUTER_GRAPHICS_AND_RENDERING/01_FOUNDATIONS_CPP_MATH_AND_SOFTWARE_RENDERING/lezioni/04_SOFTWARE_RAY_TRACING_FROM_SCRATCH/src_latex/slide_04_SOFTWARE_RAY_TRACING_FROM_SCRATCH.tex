@@ -1,0 +1,203 @@
+\documentclass[aspectratio=169,10pt]{beamer}
+\usetheme{Madrid}
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage[italian]{babel}
+\usepackage{lmodern}
+\usepackage{booktabs}
+\usepackage{tabularx}
+\usepackage{array}
+\usepackage{xcolor}
+\usepackage{listings}
+
+\definecolor{navy}{HTML}{0F172A}
+\definecolor{academicblue}{HTML}{1D4ED8}
+\definecolor{tealaccent}{HTML}{0F766E}
+\definecolor{warmorange}{HTML}{C2410C}
+\definecolor{softbg}{HTML}{F1F5F9}
+
+\setbeamercolor{palette primary}{bg=navy,fg=white}
+\setbeamercolor{palette secondary}{bg=academicblue,fg=white}
+\setbeamercolor{palette tertiary}{bg=tealaccent,fg=white}
+\setbeamercolor{structure}{fg=academicblue}
+\setbeamercolor{frametitle}{bg=navy,fg=white}
+\setbeamercolor{title}{bg=navy,fg=white}
+\setbeamercolor{block title}{bg=academicblue,fg=white}
+\setbeamercolor{block body}{bg=softbg,fg=black}
+\setbeamercolor{block title example}{bg=tealaccent,fg=white}
+\setbeamercolor{block title alerted}{bg=warmorange,fg=white}
+\setbeamertemplate{navigation symbols}{}
+
+\lstset{
+    basicstyle=\ttfamily\scriptsize,
+    backgroundcolor=\color{softbg},
+    frame=single,
+    rulecolor=\color{navy!25},
+    breaklines=true,
+    columns=fullflexible
+}
+
+\title[01 FOUNDATIONS CPP MATH AN --- Lez. 04]{Lezione 04: 04 --- Software Ray Tracing da Zero: Intersezioni, Materiali e BVH}
+\subtitle{Corso Universitario --- 01 FOUNDATIONS CPP MATH AND SOFTWARE RENDERING}
+\author[Accademia LEARN]{Accademia LEARN}
+\institute[LEARN]{Materiale Didattico Ufficiale}
+\date{A.A. 2026/2027}
+
+\begin{document}
+
+\begin{frame}
+    \titlepage
+\end{frame}
+
+\begin{frame}{Agenda della Lezione 04}
+    \begin{enumerate}
+        \item 1. Equazione del Raggio e Camera Thin-Lens
+        \item 2. Intersezioni Analitiche Fondamentali
+        \item 3. Materiali Fisici: Lambertian, Metal e Dielectric
+        \item 4. Accelerazione Spaziale: BVH (Bounding Volume Hierarchy)
+    \end{enumerate}
+\end{frame}
+
+\begin{frame}[fragile,allowframebreaks]{Inquadramento e Obiettivi}
+Mentre la rasterizzazione proietta i triangoli sullo schermo per trovare quali pixel coprono, il \textbf{Ray Tracing} inverte il problema: lancia raggi dalla camera attraverso ciascun pixel per scoprire quale superficie colpiscono per prima, simulando naturalmente riflessioni, rifrazioni, ombre morbide e illuminazione globale.\par\smallskip
+\end{frame}
+
+\begin{frame}[fragile,allowframebreaks]{1. Equazione del Raggio e Camera Thin-Lens}
+Un raggio è una semiretta parametrica definita da origine \$\textbackslash{}mathbf\{O\}\$ e direzione \$\textbackslash{}mathbf\{D\}\$ (preferibilmente unitaria) per \$t \textbackslash{}in [t\_\{\textbackslash{}min\}, t\_\{\textbackslash{}max\}]\$:\par\smallskip
+\$\$\textbackslash{}mathbf\{P\}(t) = \textbackslash{}mathbf\{O\} + t\textbackslash{}mathbf\{D\}\$\$\par\smallskip
+\begin{itemize}
+  \item \textbf{Anti-Shadow Acne:} dopo un rimbalzo su una superficie, non si parte mai da \$t\_\{\textbackslash{}min\} = 0\$, altrimenti errori di arrotondamento floating-point fanno re-intersecare il raggio con la \textbf{stessa} superficie! Si usa un offset \$t\_\{\textbackslash{}min\} = 10\^{}\{-4\}\$ oppure (più robusto a qualsiasi scala) si sposta \$\textbackslash{}mathbf\{O\}\$ lungo la normale con \texttt{offsetRayOrigin} (Wächter \& Binder, \textit{Ray Tracing Gems}).
+  \item \textbf{Depth of Field (Thin-Lens Model):} invece di far partire tutti i raggi da un singolo punto \textit{pinhole}, campioniamo un punto casuale su un disco di raggio \$r\_\{\textbackslash{}text\{lens\}\} = \textbackslash{}text\{aperture\}/2\$ centrato sulla camera e puntiamo il raggio verso il punto sul piano di messa a fuoco (\textit{focus plane}) a distanza \$f\_\{\textbackslash{}text\{dist\}\}\$.
+\end{itemize}
+\end{frame}
+
+\begin{frame}[fragile,allowframebreaks]{2. Intersezioni Analitiche Fondamentali}
+\medskip\textbf{\textcolor{academicblue}{2.1 Raggio -- Sfera}}\par\smallskip
+Sfera di centro \$\textbackslash{}mathbf\{C\}\$ e raggio \$R\$: \$\textbackslash{}|\textbackslash{}mathbf\{P\}(t) - \textbackslash{}mathbf\{C\}\textbackslash{}|\^{}2 = R\^{}2\$. Posto \$\textbackslash{}mathbf\{L\} = \textbackslash{}mathbf\{O\} - \textbackslash{}mathbf\{C\}\$:\par\smallskip
+\$\$(\textbackslash{}mathbf\{D\}\textbackslash{}cdot\textbackslash{}mathbf\{D\})t\^{}2 + 2(\textbackslash{}mathbf\{L\}\textbackslash{}cdot\textbackslash{}mathbf\{D\})t + (\textbackslash{}mathbf\{L\}\textbackslash{}cdot\textbackslash{}mathbf\{L\} - R\^{}2) = 0\$\$\par\smallskip
+Con \$a = \textbackslash{}mathbf\{D\}\textbackslash{}cdot\textbackslash{}mathbf\{D\}\$, \$h = -\textbackslash{}mathbf\{L\}\textbackslash{}cdot\textbackslash{}mathbf\{D\}\$ (forma ridotta che elimina il fattore 2) e \$c = \textbackslash{}mathbf\{L\}\textbackslash{}cdot\textbackslash{}mathbf\{L\} - R\^{}2\$, il discriminante è \$\textbackslash{}Delta = h\^{}2 - ac\$:\par\smallskip
+\begin{itemize}
+  \item Se \$\textbackslash{}Delta < 0\$: nessuna intersezione.
+  \item Altrimenti \$t = \textbackslash{}frac\{h \textbackslash{}pm \textbackslash{}sqrt\{\textbackslash{}Delta\}\}\{a\}\$: prendiamo la radice più piccola in \$[t\_\{\textbackslash{}min\}, t\_\{\textbackslash{}max\}]\$.
+  \item La normale uscente è \$\textbackslash{}mathbf\{N\} = (\textbackslash{}mathbf\{P\}(t) - \textbackslash{}mathbf\{C\}) / R\$.
+\end{itemize}
+\medskip\textbf{\textcolor{academicblue}{2.2 Raggio -- Triangolo: Algoritmo di Möller--Trumbore (1997)}}\par\smallskip
+L'algoritmo più usato nell'industria: calcola intersezione e \textbf{coordinate baricentriche \$(u, v)\$} direttamente senza precalcolare il piano del triangolo!\par\smallskip
+Dato il triangolo \$(V\_0, V\_1, V\_2)\$ con lati \$\textbackslash{}mathbf\{E\}\_1 = V\_1 - V\_0\$ e \$\textbackslash{}mathbf\{E\}\_2 = V\_2 - V\_0\$, imponiamo: \$\$\textbackslash{}mathbf\{O\} + t\textbackslash{}mathbf\{D\} = (1 - u - v)V\_0 + u V\_1 + v V\_2 \textbackslash{}implies \textbackslash{}begin\{pmatrix\} -\textbackslash{}mathbf\{D\} \& \textbackslash{}mathbf\{E\}\_1 \& \textbackslash{}mathbf\{E\}\_2 \textbackslash{}end\{pmatrix\} \textbackslash{}begin\{pmatrix\} t \textbackslash{}\textbackslash{} u \textbackslash{}\textbackslash{} v \textbackslash{}end\{pmatrix\} = \textbackslash{}mathbf\{O\} - V\_0\$\$\par\smallskip
+Risolvendo con la \textbf{regola di Cramer} e il prodotto misto \$\textbackslash{}det(\textbackslash{}mathbf\{a\}, \textbackslash{}mathbf\{b\}, \textbackslash{}mathbf\{c\}) = (\textbackslash{}mathbf\{a\} \textbackslash{}times \textbackslash{}mathbf\{b\}) \textbackslash{}cdot \textbackslash{}mathbf\{c\}\$:\par\smallskip
+\begin{lstlisting}
+struct HitInfo { float t, u, v; };
+
+inline bool intersectTriangleMT(
+    const Vec3& orig, const Vec3& dir,
+    const Vec3& v0, const Vec3& v1, const Vec3& v2,
+    float tMin, float tMax, HitInfo& out) noexcept
+{
+    constexpr float EPS = 1e-7f;
+    const Vec3 e1 = v1 - v0;
+    const Vec3 e2 = v2 - v0;
+    const Vec3 pvec = cross(dir, e2);
+    const float det = dot(e1, pvec);
+
+    // Se back-face culling attivo: if (det < EPS) return false;
+    if (std::fabs(det) < EPS) return false; // Raggio parallelo al triangolo
+
+# ...
+\end{lstlisting}
+\medskip\textbf{\textcolor{academicblue}{2.3 Raggio -- AABB: Metodo Slab di Kay--Kajiya (Branchless)}}\par\smallskip
+Un \textbf{AABB} (\textit{Axis-Aligned Bounding Box}) è l'intersezione di 3 coppie di piani paralleli (\textit{slabs}) lungo \$X, Y, Z\$. Precalcolando \texttt{invDir = 1.0f / ray.dir} una sola volta per raggio:\par\smallskip
+\begin{lstlisting}
+struct AABB { Vec3 bmin, bmax; };
+
+inline bool intersectAABB(const Vec3& orig, const Vec3& invDir,
+                          const AABB& box, float tMin, float tMax) noexcept {
+    for (int axis = 0; axis < 3; ++axis) {
+        float t0 = (box.bmin[axis] - orig[axis]) * invDir[axis];
+        float t1 = (box.bmax[axis] - orig[axis]) * invDir[axis];
+        if (t0 > t1) std::swap(t0, t1);
+        tMin = std::max(tMin, t0);
+        tMax = std::min(tMax, t1);
+        if (tMax < tMin) return false;
+    }
+    return true;
+}
+\end{lstlisting}
+\end{frame}
+
+\begin{frame}[fragile,allowframebreaks]{3. Materiali Fisici: Lambertian, Metal e Dielectric}
+\medskip\textbf{\textcolor{academicblue}{3.1 Lambertian (Diffuso Opaco)}}\par\smallskip
+Una superficie idealmente diffusa riflette la luce con probabilità proporzionale a \$\textbackslash{}cos\textbackslash{}theta\$ rispetto alla normale \$\textbackslash{}mathbf\{N\}\$. Un metodo geometrico elegante (senza trigonometria!) consiste nel generare un vettore unitario casuale sulla sfera \$\textbackslash{}mathbf\{u\}\$ e sommarlo a \$\textbackslash{}mathbf\{N\}\$: \$\$\textbackslash{}mathbf\{D\}\_\{\textbackslash{}text\{scatter\}\} = \textbackslash{}text\{normalize\}(\textbackslash{}mathbf\{N\} + \textbackslash{}mathbf\{u\})\$\$ *(Attenzione al caso degenere: se \$\textbackslash{}mathbf\{u\} \textbackslash{}approx -\textbackslash{}mathbf\{N\}\$, la somma è nulla! Controllare \texttt{nearZero()} e ripiegare su \$\textbackslash{}mathbf\{N\}\$.)*\par\smallskip
+\medskip\textbf{\textcolor{academicblue}{3.2 Metal (Conduttore Speculare + Fuzziness)}}\par\smallskip
+Un metallo riflette lungo \$\textbackslash{}mathbf\{R\} = \textbackslash{}text\{reflect\}(\textbackslash{}hat\{\textbackslash{}mathbf\{D\}\}, \textbackslash{}mathbf\{N\})\$. Per simulare metalli spazzolati (\textit{roughness / fuzz} \$f \textbackslash{}in [0, 1]\$), perturbiamo la direzione riflessa con un punto casuale in una sfera di raggio \$f\$: \$\$\textbackslash{}mathbf\{D\}\_\{\textbackslash{}text\{scatter\}\} = \textbackslash{}mathbf\{R\} + f \textbackslash{}cdot \textbackslash{}text\{randomInUnitSphere\}()\$\$ Se \$\textbackslash{}mathbf\{D\}\_\{\textbackslash{}text\{scatter\}\} \textbackslash{}cdot \textbackslash{}mathbf\{N\} \textbackslash{}le 0\$, il raggio viene assorbito.\par\smallskip
+\medskip\textbf{\textcolor{academicblue}{3.3 Dielectric (Vetro, Acqua, Diamante): Legge di Snell \& Schlick Fresnel}}\par\smallskip
+Quando la luce passa da un mezzo con indice di rifrazione \$\textbackslash{}eta\_i\$ a uno con \$\textbackslash{}eta\_t\$ (es. aria \$\textbackslash{}eta \textbackslash{}approx 1.0 \textbackslash{}to\$ vetro \$\textbackslash{}eta \textbackslash{}approx 1.5\$), segue la \textbf{Legge di Snell}: \$\$\textbackslash{}eta\_i \textbackslash{}sin\textbackslash{}theta\_i = \textbackslash{}eta\_t \textbackslash{}sin\textbackslash{}theta\_t\$\$\par\smallskip
+Posto \$\textbackslash{}eta = \textbackslash{}eta\_i / \textbackslash{}eta\_t\$, con \$\textbackslash{}hat\{\textbackslash{}mathbf\{D\}\}\$ entrante unitario e \$\textbackslash{}cos\textbackslash{}theta\_i = \textbackslash{}min(-\textbackslash{}hat\{\textbackslash{}mathbf\{D\}\}\textbackslash{}cdot\textbackslash{}mathbf\{N\}, 1.0)\$:\par\smallskip
+\begin{enumerate}
+  \item \textbf{Riflessione Interna Totale (TIR):} se \$\textbackslash{}eta \textbackslash{}sin\textbackslash{}theta\_i > 1.0\$, non esiste soluzione reale per \$\textbackslash{}theta\_t\$: il raggio \textbf{deve} riflettersi totalmente! (È il principio delle fibre ottiche e dello scintillio dei diamanti).
+  \item \textbf{Riflettanza di Fresnel (Approssimazione di Schlick, 1994):} anche quando la rifrazione è possibile, una frazione \$R(\textbackslash{}theta)\$ della luce viene riflessa (aumentando ad angoli radenti!): \$\$R\_0 = \textbackslash{}left(\textbackslash{}frac\{\textbackslash{}eta\_i - \textbackslash{}eta\_t\}\{\textbackslash{}eta\_i + \textbackslash{}eta\_t\}\textbackslash{}right)\^{}2, \textbackslash{}qquad R(\textbackslash{}theta) = R\_0 + (1 - R\_0)(1 - \textbackslash{}cos\textbackslash{}theta)\^{}5\$\$
+  \item \textbf{Vettore Rifratto:} \$\$\textbackslash{}mathbf\{R\}\_\textbackslash{}perp = \textbackslash{}eta(\textbackslash{}hat\{\textbackslash{}mathbf\{D\}\} + \textbackslash{}cos\textbackslash{}theta\_i\textbackslash{},\textbackslash{}mathbf\{N\}), \textbackslash{}qquad \textbackslash{}mathbf\{R\}\_\textbackslash{}parallel = -\textbackslash{}sqrt\{|1 - \textbackslash{}|\textbackslash{}mathbf\{R\}\_\textbackslash{}perp\textbackslash{}|\^{}2|\}\textbackslash{},\textbackslash{}mathbf\{N\}, \textbackslash{}qquad \textbackslash{}mathbf\{T\} = \textbackslash{}mathbf\{R\}\_\textbackslash{}perp + \textbackslash{}mathbf\{R\}\_\textbackslash{}parallel\$\$
+\end{enumerate}
+\begin{lstlisting}
+// In un path tracer Monte Carlo, scegliamo riflessione con probabilita R(theta)
+float sinTheta = std::sqrt(std::max(0.0f, 1.0f - cosTheta * cosTheta));
+bool cannotRefract = (etaRatio * sinTheta) > 1.0f;
+if (cannotRefract || schlickFresnel(cosTheta, etaRatio) > rand01()) {
+    scatteredDir = reflect(unitDir, normal);
+} else {
+    scatteredDir = refract(unitDir, normal, etaRatio);
+}
+\end{lstlisting}
+\end{frame}
+
+\begin{frame}[fragile,allowframebreaks]{4. Accelerazione Spaziale: BVH (Bounding Volume Hierarchy)}
+Testare ogni raggio contro tutti gli \$N\$ triangoli della scena ha complessità \$O(N)\$ per raggio: con 1 milione di triangoli un singolo frame impiegherebbe ore. Una \textbf{BVH} riduce la complessità a \textbf{\$O(\textbackslash{}log N)\$} racchiudendo le primitive in una gerarchia ad albero di AABB.\par\smallskip
+\medskip\textbf{\textcolor{academicblue}{4.1 Costruzione con Surface Area Heuristic (SAH)}}\par\smallskip
+Dividere i triangoli a metà per numero (\textit{midpoint split}) può creare box enormi e sovrapposti. La \textbf{SAH} minimizza il costo atteso di attraversamento di un raggio: la probabilità che un raggio che colpisce il nodo padre \$P\$ colpisca il figlio \$C\$ è proporzionale al rapporto delle \textbf{aree superficiali} \$\textbackslash{}frac\{SA(C)\}\{SA(P)\}\$!\par\smallskip
+\$\$\textbackslash{}text\{Cost\}(\textbackslash{}text\{split\}) = C\_\{\textbackslash{}text\{trav\}\} + \textbackslash{}frac\{SA(L)\}\{SA(P)\} N\_L C\_\{\textbackslash{}text\{isect\}\} + \textbackslash{}frac\{SA(R)\}\{SA(P)\} N\_R C\_\{\textbackslash{}text\{isect\}\}\$\$\par\smallskip
+Con il \textbf{Binned SAH} (es. 8 o 16 bucket per ciascuno dei 3 assi) si costruisce una BVH di qualità quasi-ottimale in \$O(N \textbackslash{}log N)\$.\par\smallskip
+\medskip\textbf{\textcolor{academicblue}{4.2 Layout Cache-Friendly (32 Byte per Nodo!) e Traversal Iterativo}}\par\smallskip
+Un nodo BVH non deve mai usare puntatori (\texttt{BVHNode* left, *right} = 16 byte sprecati!). Si mette l'intero albero in un \texttt{std::vector<BVHNode>} piatto da \textbf{32 byte} (esattamente \textbf{2 nodi per cache line da 64 byte}):\par\smallskip
+\begin{lstlisting}
+struct alignas(32) BVHNode {
+    Vec3 aabbMin;        // 12 B
+    uint32_t leftFirst;  // 4 B: se primCount==0 -> indice figlio sinistro (destro = leftFirst+1)
+                         //      se primCount>0  -> primo indice nell'array di primitive
+    Vec3 aabbMax;        // 12 B
+    uint32_t primCount;  // 4 B: 0 = nodo interno, >0 = foglia
+};
+static_assert(sizeof(BVHNode) == 32);
+\end{lstlisting}
+\medskip\textbf{\textcolor{academicblue}{4.3 Traversal Front-to-Back (Ordered Stack Traversal)}}\par\smallskip
+Invece della ricorsione (lenta e inadatta alle GPU), si usa uno stack locale fisso \texttt{uint32\_t stack[64]} e si visita \textbf{per primo il figlio più vicino} (\texttt{tLeft < tRight}): se troviamo un hit nel figlio vicino, il suo \texttt{tHit} restringe \texttt{tMax} e permette di \textbf{potare (skippare)} completamente il figlio lontano!\par\smallskip
+\begin{lstlisting}
+bool intersectBVH(const Ray& ray, HitRecord& rec) const {
+    uint32_t stack[64];
+    int stackPtr = 0;
+    uint32_t nodeIdx = 0; // Root
+    bool hitAnything = false;
+
+    while (true) {
+        const BVHNode& node = nodes[nodeIdx];
+        if (node.primCount > 0) {
+            for (uint32_t i = 0; i < node.primCount; ++i) {
+                if (intersectPrimitive(primIndices[node.leftFirst + i], ray, rec))
+                    hitAnything = true;
+            }
+            if (stackPtr == 0) break;
+            nodeIdx = stack[--stackPtr];
+        } else {
+# ...
+\end{lstlisting}
+\end{frame}
+
+\begin{frame}{Riepilogo e Prossimi Passi}
+    \begin{exampleblock}{Metodo di Studio Universitario}
+        \begin{enumerate}
+            \item Rileggi la \textbf{Dispensa PDF} completa e gli appunti Markdown del capitolo.
+            \item Esegui i laboratori pratici nella cartella \texttt{labs/} del corso.
+            \item Mettiti alla prova con i quesiti in \texttt{exam\_prep/} (se presenti) e consulta i testi in \texttt{BOOKS\_FREE\_PDF/}.
+        \end{enumerate}
+    \end{exampleblock}
+\end{frame}
+
+\end{document}

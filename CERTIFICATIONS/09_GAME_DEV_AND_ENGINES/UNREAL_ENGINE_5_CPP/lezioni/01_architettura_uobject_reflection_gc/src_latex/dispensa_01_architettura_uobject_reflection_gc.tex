@@ -1,0 +1,233 @@
+\documentclass[11pt,a4paper]{article}
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage[italian]{babel}
+\usepackage{lmodern}
+\usepackage[margin=2.0cm, headheight=15pt]{geometry}
+\usepackage{xcolor}
+\usepackage[most]{tcolorbox}
+\usepackage{listings}
+\usepackage{fancyhdr}
+\usepackage{hyperref}
+\usepackage{booktabs}
+\usepackage{tabularx}
+\usepackage{array}
+\usepackage{enumitem}
+
+\definecolor{navy}{HTML}{0F172A}
+\definecolor{academicblue}{HTML}{1D4ED8}
+\definecolor{tealaccent}{HTML}{0F766E}
+\definecolor{warmorange}{HTML}{C2410C}
+\definecolor{dangerred}{HTML}{B91C1C}
+\definecolor{slate}{HTML}{334155}
+\definecolor{codebg}{HTML}{F8FAFC}
+\definecolor{bluebg}{HTML}{EFF6FF}
+\definecolor{tealbg}{HTML}{F0FDFA}
+\definecolor{warnbg}{HTML}{FFF7ED}
+\definecolor{redbg}{HTML}{FEF2F2}
+
+\hypersetup{colorlinks=true, linkcolor=academicblue, urlcolor=tealaccent}
+\lstset{
+    basicstyle=\ttfamily\footnotesize,
+    backgroundcolor=\color{codebg},
+    frame=single,
+    rulecolor=\color{slate!30},
+    breaklines=true,
+    columns=fullflexible,
+    keepspaces=true,
+    xleftmargin=4pt,
+    xrightmargin=4pt
+}
+
+\pagestyle{fancy}\fancyhf{}
+\fancyhead[L]{\textcolor{slate}{\small\textbf{UNREAL ENGINE 5 CPP --- Lezione 01}}}
+\fancyhead[R]{\textcolor{slate}{\small 01 --- Architettura `UObject`/`AActor`/`UActorComponent`,...}}
+\fancyfoot[C]{\textcolor{slate}{\small Accademia LEARN --- Pagina \thepage}}
+\renewcommand{\headrulewidth}{0.4pt}
+
+\newtcolorbox{defbox}[1]{colback=bluebg, colframe=academicblue, fonttitle=\bfseries, title={#1}, arc=3pt, boxrule=0.8pt, breakable}
+\newtcolorbox{profbox}[1]{colback=tealbg, colframe=tealaccent, fonttitle=\bfseries, title={#1}, arc=3pt, boxrule=0.8pt, breakable}
+\newtcolorbox{trapbox}[1]{colback=redbg, colframe=dangerred, fonttitle=\bfseries, title={#1}, arc=3pt, boxrule=0.8pt, breakable}
+
+\setlength{\parskip}{0.5em}
+\setlength{\parindent}{0pt}
+\setlist[itemize]{leftmargin=1.4em, itemsep=2pt, topsep=3pt}
+\setlist[enumerate]{leftmargin=1.6em, itemsep=2pt, topsep=3pt}
+
+\begin{document}
+
+\begin{tcolorbox}[colback=navy, colframe=navy, coltext=white, arc=4pt, boxrule=0pt, top=11pt, bottom=11pt, left=14pt, right=14pt]
+    {\small\texttt{ACCADEMIA LEARN --- CORSO UNIVERSITARIO: UNREAL ENGINE 5 CPP}}\\[0.25cm]
+    {\LARGE\bfseries Lezione 01: 01 --- Architettura \texttt{UObject}/\texttt{AActor}/\texttt{UActorComponent}, Reflection System \& Garbage Collection}\\[0.25cm]
+    {\small\textcolor{cyan!70!white}{Dispensa Accademica \LaTeX/PDF $\bullet$ Sorgente: \texttt{docs/01\_architettura\_uobject\_reflection\_gc.md}}}
+\end{tcolorbox}
+
+\tableofcontents
+\vspace{0.35cm}
+
+\section{1. Gerarchia Fondamentale di Unreal Engine 5}
+
+A differenza del C++ standard, Unreal Engine 5 costruisce sopra il linguaggio un proprio \textbf{Object Model} dotato di Reflection a runtime, serializzazione automatica, replicazione di rete e Garbage Collection.
+
+\subsection{Convenzioni di Prefisso UE5 (Obbligatorie per UHT!)}
+
+\begin{itemize}
+  \item **\texttt{U}**: classi che ereditano da \texttt{UObject} ma NON da \texttt{AActor} (es. \texttt{UActorComponent}, \texttt{UUserWidget}, \texttt{UDataAsset}).
+  \item **\texttt{A}**: classi che ereditano da \texttt{AActor} (es. \texttt{ACharacter}, \texttt{APlayerController}, \texttt{AGameModeBase}).
+  \item **\texttt{F}**: \texttt{struct} e tipi C++ puri (es. \texttt{FVector}, \texttt{FTransform}, \texttt{FHitResult}, \texttt{FString}).
+  \item **\texttt{E}**: \texttt{enum} / \texttt{enum class} (es. \texttt{ENetRole}, \texttt{ECollisionChannel}).
+  \item **\texttt{I}**: interfacce (\texttt{UInterface} + \texttt{IMyInterface}).
+  \item **\texttt{T}**: template (es. \texttt{TArray<T>}, \texttt{TMap<K,V>}, \texttt{TObjectPtr<T>}, \texttt{TSubclassOf<T>}).
+\end{itemize}
+
+\subsection{Istanziazione Corretta degli Oggetti}
+
+\par\vspace{4pt}
+{\footnotesize
+\begin{tabularx}{\textwidth}{>{\raggedright\arraybackslash}p{0.24\textwidth} >{\raggedright\arraybackslash}p{0.28\textwidth} >{\raggedright\arraybackslash}X}
+\toprule
+\textbf{Tipo di Oggetto} & \textbf{Come Crearlo} & \textbf{Dove Usarlo} \\
+\midrule
+\textbf{Subobject / Component nel Costruttore} & \texttt{CreateDefaultSubobject<UStaticMeshComponent>(TEXT("Mesh"))} & \textbf{Solo} nel costruttore di un \texttt{AActor} / \texttt{UObject} (CDO!) \\
+**\texttt{UObject} a Runtime** & \texttt{NewObject<UMyObject>(Outer)} & Ovunque a runtime (mai usare \texttt{new} su \texttt{UObject}!) \\
+**\texttt{AActor} a Runtime** & \texttt{GetWorld()->SpawnActor<AMyActor>(Class, Transform, Params)} & Ovunque a runtime (oppure \texttt{SpawnActorDeferred} + \texttt{FinishSpawning}) \\
+**\texttt{UActorComponent} a Runtime** & \texttt{NewObject<UMyComp>(Actor)} + \texttt{Comp->RegisterComponent()} & Aggiunta dinamica di componenti dopo il costruttore \\
+\bottomrule
+\end{tabularx}}
+\par\vspace{4pt}
+\begin{profbox}{Nota Accademica}
+\textbf{Trappola d'esame (CDO --- Class Default Object)}: Per ogni \texttt{UCLASS}, Unreal crea automaticamente un'istanza template chiamata \textbf{CDO} eseguendo il costruttore della classe \textbf{all'avvio del motore} (quando nessun \texttt{UWorld} di gioco esiste!). Nel costruttore C++ di un \texttt{AActor} non chiamare mai logica dipendente dal gameplay o \texttt{GetWorld()->SpawnActor()}: usa \texttt{PostInitializeComponents()} o \texttt{BeginPlay()}.
+\end{profbox}
+
+\section{2. Unreal Header Tool (UHT) e Reflection System}
+
+Il C++ nativo non possiede reflection a runtime. Unreal risolve questo limite eseguendo \textbf{Unreal Header Tool (UHT)} prima del compilatore C++: UHT analizza le macro (\texttt{UCLASS}, \texttt{USTRUCT}, \texttt{UENUM}, \texttt{UPROPERTY}, \texttt{UFUNCTION}) e genera i file \texttt{*.generated.h} e \texttt{*.gen.cpp}.
+
+\begin{lstlisting}
+// MyWeaponActor.h
+#pragma once
+
+#include "CoreMinimal.h"
+#include "GameFramework/Actor.h"
+#include "MyWeaponActor.generated.h" // SEMPRE l'ultimo #include del file .h!
+
+UENUM(BlueprintType)
+enum class EWeaponRarity : uint8
+{
+    Common      UMETA(DisplayName = "Comune"),
+    Rare        UMETA(DisplayName = "Raro"),
+    Legendary   UMETA(DisplayName = "Leggendario")
+};
+
+USTRUCT(BlueprintType)
+struct FWeaponStats
+{
+    GENERATED_BODY()
+
+    UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Stats")
+    float BaseDamage = 25.0f;
+
+    UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Stats")
+    float FireRate = 6.0f;
+};
+
+UCLASS(Abstract, Blueprintable)
+class MYGAME_API AMyWeaponActor : public AActor
+{
+    GENERATED_BODY()
+
+public:
+    AMyWeaponActor();
+
+    UFUNCTION(BlueprintCallable, Category = "Weapon")
+    void Fire();
+
+protected:
+    // TObjectPtr<T> e' lo standard UE5 per puntatori UPROPERTY membri
+    UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Components")
+    TObjectPtr<USkeletalMeshComponent> WeaponMesh;
+
+    // TSubclassOf garantisce type-safety nell'Editor mostrando solo sottoclassi valide
+    UPROPERTY(EditDefaultsOnly, Category = "Weapon")
+# ... (vedi file .md completo per il resto)
+\end{lstlisting}
+
+\subsection{Regole Critiche UHT}
+
+\begin{enumerate}
+  \item \texttt{\#include "ClassName.generated.h"} deve essere **sempre l'ultimo \texttt{\#include}** nell'header.
+  \item \texttt{GENERATED\_BODY()} è obbligatorio come prima riga di ogni \texttt{UCLASS} e \texttt{USTRUCT}.
+  \item \texttt{MYGAME\_API} (macro \texttt{MODULENAME\_API}) esporta i simboli DLL per rendere la classe accessibile da altri moduli.
+  \item \texttt{TSoftObjectPtr<T>} / \texttt{TSoftClassPtr<T>} memorizzano solo il percorso stringa dell'asset (\texttt{FSoftObjectPath}), evitando il caricamento sincrono in RAM di tutti i riferimenti a cascata (ottimo per ottimizzare memoria e tempi di avvio; si caricano asincronamente tramite \texttt{FStreamableManager::RequestAsyncLoad}).
+\end{enumerate}
+
+\section{3. Garbage Collection (GC) e Gestione Memoria in UE5}
+
+Unreal utilizza un \textbf{Garbage Collector Mark-and-Sweep} eseguito periodicamente (di default ogni \textasciitilde{}60 secondi, o forzato al cambio livello) **esclusivamente sugli oggetti che ereditano da \texttt{UObject}**.
+
+\subsection{Come Funziona la Reachability (Raggiungibilità)}
+
+\begin{enumerate}
+  \item Il GC parte dal \textbf{Root Set} (\texttt{AddToRoot()}, \texttt{UGameInstance}, \texttt{UWorld}, \texttt{AActor} attivi nel livello).
+  \item Attraversa ricorsivamente tutti i puntatori \texttt{UObject*} / \texttt{TObjectPtr<T>} **marcati con \texttt{UPROPERTY()}** (e i container \texttt{TArray}/\texttt{TMap} di \texttt{UObject*} marcati con \texttt{UPROPERTY()}).
+  \item Qualsiasi \texttt{UObject} non raggiungibile dal Root Set viene marcato come spazzatura e distrutto!
+\end{enumerate}
+
+\begin{profbox}{Nota Accademica}
+**Trappola d'esame \#1 (Raw \texttt{UObject*} senza \texttt{UPROPERTY()})**: Se dichiari \texttt{UMyObject* MyObj;} come membro di una classe \textbf{senza} la macro \texttt{UPROPERTY()}, il Garbage Collector \textbf{non sa che quel puntatore esiste}. Al ciclo GC successivo (circa 60 secondi dopo!), \texttt{MyObj} verrà distrutto silenziosamente lasciandoti un \textbf{dangling pointer} che causerà un crash casuale difficile da debuggare!
+\end{profbox}
+
+\subsection{Tipi di Puntatori in UE5: Quando Usare Cosa?}
+
+\par\vspace{4pt}
+{\footnotesize
+\begin{tabularx}{\textwidth}{>{\raggedright\arraybackslash}p{0.20\textwidth} >{\raggedright\arraybackslash}p{0.22\textwidth} >{\raggedright\arraybackslash}p{0.24\textwidth} >{\raggedright\arraybackslash}X}
+\toprule
+\textbf{Tipo di Puntatore} & \textbf{Per \texttt{UObject}?} & \textbf{Impedisce il GC?} & \textbf{Caso d'Uso Principale} \\
+\midrule
+**\texttt{UPROPERTY() TObjectPtr<T>}** & Sì & \textbf{Sì} (Strong Ref) & Proprietà membro di \texttt{UCLASS}/\texttt{USTRUCT} in UE5 (supporta lazy loading Editor) \\
+**\texttt{TWeakObjectPtr<T>}** & Sì & \textbf{No} (Weak Ref) & Riferimenti non-owning (es. target attuale di un nemico); controlla con \texttt{.IsValid()} \\
+**\texttt{TStrongObjectPtr<T>}** & Sì & \textbf{Sì} (AddReferencedObjects) & Tenere vivo un \texttt{UObject} da una classe C++ pura non-\texttt{UObject} \\
+**\texttt{TSoftObjectPtr<T>}** & Sì & \textbf{No} (Asset Path) & Riferimento pigro ad asset su disco (caricamento asincrono on-demand) \\
+**\texttt{TUniquePtr<T>}** & \textbf{No} & N/A (RAII C++) & Ownership esclusiva di struct/classi C++ pure (non-\texttt{UObject}) \\
+**\texttt{TSharedPtr<T>} / \texttt{TSharedRef<T>}** & \textbf{No} & N/A (Ref Counting) & Ownership condivisa di oggetti C++ puri (es. Slate UI, strutture dati custom) \\
+\bottomrule
+\end{tabularx}}
+\par\vspace{4pt}
+\begin{profbox}{Nota Accademica}
+**Trappola d'esame \#2 (\texttt{IsValid(Obj)} vs \texttt{Obj != nullptr})**: Controllare solo \texttt{if (MyActor != nullptr)} \textbf{NON basta} per un \texttt{UObject}/\texttt{AActor}! Quando un attore sta per essere distrutto (\texttt{Destroy()}), è marcato \texttt{PendingKill} / \texttt{Garbage}, ma il puntatore non è ancora \texttt{nullptr}. Usa sempre **\texttt{if (IsValid(MyActor))}**, che controlla sia \texttt{!= nullptr} sia che l'oggetto non sia marcato come Garbage.
+\end{profbox}
+
+\begin{profbox}{Nota Accademica}
+\textbf{Trappola d'esame \#3}: \textbf{Mai} avvolgere un \texttt{UObject*} dentro \texttt{TSharedPtr<UObject>} o \texttt{std::shared\_ptr}! I \texttt{UObject} sono gestiti esclusivamente dal GC di Unreal; usare \texttt{TSharedPtr} su un \texttt{UObject} porta a doppia distruzione o crash certi.
+\end{profbox}
+
+\section{4. Lifecycle di un \texttt{AActor}}
+
+\begin{enumerate}
+  \item \textbf{Costruttore} $\rightarrow$ crea i default subobjects (\texttt{CreateDefaultSubobject}), imposta valori default.
+  \item **\texttt{PostInitializeComponents()}** $\rightarrow$ chiamato dopo che tutti i componenti dell'Actor sono stati inizializzati (prima di \texttt{BeginPlay}).
+  \item **\texttt{BeginPlay()}** $\rightarrow$ l'Actor entra ufficialmente nel gioco (qui il \texttt{UWorld}, il \texttt{GameMode} e gli altri attori sono pronti).
+  \item **\texttt{Tick(float DeltaTime)}** $\rightarrow$ eseguito ogni frame se \texttt{PrimaryActorTick.bCanEverTick = true}. \textbf{Best Practice}: disabilita \texttt{bCanEverTick = false} sugli Actor che non necessitano aggiornamento per frame!
+  \item **\texttt{EndPlay(const EEndPlayReason::Type Reason)}** $\rightarrow$ chiamato quando l'Actor viene distrutto, il livello scaricato o il gioco chiuso (pulisci qui i Timer \texttt{GetWorldTimerManager().ClearAllTimersForObject(this)} e i delegati!).
+  \item **\texttt{Destroyed()} / Garbage Collection**.
+\end{enumerate}
+
+\section{5. Riepilogo Trappole d'Esame (Capitolo 01)}
+
+\par\vspace{4pt}
+{\footnotesize
+\begin{tabularx}{\textwidth}{>{\raggedright\arraybackslash}p{0.24\textwidth} >{\raggedright\arraybackslash}p{0.28\textwidth} >{\raggedright\arraybackslash}X}
+\toprule
+\textbf{Trappola} & \textbf{Comportamento Reale} & \textbf{Soluzione Corretta} \\
+\midrule
+Puntatore membro \texttt{UObject*} senza \texttt{UPROPERTY()} & Il GC lo distrugge dopo \textasciitilde{}60s causando crash random & Aggiungere sempre \texttt{UPROPERTY()} (o \texttt{TStrongObjectPtr} in classi non-UObject) \\
+Usare \texttt{if (Actor != nullptr)} invece di \texttt{IsValid(Actor)} & Passa il controllo anche se l'Actor è \texttt{PendingKill}/Garbage & Usare sempre \texttt{if (IsValid(Actor))} \\
+Usare \texttt{new UMyObject()} o \texttt{TSharedPtr<UMyObject>} & Corrompe il sistema UObject/GC & Usare \texttt{NewObject<T>()} e \texttt{TObjectPtr<T>} / \texttt{TWeakObjectPtr<T>} \\
+Chiamare \texttt{CreateDefaultSubobject} in \texttt{BeginPlay()} & Crash/Assert immediato & Usare \texttt{CreateDefaultSubobject} solo nel costruttore; a runtime usare \texttt{NewObject} + \texttt{RegisterComponent} \\
+Mettere \texttt{\#include "Foo.generated.h"} in cima all'header & Errore di compilazione UHT & Metterlo sempre come \textbf{ultimo} \texttt{\#include} del file \texttt{.h} \\
+\bottomrule
+\end{tabularx}}
+\par\vspace{4pt}
+
+\end{document}

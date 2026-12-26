@@ -1,0 +1,165 @@
+\documentclass[11pt,a4paper]{article}
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage[italian]{babel}
+\usepackage{lmodern}
+\usepackage[margin=2.0cm, headheight=15pt]{geometry}
+\usepackage{xcolor}
+\usepackage[most]{tcolorbox}
+\usepackage{listings}
+\usepackage{fancyhdr}
+\usepackage{hyperref}
+\usepackage{booktabs}
+\usepackage{tabularx}
+\usepackage{array}
+\usepackage{enumitem}
+
+\definecolor{navy}{HTML}{0F172A}
+\definecolor{academicblue}{HTML}{1D4ED8}
+\definecolor{tealaccent}{HTML}{0F766E}
+\definecolor{warmorange}{HTML}{C2410C}
+\definecolor{dangerred}{HTML}{B91C1C}
+\definecolor{slate}{HTML}{334155}
+\definecolor{codebg}{HTML}{F8FAFC}
+\definecolor{bluebg}{HTML}{EFF6FF}
+\definecolor{tealbg}{HTML}{F0FDFA}
+\definecolor{warnbg}{HTML}{FFF7ED}
+\definecolor{redbg}{HTML}{FEF2F2}
+
+\hypersetup{colorlinks=true, linkcolor=academicblue, urlcolor=tealaccent}
+\lstset{
+    basicstyle=\ttfamily\footnotesize,
+    backgroundcolor=\color{codebg},
+    frame=single,
+    rulecolor=\color{slate!30},
+    breaklines=true,
+    columns=fullflexible,
+    keepspaces=true,
+    xleftmargin=4pt,
+    xrightmargin=4pt
+}
+
+\pagestyle{fancy}\fancyhf{}
+\fancyhead[L]{\textcolor{slate}{\small\textbf{05 BASH SCRIPTING --- Lezione 02}}}
+\fancyhead[R]{\textcolor{slate}{\small Modulo 01: File Descriptors, Redirection, Pipes, Proces...}}
+\fancyfoot[C]{\textcolor{slate}{\small Accademia LEARN --- Pagina \thepage}}
+\renewcommand{\headrulewidth}{0.4pt}
+
+\newtcolorbox{defbox}[1]{colback=bluebg, colframe=academicblue, fonttitle=\bfseries, title={#1}, arc=3pt, boxrule=0.8pt, breakable}
+\newtcolorbox{profbox}[1]{colback=tealbg, colframe=tealaccent, fonttitle=\bfseries, title={#1}, arc=3pt, boxrule=0.8pt, breakable}
+\newtcolorbox{trapbox}[1]{colback=redbg, colframe=dangerred, fonttitle=\bfseries, title={#1}, arc=3pt, boxrule=0.8pt, breakable}
+
+\setlength{\parskip}{0.5em}
+\setlength{\parindent}{0pt}
+\setlist[itemize]{leftmargin=1.4em, itemsep=2pt, topsep=3pt}
+\setlist[enumerate]{leftmargin=1.6em, itemsep=2pt, topsep=3pt}
+
+\begin{document}
+
+\begin{tcolorbox}[colback=navy, colframe=navy, coltext=white, arc=4pt, boxrule=0pt, top=11pt, bottom=11pt, left=14pt, right=14pt]
+    {\small\texttt{ACCADEMIA LEARN --- CORSO UNIVERSITARIO: 05 BASH SCRIPTING}}\\[0.25cm]
+    {\LARGE\bfseries Lezione 02: Modulo 01: File Descriptors, Redirection, Pipes, Process Substitution e Subshells}\\[0.25cm]
+    {\small\textcolor{cyan!70!white}{Dispensa Accademica \LaTeX/PDF $\bullet$ Sorgente: \texttt{docs/01\_Redirection\_Pipes\_FileDescriptors\_e\_Subshells.md}}}
+\end{tcolorbox}
+
+\tableofcontents
+\vspace{0.35cm}
+
+\begin{profbox}{Nota Accademica}
+\textbf{Obiettivo per il System Administrator}: Padroneggiare il vero cuore della filosofia Unix: \textit{"Tutto è un file / stream di byte"}. Capire i **File Descriptors (\texttt{0}, \texttt{1}, \texttt{2})\textbf{ ti permette di separare i dati utili dagli errori, scrivere log puliti, combinare output di comandi al volo senza creare file temporanei su disco e non cadere nella trappola delle }Subshell**.
+\end{profbox}
+
+\section{1. I Tre File Descriptors Standard di Ogni Processo Linux}
+
+Quando il kernel Linux avvia un processo, apre automaticamente \textbf{3 canali (File Descriptors)} numerati:
+
+\begin{itemize}
+  \item **Perché separare \texttt{stdout} (\texttt{1}) e \texttt{stderr} (\texttt{2}) è fondamentale?** Così quando scrivi uno script che produce un JSON o una lista di IP su \texttt{stdout} (che verrà passata in pipe a \texttt{jq} o \texttt{awk}), eventuali messaggi di avviso o errore inviati su \texttt{stderr} (\texttt{echo "WARN: retry..." >\&2}) \textbf{non corrompono i dati} nella pipe!
+\end{itemize}
+
+\section{2. Tabella Completa delle Redirection (e la Trappola dell'Ordine!)}
+
+\par\vspace{4pt}
+{\footnotesize
+\begin{tabularx}{\textwidth}{>{\raggedright\arraybackslash}p{0.24\textwidth} >{\raggedright\arraybackslash}p{0.28\textwidth} >{\raggedright\arraybackslash}X}
+\toprule
+\textbf{Sintassi} & \textbf{Cosa fa esattamente} & \textbf{Esempio SysAdmin} \\
+\midrule
+**\texttt{>}\textbf{ / }\texttt{>>}** & Redirige \texttt{stdout} (FD 1) su file: \texttt{>} \textbf{sovrascrive}, \texttt{>>} \textbf{accoda}. & \texttt{ls -la > elenco.txt} \\
+**\texttt{2> err.log}** & Redirige **solo \texttt{stderr} (FD 2)** nel file \texttt{err.log}. & \texttt{find / -name "*.conf" 2> /dev/null} \\
+**\texttt{> out.log 2>\&1}*\textit{ }(oppure \texttt{\&> out.log})* & Redirige **sia \texttt{stdout} che \texttt{stderr}** nello stesso file! & \texttt{./deploy.sh > deploy.log 2>\&1} \\
+**\texttt{>\&2}** & Invia un messaggio del tuo script verso \texttt{stderr} (buona pratica per i log di errore!). & \texttt{echo "[ERROR] File mancante" >\&2} \\
+**\texttt{/dev/null}** & Il "buco nero" del kernel Linux: scarta istantaneamente tutto ciò che ci scrivi. & \texttt{command -v docker >/dev/null 2>\&1} \\
+**`\textbackslash{} & tee file.log`** & \textbf{Sdoppiatore a T}: stampa lo stream sullo schermo \textbf{E} lo salva contemporaneamente nel file! (\texttt{tee -a} accoda). \\
+\bottomrule
+\end{tabularx}}
+\par\vspace{4pt}
+\begin{trapbox}{Attenzione \& Trappola di Produzione}
+**Perché l'ordine in \texttt{> file.log 2>\&1} conta?!**
+
+Bash valuta le redirection \textbf{da sinistra a destra}:
+
+\textit{ }*\texttt{cmd > file.log 2>\&1}** : Prima punta FD 1 (\texttt{stdout}) verso \texttt{file.log}, poi punta FD 2 (\texttt{stderr}) \textbf{dove punta in quel momento FD 1} (cioè \texttt{file.log}). Risultato: entrambi vanno in \texttt{file.log}.
+
+\textit{ }*\texttt{cmd 2>\&1 > file.log}** : Prima punta FD 2 verso dove punta FD 1 in quel momento (lo schermo!), poi sposta FD 1 su \texttt{file.log}. Risultato: \texttt{stdout} va nel file, ma **\texttt{stderr} finisce comunque sullo schermo!**
+\end{trapbox}
+
+\section{3. Here-Documents (\texttt{<<'EOF'}), Here-Strings (\texttt{<<<}) e Process Substitution (\texttt{<(cmd)})}
+
+\subsection{3.1 Here-Document: Generare File di Configurazione Puliti dentro uno Script}
+
+\begin{itemize}
+  \item **\texttt{<<EOF}** (senza apici): Espande le variabili \texttt{\$VAR} dentro il blocco (perfetto per generare config dinamiche!).
+  \item **\texttt{<<'EOF'}** (con apici singoli attorno a \texttt{EOF}): **NON espande alcuna variabile \texttt{\$}** (perfetto per scrivere blocchi \texttt{nginx.conf} che contengono \texttt{\$host} o \texttt{\$remote\_addr} senza dover mettere \texttt{\textbackslash{}\$} ovunque!).
+\end{itemize}
+
+\begin{lstlisting}
+cat <<'EOF' > /etc/nginx/conf.d/app.conf
+server {
+    listen 80;
+    location / {
+        proxy_set_header Host $host;   # Protetto dagli apici su 'EOF'!
+    }
+}
+EOF
+\end{lstlisting}
+
+\subsection{3.2 Here-String (\texttt{<<<})}
+
+Passa una singola stringa direttamente nello \texttt{stdin} di un comando senza fare \texttt{echo "\$str" | cmd}:
+
+\begin{lstlisting}
+read -r HOST PORT <<< "192.168.56.10 5432"
+\end{lstlisting}
+
+\subsection{3.3 Process Substitution (\texttt{<(comando)}) --- Il Superpotere del SysAdmin!}
+
+Alcuni comandi (come \texttt{diff}, \texttt{comm}, \texttt{paste}) richiedono \textbf{due file} come argomenti e non possono leggere da due pipe diverse. Con **\texttt{<(comando)}**, Bash crea una named pipe \texttt{/dev/fd/63} in memoria e la passa come se fosse un vero file!
+
+\begin{lstlisting}
+# Confronta in tempo reale i pacchetti installati su due server diversi SENZA creare alcun file su disco!
+diff -u <(ssh server-a "dpkg -l | sort") <(ssh server-b "dpkg -l | sort")
+\end{lstlisting}
+
+\section{4. La Trappola della Subshell (\texttt{(...)} vs \texttt{\{ ...; \}} e le Pipe!)}
+
+Quando usi una pipe **\texttt{cmd1 | cmd2}**, Bash esegue \texttt{cmd1} e \texttt{cmd2} in \textbf{due processi figli separati (Subshell)}. Poiché un processo figlio Linux \textbf{non può mai modificare le variabili di ambiente del processo padre}, guarda cosa succede in questo bug classicissimo:
+
+\begin{lstlisting}
+#  BUG DELLA SUBSHELL: COUNT restera 0 alla fine del ciclo!
+COUNT=0
+cat /etc/passwd | while IFS= read -r line; do
+    ((COUNT++))
+done
+echo "Righe contate: $COUNT"   # Stampa 0! Perche il while era in una subshell!
+
+#  SOLUZIONE: Usa la redirection '< file' (o Process Substitution '< <(cmd)')!
+COUNT=0
+while IFS= read -r line; do
+    ((COUNT++))
+done < /etc/passwd
+echo "Righe contate: $COUNT"   # Stampa il numero esatto!
+\end{lstlisting}
+
+
+\end{document}

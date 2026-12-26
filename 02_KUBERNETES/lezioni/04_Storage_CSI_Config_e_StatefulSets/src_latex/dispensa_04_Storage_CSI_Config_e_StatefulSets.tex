@@ -1,0 +1,135 @@
+\documentclass[11pt,a4paper]{article}
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage[italian]{babel}
+\usepackage{lmodern}
+\usepackage[margin=2.0cm, headheight=15pt]{geometry}
+\usepackage{xcolor}
+\usepackage[most]{tcolorbox}
+\usepackage{listings}
+\usepackage{fancyhdr}
+\usepackage{hyperref}
+\usepackage{booktabs}
+\usepackage{tabularx}
+\usepackage{array}
+\usepackage{enumitem}
+
+\definecolor{navy}{HTML}{0F172A}
+\definecolor{academicblue}{HTML}{1D4ED8}
+\definecolor{tealaccent}{HTML}{0F766E}
+\definecolor{warmorange}{HTML}{C2410C}
+\definecolor{dangerred}{HTML}{B91C1C}
+\definecolor{slate}{HTML}{334155}
+\definecolor{codebg}{HTML}{F8FAFC}
+\definecolor{bluebg}{HTML}{EFF6FF}
+\definecolor{tealbg}{HTML}{F0FDFA}
+\definecolor{warnbg}{HTML}{FFF7ED}
+\definecolor{redbg}{HTML}{FEF2F2}
+
+\hypersetup{colorlinks=true, linkcolor=academicblue, urlcolor=tealaccent}
+\lstset{
+    basicstyle=\ttfamily\footnotesize,
+    backgroundcolor=\color{codebg},
+    frame=single,
+    rulecolor=\color{slate!30},
+    breaklines=true,
+    columns=fullflexible,
+    keepspaces=true,
+    xleftmargin=4pt,
+    xrightmargin=4pt
+}
+
+\pagestyle{fancy}\fancyhf{}
+\fancyhead[L]{\textcolor{slate}{\small\textbf{02 KUBERNETES --- Lezione 05}}}
+\fancyhead[R]{\textcolor{slate}{\small Modulo 04: Configurazione (`ConfigMap`/`Secret`), Stora...}}
+\fancyfoot[C]{\textcolor{slate}{\small Accademia LEARN --- Pagina \thepage}}
+\renewcommand{\headrulewidth}{0.4pt}
+
+\newtcolorbox{defbox}[1]{colback=bluebg, colframe=academicblue, fonttitle=\bfseries, title={#1}, arc=3pt, boxrule=0.8pt, breakable}
+\newtcolorbox{profbox}[1]{colback=tealbg, colframe=tealaccent, fonttitle=\bfseries, title={#1}, arc=3pt, boxrule=0.8pt, breakable}
+\newtcolorbox{trapbox}[1]{colback=redbg, colframe=dangerred, fonttitle=\bfseries, title={#1}, arc=3pt, boxrule=0.8pt, breakable}
+
+\setlength{\parskip}{0.5em}
+\setlength{\parindent}{0pt}
+\setlist[itemize]{leftmargin=1.4em, itemsep=2pt, topsep=3pt}
+\setlist[enumerate]{leftmargin=1.6em, itemsep=2pt, topsep=3pt}
+
+\begin{document}
+
+\begin{tcolorbox}[colback=navy, colframe=navy, coltext=white, arc=4pt, boxrule=0pt, top=11pt, bottom=11pt, left=14pt, right=14pt]
+    {\small\texttt{ACCADEMIA LEARN --- CORSO UNIVERSITARIO: 02 KUBERNETES}}\\[0.25cm]
+    {\LARGE\bfseries Lezione 05: Modulo 04: Configurazione (\texttt{ConfigMap}/\texttt{Secret}), Storage CSI e \texttt{StatefulSets}}\\[0.25cm]
+    {\small\textcolor{cyan!70!white}{Dispensa Accademica \LaTeX/PDF $\bullet$ Sorgente: \texttt{docs/04\_Storage\_CSI\_Config\_e\_StatefulSets.md}}}
+\end{tcolorbox}
+
+\tableofcontents
+\vspace{0.35cm}
+
+\begin{profbox}{Nota Accademica}
+\textbf{Obiettivo per il System Designer}: Gestire la configurazione esterna, i segreti e lo stato persistente in un cluster multi-nodo dove un Pod può morire sul Server A e rinascere 2 secondi dopo sul Server B senza perdere il proprio disco! In questo modulo esploriamo \texttt{ConfigMap} e \texttt{Secret}, il funzionamento di \textbf{CSI (Container Storage Interface)} con \texttt{StorageClass}, \texttt{PVC} e \texttt{PV}, e l'architettura completa di uno **\texttt{StatefulSet}**.
+\end{profbox}
+
+\section{1. Disaccoppiare Configurazione e Segreti: \texttt{ConfigMap} vs \texttt{Secret}}
+
+Secondo il principio III della \textit{12-Factor App}, l'immagine container è immutabile tra Staging e Produzione: ciò che cambia viene iniettato dal cluster tramite **\texttt{ConfigMap}** (dati non sensibili: URL, flag, file \texttt{.conf}) e **\texttt{Secret}** (credenziali, certificati TLS, chiavi API).
+
+\subsection{Due Modi per Iniettare \texttt{ConfigMap} e \texttt{Secret} in un Pod (e il loro Trade-off!)}
+
+\par\vspace{4pt}
+{\footnotesize
+\begin{tabularx}{\textwidth}{>{\raggedright\arraybackslash}p{0.20\textwidth} >{\raggedright\arraybackslash}p{0.22\textwidth} >{\raggedright\arraybackslash}p{0.24\textwidth} >{\raggedright\arraybackslash}X}
+\toprule
+\textbf{Metodo di Iniezione} & \textbf{Come si dichiara nel Pod} & \textbf{Si aggiorna a caldo se modifichi la \texttt{ConfigMap}/\texttt{Secret}?} & \textbf{Sicurezza e Best Practice} \\
+\midrule
+**1. Variabili d'Ambiente (\texttt{env} / \texttt{envFrom})** & \texttt{valueFrom: configMapKeyRef} o \texttt{secretKeyRef} & \textbf{NO!} Le variabili d'ambiente in Linux vengono fissate alla creazione del processo (\texttt{fork}/\texttt{exec}). Per vedere il nuovo valore devi riavviare i Pod (\texttt{kubectl rollout restart}). & Evita per i segreti critici (spesso finiscono stampate nei crash log delle applicazioni). \\
+**2. Volume Mount (\texttt{volumes:})** & Montato come file in una directory del container (i \texttt{Secret} sono montati sempre in RAM via **\texttt{tmpfs}**!) & \textbf{SÌ! Automaticamente!} Il \texttt{kubelet} aggiorna i file montati atomicamente tramite symlink (entro \textasciitilde{}60s) senza riavviare il Pod! *(Nota: non si aggiorna se usi \texttt{subPath})*. & **Scelta raccomandata per file \texttt{.yaml}/\texttt{.conf} e per tutti i Segreti e Certificati TLS!** \\
+\bottomrule
+\end{tabularx}}
+\par\vspace{4pt}
+\begin{trapbox}{Attenzione \& Trappola di Produzione}
+**Un \texttt{Secret} in Kubernetes NON è cifrato per magia: Base64 \$\textbackslash{}neq\$ Crittografia!**
+
+Nei manifest YAML di un \texttt{Secret}, i valori sono codificati in \textbf{Base64} (che chiunque può decodificare in 1 millisecondo con \texttt{echo "..." | base64 -d}).
+
+**Come si mettono in sicurezza i \texttt{Secret} in produzione?**
+
+1. Abilitare **Encryption at Rest in \texttt{etcd}** collegata a un KMS cloud (AWS KMS / GCP KMS / HashiCorp Vault) così i dati su disco di \texttt{etcd} sono cifrati con AES-GCM.
+
+2. Non salvare mai file \texttt{secret.yaml} in chiaro su Git! Usa **\texttt{External Secrets Operator} (ESO)\textbf{ (che sincronizza i segreti da Vault / AWS Secrets Manager direttamente nel cluster) oppure }\texttt{SealedSecrets} / \texttt{SOPS}**.
+
+3. Impostare \texttt{immutable: true} sulle \texttt{ConfigMap} e \texttt{Secret} versionate in produzione: riduce drasticamente il carico su \texttt{kube-apiserver} (il \texttt{kubelet} non deve mantenere un \texttt{Watch} aperto per modifiche).
+\end{trapbox}
+
+\section{2. Architettura dello Storage Persistente: CSI, \texttt{StorageClass}, \texttt{PVC} e \texttt{PV}}
+
+In Docker su singolo nodo basta un Named Volume locale (\texttt{/var/lib/docker/volumes/}). Ma in Kubernetes, se il tuo Pod \texttt{postgres} gira sul \textbf{Worker Node 1} con un disco locale e il \textbf{Worker Node 1 prende fuoco}, lo Scheduler ricrea il Pod sul \textbf{Worker Node 2}: se i dati erano solo sul disco locale del Node 1, il database è vuoto!
+
+Per risolvere questo problema, Kubernetes usa la \textbf{CSI (Container Storage Interface)} e separa la richiesta di storage dallo storage fisico tramite \textbf{3 oggetti}:
+
+\subsection{Dettagli Critici di System Design sullo Storage Kubernetes}
+
+\begin{enumerate}
+  \item **Le 3 \texttt{AccessModes} (Chi può montare il disco contemporaneamente?)*\textit{: } **\texttt{ReadWriteOnce} (\texttt{RWO})\textbf{: Il volume può essere montato in lettura/scrittura da }un singolo Nodo\textbf{ (Block Storage come AWS EBS, GCP Persistent Disk, Ceph RBD). }È la modalità obbligatoria per i Database (Postgres, MySQL, Kafka, Redis)*\textit{. } **\texttt{ReadWriteMany} (\texttt{RWX})\textbf{: Il volume può essere montato contemporaneamente in lettura/scrittura da }più Nodi diversi\textbf{ (File Storage di rete come NFS, AWS EFS, CephFS). Utile per cartelle di asset condivisi o CMS legacy, }mai per i file data di un RDBMS*\textit{! } **\texttt{ReadOnlyMany} (\texttt{ROX})**: Montato in sola lettura da molti nodi.
+  \item **\texttt{volumeBindingMode: WaitForFirstConsumer} (Evita il disastro Multi-AZ!)\textbf{: Un disco Block Storage cloud (es. AWS EBS) vive in una specifica }Availability Zone** (es. \texttt{eu-west-1a}). Se la \texttt{StorageClass} crea il disco \textit{subito} quando crei il \texttt{PVC} (\texttt{Immediate}) in \texttt{eu-west-1a}, ma poi lo Scheduler decide di piazzare il Pod su un nodo in \texttt{eu-west-1b} (perché lì c'è RAM libera), **il Pod rimane bloccato per sempre in \texttt{Pending} (\texttt{VolumeNodeAffinityConflict})\textbf{! Con }\texttt{WaitForFirstConsumer}\textbf{, Kubernetes aspetta prima che lo Scheduler scelga il nodo per il Pod, e }solo allora** crea il disco fisico nella stessa identica Availability Zone del nodo scelto!
+  \item **\texttt{reclaimPolicy: Retain} vs \texttt{Delete}**: Di default molte \texttt{StorageClass} hanno \texttt{reclaimPolicy: Delete}: significa che se qualcuno cancella per errore il \texttt{PVC} (\texttt{kubectl delete pvc}), Kubernetes \textbf{distrugge anche il disco fisico sul cloud con tutti i dati}! Per i database di produzione usa sempre una \texttt{StorageClass} con **\texttt{reclaimPolicy: Retain}**.
+\end{enumerate}
+
+\section{3. \texttt{StatefulSet}: Come Eseguire Database e Sistemi Distribuiti Stateful}
+
+Perché non possiamo usare un normale \texttt{Deployment} con \texttt{replicas: 3} per eseguire un cluster PostgreSQL, Kafka o Redis? Perché in un \texttt{Deployment}:
+
+\begin{enumerate}
+  \item Tutte le 3 repliche condividono lo **stesso \texttt{PVC}** (e 3 istanze di Postgres che scrivono sullo stesso disco corrompono il database in 1 secondo!).
+  \item I Pod hanno nomi casuali (\texttt{postgres-6d4f8-x9q2a}) e partono tutti insieme in ordine casuale.
+\end{enumerate}
+
+Lo **\texttt{StatefulSet}\textbf{ è progettato specificamente per i carichi stateful e fornisce }3 garanzie architetturali**:
+
+\begin{enumerate}
+  \item **Identità di Rete Stabile e Predicibile (\texttt{0, 1, ..., N-1})**: I Pod si chiamano sempre \texttt{postgres-0}, \texttt{postgres-1}, \texttt{postgres-2}. Accoppiato a un **Headless Service (\texttt{clusterIP: None})**, ogni Pod ottiene il proprio indirizzo DNS fisso: \texttt{postgres-0.postgres-hl.production.svc.cluster.local}.
+  \item **Storage Dedicato per Ogni Replica (\texttt{volumeClaimTemplates})**: Invece di condividere un unico \texttt{PVC}, lo \texttt{StatefulSet} contiene uno stampo \texttt{volumeClaimTemplates} che genera automaticamente **un \texttt{PVC} separato e indipendente per ogni Pod** (\texttt{data-postgres-0}, \texttt{data-postgres-1}, \texttt{data-postgres-2}). Se il nodo su cui gira \texttt{postgres-1} muore, Kubernetes ricrea \texttt{postgres-1} su un altro nodo e **gli riattacca esattamente il suo disco \texttt{data-postgres-1}**!
+  \item \textbf{Avvio, Scaling e Aggiornamento Ordinato}: \texttt{postgres-1} non viene avviato finché \texttt{postgres-0} non è \texttt{Running} e \texttt{Ready}. Durante lo scale-down o il rolling update, procede in ordine inverso (\texttt{2} $\rightarrow$ \texttt{1} $\rightarrow$ \texttt{0}).
+\end{enumerate}
+
+
+\end{document}

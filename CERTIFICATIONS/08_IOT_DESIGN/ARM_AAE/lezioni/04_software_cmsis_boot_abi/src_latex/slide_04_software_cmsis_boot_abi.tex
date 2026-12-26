@@ -1,0 +1,194 @@
+\documentclass[aspectratio=169,10pt]{beamer}
+\usetheme{Madrid}
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage[italian]{babel}
+\usepackage{lmodern}
+\usepackage{booktabs}
+\usepackage{tabularx}
+\usepackage{array}
+\usepackage{xcolor}
+\usepackage{listings}
+
+\definecolor{navy}{HTML}{0F172A}
+\definecolor{academicblue}{HTML}{1D4ED8}
+\definecolor{tealaccent}{HTML}{0F766E}
+\definecolor{warmorange}{HTML}{C2410C}
+\definecolor{softbg}{HTML}{F1F5F9}
+
+\setbeamercolor{palette primary}{bg=navy,fg=white}
+\setbeamercolor{palette secondary}{bg=academicblue,fg=white}
+\setbeamercolor{palette tertiary}{bg=tealaccent,fg=white}
+\setbeamercolor{structure}{fg=academicblue}
+\setbeamercolor{frametitle}{bg=navy,fg=white}
+\setbeamercolor{title}{bg=navy,fg=white}
+\setbeamercolor{block title}{bg=academicblue,fg=white}
+\setbeamercolor{block body}{bg=softbg,fg=black}
+\setbeamercolor{block title example}{bg=tealaccent,fg=white}
+\setbeamercolor{block title alerted}{bg=warmorange,fg=white}
+\setbeamertemplate{navigation symbols}{}
+
+\lstset{
+    basicstyle=\ttfamily\scriptsize,
+    backgroundcolor=\color{softbg},
+    frame=single,
+    rulecolor=\color{navy!25},
+    breaklines=true,
+    columns=fullflexible
+}
+
+\title[ARM AAE --- Lez. 04]{Lezione 04: 04 --- Software Development, CMSIS, Boot Sequence \& ABI}
+\subtitle{Corso Universitario --- ARM AAE}
+\author[Accademia LEARN]{Accademia LEARN}
+\institute[LEARN]{Materiale Didattico Ufficiale}
+\date{A.A. 2026/2027}
+
+\begin{document}
+
+\begin{frame}
+    \titlepage
+\end{frame}
+
+\begin{frame}{Agenda della Lezione 04}
+    \begin{enumerate}
+        \item 1. AAPCS (Arm Architecture Procedure Call Standard)
+        \item 2. Sequenza di Boot Cortex-M e Startup Code
+        \item 3. Linker Script (\texttt{.ld}) e Sezioni ELF
+        \item 4. Ecosistema CMSIS (Common Microcontroller Software Interface Standard)
+        \item 5. \texttt{volatile}, Operazioni Atomiche (\texttt{LDREX}/\texttt{STREX}) e DMA
+    \end{enumerate}
+\end{frame}
+
+\begin{frame}[fragile,allowframebreaks]{Inquadramento e Obiettivi}
+\begin{exampleblock}{Nota Accademica}
+\textbf{Peso d'esame:} 20\% | \textbf{Target:} AAPCS Calling Convention, Startup Code, Linker Script (\texttt{.text}/\texttt{.data}/\texttt{.bss}/stack/heap), CMSIS-Core/DSP/RTOS2, \texttt{volatile}, Atomics (\texttt{LDREX}/\texttt{STREX}) \& DMA
+\end{exampleblock}
+\end{frame}
+
+\begin{frame}[fragile,allowframebreaks]{1. AAPCS (Arm Architecture Procedure Call Standard)}
+L'\textbf{AAPCS} (parte dell'EABI Arm) garantisce l'interoperabilità tra codice compilato da toolchain diverse (GCC, Arm Compiler 6, IAR) e tra C e Assembly.\par\smallskip
+\par\vspace{4pt}
+{\scriptsize
+\begin{tabularx}{\textwidth}{>{\raggedright\arraybackslash}p{0.20\textwidth} >{\raggedright\arraybackslash}p{0.22\textwidth} >{\raggedright\arraybackslash}p{0.24\textwidth} >{\raggedright\arraybackslash}X}
+\toprule
+\textbf{Registri} & \textbf{Ruolo AAPCS} & \textbf{Preservazione} & \textbf{Note} \\
+\midrule
+**\texttt{R0 -- R3}** & Primi 4 argomenti (word) / Valore di ritorno (\texttt{R0}, o \texttt{R0:R1} per 64-bit) & \textbf{Caller-saved} (scratch) & La funzione chiamata può modificarli liberamente. \\
+**\texttt{R4 -- R11}** & Variabili locali / registri persistenti & \textbf{Callee-saved} & La funzione chiamata \textbf{deve} fare \texttt{PUSH}/\texttt{POP} se li usa. \\
+**\texttt{R12} (\texttt{IP})** & Intra-Procedure-call scratch (es. veneer/trampoline del linker) & \textbf{Caller-saved} & Può essere corrotto dal linker su chiamate a lunga distanza. \\
+**\texttt{R13} (\texttt{SP})** & Stack Pointer (Full Descending: decrementa prima di scrivere) & \textbf{Callee-saved} & \textbf{Deve essere allineato a 8 byte} a ogni interfaccia pubblica! \\
+**\texttt{R14} (\texttt{LR})** & Return address salvato da \texttt{BL}/\texttt{BLX} & Salvato se non-leaf & Funzioni \textit{leaf} (non chiamano altre funzioni) possono non pushare \texttt{LR}. \\
+**\texttt{S0 -- S15}** & Argomenti / return FPU (\texttt{-mfloat-abi=hard}) & \textbf{Caller-saved} & Con \texttt{-mfloat-abi=softfp}, i float passano in \texttt{R0-R3} ma usano istruzioni FPU! \\
+**\texttt{S16 -- S31}** & Registri FPU persistenti & \textbf{Callee-saved} & Salvati solo se la funzione li modifica. \\
+\bottomrule
+\end{tabularx}}
+\par\vspace{4pt}
+\begin{exampleblock}{Nota Accademica}
+\textbf{Trappola d'esame}: \texttt{-mfloat-abi=softfp} e \texttt{-mfloat-abi=hard} generano entrambi istruzioni FPU hardware (\texttt{VADD.F32}), ma sono \textbf{binariamente incompatibili} al link time! Con \texttt{softfp} i parametri \texttt{float} sono passati nei registri interi \texttt{R0-R3} (compatibile con librerie compilate soft), mentre con \texttt{hard} sono passati direttamente nei registri \texttt{S0-S15} (più veloce, meno copie \texttt{VMOV}).
+\end{exampleblock}
+\end{frame}
+
+\begin{frame}[fragile,allowframebreaks]{2. Sequenza di Boot Cortex-M e Startup Code}
+Al rilascio del segnale hardware \texttt{RESET}:\par\smallskip
+\begin{enumerate}
+  \item La CPU legge la word all'indirizzo \texttt{0x0000\_0000} (o \texttt{VTOR} iniziale) e la carica in **\texttt{MSP}**.
+  \item La CPU legge la word all'indirizzo \texttt{0x0000\_0004} e la carica in **\texttt{PC}** (\texttt{Reset\_Handler}, bit \texttt{[0]} = 1).
+  \item Esecuzione di **\texttt{Reset\_Handler}** (tipicamente \texttt{startup\_stm32xxxx.s} o \texttt{startup.c}): - **Copia \texttt{.data} da Flash (LMA) a SRAM (VMA):*\textit{ le variabili globali/statiche }inizializzate\textit{ a valore non-zero risiedono in Flash (per sopravvivere al power-off) ma devono essere copiate in SRAM per essere modificabili a runtime. - }*Azzeramento \texttt{.bss} in SRAM:*\textit{ le variabili globali/statiche }non inizializzate* (o inizializzate a \texttt{0}) non occupano spazio in Flash; lo startup scrive \texttt{0} da \texttt{\_sbss} a \texttt{\_ebss}. - **\texttt{SystemInit()}:** configurazione clock (PLL), abilitazione FPU (\texttt{SCB->CPACR |= (0xF << 20)}), configurazione \texttt{VTOR}, cache/flash wait states. - **\texttt{\_\_libc\_init\_array()}** (se C++): invocazione dei costruttori globali (\texttt{.init\_array}). - Salto a **\texttt{main()}** (che in embedded non dovrebbe mai ritornare; in caso contrario entra in loop infinito).
+\end{enumerate}
+\end{frame}
+
+\begin{frame}[fragile,allowframebreaks]{3. Linker Script (\texttt{.ld}) e Sezioni ELF}
+Il linker script controlla il posizionamento esatto delle sezioni tra \textbf{LMA (Load Memory Address --- Flash)} e \textbf{VMA (Virtual/Runtime Memory Address --- SRAM)}.\par\smallskip
+\begin{lstlisting}
+MEMORY
+{
+  FLASH (rx)  : ORIGIN = 0x08000000, LENGTH = 512K
+  SRAM  (rwx) : ORIGIN = 0x20000000, LENGTH = 128K
+}
+
+_estack = ORIGIN(SRAM) + LENGTH(SRAM); /* Top of Stack (Full Descending) */
+
+SECTIONS
+{
+  .isr_vector : {
+    . = ALIGN(4);
+    KEEP(*(.isr_vector))   /* KEEP impedisce a --gc-sections di rimuoverla! */
+    . = ALIGN(4);
+  } > FLASH
+
+# ...
+\end{lstlisting}
+\medskip\textbf{\textcolor{academicblue}{Analisi Dimensioni Memoria con \texttt{arm-none-eabi-size}}}\par\smallskip
+\begin{lstlisting}
+arm-none-eabi-size firmware.elf
+#    text    data     bss     dec     hex filename
+#   24512    1024    8192   33728    83c0 firmware.elf
+\end{lstlisting}
+\begin{itemize}
+  \item \textbf{Occupazione Flash (ROM)} = \texttt{text + data} = \texttt{24512 + 1024 = 25536} byte (\texttt{.data} è salvata in Flash per il boot!).
+  \item \textbf{Occupazione SRAM (RAM statica)} = \texttt{data + bss} = \texttt{1024 + 8192 = 9216} byte (+ Stack + Heap a runtime).
+\end{itemize}
+\begin{exampleblock}{Nota Accademica}
+\textbf{Trappola d'esame}: Se nel linker script si dimentica \texttt{KEEP(*(.isr\_vector))} e si compila con \texttt{-ffunction-sections -fdata-sections -Wl,--gc-sections}, il linker elimina silenziosamente la Vector Table perché nessuna funzione C la referenzia direttamente, rendendo il firmware non avviabile!
+\end{exampleblock}
+\end{frame}
+
+\begin{frame}[fragile,allowframebreaks]{4. Ecosistema CMSIS (Common Microcontroller Software Interface Standard)}
+CMSIS è lo standard open-source Arm che garantisce portabilità del software tra oltre 10.000 MCU Cortex-M di vendor diversi:\par\smallskip
+\par\vspace{4pt}
+{\scriptsize
+\begin{tabularx}{\textwidth}{>{\raggedright\arraybackslash}p{0.24\textwidth} >{\raggedright\arraybackslash}p{0.28\textwidth} >{\raggedright\arraybackslash}X}
+\toprule
+\textbf{Componente} & \textbf{Scopo Principale} & \textbf{API / Header Chiave} \\
+\midrule
+\textbf{CMSIS-Core (M)} & Astrazione registri core (NVIC, SCB, SysTick, MPU, FPU), intrinsics portabili (\texttt{\_\_DMB}, \texttt{\_\_WFI}, \texttt{\_\_disable\_irq}), \texttt{SystemCoreClock}. & \texttt{core\_cm4.h}, \texttt{core\_cm33.h}, \texttt{cmsis\_gcc.h} \\
+\textbf{CMSIS-DSP} & Oltre 60 funzioni matematiche ottimizzate in SIMD/FPU (FFT, filtri FIR/IIR, matrici, PID, statistiche, Q15/Q31/F32). & \texttt{arm\_math.h} (\texttt{arm\_fir\_f32}, \texttt{arm\_cfft\_f32}) \\
+\textbf{CMSIS-RTOS2} & API RTOS standard indipendente dal kernel (implementata da Keil RTX5, FreeRTOS wrapper, Zephyr). & \texttt{cmsis\_os2.h} (\texttt{osThreadNew}, \texttt{osMessageQueuePut}) \\
+\textbf{CMSIS-NN} & Kernel neurali ottimizzati (int8/int16) per TinyML/Edge AI su Cortex-M (SIMD / Helium MVE). & \texttt{arm\_nnfunctions.h} \\
+\textbf{CMSIS-Driver} & Interfaccia standard per periferiche (SPI, I2C, UART, Ethernet, Flash) disaccoppiata dal middleware. & \texttt{Driver\_USART.h}, \texttt{Driver\_SPI.h} \\
+\bottomrule
+\end{tabularx}}
+\par\vspace{4pt}
+\end{frame}
+
+\begin{frame}[fragile,allowframebreaks]{5. \texttt{volatile}, Operazioni Atomiche (\texttt{LDREX}/\texttt{STREX}) e DMA}
+\medskip\textbf{\textcolor{academicblue}{Quando serve \texttt{volatile} (e cosa NON fa!)}}\par\smallskip
+\texttt{volatile} impedisce al compilatore di ottimizzare (cachare in registro o eliminare) letture e scritture di una variabile. È \textbf{obbligatorio} per:\par\smallskip
+\begin{enumerate}
+  \item Registri memory-mapped di periferiche (\texttt{\#define GPIOA\_IDR (*(volatile uint32\_t *)0x40020010U)}).
+  \item Variabili globali modificate da una ISR e lette nel \texttt{main()} (es. \texttt{volatile uint8\_t rx\_ready;}).
+  \item Variabili condivise modificate da un altro thread/DMA (insieme a opportune barriere/sync).
+\end{enumerate}
+**Cosa \texttt{volatile} NON garantisce:**\par\smallskip
+\begin{itemize}
+  \item NON rende atomica una operazione Read-Modify-Write (\texttt{counter++} su Arm è comunque 3 istruzioni: \texttt{LDR}, \texttt{ADD}, \texttt{STR} --- può essere interrotta da una ISR!).
+  \item NON inserisce barriere hardware (\texttt{DMB}/\texttt{DSB}) contro il riordinamento della CPU/bus!
+\end{itemize}
+\medskip\textbf{\textcolor{academicblue}{Operazioni Atomiche Lock-Free: \texttt{LDREX} / \texttt{STREX} (Armv7-M / Armv8-M)}}\par\smallskip
+Su Cortex-M3/M4/M7/M33 (non su M0+!), le operazioni atomiche lock-free usano il \textbf{Local Exclusive Monitor} hardware:\par\smallskip
+\begin{lstlisting}
+uint32_t atomic_increment(volatile uint32_t *addr) {
+    uint32_t val, status;
+    do {
+        val = __LDREXW(addr);         // Carica valore e imposta Exclusive Monitor
+        val++;
+        status = __STREXW(val, addr); // Scrive SOLO se monitor ancora esclusivo
+    } while (status != 0U);           // 0 = successo, 1 = fallito (interrotto!) -> retry
+    __DMB();
+    return val;
+}
+\end{lstlisting}
+Se un'eccezione o un altro master invalida il monitor (il ritorno da eccezione esegue implicitamente \texttt{CLREX}), \texttt{STREX} fallisce senza scrivere in memoria e ritorna \texttt{1}, ripetendo il ciclo. Su \textbf{Cortex-M0+} (privo di \texttt{LDREX}/\texttt{STREX}), le sezioni critiche atomiche richiedono \texttt{PRIMASK} (\texttt{\_\_disable\_irq()} / \texttt{\_\_enable\_irq()}).\par\smallskip
+\end{frame}
+
+\begin{frame}{Riepilogo e Prossimi Passi}
+    \begin{exampleblock}{Metodo di Studio Universitario}
+        \begin{enumerate}
+            \item Rileggi la \textbf{Dispensa PDF} completa e gli appunti Markdown del capitolo.
+            \item Esegui i laboratori pratici nella cartella \texttt{labs/} del corso.
+            \item Mettiti alla prova con i quesiti in \texttt{exam\_prep/} (se presenti) e consulta i testi in \texttt{BOOKS\_FREE\_PDF/}.
+        \end{enumerate}
+    \end{exampleblock}
+\end{frame}
+
+\end{document}

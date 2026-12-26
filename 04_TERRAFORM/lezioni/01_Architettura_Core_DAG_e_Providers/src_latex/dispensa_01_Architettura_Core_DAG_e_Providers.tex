@@ -1,0 +1,120 @@
+\documentclass[11pt,a4paper]{article}
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage[italian]{babel}
+\usepackage{lmodern}
+\usepackage[margin=2.0cm, headheight=15pt]{geometry}
+\usepackage{xcolor}
+\usepackage[most]{tcolorbox}
+\usepackage{listings}
+\usepackage{fancyhdr}
+\usepackage{hyperref}
+\usepackage{booktabs}
+\usepackage{tabularx}
+\usepackage{array}
+\usepackage{enumitem}
+
+\definecolor{navy}{HTML}{0F172A}
+\definecolor{academicblue}{HTML}{1D4ED8}
+\definecolor{tealaccent}{HTML}{0F766E}
+\definecolor{warmorange}{HTML}{C2410C}
+\definecolor{dangerred}{HTML}{B91C1C}
+\definecolor{slate}{HTML}{334155}
+\definecolor{codebg}{HTML}{F8FAFC}
+\definecolor{bluebg}{HTML}{EFF6FF}
+\definecolor{tealbg}{HTML}{F0FDFA}
+\definecolor{warnbg}{HTML}{FFF7ED}
+\definecolor{redbg}{HTML}{FEF2F2}
+
+\hypersetup{colorlinks=true, linkcolor=academicblue, urlcolor=tealaccent}
+\lstset{
+    basicstyle=\ttfamily\footnotesize,
+    backgroundcolor=\color{codebg},
+    frame=single,
+    rulecolor=\color{slate!30},
+    breaklines=true,
+    columns=fullflexible,
+    keepspaces=true,
+    xleftmargin=4pt,
+    xrightmargin=4pt
+}
+
+\pagestyle{fancy}\fancyhf{}
+\fancyhead[L]{\textcolor{slate}{\small\textbf{04 TERRAFORM --- Lezione 02}}}
+\fancyhead[R]{\textcolor{slate}{\small Modulo 01: Architettura Interna --- Core Engine, Grafo DA...}}
+\fancyfoot[C]{\textcolor{slate}{\small Accademia LEARN --- Pagina \thepage}}
+\renewcommand{\headrulewidth}{0.4pt}
+
+\newtcolorbox{defbox}[1]{colback=bluebg, colframe=academicblue, fonttitle=\bfseries, title={#1}, arc=3pt, boxrule=0.8pt, breakable}
+\newtcolorbox{profbox}[1]{colback=tealbg, colframe=tealaccent, fonttitle=\bfseries, title={#1}, arc=3pt, boxrule=0.8pt, breakable}
+\newtcolorbox{trapbox}[1]{colback=redbg, colframe=dangerred, fonttitle=\bfseries, title={#1}, arc=3pt, boxrule=0.8pt, breakable}
+
+\setlength{\parskip}{0.5em}
+\setlength{\parindent}{0pt}
+\setlist[itemize]{leftmargin=1.4em, itemsep=2pt, topsep=3pt}
+\setlist[enumerate]{leftmargin=1.6em, itemsep=2pt, topsep=3pt}
+
+\begin{document}
+
+\begin{tcolorbox}[colback=navy, colframe=navy, coltext=white, arc=4pt, boxrule=0pt, top=11pt, bottom=11pt, left=14pt, right=14pt]
+    {\small\texttt{ACCADEMIA LEARN --- CORSO UNIVERSITARIO: 04 TERRAFORM}}\\[0.25cm]
+    {\LARGE\bfseries Lezione 02: Modulo 01: Architettura Interna --- Core Engine, Grafo DAG e Provider Plugins (gRPC)}\\[0.25cm]
+    {\small\textcolor{cyan!70!white}{Dispensa Accademica \LaTeX/PDF $\bullet$ Sorgente: \texttt{docs/01\_Architettura\_Core\_DAG\_e\_Providers.md}}}
+\end{tcolorbox}
+
+\tableofcontents
+\vspace{0.35cm}
+
+\begin{profbox}{Nota Accademica}
+\textbf{Obiettivo per il System Designer}: Capire come funziona Terraform sotto il cofano: la separazione netta tra \textbf{Terraform Core} e i \textbf{Provider Plugins (via gRPC)}, come l'engine costruisce il \textbf{Directed Acyclic Graph (DAG)} per parallelizzare la creazione dell'infrastruttura nell'ordine esatto, e il ruolo critico di sicurezza del file **\texttt{.terraform.lock.hcl}**.
+\end{profbox}
+
+\section{1. L'Architettura Disaccoppiata: Terraform Core vs Provider Plugins}
+
+Terraform non contiene nel proprio binario principale il codice per parlare con AWS, Google Cloud, Azure, Kubernetes o Docker! L'architettura è divisa in \textbf{due processi separati} che comunicano tramite \textbf{gRPC su loopback locale}:
+
+\subsection{Cosa fa \texttt{Terraform Core} vs Cosa fa un \texttt{Provider}}
+
+\begin{enumerate}
+  \item **\texttt{Terraform Core}*\textit{: } Legge e valida i file \texttt{.tf} e i moduli. * Legge il file \texttt{terraform.tfstate} (tramite il \textbf{State Backend}). \textit{ Costruisce il }\textit{Grafo delle Dipendenze (DAG)}\textit{. } Non sa \textit{come} si crea una rete o un server: sa solo \textit{in quale ordine} chiedere ai Provider di eseguire le operazioni CRUD (\texttt{PlanResourceChange}, \texttt{ApplyResourceChange}, \texttt{ReadResource}).
+  \item **\texttt{Provider Plugin}** (scaricato durante \texttt{terraform init} in \texttt{.terraform/providers/}): * È un eseguibile indipendente (es. \texttt{terraform-provider-aws\_v5.70.0}) avviato da Terraform Core come sottoprocesso. * Gestisce l'autenticazione con l'API remota, traduce le operazioni CRUD di Terraform nelle chiamate HTTP/REST specifiche di quel servizio, gestisce i rate-limit e i retry HTTP.
+\end{enumerate}
+
+\section{2. Come Funziona il Motore DAG (Directed Acyclic Graph) e il Parallelismo}
+
+Quando hai un progetto con 100 risorse, come fa Terraform a sapere quali risorse può creare \textbf{contemporaneamente in parallelo} (di default fino a \textbf{10 operazioni simultanee}, configurabile con \texttt{-parallelism=N}) e quali invece devono \textbf{attendere} il completamento di un'altra risorsa?
+
+\subsection{Dipendenze Implicite (Automatiche) vs Dipendenze Esplicite (\texttt{depends\_on})}
+
+\begin{itemize}
+  \item **99\% dei casi: Dipendenza Implicita tramite Riferimento (\texttt{Reference})**: Ogni volta che dentro la Risorsa B usi un attributo della Risorsa A (es. \texttt{network\_id = docker\_network.backend.id}), il parser HCL di Terraform Core traccia automaticamente un \textbf{arco orientato} nel grafo DAG: \$\$\textbackslash{}texttt\{docker\textbackslash{}\_network.backend\} \textbackslash{}longrightarrow \textbackslash{}texttt\{docker\textbackslash{}\_container.api\}\$\$
+\end{itemize}
+
+Nell'esempio qui sopra:
+
+\begin{enumerate}
+  \item Al **Secondo 0 (\texttt{apply})**: Terraform crea \texttt{docker\_network.backend} e \texttt{docker\_volume.pg\_data} \textbf{in parallelo nello stesso istante} (perché non dipendono da nulla!).
+  \item Non appena \texttt{backend} e \texttt{pg\_data} sono pronti, Terraform avvia \texttt{postgres} e \texttt{redis} \textbf{in parallelo}!
+  \item Solo quando sia \texttt{postgres} che \texttt{redis} sono stati creati, Terraform avvia \texttt{api}.
+  \item **Durante \texttt{terraform destroy}, Terraform inverte la direzione di tutte le frecce del DAG!** Elimina prima \texttt{api}, poi in parallelo \texttt{postgres} e \texttt{redis}, e solo alla fine (quando nessun container li sta più usando!) elimina la rete \texttt{backend} e il volume \texttt{pg\_data}!
+\end{enumerate}
+
+\begin{itemize}
+  \item **1\% dei casi: Dipendenza Esplicita (\texttt{depends\_on})\textbf{: Si usa }solo** quando esiste una dipendenza nascosta a runtime che Terraform non può vedere dai riferimenti HCL (ad esempio: il container \texttt{api} non usa alcun attributo HCL di una regola IAM/Firewall, ma fallisce all'avvio se la regola IAM non è già attiva sul cloud).
+\end{itemize}
+
+\section{3. Sicurezza della Supply Chain: Perché \texttt{.terraform.lock.hcl} va SEMPRE su Git!}
+
+Quando esegui \texttt{terraform init}, Terraform crea due cose nella tua cartella:
+
+\begin{enumerate}
+  \item La directory **\texttt{.terraform/}\textbf{ (che contiene i pesanti binari scaricati dei provider, da 100--500 MB) $\rightarrow$ }Questa directory va SEMPRE messa nel \texttt{.gitignore}!**
+  \item Il file **\texttt{.terraform.lock.hcl}\textbf{ $\rightarrow$ }Questo file DEVE SEMPRE essere committato su Git!**
+\end{enumerate}
+
+\subsection{Perché \texttt{.terraform.lock.hcl} è vitale per un System Designer?}
+
+Se nel tuo codice scrivi \texttt{version = "\textasciitilde{}> 3.0"}, oggi sul tuo PC \texttt{terraform init} scarica la versione \texttt{3.0.2}. Se non committi \texttt{.terraform.lock.hcl} su Git, tra due settimane la pipeline CI/CD eseguirà \texttt{terraform init} e scaricherà la versione \texttt{3.5.0} appena uscita (che potrebbe contenere un bug o un breaking change!). Inoltre, \texttt{.terraform.lock.hcl} salva gli \textbf{hash crittografici SHA-256} del binario del provider: se un attaccante compromettesse un mirror di download sostituendo il plugin del provider, Terraform rileverebbe la discrepanza dell'hash SHA-256 in \texttt{.terraform.lock.hcl} e \textbf{bloccherebbe immediatamente l'esecuzione}!
+
+
+\end{document}

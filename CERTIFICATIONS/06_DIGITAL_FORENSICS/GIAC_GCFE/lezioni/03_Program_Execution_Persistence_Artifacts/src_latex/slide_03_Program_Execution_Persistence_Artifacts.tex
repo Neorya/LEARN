@@ -1,0 +1,233 @@
+\documentclass[aspectratio=169,10pt]{beamer}
+\usetheme{Madrid}
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage[italian]{babel}
+\usepackage{lmodern}
+\usepackage{booktabs}
+\usepackage{tabularx}
+\usepackage{array}
+\usepackage{xcolor}
+\usepackage{listings}
+
+\definecolor{navy}{HTML}{0F172A}
+\definecolor{academicblue}{HTML}{1D4ED8}
+\definecolor{tealaccent}{HTML}{0F766E}
+\definecolor{warmorange}{HTML}{C2410C}
+\definecolor{softbg}{HTML}{F1F5F9}
+
+\setbeamercolor{palette primary}{bg=navy,fg=white}
+\setbeamercolor{palette secondary}{bg=academicblue,fg=white}
+\setbeamercolor{palette tertiary}{bg=tealaccent,fg=white}
+\setbeamercolor{structure}{fg=academicblue}
+\setbeamercolor{frametitle}{bg=navy,fg=white}
+\setbeamercolor{title}{bg=navy,fg=white}
+\setbeamercolor{block title}{bg=academicblue,fg=white}
+\setbeamercolor{block body}{bg=softbg,fg=black}
+\setbeamercolor{block title example}{bg=tealaccent,fg=white}
+\setbeamercolor{block title alerted}{bg=warmorange,fg=white}
+\setbeamertemplate{navigation symbols}{}
+
+\lstset{
+    basicstyle=\ttfamily\scriptsize,
+    backgroundcolor=\color{softbg},
+    frame=single,
+    rulecolor=\color{navy!25},
+    breaklines=true,
+    columns=fullflexible
+}
+
+\title[GIAC GCFE --- Lez. 03]{Lezione 03: 03 --- Program Execution \& Persistence Artifacts}
+\subtitle{Corso Universitario --- GIAC GCFE}
+\author[Accademia LEARN]{Accademia LEARN}
+\institute[LEARN]{Materiale Didattico Ufficiale}
+\date{A.A. 2026/2027}
+
+\begin{document}
+
+\begin{frame}
+    \titlepage
+\end{frame}
+
+\begin{frame}{Agenda della Lezione 03}
+    \begin{enumerate}
+        \item 1. La Regola d'Oro del GCFE: Esecuzione vs Presenza
+        \item 2. Windows Prefetch (\texttt{.pf})
+        \item 3. Shimcache (AppCompatCache)
+        \item 4. Amcache (\texttt{Amcache.hve})
+        \item 5. SRUM (System Resource Usage Monitor)
+        \item 6. Meccanismi di Persistenza Windows (Triage Forense)
+    \end{enumerate}
+\end{frame}
+
+\begin{frame}[fragile,allowframebreaks]{Inquadramento e Obiettivi}
+\begin{exampleblock}{Nota Accademica}
+\textbf{Peso d'esame GCFE}: \textasciitilde{}22\% | \textbf{SANS FOR500}: Book 3 \& Book 4
+\end{exampleblock}
+\end{frame}
+
+\begin{frame}[fragile,allowframebreaks]{1. La Regola d'Oro del GCFE: Esecuzione vs Presenza}
+Uno dei concetti più testati nell'esame GIAC GCFE è distinguere con precisione rigorosa quali artefatti \textbf{provano l'esecuzione} di un programma e quali dimostrano soltanto la \textbf{presenza/interazione} del file sul sistema.\par\smallskip
+\par\vspace{4pt}
+{\scriptsize
+\begin{tabularx}{\textwidth}{>{\raggedright\arraybackslash}p{0.16\textwidth} >{\raggedright\arraybackslash}X >{\raggedright\arraybackslash}X >{\raggedright\arraybackslash}X >{\raggedright\arraybackslash}X}
+\toprule
+\textbf{Artefatto} & \textbf{Posizione} & \textbf{Prova Esecuzione?} & \textbf{Run Count} & \textbf{Timestamp Principali} \\
+\midrule
+**Prefetch (\texttt{.pf})** & \texttt{C:\textbackslash{}Windows\textbackslash{}Prefetch\textbackslash{}} & \textbf{Sì} & \textbf{Sì} & Ultima esecuzione (Win 7) / \textbf{Ultime 8 esecuzioni} (Win 8/10/11) \\
+**Shimcache (\texttt{AppCompatCache})** & \texttt{SYSTEM\textbackslash{}...\textbackslash{}AppCompatCache} & \textbf{NO} (solo presenza/ispezione) & No & **Standard Info \texttt{\$MFT} Modified Time** del file \\
+**Amcache (\texttt{Amcache.hve})** & \texttt{C:\textbackslash{}Windows\textbackslash{}AppCompat\textbackslash{}Programs\textbackslash{}Amcache.hve} & \textbf{NO} (presenza/installazione) & No & Key LastWrite = prima registrazione; LinkDate = compilazione \\
+**SRUM (\texttt{SRUDB.dat})** & \texttt{C:\textbackslash{}Windows\textbackslash{}System32\textbackslash{}sru\textbackslash{}SRUDB.dat} & \textbf{Sì} (con utente e rete!) & No (durata/cicli) & Intervalli orari (\textasciitilde{}30--60 giorni di retention) \\
+\textbf{BAM / DAM} & \texttt{SYSTEM\textbackslash{}...\textbackslash{}Services\textbackslash{}bam\textbackslash{}State\textbackslash{}UserSettings\textbackslash{}<SID>} & \textbf{Sì} & No & Ultima esecuzione (UTC) \\
+\textbf{UserAssist} & \texttt{NTUSER.DAT\textbackslash{}...\textbackslash{}UserAssist} & \textbf{Sì} (solo GUI) & \textbf{Sì} & Ultima esecuzione (UTC) \\
+\bottomrule
+\end{tabularx}}
+\par\vspace{4pt}
+\end{frame}
+
+\begin{frame}[fragile,allowframebreaks]{2. Windows Prefetch (\texttt{.pf})}
+Il Prefetch è una funzionalità di ottimizzazione del caricamento delle applicazioni (gestita dal servizio \texttt{SysMain} / \texttt{Superfetch}). Quando un eseguibile viene lanciato, il kernel monitora i primi \textbf{10 secondi} di attività I/O e salva un file \texttt{.pf} in \texttt{C:\textbackslash{}Windows\textbackslash{}Prefetch\textbackslash{}}.\par\smallskip
+\medskip\textbf{\textcolor{academicblue}{Convenzione di Naming e Hash}}\par\smallskip
+Formato: \texttt{<EXECUTABLE\_NAME>-<8\_CHAR\_HASH>.pf} (es. \texttt{MIMIKATZ.EXE-4A2B1C3D.pf}).\par\smallskip
+\begin{itemize}
+  \item L'hash a 8 caratteri esadecimali è calcolato dal \textbf{percorso completo dell'eseguibile} (es. \texttt{C:\textbackslash{}Users\textbackslash{}Public\textbackslash{}mimikatz.exe}).
+  \item \textbf{Eccezione Hosting Processes}: per processi che ospitano codice esterno (\texttt{SVCHOST.EXE}, \texttt{DLLHOST.EXE}, \texttt{RUNDLL32.EXE}, \texttt{MMC.EXE}, \texttt{BACKGROUNDTASKHOST.EXE}), l'hash include anche i \textbf{parametri della riga di comando}, generando file \texttt{.pf} separati per ciascuna invocazione!
+\end{itemize}
+\medskip\textbf{\textcolor{academicblue}{Versioni e Compressione (Windows 10/11)}}\par\smallskip
+\begin{itemize}
+  \item \textbf{Win XP/2003}: v17 (\texttt{0x11}), non compresso, signature \texttt{SCCA} a offset \texttt{0x04}.
+  \item \textbf{Win Vista/7}: v23 (\texttt{0x17}), non compresso, 1 timestamp di ultima esecuzione.
+  \item \textbf{Win 8/8.1}: v26 (\texttt{0x1A}), \textbf{ultimi 8 timestamp di esecuzione}, limite file alzato da 128 a **1024 file \texttt{.pf}**.
+  \item \textbf{Win 10/11}: v30 (\texttt{0x1E}) / v31 (\texttt{0x1F}), \textbf{compresso con algoritmo XPRESS Huffman} --- i primi 4 byte sono **\texttt{MAM\textbackslash{}x04}** invece di \texttt{SCCA}!
+  \item \textbf{Controllo Registro}: \texttt{SYSTEM\textbackslash{}ControlSet00X\textbackslash{}Control\textbackslash{}Session Manager\textbackslash{}Memory Management\textbackslash{}PrefetchParameters\textbackslash{}EnablePrefetcher} (\texttt{0}=Disabilitato, \texttt{1}=App, \texttt{2}=Boot, \texttt{3}=Entrambi).
+\end{itemize}
+\medskip\textbf{\textcolor{academicblue}{Metadati Forensi Estratti da un \texttt{.pf}}}\par\smallskip
+\begin{enumerate}
+  \item **Timestamp del file \texttt{.pf} su disco**: Creation Time = prima esecuzione (\textasciitilde{}+10s); Modification Time = ultima esecuzione.
+  \item \textbf{Timestamp interni}: fino alle \textbf{ultime 8 esecuzioni} (UTC).
+  \item \textbf{Run Count}: numero totale di esecuzioni.
+  \item \textbf{Volume Information}: Device Path (\texttt{\textbackslash{}VOLUME\{...\}}), Volume Creation Time, \textbf{Volume Serial Number (VSN)} (utile per capire se l'eseguibile girava da una USB!).
+  \item \textbf{File \& Directory References}: elenco di file, DLL, script o documenti aperti dal processo nei primi 10 secondi (es. \texttt{WINRAR.EXE-*.pf} che referenzia \texttt{C:\textbackslash{}Users\textbackslash{}Alice\textbackslash{}Desktop\textbackslash{}HR\_Data.xlsx} e \texttt{E:\textbackslash{}exfil.rar}!).
+\end{enumerate}
+\begin{lstlisting}
+# Parsing Prefetch con PECmd (Eric Zimmerman)
+.\PECmd.exe -d "C:\Cases\CASE01\Windows\Prefetch" --csv "C:\Cases\CASE01\CSV" --csvf "Prefetch_Summary...
+\end{lstlisting}
+\begin{exampleblock}{Nota Accademica}
+\textbf{Trappola d'esame}: Se trovi due file \texttt{RCLONE.EXE-1A2B3C4D.pf} e \texttt{RCLONE.EXE-9F8E7D6C.pf}, significa che \texttt{rclone.exe} è stato eseguito da \textbf{due percorsi diversi} (es. \texttt{C:\textbackslash{}Users\textbackslash{}Alice\textbackslash{}Downloads\textbackslash{}} e \texttt{E:\textbackslash{}Tools\textbackslash{}}). Inoltre, ricorda che su \textbf{Windows Server} il Prefetch è \textbf{disabilitato di default} (\texttt{EnablePrefetcher = 0}).
+\end{exampleblock}
+\end{frame}
+
+\begin{frame}[fragile,allowframebreaks]{3. Shimcache (AppCompatCache)}
+Lo \textbf{Shimcache} (Application Compatibility Cache) traccia i file per determinare se necessitano di \textit{shim} di compatibilità.\par\smallskip
+\begin{itemize}
+  \item \textbf{Percorso Registro}: \texttt{SYSTEM\textbackslash{}ControlSet00X\textbackslash{}Control\textbackslash{}Session Manager\textbackslash{}AppCompatCache\textbackslash{}AppCompatCache}
+  \item \textbf{Comportamento Critico}:
+  \item Le entry vengono mantenute \textbf{in RAM} e scritte nel Registro \textbf{solo allo shutdown o riavvio pulito} del sistema (in un'acquisizione live mancano le attività dall'ultimo reboot!).
+  \item Su Windows 10/11 ogni entry inizia con la signature **\texttt{10ts}\textbf{ (Windows 10) e contiene: }Percorso file\textbf{, }Last Modified Timestamp (\texttt{\$STANDARD\_INFORMATION} \texttt{\$MFT})**, e dimensione dati.
+  \item Le entry sono ordinate cronologicamente \textbf{dalla più recente (Position 0) alla più vecchia} (max \textasciitilde{}1024 entry).
+  \item \textbf{NON contiene un Execution Flag su Windows 10/11} (l'Execution Flag esisteva su Win 7/8/8.1, ma su Win 10 è stato rimosso). Un file può entrare nello Shimcache semplicemente perché Explorer ne ha letto i metadati o l'utente ha navigato la cartella!
+\end{itemize}
+\begin{lstlisting}
+# Parsing Shimcache con AppCompatCacheParser (Eric Zimmerman)
+.\AppCompatCacheParser.exe -f "C:\Cases\CASE01\CleanHives\SYSTEM" `
+                           --csv "C:\Cases\CASE01\CSV" --csvf "Shimcache.csv"
+\end{lstlisting}
+\begin{exampleblock}{Nota Accademica}
+\textbf{Trappola d'esame}: Il timestamp mostrato da \texttt{AppCompatCacheParser} \textbf{NON è il tempo di esecuzione}! È il **Last Modified Time (\texttt{\$SI}) del file eseguibile*\textit{ al momento in cui è stato inserito in cache. Se un attaccante usa }timestomping\textit{ sul file, lo Shimcache erediterà quel timestamp manipolato, ma la }\textit{Position (0..1023)}* tradirà l'ordine reale di comparsa sul sistema!
+\end{exampleblock}
+\end{frame}
+
+\begin{frame}[fragile,allowframebreaks]{4. Amcache (\texttt{Amcache.hve})}
+\texttt{Amcache.hve} (\texttt{C:\textbackslash{}Windows\textbackslash{}AppCompat\textbackslash{}Programs\textbackslash{}Amcache.hve}) è un hive di Registro introdotto da Windows 7/8 per il servizio \texttt{Application Experience} (\texttt{aeinv.dll}).\par\smallskip
+\begin{itemize}
+  \item \textbf{Chiavi Principali (Windows 10 1709+ / Windows 11)}:
+  \item \texttt{Root\textbackslash{}InventoryApplicationFile}: elenca eseguibili, DLL e script con \textbf{LowerCaseLongPath}, \textbf{FileId} (i 40 caratteri esadecimali dopo \texttt{0000} sono l'\textbf{hash SHA-1} del file!), \texttt{Publisher}, \texttt{Version}, \texttt{Size}, \texttt{LinkDate} (timestamp compilazione PE), \texttt{IsOsComponent}.
+  \item \texttt{Root\textbackslash{}InventoryApplication}: programmi installati (nome, versione, \texttt{InstallDate}, \texttt{UninstallString}).
+  \item \texttt{Root\textbackslash{}InventoryDriverBinary}: driver kernel (\texttt{.sys}) caricati o presenti, con SHA-1 e \texttt{DriverSigned}.
+  \item \texttt{Root\textbackslash{}InventoryDeviceContainer}: dispositivi collegati (inclusi USB e Bluetooth).
+  \item \textbf{Windows 7 / Win 10 pre-1709}: usava la chiave \texttt{Root\textbackslash{}File\textbackslash{}\{Volume-GUID\}\textbackslash{}<MFT-Ref>} (con \texttt{101} = SHA-1, \texttt{15} = Full Path).
+\end{itemize}
+\begin{lstlisting}
+# Parsing Amcache.hve con AmcacheParser (Eric Zimmerman) - -i include tutti i file (non solo unassocia...
+.\AmcacheParser.exe -f "C:\Cases\CASE01\Amcache.hve" -i `
+                    --csv "C:\Cases\CASE01\CSV" --csvf "Amcache.csv"
+\end{lstlisting}
+\end{frame}
+
+\begin{frame}[fragile,allowframebreaks]{5. SRUM (System Resource Usage Monitor)}
+Introdotto da Windows 8, \textbf{SRUM} (\texttt{C:\textbackslash{}Windows\textbackslash{}System32\textbackslash{}sru\textbackslash{}SRUDB.dat}, database \textbf{ESE/Extensible Storage Engine}) registra ogni ora l'utilizzo delle risorse per applicazione e utente, mantenendo \textbf{30--60 giorni} di storico (anche dopo la cancellazione dell'eseguibile!).\par\smallskip
+\medskip\textbf{\textcolor{academicblue}{Tabelle ESE Forensi Principali in \texttt{SRUDB.dat}}}\par\smallskip
+\par\vspace{4pt}
+{\scriptsize
+\begin{tabularx}{\textwidth}{>{\raggedright\arraybackslash}p{0.24\textwidth} >{\raggedright\arraybackslash}p{0.28\textwidth} >{\raggedright\arraybackslash}X}
+\toprule
+\textbf{GUID Tabella} & \textbf{Nome} & \textbf{Valore Investigativo} \\
+\midrule
+\texttt{\{D10CA2FE-6FCF-4F6D-848E-B2E99266FA89\}} & \textbf{Application Resource Usage} & Prova di esecuzione (\texttt{AppId}), **SID utente (\texttt{UserId})**, \texttt{ForegroundCycleTime}, \texttt{BytesRead}, \texttt{BytesWritten}. \\
+\texttt{\{973F5D5C-1D90-4944-BE8E-24B94231A174\}} & \textbf{Network Data Usage Monitor} & \textbf{Esfiltrazione dati!} Mostra \texttt{BytesSent} e \texttt{BytesRecvd} per singolo processo e utente, più l'interfaccia di rete (\texttt{InterfaceLuid}). \\
+\texttt{\{DD6636C4-8929-4683-974E-22C046A43763\}} & \textbf{Network Connectivity Usage} & Durata connessione (\texttt{ConnectedTime}) e profilo di rete (\texttt{InterfaceLuid}). \\
+\texttt{\{FEE4E14F-02A9-4550-B5CE-5FA2DA202E37\}} & \textbf{Energy Usage} & Utilizzo batteria/energia per applicazione. \\
+\bottomrule
+\end{tabularx}}
+\par\vspace{4pt}
+\begin{lstlisting}
+# Parsing SRUDB.dat (fornire anche l'hive SOFTWARE per risolvere i nomi delle reti e i SID!)
+.\SrumECmd.exe -f "C:\Cases\CASE01\sru\SRUDB.dat" -r "C:\Cases\CASE01\CleanHives\SOFTWARE" `
+               --csv "C:\Cases\CASE01\CSV"
+\end{lstlisting}
+\begin{exampleblock}{Nota Accademica}
+\textbf{Trappola d'esame}: Un attaccante usa \texttt{rclone.exe} o \texttt{powershell.exe} per esfiltrare 4.2 GB verso un cloud esterno e poi cancella il binario e svuota i log di rete. **SRUM (\texttt{Network Data Usage})\textbf{ conserverà per 30--60 giorni il percorso del binario, il }SID dell'utente\textbf{ e gli esatti }\texttt{BytesSent}**!
+\end{exampleblock}
+\end{frame}
+
+\begin{frame}[fragile,allowframebreaks]{6. Meccanismi di Persistenza Windows (Triage Forense)}
+\medskip\textbf{\textcolor{academicblue}{6.1 Chiavi Run / RunOnce / Winlogon}}\par\smallskip
+\begin{itemize}
+  \item \texttt{SOFTWARE\textbackslash{}Microsoft\textbackslash{}Windows\textbackslash{}CurrentVersion\textbackslash{}Run} (e \texttt{RunOnce}, più la variante \texttt{WOW6432Node} per 32-bit)
+  \item \texttt{NTUSER.DAT\textbackslash{}Software\textbackslash{}Microsoft\textbackslash{}Windows\textbackslash{}CurrentVersion\textbackslash{}Run} (e \texttt{RunOnce})
+  \item \texttt{SOFTWARE\textbackslash{}Microsoft\textbackslash{}Windows NT\textbackslash{}CurrentVersion\textbackslash{}Winlogon}: valori \texttt{Userinit} (default: \texttt{C:\textbackslash{}Windows\textbackslash{}system32\textbackslash{}userinit.exe,}) e \texttt{Shell} (default: \texttt{explorer.exe}).
+  \item \textbf{Startup Folders}:
+  \item \texttt{C:\textbackslash{}ProgramData\textbackslash{}Microsoft\textbackslash{}Windows\textbackslash{}Start Menu\textbackslash{}Programs\textbackslash{}StartUp}
+  \item \texttt{C:\textbackslash{}Users\textbackslash{}<user>\textbackslash{}AppData\textbackslash{}Roaming\textbackslash{}Microsoft\textbackslash{}Windows\textbackslash{}Start Menu\textbackslash{}Programs\textbackslash{}Startup}
+\end{itemize}
+\medskip\textbf{\textcolor{academicblue}{6.2 Scheduled Tasks (Operazioni Pianificate)}}\par\smallskip
+\begin{itemize}
+  \item \textbf{File XML su disco}: \texttt{C:\textbackslash{}Windows\textbackslash{}System32\textbackslash{}Tasks\textbackslash{}} (contengono \texttt{<Command>}, \texttt{<Arguments>}, \texttt{<Triggers>}, \texttt{<UserId>}).
+  \item \textbf{Chiavi Registro}:
+  \item \texttt{SOFTWARE\textbackslash{}Microsoft\textbackslash{}Windows NT\textbackslash{}CurrentVersion\textbackslash{}Schedule\textbackslash{}TaskCache\textbackslash{}Tree\textbackslash{}<TaskName>} (contiene \texttt{Id} GUID e \texttt{SD} Security Descriptor).
+  \item \texttt{SOFTWARE\textbackslash{}Microsoft\textbackslash{}Windows NT\textbackslash{}CurrentVersion\textbackslash{}Schedule\textbackslash{}TaskCache\textbackslash{}Tasks\textbackslash{}\{GUID\}} (contiene \texttt{Actions}, \texttt{Triggers}, \texttt{DynamicInfo} con \textbf{LastRunTime} e \textbf{LastTaskResult}).
+  \item \textbf{Event Log}: \texttt{Microsoft-Windows-TaskScheduler/Operational.evtx} (Event ID \texttt{106} Registered, \texttt{140} Updated, \texttt{141} Deleted, \texttt{200} Executed, \texttt{201} Completed) e \texttt{Security.evtx} (\texttt{4698} Created, \texttt{4702} Updated).
+\end{itemize}
+\medskip\textbf{\textcolor{academicblue}{6.3 Windows Services}}\par\smallskip
+\begin{itemize}
+  \item \textbf{Registro}: \texttt{SYSTEM\textbackslash{}ControlSet00X\textbackslash{}Services\textbackslash{}<ServiceName>}
+  \item \texttt{ImagePath}: comando/binario eseguito (attenzione a \texttt{cmd.exe /c ...}, \texttt{powershell -enc ...} o percorsi in \texttt{C:\textbackslash{}Users\textbackslash{}Public\textbackslash{}}).
+  \item \texttt{Start}: \texttt{0}=Boot, \texttt{1}=System, \texttt{2}=\textbf{Automatic}, \texttt{3}=Manual, \texttt{4}=Disabled.
+  \item \texttt{Type}: \texttt{0x10}=Own Process, \texttt{0x20}=Share Process (\texttt{svchost.exe} $\rightarrow$ controllare subkey \texttt{Parameters\textbackslash{}ServiceDll}).
+  \item \textbf{Event Log}: \texttt{System.evtx} **Event ID \texttt{7045}** (Nuovo servizio installato) e \texttt{Security.evtx} **Event ID \texttt{4697}**.
+\end{itemize}
+\medskip\textbf{\textcolor{academicblue}{6.4 WMI Permanent Event Subscriptions (Persistenza Fileless)}}\par\smallskip
+Gli attaccanti creano 3 oggetti persistenti nel repository WMI (\texttt{C:\textbackslash{}Windows\textbackslash{}System32\textbackslash{}wbem\textbackslash{}Repository\textbackslash{}OBJECTS.DATA}):\par\smallskip
+\begin{enumerate}
+  \item **\texttt{\_\_EventFilter}**: condizione trigger (es. ogni 60s, avvio sistema, logon utente).
+  \item **\texttt{\_\_EventConsumer}** (\texttt{CommandLineEventConsumer} o \texttt{ActiveScriptEventConsumer}): il payload da eseguire.
+  \item **\texttt{\_\_FilterToConsumerBinding}**: collega il filtro al consumer.
+\end{enumerate}
+\begin{itemize}
+  \item \textbf{Event Log}: \texttt{Microsoft-Windows-WMI-Activity/Operational.evtx} (**Event ID \texttt{5861}** registra la creazione di Permanent Event Consumers!).
+  \item \textbf{Analisi offline}: tool \texttt{PyWMIPersistenceFinder.py} su \texttt{OBJECTS.DATA} oppure \texttt{Autoruns} (\texttt{autorunsc.exe -a * -c -h -s -v}) su sistemi live.
+\end{itemize}
+\end{frame}
+
+\begin{frame}{Riepilogo e Prossimi Passi}
+    \begin{exampleblock}{Metodo di Studio Universitario}
+        \begin{enumerate}
+            \item Rileggi la \textbf{Dispensa PDF} completa e gli appunti Markdown del capitolo.
+            \item Esegui i laboratori pratici nella cartella \texttt{labs/} del corso.
+            \item Mettiti alla prova con i quesiti in \texttt{exam\_prep/} (se presenti) e consulta i testi in \texttt{BOOKS\_FREE\_PDF/}.
+        \end{enumerate}
+    \end{exampleblock}
+\end{frame}
+
+\end{document}

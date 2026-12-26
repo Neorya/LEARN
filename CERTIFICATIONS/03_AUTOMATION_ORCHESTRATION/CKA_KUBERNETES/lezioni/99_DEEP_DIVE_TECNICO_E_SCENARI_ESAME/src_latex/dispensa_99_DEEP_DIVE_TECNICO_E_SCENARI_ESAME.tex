@@ -1,0 +1,631 @@
+\documentclass[11pt,a4paper]{article}
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage[italian]{babel}
+\usepackage{lmodern}
+\usepackage[margin=2.0cm, headheight=15pt]{geometry}
+\usepackage{xcolor}
+\usepackage[most]{tcolorbox}
+\usepackage{listings}
+\usepackage{fancyhdr}
+\usepackage{hyperref}
+\usepackage{booktabs}
+\usepackage{tabularx}
+\usepackage{array}
+\usepackage{enumitem}
+
+\definecolor{navy}{HTML}{0F172A}
+\definecolor{academicblue}{HTML}{1D4ED8}
+\definecolor{tealaccent}{HTML}{0F766E}
+\definecolor{warmorange}{HTML}{C2410C}
+\definecolor{dangerred}{HTML}{B91C1C}
+\definecolor{slate}{HTML}{334155}
+\definecolor{codebg}{HTML}{F8FAFC}
+\definecolor{bluebg}{HTML}{EFF6FF}
+\definecolor{tealbg}{HTML}{F0FDFA}
+\definecolor{warnbg}{HTML}{FFF7ED}
+\definecolor{redbg}{HTML}{FEF2F2}
+
+\hypersetup{colorlinks=true, linkcolor=academicblue, urlcolor=tealaccent}
+\lstset{
+    basicstyle=\ttfamily\footnotesize,
+    backgroundcolor=\color{codebg},
+    frame=single,
+    rulecolor=\color{slate!30},
+    breaklines=true,
+    columns=fullflexible,
+    keepspaces=true,
+    xleftmargin=4pt,
+    xrightmargin=4pt
+}
+
+\pagestyle{fancy}\fancyhf{}
+\fancyhead[L]{\textcolor{slate}{\small\textbf{CKA KUBERNETES --- Lezione 06}}}
+\fancyhead[R]{\textcolor{slate}{\small 99 --- Deep Dive Tecnico CKA: Internals, Configurazioni C...}}
+\fancyfoot[C]{\textcolor{slate}{\small Accademia LEARN --- Pagina \thepage}}
+\renewcommand{\headrulewidth}{0.4pt}
+
+\newtcolorbox{defbox}[1]{colback=bluebg, colframe=academicblue, fonttitle=\bfseries, title={#1}, arc=3pt, boxrule=0.8pt, breakable}
+\newtcolorbox{profbox}[1]{colback=tealbg, colframe=tealaccent, fonttitle=\bfseries, title={#1}, arc=3pt, boxrule=0.8pt, breakable}
+\newtcolorbox{trapbox}[1]{colback=redbg, colframe=dangerred, fonttitle=\bfseries, title={#1}, arc=3pt, boxrule=0.8pt, breakable}
+
+\setlength{\parskip}{0.5em}
+\setlength{\parindent}{0pt}
+\setlist[itemize]{leftmargin=1.4em, itemsep=2pt, topsep=3pt}
+\setlist[enumerate]{leftmargin=1.6em, itemsep=2pt, topsep=3pt}
+
+\begin{document}
+
+\begin{tcolorbox}[colback=navy, colframe=navy, coltext=white, arc=4pt, boxrule=0pt, top=11pt, bottom=11pt, left=14pt, right=14pt]
+    {\small\texttt{ACCADEMIA LEARN --- CORSO UNIVERSITARIO: CKA KUBERNETES}}\\[0.25cm]
+    {\LARGE\bfseries Lezione 06: 99 --- Deep Dive Tecnico CKA: Internals, Configurazioni Complete, Matrici Decisionali \& Playbook di Troubleshooting}\\[0.25cm]
+    {\small\textcolor{cyan!70!white}{Dispensa Accademica \LaTeX/PDF $\bullet$ Sorgente: \texttt{docs/99\_DEEP\_DIVE\_TECNICO\_E\_SCENARI\_ESAME.md}}}
+\end{tcolorbox}
+
+\tableofcontents
+\vspace{0.35cm}
+
+\begin{profbox}{Nota Accademica}
+\textbf{Scopo del documento}: Questo capitolo raccoglie gli \textbf{internals architetturali}, i \textbf{file di configurazione completi}, le \textbf{sintassi CLI esatte con flag reali}, le \textbf{matrici decisionali ("Quando usare X vs Y")}, gli \textbf{edge-case / trappole d'esame} e i \textbf{playbook passo-passo di troubleshooting} per affrontare gli scenari più difficili dell'esame \textbf{Certified Kubernetes Administrator (CKA --- Curriculum 2025/2026)}.
+\end{profbox}
+
+\section{1. Internals del Control Plane: API Server Pipeline, \texttt{kube-scheduler}, \texttt{etcd} \& PKI}
+
+\subsection{1.1 Pipeline Interna di \texttt{kube-apiserver}}
+
+Ogni richiesta HTTP/HTTPS (\texttt{kubectl}, \texttt{kubelet}, controller) attraversa una pipeline rigorosa prima di essere persistita in \texttt{etcd}:
+
+\begin{lstlisting}
+[Client / kubectl / kubelet]
+            |
+            |  HTTPS :6443 (TLS 1.3 / mTLS)
+            v
++-------------------------------------------------------------------+
+| 1. AUTHENTICATION (AuthN) -- Chi sei?                              |
+|    X.509 Client Cert (CN=user, O=group) | ServiceAccount JWT      |
+|    Bootstrap Token | OIDC | Webhook Token                         |
+|    -> Fallimento: HTTP 401 Unauthorized                           |
++-------------------------------------------------------------------+
+            |
+            v
++-------------------------------------------------------------------+
+| 2. AUTHORIZATION (AuthZ) -- Puoi eseguire questo verb?             |
+|    Modi: --authorization-mode=Node,RBAC (valutati in ordine)      |
+|    Node Authorizer (solo kubelet) | RBAC | ABAC | Webhook         |
+|    -> Fallimento: HTTP 403 Forbidden                              |
++-------------------------------------------------------------------+
+            |
+            v
++-------------------------------------------------------------------+
+| 3. ADMISSION CONTROL (due fasi sequenziali)                       |
+|    a) Mutating Admission (puo modificare l'oggetto):              |
+|       DefaultStorageClass, LimitRanger, ServiceAccount,           |
+|       MutatingWebhookConfiguration                                |
+|    b) Object Schema Validation (OpenAPI / CRD validation)         |
+|    c) Validating Admission (solo sola lettura, approva/rifiuta):  |
+|       ResourceQuota, PodSecurity, ValidatingAdmissionPolicy (CEL),|
+|       ValidatingWebhookConfiguration                              |
+|    -> Fallimento: HTTP 403 / 422 Unprocessable Entity             |
++-------------------------------------------------------------------+
+            |
+            v
++-------------------------------------------------------------------+
+| 4. PERSISTENZA SU ETCD (gRPC/TLS :2379)                           |
+|    Serializzazione (Protobuf/JSON) -> Encryption at Rest (se      |
+|    configurata con --encryption-provider-config) -> Raft Commit   |
++-------------------------------------------------------------------+
+\end{lstlisting}
+
+\subsection{1.2 Mappa Completa della PKI di un Cluster \texttt{kubeadm} (\texttt{/etc/kubernetes/pki/})}
+
+Conoscere a memoria chi firma cosa ti permette di risolvere in 60 secondi i task di troubleshooting sui certificati e su \texttt{etcd}:
+
+\par\vspace{4pt}
+{\footnotesize
+\begin{tabularx}{\textwidth}{>{\raggedright\arraybackslash}p{0.24\textwidth} >{\raggedright\arraybackslash}p{0.28\textwidth} >{\raggedright\arraybackslash}X}
+\toprule
+\textbf{Percorso File} & \textbf{Ruolo / Utilizzo} & \textbf{Firmato da} \\
+\midrule
+\texttt{/etc/kubernetes/pki/ca.crt} + \texttt{ca.key} & Root CA del cluster Kubernetes (valida 10 anni). & Self-signed \\
+\texttt{/etc/kubernetes/pki/apiserver.crt} + \texttt{.key} & Certificato server di \texttt{kube-apiserver} (contiene SAN IP/DNS del control plane e \texttt{kubernetes.default.svc}). & \texttt{ca.crt} \\
+\texttt{/etc/kubernetes/pki/apiserver-kubelet-client.crt} & Certificato client usato da \texttt{kube-apiserver} per chiamare \texttt{kubelet} (\texttt{:10250}, es. \texttt{kubectl logs}/\texttt{exec}). & \texttt{ca.crt} \\
+\texttt{/etc/kubernetes/pki/front-proxy-ca.crt} & CA separata per Aggregation Layer (es. \texttt{metrics-server}, API estese). & Self-signed \\
+\texttt{/etc/kubernetes/pki/etcd/ca.crt} + \texttt{.key} & Root CA dedicata esclusivamente al cluster \texttt{etcd}. & Self-signed \\
+\texttt{/etc/kubernetes/pki/etcd/server.crt} + \texttt{.key} & Certificato server di \texttt{etcd} (\texttt{:2379}) --- usato anche da \texttt{etcdctl} locale. & \texttt{etcd/ca.crt} \\
+\texttt{/etc/kubernetes/pki/etcd/peer.crt} + \texttt{.key} & Autenticazione mTLS peer-to-peer tra membri \texttt{etcd} (\texttt{:2380}). & \texttt{etcd/ca.crt} \\
+\texttt{/etc/kubernetes/pki/apiserver-etcd-client.crt} & Certificato client usato da \texttt{kube-apiserver} per autenticarsi su \texttt{etcd}. & \texttt{etcd/ca.crt} \\
+\texttt{/etc/kubernetes/pki/sa.pub} + \texttt{sa.key} & Coppia di chiavi RSA per firmare e verificare i \textbf{ServiceAccount JWT Token}. & N/A \\
+\bottomrule
+\end{tabularx}}
+\par\vspace{4pt}
+Comandi \texttt{openssl} e \texttt{kubeadm} essenziali per verificare certificati all'esame:
+
+\begin{lstlisting}
+# Verifica scadenza di tutti i certificati gestiti da kubeadm
+sudo kubeadm certs check-expiration
+
+# Ispeziona Subject, Issuer, SAN e date di validita di un certificato specifico
+openssl x509 -in /etc/kubernetes/pki/apiserver.crt -noout -text | grep -E "Subject:|Issuer:|Not Before...
+
+# Verifica se un certificato client e firmato dalla CA del cluster
+openssl verify -CAfile /etc/kubernetes/pki/ca.crt /etc/kubernetes/pki/apiserver.crt
+
+# Rinnova tutti i certificati (o uno solo, es. apiserver) e rigenera kubeconfig
+sudo kubeadm certs renew all
+# Nota: dopo il rinnovo, riavvia gli static pods del control plane (sposta/rimetti /etc/kubernetes/man...
+\end{lstlisting}
+
+\subsection{1.3 \texttt{kubeadm} Configurazione Completa (\texttt{kubeadm-config.yaml}) --- Stacked HA vs External \texttt{etcd}}
+
+All'esame può essere fornito (o richiesto di modificare) un file di configurazione dichiarativo \texttt{kubeadm}:
+
+\begin{lstlisting}
+apiVersion: kubeadm.k8s.io/v1beta4
+kind: InitConfiguration
+localAPIEndpoint:
+  advertiseAddress: "10.0.0.10"
+  bindPort: 6443
+nodeRegistration:
+  criSocket: "unix:///run/containerd/containerd.sock"
+  kubeletExtraArgs:
+  - name: cgroup-driver
+    value: systemd
+---
+apiVersion: kubeadm.k8s.io/v1beta4
+kind: ClusterConfiguration
+kubernetesVersion: "v1.32.0"
+controlPlaneEndpoint: "lb.k8s.local:6443"   # Obbligatorio per HA multi-control-plane
+networking:
+  podSubnet: "192.168.0.0/16"               # Calico default (Flannel usa 10.244.0.0/16)
+  serviceSubnet: "10.96.0.0/12"
+  dnsDomain: "cluster.local"
+etcd:
+  local:
+    dataDir: "/var/lib/etcd"
+---
+apiVersion: kubelet.config.k8s.io/v1beta1
+kind: KubeletConfiguration
+cgroupDriver: systemd
+staticPodPath: /etc/kubernetes/manifests
+\end{lstlisting}
+
+Comandi \texttt{kubeadm} con flag reali:
+
+\begin{lstlisting}
+# Inizializzazione da file config con upload certificati per nodi control plane HA secondari
+sudo kubeadm init --config=kubeadm-config.yaml --upload-certs
+
+# Rigenerare la certificate-key per unire un altro control plane in HA
+sudo kubeadm init phase upload-certs --upload-certs
+
+# Unire un control plane secondario in HA
+sudo kubeadm join lb.k8s.local:6443 --token <token> \
+  --discovery-token-ca-cert-hash sha256:<hash> \
+  --control-plane --certificate-key <cert-key>
+
+# Verificare configurazione attuale del cluster salvata in ConfigMap
+kubectl -n kube-system get cm kubeadm-config -o yaml
+\end{lstlisting}
+
+\subsection{1.4 \texttt{etcd} Internals: Quorum Raft, Healthcheck, Restore Multi-Membro \& Trappole}
+
+Formula di tolleranza ai guasti di Raft: con \$N\$ nodi, il quorum è \$\textbackslash{}lfloor N/2 \textbackslash{}rfloor + 1\$ e i guasti tollerati sono \$\textbackslash{}lfloor (N-1)/2 \textbackslash{}rfloor\$:
+
+\begin{itemize}
+  \item \textbf{1 nodo}: quorum 1, tollera \textbf{0} guasti.
+  \item \textbf{2 nodi}: quorum 2, tollera \textbf{0} guasti (peggio di 1 nodo!).
+  \item \textbf{3 nodi}: quorum 2, tollera \textbf{1} guasto.
+  \item \textbf{5 nodi}: quorum 3, tollera \textbf{2} guasti.
+\end{itemize}
+
+Comandi CLI reali \texttt{etcdctl} / \texttt{etcdutl} (verifica sempre i flag nel manifest \texttt{/etc/kubernetes/manifests/etcd.yaml}):
+
+\begin{lstlisting}
+# Variabili d'ambiente per evitare di ripetere i flag ad ogni comando!
+export ETCDCTL_API=3
+export ETCDCTL_ENDPOINTS="https://127.0.0.1:2379"
+export ETCDCTL_CACERT="/etc/kubernetes/pki/etcd/ca.crt"
+export ETCDCTL_CERT="/etc/kubernetes/pki/etcd/server.crt"
+export ETCDCTL_KEY="/etc/kubernetes/pki/etcd/server.key"
+
+# Verifica salute, leader e lista membri
+etcdctl endpoint health --write-out=table
+etcdctl endpoint status --write-out=table
+etcdctl member list --write-out=table
+
+# Backup snapshot
+etcdctl snapshot save /tmp/etcd-snap.db
+
+# Verifica integrita snapshot (etcdutl non richiede connessione al server)
+etcdutl snapshot status /tmp/etcd-snap.db --write-out=table
+
+# Restore snapshot su singolo nodo (nuova data-dir!)
+sudo etcdutl snapshot restore /tmp/etcd-snap.db \
+  --data-dir=/var/lib/etcd-restored
+
+# Restore esplicito preservando nome/token/peer-urls (richiesto su cluster HA o se specificato nel task)
+sudo etcdutl snapshot restore /tmp/etcd-snap.db \
+  --data-dir=/var/lib/etcd-restored \
+  --name=controlplane \
+  --initial-cluster="controlplane=https://10.0.0.10:2380" \
+  --initial-cluster-token=etcd-cluster-1 \
+  --initial-advertise-peer-urls="https://10.0.0.10:2380"
+\end{lstlisting}
+
+\begin{profbox}{Nota Accademica}
+**Trappola d'Esame \texttt{etcd} Restore**:
+
+1. Se il cluster usa \texttt{etcd} come \textbf{servizio systemd esterno} (non Static Pod!), devi: fermare \texttt{systemctl stop etcd}, ripristinare lo snapshot, verificare ownership (\texttt{chown -R etcd:etcd /var/lib/etcd-restored}), aggiornare \texttt{--data-dir} nel file \texttt{/etc/systemd/system/etcd.service}, eseguire \texttt{systemctl daemon-reload \&\& systemctl start etcd}.
+
+2. Se \texttt{etcd} è uno \textbf{Static Pod}, controlla SEMPRE sia \texttt{volumes[].hostPath.path} sia (eventualmente) \texttt{--data-dir} in \texttt{/etc/kubernetes/manifests/etcd.yaml}. Cambiare solo \texttt{hostPath.path} (lasciando \texttt{mountPath: /var/lib/etcd} e \texttt{--data-dir=/var/lib/etcd} invariati) è il metodo più pulito e meno soggetto a errori.
+\end{profbox}
+
+\section{2. Internals dello Scheduling \& Workloads}
+
+\subsection{2.1 Ciclo Interno di \texttt{kube-scheduler}}
+
+\begin{lstlisting}
+[Pod creato con spec.nodeName == ""]
+            |
+            v
++-------------------------------------------------------------------+
+| SCHEDULING CYCLE (seriale, uno alla volta)                        |
+|  1. QueueSort: ordina i Pod Pending per PriorityClass.value       |
+|  2. PreFilter / Filter (ex Predicates):                           |
+|     - NodeResourcesFit (CPU/RAM requests <= Allocatable)          |
+|     - TaintToleration (taint NoSchedule/NoExecute tollerati?)     |
+|     - NodeAffinity / NodeSelector / NodeName                      |
+|     - PodTopologySpread / InterPodAffinity                        |
+|     - VolumeBinding (PVC WaitForFirstConsumer / zona disco)       |
+|     -> Se 0 nodi idonei: entra in PostFilter (Preemption di Pod   |
+|        con PriorityClass inferiore, se preemptionPolicy lo consente)|
+|  3. PreScore / Score (ex Priorities, punteggio 0..100 per nodo):  |
+|     - LeastAllocated / BalancedAllocation                         |
+|     - ImageLocality (immagine gia presente sul nodo)              |
+|     - InterPodAffinity / NodeAffinity (preferred...)              |
+|  4. Reserve: riserva temporaneamente le risorse in cache          |
++-------------------------------------------------------------------+
+            |
+            v
++-------------------------------------------------------------------+
+| BINDING CYCLE (asincrono / concorrente)                           |
+|  5. Permit / PreBind (es. provisioning dinamico volume CSI)       |
+|  6. Bind: POST /api/v1/namespaces/<ns>/pods/<pod>/binding         |
++-------------------------------------------------------------------+
+\end{lstlisting}
+
+\subsection{2.2 \texttt{PodDisruptionBudget} (PDB) e Impatto su \texttt{kubectl drain}}
+
+Un \textbf{PDB} (\texttt{policy/v1}) limita il numero di Pod di un'applicazione che possono essere temporaneamente indisponibili durante \textbf{interruzioni volontarie} (\texttt{kubectl drain}, autoscaler scale-down, eviction API). \textit{Non protegge da crash hardware involontari.}
+
+\begin{lstlisting}
+apiVersion: policy/v1
+kind: PodDisruptionBudget
+metadata:
+  name: web-pdb
+  namespace: prod
+spec:
+  minAvailable: 2          # Mutuamente esclusivo con maxUnavailable! (puo essere intero o %)
+  selector:
+    matchLabels:
+      app: web
+\end{lstlisting}
+
+\begin{profbox}{Nota Accademica}
+**Trappola d'Esame \texttt{kubectl drain} bloccato**:
+
+Se \texttt{kubectl drain worker01 --ignore-daemonsets --delete-emptydir-data} resta appeso con \texttt{error when evicting pods/"web-xyz": Cannot evict pod as it would violate the pod's disruption budget}:
+
+1. Controlla \texttt{kubectl get pdb -A} (guarda la colonna \texttt{ALLOWED DISRUPTIONS}: se è \texttt{0}, il drain è bloccato!).
+
+2. Cause tipiche: il Deployment ha \texttt{replicas: 1} e il PDB ha \texttt{minAvailable: 1} (oppure \texttt{maxUnavailable: 0}), oppure gli altri Pod non sono \texttt{Ready}.
+
+3. Fix: scala temporaneamente il Deployment (\texttt{kubectl scale deploy web --replicas=2}) o correggi il PDB, \textbf{non} usare \texttt{--disable-eviction} a meno che non sia esplicitamente richiesto (perché bypassa tutti i PDB!).
+\end{profbox}
+
+\subsection{2.3 Matrice Decisionale: Workloads \& Scheduling}
+
+\par\vspace{4pt}
+{\footnotesize
+\begin{tabularx}{\textwidth}{>{\raggedright\arraybackslash}p{0.24\textwidth} >{\raggedright\arraybackslash}p{0.28\textwidth} >{\raggedright\arraybackslash}X}
+\toprule
+\textbf{Esigenza Operativa} & \textbf{Risorsa / Meccanismo Corretto} & \textbf{Perché NON l'alternativa} \\
+\midrule
+App stateless con rollout zero-downtime & **\texttt{Deployment}** & \texttt{StatefulSet} aggiunge complessità superflua; un Pod standalone non si ricrea se il nodo muore. \\
+Database / Broker con identità DNS e disco per replica & **\texttt{StatefulSet}** + Headless Service & Un \texttt{Deployment} conchiuso su PVC \texttt{RWO} condivide lo stesso PVC tra tutte le repliche $\rightarrow$ \texttt{Multi-Attach error} su nodi diversi. \\
+Agente di logging / monitoring / CNI su ogni nodo & **\texttt{DaemonSet}** & Un \texttt{Deployment} non garantisce esattamente 1 Pod per nodo (inclusi nuovi nodi futuri). \\
+Log shipper / proxy in un **\texttt{Job}** & \textbf{Native Sidecar} (\texttt{initContainers} + \texttt{restartPolicy: Always}) & Un sidecar classico in \texttt{spec.containers} non esce mai $\rightarrow$ il \texttt{Job} resta bloccato in \texttt{Running} per sempre! \\
+Riservare un nodo solo a carichi GPU & \textbf{Taint} sul nodo + \textbf{Toleration} + **\texttt{nodeAffinity}** sul Pod & La sola Toleration non impedisce al Pod GPU di finire su nodi CPU; la sola \texttt{nodeAffinity} non impedisce ai Pod normali di finire sul nodo GPU! \\
+Bilanciare repliche tra Availability Zones & **\texttt{TopologySpreadConstraints}** (\texttt{maxSkew: 1}) & \texttt{podAntiAffinity} hard permette al massimo 1 Pod per zona (blocca la 4 replica se hai 3 zone). \\
+Autoscaling su CPU/RAM & **\texttt{HPA} (\texttt{autoscaling/v2})** & Richiede \texttt{metrics-server} e \texttt{resources.requests}. Non scala a 0. \\
+Autoscaling su coda Kafka/RabbitMQ + scale-to-zero & **\texttt{KEDA} (\texttt{ScaledObject})** & HPA nativo non supporta \texttt{minReplicas: 0} né trigger event-driven esterni out-of-the-box. \\
+Ridimensionare CPU/RAM dei container esistenti & **\texttt{VPA}** & HPA aggiunge repliche orizzontalmente; VPA modifica requests/limits verticalmente (mai usare entrambi su CPU/RAM insieme). \\
+\bottomrule
+\end{tabularx}}
+\par\vspace{4pt}
+\section{3. Internals del Networking: Flusso Pacchetti, CoreDNS, Gateway API \& NetworkPolicy}
+
+\subsection{3.1 Flusso di un Pacchetto verso un \texttt{Service} (Pod A $\rightarrow$ Service $\rightarrow$ Pod B)}
+
+\begin{lstlisting}
+[Pod A: 10.244.1.10] ---> curl http://web-svc.prod.svc.cluster.local:80
+        |
+        | 1. Query DNS UDP :53 -> CoreDNS (10.96.0.10) -> risponde ClusterIP 10.96.45.20
+        v
+   eth0 (Pod A) <=== veth pair ===> vethXXXX (Host Node 1)
+                                          |
+        | 2. PREROUTING / OUTPUT iptables (KUBE-SERVICES -> KUBE-SVC-XXX -> KUBE-SEP-YYY)
+        |    oppure IPVS hash table / eBPF Cilium:
+        |    DNAT: 10.96.45.20:80 ---> 10.244.2.15:8080 (IP reale di Pod B su Node 2!)
+        v
+   [CNI Overlay VXLAN / Geneve / BGP Route] ===> Rete Fisica ===> [Host Node 2]
+                                                                        |
+                                                                   vethYYYY
+                                                                        |
+                                                                [Pod B: 10.244.2.15:8080]
+\end{lstlisting}
+
+\subsection{3.2 Matrice Decisionale: \texttt{kube-proxy} Modes \& CNI}
+
+\par\vspace{4pt}
+{\footnotesize
+\begin{tabularx}{\textwidth}{>{\raggedright\arraybackslash}p{0.20\textwidth} >{\raggedright\arraybackslash}p{0.22\textwidth} >{\raggedright\arraybackslash}p{0.24\textwidth} >{\raggedright\arraybackslash}X}
+\toprule
+\textbf{Modalità / CNI} & \textbf{Complessità Lookup} & \textbf{Supporto \texttt{NetworkPolicy}} & \textbf{Quando sceglierlo} \\
+\midrule
+\texttt{kube-proxy} **\texttt{iptables}** & \$O(N)\$ lineare & Dipende dal CNI & Cluster piccoli (< 1000 Service), default storico. \\
+\texttt{kube-proxy} **\texttt{IPVS}** & \$O(1)\$ hash table & Dipende dal CNI & Cluster grandi (> 1000 Service), algoritmi LB (\texttt{rr}, \texttt{lc}, \texttt{sh}). \\
+\texttt{kube-proxy} **\texttt{nftables}** & \$O(1)\$ map/set & Dipende dal CNI & Alternativa moderna a \texttt{iptables} su kernel Linux recenti (K8s 1.31+ GA). \\
+\textbf{Flannel} (CNI) & VXLAN overlay & \textbf{NO} & Solo lab semplici; \textbf{NON} applica le \texttt{NetworkPolicy} (le ignora silenziosamente!). \\
+\textbf{Calico} (CNI) & BGP / IP-in-IP / VXLAN & \textbf{SÌ} (L3/L4 + Global) & Produzione standard on-prem/cloud, pieno supporto \texttt{NetworkPolicy}. \\
+\textbf{Cilium} (CNI) & \textbf{eBPF} kernel-native & \textbf{SÌ} (L3/L4/L7 + Hubble) & Alte prestazioni, sostituzione di \texttt{kube-proxy}, osservabilità L7, Gateway API integrato. \\
+\bottomrule
+\end{tabularx}}
+\par\vspace{4pt}
+\subsection{3.3 CoreDNS \texttt{Corefile} Reale e Problema \texttt{ndots:5}}
+
+Configurazione tipica in \texttt{kubectl -n kube-system get cm coredns -o yaml}:
+
+\begin{lstlisting}
+.:53 {
+    errors
+    health {
+       lameduck 5s
+    }
+    ready
+    kubernetes cluster.local in-addr.arpa ip6.arpa {
+       pods insecure
+       fallthrough in-addr.arpa ip6.arpa
+       ttl 30
+    }
+    prometheus :9153
+    forward . /etc/resolv.conf {
+       max_concurrent 1000
+    }
+    cache 30
+    loop
+    reload
+    loadbalance
+}
+\end{lstlisting}
+
+\begin{itemize}
+  \item **Plugin \texttt{loop}**: se CoreDNS rileva un loop di forwarding (es. \texttt{/etc/resolv.conf} del nodo punta a \texttt{127.0.0.53} di \texttt{systemd-resolved} che rimanda a se stesso), CoreDNS \textbf{va in CrashLoopBackOff} con errore \texttt{plugin/loop: Loop (127.0.0.1:xxxxx -> :53) detected}! Fix: cambiare \texttt{forward . /etc/resolv.conf} in \texttt{forward . 8.8.8.8} (o upstream DNS reale) oppure configurare \texttt{--resolv-conf=/run/systemd/resolve/resolv.conf} su \texttt{kubelet}.
+  \item **\texttt{ndots:5} in \texttt{/etc/resolv.conf} del Pod**: qualsiasi nome con meno di 5 punti (es. \texttt{api.github.com} = 2 punti) viene cercato prima nei domini \texttt{search} (\texttt{<ns>.svc.cluster.local}, \texttt{svc.cluster.local}, \texttt{cluster.local}). Un punto finale (\texttt{api.github.com.}) forza la query FQDN diretta!
+\end{itemize}
+
+\subsection{3.4 Gateway API Avanzata: Filtri (\texttt{URLRewrite}, \texttt{RequestRedirect}, \texttt{RequestHeaderModifier}) e \texttt{ReferenceGrant}}
+
+Esempio completo di \texttt{HTTPRoute} con \textbf{HTTP$\rightarrow$HTTPS Redirect}, \textbf{Header-based Canary} e \textbf{Path Rewrite}:
+
+\begin{lstlisting}
+apiVersion: gateway.networking.k8s.io/v1
+kind: HTTPRoute
+metadata:
+  name: advanced-routing
+  namespace: frontend
+spec:
+  parentRefs:
+  - name: main-gateway
+    namespace: infra
+    sectionName: https-listener     # Lega la route a uno specifico listener del Gateway!
+  hostnames:
+  - "api.example.com"
+  rules:
+  # Regola 1: se presente header X-Canary: true -> manda 100% a v2 nel namespace backend (richiede Ref...
+  - matches:
+    - headers:
+      - type: Exact
+        name: X-Canary
+        value: "true"
+      path:
+        type: PathPrefix
+        value: /v1
+    filters:
+    - type: URLRewrite
+      urlRewrite:
+        path:
+          type: ReplacePrefixMatch
+          replacePrefixMatch: /
+    backendRefs:
+    - name: api-v2-svc
+      namespace: backend            # Cross-namespace! Richiede ReferenceGrant in namespace "backend"
+      port: 8080
+  # Regola 2: traffico standard -> v1 nello stesso namespace
+  - matches:
+    - path:
+        type: PathPrefix
+        value: /v1
+    backendRefs:
+    - name: api-v1-svc
+      port: 8080
+\end{lstlisting}
+
+\begin{profbox}{Nota Accademica}
+\textbf{Checklist Debug Gateway API in 30 Secondi}:
+
+1. \texttt{kubectl get gatewayclass} $\rightarrow$ \texttt{ACCEPTED: True}?
+
+2. \texttt{kubectl describe gateway <gw> -n <ns>} $\rightarrow$ verifica \texttt{Programmed: True}, \texttt{Addresses} assegnati, \texttt{AttachedRoutes} > 0 e \texttt{allowedRoutes.namespaces.from} (\texttt{Same}, \texttt{All}, \texttt{Selector}).
+
+3. \texttt{kubectl describe httproute <route> -n <ns>} $\rightarrow$ controlla \texttt{Status.Parents[].Conditions}:
+
+- \texttt{Accepted: False} (\texttt{Reason: NotAllowedByListeners} o \texttt{NoMatchingListenerHostname}) $\rightarrow$ controlla \texttt{allowedRoutes} e \texttt{hostnames}.
+
+- \texttt{ResolvedRefs: False} (\texttt{Reason: RefNotPermitted}) $\rightarrow$ **manca un \texttt{ReferenceGrant}** nel namespace del \texttt{Service} destinazione!
+
+- \texttt{ResolvedRefs: False} (\texttt{Reason: BackendNotFound}) $\rightarrow$ nome/namespace/porta del \texttt{Service} errati.
+\end{profbox}
+
+\section{4. Internals dello Storage: Flusso CSI, Recovery PV \texttt{Released} \& Finalizers}
+
+\subsection{4.1 Ciclo di Vita di un Volume CSI (Provision $\rightarrow$ Attach $\rightarrow$ Mount)}
+
+\begin{lstlisting}
+1. PROVISION (Controller Plugin) : PVC creato -> CreateVolume() -> disco creato + PV bound
+2. ATTACH    (AD Controller)     : Pod schedulato su Node X -> ControllerPublishVolume() -> disco coll...
+3. MOUNT     (Node Plugin)       : kubelet su Node X -> NodeStageVolume() (mkfs + global mount) -> Nod...
+\end{lstlisting}
+
+\subsection{4.2 Procedura Reale di Recovery di un PV in Stato \texttt{Released}}
+
+Quando un PVC legato a un PV con \texttt{persistentVolumeReclaimPolicy: Retain} viene cancellato, il PV passa a **\texttt{Released}\textbf{ e }nessun nuovo PVC può legarsi ad esso** perché \texttt{spec.claimRef} punta ancora al vecchio PVC! Per renderlo nuovamente **\texttt{Available}** (conservando i dati sul disco):
+
+\begin{lstlisting}
+# 1. Ispeziona spec.claimRef
+kubectl get pv pv-data-01 -o jsonpath='{.spec.claimRef}'
+
+# 2. Rimuovi spec.claimRef tramite JSON Patch (piu veloce e sicuro di kubectl edit!)
+kubectl patch pv pv-data-01 --type=json -p='[{"op": "remove", "path": "/spec/claimRef"}]'
+
+# 3. Verifica che lo stato torni immediatamente "Available"
+kubectl get pv pv-data-01
+\end{lstlisting}
+
+\subsection{4.3 Matrice Decisionale: Storage \& Volumi}
+
+\par\vspace{4pt}
+{\footnotesize
+\begin{tabularx}{\textwidth}{>{\raggedright\arraybackslash}p{0.24\textwidth} >{\raggedright\arraybackslash}p{0.28\textwidth} >{\raggedright\arraybackslash}X}
+\toprule
+\textbf{Scenario} & \textbf{Scelta Corretta} & \textbf{Nota / Edge-Case d'Esame} \\
+\midrule
+Condividere file tra container nello stesso Pod & \texttt{emptyDir} & Sopravvive ai restart del container, distrutto con il Pod. \\
+Volume locale o cloud multi-AZ & \texttt{StorageClass} con \texttt{volumeBindingMode: WaitForFirstConsumer} & Il PVC resta \texttt{Pending} finché non esiste un Pod consumer (comportamento atteso!). \\
+Ridimensionare un PVC a caldo & \texttt{allowVolumeExpansion: true} sulla \texttt{StorageClass} + \texttt{kubectl patch pvc} & Solo espansione (mai shrink!). Alcuni filesystem richiedono il riavvio del Pod per \texttt{resize2fs}. \\
+Deployment con PVC \texttt{RWO} che blocca il RollingUpdate (\texttt{Multi-Attach}) & Imposta \texttt{spec.strategy.type: Recreate} (o migra a \texttt{StatefulSet}) & Con \texttt{RollingUpdate}, il nuovo Pod su un altro nodo non può montare il disco \texttt{RWO} ancora attaccato al vecchio Pod. \\
+Più Pod su nodi diversi devono scrivere sugli stessi file & PVC con \texttt{accessModes: [ReadWriteMany]} (\texttt{RWX}, es. NFS/CephFS/EFS) & I dischi a blocchi (\texttt{EBS}, \texttt{PD}, \texttt{local-path}) supportano solo \texttt{RWO}/\texttt{RWOP}. \\
+Aggiornamenti live di una ConfigMap montata come file & Volume mount \textbf{senza} \texttt{subPath} & Con \texttt{subPath}, \texttt{kubelet} NON aggiorna mai il file quando la ConfigMap cambia! \\
+\bottomrule
+\end{tabularx}}
+\par\vspace{4pt}
+\section{5. Playbook di Troubleshooting Passo-Passo (Alberi Decisionali CKA)}
+
+\subsection{5.1 Playbook A --- \texttt{kubectl} Restituisce \texttt{connection refused :6443} o \texttt{Unable to connect to the server}}
+
+\begin{enumerate}
+  \item **Verifica \texttt{\textasciitilde{}/.kube/config}**:
+\end{enumerate}
+
+\begin{lstlisting}
+   kubectl config current-context
+   grep -E "server:|certificate-authority|client-certificate" ~/.kube/config
+\end{lstlisting}
+
+*(Controlla porta \texttt{6443}, IP del control plane, file certificati validi).*
+
+\begin{enumerate}
+  \item **Accedi al Control Plane e controlla \texttt{kubelet} + \texttt{containerd}**:
+\end{enumerate}
+
+\begin{lstlisting}
+   sudo systemctl status containerd kubelet --no-pager
+\end{lstlisting}
+
+Se fermi: \texttt{sudo systemctl enable --now containerd kubelet}.
+
+\begin{enumerate}
+  \item **Ispeziona i container statici via CRI (\texttt{crictl})**:
+\end{enumerate}
+
+\begin{lstlisting}
+   sudo crictl ps -a | grep -E "kube-apiserver|etcd"
+   sudo crictl logs <CONTAINER_ID_EXITED>
+\end{lstlisting}
+
+\begin{enumerate}
+  \item **Controlla i manifest in \texttt{/etc/kubernetes/manifests/}**: - \texttt{kube-apiserver.yaml}: verifica \texttt{--etcd-servers=https://127.0.0.1:2379} (non \texttt{2380}!), \texttt{--client-ca-file=/etc/kubernetes/pki/ca.crt}, \texttt{--etcd-cafile}, \texttt{--etcd-certfile}, \texttt{--etcd-keyfile}, \texttt{--authorization-mode=Node,RBAC}, typo nei flag. - \texttt{etcd.yaml}: verifica \texttt{--data-dir}, \texttt{volumes[].hostPath.path}, certificati \texttt{/etc/kubernetes/pki/etcd/*}. - Verifica che non ci siano file \texttt{.bak} o YAML invalidi in \texttt{/etc/kubernetes/manifests/}.
+  \item \textbf{Controlla i certificati}:
+\end{enumerate}
+
+\begin{lstlisting}
+   sudo kubeadm certs check-expiration
+\end{lstlisting}
+
+\subsection{5.2 Playbook B --- Worker Node in Stato \texttt{NotReady}}
+
+\begin{enumerate}
+  \item Dal Control Plane: \texttt{kubectl describe node <worker>} $\rightarrow$ controlla sezione \texttt{Conditions} (\texttt{Ready}, \texttt{DiskPressure}, \texttt{MemoryPressure}, \texttt{NetworkUnavailable}) e \texttt{Events}.
+  \item \texttt{ssh <worker>} e controlla i servizi:
+\end{enumerate}
+
+\begin{lstlisting}
+   sudo systemctl status kubelet containerd --no-pager
+   sudo journalctl -u kubelet -n 80 --no-pager
+\end{lstlisting}
+
+\begin{enumerate}
+  \item **Mappa dei file di configurazione \texttt{kubelet} da verificare nell'ordine**: - \texttt{/usr/lib/systemd/system/kubelet.service.d/10-kubeadm.conf} (flag \texttt{--kubeconfig}, \texttt{--config}, \texttt{--bootstrap-kubeconfig}). - \texttt{/etc/kubernetes/kubelet.conf} (campo \texttt{server: https://<CP-IP>:6443}, certificato \texttt{client-certificate: /var/lib/kubelet/pki/kubelet-client-current.pem}). - \texttt{/var/lib/kubelet/config.yaml} (\texttt{cgroupDriver: systemd}, \texttt{authentication.x509.clientCAFile: /etc/kubernetes/pki/ca.crt}). - \texttt{/etc/containerd/config.toml} (\texttt{SystemdCgroup = true}, plugin \texttt{cri} non disabilitato in \texttt{disabled\_plugins}).
+  \item \textbf{Controlla risorse di sistema}:
+\end{enumerate}
+
+\begin{lstlisting}
+   free -h        # Swap deve essere 0 (altrimenti: sudo swapoff -a)
+   df -h          # Disco root / /var/lib/containerd < 85%
+   ls /etc/cni/net.d/   # Configurazione CNI presente?
+\end{lstlisting}
+
+\begin{enumerate}
+  \item Applica e verifica:
+\end{enumerate}
+
+\begin{lstlisting}
+   sudo systemctl daemon-reload && sudo systemctl restart containerd kubelet
+\end{lstlisting}
+
+\subsection{5.3 Playbook C --- Exit Code Linux dei Container in \texttt{CrashLoopBackOff}}
+
+\par\vspace{4pt}
+{\footnotesize
+\begin{tabularx}{\textwidth}{>{\raggedright\arraybackslash}p{0.24\textwidth} >{\raggedright\arraybackslash}p{0.28\textwidth} >{\raggedright\arraybackslash}X}
+\toprule
+\textbf{Exit Code} & \textbf{Segnale / Significato} & \textbf{Causa Tipica in Kubernetes} \\
+\midrule
+**\texttt{0}** & Completato con successo & Il processo termina subito (es. \texttt{busybox} senza comando persistente) e \texttt{restartPolicy: Always} lo riavvia in loop. \\
+**\texttt{1}** & Errore generico applicativo & Eccezione app, file di config mancante, variabile d'ambiente errata (\texttt{kubectl logs <pod> --previous}). \\
+**\texttt{126}** & Comando non eseguibile & Permessi mancanti (\texttt{chmod +x}) sullo script montato da ConfigMap (\texttt{defaultMode: 0755}). \\
+**\texttt{127}** & Comando non trovato & Typo in \texttt{command:}/\texttt{args:} o binario assente nell'immagine. \\
+**\texttt{137}** & \texttt{SIGKILL} (\texttt{128 + 9}) & **\texttt{OOMKilled}** (superato \texttt{limits.memory}) oppure container non ha gestito \texttt{SIGTERM} entro \texttt{terminationGracePeriodSeconds} (o \texttt{livenessProbe} fallita). \\
+**\texttt{143}** & \texttt{SIGTERM} (\texttt{128 + 15}) & Terminazione graziosa richiesta da \texttt{kubelet} (eviction, rollout, \texttt{livenessProbe} fallita). \\
+\bottomrule
+\end{tabularx}}
+\par\vspace{4pt}
+\section{6. Tabella Riassuntiva: Le 12 Trappole Mortali dell'Esame CKA}
+
+\begin{enumerate}
+  \item **Dimenticare \texttt{kubectl config use-context <ctx>}\textbf{: risolvi perfettamente il task ma sul cluster sbagliato $\rightarrow$ }0 punti**.
+  \item **Dimenticare il namespace (\texttt{-n <ns>})**: crei la risorsa in \texttt{default} invece che nel namespace richiesto.
+  \item **File di backup dentro \texttt{/etc/kubernetes/manifests/}**: \texttt{kubelet} tenta di eseguire \texttt{kube-apiserver.yaml.bak} causando conflitti di porta! Salva i backup sempre in \texttt{/tmp/}.
+  \item **Dimenticare \texttt{systemctl daemon-reload}** dopo aver editato \texttt{/usr/lib/systemd/system/kubelet.service.d/10-kubeadm.conf}.
+  \item \textbf{NetworkPolicy Egress senza porta 53 UDP/TCP}: qualsiasi risoluzione DNS interna fallisce silenziosamente.
+  \item **NetworkPolicy \texttt{namespaceSelector} + \texttt{podSelector} con trattino \texttt{-} extra**: trasforma un \texttt{AND} (restrittivo) in un \texttt{OR} (permissivo).
+  \item **Gateway API cross-namespace senza \texttt{ReferenceGrant}**: \texttt{HTTPRoute} resta con \texttt{ResolvedRefs: False}.
+  \item **HPA senza \texttt{resources.requests.cpu}**: HPA mostra \texttt{<unknown>/50\%} e non scala mai.
+  \item **Static PV senza \texttt{storageClassName} vs PVC senza \texttt{storageClassName}**: il PVC eredita la StorageClass di default e non si lega al PV statico (\texttt{storageClassName: ""} esplicito su entrambi!).
+  \item **PVC \texttt{Pending} con \texttt{WaitForFirstConsumer}**: non è rotto, aspetta solo che un Pod lo monti.
+  \item **\texttt{kubectl drain} senza \texttt{--ignore-daemonsets --delete-emptydir-data}** (o bloccato da un PDB con \texttt{ALLOWED DISRUPTIONS = 0}).
+  \item **Lasciare un \texttt{ssh worker01} aperto**: esegui il task successivo sul worker node invece che sulla workstation/control-plane! Verifica sempre il prompt bash (\texttt{exit} a fine task).
+\end{enumerate}
+
+
+\end{document}

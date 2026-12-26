@@ -1,0 +1,413 @@
+\documentclass[aspectratio=169,10pt]{beamer}
+\usetheme{Madrid}
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage[italian]{babel}
+\usepackage{lmodern}
+\usepackage{booktabs}
+\usepackage{tabularx}
+\usepackage{array}
+\usepackage{xcolor}
+\usepackage{listings}
+
+\definecolor{navy}{HTML}{0F172A}
+\definecolor{academicblue}{HTML}{1D4ED8}
+\definecolor{tealaccent}{HTML}{0F766E}
+\definecolor{warmorange}{HTML}{C2410C}
+\definecolor{softbg}{HTML}{F1F5F9}
+
+\setbeamercolor{palette primary}{bg=navy,fg=white}
+\setbeamercolor{palette secondary}{bg=academicblue,fg=white}
+\setbeamercolor{palette tertiary}{bg=tealaccent,fg=white}
+\setbeamercolor{structure}{fg=academicblue}
+\setbeamercolor{frametitle}{bg=navy,fg=white}
+\setbeamercolor{title}{bg=navy,fg=white}
+\setbeamercolor{block title}{bg=academicblue,fg=white}
+\setbeamercolor{block body}{bg=softbg,fg=black}
+\setbeamercolor{block title example}{bg=tealaccent,fg=white}
+\setbeamercolor{block title alerted}{bg=warmorange,fg=white}
+\setbeamertemplate{navigation symbols}{}
+
+\lstset{
+    basicstyle=\ttfamily\scriptsize,
+    backgroundcolor=\color{softbg},
+    frame=single,
+    rulecolor=\color{navy!25},
+    breaklines=true,
+    columns=fullflexible
+}
+
+\title[LPIC 1 2 --- Lez. 06]{Lezione 06: 99 --- Deep Dive Tecnico, Architetture, Matrici Decisionali e Playbook di Troubleshooting (LPIC-1 \& LPIC-2)}
+\subtitle{Corso Universitario --- LPIC 1 2}
+\author[Accademia LEARN]{Accademia LEARN}
+\institute[LEARN]{Materiale Didattico Ufficiale}
+\date{A.A. 2026/2027}
+
+\begin{document}
+
+\begin{frame}
+    \titlepage
+\end{frame}
+
+\begin{frame}{Agenda della Lezione 06}
+    \begin{enumerate}
+        \item 1. Internals e Architetture Critiche (Diagrammi ASCII)
+        \item 2. Matrici Decisionali ("Quando usare X vs Y")
+        \item 3. File di Configurazione Completi "Production-Ready" Commentati
+        \item 4. Playbook di Troubleshooting Passo-Passo (Incident Response da Esame)
+        \item 5. Compendio delle 20 Trappole d'Esame \textit{Fill-in-the-Blank} (LPIC-1 \& LPIC-2)
+    \end{enumerate}
+\end{frame}
+
+\begin{frame}[fragile,allowframebreaks]{Inquadramento e Obiettivi}
+Questo documento integra i 5 capitoli teorici del corso con \textbf{approfondimenti architetturali avanzati}, \textbf{diagrammi ASCII degli internals di sistema}, \textbf{matrici decisionali ("Quando usare X vs Y")}, \textbf{file di configurazione completi pronti per la produzione}, \textbf{playbook operativi di troubleshooting passo-passo} e una *\textit{raccolta mirata di trappole d'esame }fill-in-the-blank*** per tutti e quattro gli esami LPI (\texttt{101-500}, \texttt{102-500}, \texttt{201-450}, \texttt{202-450}).\par\smallskip
+\end{frame}
+
+\begin{frame}[fragile,allowframebreaks]{1. Internals e Architetture Critiche (Diagrammi ASCII)}
+\medskip\textbf{\textcolor{academicblue}{1.1 Flusso dei Pacchetti nel Kernel Linux (Netfilter: \texttt{iptables} / \texttt{nftables})}}\par\smallskip
+Comprendere esattamente l'ordine in cui un pacchetto attraversa le tabelle e le catene Netfilter è essenziale per configurare router NAT, port forwarding (\texttt{DNAT}) e firewall stateful senza errori (Topic \textbf{212.1}):\par\smallskip
+\begin{lstlisting}
+                       [ Pacchetto in Ingresso (NIC) ]
+                                      |
+                                      v
+                      +-------------------------------+
+                      |          PREROUTING           |
+                      |  raw -> conntrack -> mangle   |
+                      |       -> nat (DNAT)           |
+                      +---------------+---------------+
+                                      |
+                                      v
+                           < Decisione di Routing >
+                          /                        \
+            (Destinazione Locale)            (Destinazione Esterna:
+                     |                        richiede ip_forward=1)
+                     v                                      v
+         +-----------------------+            +---------------------------+
+# ...
+\end{lstlisting}
+\textbf{Implicazioni critiche d'esame:}\par\smallskip
+\begin{enumerate}
+  \item \textbf{DNAT (Port Forwarding)} avviene in \texttt{nat/PREROUTING} \textbf{prima} della decisione di routing; quindi il pacchetto indirizzato a un host interno attraverserà la catena \texttt{filter/FORWARD} (NON \texttt{INPUT}!) usando già il \textbf{nuovo IP di destinazione}.
+  \item \textbf{SNAT / MASQUERADE} avviene in \texttt{nat/POSTROUTING} \textbf{dopo} \texttt{FORWARD}/\texttt{OUTPUT}; per questo nelle regole \texttt{MASQUERADE} si usa sempre l'interfaccia di uscita **\texttt{-o}** (\texttt{-i} è illegale in \texttt{POSTROUTING}).
+  \item Per instradare pacchetti tra interfacce è \textbf{obbligatorio} \texttt{sysctl -w net.ipv4.ip\_forward=1} (altrimenti il kernel scarta il traffico prima di \texttt{FORWARD}).
+\end{enumerate}
+\medskip\textbf{\textcolor{academicblue}{1.2 Architettura di Autenticazione e Risoluzione Identità (\texttt{NSS} + \texttt{PAM} + \texttt{SSSD}/\texttt{LDAP})}}\par\smallskip
+Spesso all'esame LPIC-2 si confondono i ruoli di \textbf{NSS} (\textit{Name Service Switch}) e \textbf{PAM} (\textit{Pluggable Authentication Modules}). Questo diagramma chiarisce chi fa cosa (Topic \textbf{210.2, 210.3, 210.4}):\par\smallskip
+\begin{lstlisting}
+  [ Applicazione: sshd / login / sudo / su ]
+       |                                  |
+       | 1. "Chi e' mario? UID/GID/Home?" | 2. "La password/policy di mario e' valida?"
+       v                                  v
++-----------------------------+   +-------------------------------------+
+|   NSS (/etc/nsswitch.conf)  |   |     PAM (/etc/pam.d/<servizio>)     |
+|   passwd: files sss         |   |  auth     -> pam_faillock, pam_unix |
+|   group:  files sss         |   |              pam_sss                |
+|   shadow: files sss         |   |  account  -> pam_nologin, pam_sss   |
++-------------+---------------+   |  password -> pam_pwquality, pam_sss |
+              |                   |  session  -> pam_limits, pam_mkhomedir
+              v                   +------------------+------------------+
+     +--------+---------+                            |
+     |                  |                            v
+     v                  +------------------> +---------------+
+[/etc/passwd]                                |  SSSD Daemon  | (/etc/sssd/sssd.conf, 0600)
+# ...
+\end{lstlisting}
+\begin{itemize}
+  \item \textbf{NSS} risponde a domande di \textbf{identità/anagrafica} (\texttt{getent passwd mario}, \texttt{id mario}, risoluzione \texttt{hosts}).
+  \item \textbf{PAM} risponde a domande di \textbf{autenticazione, autorizzazione account, cambio password e setup sessione}.
+\end{itemize}
+\medskip\textbf{\textcolor{academicblue}{1.3 Flusso Interno Postfix + Dovecot + Sieve (Topic 211)}}\par\smallskip
+\begin{lstlisting}
+  [MUA Mittente]
+       |  TCP 587 (Submission + STARTTLS + SASL Auth via Dovecot socket)
+       v
+  +----------------------------------------------------------------------+
+  |  POSTFIX (MTA)                                                       |
+  |  smtpd ---> cleanup (aliases/virtual) ---> incoming/active queue     |
+  |                                                  |                   |
+  |                         +------------------------+----------------+  |
+  |                         | (Esterno: MX lookup)                    |  |
+  |                         v (TCP 25 SMTP)                           v  |
+  |                   [smtp client]                             [lmtp/local]
+  +-------------------------+-----------------------------------------+--+
+                            |                                         |
+                            v                                         v (Unix socket / TCP 24)
+                    [MTA Destinatario]                       +----------------------+
+                                                             | DOVECOT LMTP + Sieve |
+# ...
+\end{lstlisting}
+\medskip\textbf{\textcolor{academicblue}{1.4 Sequenza di Boot UEFI + GRUB2 + \texttt{initramfs} + \texttt{systemd} (Topic 101.2, 202)}}\par\smallskip
+\begin{lstlisting}
+[Firmware UEFI]
+   |-- legge variabile NVRAM BootOrder (gestita da efibootmgr)
+   |-- monta ESP (FAT32, GUID EF00, /boot/efi)
+   v
+[shimx64.efi (Secure Boot)] --> [grubx64.efi]
+   |-- legge /boot/grub/grub.cfg (generato da /etc/default/grub + /etc/grub.d/*)
+   |-- carica in RAM: vmlinuz-<ver> + initramfs-<ver>.img
+   v
+[Kernel Linux]
+   |-- decomprime initramfs in tmpfs (/)
+   |-- esegue /init dell'initramfs: carica driver NVMe/RAID(mdadm)/LVM/LUKS
+   |-- monta il root filesystem REALE in sola lettura (ro) su /sysroot
+   |-- switch_root -> passa il controllo a /sbin/init (/lib/systemd/systemd, PID 1)
+   v
+[systemd (PID 1)]
+   |-- local-fs.target (fsck + mount /etc/fstab in rw)
+# ...
+\end{lstlisting}
+\end{frame}
+
+\begin{frame}[fragile,allowframebreaks]{2. Matrici Decisionali ("Quando usare X vs Y")}
+\medskip\textbf{\textcolor{academicblue}{2.1 Storage, Filesystem e Automount}}\par\smallskip
+\par\vspace{4pt}
+{\scriptsize
+\begin{tabularx}{\textwidth}{>{\raggedright\arraybackslash}p{0.20\textwidth} >{\raggedright\arraybackslash}p{0.22\textwidth} >{\raggedright\arraybackslash}p{0.24\textwidth} >{\raggedright\arraybackslash}X}
+\toprule
+\textbf{Confronto} & \textbf{Opzione A} & \textbf{Opzione B} & \textbf{Quando scegliere A vs B (Criterio d'Esame)} \\
+\midrule
+**\texttt{ext4} vs \texttt{XFS}** & \texttt{ext4}: grow online, \textbf{shrink offline} (\texttt{e2fsck} + \texttt{resize2fs}) & \texttt{XFS}: grow online (\texttt{xfs\_growfs /mnt}), \textbf{NO shrink}, altissime prestazioni file grandi/I/O parallelo & Scegli \texttt{ext4} se può servire ridurre il volume in futuro; scegli \texttt{XFS} per grandi volumi enterprise/DB (default RHEL). \\
+**\texttt{Btrfs} vs \texttt{LVM+ext4}** & \texttt{Btrfs}: CoW, snapshot istantanei, checksum dati, RAID integrato, subvolume & \texttt{LVM2 + ext4/XFS}: volume manager a blocchi maturo, thin provisioning, \texttt{pvmove} & Scegli \texttt{Btrfs} per snapshot leggeri + protezione silent data corruption (\texttt{btrfs scrub}); scegli \texttt{LVM+XFS/ext4} per database ad alta scrittura casuale (no overhead CoW). \\
+**\texttt{RAID 5} vs \texttt{RAID 6} vs \texttt{RAID 10}** & RAID 5: min 3 dischi, 1 guasto, \$(N-1)S\$ & RAID 6: min 4 dischi, 2 guasti, \$(N-2)S\$; RAID 10: min 4 dischi, stripe di mirror, \$(N/2)S\$ & RAID 5 per archivi generici; RAID 6 per dischi ad alta capacità (rischio secondo guasto durante rebuild); RAID 10 per DB ad alte IOPS in scrittura (nessun calcolo parità). \\
+**\texttt{/etc/fstab} vs \texttt{autofs}** & \texttt{/etc/fstab}: mount statico persistente al boot & \texttt{autofs} (\texttt{/etc/auto.master}): mount on-demand + umount automatico dopo \texttt{--timeout} & Usa \texttt{/etc/fstab} per filesystem locali/critici sempre necessari; usa \texttt{autofs} per share NFS/SMB numerose o home dinamiche (\texttt{* 192.168.1.10:/home/\&}) evitando blocchi al boot se il server remoto è down. \\
+\bottomrule
+\end{tabularx}}
+\par\vspace{4pt}
+\medskip\textbf{\textcolor{academicblue}{2.2 Networking, Firewall, Web e VPN}}\par\smallskip
+\par\vspace{4pt}
+{\scriptsize
+\begin{tabularx}{\textwidth}{>{\raggedright\arraybackslash}p{0.20\textwidth} >{\raggedright\arraybackslash}p{0.22\textwidth} >{\raggedright\arraybackslash}p{0.24\textwidth} >{\raggedright\arraybackslash}X}
+\toprule
+\textbf{Confronto} & \textbf{Opzione A} & \textbf{Opzione B} & \textbf{Quando scegliere A vs B (Criterio d'Esame)} \\
+\midrule
+**\texttt{SNAT} vs \texttt{MASQUERADE}** & \texttt{SNAT --to-source <IP\_FISSO>} & \texttt{MASQUERADE} & Usa \texttt{SNAT} su router con \textbf{IP WAN statico} (più veloce, non deve rileggere l'IP ad ogni pacchetto); usa \texttt{MASQUERADE} su interfacce con \textbf{IP WAN dinamico} (DHCP/PPPoE). \\
+**\texttt{iptables} vs \texttt{nftables}** & \texttt{iptables}/\texttt{ip6tables}: 4 tool separati (IPv4, IPv6, ARP, bridge), regole lineari & \texttt{nftables}: singolo framework (\texttt{table inet}), set/mappe native \$O(1)\$, atomicità reload & \texttt{nftables} è lo standard moderno; \texttt{iptables} resta pesantemente testato in LPIC-2 (\texttt{212.1}). \\
+**\texttt{OpenVPN tun} vs \texttt{tap}** & \texttt{dev tun}: tunnel \textbf{Layer 3} (pacchetti IP, routing) & \texttt{dev tap}: tunnel \textbf{Layer 2} (frame Ethernet, bridging, trasporta broadcast/ARP) & Usa \texttt{tun} nel 95\% dei casi (meno overhead, scalabile, compatibile mobile); usa \texttt{tap} solo se servono protocolli non-IP o broadcast L2 sulla stessa subnet. \\
+**\texttt{Apache MPM} vs \texttt{Nginx}** & Apache: \texttt{prefork} (1 proc/conn, legacy), \texttt{worker} (multi-thread), \texttt{event} (keep-alive async) & Nginx: architettura \textbf{event-driven asincrona} non bloccante, consumo RAM minimo & Usa Apache se servono \texttt{.htaccess} per directory o moduli specifici; usa Nginx come reverse proxy, load balancer, terminatore TLS o per decine di migliaia di connessioni concorrenti. \\
+\bottomrule
+\end{tabularx}}
+\par\vspace{4pt}
+\medskip\textbf{\textcolor{academicblue}{2.3 DNS, File Sharing, Mail e Automazione}}\par\smallskip
+\par\vspace{4pt}
+{\scriptsize
+\begin{tabularx}{\textwidth}{>{\raggedright\arraybackslash}p{0.20\textwidth} >{\raggedright\arraybackslash}p{0.22\textwidth} >{\raggedright\arraybackslash}p{0.24\textwidth} >{\raggedright\arraybackslash}X}
+\toprule
+\textbf{Confronto} & \textbf{Opzione A} & \textbf{Opzione B} & \textbf{Quando scegliere A vs B (Criterio d'Esame)} \\
+\midrule
+**\texttt{TSIG} vs \texttt{DNSSEC}** & \texttt{TSIG}: chiave \textbf{simmetrica} HMAC (\texttt{tsig-keygen}) tra 2 server & \texttt{DNSSEC}: crittografia \textbf{asimmetrica} (\texttt{ZSK}/\texttt{KSK}, \texttt{RRSIG}, \texttt{DS}) end-to-end & Usa \texttt{TSIG} per autenticare zone transfer (\texttt{AXFR}/\texttt{IXFR}) e DDNS tra Master e Slave; usa \texttt{DNSSEC} per garantire ai resolver client che le risposte DNS non siano state alterate (anti-spoofing). \\
+**\texttt{NFSv3} vs \texttt{NFSv4} vs \texttt{Samba 4}** & \texttt{NFSv3}: stateless + \texttt{rpcbind} (111) + porte random & \texttt{NFSv4}: stateful, \textbf{solo TCP 2049}, Kerberos, pseudo-root; \texttt{Samba 4}: SMB/CIFS TCP 445 & Usa \texttt{NFSv4} per ambienti Linux/Unix dietro firewall; usa \texttt{Samba 4} per ambienti misti con client Windows o integrazione Active Directory. \\
+**\texttt{mbox} vs \texttt{Maildir}** & \texttt{mbox}: singolo file \texttt{/var/mail/user} & \texttt{Maildir}: 1 file per email in \texttt{\textasciitilde{}/Maildir/\{cur,new,tmp\}} & Usa \texttt{Maildir} in produzione (nessun problema di locking, sicuro su NFS, backup incrementali efficienti). \\
+**\texttt{cron} vs \texttt{anacron} vs \texttt{at} vs \texttt{systemd.timer}** & \texttt{cron}: schedulazione ricorrente al minuto (server sempre accesi); \texttt{at}: esecuzione singola & \texttt{anacron}: recupera job giornalieri/settimanali persi a PC spento; \texttt{systemd.timer}: precisione al secondo + \texttt{Persistent=true} + log in \texttt{journald} & Usa \texttt{at} per task una tantum; \texttt{anacron} su laptop; \texttt{systemd.timer} su sistemi moderni quando servono dipendenze da servizi, logging integrato e recupero job mancati. \\
+\bottomrule
+\end{tabularx}}
+\par\vspace{4pt}
+\end{frame}
+
+\begin{frame}[fragile,allowframebreaks]{3. File di Configurazione Completi "Production-Ready" Commentati}
+\medskip\textbf{\textcolor{academicblue}{3.1 BIND 9 Split-Horizon (\texttt{view}) + Chiave \texttt{TSIG} (Topic 207)}}\par\smallskip
+Uno scenario avanzato ricorrente in LPIC-2 è servire IP interni ai client LAN e IP pubblici a Internet (\textbf{Split-Horizon DNS} tramite blocchi \texttt{view}) proteggendo il trasferimento verso lo Slave con \textbf{TSIG}:\par\smallskip
+\begin{lstlisting}
+// /etc/bind/named.conf.local (estratto Split-Horizon + TSIG)
+// Generazione chiave: tsig-keygen -a hmac-sha256 xfer-key > /etc/bind/xfer.key
+include "/etc/bind/xfer.key";
+
+acl "lan_interna" {
+    127.0.0.0/8;
+    192.168.10.0/24;
+};
+
+view "internal" {
+    match-clients { lan_interna; !key xfer-ext-key; };
+    recursion yes;
+
+    zone "esempio.lab" IN {
+        type master;
+        file "/etc/bind/zones/db.esempio.lab.internal";
+# ...
+\end{lstlisting}
+\begin{exampleblock}{Nota Accademica}
+\textbf{Regola fondamentale BIND:} se utilizzi almeno un blocco \texttt{view}, \textbf{tutte} le zone definite in \texttt{named.conf} (incluse le zone default come \texttt{.} root hints) devono stare all'interno di una \texttt{view}, altrimenti \texttt{named-checkconf} fallirà.
+\end{exampleblock}
+\medskip\textbf{\textcolor{academicblue}{3.2 Postfix \texttt{master.cf} Submission (Porta 587 con STARTTLS + SASL) (Topic 211.1)}}\par\smallskip
+\begin{lstlisting}
+# /etc/postfix/master.cf (estratto servizio submission TCP 587)
+# service   type  private unpriv  chroot  wakeup  maxproc command + args
+submission  inet  n       -       y       -       -       smtpd
+  -o syslog_name=postfix/submission
+  -o smtpd_tls_security_level=encrypt
+  -o smtpd_sasl_auth_enable=yes
+  -o smtpd_sasl_type=dovecot
+  -o smtpd_sasl_path=private/auth
+  -o smtpd_reject_unlisted_recipient=no
+  -o smtpd_relay_restrictions=permit_sasl_authenticated,reject
+\end{lstlisting}
+\begin{exampleblock}{Nota Accademica}
+\textbf{Nota d'esame:} sulla porta \texttt{25} (\texttt{smtp}) si usa \texttt{smtpd\_tls\_security\_level=may} (opportunistico per compatibilità con altri MTA); sulla porta \texttt{587} (\texttt{submission}) si forza \texttt{smtpd\_tls\_security\_level=encrypt} + \texttt{permit\_sasl\_authenticated,reject} per i MUA client.
+\end{exampleblock}
+\medskip\textbf{\textcolor{academicblue}{3.3 OpenVPN Server Completo con \texttt{tls-crypt} (Topic 212.5)}}\par\smallskip
+\begin{lstlisting}
+# /etc/openvpn/server/server.conf
+port 1194
+proto udp
+dev tun                                     # Layer 3 routed VPN
+
+ca /etc/openvpn/server/ca.crt
+cert /etc/openvpn/server/server.crt
+key /etc/openvpn/server/server.key          # Permessi 0600!
+dh none                                     # Con ECDH (TLS 1.2/1.3) o /etc/openvpn/dh2048.pem
+tls-crypt /etc/openvpn/server/ta.key        # Autentica E cifra il control channel (anti-DoS)
+
+topology subnet
+server 10.8.0.0 255.255.255.0               # Pool IP VPN
+ifconfig-pool-persist /var/log/openvpn/ipp.txt
+
+push "route 192.168.10.0 255.255.255.0"     # Rotta verso LAN aziendale
+# ...
+\end{lstlisting}
+\medskip\textbf{\textcolor{academicblue}{3.4 Router/Firewall Stateful \texttt{nftables} Completo IPv4/IPv6 + NAT (Topic 212.1)}}\par\smallskip
+\begin{lstlisting}
+#!/usr/sbin/nft -f
+# /etc/nftables.conf -- Router/Firewall dual-stack stateful
+flush ruleset
+
+define WAN_IF = "eth0"
+define LAN_IF = "eth1"
+define LAN_NET = 192.168.10.0/24
+
+table inet filter {
+    chain input {
+        type filter hook input priority 0; policy drop;
+        iifname "lo" accept
+        ct state established,related accept
+        ct state invalid drop
+        ip protocol icmp accept
+        ip6 nexthdr icmpv6 accept
+# ...
+\end{lstlisting}
+\begin{exampleblock}{Nota Accademica}
+Validazione senza applicare: **\texttt{nft -c -f /etc/nftables.conf}\textbf{. Applicazione: }\texttt{nft -f /etc/nftables.conf}\textbf{. Ispezione: }\texttt{nft list ruleset}**.
+\end{exampleblock}
+\end{frame}
+
+\begin{frame}[fragile,allowframebreaks]{4. Playbook di Troubleshooting Passo-Passo (Incident Response da Esame)}
+\medskip\textbf{\textcolor{academicblue}{Playbook 1: Il Server Linux Non Fa il Boot (Topic 101.2, 202.2)}}\par\smallskip
+\begin{enumerate}
+  \item **Sintomo A --- Prompt \texttt{grub rescue>}** (GRUB non trova \texttt{/boot/grub}):
+\end{enumerate}
+\begin{lstlisting}
+   ls                                      # Elenca dischi/partizioni es. (hd0,gpt1) (hd0,gpt2)
+   ls (hd0,gpt2)/boot/grub                 # Trova la partizione che contiene grub.cfg e moduli
+   set root=(hd0,gpt2)
+   set prefix=(hd0,gpt2)/boot/grub
+   insmod normal
+   normal                                  # Carica il menu GRUB standard
+\end{lstlisting}
+Una volta avviato il sistema: \texttt{grub-install /dev/sda \&\& update-grub}.\par\smallskip
+\begin{enumerate}
+  \item **Sintomo B --- \texttt{Kernel panic - not syncing: VFS: Unable to mount root fs} o \texttt{initramfs} mancante/corrotto\textbf{: - Avvia da }Live ISO\textbf{ e ricostruisci l'ambiente in }\texttt{chroot}**:
+\end{enumerate}
+\begin{lstlisting}
+   lsblk -f                                # Identifica / (es. /dev/sda2 o /dev/vg0/lv_root) e /boot
+   mount /dev/vg0/lv_root /mnt
+   mount /dev/sda1 /mnt/boot               # Se /boot e' separato (+ /mnt/boot/efi su UEFI)
+   mount --bind /dev /mnt/dev
+   mount --bind /proc /mnt/proc
+   mount --bind /sys /mnt/sys
+   chroot /mnt /bin/bash
+   # Dentro chroot:
+   update-initramfs -u -k all              # Debian/Ubuntu (oppure: dracut --regenerate-all --force su...
+   grub-install /dev/sda && update-grub
+   exit && umount -R /mnt && reboot
+\end{lstlisting}
+\begin{enumerate}
+  \item **Sintomo C --- Blocco in \texttt{emergency.target} per errore in \texttt{/etc/fstab}**: - La root \texttt{/} è montata in sola lettura (\texttt{ro}). Rimonta in \texttt{rw}, correggi \texttt{/etc/fstab} e testa prima di riavviare:
+\end{enumerate}
+\begin{lstlisting}
+   mount -o remount,rw /
+   vi /etc/fstab                           # Commenta o correggi UUID/opzioni (es. aggiungi nofail)
+   mount -a                                # Verifica che non ci siano errori
+   systemctl default                       # Riprende il boot verso default.target
+\end{lstlisting}
+\medskip\textbf{\textcolor{academicblue}{Playbook 2: \texttt{No space left on device}, ma \texttt{df -h} Mostra 40\% di Spazio Libero! (Topic 104.2, 203.1)}}\par\smallskip
+Due cause classiche da esame LPIC-1/2:\par\smallskip
+\begin{enumerate}
+  \item \textbf{Causa 1 --- Esaurimento degli Inode} (milioni di piccoli file di sessione/spool/cache):
+\end{enumerate}
+\begin{lstlisting}
+   df -i                                   # Controlla colonna IUse% -> se 100%, inode esauriti!
+   # Trova la directory colpevole contando i file per sottodirectory:
+   find /var -xdev -printf '%h\n' | sort | uniq -c | sort -rn | head -n 10
+\end{lstlisting}
+\begin{enumerate}
+  \item **Causa 2 --- File eliminati (\texttt{rm}) ma ancora aperti da un processo in esecuzione** (i blocchi restano allocati finché il file descriptor non viene chiuso!):
+\end{enumerate}
+\begin{lstlisting}
+   lsof +L1                                # Elenca file aperti con link count < 1 (deleted!)
+   # Esempio output: java  2410  app  4w  REG  8,1  42949672960  /var/log/app.log (deleted)
+   # Soluzione pulita: ricarica o riavvia il servizio (es. systemctl restart app)
+   # Oppure svuota il file descriptor senza riavviare: : > /proc/2410/fd/4
+\end{lstlisting}
+\medskip\textbf{\textcolor{academicblue}{Playbook 3: Server Lento --- Triangolazione Sistematica Performance (Topic 200.1)}}\par\smallskip
+Segui questa sequenza esatta (metodo USE: \textit{Utilization, Saturation, Errors}):\par\smallskip
+\begin{enumerate}
+  \item **\texttt{uptime}**: controlla Load Average (1m, 5m, 15m) e confrontalo col numero di core (\texttt{nproc}).
+  \item **\texttt{vmstat 1 5}** (ignora la 1 riga = media dal boot!): - \texttt{r > nproc} e \texttt{us+sy \textasciitilde{} 100\%} $\rightarrow$ \textbf{Collo di bottiglia CPU} $\rightarrow$ approfondisci con **\texttt{mpstat -P ALL 1}** (single-thread vs multi-thread) e \texttt{top}/\texttt{ps -eo pid,ppid,cmd,\%cpu --sort=-\%cpu | head}. - \texttt{si}/\texttt{so > 0} costanti e \texttt{free -h} (\texttt{available} bassissima) $\rightarrow$ \textbf{Memory Thrashing (RAM esaurita)} $\rightarrow$ \texttt{ps -eo pid,cmd,\%mem,rss --sort=-\%mem | head} e controlla \texttt{dmesg | grep -i oom}. - \texttt{b > 0} e \texttt{wa} alto (> 20\%) $\rightarrow$ \textbf{Collo di bottiglia Disk I/O} $\rightarrow$ approfondisci con **\texttt{iostat -xz 1 5}** (\texttt{await} alta + \texttt{\%util} vicino al 100\%) e **\texttt{iotop -oPa}** per trovare il PID colpevole.
+  \item \textbf{Analisi storica retrospettiva}: se il picco è avvenuto ieri notte alle 03:00, usa **\texttt{sar}**:
+\end{enumerate}
+\begin{lstlisting}
+   sar -u -f /var/log/sysstat/sa15 -s 02:30:00 -e 04:00:00   # CPU storica
+   sar -r -f /var/log/sysstat/sa15 -s 02:30:00 -e 04:00:00   # RAM storica
+   sar -d -p -f /var/log/sysstat/sa15                        # I/O dischi
+\end{lstlisting}
+\medskip\textbf{\textcolor{academicblue}{Playbook 4: Troubleshooting DNS BIND 9 \& DNSSEC (Topic 207)}}\par\smallskip
+\begin{enumerate}
+  \item \textbf{Sintomo: Slave non aggiorna i record modificati sul Master}: - Verifica il \textbf{Serial SOA} su entrambi: \texttt{dig @master esempio.lab SOA +short} vs \texttt{dig @slave esempio.lab SOA +short}. - Verifica raggiungibilità \textbf{TCP 53} (non solo UDP!): \texttt{nc -zv master 53}. - Forza trasferimento sullo Slave e controlla i log: \texttt{rndc retransfer esempio.lab} e \texttt{journalctl -u named -n 50}. - Verifica \texttt{allow-transfer}, chiave \texttt{TSIG} e permessi scrittura della directory cache sullo Slave (\texttt{/var/cache/bind}).
+  \item **Sintomo: Query DNS restituisce \texttt{SERVFAIL} su dominio firmato DNSSEC\textbf{: - Confronta }\texttt{dig @resolver esempio.org A}** (restituisce \texttt{SERVFAIL}) con **\texttt{dig @resolver esempio.org A +cd}*\textit{ (}Checking Disabled* --- bypassa validazione DNSSEC). - Se con \texttt{+cd} la risposta arriva correttamente, il problema è \textbf{DNSSEC} (firma \texttt{RRSIG} scaduta, record \texttt{DS} non allineato nella zona padre, oppure orologio di sistema del resolver non sincronizzato con NTP!).
+\end{enumerate}
+\medskip\textbf{\textcolor{academicblue}{Playbook 5: SSH Rifiuta Accesso o Utente Bloccato (Topic 110.3, 210.2, 212.3, 212.4)}}\par\smallskip
+\begin{enumerate}
+  \item Verifica sintassi e configurazione effettiva di \texttt{sshd}: \texttt{sshd -t \&\& sshd -T | grep -E 'pubkey|permitroot|allowusers|strictmodes'}.
+  \item Avvia un'istanza di debug temporanea su porta alternativa (non tocca la sessione attiva!): **\texttt{sshd -d -p 2222}\textbf{ e connettiti con }\texttt{ssh -vvv -p 2222 user@host}**.
+  \item Controlla permessi rigorosi (\texttt{StrictModes yes}): home non scrivibile da group/other (\texttt{755} o \texttt{700}), \texttt{\textasciitilde{}/.ssh} (\texttt{700}), \texttt{\textasciitilde{}/.ssh/authorized\_keys} (\texttt{600}).
+  \item Controlla blocchi PAM/Fail2ban/nologin:
+\end{enumerate}
+\begin{lstlisting}
+   ls -la /etc/nologin                     # Se esiste, blocca tutti i non-root!
+   faillock --user mario                   # Verifica lock PAM (sblocca con: faillock --user mario --r...
+   fail2ban-client status sshd             # Verifica se l'IP e' bannato (sblocca con: set sshd unbani...
+\end{lstlisting}
+\end{frame}
+
+\begin{frame}[fragile,allowframebreaks]{5. Compendio delle 20 Trappole d'Esame \textit{Fill-in-the-Blank} (LPIC-1 \& LPIC-2)}
+\par\vspace{4pt}
+{\scriptsize
+\begin{tabularx}{\textwidth}{>{\raggedright\arraybackslash}p{0.16\textwidth} >{\raggedright\arraybackslash}X >{\raggedright\arraybackslash}X >{\raggedright\arraybackslash}X >{\raggedright\arraybackslash}X}
+\toprule
+\textbf{\#} & \textbf{Esame} & \textbf{Domanda Tipica \textit{Fill-in-the-Blank}} & \textbf{Risposta Esatta} & \textbf{Trappola / Errore Comune} \\
+\midrule
+1 & 101 & Comando per sapere a quale pacchetto \texttt{.deb} appartiene \texttt{/bin/ls} & \texttt{dpkg -S /bin/ls} & Confondere con \texttt{dpkg -L} (che elenca i file di un pacchetto) \\
+2 & 101 & Comando per sapere a quale pacchetto \texttt{.rpm} appartiene \texttt{/bin/ls} & \texttt{rpm -qf /bin/ls} & Confondere con \texttt{rpm -ql} \\
+3 & 101 & Comando per rigenerare \texttt{/etc/ld.so.cache} dopo aggiunta libreria & \texttt{ldconfig} & Scrivere \texttt{ldd} (che solo visualizza le dipendenze) \\
+4 & 101 & File che imposta la configurazione sorgente di GRUB2 & \texttt{/etc/default/grub} & Scrivere \texttt{/boot/grub/grub.cfg} (generato automaticamente) \\
+5 & 101 & Redirezione corretta di stdout e stderr sullo stesso file & \texttt{> file 2>\&1} & Scrivere \texttt{2>\&1 > file} (manda stderr al terminale!) \\
+6 & 102 & File che limita l'uso di \texttt{crontab} ai soli utenti elencati & \texttt{/etc/cron.allow} & Dimenticare che se esiste ignora \texttt{/etc/cron.deny} \\
+7 & 102 & Comando obbligatorio dopo modifica di \texttt{/etc/aliases} & \texttt{newaliases} & Dimenticare di ricostruire \texttt{/etc/aliases.db} \\
+8 & 102 & File che se presente impedisce il login a tutti tranne \texttt{root} & \texttt{/etc/nologin} & Confondere con \texttt{/sbin/nologin} (shell utente) \\
+9 & 102 & Variabile che sovrascrive \texttt{LANG} e tutte le altre \texttt{LC\_*} & \texttt{LC\_ALL} & Scrivere \texttt{LANG} (che invece ha la priorità più bassa!) \\
+10 & 102 & Flag \texttt{usermod} per aggiungere a gruppi supplementari senza sovrascrivere & \texttt{-aG} & Usare solo \texttt{-G} (cancella gli altri gruppi supplementari!) \\
+\bottomrule
+\end{tabularx}}
+\par\vspace{4pt}
+\end{frame}
+
+\begin{frame}{Riepilogo e Prossimi Passi}
+    \begin{exampleblock}{Metodo di Studio Universitario}
+        \begin{enumerate}
+            \item Rileggi la \textbf{Dispensa PDF} completa e gli appunti Markdown del capitolo.
+            \item Esegui i laboratori pratici nella cartella \texttt{labs/} del corso.
+            \item Mettiti alla prova con i quesiti in \texttt{exam\_prep/} (se presenti) e consulta i testi in \texttt{BOOKS\_FREE\_PDF/}.
+        \end{enumerate}
+    \end{exampleblock}
+\end{frame}
+
+\end{document}

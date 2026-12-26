@@ -1,0 +1,557 @@
+\documentclass[11pt,a4paper]{article}
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage[italian]{babel}
+\usepackage{lmodern}
+\usepackage[margin=2.0cm, headheight=15pt]{geometry}
+\usepackage{xcolor}
+\usepackage[most]{tcolorbox}
+\usepackage{listings}
+\usepackage{fancyhdr}
+\usepackage{hyperref}
+\usepackage{booktabs}
+\usepackage{tabularx}
+\usepackage{array}
+\usepackage{enumitem}
+
+\definecolor{navy}{HTML}{0F172A}
+\definecolor{academicblue}{HTML}{1D4ED8}
+\definecolor{tealaccent}{HTML}{0F766E}
+\definecolor{warmorange}{HTML}{C2410C}
+\definecolor{dangerred}{HTML}{B91C1C}
+\definecolor{slate}{HTML}{334155}
+\definecolor{codebg}{HTML}{F8FAFC}
+\definecolor{bluebg}{HTML}{EFF6FF}
+\definecolor{tealbg}{HTML}{F0FDFA}
+\definecolor{warnbg}{HTML}{FFF7ED}
+\definecolor{redbg}{HTML}{FEF2F2}
+
+\hypersetup{colorlinks=true, linkcolor=academicblue, urlcolor=tealaccent}
+\lstset{
+    basicstyle=\ttfamily\footnotesize,
+    backgroundcolor=\color{codebg},
+    frame=single,
+    rulecolor=\color{slate!30},
+    breaklines=true,
+    columns=fullflexible,
+    keepspaces=true,
+    xleftmargin=4pt,
+    xrightmargin=4pt
+}
+
+\pagestyle{fancy}\fancyhf{}
+\fancyhead[L]{\textcolor{slate}{\small\textbf{LPIC 1 2 --- Lezione 01}}}
+\fancyhead[R]{\textcolor{slate}{\small 01 --- LPIC-1 (101-500): Architettura di Sistema, Boot, P...}}
+\fancyfoot[C]{\textcolor{slate}{\small Accademia LEARN --- Pagina \thepage}}
+\renewcommand{\headrulewidth}{0.4pt}
+
+\newtcolorbox{defbox}[1]{colback=bluebg, colframe=academicblue, fonttitle=\bfseries, title={#1}, arc=3pt, boxrule=0.8pt, breakable}
+\newtcolorbox{profbox}[1]{colback=tealbg, colframe=tealaccent, fonttitle=\bfseries, title={#1}, arc=3pt, boxrule=0.8pt, breakable}
+\newtcolorbox{trapbox}[1]{colback=redbg, colframe=dangerred, fonttitle=\bfseries, title={#1}, arc=3pt, boxrule=0.8pt, breakable}
+
+\setlength{\parskip}{0.5em}
+\setlength{\parindent}{0pt}
+\setlist[itemize]{leftmargin=1.4em, itemsep=2pt, topsep=3pt}
+\setlist[enumerate]{leftmargin=1.6em, itemsep=2pt, topsep=3pt}
+
+\begin{document}
+
+\begin{tcolorbox}[colback=navy, colframe=navy, coltext=white, arc=4pt, boxrule=0pt, top=11pt, bottom=11pt, left=14pt, right=14pt]
+    {\small\texttt{ACCADEMIA LEARN --- CORSO UNIVERSITARIO: LPIC 1 2}}\\[0.25cm]
+    {\LARGE\bfseries Lezione 01: 01 --- LPIC-1 (101-500): Architettura di Sistema, Boot, Pacchetti, GNU/Unix e Filesystem}\\[0.25cm]
+    {\small\textcolor{cyan!70!white}{Dispensa Accademica \LaTeX/PDF $\bullet$ Sorgente: \texttt{docs/01\_lpic1\_architettura\_boot\_package\_e\_gnu.md}}}
+\end{tcolorbox}
+
+\tableofcontents
+\vspace{0.35cm}
+
+Questo capitolo copre integralmente i \textbf{Topic 101, 102, 103 e 104} dell'esame \textbf{LPIC-1 101-500}. Ogni sezione scende a livello architetturale e operativo, fornendo i path esatti dei file, le opzioni critiche dei comandi e le insidie ricorrenti all'esame LPI.
+
+\section{1. Architettura di Sistema e Hardware (Topic 101.1)}
+
+\subsection{1.1 Pseudo-filesystem del Kernel: \texttt{/proc}, \texttt{/sys} e \texttt{/dev}}
+
+Linux espone lo stato interno del kernel e i dispositivi hardware tramite tre gerarchie fondamentali montate in memoria (non occupano spazio su disco):
+
+\par\vspace{4pt}
+{\footnotesize
+\begin{tabularx}{\textwidth}{>{\raggedright\arraybackslash}p{0.20\textwidth} >{\raggedright\arraybackslash}p{0.22\textwidth} >{\raggedright\arraybackslash}p{0.24\textwidth} >{\raggedright\arraybackslash}X}
+\toprule
+\textbf{Pseudo-filesystem} & \textbf{Tipo di Mount} & \textbf{Scopo Principale} & \textbf{Esempi Chiave} \\
+\midrule
+**\texttt{/proc}** & \texttt{proc} & Esposizione di processi (\texttt{/<PID>/}), statistiche CPU/RAM, parametri runtime del kernel & \texttt{/proc/cpuinfo}, \texttt{/proc/meminfo}, \texttt{/proc/interrupts}, \texttt{/proc/ioports}, \texttt{/proc/dma}, \texttt{/proc/cmdline}, \texttt{/proc/sys/} \\
+**\texttt{/sys}** & \texttt{sysfs} & Rappresentazione gerarchica orientata agli oggetti dei dispositivi hardware, bus (PCI, USB), driver e classi & \texttt{/sys/class/net/}, \texttt{/sys/block/sda/}, \texttt{/sys/bus/pci/devices/}, \texttt{/sys/module/} \\
+**\texttt{/dev}** & \texttt{devtmpfs} & Nodi dispositivo (\textit{device nodes}) gestiti dinamicamente da \texttt{udevd} per l'accesso in user-space a dispositivi a blocchi e a caratteri & \texttt{/dev/sda1}, \texttt{/dev/nvme0n1p1}, \texttt{/dev/null}, \texttt{/dev/zero}, \texttt{/dev/urandom}, \texttt{/dev/tty1} \\
+\bottomrule
+\end{tabularx}}
+\par\vspace{4pt}
+\subsection{File di \texttt{/proc} da conoscere a memoria}
+
+\begin{itemize}
+  \item \texttt{/proc/interrupts}: numero di IRQ per CPU e dispositivo associato.
+  \item \texttt{/proc/ioports}: regioni di indirizzi I/O registrate dai driver.
+  \item \texttt{/proc/dma}: canali DMA (Direct Memory Access) attivi.
+  \item \texttt{/proc/cmdline}: parametri passati al kernel dal bootloader all'avvio.
+  \item \texttt{/proc/modules}: moduli del kernel attualmente caricati (stessa sorgente letta da \texttt{lsmod}).
+  \item \texttt{/proc/sys/}: parametri modificabili a runtime tramite \texttt{sysctl} (es. \texttt{/proc/sys/net/ipv4/ip\_forward} corrisponde a \texttt{net.ipv4.ip\_forward}).
+\end{itemize}
+
+\subsection{1.2 Rilevamento Hardware: \texttt{lspci}, \texttt{lsusb}, \texttt{dmidecode} e D-Bus}
+
+\begin{itemize}
+  \item **\texttt{lspci}**: elenca i dispositivi sul bus PCI/PCIe.
+  \item \texttt{lspci -v} / \texttt{-vv}: output verboso / molto verboso.
+  \item \texttt{lspci -k}: mostra il driver del kernel attualmente in uso (\texttt{Kernel driver in use}) e i moduli disponibili (\texttt{Kernel modules}).
+  \item \texttt{lspci -n} / \texttt{-nn}: mostra Vendor ID e Device ID in esadecimale (es. \texttt{[8086:100e]}).
+  \item \texttt{lspci -s 00:1f.2}: filtra per slot specifico.
+  \item **\texttt{lsusb}**: elenca i bus e i dispositivi USB.
+  \item \texttt{lsusb -v}: descrittori dettagliati (potenza assorbita, endpoint, interfacce).
+  \item \texttt{lsusb -t}: visualizzazione ad albero con velocità (\texttt{480M}, \texttt{5000M}) e driver.
+  \item **Coldplug vs Hotplug e \texttt{udev}**:
+  \item \textit{Coldplug}: dispositivi già presenti al boot (rilevati all'inizializzazione del kernel e riprocessati da \texttt{udevadm trigger}).
+  \item \textit{Hotplug}: dispositivi collegati a sistema avviato; il kernel invia un evento \textbf{uevent} via socket netlink a **\texttt{systemd-udevd}**, che applica le regole in \texttt{/usr/lib/udev/rules.d/} e \texttt{/etc/udev/rules.d/}, crea i nodi in \texttt{/dev}, carica i moduli e notifica il bus di sistema \textbf{D-Bus} (\texttt{dbus-daemon} / \texttt{dbus-broker}) affinché desktop environment e servizi reagiscano.
+\end{itemize}
+
+\subsection{1.3 Gestione dei Moduli del Kernel (\texttt{lsmod}, \texttt{modinfo}, \texttt{modprobe}, \texttt{insmod}, \texttt{rmmod})}
+
+I moduli del kernel (estensione \texttt{.ko}, spesso compressi \texttt{.ko.xz} o \texttt{.ko.zst}) risiedono in \texttt{/lib/modules/\$(uname -r)/}.
+
+\begin{lstlisting}
+# Elencare i moduli caricati (colonne: Module, Size, Used by)
+lsmod
+
+# Ispezionare metadati, dipendenze e parametri configurabili di un modulo
+modinfo e1000e
+
+# Caricare un modulo RISOLVENDO AUTOMATICAMENTE le dipendenze (usa modules.dep)
+modprobe e1000e
+
+# Scaricare un modulo e le sue dipendenze non piu utilizzate
+modprobe -r e1000e
+
+# Caricamento/rimozione a basso livello (NON risolve dipendenze, richiede path esatto per insmod)
+insmod /lib/modules/$(uname -r)/kernel/drivers/net/ethernet/intel/e1000e/e1000e.ko
+rmmod e1000e
+
+# Rigenerare la mappa delle dipendenze /lib/modules/$(uname -r)/modules.dep
+depmod -a
+\end{lstlisting}
+
+\subsection{Configurazione persistente e blacklist in \texttt{/etc/modprobe.d/}}
+
+Per impedire il caricamento automatico di un modulo (es. \texttt{nouveau} o \texttt{usb-storage}) o passare parametri persistenti, si crea un file \texttt{.conf} in \texttt{/etc/modprobe.d/}:
+
+\begin{lstlisting}
+# /etc/modprobe.d/blacklist-nouveau.conf
+blacklist nouveau
+options nouveau modeset=0
+
+# Impedire anche il caricamento forzato da dipendenze di altri moduli
+install cramfs /bin/true
+\end{lstlisting}
+
+\begin{profbox}{Nota Accademica}
+\textbf{Differenza cruciale:} \texttt{blacklist <modulo>} impedisce il caricamento automatico tramite alias hardware (udev), ma un altro modulo che ne dipende può comunque caricarlo. \texttt{install <modulo> /bin/true} (o \texttt{/bin/false}) blocca del tutto il caricamento.
+\end{profbox}
+
+\section{2. Sequenza di Boot, Bootloader e Init System (Topic 101.2, 101.3, 102.2)}
+
+\subsection{2.1 Sequenza Completa di Avvio (BIOS vs UEFI)}
+
+\begin{itemize}
+  \item \textbf{POST} (\textit{Power-On Self-Test}): verifica hardware eseguita da BIOS/UEFI.
+  \item \textbf{MBR} (\textit{Master Boot Record}): primi 512 byte del disco = \textbf{446 byte} bootloader stage 1 + \textbf{64 byte} tabella partizioni (4 partizioni primarie $\times$ 16 byte) + \textbf{2 byte} magic number (\texttt{0x55AA}).
+  \item \textbf{UEFI \& ESP}: la \textit{EFI System Partition} (tipo \texttt{EF00} su GPT, formattata FAT32, montata in \texttt{/boot/efi}) contiene binari \texttt{.efi} caricati direttamente dal firmware UEFI, gestibili da Linux tramite \texttt{efibootmgr}.
+  \item \textbf{initramfs}: archivio \texttt{cpio} compresso contenente un micro-filesystem con i moduli necessari a montare \texttt{/} reale (driver NVMe, LVM, RAID, LUKS).
+  \item \textbf{Ispezione dei messaggi di boot}:
+  \item \texttt{dmesg} (legge il \textit{kernel ring buffer}; \texttt{dmesg -T} mostra timestamp leggibili; \texttt{dmesg -l err,warn} filtra per severità).
+  \item \texttt{journalctl -b} (log del boot corrente con systemd; \texttt{journalctl -b -1} boot precedente; \texttt{journalctl -k} solo messaggi kernel).
+\end{itemize}
+
+\subsection{2.2 GRUB2 (Grand Unified Bootloader v2)}
+
+La configurazione principale è **\texttt{/etc/default/grub}\textbf{, combinata con gli script eseguibili in }\texttt{/etc/grub.d/}** (\texttt{00\_header}, \texttt{10\_linux}, \texttt{30\_os-prober}, \texttt{40\_custom}). Il file generato \textbf{NON va modificato a mano}: è \texttt{/boot/grub/grub.cfg} (Debian/Ubuntu) o \texttt{/boot/grub2/grub.cfg} (RHEL/CentOS/Fedora).
+
+\begin{lstlisting}
+# Esempio /etc/default/grub
+GRUB_DEFAULT=0
+GRUB_TIMEOUT=5
+GRUB_CMDLINE_LINUX_DEFAULT="quiet splash"
+GRUB_CMDLINE_LINUX="crashkernel=auto net.ifnames=0"
+\end{lstlisting}
+
+\subsection{Comandi per rigenerare e installare GRUB2}
+
+\begin{lstlisting}
+# Debian / Ubuntu
+update-grub
+# Equivalente universale (Debian / RHEL / SUSE)
+grub-mkconfig -o /boot/grub/grub.cfg
+# Su RHEL/CentOS/Fedora BIOS:
+grub2-mkconfig -o /boot/grub2/grub.cfg
+# Su RHEL/CentOS/Fedora UEFI (legacy pre-RHEL9):
+grub2-mkconfig -o /boot/efi/EFI/redhat/grub.cfg
+
+# Reinstallare GRUB2 nell'MBR di /dev/sda (BIOS)
+grub-install /dev/sda
+\end{lstlisting}
+
+\subsection{Parametri kernel passati al volo dal menu GRUB (tasto \texttt{e})}
+
+\begin{itemize}
+  \item \texttt{init=/bin/bash}: avvia una shell di root senza init system (emergenza password).
+  \item \texttt{systemd.unit=rescue.target} (o \texttt{1} / \texttt{single}): modalità single-user.
+  \item \texttt{systemd.unit=emergency.target}: shell minimale con \texttt{/} montata \texttt{ro}.
+  \item \texttt{ro} / \texttt{rw}: monta il root filesystem in sola lettura o lettura/scrittura.
+\end{itemize}
+
+\subsection{2.3 SysVinit vs \texttt{systemd} (Runlevel vs Target)}
+
+\par\vspace{4pt}
+{\footnotesize
+\begin{tabularx}{\textwidth}{>{\raggedright\arraybackslash}p{0.24\textwidth} >{\raggedright\arraybackslash}p{0.28\textwidth} >{\raggedright\arraybackslash}X}
+\toprule
+\textbf{Runlevel SysVinit} & \textbf{Target \texttt{systemd} Equivalente} & \textbf{Descrizione} \\
+\midrule
+**\texttt{0}** & \texttt{poweroff.target} (\texttt{runlevel0.target}) & Arresto completo del sistema (halt/poweroff) \\
+**\texttt{1} / \texttt{s} / \texttt{S}** & \texttt{rescue.target} (\texttt{runlevel1.target}) & Modalità single-user / manutenzione, nessuna rete \\
+**\texttt{2}** & \texttt{multi-user.target} (\texttt{runlevel2.target}) & Multi-utente senza NFS (RHEL) o completo con GUI (vecchia Debian) \\
+**\texttt{3}** & \texttt{multi-user.target} (\texttt{runlevel3.target}) & Multi-utente completo con rete, solo CLI (testuale) \\
+**\texttt{4}** & \texttt{multi-user.target} (\texttt{runlevel4.target}) & Non definito / personalizzabile \\
+**\texttt{5}** & \texttt{graphical.target} (\texttt{runlevel5.target}) & Multi-utente completo con interfaccia grafica (Display Manager) \\
+**\texttt{6}** & \texttt{reboot.target} (\texttt{runlevel6.target}) & Riavvio del sistema \\
+\bottomrule
+\end{tabularx}}
+\par\vspace{4pt}
+\subsection{SysVinit (Legacy, richiesto all'esame)}
+
+\begin{itemize}
+  \item File di configurazione: \texttt{/etc/inittab} (riga \texttt{id:3:initdefault:} imposta il runlevel predefinito).
+  \item Script dei servizi in \texttt{/etc/init.d/}; link simbolici in \texttt{/etc/rcN.d/} con prefisso **\texttt{S\#\#}\textbf{ (Start) e }\texttt{K\#\#}** (Kill) ordinati numericamente (es. \texttt{S20ssh}, \texttt{K80apache2}).
+  \item Comandi: \texttt{runlevel}, \texttt{telinit 3} (o \texttt{init 3}), \texttt{service ssh status}, \texttt{chkconfig --level 35 httpd on}, \texttt{update-rc.d}.
+\end{itemize}
+
+\subsection{\texttt{systemd} (Standard moderno)}
+
+Le unit risiedono in \texttt{/usr/lib/systemd/system/} (o \texttt{/lib/systemd/system/}, pacchetti di sistema), \texttt{/run/systemd/system/} (runtime) e **\texttt{/etc/systemd/system/}** (priorità massima, configurazioni dell'amministratore).
+
+\begin{lstlisting}
+# Stato e controllo dei servizi
+systemctl status sshd.service
+systemctl start|stop|restart|reload sshd
+systemctl enable --now sshd     # Abilita al boot e avvia subito
+systemctl disable sshd
+systemctl mask sshd             # Crea symlink a /dev/null: impedisce anche l'avvio manuale!
+systemctl unmask sshd
+
+# Gestione dei target
+systemctl get-default
+systemctl set-default multi-user.target
+systemctl isolate rescue.target # Cambia target immediatamente (equivalente a telinit)
+
+# Spegnimento, riavvio e avviso agli utenti
+shutdown -r +10 "Manutenzione programmata tra 10 minuti"
+shutdown -c                     # Annulla uno shutdown pianificato
+shutdown -h now                 # Arresto immediato
+wall "Il sistema verra' riavviato"
+\end{lstlisting}
+
+\subsection{Anatomia di una Unit \texttt{systemd} e Drop-in Overrides}
+
+All'esame LPIC-1/2 è fondamentale riconoscere le 3 sezioni principali di un file \texttt{.service} e sapere come personalizzarlo senza modificare il file di pacchetto in \texttt{/usr/lib/systemd/system/}:
+
+\begin{lstlisting}
+# /etc/systemd/system/webapp.service
+[Unit]
+Description=Custom Web Application
+Documentation=man:webapp(8)
+After=network-online.target postgresql.service
+Wants=network-online.target
+
+[Service]
+Type=simple                     # simple (default), forking (demoni classici), oneshot, notify
+User=webapp
+Group=webapp
+WorkingDirectory=/srv/webapp
+ExecStart=/usr/local/bin/webapp --config /etc/webapp.conf
+ExecReload=/bin/kill -HUP $MAINPID
+Restart=on-failure
+RestartSec=5s
+
+[Install]
+WantedBy=multi-user.target
+\end{lstlisting}
+
+\begin{itemize}
+  \item \textbf{Drop-in override (best practice)}: \texttt{systemctl edit sshd.service} crea \texttt{/etc/systemd/system/sshd.service.d/override.conf} preservando gli aggiornamenti di pacchetto; dopo modifiche manuali eseguire sempre **\texttt{systemctl daemon-reload}**.
+  \item \textbf{Diagnostica tempi di boot}: \texttt{systemd-analyze time}, \texttt{systemd-analyze blame} (servizi più lenti), \texttt{systemd-analyze critical-chain}, \texttt{systemctl list-dependencies multi-user.target}.
+\end{itemize}
+
+\section{3. Gestione Pacchetti e Librerie Condivise (Topic 102.3, 102.4, 102.5, 102.6)}
+
+\subsection{3.1 Librerie Condivise (\texttt{ldd}, \texttt{ldconfig}, \texttt{LD\_LIBRARY\_PATH})}
+
+I binari Linux sono prevalentemente collegati dinamicamente (\textit{dynamically linked}) a librerie condivise \texttt{.so} (\textit{Shared Objects}) situate in \texttt{/lib}, \texttt{/lib64}, \texttt{/usr/lib}, \texttt{/usr/lib64}. Il linker dinamico è \texttt{/lib64/ld-linux-x86-64.so.2}.
+
+\begin{itemize}
+  \item **\texttt{ldd /bin/ls}**: elenca le librerie condivise richieste da un eseguibile e il loro path risolto.
+  \item **\texttt{/etc/ld.so.conf}\textbf{ e }\texttt{/etc/ld.so.conf.d/*.conf}**: elenco delle directory in cui cercare le librerie.
+  \item **\texttt{ldconfig}\textbf{: scansiona le directory configurate, aggiorna i symlink soname e rigenera la cache binaria }\texttt{/etc/ld.so.cache}**. Va eseguito ogni volta che si installa manualmente una libreria o si modifica \texttt{/etc/ld.so.conf.d/}.
+  \item **\texttt{LD\_LIBRARY\_PATH}**: variabile d'ambiente che aggiunge directory di ricerca con priorità superiore alla cache di sistema (utile per test o app isolate: \texttt{LD\_LIBRARY\_PATH=/opt/app/lib ./myapp}).
+\end{itemize}
+
+\subsection{3.2 Gestione Pacchetti Debian (\texttt{dpkg}, \texttt{apt}, \texttt{apt-cache})}
+
+\par\vspace{4pt}
+{\footnotesize
+\begin{tabularx}{\textwidth}{>{\raggedright\arraybackslash}p{0.24\textwidth} >{\raggedright\arraybackslash}p{0.28\textwidth} >{\raggedright\arraybackslash}X}
+\toprule
+\textbf{Operazione} & \textbf{Comando Basso Livello (\texttt{dpkg})} & \textbf{Comando Alto Livello (\texttt{apt} / \texttt{apt-get} / \texttt{apt-cache})} \\
+\midrule
+Installare pacchetto & \texttt{dpkg -i file.deb} & \texttt{apt install pkg} / \texttt{apt-get install pkg} \\
+Rimuovere (mantieni config) & \texttt{dpkg -r pkg} & \texttt{apt remove pkg} \\
+Rimuovere + file config & \texttt{dpkg -P pkg} (o \texttt{--purge}) & \texttt{apt purge pkg} \\
+Riconfigurare pacchetto & \texttt{dpkg-reconfigure pkg} & --- \\
+Aggiornare indice repo & --- & \texttt{apt update} \\
+Aggiornare sistema & --- & \texttt{apt upgrade} / \texttt{apt full-upgrade} (\texttt{apt-get dist-upgrade}) \\
+Cercare pacchetto & \texttt{dpkg -l '*pattern*'} (solo installati) & \texttt{apt search pattern} / \texttt{apt-cache search pattern} \\
+Info dettagliate & \texttt{dpkg -s pkg} & \texttt{apt show pkg} / \texttt{apt-cache show pkg} \\
+Lista file nel pacchetto & \texttt{dpkg -L pkg} & --- \\
+A quale pacchetto appartiene un file & **\texttt{dpkg -S /path/file}** & --- \\
+Dipendenze di un pacchetto & --- & \texttt{apt-cache depends pkg} / \texttt{apt-cache rdepends pkg} \\
+\bottomrule
+\end{tabularx}}
+\par\vspace{4pt}
+\begin{itemize}
+  \item File di configurazione repository: \texttt{/etc/apt/sources.list} e \texttt{/etc/apt/sources.list.d/*.list} (o \texttt{.sources} in formato DEB822).
+  \item \texttt{dpkg --configure -a}: completa la configurazione di pacchetti interrotti.
+\end{itemize}
+
+\subsection{3.3 Gestione Pacchetti RPM (\texttt{rpm}, \texttt{yum}, \texttt{dnf}, \texttt{zypper})}
+
+\par\vspace{4pt}
+{\footnotesize
+\begin{tabularx}{\textwidth}{>{\raggedright\arraybackslash}p{0.20\textwidth} >{\raggedright\arraybackslash}p{0.22\textwidth} >{\raggedright\arraybackslash}p{0.24\textwidth} >{\raggedright\arraybackslash}X}
+\toprule
+\textbf{Operazione} & \textbf{Comando Basso Livello (\texttt{rpm})} & \textbf{Comando Alto Livello (\texttt{dnf} / \texttt{yum})} & \textbf{SUSE (\texttt{zypper})} \\
+\midrule
+Installare & \texttt{rpm -ivh pkg.rpm} & \texttt{dnf install pkg} & \texttt{zypper install pkg} \\
+Aggiornare (o installare) & \texttt{rpm -Uvh pkg.rpm} & \texttt{dnf upgrade pkg} & \texttt{zypper update pkg} \\
+Aggiornare solo se già presente & \texttt{rpm -Fvh pkg.rpm} (\textit{Freshen}) & --- & --- \\
+Rimuovere & \texttt{rpm -e pkg} & \texttt{dnf remove pkg} & \texttt{zypper remove pkg} \\
+Verificare integrità file & **\texttt{rpm -V pkg}** (\texttt{-Va} tutti) & --- & --- \\
+Lista file installati & \texttt{rpm -ql pkg} (o \texttt{-qlp file.rpm}) & --- & --- \\
+A quale pacchetto appartiene un file & **\texttt{rpm -qf /path/file}** & \texttt{dnf provides /path/file} & \texttt{zypper search --provides} \\
+Info / Dipendenze & \texttt{rpm -qi pkg} / \texttt{rpm -qR pkg} & \texttt{dnf info pkg} & \texttt{zypper info pkg} \\
+Estrarre file senza installare & `rpm2cpio pkg.rpm \textbackslash{} & cpio -idmv` & --- \\
+\bottomrule
+\end{tabularx}}
+\par\vspace{4pt}
+\begin{itemize}
+  \item Repository YUM/DNF: \texttt{/etc/yum.conf} (o \texttt{/etc/dnf/dnf.conf}) e \texttt{/etc/yum.repos.d/*.repo}.
+  \item Codici output di \texttt{rpm -V}: \texttt{S} (size), \texttt{M} (mode/permessi), \texttt{5} (digest MD5/SHA256), \texttt{D} (device), \texttt{L} (symlink), \texttt{U} (user), \texttt{G} (group), \texttt{T} (mtime), \texttt{c} (config file).
+\end{itemize}
+
+\subsection{3.4 Linux come Virtualization Guest (Topic 102.6)}
+
+\begin{itemize}
+  \item \textbf{Macchine Virtuali} (KVM/QEMU, Xen, VMware) vs \textbf{Container} (LXC, Docker, Podman: condividono il kernel dell'host tramite Linux namespaces e cgroups).
+  \item \textbf{Cloud-init}: pacchetto standard per l'inizializzazione al primo avvio di istanze cloud (chiavi SSH, hostname, rete, pacchetti) tramite metadati (\texttt{user-data}, \texttt{meta-data}).
+  \item \textbf{D-Bus Machine ID}: \texttt{/etc/machine-id} (e \texttt{/var/lib/dbus/machine-id}) deve essere \textbf{unico per ogni VM clonata} (azzerarlo prima di creare un template affinché venga rigenerato al boot). Idem per le chiavi host SSH in \texttt{/etc/ssh/ssh\_host\_*}.
+\end{itemize}
+
+\section{4. Comandi GNU/Unix, Stream, Processi, Regex e \texttt{vi} (Topic 103)}
+
+\subsection{4.1 Variabili, Quoting e Comando \texttt{exec}}
+
+\begin{itemize}
+  \item \texttt{env} / \texttt{printenv}: mostra solo le variabili d'\textbf{ambiente} (esportate ai processi figli).
+  \item \texttt{set}: mostra tutte le variabili (locali + ambiente) e le funzioni shell.
+  \item \texttt{export VAR="valore"}: promuove una variabile locale a variabile d'ambiente. \texttt{unset VAR} la elimina.
+  \item \textbf{Quoting}:
+  \item \texttt{'...'} (apici singoli): quoting forte, nessuna espansione (\texttt{\$VAR} resta letterale).
+  \item \texttt{"..."} (apici doppi): quoting debole, espande \texttt{\$VAR}, \texttt{\$(cmd)} e \texttt{\textbackslash{}}.
+  \item `\texttt{ }cmd\texttt{ }\texttt{ o }\$(cmd)`: command substitution.
+  \item \texttt{uname -a}: versione kernel, hostname, architettura. \texttt{type cmd} / \texttt{which cmd}: distingue builtin, alias, funzioni ed eseguibili in \texttt{\$PATH}.
+\end{itemize}
+
+\subsection{4.2 Elaborazione di Flussi Testuali (Filtri GNU)}
+
+Comandi essenziali e flag chiave d'esame:
+
+\begin{itemize}
+  \item \texttt{cat -n} (numera righe), \texttt{tac} (inverte righe), \texttt{nl} (numera righe non vuote).
+  \item \texttt{head -n 20} / \texttt{tail -n 20} / \texttt{tail -f /var/log/syslog} (segue l'accrescimento; \texttt{-F} segue anche dopo logrotate).
+  \item \texttt{cut -d: -f1,3 /etc/passwd} (delimitatore \texttt{:} e campi 1 e 3; \texttt{-c1-10} per caratteri).
+  \item \texttt{sort}: \texttt{-n} (numerico), \texttt{-r} (inverso), \texttt{-u} (univoci), \texttt{-t:} (delimitatore), \texttt{-k3,3n} (ordina sul campo 3 numericamente).
+  \item \texttt{uniq}: elimina \textbf{solo duplicati adiacenti} (va quasi sempre preceduto da \texttt{sort}!); \texttt{-c} conta le occorrenze, \texttt{-d} mostra solo i duplicati, \texttt{-u} solo le righe uniche.
+  \item \texttt{tr 'a-z' 'A-Z'} (traduce caratteri), \texttt{tr -d '\textbackslash{}r'} (elimina), \texttt{tr -s ' '} (comprime ripetizioni).
+  \item \texttt{wc -l} (righe), \texttt{-w} (parole), \texttt{-c} (byte).
+  \item \texttt{split -l 1000 file.txt prefisso\_} (spezza in file da 1000 righe), \texttt{paste file1 file2} (affianca colonne), \texttt{join} (unisce su campo comune ordinato).
+  \item \texttt{od -x} / \texttt{hexdump -C}: dump ottale/esadecimale.
+  \item \texttt{sed}: stream editor non interattivo.
+\end{itemize}
+
+\begin{lstlisting}
+  sed 's/vecchio/nuovo/g' file.txt        # Sostituisce tutte le occorrenze per riga
+  sed -i.bak '/^#/d; /^$/d' conf.ini      # Modifica in-place con backup, rimuovendo commenti e righe ...
+  sed -n '10,20p' file.txt                # Stampa solo le righe dalla 10 alla 20
+\end{lstlisting}
+
+\subsection{4.3 File Management, Archiviazione e Compressione}
+
+\begin{itemize}
+  \item \texttt{cp -a} (archivio: equivale a \texttt{-dR --preserve=all}), \texttt{mv}, \texttt{rm -rf}, \texttt{mkdir -p}, \texttt{touch}.
+  \item \textbf{Globbing (espansione pathname della shell, NON regex!)}: \texttt{*} (0 o più caratteri), \texttt{?} (esattamente 1 carattere), \texttt{[a-z]} (classe), \texttt{[!0-9]} (negazione).
+  \item **\texttt{tar}**:
+\end{itemize}
+
+\begin{lstlisting}
+  tar -czvf backup.tar.gz /etc/     # Crea + gzip + verbose + file
+  tar -cjvf backup.tar.bz2 /etc/    # Crea + bzip2
+  tar -cJvf backup.tar.xz /etc/     # Crea + xz
+  tar -tf backup.tar.gz             # Lista contenuti senza estrarre
+  tar -xvf backup.tar.gz -C /tmp/   # Estrae in /tmp (auto-rileva la compressione)
+\end{lstlisting}
+
+\begin{itemize}
+  \item **\texttt{cpio}**: legge lista file da stdin (\texttt{find . -name '*.conf' | cpio -ov > out.cpio}; estrazione: \texttt{cpio -idmv < out.cpio}).
+  \item **\texttt{dd}**: copia raw a blocchi (\texttt{dd if=/dev/sda of=mbr.bin bs=512 count=1}).
+\end{itemize}
+
+\subsection{4.4 Redirezioni, Pipe e \texttt{xargs}}
+
+File descriptor standard: **\texttt{0}** = \texttt{stdin}, **\texttt{1}** = \texttt{stdout}, **\texttt{2}** = \texttt{stderr}.
+
+\begin{lstlisting}
+cmd > out.txt 2> err.txt       # Separa stdout e stderr
+cmd > all.txt 2>&1             # Unisce stderr su stdout (ORDINE CRITICO: prima > poi 2>&1!)
+cmd &> all.txt                 # Scorciatoia Bash equivalente a > all.txt 2>&1
+cmd >> log.txt                 # Append su stdout
+cmd1 | tee output.txt | cmd2   # Scrive su file E passa alla pipe (-a per append)
+
+# xargs: trasforma stdin in argomenti da riga di comando
+find /var/log -name "*.log" -print0 | xargs -0 rm -f
+\end{lstlisting}
+
+\subsection{4.5 Gestione Processi, Segnali e Priorità (\texttt{ps}, \texttt{top}, \texttt{kill}, \texttt{nice})}
+
+\begin{itemize}
+  \item \texttt{ps aux} (stile BSD) o \texttt{ps -ef} (stile UNIX). Stati: \texttt{R} (running), \texttt{S} (interruptible sleep), \texttt{D} (uninterruptible sleep, tipicamente I/O), \texttt{T} (stopped), \texttt{Z} (zombie: terminato ma il padre non ha letto l'exit status).
+  \item Job control: \texttt{cmd \&} (background), \texttt{Ctrl+Z} (invia \texttt{SIGTSTP}, sospende), \texttt{jobs}, \texttt{bg \%1}, \texttt{fg \%1}, \texttt{nohup cmd \&} (ignora \texttt{SIGHUP} alla chiusura del terminale), \texttt{tmux} / \texttt{screen}.
+  \item \textbf{Segnali POSIX fondamentali da memorizzare}: | Numero | Nome | Comportamento | | :---: | :--- | :--- | | \textbf{1} | \texttt{SIGHUP} | Hangup --- spesso usato dai demoni per ricaricare la configurazione | | \textbf{2} | \texttt{SIGINT} | Interrupt (\texttt{Ctrl+C}) | | \textbf{9} | \texttt{SIGKILL} | Terminazione immediata forzata (NON catturabile né ignorabile dal processo) | | \textbf{15} | \texttt{SIGTERM} | Terminazione pulita (default di \texttt{kill} e \texttt{killall}) | | \textbf{18} | \texttt{SIGCONT} | Riprende un processo sospeso | | \textbf{19} | \texttt{SIGSTOP} | Sospende un processo (non catturabile) |
+  \item \textbf{Priorità (Nice Value)}: va da **\texttt{-20}\textbf{ (massima priorità) a }\texttt{+19}** (minima priorità); default \texttt{0}.
+  \item Avviare con priorità modificata: \texttt{nice -n 10 ./script.sh} (solo \texttt{root} può impostare valori negativi).
+  \item Modificare processo già avviato: \texttt{renice -n 5 -p 1234} (o \texttt{-u utente}).
+\end{itemize}
+
+\subsection{4.6 Espressioni Regolari (BRE vs ERE) e \texttt{grep}}
+
+\begin{itemize}
+  \item \textbf{BRE (Basic Regular Expressions)} --- default di \texttt{grep} e \texttt{sed}: caratteri \texttt{?}, \texttt{+}, \texttt{\{m,n\}}, \texttt{|}, \texttt{( )} richiedono backslash (\texttt{\textbackslash{}+}, \texttt{\textbackslash{}\{2,4\textbackslash{}\}}).
+  \item \textbf{ERE (Extended Regular Expressions)} --- \texttt{grep -E} (\texttt{egrep}), \texttt{sed -E}: \texttt{+}, \texttt{?}, \texttt{|}, \texttt{\{m,n\}}, \texttt{( )} sono metacaratteri senza backslash.
+  \item Ancore e classi: \texttt{\^{}} (inizio riga), \texttt{\$} (fine riga), \texttt{.} (qualsiasi carattere tranne newline), \texttt{[\^{}a-z]} (negazione), \texttt{\textbackslash{}b} (confine di parola).
+  \item Flag critici di \texttt{grep}: \texttt{-i} (case-insensitive), \texttt{-v} (inverti match), \texttt{-r} (ricorsivo), \texttt{-n} (numero riga), \texttt{-c} (conteggio), \texttt{-o} (stampa solo la parte matchata), \texttt{-F} (\texttt{fgrep}, stringa fissa senza regex).
+\end{itemize}
+
+\subsection{4.7 Editor \texttt{vi} / \texttt{vim} (Topic 103.8)}
+
+Tre modalità: \textbf{Normal (Command)}, \textbf{Insert} (\texttt{i}, \texttt{a}, \texttt{o}, \texttt{O}), \textbf{Ex/Command-line} (\texttt{:}).
+
+\begin{itemize}
+  \item Navigazione: \texttt{h j k l}, \texttt{0} (inizio riga), \texttt{\$} (fine riga), \texttt{gg} (prima riga), \texttt{G} (ultima riga), \texttt{/pattern} (cerca avanti), \texttt{?pattern} (cerca indietro), \texttt{n}/\texttt{N} (prossimo/precedente).
+  \item Editing in Normal mode: \texttt{dd} (taglia riga), \texttt{yy} (copia riga), \texttt{p}/\texttt{P} (incolla sotto/sopra), \texttt{x} (cancella carattere), \texttt{u} (undo), \texttt{Ctrl+r} (redo), \texttt{.} (ripete ultima modifica).
+  \item Salvataggio/uscita: \texttt{:w}, \texttt{:q}, \texttt{:q!}, \texttt{:wq} (o \texttt{ZZ} in Normal mode), \texttt{ZQ} (esci senza salvare).
+\end{itemize}
+
+\section{5. Dispositivi, Filesystem, Permessi, Link e FHS (Topic 104)}
+
+\subsection{5.1 Partizionamento (MBR vs GPT) e Creazione Filesystem}
+
+\begin{itemize}
+  \item \textbf{MBR}: max 4 partizioni primarie (o 3 primarie + 1 estesa contenente partizioni logiche), limite dimensione disco \textbf{2 TiB}. Tool: \texttt{fdisk}, \texttt{cfdisk}.
+  \item \textbf{GPT} (\textit{GUID Partition Table}): fino a 128 partizioni standard, supporto dischi > 2 TiB, copia di backup della tabella alla fine del disco, CRC32. Tool: \texttt{gdisk}, \texttt{parted}, \texttt{fdisk} (versioni moderne).
+  \item Creazione filesystem e swap:
+\end{itemize}
+
+\begin{lstlisting}
+  mkfs.ext4 -L DATA_VOL /dev/sdb1
+  mkfs.xfs /dev/sdb2
+  mkfs.vfat -F 32 /dev/sdb3
+  mkswap /dev/sdb4 && swapon /dev/sdb4
+\end{lstlisting}
+
+\subsection{5.2 Integrità, Monitoring e Mount (\texttt{/etc/fstab})}
+
+\begin{itemize}
+  \item \texttt{df -h} (spazio libero sui filesystem montati), **\texttt{df -i}** (inode liberi --- un filesystem può essere "pieno" con GB liberi se esaurisce gli inode!).
+  \item \texttt{du -sh /var/log/*} (spazio occupato su disco da directory/file).
+  \item \texttt{fsck} / \texttt{e2fsck}: controlla e ripara filesystem \textbf{SMONTATI} (mai su filesystem montato \texttt{rw}!). Per XFS si usa \texttt{xfs\_repair} (non \texttt{fsck}).
+  \item \texttt{tune2fs}: modifica parametri ext2/3/4 (es. \texttt{tune2fs -m 1 /dev/sdb1} riduce i blocchi riservati a root all'1\%; \texttt{tune2fs -c 30} forza fsck ogni 30 mount; \texttt{tune2fs -L} imposta label). \texttt{dumpe2fs} e \texttt{debugfs} ispezionano superblocchi e inode.
+  \item \texttt{blkid} / \texttt{lsblk -f}: mostra UUID, LABEL e FSTYPE.
+\end{itemize}
+
+\subsection{Struttura di \texttt{/etc/fstab} (6 campi obbligatori)}
+
+\begin{lstlisting}
+# <device/UUID/LABEL>                      <mountpoint>  <type>  <options>                 <dump> <pass>
+UUID=8f3c2a1b-4d5e-6f70-89ab-cdef01234567  /             ext4    defaults,errors=remount-ro 0      1
+LABEL=DATA_VOL                             /srv/data     xfs     defaults,noatime,nofail    0      2
+/dev/sdb4                                  none          swap    sw                         0      0
+\end{lstlisting}
+
+\begin{itemize}
+  \item Campo 5 (\texttt{dump}): \texttt{0} = ignorato da \texttt{dump}, \texttt{1} = backup.
+  \item Campo 6 (\texttt{pass}/\texttt{fsck}): **\texttt{1}** per \texttt{/}, **\texttt{2}\textbf{ per altri filesystem locali, }\texttt{0}** per swap, NFS, tmpfs, xfs.
+  \item \texttt{mount -a}: monta tutto ciò che è in \texttt{/etc/fstab} (usare sempre dopo una modifica per testare errori di sintassi!). \texttt{mount -o remount,ro /srv/data}.
+  \item \texttt{systemd.mount}: i mount possono essere gestiti anche da unit \texttt{.mount} (il nome del file deve riflettere il path, es. \texttt{srv-data.mount}).
+\end{itemize}
+
+\subsection{5.3 Permessi, Ownership, Special Bits e \texttt{umask}}
+
+\begin{itemize}
+  \item Permessi standard: \texttt{r} (4), \texttt{w} (2), \texttt{x} (1). Sulle \textbf{directory}: \texttt{r} = elenca nomi (\texttt{ls}), \texttt{w} = crea/rinomina/elimina file nella directory, \texttt{x} = attraversa/accede ai metadati (\texttt{cd}).
+  \item \textbf{Bit Speciali (4 cifra ottale a sinistra)}: | Bit | Valore Ottale | Simbolo | Effetto su File | Effetto su Directory | | :--- | :---: | :---: | :--- | :--- | | \textbf{SUID} | \texttt{4000} | \texttt{s} (o \texttt{S} se manca \texttt{x}) in user | Esegue il binario con l'EUID del \textbf{proprietario} (es. \texttt{/usr/bin/passwd}) | Ignorato su Linux | | \textbf{SGID} | \texttt{2000} | \texttt{s} (o \texttt{S}) in group | Esegue con l'EGID del gruppo proprietario | I nuovi file/dir ereditano il \textbf{gruppo} della directory | | \textbf{Sticky Bit} | \texttt{1000} | \texttt{t} (o \texttt{T}) in other | Ignorato su Linux | Solo il proprietario del file, il proprietario della dir o \texttt{root} possono \textbf{eliminare/rinominare} file (es. \texttt{/tmp} \texttt{1777}) |
+  \item **\texttt{umask}**: maschera di sottrazione bit-a-bit applicata ai permessi base (\texttt{666} per file, \texttt{777} per directory). Con \texttt{umask 0022}: file = \texttt{644}, directory = \texttt{755}. Con \texttt{umask 0027}: file = \texttt{640}, directory = \texttt{750}.
+  \item \texttt{chown user:group file} (\texttt{-R} ricorsivo), \texttt{chgrp group file}, \texttt{chmod 2770 /srv/team}.
+\end{itemize}
+
+\subsection{5.4 Hard Link vs Symbolic Link (Soft Link)}
+
+\begin{itemize}
+  \item **Hard Link (\texttt{ln orig link})\textbf{: punta allo }stesso numero di inode** (\texttt{ls -i}). Non può attraversare filesystem diversi e non può puntare a directory. I dati vengono liberati solo quando il link count scende a \texttt{0} e nessun processo tiene il file aperto.
+  \item **Symbolic Link (\texttt{ln -s orig link})\textbf{: ha un }proprio inode*\textit{ e contiene il percorso testuale del target. Può attraversare filesystem e puntare a directory. Se il target viene rimosso diventa un }dangling/broken symlink*.
+\end{itemize}
+
+\subsection{5.5 Filesystem Hierarchy Standard (FHS) e Ricerca File}
+
+\begin{itemize}
+  \item \texttt{/bin}, \texttt{/sbin}: comandi essenziali (nelle distro moderne spesso symlink a \texttt{/usr/bin}, \texttt{/usr/sbin}).
+  \item \texttt{/boot}: kernel (\texttt{vmlinuz}), \texttt{initramfs}, GRUB.
+  \item \texttt{/etc}: configurazioni statiche host-specific.
+  \item \texttt{/var}: dati variabili (log \texttt{/var/log}, spool \texttt{/var/spool}, cache, database).
+  \item \texttt{/opt}: software aggiuntivo di terze parti.
+  \item \texttt{/srv}: dati serviti dal sistema (web, ftp).
+  \item \texttt{/usr}: gerarchia secondaria read-only condivisibile (binari utente, librerie, doc, \texttt{/usr/local} per installazioni locali).
+  \item \texttt{/run}: dati runtime volatili (\texttt{tmpfs}, PID files, socket) sostituto moderno di \texttt{/var/run}.
+  \item \textbf{Ricerca}:
+  \item \texttt{find /var -type f -size +50M -mtime -7 -perm /4000} (ricerca live su filesystem).
+  \item \texttt{locate filename} (usa il database indicizzato aggiornato da \texttt{updatedb}).
+  \item \texttt{whereis bash} (binari, sorgenti, manpage), \texttt{which bash} (solo in \texttt{\$PATH}).
+\end{itemize}
+
+\section{6. Trappole d'Esame LPI (101-500)}
+
+\begin{enumerate}
+  \item \textbf{Ordine delle redirezioni}: \texttt{cmd 2>\&1 > file.txt} \textbf{NON} manda \texttt{stderr} nel file (prima copia fd 2 sul terminale dove punta fd 1, poi sposta solo fd 1 sul file!). La forma corretta è **\texttt{cmd > file.txt 2>\&1}**.
+  \item **\texttt{uniq} senza \texttt{sort}**: \texttt{uniq} rimuove solo righe identiche \textit{adiacenti}. Se il file non è ordinato, molti duplicati sopravvivono.
+  \item **\texttt{rmmod} vs \texttt{modprobe -r} e \texttt{insmod} vs \texttt{modprobe}**: solo \texttt{modprobe} risolve le dipendenze leggendo \texttt{modules.dep} e cerca automaticamente in \texttt{/lib/modules/\$(uname -r)/}.
+  \item \textbf{S maiuscola vs s minuscola nei permessi}: \texttt{-rwS--x--x} (\texttt{S} maiuscola) significa SUID attivo \textbf{senza} il bit \texttt{x} per il proprietario (\texttt{4611}), mentre \texttt{-rws--x--x} ha entrambi (\texttt{4711}). Lo stesso vale per \texttt{T} vs \texttt{t} nello Sticky Bit.
+  \item \textbf{Hard link tra partizioni}: domanda classica --- tentare \texttt{ln /boot/file /tmp/link} su filesystem separati fallisce con \texttt{Invalid cross-device link}.
+  \item **\texttt{dpkg -S} vs \texttt{rpm -qf}\textbf{: all'esame fill-in-the-blank vengono spesso scambiati! Ricorda: }S\textbf{earch (Debian) e }q\textbf{uery }f**ile (RPM).
+  \item **\texttt{fsck} su filesystem montato**: non eseguire mai \texttt{e2fsck} su un filesystem montato in \texttt{rw} (rischio corruzione severa). Inoltre per XFS non esiste \texttt{fsck.xfs} riparatore: si usa **\texttt{xfs\_repair}**.
+  \item \textbf{File di GRUB2}: non modificare \texttt{/boot/grub/grub.cfg} direttamente; modificare \texttt{/etc/default/grub} e rigenerare con \texttt{grub-mkconfig -o ...} o \texttt{update-grub}.
+\end{enumerate}
+
+
+\end{document}

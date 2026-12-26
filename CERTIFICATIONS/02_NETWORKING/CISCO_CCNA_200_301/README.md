@@ -67,3 +67,21 @@ Benvenuto nel corso completo in italiano per la certificazione **Cisco Certified
 2. **Esercitati sul subnetting a mano ogni giorno**: all'esame CCNA non è consentita la calcolatrice; padroneggiare il metodo del *Magic Number* permette di risolvere qualsiasi domanda in meno di 30 secondi.
 3. **Esegui i 4 laboratori** su Cisco Packet Tracer, CML (Cisco Modeling Labs), GNS3/EVE-NG o in locale Linux (`/tmp/ccna_lab04` per il Lab 04): l'esame include 3–4 laboratori pratici CLI da completare senza dimenticare `copy running-config startup-config` (`wr`).
 4. **Svolgi il Mock Exam** senza consultare gli appunti e rileggi le spiegazioni dettagliate per ogni errore.
+
+---
+
+<!-- UNIVERSITY_LECTURES_START -->
+## 🎓 Lezioni Universitarie (Dispense LaTeX→PDF & Slide Beamer 16:9)
+
+Ogni capitolo del corso dispone di **Dispensa Universitaria PDF** e **Slide Beamer 16:9 PDF** (con sorgenti `.tex` in `lezioni/<capitolo>/src_latex/`):
+
+| Lez. | Argomento | Appunti MD | Dispensa PDF | Slide Beamer 16:9 |
+| :---: | :--- | :---: | :---: | :---: |
+| **01** | Dominio 1: Network Fundamentals (20%) | [MD](./docs/01_NETWORK_FUNDAMENTALS.md) | [Dispensa PDF](./lezioni/01_NETWORK_FUNDAMENTALS/dispensa_01_NETWORK_FUNDAMENTALS.pdf) | [Slide PDF](./lezioni/01_NETWORK_FUNDAMENTALS/slide_01_NETWORK_FUNDAMENTALS.pdf) |
+| **02** | Dominio 2: Network Access (20%) | [MD](./docs/02_NETWORK_ACCESS.md) | [Dispensa PDF](./lezioni/02_NETWORK_ACCESS/dispensa_02_NETWORK_ACCESS.pdf) | [Slide PDF](./lezioni/02_NETWORK_ACCESS/slide_02_NETWORK_ACCESS.pdf) |
+| **03** | Dominio 3: IP Connectivity (25%) | [MD](./docs/03_IP_CONNECTIVITY.md) | [Dispensa PDF](./lezioni/03_IP_CONNECTIVITY/dispensa_03_IP_CONNECTIVITY.pdf) | [Slide PDF](./lezioni/03_IP_CONNECTIVITY/slide_03_IP_CONNECTIVITY.pdf) |
+| **04** | Dominio 4: IP Services (10%) | [MD](./docs/04_IP_SERVICES.md) | [Dispensa PDF](./lezioni/04_IP_SERVICES/dispensa_04_IP_SERVICES.pdf) | [Slide PDF](./lezioni/04_IP_SERVICES/slide_04_IP_SERVICES.pdf) |
+| **05** | Dominio 5: Security Fundamentals (15%) | [MD](./docs/05_SECURITY_FUNDAMENTALS.md) | [Dispensa PDF](./lezioni/05_SECURITY_FUNDAMENTALS/dispensa_05_SECURITY_FUNDAMENTALS.pdf) | [Slide PDF](./lezioni/05_SECURITY_FUNDAMENTALS/slide_05_SECURITY_FUNDAMENTALS.pdf) |
+| **06** | Dominio 6: Automation and Programmability (10%) | [MD](./docs/06_AUTOMATION_PROGRAMMABILITY.md) | [Dispensa PDF](./lezioni/06_AUTOMATION_PROGRAMMABILITY/dispensa_06_AUTOMATION_PROGRAMMABILITY.pdf) | [Slide PDF](./lezioni/06_AUTOMATION_PROGRAMMABILITY/slide_06_AUTOMATION_PROGRAMMABILITY.pdf) |
+| **07** | Deep Dive Tecnico, Internals e Scenari d'Esame — Cisco CCNA 200-301 v1.1 | [MD](./docs/99_DEEP_DIVE_TECNICO_E_SCENARI_ESAME.md) | [Dispensa PDF](./lezioni/99_DEEP_DIVE_TECNICO_E_SCENARI_ESAME/dispensa_99_DEEP_DIVE_TECNICO_E_SCENARI_ESAME.pdf) | [Slide PDF](./lezioni/99_DEEP_DIVE_TECNICO_E_SCENARI_ESAME/slide_99_DEEP_DIVE_TECNICO_E_SCENARI_ESAME.pdf) |
+<!-- UNIVERSITY_LECTURES_END -->

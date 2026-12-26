@@ -1,0 +1,188 @@
+\documentclass[11pt,a4paper]{article}
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage[italian]{babel}
+\usepackage{lmodern}
+\usepackage[margin=2.0cm, headheight=15pt]{geometry}
+\usepackage{xcolor}
+\usepackage[most]{tcolorbox}
+\usepackage{listings}
+\usepackage{fancyhdr}
+\usepackage{hyperref}
+\usepackage{booktabs}
+\usepackage{tabularx}
+\usepackage{array}
+\usepackage{enumitem}
+
+\definecolor{navy}{HTML}{0F172A}
+\definecolor{academicblue}{HTML}{1D4ED8}
+\definecolor{tealaccent}{HTML}{0F766E}
+\definecolor{warmorange}{HTML}{C2410C}
+\definecolor{dangerred}{HTML}{B91C1C}
+\definecolor{slate}{HTML}{334155}
+\definecolor{codebg}{HTML}{F8FAFC}
+\definecolor{bluebg}{HTML}{EFF6FF}
+\definecolor{tealbg}{HTML}{F0FDFA}
+\definecolor{warnbg}{HTML}{FFF7ED}
+\definecolor{redbg}{HTML}{FEF2F2}
+
+\hypersetup{colorlinks=true, linkcolor=academicblue, urlcolor=tealaccent}
+\lstset{
+    basicstyle=\ttfamily\footnotesize,
+    backgroundcolor=\color{codebg},
+    frame=single,
+    rulecolor=\color{slate!30},
+    breaklines=true,
+    columns=fullflexible,
+    keepspaces=true,
+    xleftmargin=4pt,
+    xrightmargin=4pt
+}
+
+\pagestyle{fancy}\fancyhf{}
+\fancyhead[L]{\textcolor{slate}{\small\textbf{GIAC GICSP --- Lezione 05}}}
+\fancyhead[R]{\textcolor{slate}{\small Modulo 05 --- Governance, Risk Assessment ICS \& Incident ...}}
+\fancyfoot[C]{\textcolor{slate}{\small Accademia LEARN --- Pagina \thepage}}
+\renewcommand{\headrulewidth}{0.4pt}
+
+\newtcolorbox{defbox}[1]{colback=bluebg, colframe=academicblue, fonttitle=\bfseries, title={#1}, arc=3pt, boxrule=0.8pt, breakable}
+\newtcolorbox{profbox}[1]{colback=tealbg, colframe=tealaccent, fonttitle=\bfseries, title={#1}, arc=3pt, boxrule=0.8pt, breakable}
+\newtcolorbox{trapbox}[1]{colback=redbg, colframe=dangerred, fonttitle=\bfseries, title={#1}, arc=3pt, boxrule=0.8pt, breakable}
+
+\setlength{\parskip}{0.5em}
+\setlength{\parindent}{0pt}
+\setlist[itemize]{leftmargin=1.4em, itemsep=2pt, topsep=3pt}
+\setlist[enumerate]{leftmargin=1.6em, itemsep=2pt, topsep=3pt}
+
+\begin{document}
+
+\begin{tcolorbox}[colback=navy, colframe=navy, coltext=white, arc=4pt, boxrule=0pt, top=11pt, bottom=11pt, left=14pt, right=14pt]
+    {\small\texttt{ACCADEMIA LEARN --- CORSO UNIVERSITARIO: GIAC GICSP}}\\[0.25cm]
+    {\LARGE\bfseries Lezione 05: Modulo 05 --- Governance, Risk Assessment ICS \& Incident Response Base}\\[0.25cm]
+    {\small\textcolor{cyan!70!white}{Dispensa Accademica \LaTeX/PDF $\bullet$ Sorgente: \texttt{docs/05\_Governance\_Risk\_Assessment\_IR\_ICS.md}}}
+\end{tcolorbox}
+
+\tableofcontents
+\vspace{0.35cm}
+
+Questo modulo copre la governance integrata IT/OT, le metodologie di valutazione del rischio cyber-fisico (\textbf{PHA / HAZOP / Cyber-PHA}), la gestione dei \textbf{backup offline} delle configurazioni di impianto, la \textbf{Supply Chain Security OT} e i fondamenti di \textbf{Incident Response in ambiente ICS}.
+
+\section{1. Governance OT/IT e Gestione del Cambiamento}
+
+Una governance ICS efficace richiede un comitato congiunto tra \textbf{Ingegneria di Processo / Operations} (che conosce il processo fisico e la sicurezza funzionale) e \textbf{Cybersecurity / IT} (che conosce le minacce e i controlli).
+
+\subsection{Pilastri della Governance ICS}
+
+\begin{itemize}
+  \item \textbf{Ruoli e Responsabilità (RACI)}: chi ha l'autorità di fermare l'impianto in caso di incidente cyber? \textbf{Sempre il Plant Manager / Responsabile di Operazione}, mai unilateralmente il SOC IT.
+  \item \textbf{Change Management (Gestione delle Modifiche --- MOC, Management of Change)}: ogni modifica a logica PLC, configurazione firewall, versione HMI o firmware richiede approvazione formale, valutazione d'impatto su Safety/Security, piano di rollback e documentazione aggiornata.
+  \item \textbf{Asset Management \& Configuration Baseline}: mantenere una \textit{Golden Baseline} verificata di hardware, software, firmware, regole firewall e topologia di rete (requisito chiave di IEC 62443 e NERC CIP-010).
+\end{itemize}
+
+\section{2. Risk Assessment Cyber-Fisico: PHA, HAZOP e Cyber-PHA}
+
+A differenza del risk assessment IT (che valuta principalmente perdita di dati o downtime applicativo), il risk assessment ICS parte dalle \textbf{conseguenze fisiche catastrofiche} (esplosioni, rilasci tossici, blackout, danneggiamento macchinari).
+
+\subsection{2.1 Metodologie di Analisi del Rischio di Processo}
+
+\begin{itemize}
+  \item \textbf{PHA (Process Hazard Analysis)}: metodologia ingegneristica sistematica per identificare pericoli fisici, scenari incidentali e barriere di protezione esistenti (es. valvole di sfogo meccaniche, SIS).
+  \item \textbf{HAZOP (Hazard and Operability Study)}: tecnica strutturata basata su \textbf{parole guida (Guide Words)} applicate ai parametri di processo (es. \textit{More Pressure}, \textit{No Flow}, \textit{Reverse Flow}, \textit{High Temperature}) per identificare deviazioni pericolose.
+  \item \textbf{Cyber-PHA (Consequence-Driven Cyber-Informed Engineering / CCE)}: estende PHA/HAZOP chiedendosi: \textit{"Quale evento cyber intenzionale potrebbe causare questa specifica deviazione fisica (es. sovrappressione), e quali barriere fisiche/meccaniche indipendenti (es. disco di rottura, valvola meccanica di sicurezza) impedirebbero la catastrofe anche se il PLC fosse compromesso?"}
+  \item \textbf{LOPA (Layer of Protection Analysis)}: metodo semi-quantitativo per valutare se gli strati di protezione indipendenti (\textbf{IPL --- Independent Protection Layers}) sono sufficienti a ridurre il rischio a un livello accettabile.
+\end{itemize}
+
+\begin{lstlisting}
+Strati di Protezione (IPL) in un Impianto Industriale:
+  1. Design intrinsecamente sicuro (chimica/meccanica del processo)
+  2. Controllo di processo base (BPCS: PLC/DCS) + Controlli Cyber
+  3. Allarmi critici e intervento manuale operatore
+  4. Sistema Strumentato di Sicurezza (SIS -- indipendente dal BPCS)
+  5. Barriere fisiche passive (valvole meccaniche di sfogo, vasche di contenimento)
+  6. Piano di emergenza di impianto e comunita
+\end{lstlisting}
+
+\begin{profbox}{Nota Accademica}
+\textbf{Trappola d'esame}: Un attaccante compromette il BPCS (PLC) e tenta di causare una sovrappressione in un serbatoio. La protezione ultima più affidabile contro un attacco cyber sofisticato è una \textbf{barriera fisica meccanica non connessa in rete} (es. valvola di sicurezza meccanica a molla / disco di rottura) insieme a un \textbf{SIS fisicamente segregato}.
+\end{profbox}
+
+\section{3. Backup Offline e Disaster Recovery per Configurazioni ICS}
+
+In caso di ransomware su Livello 3 o corruzione di un PLC, la capacità di ripristinare rapidamente l'impianto dipende da \textbf{backup completi, offline e testati}.
+
+\subsection{Cosa includere nel Backup ICS}
+
+\begin{enumerate}
+  \item \textbf{Progetti e Logica PLC/RTU}: file sorgenti (con commenti e simboli, non solo upload binario compilato), configurazione I/O, tabelle di configurazione rete.
+  \item \textbf{Immagini Complete (Bare-Metal / Golden Images)}: di HMI, EWS, server SCADA e Historian.
+  \item \textbf{Configurazioni di Rete}: backup di firewall industriali, switch gestiti (VLAN, ACL), router e jump host.
+  \item \textbf{Firmware Verificati}: archivio offline delle versioni firmware certificate per ogni modello di PLC/RTU.
+\end{enumerate}
+
+\subsection{Regola 3-2-1-1 Adattata all'OT}
+
+\begin{itemize}
+  \item \textbf{3} copie dei dati critici.
+  \item \textbf{2} supporti differenti.
+  \item \textbf{1} copia off-site / sicura.
+  \item \textbf{1} copia \textbf{offline / air-gapped (immutabile)}, scollegata dalla rete e protetta fisicamente in cassaforte ignifuga, con **verifica periodica dell'integrità (\texttt{sha256sum})** e test di ripristino su hardware di laboratorio.
+\end{itemize}
+
+\begin{lstlisting}
+# Esempio: creazione archivio di configurazione e generazione manifesto SHA-256 verificabile
+tar -czf /backup/ot_offline/PLC_LINE01_2026-12-03.tar.gz /opt/ics/projects/line01/
+sha256sum /backup/ot_offline/PLC_LINE01_2026-12-03.tar.gz > /backup/ot_offline/PLC_LINE01_2026-12-03.s...
+
+# Verifica integrita prima di un ripristino in laboratorio o produzione
+sha256sum -c /backup/ot_offline/PLC_LINE01_2026-12-03.sha256
+\end{lstlisting}
+
+\section{4. Sicurezza della Supply Chain OT}
+
+Gli attacchi alla supply chain colpiscono il software SCADA, gli aggiornamenti firmware o i componenti hardware prima che arrivino nell'impianto (cfr. \textbf{NERC CIP-013} e \textbf{IEC 62443-4-1}).
+
+\subsection{Controlli Fondamentali Supply Chain OT}
+
+\begin{itemize}
+  \item \textbf{SBOM (Software Bill of Materials)}: richiedere ai vendor l'elenco dei componenti software/librerie open-source inclusi nei prodotti OT per reagire rapidamente a vulnerabilità note.
+  \item \textbf{Verifica Integrità e Provenienza}: verificare firme digitali e checksum crittografici (SHA-256) di ogni pacchetto software e firmware tramite canali out-of-band prima di importarlo nella rete OT.
+  \item \textbf{Valutazione di Sicurezza del Vendor}: verificare la certificazione \textbf{IEC 62443-4-1} (Secure Product Development Lifecycle) e le politiche di gestione vulnerabilità (PSIRT / Coordinated Vulnerability Disclosure).
+  \item \textbf{Quarantena e Staging}: non installare mai un nuovo PLC o aggiornamento direttamente in produzione senza prima ispezionarlo e testarlo in un banco di prova isolato (FAT --- \textit{Factory Acceptance Test} / SAT --- \textit{Site Acceptance Test}).
+\end{itemize}
+
+\section{5. Incident Response (IR) Base in Ambiente ICS}
+
+La risposta agli incidenti in OT adatta il ciclo classico (\textbf{Preparation, Identification, Containment, Eradication, Recovery, Lessons Learned}) ai vincoli fisici dell'impianto.
+
+\subsection{Differenze Chiave tra IR IT e IR OT}
+
+\par\vspace{4pt}
+{\footnotesize
+\begin{tabularx}{\textwidth}{>{\raggedright\arraybackslash}p{0.24\textwidth} >{\raggedright\arraybackslash}p{0.28\textwidth} >{\raggedright\arraybackslash}X}
+\toprule
+\textbf{Fase IR} & \textbf{Approccio IT Standard} & \textbf{Approccio OT / ICS} \\
+\midrule
+\textbf{Preparation} & Playbook SOC, EDR, log centralizzati & \textbf{Playbook congiunti IT + Operations}, diagrammi fisici/rete aggiornati, \textbf{modalità di esercizio manuale (Island Mode)}, backup offline \\
+\textbf{Identification} & Alert EDR/SIEM, analisi endpoint & Correlazione tra \textbf{alert IDS passivo} e \textbf{anomalie fisiche di processo} (allarmi HMI, scostamenti Historian). Attenzione: un'anomalia può essere un guasto meccanico, non un attacco! \\
+\textbf{Containment} & Isolare subito l'host / spegnere il server & \textbf{MAI spegnere o isolare ciecamente un PLC/HMI in esercizio} senza valutazione con gli ingegneri di processo! Preferire l'\textbf{isolamento della IDMZ} (tagliare il ponte IT <-> OT) mantenendo l'impianto in sicurezza \\
+\textbf{Evidence Collection} & Acquisizione disco/RAM immediata & Priorità a log passivi, PCAP da TAP, log Historian e firewall; l'acquisizione su PLC vivi può causare crash o watchdog trip \\
+\textbf{Recovery} & Re-imaging rapido da rete & Ripristino controllato da \textbf{backup offline verificati}, validazione integrità logica PLC (confronto offline/online), riavvio graduale coordinato con Operations \\
+\bottomrule
+\end{tabularx}}
+\par\vspace{4pt}
+\subsection{Concetti Chiave di Incident Response OT per l'Esame}
+
+\begin{itemize}
+  \item \textbf{Island Mode (Funzionamento ad Isola)}: capacità di disconnettere completamente la rete OT dalla rete IT (chiudendo la IDMZ) permettendo all'impianto di continuare a operare in sicurezza senza dipendenze da servizi corporate (AD aziendale, ERP, licenze cloud).
+  \item \textbf{Tabletop Exercises (Simulazioni da Tavolo)}: esercitazioni periodiche congiunte tra team Cybersecurity, IT, Ingegneri di Automazione, Operatori di Sala Controllo e Sicurezza Fisica per testare i playbook senza rischi per la produzione.
+  \item \textbf{Perdita di Visibilità vs Perdita di Controllo}:
+  \item \textit{Loss of View}: gli operatori non vedono più lo stato reale sull'HMI (ma il PLC potrebbe ancora controllare il processo).
+  \item \textit{Loss of Control}: gli operatori non riescono più a inviare comandi o il processo non risponde come atteso (situazione ad altissima criticità che può richiedere arresto sicuro tramite SIS o manovra manuale locale).
+\end{itemize}
+
+\begin{profbox}{Nota Accademica}
+\textbf{Trappola d'esame}: Durante un sospetto attacco ransomware scoperto sui server IT di Livello 4, qual è la prima azione di contenimento consigliata a protezione dell'impianto OT? \textbf{Isolare l'impianto a livello di IDMZ (Livello 3.5)} bloccando i flussi tra Livello 4 e Livello 3 (passaggio in \textit{Island Mode}), verificando che non vi siano compromissioni nei server di Livello 3. \textbf{Non} spegnere i PLC di Livello 1!
+\end{profbox}
+
+
+\end{document}

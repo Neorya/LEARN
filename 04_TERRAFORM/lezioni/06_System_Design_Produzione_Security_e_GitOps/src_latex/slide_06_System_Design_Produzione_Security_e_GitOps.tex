@@ -1,0 +1,130 @@
+\documentclass[aspectratio=169,10pt]{beamer}
+\usetheme{Madrid}
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage[italian]{babel}
+\usepackage{lmodern}
+\usepackage{booktabs}
+\usepackage{tabularx}
+\usepackage{array}
+\usepackage{xcolor}
+\usepackage{listings}
+
+\definecolor{navy}{HTML}{0F172A}
+\definecolor{academicblue}{HTML}{1D4ED8}
+\definecolor{tealaccent}{HTML}{0F766E}
+\definecolor{warmorange}{HTML}{C2410C}
+\definecolor{softbg}{HTML}{F1F5F9}
+
+\setbeamercolor{palette primary}{bg=navy,fg=white}
+\setbeamercolor{palette secondary}{bg=academicblue,fg=white}
+\setbeamercolor{palette tertiary}{bg=tealaccent,fg=white}
+\setbeamercolor{structure}{fg=academicblue}
+\setbeamercolor{frametitle}{bg=navy,fg=white}
+\setbeamercolor{title}{bg=navy,fg=white}
+\setbeamercolor{block title}{bg=academicblue,fg=white}
+\setbeamercolor{block body}{bg=softbg,fg=black}
+\setbeamercolor{block title example}{bg=tealaccent,fg=white}
+\setbeamercolor{block title alerted}{bg=warmorange,fg=white}
+\setbeamertemplate{navigation symbols}{}
+
+\lstset{
+    basicstyle=\ttfamily\scriptsize,
+    backgroundcolor=\color{softbg},
+    frame=single,
+    rulecolor=\color{navy!25},
+    breaklines=true,
+    columns=fullflexible
+}
+
+\title[04 TERRAFORM --- Lez. 07]{Lezione 07: Modulo 06: System Design IaC in Produzione --- Security, Policy-as-Code, Testing e GitOps CI/CD}
+\subtitle{Corso Universitario --- 04 TERRAFORM}
+\author[Accademia LEARN]{Accademia LEARN}
+\institute[LEARN]{Materiale Didattico Ufficiale}
+\date{A.A. 2026/2027}
+
+\begin{document}
+
+\begin{frame}
+    \titlepage
+\end{frame}
+
+\begin{frame}{Agenda della Lezione 07}
+    \begin{enumerate}
+        \item 1. Gestione dei Segreti in Terraform: Evitare che Finiscano nel \texttt{tfstate}
+        \item 2. Piramide del Testing e Policy-as-Code (\texttt{Checkov}, \texttt{tfsec}, \texttt{OPA}, \texttt{terraform test})
+        \item 3. Pipeline GitOps CI/CD per Terraform (Pattern PR-Driven / Atlantis)
+        \item 4. Tre Case Studies Completi di System Design con Terraform
+    \end{enumerate}
+\end{frame}
+
+\begin{frame}[fragile,allowframebreaks]{Inquadramento e Obiettivi}
+\begin{exampleblock}{Nota Accademica}
+\textbf{Obiettivo per il System Designer}: Portare Terraform in produzione a livello Enterprise: eliminare le chiavi segrete statiche tramite \textbf{OIDC Federation}, proteggere i dati sensibili con \textbf{Ephemeral Resources / Write-Only Arguments}, bloccare configurazioni insicure prima del deploy con **Policy-as-Code (\texttt{OPA} / \texttt{Checkov})\textbf{, e progettare una pipeline }GitOps Pull-Request Driven (\texttt{Atlantis} / GitHub Actions)**.
+\end{exampleblock}
+\end{frame}
+
+\begin{frame}[fragile,allowframebreaks]{1. Gestione dei Segreti in Terraform: Evitare che Finiscano nel \texttt{tfstate}}
+Come abbiamo visto nel Modulo 03, qualsiasi password generata da \texttt{resource "random\_password"} o letta da un \texttt{data} source normale viene salvata in chiaro dentro \texttt{terraform.tfstate}. Come progetta i segreti un Senior System Designer?\par\smallskip
+\begin{enumerate}
+  \item \textbf{Zero Chiavi Statiche per i Provider (Usa OIDC Workload Identity!)}: Non salvare \textbf{mai} \texttt{AWS\_SECRET\_ACCESS\_KEY} statiche a lunga scadenza dentro i segreti di GitHub Actions / GitLab CI. Configura la federazione \textbf{OpenID Connect (OIDC)} tra la tua pipeline CI/CD e il Cloud Provider: a ogni \texttt{terraform plan}/\texttt{apply}, la pipeline ottiene un token temporaneo valido solo 15 minuti!
+  \item **Non passare password in chiaro nei \texttt{.tfvars} su Git**: Genera i segreti direttamente nel Secret Manager del Cloud (AWS Secrets Manager / HashiCorp Vault) o iniettali a runtime tramite variabili d'ambiente effimere (\texttt{TF\_VAR\_db\_password}) lette da Vault, oppure usa le nuove **Ephemeral Resources (\texttt{ephemeral} blocks in Terraform \$\textbackslash{}ge 1.10\$)\textbf{ che non vengono }mai scritte nel file \texttt{terraform.tfstate}**!
+  \item \textbf{Blocco del Backend State}: Restringi tramite IAM l'accesso in lettura al bucket remoto che custodisce \texttt{terraform.tfstate} esclusivamente al ruolo della pipeline CI/CD e agli amministratori SRE, con \textbf{KMS Encryption at Rest} abilitata.
+\end{enumerate}
+\end{frame}
+
+\begin{frame}[fragile,allowframebreaks]{2. Piramide del Testing e Policy-as-Code (\texttt{Checkov}, \texttt{tfsec}, \texttt{OPA}, \texttt{terraform test})}
+Come testi il codice dell'infrastruttura \textit{prima} di applicarlo sulla produzione?\par\smallskip
+\medskip\textbf{\textcolor{academicblue}{Esempio di Test Nativo con \texttt{terraform test} (\texttt{tests/stack.tftest.hcl})}}\par\smallskip
+Nelle versioni moderne di Terraform è integrato un vero framework di test (\texttt{terraform test}) che non richiede Go/Terratest:\par\smallskip
+\begin{lstlisting}
+# tests/validation.tftest.hcl
+run "verify_naming_and_ports" {
+  command = plan
+
+  variables {
+    environment = "prod"
+    replicas    = 3
+  }
+
+  assert {
+    condition     = docker_network.app_net.driver == "bridge"
+    error_message = "La rete del microservizio deve usare il driver bridge!"
+  }
+}
+\end{lstlisting}
+\end{frame}
+
+\begin{frame}[fragile,allowframebreaks]{3. Pipeline GitOps CI/CD per Terraform (Pattern PR-Driven / Atlantis)}
+In produzione, **nessuno lancia mai \texttt{terraform apply} dal proprio laptop\textbf{! Tutta l'infrastruttura segue un workflow GitOps rigoroso in }4 passi**:\par\smallskip
+\end{frame}
+
+\begin{frame}[fragile,allowframebreaks]{4. Tre Case Studies Completi di System Design con Terraform}
+\medskip\textbf{\textcolor{academicblue}{Case Study 1: Lo Stack Completo End-to-End (Terraform + Kubernetes + Docker)}}\par\smallskip
+\begin{itemize}
+  \item \textbf{Domanda classica di System Design}: \textit{"Come devono collaborare Terraform, Kubernetes e Docker nella stessa azienda senza pestarsi i piedi?"}
+  \item \textbf{La Regola della Separazione dei Confini (Layered Ownership)}: 1. **Livello 1 --- Terraform (\texttt{01-cloud-foundation} \& \texttt{02-k8s-cluster})\textbf{: Terraform crea le reti VPC, i database gestiti esterni, i bucket S3, il Container Registry, il }Cluster Kubernetes\textbf{ (i Worker Nodes VM) e installa }un solo componente di bootstrap\textbf{ dentro Kubernetes: }ArgoCD\textbf{ (più i controller infrastrutturali base come Cilium e cert-manager). 2. }Livello 2 --- Kubernetes \& GitOps (ArgoCD)\textbf{: }Non usare Terraform per fare il deploy dei singoli microservizi applicativi (\texttt{Deployment} che cambiano 20 volte al giorno)\textbf{! Quelli sono gestiti da Kubernetes + ArgoCD. 3. }Livello 3 --- Docker**: Compila e impacchetta i microservizi in immagini OCI immutabili distribuite da Kubernetes sui nodi provisionati da Terraform!
+\end{itemize}
+\medskip\textbf{\textcolor{academicblue}{Case Study 2: Scomposizione di un Monolite Terraform ("Terralith") senza Downtime}}\par\smallskip
+\begin{itemize}
+  \item \textbf{Scenario}: Un'azienda ha un unico \texttt{terraform.tfstate} con 500 risorse (Rete + Database + 30 Microservizi) e vuole dividerlo in 3 stati separati (\texttt{01-network}, \texttt{02-database}, \texttt{03-apps}) senza distruggere né riavviare un singolo server in produzione.
+  \item \textbf{Procedura Chirurgica del System Designer}: 1. Si effettua un backup completo del file \texttt{terraform.tfstate} originale. 2. Si creano le 3 nuove cartelle (\texttt{01-network/}, \texttt{02-database/}, \texttt{03-apps/}) copiando i rispettivi blocchi \texttt{.tf}. 3. Per ogni risorsa spostata, si rimuove dallo stato vecchio senza distruggerla nel mondo reale (\texttt{terraform state rm <risorsa>} o blocco dichiarativo \texttt{removed \{ from = ... lifecycle \{ destroy = false \} \}}) e la si importa nel nuovo stato con il blocco **\texttt{import \{ to = ... id = ... \}}**. 4. Si verifica che in tutte e 3 le nuove cartelle \texttt{terraform plan} restituisca **\texttt{No changes. Your infrastructure matches the configuration.}**! 5. Si collegano i layer usando \texttt{terraform\_remote\_state} o \texttt{data} sources (es. \texttt{03-apps} legge in sola lettura l'ID della rete creata da \texttt{01-network} tramite \texttt{data "docker\_network"}).
+\end{itemize}
+\medskip\textbf{\textcolor{academicblue}{Case Study 3: Disaster Recovery Multi-Region / Multi-Environment Istantaneo}}\par\smallskip
+\begin{itemize}
+  \item \textbf{Scenario}: Garantire che in caso di perdita completa della Region Primaria (\texttt{eu-west-1}), l'azienda possa accendere l'intera infrastruttura identica nella Region Secondaria (\texttt{eu-central-1}) in meno di 15 minuti.
+  \item \textbf{Soluzione con Moduli Terraform}: Poiché l'intera architettura è incapsulata in un modulo parametrizzato \texttt{modules/platform-stack}, il file \texttt{environments/dr-frankfurt/main.tf} contiene solo 15 righe che richiamano lo stesso identico modulo cambiando \texttt{region = "eu-central-1"} e puntando all'ultimo backup S3 replicato del database!
+\end{itemize}
+\end{frame}
+
+\begin{frame}{Riepilogo e Prossimi Passi}
+    \begin{exampleblock}{Metodo di Studio Universitario}
+        \begin{enumerate}
+            \item Rileggi la \textbf{Dispensa PDF} completa e gli appunti Markdown del capitolo.
+            \item Esegui i laboratori pratici nella cartella \texttt{labs/} del corso.
+            \item Mettiti alla prova con i quesiti in \texttt{exam\_prep/} (se presenti) e consulta i testi in \texttt{BOOKS\_FREE\_PDF/}.
+        \end{enumerate}
+    \end{exampleblock}
+\end{frame}
+
+\end{document}

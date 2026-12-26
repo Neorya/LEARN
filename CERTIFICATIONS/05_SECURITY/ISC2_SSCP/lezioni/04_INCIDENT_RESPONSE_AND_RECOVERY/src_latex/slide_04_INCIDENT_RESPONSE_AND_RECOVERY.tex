@@ -1,0 +1,161 @@
+\documentclass[aspectratio=169,10pt]{beamer}
+\usetheme{Madrid}
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage[italian]{babel}
+\usepackage{lmodern}
+\usepackage{booktabs}
+\usepackage{tabularx}
+\usepackage{array}
+\usepackage{xcolor}
+\usepackage{listings}
+
+\definecolor{navy}{HTML}{0F172A}
+\definecolor{academicblue}{HTML}{1D4ED8}
+\definecolor{tealaccent}{HTML}{0F766E}
+\definecolor{warmorange}{HTML}{C2410C}
+\definecolor{softbg}{HTML}{F1F5F9}
+
+\setbeamercolor{palette primary}{bg=navy,fg=white}
+\setbeamercolor{palette secondary}{bg=academicblue,fg=white}
+\setbeamercolor{palette tertiary}{bg=tealaccent,fg=white}
+\setbeamercolor{structure}{fg=academicblue}
+\setbeamercolor{frametitle}{bg=navy,fg=white}
+\setbeamercolor{title}{bg=navy,fg=white}
+\setbeamercolor{block title}{bg=academicblue,fg=white}
+\setbeamercolor{block body}{bg=softbg,fg=black}
+\setbeamercolor{block title example}{bg=tealaccent,fg=white}
+\setbeamercolor{block title alerted}{bg=warmorange,fg=white}
+\setbeamertemplate{navigation symbols}{}
+
+\lstset{
+    basicstyle=\ttfamily\scriptsize,
+    backgroundcolor=\color{softbg},
+    frame=single,
+    rulecolor=\color{navy!25},
+    breaklines=true,
+    columns=fullflexible
+}
+
+\title[ISC2 SSCP --- Lez. 04]{Lezione 04: Dominio 4 --- Incident Response and Recovery (14\%)}
+\subtitle{Corso Universitario --- ISC2 SSCP}
+\author[Accademia LEARN]{Accademia LEARN}
+\institute[LEARN]{Materiale Didattico Ufficiale}
+\date{A.A. 2026/2027}
+
+\begin{document}
+
+\begin{frame}
+    \titlepage
+\end{frame}
+
+\begin{frame}{Agenda della Lezione 04}
+    \begin{enumerate}
+        \item 4.1 Ciclo di Vita dell'Incident Response (NIST SP 800-61 / PICERL)
+        \item 4.2 Digital Forensics e Gestione delle Prove
+        \item 4.3 Business Continuity Planning (BCP) e Disaster Recovery Planning (DRP)
+    \end{enumerate}
+\end{frame}
+
+\begin{frame}[fragile,allowframebreaks]{Inquadramento e Obiettivi}
+Il Dominio 4 prepara il practitioner SSCP a gestire l'intero ciclo di vita degli incidenti di sicurezza, preservare le evidenze forensi e supportare efficacemente i piani di Business Continuity (BCP) e Disaster Recovery (DRP).\par\smallskip
+\end{frame}
+
+\begin{frame}[fragile,allowframebreaks]{4.1 Ciclo di Vita dell'Incident Response (NIST SP 800-61 / PICERL)}
+Un \textbf{Evento} è qualsiasi occorrenza osservabile in un sistema; un \textbf{Incidente} è un evento avverso che viola o minaccia concretamente la Triade CIA o le policy di sicurezza.\par\smallskip
+\par\vspace{4pt}
+{\scriptsize
+\begin{tabularx}{\textwidth}{>{\raggedright\arraybackslash}p{0.32\textwidth} >{\raggedright\arraybackslash}X}
+\toprule
+\textbf{Fase} & \textbf{Attività Operative del Practitioner} \\
+\midrule
+\textbf{1. Preparation} & Definire IR Policy/Plan, formare il \textbf{CSIRT}, preparare \textit{jump kit}, playbook, logging centralizzato, contatti legali/PR, esercitazioni \\
+\textbf{2. Detection \& Analysis} & Triage degli alert SIEM/EDR, correlazione log, validazione (scartare falsi positivi), classificazione gravità e apertura ticket \\
+\textbf{3. Containment} & Isolamento rapido (quarantena EDR, VLAN di quarantena, blocco firewall/DNS, disabilitazione account) preservando le prove \\
+\textbf{4. Eradication} & Rimozione completa di malware, backdoor, persistenza, account compromessi; patching della vulnerabilità sfruttata \\
+\textbf{5. Recovery} & Ripristino da immagini/backup puliti e verificati, reset credenziali, rientro controllato in produzione con monitoraggio intensivo \\
+\textbf{6. Post-Incident (Lessons Learned)} & Revisione formale senza caccia alle streghe (\textit{blameless post-mortem}), aggiornamento playbook, regole SIEM e controlli preventivi \\
+\bottomrule
+\end{tabularx}}
+\par\vspace{4pt}
+\medskip\textbf{\textcolor{academicblue}{Ruoli nel Team di Incident Response}}\par\smallskip
+\begin{itemize}
+  \item \textbf{Incident Commander / Lead}: coordina strategia, decisioni e comunicazioni.
+  \item \textbf{SOC Analysts / Technical Responders}: eseguono contenimento, analisi e remediation.
+  \item \textbf{Forensic Specialist}: gestisce acquisizione prove e Chain of Custody.
+  \item \textbf{Legal / Compliance / DPO}: gestisce obblighi di notifica (es. 72h GDPR), rapporti con autorità e \textit{Legal Hold}.
+  \item \textbf{HR \& PR/Communications}: gestiscono casi di insider threat e comunicazioni esterne/interne (solo canali approvati!).
+\end{itemize}
+\end{frame}
+
+\begin{frame}[fragile,allowframebreaks]{4.2 Digital Forensics e Gestione delle Prove}
+\medskip\textbf{\textcolor{academicblue}{Principi Forensi Fondamentali}}\par\smallskip
+\begin{itemize}
+  \item \textbf{Locard's Exchange Principle}: ogni contatto lascia una traccia.
+  \item \textbf{Mai operare sugli originali}: lavorare sempre su una \textbf{copia bit-a-bit (forensic image)} acquisita tramite \textbf{hardware write blocker}.
+  \item \textbf{Integrità crittografica}: calcolare subito l'hash (\textbf{SHA-256}) al momento dell'acquisizione e verificarlo prima e dopo ogni analisi.
+  \item \textbf{Chain of Custody (Catena di Custodia)}: documentazione ininterrotta di \textit{chi}, \textit{cosa}, \textit{quando}, \textit{dove} e \textit{perché} ha manipolato la prova, inclusi trasferimenti e custodia fisica sicura.
+\end{itemize}
+\medskip\textbf{\textcolor{academicblue}{Order of Volatility (RFC 3227)}}\par\smallskip
+Raccogliere sempre gli artefatti partendo dai \textbf{più volatili} verso i \textbf{meno volatili}:\par\smallskip
+\begin{enumerate}
+  \item Registri CPU e cache.
+  \item Tabella di routing, ARP cache, tabella dei processi, connessioni di rete attive e \textbf{memoria RAM}.
+  \item File system temporanei e file di swap.
+  \item Dati su dischi rigidi / SSD.
+  \item Log remoti e dati di monitoraggio SIEM.
+  \item Configurazione fisica e topologia di rete.
+  \item Archivi e backup offline.
+\end{enumerate}
+\end{frame}
+
+\begin{frame}[fragile,allowframebreaks]{4.3 Business Continuity Planning (BCP) e Disaster Recovery Planning (DRP)}
+\begin{itemize}
+  \item \textbf{BCP}: piano strategico per mantenere operative le funzioni di business critiche durante e dopo una grave interruzione.
+  \item \textbf{DRP}: componente tecnica del BCP focalizzata sul ripristino dell'infrastruttura IT e dei dati dopo un disastro.
+  \item \textbf{BIA (Business Impact Analysis)}: processo che identifica le funzioni critiche di business, le loro dipendenze, l'impatto finanziario/operativo del fermo e le metriche obiettivo.
+\end{itemize}
+\medskip\textbf{\textcolor{academicblue}{Metriche di Continuità e Ripristino (Formula Fondamentale!)}}\par\smallskip
+\begin{lstlisting}
+|<-------------------- MTD (Maximum Tolerable Downtime) -------------------->|
+|<--------- RTO (Recovery Time Objective) --------->|<-- WRT (Work Rec.) -->|
+[DISASTRO] ----------------------------------------> [IT Ripristinato] ----> [Business Operativo]
+     ^
+     |--- RPO (Recovery Point Objective): massima perdita dati tollerabile indietro nel tempo
+\end{lstlisting}
+\begin{itemize}
+  \item \textbf{MTD / MTPD}: tempo massimo di indisponibilità sopportabile prima di danni fatali all'azienda.
+  \item \textbf{RTO}: tempo obiettivo per ripristinare i sistemi IT. Deve sempre valere: \$\textbackslash{}text\{RTO\} + \textbackslash{}text\{WRT\} \textbackslash{}le \textbackslash{}text\{MTD\}\$.
+  \item \textbf{WRT (Work Recovery Time)}: tempo necessario dopo il ripristino tecnico per verificare i dati, reinserire transazioni perse e tornare a pieno regime operativo.
+  \item \textbf{RPO}: massima quantità di dati (in tempo) che l'organizzazione può permettersi di perdere (es. RPO = 15 minuti richiede replica continua o snapshot ogni 15 minuti).
+\end{itemize}
+\medskip\textbf{\textcolor{academicblue}{Strategie di Backup e Recovery Sites}}\par\smallskip
+\begin{itemize}
+  \item \textbf{Backup}: \textit{Full}, \textit{Incremental} (veloce da fare, lento da ripristinare), \textit{Differential} (compromesso ideale: serve ultimo Full + ultimo Differential), \textit{Snapshot/Replication}. Regola \textbf{3-2-1} con copia offsite immutabile.
+  \item \textbf{Recovery Sites}:
+  \item \textbf{Hot Site}: operativo in minuti/ore, dati sincronizzati, costo massimo.
+  \item \textbf{Warm Site}: hardware e rete pronti, dati da caricare da backup, costo medio.
+  \item \textbf{Cold Site}: solo edificio, energia e raffreddamento, costo minimo, settimane per l'avvio.
+  \item \textbf{Cloud DR (DRaaS)} \& \textbf{Mobile Site}.
+\end{itemize}
+\medskip\textbf{\textcolor{academicblue}{Tipologie di Test BCP/DRP (dal meno al più invasivo)}}\par\smallskip
+\begin{enumerate}
+  \item \textbf{Checklist Review}: verifica individuale del piano cartaceo.
+  \item \textbf{Structured Walkthrough / Tabletop Exercise}: il team si riunisce e discute passo-passo la risposta a uno scenario simulato.
+  \item \textbf{Simulation Test}: esecuzione pratica di procedure di risposta senza failover reale della produzione.
+  \item \textbf{Parallel Test}: attivazione reale dei sistemi sul sito di DR in parallelo alla produzione (senza interrompere quest'ultima).
+  \item \textbf{Full Interruption Test}: spegnimento reale del sito primario e passaggio completo al sito di DR (massimo realismo, massimo rischio operativo).
+\end{enumerate}
+\end{frame}
+
+\begin{frame}{Riepilogo e Prossimi Passi}
+    \begin{exampleblock}{Metodo di Studio Universitario}
+        \begin{enumerate}
+            \item Rileggi la \textbf{Dispensa PDF} completa e gli appunti Markdown del capitolo.
+            \item Esegui i laboratori pratici nella cartella \texttt{labs/} del corso.
+            \item Mettiti alla prova con i quesiti in \texttt{exam\_prep/} (se presenti) e consulta i testi in \texttt{BOOKS\_FREE\_PDF/}.
+        \end{enumerate}
+    \end{exampleblock}
+\end{frame}
+
+\end{document}

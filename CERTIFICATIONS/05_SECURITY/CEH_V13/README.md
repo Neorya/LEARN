@@ -71,3 +71,20 @@ Tutti i laboratori sono progettati per essere eseguiti in modo **sicuro, isolato
 2. **Leggi i dettagli del comando o dell'output**: Molte domande mostrano un comando `nmap`, un filtro Wireshark o una query HTTP/DNS e chiedono l'esatto effetto di un singolo flag (es. `-Pn` vs `-sn`, `-sN` vs `-sX`).
 3. **Ragiona da Ethical Hacker autorizzato**: Nelle domande su etica, scope e regole di ingaggio (RoE), scegli sempre l'opzione che rispetta l'autorizzazione scritta, minimizza l'impatto operativo e protegge i dati del cliente.
 4. **CEH Practical**: Documenta immediatamente ogni IP, porta, credenziale o flag trovato in un file di note strutturato; verifica sempre il formato richiesto prima di inviare la risposta sulla piattaforma CyberQ.
+
+---
+
+<!-- UNIVERSITY_LECTURES_START -->
+## 🎓 Lezioni Universitarie (Dispense LaTeX→PDF & Slide Beamer 16:9)
+
+Ogni capitolo del corso dispone di **Dispensa Universitaria PDF** e **Slide Beamer 16:9 PDF** (con sorgenti `.tex` in `lezioni/<capitolo>/src_latex/`):
+
+| Lez. | Argomento | Appunti MD | Dispensa PDF | Slide Beamer 16:9 |
+| :---: | :--- | :---: | :---: | :---: |
+| **01** | 01 — Footprinting, Reconnaissance & Scanning Networks (Moduli 01–03) | [MD](./docs/01_footprint_recon_scanning.md) | [Dispensa PDF](./lezioni/01_footprint_recon_scanning/dispensa_01_footprint_recon_scanning.pdf) | [Slide PDF](./lezioni/01_footprint_recon_scanning/slide_01_footprint_recon_scanning.pdf) |
+| **02** | 02 — Enumeration & Vulnerability Analysis (Moduli 04–05) | [MD](./docs/02_enumeration_vulnerability_analysis.md) | [Dispensa PDF](./lezioni/02_enumeration_vulnerability_analysis/dispensa_02_enumeration_vulnerability_analysis.pdf) | [Slide PDF](./lezioni/02_enumeration_vulnerability_analysis/slide_02_enumeration_vulnerability_analysis.pdf) |
+| **03** | 03 — System Hacking, Malware & Privilege Escalation (Moduli 06–07) | [MD](./docs/03_system_hacking_privesc.md) | [Dispensa PDF](./lezioni/03_system_hacking_privesc/dispensa_03_system_hacking_privesc.pdf) | [Slide PDF](./lezioni/03_system_hacking_privesc/slide_03_system_hacking_privesc.pdf) |
+| **04** | 04 — Sniffing, Social Engineering, DoS, Session Hijacking & IDS Evasion (Moduli 08–12) | [MD](./docs/04_sniffing_mitm_session_ids_evasion.md) | [Dispensa PDF](./lezioni/04_sniffing_mitm_session_ids_evasion/dispensa_04_sniffing_mitm_session_ids_evasion.pdf) | [Slide PDF](./lezioni/04_sniffing_mitm_session_ids_evasion/slide_04_sniffing_mitm_session_ids_evasion.pdf) |
+| **05** | 05 — Web Application, API, Wireless & Mobile Security (Moduli 13–17) | [MD](./docs/05_webapp_api_wireless.md) | [Dispensa PDF](./lezioni/05_webapp_api_wireless/dispensa_05_webapp_api_wireless.pdf) | [Slide PDF](./lezioni/05_webapp_api_wireless/slide_05_webapp_api_wireless.pdf) |
+| **06** | 06 — Cloud Computing, IoT/OT, Cryptography & AI-Assisted Hacking (Moduli 18–20 + CEH v13 AI) | [MD](./docs/06_cloud_iot_ot_crypto_ai.md) | [Dispensa PDF](./lezioni/06_cloud_iot_ot_crypto_ai/dispensa_06_cloud_iot_ot_crypto_ai.pdf) | [Slide PDF](./lezioni/06_cloud_iot_ot_crypto_ai/slide_06_cloud_iot_ot_crypto_ai.pdf) |
+<!-- UNIVERSITY_LECTURES_END -->

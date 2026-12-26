@@ -1,0 +1,255 @@
+\documentclass[aspectratio=169,10pt]{beamer}
+\usetheme{Madrid}
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage[italian]{babel}
+\usepackage{lmodern}
+\usepackage{booktabs}
+\usepackage{tabularx}
+\usepackage{array}
+\usepackage{xcolor}
+\usepackage{listings}
+
+\definecolor{navy}{HTML}{0F172A}
+\definecolor{academicblue}{HTML}{1D4ED8}
+\definecolor{tealaccent}{HTML}{0F766E}
+\definecolor{warmorange}{HTML}{C2410C}
+\definecolor{softbg}{HTML}{F1F5F9}
+
+\setbeamercolor{palette primary}{bg=navy,fg=white}
+\setbeamercolor{palette secondary}{bg=academicblue,fg=white}
+\setbeamercolor{palette tertiary}{bg=tealaccent,fg=white}
+\setbeamercolor{structure}{fg=academicblue}
+\setbeamercolor{frametitle}{bg=navy,fg=white}
+\setbeamercolor{title}{bg=navy,fg=white}
+\setbeamercolor{block title}{bg=academicblue,fg=white}
+\setbeamercolor{block body}{bg=softbg,fg=black}
+\setbeamercolor{block title example}{bg=tealaccent,fg=white}
+\setbeamercolor{block title alerted}{bg=warmorange,fg=white}
+\setbeamertemplate{navigation symbols}{}
+
+\lstset{
+    basicstyle=\ttfamily\scriptsize,
+    backgroundcolor=\color{softbg},
+    frame=single,
+    rulecolor=\color{navy!25},
+    breaklines=true,
+    columns=fullflexible
+}
+
+\title[01 DOCKER --- Lez. 01]{Lezione 01: Modulo 00: Guida Completa ai Comandi CLI e alle Istruzioni Base di Docker}
+\subtitle{Corso Universitario --- 01 DOCKER}
+\author[Accademia LEARN]{Accademia LEARN}
+\institute[LEARN]{Materiale Didattico Ufficiale}
+\date{A.A. 2026/2027}
+
+\begin{document}
+
+\begin{frame}
+    \titlepage
+\end{frame}
+
+\begin{frame}{Agenda della Lezione 01}
+    \begin{enumerate}
+        \item 1. Il Modello Mentale Fondamentale: Immagine vs Container
+        \item 2. I Comandi Essenziali per le Immagini (\texttt{docker image ...})
+        \item 3. Il Comando Re: \texttt{docker run} e Tutti i Suoi Flag Fondamentali
+        \item 4. Gestire il Ciclo di Vita dei Container (Vedere, Entrare, Fermare, Pulire)
+        \item 5. Tutte le Istruzioni del \texttt{Dockerfile} Spiegate una per una
+        \item 6. I Comandi Base di \texttt{docker compose}
+        \item  Metti Subito in Pratica!
+    \end{enumerate}
+\end{frame}
+
+\begin{frame}[fragile,allowframebreaks]{Inquadramento e Obiettivi}
+\begin{exampleblock}{Nota Accademica}
+\textbf{Obiettivo del Modulo}: Prima di addentrarsi negli internals del kernel Linux e nelle architetture distribuite, è fondamentale padroneggiare il \textbf{vocabolario quotidiano di Docker}:\\ 1. I **Comandi della CLI (\texttt{docker ...})** per scaricare immagini, avviare, fermare, collegarsi, ispezionare e pulire i container.\\ 2. Le **Istruzioni del \texttt{Dockerfile} (\texttt{FROM}, \texttt{RUN}, \texttt{COPY}, \texttt{ENV}, \texttt{CMD}, ecc.)** per costruire le tue immagini da zero.\\ 3. I **Comandi base di \texttt{docker compose}** per gestire più container insieme.
+\end{exampleblock}
+\end{frame}
+
+\begin{frame}[fragile,allowframebreaks]{1. Il Modello Mentale Fondamentale: Immagine vs Container}
+Prima di digitare qualsiasi comando, fissa in mente questa analogia della programmazione orientata agli oggetti:\par\smallskip
+\begin{itemize}
+  \item **\texttt{Dockerfile}**: È un semplice file di testo con la "ricetta" passo-passo per preparare l'ambiente.
+  \item **Immagine (\texttt{Image})\textbf{: È il pacchetto finale }congelato e in sola lettura** generato dal \texttt{Dockerfile} (o scaricato da Docker Hub). Da sola non fa nulla: è un file su disco.
+  \item \textbf{Container}: È un'\textbf{istanza viva e in esecuzione} di un'immagine. Dalla stessa immagine (es. \texttt{nginx:alpine}) puoi avviare 1, 10 o 100 container indipendenti in pochi millisecondi!
+\end{itemize}
+\end{frame}
+
+\begin{frame}[fragile,allowframebreaks]{2. I Comandi Essenziali per le Immagini (\texttt{docker image ...})}
+\par\vspace{4pt}
+{\scriptsize
+\begin{tabularx}{\textwidth}{>{\raggedright\arraybackslash}p{0.24\textwidth} >{\raggedright\arraybackslash}p{0.28\textwidth} >{\raggedright\arraybackslash}X}
+\toprule
+\textbf{Comando} & \textbf{Cosa fa esattamente} & \textbf{Esempio Pratico} \\
+\midrule
+**\texttt{docker pull <nome>:<tag>}** & Scarica un'immagine da un Registry remoto (di default Docker Hub) sul tuo PC senza avviarla. & \texttt{docker pull nginx:1.27-alpine} \\
+**\texttt{docker images}*\textit{ }(o \texttt{docker image ls})* & Mostra l'elenco di tutte le immagini salvate localmente sul tuo disco, con Tag, ID e Dimensione. & \texttt{docker images} \\
+**\texttt{docker build -t <nome>:<tag> <percorso>}** & Costruisce una nuova immagine leggendo il \texttt{Dockerfile} nella cartella specificata (\texttt{.} = cartella corrente). Il flag **\texttt{-t}** assegna un nome e un tag. & \texttt{docker build -t mia-app:1.0 .} \\
+**\texttt{docker history <immagine>}** & Mostra tutti i "layer" (gli strati) di cui è composta un'immagine e quanto pesa ciascuna istruzione. & \texttt{docker history mia-app:1.0} \\
+**\texttt{docker rmi <immagine>}*\textit{ }(o \texttt{docker image rm})* & Cancella un'immagine dal tuo disco (funziona solo se nessun container la sta usando). & \texttt{docker rmi mia-app:1.0} \\
+**\texttt{docker image prune}** & Elimina tutte le immagini "orfane" (\textit{dangling images}, quelle con nome \texttt{<none>} rimaste da vecchie build). & \texttt{docker image prune -f} \\
+\bottomrule
+\end{tabularx}}
+\par\vspace{4pt}
+\end{frame}
+
+\begin{frame}[fragile,allowframebreaks]{3. Il Comando Re: \texttt{docker run} e Tutti i Suoi Flag Fondamentali}
+\texttt{docker run} fa \textbf{due cose insieme}:\par\smallskip
+\begin{enumerate}
+  \item Crea un nuovo container a partire da un'immagine (se l'immagine non è sul tuo PC, fa automaticamente \texttt{docker pull}!).
+  \item Avvia il processo principale dentro quel container.
+\end{enumerate}
+Ecco l'anatomia completa di un comando \texttt{docker run} e il significato di ogni flag:\par\smallskip
+\begin{lstlisting}
+docker run -d \
+  --name mio-server-web \
+  -p 8080:80 \
+  -e APP_ENV=production \
+  -v dati_db:/data \
+  --rm \
+  nginx:1.27-alpine
+\end{lstlisting}
+\medskip\textbf{\textcolor{academicblue}{Tabella dei Flag di \texttt{docker run} che Userai Ogni Giorno}}\par\smallskip
+\par\vspace{4pt}
+{\scriptsize
+\begin{tabularx}{\textwidth}{>{\raggedright\arraybackslash}p{0.24\textwidth} >{\raggedright\arraybackslash}p{0.28\textwidth} >{\raggedright\arraybackslash}X}
+\toprule
+\textbf{Flag} & \textbf{Nome Esteso} & \textbf{Perché si usa e cosa succede se lo ometti} \\
+\midrule
+\textit{(nessun flag)} & Foreground (Primo piano) & Se lanci \texttt{docker run nginx}, il tuo terminale rimane \textbf{bloccato} attaccato ai log del container. Se premi \texttt{Ctrl+C}, spegni il container. \\
+**\texttt{-d}** & **\texttt{--detach} (Background)** & Avvia il container \textbf{in background} (dietro le quinte) e ti restituisce subito il controllo del terminale. \textbf{Usato per tutti i server (web, DB, API).} \\
+**\texttt{-it}** & **\texttt{-i} (interactive) + \texttt{-t} (tty)** & Apre una sessione interattiva con tastiera e terminale collegati dentro il container. \textbf{Usato quando vuoi entrare in una shell dentro un container}, es: \texttt{docker run -it ubuntu bash}. \\
+**\texttt{--name <nome>}** & Nome del Container & Assegna un nome leggibile (es. \texttt{--name mio-db}). Se lo ometti, Docker inventa un nome casuale buffo (es. \texttt{keen\_einstein}). \\
+**\texttt{-p <HOST>:<CONTAINER>}** & **\texttt{--publish} (Port Mapping)** & Collega una porta del tuo PC (**a sinistra dei \texttt{:}\textbf{) a una porta interna del container (}a destra dei \texttt{:}\textbf{).<br>Esempio: }\texttt{-p 8080:80}*\textit{ significa: }"Quando apro \texttt{localhost:8080} sul mio PC, invia il traffico alla porta \texttt{80} dentro il container"*. \\
+**\texttt{-e CHIAVE=VALORE}** & **\texttt{--env} (Variabile d'Ambiente)** & Passa una variabile d'ambiente di configurazione al processo dentro il container (es. \texttt{-e POSTGRES\_PASSWORD=segreto}). \\
+**\texttt{--env-file <file>}** & File di variabili \texttt{.env} & Carica decine di variabili d'ambiente da un file di testo \texttt{.env} senza dover scrivere venti volte \texttt{-e}. \\
+**\texttt{-v <nome>:<path\_container>}** & **\texttt{--volume} (Persistenza Dati)** & Monta un volume persistente (se a sinistra c'è un nome come \texttt{dati\_db:/var/lib/postgresql/data}) oppure una cartella del tuo PC (Bind Mount, se a sinistra c'è un percorso come \texttt{./codice:/app}). \\
+**\texttt{--rm}** & Auto-Remove & \textbf{Fondamentale per test e container usa-e-getta}: dice a Docker di \textbf{cancellare automaticamente} il container non appena si ferma, così non lasci "container morti" a occupare spazio. \\
+**\texttt{--restart <policy>}** & Politica di Riavvio & Dice a Docker cosa fare se il container va in crash o se riavvii il PC (\texttt{no}, \texttt{on-failure}, \texttt{always}, \texttt{unless-stopped}). \\
+\bottomrule
+\end{tabularx}}
+\par\vspace{4pt}
+\end{frame}
+
+\begin{frame}[fragile,allowframebreaks]{4. Gestire il Ciclo di Vita dei Container (Vedere, Entrare, Fermare, Pulire)}
+Una volta che i container sono partiti, ecco i comandi per controllarli:\par\smallskip
+\medskip\textbf{\textcolor{academicblue}{4.1 Vedere cosa sta girando}}\par\smallskip
+\begin{itemize}
+  \item **\texttt{docker ps}\textbf{: Mostra }solo i container attualmente accesi (\texttt{Up})**.
+  \item **\texttt{docker ps -a}** (\texttt{--all}): Mostra \textbf{TUTTI i container}, inclusi quelli spenti (\texttt{Exited}) che sono ancora salvati su disco! *(Uno degli errori più comuni dei principianti è avere 50 container spenti nascosti in \texttt{docker ps -a} che bloccano i nomi con l'errore \texttt{Conflict. The container name is already in use})*.
+\end{itemize}
+\medskip\textbf{\textcolor{academicblue}{4.2 Leggere i log e monitorare i consumi}}\par\smallskip
+\begin{itemize}
+  \item **\texttt{docker logs <nome\_container>}**: Stampa tutto ciò che il container ha scritto fino a questo momento.
+  \item **\texttt{docker logs -f --tail 50 <nome\_container>}\textbf{: Mostra le ultime 50 righe e }rimane in ascolto in tempo reale** (\texttt{-f} = \textit{follow}, proprio come \texttt{tail -f}). Premi \texttt{Ctrl+C} per uscire dai log (il container \textbf{non} si spegne!).
+  \item **\texttt{docker stats}**: Apre una dashboard live (simile a \texttt{htop} o \textit{Gestione Attività}) che mostra in tempo reale quanta \textbf{CPU \%, RAM, Rete e Disco} sta consumando ogni container attivo.
+  \item **\texttt{docker top <nome\_container>}**: Mostra i processi in esecuzione dentro quel container senza doverci entrare.
+\end{itemize}
+\medskip\textbf{\textcolor{academicblue}{4.3 Entrare "dentro" un container acceso (\texttt{docker exec})}}\par\smallskip
+\begin{itemize}
+  \item **\texttt{docker exec -it <nome\_container> sh}*\textit{ }(oppure \texttt{bash})\textit{: Avvia un }\textit{nuovo processo shell}\textit{ dentro un container }\textit{che è già acceso}*, permettendoti di esplorare i suoi file, testare variabili d'ambiente o lanciare comandi di debug. Quando digiti \texttt{exit}, chiudi solo la tua shell temporanea ma il container rimane acceso! *(Nota: sulle immagini basate su \texttt{alpine}, \texttt{bash} non è preinstallata, quindi usa sempre **\texttt{sh}*\textit{!)}.
+  \item **\texttt{docker cp <file\_locale> <nome\_container>:/percorso/}**: Copia un file dal tuo PC dentro un container (o viceversa) anche mentre è acceso o spento.
+\end{itemize}
+\medskip\textbf{\textcolor{academicblue}{4.4 Fermare, Riavviare ed Eliminare}}\par\smallskip
+\begin{itemize}
+  \item **\texttt{docker stop <nome\_container>}**: Spegnimento gentile. Invia il segnale \texttt{SIGTERM} al processo per dargli il tempo di salvare i dati e chiudere le connessioni (attende fino a 10 secondi prima di forzare lo spegnimento).
+  \item **\texttt{docker start <nome\_container>}**: Riaccende un container che era stato fermato con \texttt{docker stop} (conservando le sue impostazioni).
+  \item **\texttt{docker rm <nome\_container>}\textbf{: }Elimina definitivamente** un container spento.
+  \item **\texttt{docker rm -f <nome\_container>}**: Forza lo spegnimento immediato e l'eliminazione in un colpo solo anche se il container è acceso.
+  \item **\texttt{docker system df}**: Ti mostra quanto spazio su disco stanno occupando Immagini, Container, Volumi e Build Cache.
+  \item **\texttt{docker system prune}**: Pulizia generale! Cancella in un solo comando tutti i container spenti, le reti non usate e le immagini orfane.
+\end{itemize}
+\end{frame}
+
+\begin{frame}[fragile,allowframebreaks]{5. Tutte le Istruzioni del \texttt{Dockerfile} Spiegate una per una}
+Un \texttt{Dockerfile} è il file di testo (senza estensione) con cui insegni a Docker come costruire la tua immagine. Vediamo tutte le istruzioni fondamentali in ordine logico:\par\smallskip
+\begin{lstlisting}
+# 1. Da quale immagine di partenza cominciamo?
+FROM python:3.12-slim
+
+# 2. Variabile usata SOLO durante il docker build
+ARG APP_VERSION=1.0.0
+
+# 3. Variabili d'ambiente permanenti (disponibili anche quando il container gira)
+ENV PORT=8000 \
+    PYTHONUNBUFFERED=1
+
+# 4. In quale cartella interna ci spostiamo? (Come fare mkdir + cd)
+WORKDIR /app
+
+# 5. Eseguiamo comandi Linux per installare dipendenze durante la creazione dell'immagine
+COPY requirements.txt .
+RUN pip install --no-cache-dir -r requirements.txt
+# ...
+\end{lstlisting}
+\medskip\textbf{\textcolor{academicblue}{Approfondimento sulle Differenze che Confondono Sempre i Principianti}}\par\smallskip
+\medskip\textbf{\textcolor{academicblue}{ 1. \texttt{RUN} vs \texttt{CMD} vs \texttt{ENTRYPOINT} (Quando vengono eseguiti?)}}\par\smallskip
+Questa è la distinzione più importante di tutte:\par\smallskip
+\begin{itemize}
+  \item **\texttt{RUN}\textbf{: Viene eseguito }SOLO durante \texttt{docker build}*\textit{ (quando stai }costruendo* l'immagine). Serve per installare pacchetti (\texttt{RUN apt-get install...}, \texttt{RUN npm ci}, \texttt{RUN pip install}) e creare utenti o cartelle. Il risultato viene congelato in un layer dell'immagine.
+  \item **\texttt{ENTRYPOINT} e \texttt{CMD}\textbf{: }NON** vengono eseguiti durante \texttt{docker build}! Vengono eseguiti **SOLO quando avvii il container con \texttt{docker run}**!
+  \item **\texttt{ENTRYPOINT ["eseguibile"]}**: Definisce il programma principale fisso del container.
+  \item **\texttt{CMD ["arg1", "arg2"]}**: Definisce il comando di default (o gli argomenti di default passati all'\texttt{ENTRYPOINT}). Se l'utente passa degli argomenti alla fine di \texttt{docker run mia-app --port 9000}, quegli argomenti **sostituiscono \texttt{CMD}**, ma vengono passati a \texttt{ENTRYPOINT}!
+\end{itemize}
+\medskip\textbf{\textcolor{academicblue}{ 2. \texttt{COPY} vs \texttt{ADD} (Quale usare?)}}\par\smallskip
+Entrambi copiano file dal tuo PC dentro l'immagine, ma:\par\smallskip
+\begin{itemize}
+  \item **\texttt{COPY <sorgente> <destinazione>}\textbf{: Fa }solo\textbf{ una copia semplice e trasparente di file e cartelle dal tuo PC all'immagine. }È l'istruzione che devi usare nel 99\% dei casi.**
+  \item **\texttt{ADD <sorgente> <destinazione>}**: Ha due "comportamenti magici" nascosti: se il file sorgente è un archivio compresso locale (\texttt{.tar.gz}), lo \textbf{estrae automaticamente}; inoltre accetta URL remoti (\texttt{http://...}). Poiché scaricare file con \texttt{ADD} impedisce di cancellare l'archivio nello stesso layer, **le linee guida ufficiali Docker raccomandano di usare sempre \texttt{COPY}** (salvo quando vuoi estrarre automaticamente un \texttt{.tar.gz} locale).
+\end{itemize}
+\medskip\textbf{\textcolor{academicblue}{ 3. \texttt{ARG} vs \texttt{ENV} (Costruzione vs Esecuzione)}}\par\smallskip
+\begin{itemize}
+  \item **\texttt{ARG}\textbf{: È una variabile temporanea che esiste }solo mentre Docker sta costruendo l'immagine** (\texttt{docker build --build-arg VERSION=2.0 .}). Quando il container parte con \texttt{docker run}, le variabili \texttt{ARG} non esistono più!
+  \item **\texttt{ENV}\textbf{: È una variabile d'ambiente }permanente\textbf{: esiste sia durante la build (dopo la riga in cui è dichiarata) sia }dentro il container in esecuzione** quando fai \texttt{docker run} (e la tua applicazione può leggerla con \texttt{os.environ} o \texttt{process.env}).
+\end{itemize}
+\medskip\textbf{\textcolor{academicblue}{ 4. \texttt{WORKDIR /app} (Perché non usare \texttt{RUN cd /app}?)}}\par\smallskip
+Ogni riga \texttt{RUN} in un \texttt{Dockerfile} viene eseguita in una sub-shell nuova e separata! Se scrivi:\par\smallskip
+\begin{lstlisting}
+RUN cd /app
+RUN pwd      # -> Stampa "/"! Perche la riga precedente e terminata!
+\end{lstlisting}
+L'istruzione **\texttt{WORKDIR /app}** invece crea la cartella \texttt{/app} (se non esiste) e \textbf{sposta permanentemente la directory di lavoro} per tutte le istruzioni \texttt{RUN}, \texttt{COPY}, \texttt{CMD} ed \texttt{ENTRYPOINT} successive!\par\smallskip
+\medskip\textbf{\textcolor{academicblue}{ 5. \texttt{EXPOSE 8000} (Pubblica davvero la porta?)}}\par\smallskip
+\textbf{No!} \texttt{EXPOSE 8000} nel \texttt{Dockerfile} \textbf{NON} apre né pubblica automaticamente la porta sul tuo PC! È una dichiarazione di documentazione (e un metadato per altri container/strumenti) che dice: \textit{"Chi ha progettato questa immagine ti informa che il software all'interno ascolta sulla porta TCP 8000"}. Per renderla raggiungibile dal tuo PC devi comunque usare \texttt{-p 8000:8000} in \texttt{docker run} (o \texttt{ports:} in Docker Compose).\par\smallskip
+\end{frame}
+
+\begin{frame}[fragile,allowframebreaks]{6. I Comandi Base di \texttt{docker compose}}
+Quando il tuo progetto ha più di un container (es. \texttt{app} + \texttt{postgres} + \texttt{redis}), invece di lanciare tre lunghi comandi \texttt{docker run} a mano, li descrivi in un file \texttt{compose.yaml} e usi questi 6 comandi:\par\smallskip
+\par\vspace{4pt}
+{\scriptsize
+\begin{tabularx}{\textwidth}{>{\raggedright\arraybackslash}p{0.32\textwidth} >{\raggedright\arraybackslash}X}
+\toprule
+\textbf{Comando \texttt{docker compose}} & \textbf{Cosa fa} \\
+\midrule
+**\texttt{docker compose up -d}** & Crea la rete comune, i volumi e avvia tutti i servizi del file \texttt{compose.yaml} in background (\texttt{-d}). \\
+**\texttt{docker compose up -d --build}** & Forza la ricompilazione delle immagini (\texttt{Dockerfile}) prima di avviare i container (usalo quando hai modificato il codice!). \\
+**\texttt{docker compose ps}** & Mostra lo stato e le porte dei container appartenenti a questo progetto Compose. \\
+**\texttt{docker compose logs -f}** & Mostra i log unificati e colorati di tutti i servizi del progetto in tempo reale (o di uno solo: \texttt{docker compose logs -f api}). \\
+**\texttt{docker compose exec <servizio> sh}** & Entra con una shell nel container del servizio indicato (usando comodamente il nome del servizio nel \texttt{compose.yaml}, es. \texttt{docker compose exec db sh}). \\
+**\texttt{docker compose down}** & Ferma ed elimina i container e la rete del progetto (\textbf{ma conserva intatti i dati nei Named Volumes}!). \\
+**\texttt{docker compose down -v}** & Ferma ed elimina container, rete \textbf{E anche i Named Volumes} (reset totale da zero del database!). \\
+\bottomrule
+\end{tabularx}}
+\par\vspace{4pt}
+\end{frame}
+
+\begin{frame}[fragile,allowframebreaks]{ Metti Subito in Pratica!}
+Ora che conosci tutti i comandi e le istruzioni base, apri nell'ordine i due nuovi laboratori pratici guidati progettati appositamente per questo modulo:\par\smallskip
+\begin{enumerate}
+  \item  **Lab 00A --- Padronanza della CLI di Docker (\texttt{labs/lab00a-comandi-cli-base/README.md})**
+  \item  **Lab 00B --- Costruire e Capire il tuo Primo \texttt{Dockerfile} da Zero (\texttt{labs/lab00b-primo-dockerfile-da-zero/README.md})**
+\end{enumerate}
+\end{frame}
+
+\begin{frame}{Riepilogo e Prossimi Passi}
+    \begin{exampleblock}{Metodo di Studio Universitario}
+        \begin{enumerate}
+            \item Rileggi la \textbf{Dispensa PDF} completa e gli appunti Markdown del capitolo.
+            \item Esegui i laboratori pratici nella cartella \texttt{labs/} del corso.
+            \item Mettiti alla prova con i quesiti in \texttt{exam\_prep/} (se presenti) e consulta i testi in \texttt{BOOKS\_FREE\_PDF/}.
+        \end{enumerate}
+    \end{exampleblock}
+\end{frame}
+
+\end{document}

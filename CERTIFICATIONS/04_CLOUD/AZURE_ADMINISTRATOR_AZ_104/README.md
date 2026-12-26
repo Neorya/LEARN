@@ -55,3 +55,20 @@ Corso completo, approfondito e autosufficiente in italiano per la preparazione a
 
 ### Guida PDF Compilata
 - [AZURE_ADMINISTRATOR_AZ_104_Study_Guide.pdf](AZURE_ADMINISTRATOR_AZ_104_Study_Guide.pdf) *(sorgente LaTeX in [src_pdf/study_guide.tex](src_pdf/study_guide.tex))*
+
+---
+
+<!-- UNIVERSITY_LECTURES_START -->
+## 🎓 Lezioni Universitarie (Dispense LaTeX→PDF & Slide Beamer 16:9)
+
+Ogni capitolo del corso dispone di **Dispensa Universitaria PDF** e **Slide Beamer 16:9 PDF** (con sorgenti `.tex` in `lezioni/<capitolo>/src_latex/`):
+
+| Lez. | Argomento | Appunti MD | Dispensa PDF | Slide Beamer 16:9 |
+| :---: | :--- | :---: | :---: | :---: |
+| **01** | Capitolo 01 — Microsoft Entra ID, RBAC, Governance e Cost Management | [MD](./docs/01_Entra_ID_RBAC_Governance.md) | [Dispensa PDF](./lezioni/01_Entra_ID_RBAC_Governance/dispensa_01_Entra_ID_RBAC_Governance.pdf) | [Slide PDF](./lezioni/01_Entra_ID_RBAC_Governance/slide_01_Entra_ID_RBAC_Governance.pdf) |
+| **02** | Capitolo 02 — Azure Storage, Ridondanza, Sicurezza e Migrazione | [MD](./docs/02_Azure_Storage_Sicurezza_Migrazione.md) | [Dispensa PDF](./lezioni/02_Azure_Storage_Sicurezza_Migrazione/dispensa_02_Azure_Storage_Sicurezza_Migrazione.pdf) | [Slide PDF](./lezioni/02_Azure_Storage_Sicurezza_Migrazione/slide_02_Azure_Storage_Sicurezza_Migrazione.pdf) |
+| **03** | Capitolo 03 — Azure Compute: VM, VMSS, App Service, Container e IaC | [MD](./docs/03_Azure_Compute_VM_AppService_Container.md) | [Dispensa PDF](./lezioni/03_Azure_Compute_VM_AppService_Container/dispensa_03_Azure_Compute_VM_AppService_Container.pdf) | [Slide PDF](./lezioni/03_Azure_Compute_VM_AppService_Container/slide_03_Azure_Compute_VM_AppService_Container.pdf) |
+| **04** | Capitolo 04 — Virtual Networking, Sicurezza di Rete e Load Balancing | [MD](./docs/04_Azure_Virtual_Networking_LoadBalancing.md) | [Dispensa PDF](./lezioni/04_Azure_Virtual_Networking_LoadBalancing/dispensa_04_Azure_Virtual_Networking_LoadBalancing.pdf) | [Slide PDF](./lezioni/04_Azure_Virtual_Networking_LoadBalancing/slide_04_Azure_Virtual_Networking_LoadBalancing.pdf) |
+| **05** | Capitolo 05 — Azure Monitor, KQL, Backup e Site Recovery | [MD](./docs/05_Azure_Monitor_Backup_SiteRecovery.md) | [Dispensa PDF](./lezioni/05_Azure_Monitor_Backup_SiteRecovery/dispensa_05_Azure_Monitor_Backup_SiteRecovery.pdf) | [Slide PDF](./lezioni/05_Azure_Monitor_Backup_SiteRecovery/slide_05_Azure_Monitor_Backup_SiteRecovery.pdf) |
+| **06** | Deep Dive Tecnico, Internals, Matrici Decisionali e Playbook di Troubleshooting (AZ-104) | [MD](./docs/99_DEEP_DIVE_TECNICO_E_SCENARI_ESAME.md) | [Dispensa PDF](./lezioni/99_DEEP_DIVE_TECNICO_E_SCENARI_ESAME/dispensa_99_DEEP_DIVE_TECNICO_E_SCENARI_ESAME.pdf) | [Slide PDF](./lezioni/99_DEEP_DIVE_TECNICO_E_SCENARI_ESAME/slide_99_DEEP_DIVE_TECNICO_E_SCENARI_ESAME.pdf) |
+<!-- UNIVERSITY_LECTURES_END -->

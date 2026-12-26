@@ -1,0 +1,135 @@
+\documentclass[aspectratio=169,10pt]{beamer}
+\usetheme{Madrid}
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage[italian]{babel}
+\usepackage{lmodern}
+\usepackage{booktabs}
+\usepackage{tabularx}
+\usepackage{array}
+\usepackage{xcolor}
+\usepackage{listings}
+
+\definecolor{navy}{HTML}{0F172A}
+\definecolor{academicblue}{HTML}{1D4ED8}
+\definecolor{tealaccent}{HTML}{0F766E}
+\definecolor{warmorange}{HTML}{C2410C}
+\definecolor{softbg}{HTML}{F1F5F9}
+
+\setbeamercolor{palette primary}{bg=navy,fg=white}
+\setbeamercolor{palette secondary}{bg=academicblue,fg=white}
+\setbeamercolor{palette tertiary}{bg=tealaccent,fg=white}
+\setbeamercolor{structure}{fg=academicblue}
+\setbeamercolor{frametitle}{bg=navy,fg=white}
+\setbeamercolor{title}{bg=navy,fg=white}
+\setbeamercolor{block title}{bg=academicblue,fg=white}
+\setbeamercolor{block body}{bg=softbg,fg=black}
+\setbeamercolor{block title example}{bg=tealaccent,fg=white}
+\setbeamercolor{block title alerted}{bg=warmorange,fg=white}
+\setbeamertemplate{navigation symbols}{}
+
+\lstset{
+    basicstyle=\ttfamily\scriptsize,
+    backgroundcolor=\color{softbg},
+    frame=single,
+    rulecolor=\color{navy!25},
+    breaklines=true,
+    columns=fullflexible
+}
+
+\title[03 VAGRANT --- Lez. 03]{Lezione 03: Modulo 02: Ingegneria del \texttt{Vagrantfile} (Ruby DSL), Gestione Box e Performance delle Synced Folders}
+\subtitle{Corso Universitario --- 03 VAGRANT}
+\author[Accademia LEARN]{Accademia LEARN}
+\institute[LEARN]{Materiale Didattico Ufficiale}
+\date{A.A. 2026/2027}
+
+\begin{document}
+
+\begin{frame}
+    \titlepage
+\end{frame}
+
+\begin{frame}{Agenda della Lezione 03}
+    \begin{enumerate}
+        \item 1. L'Ordine di Caricamento e Merge dei \texttt{Vagrantfile}
+        \item 2. Scrivere \texttt{Vagrantfile} Dinamici e Parametrizzati (Ruby DSL Pattern)
+        \item 3. Il Collo di Bottiglia delle \texttt{Synced Folders}: Matrice delle Performance I/O
+    \end{enumerate}
+\end{frame}
+
+\begin{frame}[fragile,allowframebreaks]{Inquadramento e Obiettivi}
+\begin{exampleblock}{Nota Accademica}
+\textbf{Obiettivo per il System Designer}: Sfruttare il fatto che un \texttt{Vagrantfile} non è un file statico JSON/YAML ma un vero \textbf{programma Ruby eseguibile} (permettendo parametrizzazione, cicli e caricamento dinamico), comprendere l'architettura interna delle \textbf{Vagrant Boxes} e risolvere il \textbf{collo di bottiglia I/O delle Synced Folders} scegliendo il driver giusto (\texttt{virtiofs}/\texttt{9p}, \texttt{NFS}, \texttt{rsync}, \texttt{vboxsf}).
+\end{exampleblock}
+\end{frame}
+
+\begin{frame}[fragile,allowframebreaks]{1. L'Ordine di Caricamento e Merge dei \texttt{Vagrantfile}}
+Quando esegui \texttt{vagrant up}, Vagrant non legge un solo \texttt{Vagrantfile}, ma **unisce (merge) fino a 4 \texttt{Vagrantfile} in cascata** (l'ultimo sovrascrive i precedenti):\par\smallskip
+\begin{enumerate}
+  \item **Il \texttt{Vagrantfile} impacchettato dentro la \texttt{.box}** (definisce i default del creatore della Box, es. MAC address o user \texttt{vagrant}).
+  \item **Il \texttt{Vagrantfile} globale del tuo utente** (\texttt{\textasciitilde{}/.vagrant.d/Vagrantfile} --- utilissimo per impostare plugin, proxy aziendali o chiavi SSH comuni a tutti i tuoi progetti!).
+  \item **Il \texttt{Vagrantfile} della directory del tuo progetto** (quello che committi su Git).
+  \item \textbf{Eventuali configurazioni Provider-Specific} dentro il blocco \texttt{config.vm.provider}.
+\end{enumerate}
+\end{frame}
+
+\begin{frame}[fragile,allowframebreaks]{2. Scrivere \texttt{Vagrantfile} Dinamici e Parametrizzati (Ruby DSL Pattern)}
+Poiché il \texttt{Vagrantfile} è codice Ruby, un System Designer evita di copiare-incollare blocchi ripetitivi e separa i \textbf{Dati della Topologia} dalla \textbf{Logica di Creazione}:\par\smallskip
+\begin{lstlisting}
+# -*- mode: ruby -*-
+# vi: set ft=ruby :
+
+# Possiamo leggere variabili d'ambiente dal terminale (es: VM_RAM=2048 vagrant up)!
+DEFAULT_RAM  = ENV.fetch("VM_RAM", "1024").to_i
+DEFAULT_CPUS = ENV.fetch("VM_CPUS", "2").to_i
+BOX_IMAGE    = "debian/bookworm64"
+
+Vagrant.configure("2") do |config|
+  config.vm.box = BOX_IMAGE
+  # Disabilita il check di aggiornamento a ogni avvio per velocizzare i lab offline:
+  config.vm.box_check_update = false
+
+  # Supporto simultaneo Multi-Provider (funziona sia su VirtualBox che su KVM/libvirt!)
+  config.vm.provider "virtualbox" do |vb|
+    vb.memory = DEFAULT_RAM
+# ...
+\end{lstlisting}
+\end{frame}
+
+\begin{frame}[fragile,allowframebreaks]{3. Il Collo di Bottiglia delle \texttt{Synced Folders}: Matrice delle Performance I/O}
+Di default, Vagrant monta automaticamente la cartella del tuo progetto (dove si trova il \texttt{Vagrantfile}, cioè \texttt{.}) dentro la Macchina Virtuale sul percorso **\texttt{/vagrant}**:\par\smallskip
+\begin{lstlisting}
+config.vm.synced_folder ".", "/vagrant"
+\end{lstlisting}
+\textbf{Il Problema Architetturale}: Se dentro \texttt{/vagrant} esegui un'applicazione con \textbf{migliaia di piccoli file} (es. \texttt{node\_modules} di Node.js, \texttt{vendor/} di PHP/Composer, \texttt{.venv} di Python, o un build \texttt{cargo}/\texttt{webpack}), con il driver di default di VirtualBox (\texttt{vboxsf}) le prestazioni di lettura/scrittura possono crollare di \textbf{10x--50x} rispetto al disco nativo della VM!\par\smallskip
+\medskip\textbf{\textcolor{academicblue}{Matrice Decisionale dei Driver \texttt{synced\_folder}}}\par\smallskip
+\par\vspace{4pt}
+{\scriptsize
+\begin{tabularx}{\textwidth}{>{\raggedright\arraybackslash}p{0.20\textwidth} >{\raggedright\arraybackslash}p{0.22\textwidth} >{\raggedright\arraybackslash}p{0.24\textwidth} >{\raggedright\arraybackslash}X}
+\toprule
+\textbf{Tipo di Synced Folder} & \textbf{Direzione Sincronizzazione} & \textbf{Performance su Migliaia di File} & \textbf{Configurazione \& Quando Sceglierla} \\
+\midrule
+**Default (\texttt{vboxsf})** & Bidirezionale in tempo reale & \textbf{Bassa} (elevato overhead per ogni syscall \texttt{stat()}/\texttt{open()}). & Va bene per script di configurazione, pochi file sorgente o log. **Evitare per \texttt{node\_modules} o database!** \\
+**\texttt{virtiofs} / \texttt{9p}*\textit{ }(KVM / \texttt{libvirt})* & Bidirezionale in tempo reale & \textbf{Molto Alta} (usa la memoria condivisa dell'Hypervisor KVM). & \texttt{type: "virtiofs"} o \texttt{type: "9p"}: la scelta migliore su Linux con \texttt{vagrant-libvirt}. \\
+**\texttt{nfs}** & Bidirezionale in tempo reale & \textbf{Alta} (caching del protocollo NFS nel kernel Linux). & \texttt{type: "nfs"}: richiede una \texttt{private\_network} e \texttt{nfs-kernel-server} sull'host. \\
+**\texttt{rsync}** & **Unidirezionale (\texttt{Host -> Guest})** (al boot o con \texttt{vagrant rsync-auto}) & \textbf{Massima (100\% Nativa!)} perché i file vengono copiati sul vero disco \texttt{ext4}/\texttt{xfs} interno della VM! & \texttt{type: "rsync"}, \texttt{rsync\_\_exclude: [".git/", "node\_modules/"]}. Ideale quando vuoi zero penalità I/O dentro la VM. \\
+**Disabilitata (\texttt{disabled: true})** & Nessuna & N/A & \texttt{config.vm.synced\_folder ".", "/vagrant", disabled: true} --- \textbf{Best practice per VM di database o nodi cluster puri} che non devono accedere ai file dell'Host! \\
+\bottomrule
+\end{tabularx}}
+\par\vspace{4pt}
+\begin{alertblock}{Attenzione \& Trappola di Produzione}
+**Non mettere MAI la directory dati di un Database (\texttt{/var/lib/postgresql/data} o \texttt{/var/lib/mysql}) dentro \texttt{/vagrant} (Synced Folder)!**\\ I database richiedono lock atomici sugli inode, \texttt{fsync()} diretti e permessi \texttt{UID/GID} precisi che i filesystem condivisi (\texttt{vboxsf}/\texttt{NFS}) non supportano correttamente, portando a corruzione del database o errori \texttt{Operation not permitted}. I dati del database devono risiedere \textbf{sempre sul disco virtuale interno nativo della VM}!
+\end{alertblock}
+\end{frame}
+
+\begin{frame}{Riepilogo e Prossimi Passi}
+    \begin{exampleblock}{Metodo di Studio Universitario}
+        \begin{enumerate}
+            \item Rileggi la \textbf{Dispensa PDF} completa e gli appunti Markdown del capitolo.
+            \item Esegui i laboratori pratici nella cartella \texttt{labs/} del corso.
+            \item Mettiti alla prova con i quesiti in \texttt{exam\_prep/} (se presenti) e consulta i testi in \texttt{BOOKS\_FREE\_PDF/}.
+        \end{enumerate}
+    \end{exampleblock}
+\end{frame}
+
+\end{document}

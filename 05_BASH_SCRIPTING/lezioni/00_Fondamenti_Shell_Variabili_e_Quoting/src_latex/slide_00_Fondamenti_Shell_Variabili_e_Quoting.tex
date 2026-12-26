@@ -1,0 +1,175 @@
+\documentclass[aspectratio=169,10pt]{beamer}
+\usetheme{Madrid}
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage[italian]{babel}
+\usepackage{lmodern}
+\usepackage{booktabs}
+\usepackage{tabularx}
+\usepackage{array}
+\usepackage{xcolor}
+\usepackage{listings}
+
+\definecolor{navy}{HTML}{0F172A}
+\definecolor{academicblue}{HTML}{1D4ED8}
+\definecolor{tealaccent}{HTML}{0F766E}
+\definecolor{warmorange}{HTML}{C2410C}
+\definecolor{softbg}{HTML}{F1F5F9}
+
+\setbeamercolor{palette primary}{bg=navy,fg=white}
+\setbeamercolor{palette secondary}{bg=academicblue,fg=white}
+\setbeamercolor{palette tertiary}{bg=tealaccent,fg=white}
+\setbeamercolor{structure}{fg=academicblue}
+\setbeamercolor{frametitle}{bg=navy,fg=white}
+\setbeamercolor{title}{bg=navy,fg=white}
+\setbeamercolor{block title}{bg=academicblue,fg=white}
+\setbeamercolor{block body}{bg=softbg,fg=black}
+\setbeamercolor{block title example}{bg=tealaccent,fg=white}
+\setbeamercolor{block title alerted}{bg=warmorange,fg=white}
+\setbeamertemplate{navigation symbols}{}
+
+\lstset{
+    basicstyle=\ttfamily\scriptsize,
+    backgroundcolor=\color{softbg},
+    frame=single,
+    rulecolor=\color{navy!25},
+    breaklines=true,
+    columns=fullflexible
+}
+
+\title[05 BASH SCRIPTING --- Lez. 01]{Lezione 01: Modulo 00: Fondamenti della Shell, Quoting, Parameter Expansion e Array}
+\subtitle{Corso Universitario --- 05 BASH SCRIPTING}
+\author[Accademia LEARN]{Accademia LEARN}
+\institute[LEARN]{Materiale Didattico Ufficiale}
+\date{A.A. 2026/2027}
+
+\begin{document}
+
+\begin{frame}
+    \titlepage
+\end{frame}
+
+\begin{frame}{Agenda della Lezione 01}
+    \begin{enumerate}
+        \item 1. Shebang, \texttt{PATH}, Builtins ed Exit Codes (\texttt{\$?})
+        \item 2. La Regola d'Oro del Quoting (\texttt{'...'} vs \texttt{"..."} vs Senza Apici)
+        \item 3. Parameter Expansion Avanzata (\texttt{\$\{VAR...\}}): Velocità Pura senza Fork di Processi!
+        \item 4. Variabili Speciali e Array (\texttt{Indexed} \& \texttt{Associative})
+    \end{enumerate}
+\end{frame}
+
+\begin{frame}[fragile,allowframebreaks]{Inquadramento e Obiettivi}
+\begin{exampleblock}{Nota Accademica}
+\textbf{Obiettivo per il System Administrator}: Scrivere Bash senza "tirare a indovinare" tra apici singoli, doppi apici e graffe. Capire come Bash espande variabili e percorsi elimina il 90\% dei bug catastrofici (come un \texttt{rm -rf \$DIR/} che diventa \texttt{rm -rf /} se \texttt{\$DIR} è vuota!).
+\end{exampleblock}
+\end{frame}
+
+\begin{frame}[fragile,allowframebreaks]{1. Shebang, \texttt{PATH}, Builtins ed Exit Codes (\texttt{\$?})}
+Ogni script Bash professionale inizia alla riga 1 con lo \textbf{Shebang}:\par\smallskip
+\begin{lstlisting}
+#!/usr/bin/env bash
+\end{lstlisting}
+\begin{itemize}
+  \item *Perché \texttt{\#!/usr/bin/env bash} invece di \texttt{\#!/bin/bash}?* Perché cerca \texttt{bash} nel \texttt{PATH} di sistema, rendendo lo script portabile tra Debian, RHEL, Alpine, macOS e BSD (dove Bash si trova spesso in \texttt{/usr/local/bin/bash}).
+\end{itemize}
+\medskip\textbf{\textcolor{academicblue}{Come funziona l'Exit Code (\texttt{\$?})}}\par\smallskip
+In Linux, **ogni singolo comando che termina restituisce un numero intero da \texttt{0} a \texttt{255}\textbf{ salvato nella variabile speciale }\texttt{\$?}**:\par\smallskip
+\begin{itemize}
+  \item **\texttt{0}\textbf{ = }Successo** (\texttt{true}).
+  \item **\texttt{1} -- \texttt{255}\textbf{ = }Errore / Fallimento** (\texttt{false}).
+  \item Operatori logici basati sull'Exit Code:
+  \item \texttt{cmd1 \&\& cmd2}: esegue \texttt{cmd2} \textbf{solo se} \texttt{cmd1} ha restituito \texttt{0} (AND).
+  \item \texttt{cmd1 || cmd2}: esegue \texttt{cmd2} \textbf{solo se} \texttt{cmd1} ha fallito (\texttt{!= 0}) (OR).
+  \item \texttt{cmd1 ; cmd2}: esegue \texttt{cmd2} \textbf{comunque}, ignorando se \texttt{cmd1} ha fallito.
+\end{itemize}
+\end{frame}
+
+\begin{frame}[fragile,allowframebreaks]{2. La Regola d'Oro del Quoting (\texttt{'...'} vs \texttt{"..."} vs Senza Apici)}
+Uno degli errori più gravi in Bash è lasciare le variabili senza virgolette (\textit{unquoted}), causando \textbf{Word Splitting} (spezzamento sugli spazi) e \textbf{Globbing} (espansione indesiderata di \texttt{*} e \texttt{?}).\par\smallskip
+\par\vspace{4pt}
+{\scriptsize
+\begin{tabularx}{\textwidth}{>{\raggedright\arraybackslash}p{0.20\textwidth} >{\raggedright\arraybackslash}p{0.22\textwidth} >{\raggedright\arraybackslash}p{0.24\textwidth} >{\raggedright\arraybackslash}X}
+\toprule
+\textbf{Sintassi} & \textbf{Espande \texttt{\$VAR} e \texttt{\$(cmd)}?} & \textbf{Protegge Spazi e \texttt{*}?} & \textbf{Quando usarla} \\
+\midrule
+**\texttt{"\$VAR"}*\textit{ }(Doppi apici)* & \textbf{SÌ} & \textbf{SÌ} & \textbf{SEMPRE (95\% dei casi)!} Passa il valore della variabile come un singolo argomento sicuro anche se contiene spazi (es. \texttt{rm -f "\$file"}). \\
+**\texttt{'testo \$VAR'}*\textit{ }(Apici singoli)* & \textbf{NO} (Letterale puro!) & \textbf{SÌ} & Quando vuoi passare una stringa \textbf{esattamente com'è} senza che Bash interpreti \texttt{\$} (es. pattern \texttt{awk '\{print \$1\}'}, regex \texttt{grep}, password con \texttt{\$}). \\
+**\texttt{\$VAR}*\textit{ }(Senza apici)* & SÌ & \textbf{NO!} & \textbf{Quasi MAI!} (Solo quando vuoi intenzionalmente dividere una lista di argomenti separati da spazi). \\
+\bottomrule
+\end{tabularx}}
+\par\vspace{4pt}
+\medskip\textbf{\textcolor{academicblue}{Command Substitution: Usa sempre \texttt{\$(...)}, mai i backtick `\texttt{ }...\texttt{ }`}}\par\smallskip
+\begin{lstlisting}
+#  Moderno, leggibile e annidabile:
+TODAY=$(date +%Y-%m-%d)
+HOST_IP=$(hostname -I | awk '{print $1}')
+
+#  Vecchio stile deprecato (difficile da leggere e annidare):
+TODAY=`date +%Y-%m-%d`
+\end{lstlisting}
+\end{frame}
+
+\begin{frame}[fragile,allowframebreaks]{3. Parameter Expansion Avanzata (\texttt{\$\{VAR...\}}): Velocità Pura senza Fork di Processi!}
+Un SysAdmin senior sa che chiamare \texttt{sed}, \texttt{awk} o \texttt{basename} dentro un ciclo da 10.000 iterazioni rallenta enormemente lo script perché il kernel deve fare 10.000 \texttt{fork()} + \texttt{exec()}. La \textbf{Parameter Expansion} nativa di Bash fa tutto in memoria in microsecondi!\par\smallskip
+\par\vspace{4pt}
+{\scriptsize
+\begin{tabularx}{\textwidth}{>{\raggedright\arraybackslash}p{0.24\textwidth} >{\raggedright\arraybackslash}p{0.28\textwidth} >{\raggedright\arraybackslash}X}
+\toprule
+\textbf{Sintassi \texttt{\$\{...\}}} & \textbf{Significato} & \textbf{Esempio Pratico (\texttt{FILE="/var/log/nginx/access.log.gz"})} \\
+\midrule
+**\texttt{\$\{VAR:-default\}}** & Usa \texttt{default} se \texttt{VAR} è vuota o non definita. & \texttt{PORT="\$\{APP\_PORT:-8080\}"} \\
+**\texttt{\$\{VAR:?messaggio\}}** & \textbf{Fail-Fast!} Stampa \texttt{messaggio} ed \textbf{esce con errore} se \texttt{VAR} è vuota o non definita! & \texttt{: "\$\{DB\_PASSWORD:?ERRORE: Variabile DB\_PASSWORD mancante!\}"} \\
+**\texttt{\$\{\#VAR\}}** & Lunghezza della stringa in caratteri. & \texttt{\$\{\#FILE\}} \$\textbackslash{}rightarrow\$ \texttt{29} \\
+**\texttt{\$\{VAR\#pattern\}}** & Rimuove il match più \textbf{corto} dall'inizio (sinistra). & \texttt{\$\{FILE\#*/\}} \$\textbackslash{}rightarrow\$ \texttt{var/log/nginx/access.log.gz} \\
+**\texttt{\$\{VAR\#\#pattern\}}** & Rimuove il match più \textbf{lungo} dall'inizio (come \texttt{basename}!). & \texttt{\$\{FILE\#\#*/\}} \$\textbackslash{}rightarrow\$ \texttt{access.log.gz} \\
+**\texttt{\$\{VAR\%pattern\}}** & Rimuove il match più \textbf{corto} dalla fine (rimuove estensione!). & \texttt{\$\{FILE\%.gz\}} \$\textbackslash{}rightarrow\$ \texttt{/var/log/nginx/access.log} \\
+**\texttt{\$\{VAR\%\%pattern\}}** & Rimuove il match più \textbf{lungo} dalla fine (come \texttt{dirname}!). & \texttt{\$\{FILE\%/*\}} \$\textbackslash{}rightarrow\$ \texttt{/var/log/nginx} \\
+**\texttt{\$\{VAR/old/new\}}** & Sostituisce la prima occorrenza (\texttt{//old/new} = tutte!). & \texttt{\$\{FILE//log/txt\}} \\
+**\texttt{\$\{VAR,,\}} / \texttt{\$\{VAR\^{}\^{}\}}** & Converte tutto in \textbf{minuscolo} / \textbf{MAIUSCOLO}. & \texttt{ENV="\$\{ENV,,\}"} \\
+\bottomrule
+\end{tabularx}}
+\par\vspace{4pt}
+\end{frame}
+
+\begin{frame}[fragile,allowframebreaks]{4. Variabili Speciali e Array (\texttt{Indexed} \& \texttt{Associative})}
+\medskip\textbf{\textcolor{academicblue}{Le Variabili Posizionali di uno Script o Funzione}}\par\smallskip
+\begin{itemize}
+  \item \texttt{\$0}: Nome dello script eseguito.
+  \item \texttt{\$1}, \texttt{\$2}, ...: Primo, secondo argomento passato.
+  \item \texttt{\$\#}: Numero totale di argomenti passati.
+  \item **\texttt{"\$@"}\textbf{: }Tutti gli argomenti*\textit{ preservando gli spazi di ciascuno }(usa sempre \texttt{"\$@"}, quasi mai \texttt{\$*})*.
+  \item \texttt{\$\$}: PID del processo Bash corrente.
+  \item \texttt{\$!}: PID dell'ultimo processo avviato in background (\texttt{\&}).
+\end{itemize}
+\medskip\textbf{\textcolor{academicblue}{Array Indicizzati e Associativi (Dizionari Chiave-Valore in Bash 4+)}}\par\smallskip
+\begin{lstlisting}
+# 1. Array indicizzato (lista sicura anche per nomi con spazi!)
+SERVERS=("web-01.internal" "web-02.internal" "db-primary.internal")
+for srv in "${SERVERS[@]}"; do
+    echo "Controllo host: $srv"
+done
+echo "Totale server: ${#SERVERS[@]}"
+
+# 2. Array associativo (mappa chiave -> valore)
+declare -A SERVICE_PORTS=(
+    [nginx]=80
+    [postgres]=5432
+    [redis]=6379
+)
+for svc in "${!SERVICE_PORTS[@]}"; do
+    echo "Servizio $svc ascolta sulla porta ${SERVICE_PORTS[$svc]}"
+done
+\end{lstlisting}
+\end{frame}
+
+\begin{frame}{Riepilogo e Prossimi Passi}
+    \begin{exampleblock}{Metodo di Studio Universitario}
+        \begin{enumerate}
+            \item Rileggi la \textbf{Dispensa PDF} completa e gli appunti Markdown del capitolo.
+            \item Esegui i laboratori pratici nella cartella \texttt{labs/} del corso.
+            \item Mettiti alla prova con i quesiti in \texttt{exam\_prep/} (se presenti) e consulta i testi in \texttt{BOOKS\_FREE\_PDF/}.
+        \end{enumerate}
+    \end{exampleblock}
+\end{frame}
+
+\end{document}

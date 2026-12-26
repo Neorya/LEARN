@@ -1,0 +1,203 @@
+\documentclass[aspectratio=169,10pt]{beamer}
+\usetheme{Madrid}
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage[italian]{babel}
+\usepackage{lmodern}
+\usepackage{booktabs}
+\usepackage{tabularx}
+\usepackage{array}
+\usepackage{xcolor}
+\usepackage{listings}
+
+\definecolor{navy}{HTML}{0F172A}
+\definecolor{academicblue}{HTML}{1D4ED8}
+\definecolor{tealaccent}{HTML}{0F766E}
+\definecolor{warmorange}{HTML}{C2410C}
+\definecolor{softbg}{HTML}{F1F5F9}
+
+\setbeamercolor{palette primary}{bg=navy,fg=white}
+\setbeamercolor{palette secondary}{bg=academicblue,fg=white}
+\setbeamercolor{palette tertiary}{bg=tealaccent,fg=white}
+\setbeamercolor{structure}{fg=academicblue}
+\setbeamercolor{frametitle}{bg=navy,fg=white}
+\setbeamercolor{title}{bg=navy,fg=white}
+\setbeamercolor{block title}{bg=academicblue,fg=white}
+\setbeamercolor{block body}{bg=softbg,fg=black}
+\setbeamercolor{block title example}{bg=tealaccent,fg=white}
+\setbeamercolor{block title alerted}{bg=warmorange,fg=white}
+\setbeamertemplate{navigation symbols}{}
+
+\lstset{
+    basicstyle=\ttfamily\scriptsize,
+    backgroundcolor=\color{softbg},
+    frame=single,
+    rulecolor=\color{navy!25},
+    breaklines=true,
+    columns=fullflexible
+}
+
+\title[CEH V13 --- Lez. 05]{Lezione 05: 05 --- Web Application, API, Wireless \& Mobile Security (Moduli 13--17)}
+\subtitle{Corso Universitario --- CEH V13}
+\author[Accademia LEARN]{Accademia LEARN}
+\institute[LEARN]{Materiale Didattico Ufficiale}
+\date{A.A. 2026/2027}
+
+\begin{document}
+
+\begin{frame}
+    \titlepage
+\end{frame}
+
+\begin{frame}{Agenda della Lezione 05}
+    \begin{enumerate}
+        \item 1. Web Server \& Web Application Security (Moduli 13--14)
+        \item 2. SQL Injection --- SQLi (Modulo 15)
+        \item 3. API Security (OWASP API Top 10)
+        \item 4. Wireless Networks Security (Modulo 16)
+        \item 5. Mobile Platform Security (Modulo 17)
+    \end{enumerate}
+\end{frame}
+
+\begin{frame}[fragile,allowframebreaks]{Inquadramento e Obiettivi}
+Questo capitolo copre uno dei blocchi più pesanti sia dell'esame \texttt{312-50} sia del \texttt{CEH Practical}: sicurezza di \textbf{Web Server}, \textbf{Web Application} (OWASP Top 10, SQLi, XSS, SSRF, API Security), \textbf{Reti Wireless (WEP/WPA2/WPA3)} e \textbf{Piattaforme Mobile}.\par\smallskip
+\end{frame}
+
+\begin{frame}[fragile,allowframebreaks]{1. Web Server \& Web Application Security (Moduli 13--14)}
+\medskip\textbf{\textcolor{academicblue}{1.1 Architettura HTTP e Header di Sicurezza Fondamentali}}\par\smallskip
+Un Web Server ben configurato riduce drasticamente la superficie d'attacco applicativa mediante header HTTP difensivi:\par\smallskip
+\par\vspace{4pt}
+{\scriptsize
+\begin{tabularx}{\textwidth}{>{\raggedright\arraybackslash}p{0.24\textwidth} >{\raggedright\arraybackslash}p{0.28\textwidth} >{\raggedright\arraybackslash}X}
+\toprule
+\textbf{Header HTTP Difensivo} & \textbf{Scopo Principale} & \textbf{Esempio Raccomandato} \\
+\midrule
+\texttt{Strict-Transport-Security} (HSTS) & Forza il browser a usare sempre HTTPS (anti SSL-stripping) & \texttt{max-age=31536000; includeSubDomains} \\
+\texttt{Content-Security-Policy} (CSP) & Controlla le sorgenti consentite per script, immagini e frame (difesa primaria contro \textbf{XSS}) & \texttt{default-src 'self'; script-src 'self'} \\
+\texttt{X-Frame-Options} / \texttt{frame-ancestors} & Impedisce il caricamento in \texttt{<iframe>} esterni (anti \textbf{Clickjacking}) & \texttt{DENY} o \texttt{SAMEORIGIN} \\
+\texttt{X-Content-Type-Options} & Impedisce il MIME-sniffing del browser & \texttt{nosniff} \\
+\texttt{Referrer-Policy} & Evita il leak di URL sensibili nell'header \texttt{Referer} & \texttt{strict-origin-when-cross-origin} \\
+\bottomrule
+\end{tabularx}}
+\par\vspace{4pt}
+\medskip\textbf{\textcolor{academicblue}{1.2 OWASP Top 10 \& Vulnerabilità Web Critiche (Concetti e Mitigazioni)}}\par\smallskip
+\par\vspace{4pt}
+{\scriptsize
+\begin{tabularx}{\textwidth}{>{\raggedright\arraybackslash}p{0.24\textwidth} >{\raggedright\arraybackslash}p{0.28\textwidth} >{\raggedright\arraybackslash}X}
+\toprule
+\textbf{Vulnerabilità} & \textbf{Meccanismo Concettuale} & \textbf{Mitigazione Primaria} \\
+\midrule
+\textbf{Broken Access Control (IDOR)} & L'app non verifica che l'utente autenticato sia autorizzato ad accedere a una risorsa (es. modifica di \texttt{?invoice\_id=1042} in \texttt{1043}). & Controllo di autorizzazione \textbf{lato server} per ogni richiesta (RBAC/ABAC) e uso di UUID non prevedibili. \\
+\textbf{Cross-Site Scripting (XSS)} & Iniezione di codice client-side (JavaScript) non sanitizzato in pagine viste da altri utenti. Tre tipi: \textbf{Reflected} (via URL), \textbf{Stored/Persistent} (salvato su DB), \textbf{DOM-based} (lato client JS). & \textbf{Output Encoding} contestuale (HTML/JS/URL), \textbf{Content Security Policy (CSP)}, cookie \texttt{HttpOnly}. \\
+\textbf{SSRF (Server-Side Request Forgery)} & L'applicazione effettua richieste HTTP verso URL forniti dall'utente, permettendo di raggiungere servizi interni non esposti (es. endpoint metadati cloud \texttt{169.254.169.254}). & \textbf{Allowlist} rigorosa di domini/IP consentiti, blocco di indirizzi privati/loopback/link-local, \textbf{IMDSv2} su AWS. \\
+\textbf{Directory / Path Traversal} & Manipolazione di percorsi file (es. \texttt{../}) per leggere file fuori dalla web root. & Non passare input utente direttamente a funzioni filesystem; usare mappature indirect ID e canonicalizzazione dei percorsi. \\
+\textbf{XXE (XML External Entity)} & Parser XML configurati per risolvere entità esterne (\texttt{DOCTYPE}/\texttt{ENTITY}) che consentono lettura file locali o SSRF. & Disabilitare DTD ed External Entities nel parser XML; preferire \textbf{JSON}. \\
+\textbf{Insecure Deserialization} & Deserializzazione di oggetti non fidati che altera la logica applicativa o innesca esecuzione di codice. & Evitare formati binari nativi su input non fidati; usare JSON con validazione schema e firma integrità (HMAC). \\
+\textbf{Command Injection} & Concatenazione di input utente in chiamate di sistema (\texttt{system()}, \texttt{exec()}). & Evitare la shell di sistema; usare API native del linguaggio e passare argomenti come array separati con validazione stretta. \\
+\bottomrule
+\end{tabularx}}
+\par\vspace{4pt}
+\begin{exampleblock}{Nota Accademica}
+\textbf{Trappola d'esame}: Non confondere \textbf{XSS} e \textbf{CSRF}. Nell'\textbf{XSS} l'attaccante sfrutta la \textit{fiducia che il browser dell'utente ripone nel sito} (eseguendo script nel contesto del sito); nel \textbf{CSRF} l'attaccante sfrutta la \textit{fiducia che il sito ripone nel browser autenticato dell'utente} (inviando azioni non volute tramite cookie inviati automaticamente). Difesa CSRF: \textbf{Anti-CSRF Token} + **\texttt{SameSite} cookie**.
+\end{exampleblock}
+\end{frame}
+
+\begin{frame}[fragile,allowframebreaks]{2. SQL Injection --- SQLi (Modulo 15)}
+La \textbf{SQL Injection} si verifica quando input non fidati vengono concatenati direttamente nella costruzione di query SQL, permettendo di alterare la logica della query stessa.\par\smallskip
+\medskip\textbf{\textcolor{academicblue}{2.1 Classificazione delle Tipologie di SQLi}}\par\smallskip
+\begin{lstlisting}
+                         +-------------------+
+                         |   SQL Injection   |
+                         +---------+---------+
+                                   |
+          +------------------------+------------------------+
+          |                        |                        |
+   +------v-------+        +-------v--------+       +-------v--------+
+   |   In-Band    |        |  Inferential   |       |  Out-of-Band   |
+   |  (Classica)  |        |    (Blind)     |       |     (OOB)      |
+   +------+-------+        +-------+--------+       +----------------+
+          |                        |                (Canale DNS/HTTP
+   - Error-Based            - Boolean-Based          separato)
+   - UNION-Based            - Time-Based
+\end{lstlisting}
+\begin{itemize}
+  \item \textbf{In-Band (Error-Based \& UNION-Based)}: Il risultato o il messaggio di errore del DBMS viene restituito direttamente nella stessa risposta HTTP.
+  \item \textbf{Inferential (Blind --- Boolean-Based \& Time-Based)}: L'applicazione non restituisce errori né dati diretti; la condizione viene dedotta dal cambiamento nella risposta della pagina (vero/falso) oppure dal ritardo temporale della risposta.
+  \item \textbf{Out-of-Band (OOB)}: I dati o la conferma vengono inviati su un canale alternativo (es. risoluzione DNS o richiesta HTTP iniziata dal database server).
+\end{itemize}
+\medskip\textbf{\textcolor{academicblue}{2.2 Codice Vulnerabile vs Codice Sicuro (Remediation Definitiva)}}\par\smallskip
+L'unica difesa strutturale e definitiva contro la SQL Injection è la separazione netta tra codice SQL e dati tramite \textbf{Parameterized Queries (Prepared Statements)} o \textbf{Stored Procedures parametrizzate}:\par\smallskip
+\begin{lstlisting}
+# VULNERABILE: concatenazione diretta di input utente nella stringa SQL
+# query = f"SELECT id, username FROM users WHERE username = '{user_input}'"
+
+# SICURO: Prepared Statement / Parameterized Query (il driver tratta l'input come puro dato)
+cursor.execute(
+    "SELECT id, username FROM users WHERE username = %s",
+    (user_input,)
+)
+\end{lstlisting}
+Altre difese in profondità: \textit{Least Privilege} sull'account DB dell'applicazione (mai usare \texttt{sa} o \texttt{root}), disabilitare messaggi di errore SQL dettagliati in produzione, validazione input \textit{allowlist}, WAF come controllo compensativo.\par\smallskip
+\end{frame}
+
+\begin{frame}[fragile,allowframebreaks]{3. API Security (OWASP API Top 10)}
+Le applicazioni moderne (SPA, Mobile, Microservizi) espongono API \textbf{REST}, \textbf{GraphQL} e \textbf{gRPC}:\par\smallskip
+\begin{itemize}
+  \item \textbf{BOLA (Broken Object Level Authorization)}: Equivalente API dell'IDOR (\texttt{GET /api/v1/orders/5512} accessibile da altro utente). È stabilmente al \#1 della OWASP API Top 10.
+  \item \textbf{BFLA (Broken Function Level Authorization)}: Utente standard che invoca endpoint amministrativi (\texttt{DELETE /api/v1/admin/users/10}).
+  \item \textbf{JWT (JSON Web Token) Security}: Un JWT ha 3 parti Base64URL (\texttt{Header.Payload.Signature}).
+  \item Rischi comuni: accettazione dell'algoritmo \texttt{"alg": "none"}, confusione tra algoritmo asimmetrico (\texttt{RS256}) e simmetrico (\texttt{HS256}), segreti HMAC deboli, mancata verifica della scadenza (\texttt{exp}).
+  \item \textbf{Difesa}: Imporre lato server l'algoritmo atteso, usare chiavi robuste o RS256/ES256, validare \texttt{iss}, \texttt{aud}, \texttt{exp}, e non salvare dati segreti nel payload (è solo codificato in Base64, non cifrato!).
+  \item \textbf{Rate Limiting \& Schema Validation}: Proteggono da \textit{Unrestricted Resource Consumption} e \textit{Mass Assignment} (filtrare sempre i campi aggiornabili tramite DTO espliciti).
+\end{itemize}
+\end{frame}
+
+\begin{frame}[fragile,allowframebreaks]{4. Wireless Networks Security (Modulo 16)}
+\medskip\textbf{\textcolor{academicblue}{4.1 Confronto Protocolli di Sicurezza Wi-Fi (Domanda Garantita all'Esame)}}\par\smallskip
+\par\vspace{4pt}
+{\scriptsize
+\begin{tabularx}{\textwidth}{>{\raggedright\arraybackslash}p{0.16\textwidth} >{\raggedright\arraybackslash}X >{\raggedright\arraybackslash}X >{\raggedright\arraybackslash}X >{\raggedright\arraybackslash}X}
+\toprule
+\textbf{Standard} & \textbf{Crittografia} & \textbf{Integrità} & \textbf{Scambio Chiavi / Auth} & \textbf{Stato di Sicurezza} \\
+\midrule
+\textbf{WEP} & RC4 (IV 24-bit corto) & CRC-32 (non crittografico) & Chiave statica & \textbf{Completamente insicuro} (riuso IV) \\
+\textbf{WPA} & TKIP (basato su RC4) & Michael (MIC) & 4-Way Handshake / PSK & \textbf{Deprecato / Insicuro} \\
+\textbf{WPA2} & \textbf{AES-CCMP} & CBC-MAC & 4-Way Handshake (PSK o 802.1X) & Sicuro con 802.1X; WPA2-PSK esposto ad analisi offline dell'handshake e KRACK su client non patchati \\
+\textbf{WPA3} & \textbf{AES-CCMP / GCMP-256} & GMAC & \textbf{SAE (Simultaneous Authentication of Equals / Dragonfly)} & \textbf{Standard Raccomandato}: \textbf{Forward Secrecy}, resistenza a dizionario offline, \textbf{PMF (802.11w)} obbligatorio \\
+\bottomrule
+\end{tabularx}}
+\par\vspace{4pt}
+\begin{exampleblock}{Nota Accademica}
+\textbf{Trappola d'esame}: \textbf{WPA3-Personal} sostituisce il classico 4-Way Handshake PSK con \textbf{SAE (Simultaneous Authentication of Equals)} basato sull'algoritmo \textbf{Dragonfly}, impedendo l'analisi offline delle password anche se l'handshake viene catturato e introducendo la \textbf{Perfect Forward Secrecy (PFS)}. Inoltre rende obbligatorio \textbf{PMF (Protected Management Frames --- 802.11w)} contro i frame di deautenticazione falsificati.
+\end{exampleblock}
+\medskip\textbf{\textcolor{academicblue}{4.2 Minacce Wireless e Contromisure}}\par\smallskip
+\begin{itemize}
+  \item \textbf{Rogue Access Point \& Evil Twin}: Un AP non autorizzato (o che clona l'SSID aziendale con segnale più forte) per intercettare credenziali tramite \textit{Captive Portal} fasullo.
+  \item \textbf{Difesa}: \textbf{WIPS/WIDS} (Wireless Intrusion Prevention), autenticazione mutua basata su certificati (\textbf{WPA3-Enterprise / 802.1X EAP-TLS}) e NAC (802.1X su porte switch cablate).
+  \item \textbf{WPS (Wi-Fi Protected Setup)}: Il PIN a 8 cifre viene validato in due metà separate, riducendo drasticamente lo spazio di ricerca. \textit{Difesa}: \textbf{Disabilitare WPS}.
+  \item \textbf{Bluetooth}: \textbf{Bluejacking} (invio messaggi non richiesti --- fastidio), \textbf{Bluesnarfing} (furto dati/rubrica senza consenso), \textbf{Bluebugging} (controllo completo del dispositivo). \textit{Difesa}: Disabilitare Bluetooth quando non in uso, modalità non rilevabile, aggiornare firmware.
+\end{itemize}
+\end{frame}
+
+\begin{frame}[fragile,allowframebreaks]{5. Mobile Platform Security (Modulo 17)}
+\begin{itemize}
+  \item \textbf{Architettura Android vs iOS}:
+  \item \textbf{Android}: Basato su Linux kernel, applicazioni in formato \texttt{.apk}/\texttt{.aab} isolate tramite UID univoco (\textit{Application Sandbox}), permessi in \texttt{AndroidManifest.xml}. Rischi tipici: sideloading di APK non fidati, \textbf{Rooting} (rimozione sandbox), archiviazione dati in chiaro (\texttt{SharedPreferences}/SQLite non cifrati).
+  \item \textbf{iOS}: Architettura chiusa, firma obbligatoria del codice, \textbf{Secure Enclave} per chiavi crittografiche e biometria. Rischio principale: \textbf{Jailbreaking} (aggiramento della firma e della sandbox).
+  \item \textbf{OWASP Mobile Top 10 \& Difese}:
+  \item \textbf{Certificate Pinning}: Impedisce l'intercettazione TLS da parte di proxy non fidati.
+  \item \textbf{MDM / UEM (Mobile Device Management)}: Gestione centralizzata di policy BYOD/COPE, cifratura dispositivo, containerizzazione dati aziendali e \textbf{Remote Wipe} in caso di smarrimento.
+\end{itemize}
+\end{frame}
+
+\begin{frame}{Riepilogo e Prossimi Passi}
+    \begin{exampleblock}{Metodo di Studio Universitario}
+        \begin{enumerate}
+            \item Rileggi la \textbf{Dispensa PDF} completa e gli appunti Markdown del capitolo.
+            \item Esegui i laboratori pratici nella cartella \texttt{labs/} del corso.
+            \item Mettiti alla prova con i quesiti in \texttt{exam\_prep/} (se presenti) e consulta i testi in \texttt{BOOKS\_FREE\_PDF/}.
+        \end{enumerate}
+    \end{exampleblock}
+\end{frame}
+
+\end{document}

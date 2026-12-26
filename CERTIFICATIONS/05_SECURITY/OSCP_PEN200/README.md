@@ -52,3 +52,20 @@ Guida di studio strutturata in italiano per la preparazione alla certificazione 
 - **Gestione del tempo**: Suddividere le 24 ore in blocchi da 2–3 ore con pause regolari; documentare ogni evidenza in tempo reale.
 - **Documentazione**: Raccogliere screenshot puliti, hostname, indirizzi IP e passi riproducibili fin dall'inizio per facilitare la fase di reporting.
 - **Prioritizzazione**: Affrontare in modo ordinato l'ambiente Active Directory (40 punti) e le macchine standalone, evitando di bloccarsi su un singolo vettore senza rivedere l'inventario iniziale.
+
+---
+
+<!-- UNIVERSITY_LECTURES_START -->
+## 🎓 Lezioni Universitarie (Dispense LaTeX→PDF & Slide Beamer 16:9)
+
+Ogni capitolo del corso dispone di **Dispensa Universitaria PDF** e **Slide Beamer 16:9 PDF** (con sorgenti `.tex` in `lezioni/<capitolo>/src_latex/`):
+
+| Lez. | Argomento | Appunti MD | Dispensa PDF | Slide Beamer 16:9 |
+| :---: | :--- | :---: | :---: | :---: |
+| **01** | 01 — Metodologia & Enumeration Sistematica | [MD](./docs/01_metodologia_enumeration.md) | [Dispensa PDF](./lezioni/01_metodologia_enumeration/dispensa_01_metodologia_enumeration.pdf) | [Slide PDF](./lezioni/01_metodologia_enumeration/slide_01_metodologia_enumeration.pdf) |
+| **02** | 02 — Web Application Security | [MD](./docs/02_web_application_security.md) | [Dispensa PDF](./lezioni/02_web_application_security/dispensa_02_web_application_security.pdf) | [Slide PDF](./lezioni/02_web_application_security/slide_02_web_application_security.pdf) |
+| **03** | 03 — Memory Safety & Code Review | [MD](./docs/03_memory_safety_code_review.md) | [Dispensa PDF](./lezioni/03_memory_safety_code_review/dispensa_03_memory_safety_code_review.pdf) | [Slide PDF](./lezioni/03_memory_safety_code_review/slide_03_memory_safety_code_review.pdf) |
+| **04** | 04 — Linux Privilege Model & Hardening | [MD](./docs/04_linux_privilege_hardening.md) | [Dispensa PDF](./lezioni/04_linux_privilege_hardening/dispensa_04_linux_privilege_hardening.pdf) | [Slide PDF](./lezioni/04_linux_privilege_hardening/slide_04_linux_privilege_hardening.pdf) |
+| **05** | 05 — Windows Privilege Model & Hardening | [MD](./docs/05_windows_privilege_hardening.md) | [Dispensa PDF](./lezioni/05_windows_privilege_hardening/dispensa_05_windows_privilege_hardening.pdf) | [Slide PDF](./lezioni/05_windows_privilege_hardening/slide_05_windows_privilege_hardening.pdf) |
+| **06** | 06 — Active Directory & Network Segmentation | [MD](./docs/06_active_directory_segmentation.md) | [Dispensa PDF](./lezioni/06_active_directory_segmentation/dispensa_06_active_directory_segmentation.pdf) | [Slide PDF](./lezioni/06_active_directory_segmentation/slide_06_active_directory_segmentation.pdf) |
+<!-- UNIVERSITY_LECTURES_END -->

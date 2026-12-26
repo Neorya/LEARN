@@ -1,0 +1,301 @@
+\documentclass[11pt,a4paper]{article}
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage[italian]{babel}
+\usepackage{lmodern}
+\usepackage[margin=2.0cm, headheight=15pt]{geometry}
+\usepackage{xcolor}
+\usepackage[most]{tcolorbox}
+\usepackage{listings}
+\usepackage{fancyhdr}
+\usepackage{hyperref}
+\usepackage{booktabs}
+\usepackage{tabularx}
+\usepackage{array}
+\usepackage{enumitem}
+
+\definecolor{navy}{HTML}{0F172A}
+\definecolor{academicblue}{HTML}{1D4ED8}
+\definecolor{tealaccent}{HTML}{0F766E}
+\definecolor{warmorange}{HTML}{C2410C}
+\definecolor{dangerred}{HTML}{B91C1C}
+\definecolor{slate}{HTML}{334155}
+\definecolor{codebg}{HTML}{F8FAFC}
+\definecolor{bluebg}{HTML}{EFF6FF}
+\definecolor{tealbg}{HTML}{F0FDFA}
+\definecolor{warnbg}{HTML}{FFF7ED}
+\definecolor{redbg}{HTML}{FEF2F2}
+
+\hypersetup{colorlinks=true, linkcolor=academicblue, urlcolor=tealaccent}
+\lstset{
+    basicstyle=\ttfamily\footnotesize,
+    backgroundcolor=\color{codebg},
+    frame=single,
+    rulecolor=\color{slate!30},
+    breaklines=true,
+    columns=fullflexible,
+    keepspaces=true,
+    xleftmargin=4pt,
+    xrightmargin=4pt
+}
+
+\pagestyle{fancy}\fancyhf{}
+\fancyhead[L]{\textcolor{slate}{\small\textbf{GIAC GCFE --- Lezione 01}}}
+\fancyhead[R]{\textcolor{slate}{\small 01 --- Acquisizione, Triage \& Windows Registry Forensics}}
+\fancyfoot[C]{\textcolor{slate}{\small Accademia LEARN --- Pagina \thepage}}
+\renewcommand{\headrulewidth}{0.4pt}
+
+\newtcolorbox{defbox}[1]{colback=bluebg, colframe=academicblue, fonttitle=\bfseries, title={#1}, arc=3pt, boxrule=0.8pt, breakable}
+\newtcolorbox{profbox}[1]{colback=tealbg, colframe=tealaccent, fonttitle=\bfseries, title={#1}, arc=3pt, boxrule=0.8pt, breakable}
+\newtcolorbox{trapbox}[1]{colback=redbg, colframe=dangerred, fonttitle=\bfseries, title={#1}, arc=3pt, boxrule=0.8pt, breakable}
+
+\setlength{\parskip}{0.5em}
+\setlength{\parindent}{0pt}
+\setlist[itemize]{leftmargin=1.4em, itemsep=2pt, topsep=3pt}
+\setlist[enumerate]{leftmargin=1.6em, itemsep=2pt, topsep=3pt}
+
+\begin{document}
+
+\begin{tcolorbox}[colback=navy, colframe=navy, coltext=white, arc=4pt, boxrule=0pt, top=11pt, bottom=11pt, left=14pt, right=14pt]
+    {\small\texttt{ACCADEMIA LEARN --- CORSO UNIVERSITARIO: GIAC GCFE}}\\[0.25cm]
+    {\LARGE\bfseries Lezione 01: 01 --- Acquisizione, Triage \& Windows Registry Forensics}\\[0.25cm]
+    {\small\textcolor{cyan!70!white}{Dispensa Accademica \LaTeX/PDF $\bullet$ Sorgente: \texttt{docs/01\_Acquisizione\_Triage\_Registry\_Forensics.md}}}
+\end{tcolorbox}
+
+\tableofcontents
+\vspace{0.35cm}
+
+\begin{profbox}{Nota Accademica}
+\textbf{Peso d'esame GCFE}: \textasciitilde{}22\% | \textbf{SANS FOR500}: Book 1 \& Book 2
+\end{profbox}
+
+\section{1. Acquisizione Forense, Ordine di Volatilità e Triage}
+
+Nell'analisi forense Windows moderna (SANS FOR500), non sempre si acquisisce un'immagine bit-stream completa (\texttt{dd}/\texttt{E01}) di un disco da 2 TB: spesso si combina \textbf{acquisizione della memoria volatile (RAM)} con \textbf{triage mirato} dei soli artefatti ad alto valore investigativo.
+
+\subsection{Ordine di Volatilità (RFC 3227 adattato a Windows)}
+
+\begin{enumerate}
+  \item \textbf{Registri CPU, cache, RAM} (processi in esecuzione, chiavi BitLocker/VeraCrypt, socket di rete, fileless malware). Tool: \texttt{DumpIt}, \texttt{WinPmem}, \texttt{Magnet RAM Capture}, \texttt{FTK Imager}.
+  \item \textbf{Stato di rete e sessioni attive} (\texttt{netstat -anob}, ARP cache, SMB sessions \texttt{net session}).
+  \item \textbf{File di sistema e artefatti live bloccati} (\texttt{\$MFT}, \texttt{\$UsnJrnl:\$J}, \texttt{\$LogFile}, Registry Hive, \texttt{SRUDB.dat}, \texttt{WebCacheV01.dat}).
+  \item \textbf{Immagine disco completa (Dead-Box o Live)} in formato \texttt{RAW}/\texttt{dd}, \texttt{E01} (EnCase Evidence File, con compressione e hash integrati MD5/SHA-256) o \texttt{AFF4}.
+  \item \textbf{Backup offline, Volume Shadow Copies (VSS), log centralizzati (SIEM)}.
+\end{enumerate}
+
+\subsection{Triage Rapido con KAPE (Kroll Artifact Parser and Extractor)}
+
+KAPE separa il concetto di \textbf{Targets} (cosa raccogliere dal disco live/montato, aggirando i lock di Windows via raw NTFS access) dai \textbf{Modules} (quali tool eseguire sui dati raccolti, es. Eric Zimmerman Tools).
+
+\begin{lstlisting}
+# Raccolta triage SANS (!SANS_Triage) + esecuzione parser Zimmerman (!EZParser) su immagine montata in E:
+.\kape.exe --tsource E: --tdest C:\Cases\CASE01\Triage --tflush --target !SANS_Triage ^
+           --msource C:\Cases\CASE01\Triage --mdest C:\Cases\CASE01\Parsed --mflush --module !EZParser
+
+# Raccolta su sistema live in container VHDX compresso (preserva struttura NTFS)
+.\kape.exe --tsource C: --tdest D:\Evidence\HOST01 --target KapeTriage --vhdx HOST01_Triage
+\end{lstlisting}
+
+\subsection{Acquisizione CLI con FTK Imager (Linux/Windows) e Verifica Integrità}
+
+\begin{lstlisting}
+# Acquisizione bit-stream in formato E01 con verifica hash SHA-256 e split da 2048 MB
+ftkimager /dev/sdb /mnt/evidence/HOST01_disk --e01 --compress 6 --frag 2048M --verify \
+          --case-number "CASE-2026-01" --evidence-number "EV01" --examiner "S.Rossi"
+
+# Verifica hash indipendente su immagine RAW
+sha256sum /mnt/evidence/HOST01_disk.raw > HOST01_disk.raw.sha256
+
+# Montaggio in sola lettura di un file E01 su SIFT Workstation
+ewfmount /mnt/evidence/HOST01_disk.E01 /mnt/ewf_mount
+mmls /mnt/ewf_mount/ewf1
+mount -o ro,loop,show_sys_files,streams_interface=windows,offset=$((2048*512)) \
+      /mnt/ewf_mount/ewf1 /mnt/windows_mount
+\end{lstlisting}
+
+\begin{profbox}{Nota Accademica}
+\textbf{Trappola d'esame}: Un file di acquisizione live copiato con \texttt{xcopy} o \texttt{robocopy} standard fallisce sui file bloccati dal kernel (\texttt{\$MFT}, \texttt{NTUSER.DAT}, \texttt{SYSTEM}, \texttt{SRUDB.dat}). È necessario leggere il volume in modalità raw (\texttt{\textbackslash{}\textbackslash{}.\textbackslash{}C:}), usare \textbf{Volume Shadow Copies (VSS)} oppure tool triage come \textbf{KAPE}, \textbf{FTK Imager} o \textbf{Velociraptor}.
+\end{profbox}
+
+\section{2. Architettura del Windows Registry e Transaction Logs}
+
+Il Registro di Windows è un database gerarchico costituito da file binari su disco chiamati \textbf{Hive}. Ogni hive ha un header \texttt{regf} (4096 byte) e una struttura ad albero composta da **Key Nodes (\texttt{nk})\textbf{, }Value Keys (\texttt{vk})\textbf{ e }Subkey Lists (\texttt{lf}/\texttt{lh}/\texttt{li}/\texttt{ri})**.
+
+\subsection{Mappa degli Hive Principali}
+
+\par\vspace{4pt}
+{\footnotesize
+\begin{tabularx}{\textwidth}{>{\raggedright\arraybackslash}p{0.24\textwidth} >{\raggedright\arraybackslash}p{0.28\textwidth} >{\raggedright\arraybackslash}X}
+\toprule
+\textbf{Hive} & \textbf{Percorso su Disco} & \textbf{Contenuto Forense Chiave} \\
+\midrule
+**\texttt{SYSTEM}** & \texttt{C:\textbackslash{}Windows\textbackslash{}System32\textbackslash{}config\textbackslash{}SYSTEM} & Hardware, \texttt{CurrentControlSet}, fuso orario, hostname, servizi, dispositivi USB (\texttt{USBSTOR}, \texttt{Enum\textbackslash{}USB}), \texttt{MountedDevices}, \texttt{AppCompatCache} (Shimcache), \texttt{BAM}/\texttt{DAM}, configurazioni di rete. \\
+**\texttt{SOFTWARE}** & \texttt{C:\textbackslash{}Windows\textbackslash{}System32\textbackslash{}config\textbackslash{}SOFTWARE} & Software installato, versione OS (\texttt{CurrentVersion}), \texttt{ProfileList} (mapping SID $\rightarrow$ Username), \texttt{Run}/\texttt{RunOnce} di sistema, \texttt{NetworkList} (Wi-Fi/LAN SSID e MAC gateway), Scheduled Tasks (\texttt{TaskCache}). \\
+**\texttt{SAM}** & \texttt{C:\textbackslash{}Windows\textbackslash{}System32\textbackslash{}config\textbackslash{}SAM} & Account locali, RID (es. \texttt{500} Administrator, \texttt{1001+} utenti), hash NTLM, \texttt{Last Login}, \texttt{Last Password Reset}, \texttt{Failed Login Count}, appartenenza ai gruppi locali. \\
+**\texttt{SECURITY}** & \texttt{C:\textbackslash{}Windows\textbackslash{}System32\textbackslash{}config\textbackslash{}SECURITY} & Policy di audit, permessi LSA, Cached Domain Credentials (\texttt{NL\$KM} / \texttt{DCC2}). \\
+**\texttt{NTUSER.DAT}** & \texttt{C:\textbackslash{}Users\textbackslash{}<user>\textbackslash{}NTUSER.DAT} & Profilo utente: \texttt{UserAssist}, \texttt{RecentDocs}, \texttt{TypedPaths}, \texttt{WordWheelQuery}, \texttt{RunMRU}, \texttt{MountPoints2}, \texttt{ComDlg32} (\texttt{OpenSavePidlMRU}, \texttt{LastVisitedPidlMRU}), \texttt{Run}/\texttt{RunOnce} utente, RDP \texttt{Terminal Server Client}. \\
+**\texttt{UsrClass.dat}** & \texttt{C:\textbackslash{}Users\textbackslash{}<user>\textbackslash{}AppData\textbackslash{}Local\textbackslash{}Microsoft\textbackslash{}Windows\textbackslash{}UsrClass.dat} & \textbf{Shellbags} (\texttt{Local Settings\textbackslash{}Software\textbackslash{}Microsoft\textbackslash{}Windows\textbackslash{}Shell\textbackslash{}BagMRU} e \texttt{Bags}), \textbf{MUICache}, associazioni file per-utente. \\
+**\texttt{Amcache.hve}** & \texttt{C:\textbackslash{}Windows\textbackslash{}AppCompat\textbackslash{}Programs\textbackslash{}Amcache.hve} & Metadati binari (SHA-1, percorso, timestamp compilazione, Publisher) di applicazioni/driver/file presenti sul sistema. \\
+\bottomrule
+\end{tabularx}}
+\par\vspace{4pt}
+\subsection{Dirty Hives e Transaction Logs (\texttt{.LOG1}, \texttt{.LOG2})}
+
+Da Windows 8.1/10 in poi, le modifiche al Registro vengono scritte prima nei \textbf{Transaction Logs} (\texttt{<HIVE>.LOG1} e \texttt{<HIVE>.LOG2}) e solo periodicamente consolidate (flushed) nell'hive principale. Se si acquisisce un hive da un sistema live (o spento bruscamente), l'hive è \textbf{"dirty"} (\texttt{Primary Sequence Number != Secondary Sequence Number} nell'header \texttt{regf}).
+
+\begin{lstlisting}
+   [NTUSER.DAT (Dirty)] + [NTUSER.DAT.LOG1] + [NTUSER.DAT.LOG2]
+                      
+                       (Replay con rla.exe / Registry Explorer / RECmd)
+            [NTUSER.DAT (Clean & Completo)]
+\end{lstlisting}
+
+\begin{lstlisting}
+# Replay automatico dei transaction log con Eric Zimmerman rla.exe
+.\rla.exe -f "C:\Cases\CASE01\SYSTEM" --out "C:\Cases\CASE01\CleanHives"
+
+# Parsing batch di tutti gli hive con RECmd e il batch file SANS Kroll
+.\RECmd.exe -d "C:\Cases\CASE01\CleanHives" --bn "BatchExamples\Kroll_Batch.reb" `
+            --csv "C:\Cases\CASE01\CSV" --csvf "Registry_Kroll.csv"
+\end{lstlisting}
+
+\begin{profbox}{Nota Accademica}
+\textbf{Trappola d'esame}: Se si apre un hive \textit{dirty} senza applicare \texttt{.LOG1} e \texttt{.LOG2}, si rischia di perdere \textbf{ore o giorni} di attività recente dell'utente (incluse esecuzioni \texttt{UserAssist} o chiavi USB). \texttt{Registry Explorer} e \texttt{RECmd} segnalano l'hive dirty e applicano automaticamente i log se presenti nella stessa directory.
+\end{profbox}
+
+\section{3. Configurazione di Sistema Critica (\texttt{SYSTEM}, \texttt{SOFTWARE}, \texttt{SAM})}
+
+\subsection{Determinare il \texttt{ControlSet} Attivo}
+
+In un hive \texttt{SYSTEM} offline \textbf{non esiste} la chiave \texttt{CurrentControlSet} (è un link simbolico creato dal kernel a runtime). Bisogna leggere:
+
+\begin{lstlisting}
+SYSTEM\Select
+   Current      = 0x00000001  --> ControlSet001 (in uso al momento dell'acquisizione)
+   Default      = 0x00000001  --> ControlSet al prossimo boot
+   LastKnownGood= 0x00000002  --> Ultimo boot riuscito
+   Failed       = 0x00000000
+\end{lstlisting}
+
+\subsection{Chiavi di Identificazione Sistema, Rete e Utenti}
+
+\par\vspace{4pt}
+{\footnotesize
+\begin{tabularx}{\textwidth}{>{\raggedright\arraybackslash}p{0.24\textwidth} >{\raggedright\arraybackslash}p{0.28\textwidth} >{\raggedright\arraybackslash}X}
+\toprule
+\textbf{Artefatto} & \textbf{Percorso Registro} & \textbf{Note Forensi} \\
+\midrule
+\textbf{Hostname} & \texttt{SYSTEM\textbackslash{}ControlSet00X\textbackslash{}Control\textbackslash{}ComputerName\textbackslash{}ComputerName} & Valore \texttt{ComputerName}. \\
+\textbf{Time Zone} & \texttt{SYSTEM\textbackslash{}ControlSet00X\textbackslash{}Control\textbackslash{}TimeZoneInformation} & \texttt{ActiveTimeBias} (minuti da sottrarre a UTC: es. \texttt{-60} = UTC+1 CET), \texttt{TimeZoneKeyName}. \\
+\textbf{Ultimo Shutdown} & \texttt{SYSTEM\textbackslash{}ControlSet00X\textbackslash{}Control\textbackslash{}Windows\textbackslash{}ShutdownTime} & FILETIME 64-bit little-endian (UTC). \\
+\textbf{Versione OS \& InstallDate} & \texttt{SOFTWARE\textbackslash{}Microsoft\textbackslash{}Windows NT\textbackslash{}CurrentVersion} & \texttt{ProductName}, \texttt{CurrentBuild}, \texttt{InstallDate} (Unix epoch 32-bit UTC), \texttt{RegisteredOwner}. \\
+\textbf{Profili Utente (SID $\rightarrow$ Path)} & \texttt{SOFTWARE\textbackslash{}Microsoft\textbackslash{}Windows NT\textbackslash{}CurrentVersion\textbackslash{}ProfileList\textbackslash{}<SID>} & \texttt{ProfileImagePath}, \texttt{LocalProfileLoadTimeHigh/Low}. \\
+\textbf{Reti Connesse (Wi-Fi/LAN)} & \texttt{SOFTWARE\textbackslash{}Microsoft\textbackslash{}Windows NT\textbackslash{}CurrentVersion\textbackslash{}NetworkList\textbackslash{}Profiles\textbackslash{}<GUID>} e \texttt{Signatures\textbackslash{}Unmanaged} & \texttt{ProfileName} (SSID), \texttt{DateCreated}, \texttt{DateLastConnected} (SYSTEMTIME 128-bit), \texttt{DefaultGatewayMac} (MAC del router!). \\
+\textbf{Account Locali} & \texttt{SAM\textbackslash{}Domains\textbackslash{}Account\textbackslash{}Users\textbackslash{}<RID>} (\texttt{F} e \texttt{V} values) & \texttt{Last Login}, \texttt{Last Failed Login}, \texttt{Password Reset}, \texttt{Login Count}. \\
+\bottomrule
+\end{tabularx}}
+\par\vspace{4pt}
+\section{4. Artefatti di Attività Utente nel Registro (\texttt{NTUSER.DAT} \& \texttt{UsrClass.dat})}
+
+\subsection{4.1 UserAssist (Prova di Esecuzione GUI)}
+
+\begin{itemize}
+  \item \textbf{Percorso}: \texttt{NTUSER.DAT\textbackslash{}Software\textbackslash{}Microsoft\textbackslash{}Windows\textbackslash{}CurrentVersion\textbackslash{}Explorer\textbackslash{}UserAssist\textbackslash{}\{GUID\}\textbackslash{}Count}
+  \item \textbf{GUID principali}:
+  \item \texttt{\{CEBFF5CD-ACE2-4F4F-9178-9926F41749EA\}} $\rightarrow$ \textbf{Eseguibili} (\texttt{.exe}, app lanciate via Explorer GUI)
+  \item \texttt{\{F4E57C4B-2036-45F0-A9AB-443BCFE33D9F\}} $\rightarrow$ **Shortcut (\texttt{.lnk})** cliccati dall'utente
+  \item \textbf{Codifica}: i nomi dei valori sono offuscati con \textbf{ROT13} (\texttt{P:\textbackslash{}Hfref\textbackslash{}Nqzva\textbackslash{}Qrfxgbc\textbackslash{}zvzvxngm.rkr} $\rightarrow$ \texttt{C:\textbackslash{}Users\textbackslash{}Admin\textbackslash{}Desktop\textbackslash{}mimikatz.exe}).
+  \item \textbf{Struttura binaria (Windows 7/10/11 --- 72 byte)}:
+  \item Offset \texttt{0x04} (4 byte): \textbf{Run Count} (numero di esecuzioni)
+  \item Offset \texttt{0x0C} (4 byte): \textbf{Focus Time} (millisecondi in primo piano)
+  \item Offset \texttt{0x3C} (8 byte): \textbf{Last Execution Timestamp} (Windows FILETIME UTC)
+\end{itemize}
+
+\begin{profbox}{Nota Accademica}
+\textbf{Trappola d'esame}: \texttt{UserAssist} registra \textbf{solo programmi avviati tramite Windows Explorer GUI} (doppio click, Start Menu, Taskbar, shortcut). \textbf{Non registra} comandi eseguiti da \texttt{cmd.exe}, \texttt{powershell.exe} o servizi in background!
+\end{profbox}
+
+\subsection{4.2 MUICache (Multilingual User Interface Cache)}
+
+\begin{itemize}
+  \item \textbf{Percorso (Win 7/10/11)}: \texttt{UsrClass.dat\textbackslash{}Local Settings\textbackslash{}Software\textbackslash{}Microsoft\textbackslash{}Windows\textbackslash{}Shell\textbackslash{}MuiCache}
+  \item \textbf{Cosa registra}: il percorso completo di un'applicazione GUI e la sua descrizione (\texttt{FriendlyAppName} / \texttt{ApplicationCompany}) estratta dalle risorse del binario quando Windows la visualizza/esegue.
+  \item \textbf{Limiti}: \textbf{nessun timestamp} per singolo valore (esiste solo il \textit{LastWrite Time} della chiave padre \texttt{MuiCache}) e nessuna garanzia certa di esecuzione (può popolarsi anche solo visualizzando le proprietà o un menu contestuale), ma \textbf{persiste anche dopo la cancellazione del binario}.
+\end{itemize}
+
+\subsection{4.3 BAM / DAM (Background Activity Moderator / Desktop Activity Moderator)}
+
+Introdotto da \textbf{Windows 10 Fall Creators Update (1709)}, è una fonte \textbf{ad altissima affidabilità} per la prova di esecuzione (sia GUI che CLI!):
+
+\begin{itemize}
+  \item \textbf{Percorso (Win 10 1709--1803)}: \texttt{SYSTEM\textbackslash{}ControlSet00X\textbackslash{}Services\textbackslash{}bam\textbackslash{}UserSettings\textbackslash{}<SID>}
+  \item \textbf{Percorso (Win 10 1809+ / Win 11)}: \texttt{SYSTEM\textbackslash{}ControlSet00X\textbackslash{}Services\textbackslash{}bam\textbackslash{}State\textbackslash{}UserSettings\textbackslash{}<SID>}
+  \item \textbf{Valori}: percorso in formato NT Device Path (\texttt{\textbackslash{}Device\textbackslash{}HarddiskVolume3\textbackslash{}Users\textbackslash{}Alice\textbackslash{}Downloads\textbackslash{}rclone.exe}) associato a un \textbf{FILETIME 64-bit UTC} (primi 8 byte del dato binario) che indica l'\textbf{ultima esecuzione} da parte di quello specifico \textbf{SID}.
+  \item \textbf{Limiti}: \texttt{BAM} mantiene solo l'ultima esecuzione e viene azzerato (o parzialmente ripulito) al riavvio/dopo \textasciitilde{}7 giorni; \texttt{DAM} è presente su sistemi con Connected Standby (Modern Standby).
+\end{itemize}
+
+\subsection{4.4 Shellbags (Navigazione Cartelle, Anche Cancellate o su USB/Rete)}
+
+Gli \textbf{Shellbags} memorizzano le preferenze di visualizzazione di Windows Explorer (dimensione finestra, posizione, ordinamento) per \textbf{ogni cartella aperta tramite Explorer}:
+
+\begin{itemize}
+  \item \textbf{Cartelle locali, USB, ZIP, network share}: \texttt{UsrClass.dat\textbackslash{}Local Settings\textbackslash{}Software\textbackslash{}Microsoft\textbackslash{}Windows\textbackslash{}Shell\textbackslash{}BagMRU} e \texttt{Bags}
+  \item \textbf{Cartelle di rete / Desktop (legacy)}: \texttt{NTUSER.DAT\textbackslash{}Software\textbackslash{}Microsoft\textbackslash{}Windows\textbackslash{}Shell\textbackslash{}BagMRU} e \texttt{Bags}
+  \item \textbf{Valore forense}: dimostrano che un utente ha \textbf{aperto/navigato} una specifica directory anche se la cartella è stata \textbf{eliminata}, si trovava su una \textbf{chiavetta USB rimossa}, su un \textbf{volume cifrato VeraCrypt} o su una \textbf{share SMB} (\texttt{\textbackslash{}\textbackslash{}10.10.10.5\textbackslash{}Finance}).
+  \item \textbf{Timestamp}: il \textit{LastWrite Time} della chiave \texttt{BagMRU} indica quando la cartella (o una sua sottocartella) è stata aggiornata; i blocchi \texttt{BEEF0004} contengono anche MACB timestamp DOS/FILETIME della cartella al momento della creazione dello Shellbag.
+\end{itemize}
+
+\begin{lstlisting}
+# Parsing completo Shellbags con SBECmd (Eric Zimmerman)
+.\SBECmd.exe -d "C:\Cases\CASE01\Users\Alice" --csv "C:\Cases\CASE01\CSV" --csvf "Shellbags_Alice.csv"
+\end{lstlisting}
+
+\subsection{4.5 Altri MRU Utente Fondamentali in \texttt{NTUSER.DAT}}
+
+\par\vspace{4pt}
+{\footnotesize
+\begin{tabularx}{\textwidth}{>{\raggedright\arraybackslash}p{0.32\textwidth} >{\raggedright\arraybackslash}X}
+\toprule
+\textbf{Chiave in \texttt{NTUSER.DAT\textbackslash{}Software\textbackslash{}Microsoft\textbackslash{}Windows\textbackslash{}CurrentVersion\textbackslash{}Explorer\textbackslash{}...}} & \textbf{Cosa Dimostra} \\
+\midrule
+\texttt{RecentDocs} (+ sottokeys per estensione \texttt{.pdf}, \texttt{.xlsx}) & Ultimi file/cartelle aperti dall'utente via Explorer; ordinati tramite valore \texttt{MRUListEx}. \\
+\texttt{ComDlg32\textbackslash{}OpenSavePidlMRU} & File aperti o salvati tramite finestre di dialogo standard Windows ("Apri" / "Salva con nome", es. da browser o Office). \\
+\texttt{ComDlg32\textbackslash{}LastVisitedPidlMRU} & Applicazione usata + ultima directory visitata in una finestra Open/Save. \\
+\texttt{TypedPaths} & Percorsi digitati manualmente nella barra degli indirizzi di Explorer (\texttt{\textbackslash{}\textbackslash{}server\textbackslash{}share}, \texttt{C:\textbackslash{}Temp}). \\
+\texttt{WordWheelQuery} & Termini cercati nella barra di ricerca di Windows Explorer (es. \texttt{passwords}, \texttt{stipendi}). \\
+\texttt{RunMRU} & Comandi digitati nella finestra \texttt{Win + R} (Run dialog), ordinati tramite \texttt{MRUList}. \\
+\bottomrule
+\end{tabularx}}
+\par\vspace{4pt}
+\section{5. Tabella Comparativa: Artefatti di Attività nel Registro}
+
+\par\vspace{4pt}
+{\footnotesize
+\begin{tabularx}{\textwidth}{>{\raggedright\arraybackslash}p{0.16\textwidth} >{\raggedright\arraybackslash}X >{\raggedright\arraybackslash}X >{\raggedright\arraybackslash}X >{\raggedright\arraybackslash}X}
+\toprule
+\textbf{Artefatto} & \textbf{Hive} & \textbf{Prova Esecuzione?} & \textbf{Include CLI (\texttt{cmd}/\texttt{ps})?} & \textbf{Timestamp per Singolo Elemento?} \\
+\midrule
+\textbf{UserAssist} & \texttt{NTUSER.DAT} & \textbf{Sì} (solo GUI) & No & Sì (Last Run UTC + Run Count) \\
+\textbf{BAM / DAM} & \texttt{SYSTEM} & \textbf{Sì} & \textbf{Sì} & Sì (Last Run UTC) \\
+\textbf{MUICache} & \texttt{UsrClass.dat} & Debole / Indiretta & No & No (solo LastWrite chiave) \\
+\textbf{Shellbags} & \texttt{UsrClass.dat} / \texttt{NTUSER.DAT} & No (prova navigazione cartella) & No & Sì (Key LastWrite + MACB \texttt{BEEF0004}) \\
+\textbf{RunMRU} & \texttt{NTUSER.DAT} & Sì (lancio da \texttt{Win+R}) & Sì (se lanciato via \texttt{Win+R}) & Solo LastWrite (per il più recente in \texttt{MRUList}) \\
+\bottomrule
+\end{tabularx}}
+\par\vspace{4pt}
+\section{6. Scenario Reale d'Indagine: Insider Threat \& Anti-Forensics}
+
+\textbf{Scenario}: Un dipendente sospettato di esfiltrazione nega di aver mai aperto la cartella di rete \texttt{\textbackslash{}\textbackslash{}FS01\textbackslash{}HR\_Salaries} o eseguito \texttt{rclone.exe} dalla chiavetta USB \texttt{E:\textbackslash{}Tools\textbackslash{}}. I file sul Desktop sono stati cancellati.
+
+\textbf{Workflow Forense FOR500}:
+
+\begin{enumerate}
+  \item Applicare \texttt{.LOG1}/\texttt{.LOG2} su \texttt{SYSTEM}, \texttt{NTUSER.DAT} e \texttt{UsrClass.dat} con \texttt{rla.exe}.
+  \item Eseguire \texttt{SBECmd.exe} su \texttt{UsrClass.dat}: \texttt{BagMRU} mostra la navigazione di \texttt{\textbackslash{}\textbackslash{}FS01\textbackslash{}HR\_Salaries} alle \texttt{14:12:05 UTC} e di \texttt{E:\textbackslash{}Tools} alle \texttt{14:14:20 UTC}.
+  \item Verificare \texttt{SYSTEM\textbackslash{}ControlSet001\textbackslash{}Services\textbackslash{}bam\textbackslash{}State\textbackslash{}UserSettings\textbackslash{}S-1-5-21-...-1001}: compare \texttt{\textbackslash{}Device\textbackslash{}HarddiskVolume5\textbackslash{}Tools\textbackslash{}rclone.exe} eseguito alle \texttt{14:15:02 UTC} (confermando l'esecuzione da CLI, assente in \texttt{UserAssist}).
+  \item Controllare \texttt{NTUSER.DAT\textbackslash{}...\textbackslash{}WordWheelQuery}: presenza della ricerca \texttt{"stipendi 2026"} alle \texttt{14:10:11 UTC}.
+  \item Correlare i timestamp in UTC verificando \texttt{TimeZoneInformation} (\texttt{ActiveTimeBias = -60}).
+\end{enumerate}
+
+
+\end{document}

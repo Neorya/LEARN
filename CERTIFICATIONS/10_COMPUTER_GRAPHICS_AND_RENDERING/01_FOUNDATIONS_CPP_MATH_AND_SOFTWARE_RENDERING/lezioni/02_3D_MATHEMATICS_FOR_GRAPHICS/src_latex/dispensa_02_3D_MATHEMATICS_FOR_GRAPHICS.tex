@@ -1,0 +1,244 @@
+\documentclass[11pt,a4paper]{article}
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage[italian]{babel}
+\usepackage{lmodern}
+\usepackage[margin=2.0cm, headheight=15pt]{geometry}
+\usepackage{xcolor}
+\usepackage[most]{tcolorbox}
+\usepackage{listings}
+\usepackage{fancyhdr}
+\usepackage{hyperref}
+\usepackage{booktabs}
+\usepackage{tabularx}
+\usepackage{array}
+\usepackage{enumitem}
+
+\definecolor{navy}{HTML}{0F172A}
+\definecolor{academicblue}{HTML}{1D4ED8}
+\definecolor{tealaccent}{HTML}{0F766E}
+\definecolor{warmorange}{HTML}{C2410C}
+\definecolor{dangerred}{HTML}{B91C1C}
+\definecolor{slate}{HTML}{334155}
+\definecolor{codebg}{HTML}{F8FAFC}
+\definecolor{bluebg}{HTML}{EFF6FF}
+\definecolor{tealbg}{HTML}{F0FDFA}
+\definecolor{warnbg}{HTML}{FFF7ED}
+\definecolor{redbg}{HTML}{FEF2F2}
+
+\hypersetup{colorlinks=true, linkcolor=academicblue, urlcolor=tealaccent}
+\lstset{
+    basicstyle=\ttfamily\footnotesize,
+    backgroundcolor=\color{codebg},
+    frame=single,
+    rulecolor=\color{slate!30},
+    breaklines=true,
+    columns=fullflexible,
+    keepspaces=true,
+    xleftmargin=4pt,
+    xrightmargin=4pt
+}
+
+\pagestyle{fancy}\fancyhf{}
+\fancyhead[L]{\textcolor{slate}{\small\textbf{01 FOUNDATIONS CPP MATH AND SOFTWARE RENDERING --- Lezione 02}}}
+\fancyhead[R]{\textcolor{slate}{\small 02 --- Matematica 3D Completa per la Computer Grafica}}
+\fancyfoot[C]{\textcolor{slate}{\small Accademia LEARN --- Pagina \thepage}}
+\renewcommand{\headrulewidth}{0.4pt}
+
+\newtcolorbox{defbox}[1]{colback=bluebg, colframe=academicblue, fonttitle=\bfseries, title={#1}, arc=3pt, boxrule=0.8pt, breakable}
+\newtcolorbox{profbox}[1]{colback=tealbg, colframe=tealaccent, fonttitle=\bfseries, title={#1}, arc=3pt, boxrule=0.8pt, breakable}
+\newtcolorbox{trapbox}[1]{colback=redbg, colframe=dangerred, fonttitle=\bfseries, title={#1}, arc=3pt, boxrule=0.8pt, breakable}
+
+\setlength{\parskip}{0.5em}
+\setlength{\parindent}{0pt}
+\setlist[itemize]{leftmargin=1.4em, itemsep=2pt, topsep=3pt}
+\setlist[enumerate]{leftmargin=1.6em, itemsep=2pt, topsep=3pt}
+
+\begin{document}
+
+\begin{tcolorbox}[colback=navy, colframe=navy, coltext=white, arc=4pt, boxrule=0pt, top=11pt, bottom=11pt, left=14pt, right=14pt]
+    {\small\texttt{ACCADEMIA LEARN --- CORSO UNIVERSITARIO: 01 FOUNDATIONS CPP MATH AND SOFTWARE RENDERING}}\\[0.25cm]
+    {\LARGE\bfseries Lezione 02: 02 --- Matematica 3D Completa per la Computer Grafica}\\[0.25cm]
+    {\small\textcolor{cyan!70!white}{Dispensa Accademica \LaTeX/PDF $\bullet$ Sorgente: \texttt{docs/02\_3D\_MATHEMATICS\_FOR\_GRAPHICS.md}}}
+\end{tcolorbox}
+
+\tableofcontents
+\vspace{0.35cm}
+
+Ogni pixel sullo schermo è il risultato di una catena di trasformazioni geometriche, proiezioni prospettiche, interpolazioni e integrali di luce. In questo capitolo consolidiamo tutta la matematica 3D indispensabile a un Graphics Programmer.
+
+\section{1. Vettori, Prodotto Scalare e Prodotto Vettoriale}
+
+Siano \$\textbackslash{}mathbf\{a\} = (a\_x, a\_y, a\_z)\$ e \$\textbackslash{}mathbf\{b\} = (b\_x, b\_y, b\_z) \textbackslash{}in \textbackslash{}mathbb\{R\}\^{}3\$.
+
+\subsection{1.1 Prodotto Scalare (Dot Product)}
+
+\$\$\textbackslash{}mathbf\{a\} \textbackslash{}cdot \textbackslash{}mathbf\{b\} = a\_x b\_x + a\_y b\_y + a\_z b\_z = \textbackslash{}|\textbackslash{}mathbf\{a\}\textbackslash{}|\textbackslash{},\textbackslash{}|\textbackslash{}mathbf\{b\}\textbackslash{}|\textbackslash{}cos\textbackslash{}theta\$\$
+
+Usi fondamentali in grafica:
+
+\begin{itemize}
+  \item \textbf{Illuminazione Lambertiana:} \$\textbackslash{}max(0, \textbackslash{}mathbf\{N\} \textbackslash{}cdot \textbackslash{}mathbf\{L\})\$ misura il coseno dell'angolo tra normale e luce.
+  \item \textbf{Test di semispazio / Back-face culling:} \$\textbackslash{}mathbf\{a\} \textbackslash{}cdot \textbackslash{}mathbf\{b\} > 0\$ (stesso verso), \$= 0\$ (ortogonali), \$< 0\$ (versi opposti).
+  \item \textbf{Proiezione ortogonale} di \$\textbackslash{}mathbf\{a\}\$ su \$\textbackslash{}hat\{\textbackslash{}mathbf\{b\}\}\$ (versore): \$\textbackslash{}text\{proj\}\_\{\textbackslash{}hat\{\textbackslash{}mathbf\{b\}\}\}(\textbackslash{}mathbf\{a\}) = (\textbackslash{}mathbf\{a\} \textbackslash{}cdot \textbackslash{}hat\{\textbackslash{}mathbf\{b\}\})\textbackslash{}hat\{\textbackslash{}mathbf\{b\}\}\$.
+  \item \textbf{Riflessione speculare} di un raggio incidente \$\textbackslash{}mathbf\{I\}\$ rispetto alla normale unitaria \$\textbackslash{}mathbf\{N\}\$: \$\$\textbackslash{}mathbf\{R\} = \textbackslash{}mathbf\{I\} - 2(\textbackslash{}mathbf\{I\} \textbackslash{}cdot \textbackslash{}mathbf\{N\})\textbackslash{}mathbf\{N\}\$\$
+\end{itemize}
+
+\subsection{1.2 Prodotto Vettoriale (Cross Product)}
+
+\$\$\textbackslash{}mathbf\{a\} \textbackslash{}times \textbackslash{}mathbf\{b\} = \textbackslash{}begin\{pmatrix\} a\_y b\_z - a\_z b\_y \textbackslash{}\textbackslash{} a\_z b\_x - a\_x b\_z \textbackslash{}\textbackslash{} a\_x b\_y - a\_y b\_x \textbackslash{}end\{pmatrix\}, \textbackslash{}qquad \textbackslash{}|\textbackslash{}mathbf\{a\} \textbackslash{}times \textbackslash{}mathbf\{b\}\textbackslash{}| = \textbackslash{}|\textbackslash{}mathbf\{a\}\textbackslash{}|\textbackslash{},\textbackslash{}|\textbackslash{}mathbf\{b\}\textbackslash{}|\textbackslash{}sin\textbackslash{}theta\$\$
+
+Usi fondamentali:
+
+\begin{itemize}
+  \item \textbf{Normale di un triangolo} \$(v\_0, v\_1, v\_2)\$: \$\textbackslash{}mathbf\{n\} = \textbackslash{}text\{normalize\}((v\_1 - v\_0) \textbackslash{}times (v\_2 - v\_0))\$.
+  \item \textbf{Area del triangolo:} \$A = \textbackslash{}frac\{1\}\{2\}\textbackslash{}|(v\_1 - v\_0) \textbackslash{}times (v\_2 - v\_0)\textbackslash{}|\$.
+  \item \textbf{Costruzione di una Base Ortonormale (ONB)} da un singolo versore \$\textbackslash{}mathbf\{n\}\$ (es. per campionare l'emisfero in un path tracer). Il metodo di \textbf{Duff et al. (2017)} è branchless e privo di singolarità:
+\end{itemize}
+
+\begin{lstlisting}
+struct Vec3 { float x, y, z; };
+
+inline void buildOrthonormalBasis(const Vec3& n, Vec3& b1, Vec3& b2) noexcept {
+    float sign = (n.z >= 0.0f) ? 1.0f : -1.0f;
+    const float a = -1.0f / (sign + n.z);
+    const float b = n.x * n.y * a;
+    b1 = { 1.0f + sign * n.x * n.x * a, sign * b, -sign * n.x };
+    b2 = { b, sign + n.y * n.y * a, -n.y };
+}
+\end{lstlisting}
+
+\section{2. Coordinate Omogenee e Trasformazioni Affini (Matrici 4$\times$4)}
+
+Una matrice \$3 \textbackslash{}times 3\$ rappresenta solo trasformazioni \textbf{lineari} (rotazione, scala, shear), ma non la \textbf{traslazione}. Introducendo la coordinata omogenea \$w\$:
+
+\begin{itemize}
+  \item \textbf{Punto:} \$\textbackslash{}mathbf\{p\} = (x, y, z, 1)\^{}T\$ --- subisce traslazioni.
+  \item \textbf{Vettore direzione:} \$\textbackslash{}mathbf\{v\} = (x, y, z, 0)\^{}T\$ --- invariante alle traslazioni.
+\end{itemize}
+
+La composizione standard di una trasformazione di modello (con vettori colonna, convenzione OpenGL/Vulkan/GLM) è \textbf{TRS} (si legge da destra a sinistra: prima Scale, poi Rotate, poi Translate):
+
+\$\$\textbackslash{}mathbf\{M\}\_\{\textbackslash{}text\{model\}\} = \textbackslash{}mathbf\{T\} \textbackslash{}cdot \textbackslash{}mathbf\{R\} \textbackslash{}cdot \textbackslash{}mathbf\{S\} = \textbackslash{}begin\{pmatrix\} r\_\{00\}s\_x \& r\_\{01\}s\_y \& r\_\{02\}s\_z \& t\_x \textbackslash{}\textbackslash{} r\_\{10\}s\_x \& r\_\{11\}s\_y \& r\_\{12\}s\_z \& t\_y \textbackslash{}\textbackslash{} r\_\{20\}s\_x \& r\_\{21\}s\_y \& r\_\{22\}s\_z \& t\_z \textbackslash{}\textbackslash{} 0 \& 0 \& 0 \& 1 \textbackslash{}end\{pmatrix\}\$\$
+
+\subsection{2.1 Pipeline degli Spazi di Coordinate (MVP)}
+
+\subsection{2.2 La Matrice delle Normali (Trappola Classica!)}
+
+Se trasformiamo un vettore normale \$\textbackslash{}mathbf\{n\}\$ direttamente con la matrice \$\textbackslash{}mathbf\{M\}\$ in presenza di \textbf{scala non uniforme} (es. \$s\_x = 2, s\_y = 1\$), \$\textbackslash{}mathbf\{n\}\$ non rimane più perpendicolare alla superficie tangente \$\textbackslash{}mathbf\{t\}\$! Poiché \$\textbackslash{}mathbf\{n\}\^{}T \textbackslash{}mathbf\{t\} = 0\$, imponendo \$(\textbackslash{}mathbf\{G\}\textbackslash{}mathbf\{n\})\^{}T (\textbackslash{}mathbf\{M\}\textbackslash{}mathbf\{t\}) = \textbackslash{}mathbf\{n\}\^{}T \textbackslash{}mathbf\{G\}\^{}T \textbackslash{}mathbf\{M\} \textbackslash{}mathbf\{t\} = 0\$, otteniamo \$\textbackslash{}mathbf\{G\}\^{}T \textbackslash{}mathbf\{M\} = \textbackslash{}mathbf\{I\}\$, quindi:
+
+\$\$\textbackslash{}mathbf\{G\} = (\textbackslash{}mathbf\{M\}\_\{3\textbackslash{}times 3\}\^{}\{-1\})\^{}T\$\$
+
+\textit{(Se \$\textbackslash{}mathbf\{M\}\_\{3\textbackslash{}times 3\}\$ è puramente ortogonale --- solo rotazione o scala uniforme --- allora \$(\textbackslash{}mathbf\{M\}\^{}\{-1\})\^{}T = \textbackslash{}mathbf\{M\}\$ e non serve l'inversa!)}
+
+\section{3. Proiezioni Prospettiche, Convenzioni API e Reverse-Z}
+
+Una matrice di proiezione prospettica trasforma il frustum piramidale in un cubo canonico (\textbf{NDC --- Normalized Device Coordinates}). Dopo la moltiplicazione per \$\textbackslash{}mathbf\{P\}\$, il punto in Clip Space ha \$w\_\{\textbackslash{}text\{clip\}\} = -z\_\{\textbackslash{}text\{view\}\}\$ (in sistemi right-handed dove la camera guarda lungo \$-Z\$). L'hardware esegue poi la \textbf{divisione prospettica} \$(x/w, y/w, z/w)\$.
+
+\subsection{Differenze di NDC tra API}
+
+\par\vspace{4pt}
+{\footnotesize
+\begin{tabularx}{\textwidth}{>{\raggedright\arraybackslash}p{0.20\textwidth} >{\raggedright\arraybackslash}p{0.22\textwidth} >{\raggedright\arraybackslash}p{0.24\textwidth} >{\raggedright\arraybackslash}X}
+\toprule
+\textbf{API} & \textbf{Sistema View} & \textbf{Range \$Z\$ in NDC} & \textbf{Orientamento \$Y\$ in NDC} \\
+\midrule
+\textbf{OpenGL} & Right-Handed (\$-Z\$ avanti) & \$[-1, +1]\$ & \$+Y\$ in alto \\
+\textbf{Vulkan} & Right-Handed (\$-Z\$ avanti) & \$[0, 1]\$ & \$+Y\$ \textbf{in basso} \\
+\textbf{DirectX 11/12 / Metal / WebGPU} & Left o Right-Handed & \$[0, 1]\$ & \$+Y\$ in alto \\
+\bottomrule
+\end{tabularx}}
+\par\vspace{4pt}
+\subsection{Matrice Prospettica Standard (\$Z\_\{\textbackslash{}text\{NDC\}\} \textbackslash{}in [0, 1]\$, Right-Handed, \$f = \textbackslash{}frac\{1\}\{\textbackslash{}tan(\textbackslash{}text\{fovY\}/2)\}\$, \$a = \textbackslash{}text\{aspect\}\$):}
+
+\$\$\textbackslash{}mathbf\{P\}\_\{\textbackslash{}text\{std\}\} = \textbackslash{}begin\{pmatrix\} f/a \& 0 \& 0 \& 0 \textbackslash{}\textbackslash{} 0 \& f \& 0 \& 0 \textbackslash{}\textbackslash{} 0 \& 0 \& \textbackslash{}frac\{z\_f\}\{z\_n - z\_f\} \& \textbackslash{}frac\{z\_f z\_n\}\{z\_n - z\_f\} \textbackslash{}\textbackslash{} 0 \& 0 \& -1 \& 0 \textbackslash{}end\{pmatrix\} \textbackslash{}implies z\_\{\textbackslash{}text\{ndc\}\} = \textbackslash{}frac\{z\_f\}\{z\_f - z\_n\}\textbackslash{}left(1 - \textbackslash{}frac\{z\_n\}\{-z\_v\}\textbackslash{}right)\$\$
+
+\subsection{3.1 Il Problema della Precisione del Depth Buffer e il Reverse-Z}
+
+Osserva la formula sopra: \$z\_\{\textbackslash{}text\{ndc\}\}\$ varia in modo \textbf{iperbolico} come \$1/z\$. Con il mapping classico (\$z\_\{\textbackslash{}text\{near\}\} \textbackslash{}mapsto 0\$, \$z\_\{\textbackslash{}text\{far\}\} \textbackslash{}mapsto 1\$):
+
+\begin{itemize}
+  \item Il 50\% del range \$[0, 1]\$ viene consumato tra \$z\_n\$ e \$2z\_n\$!
+  \item Tutti gli oggetti lontani vengono schiacciati vicino a \$1.0\$, dove i \texttt{float} IEEE-754 hanno la \textbf{minor densità} di valori rappresentabili $\rightarrow$ grave \textbf{Z-fighting} a grandi distanze!
+\end{itemize}
+
+**Soluzione moderna (standard in UE5, Unity HDRP, tutti gli engine AAA): Reverse-Z + Infinite Far Plane con Depth Buffer \texttt{D32\_SFLOAT}:** Mappiamo \$z\_\{\textbackslash{}text\{near\}\} \textbackslash{}mapsto 1.0\$ e \$z\_\{\textbackslash{}text\{far\}\} \textbackslash{}mapsto 0.0\$ (con \$z\_f \textbackslash{}to \textbackslash{}infty\$): \$\$\textbackslash{}mathbf\{P\}\_\{\textbackslash{}text\{rev-inf\}\} = \textbackslash{}begin\{pmatrix\} f/a \& 0 \& 0 \& 0 \textbackslash{}\textbackslash{} 0 \& f \& 0 \& 0 \textbackslash{}\textbackslash{} 0 \& 0 \& 0 \& z\_n \textbackslash{}\textbackslash{} 0 \& 0 \& -1 \& 0 \textbackslash{}end\{pmatrix\} \textbackslash{}implies z\_\{\textbackslash{}text\{ndc\}\} = \textbackslash{}frac\{z\_n\}\{-z\_v\}\$\$
+
+La distribuzione logaritmica degli esponenti \texttt{float} vicino a \$0.0\$ \textbf{cancella quasi perfettamente} la non-linearità di \$1/z\$, garantendo precisione millimetrica da 10 cm fino a chilometri di distanza! *(Nota: con Reverse-Z il clear del depth buffer è \texttt{0.0} e il depth test diventa \texttt{GREATER} o \texttt{GREATER\_EQUAL}. In OpenGL richiede \texttt{glClipControl(GL\_LOWER\_LEFT, GL\_ZERO\_TO\_ONE)}!)*
+
+\section{4. Quaternioni e Gimbal Lock}
+
+\subsection{4.1 Perché gli Angoli di Eulero Falliscono}
+
+Gli angoli di Eulero (Pitch, Yaw, Roll) applicano tre rotazioni sequenziali attorno agli assi locali. Quando l'asse intermedio ruota di \$\textbackslash{}pm 90\^{}\textbackslash{}circ\$, il primo e il terzo asse si \textbf{allineano}, perdendo un grado di libertà: è il \textbf{Gimbal Lock}. Inoltre, interpolare linearmente angoli di Eulero produce traiettorie curve e velocità angolari irregolari.
+
+\subsection{4.2 Algebra dei Quaternioni Unitari}
+
+Un quaternione è un numero ipercomplesso: \$\$q = w + xi + yj + zk = (w, \textbackslash{}mathbf\{v\}), \textbackslash{}qquad i\^{}2 = j\^{}2 = k\^{}2 = ijk = -1\$\$
+
+Una rotazione di angolo \$\textbackslash{}theta\$ attorno a un versore \$\textbackslash{}hat\{\textbackslash{}mathbf\{u\}\}\$ è rappresentata dal \textbf{quaternione unitario}: \$\$q = \textbackslash{}left(\textbackslash{}cos\textbackslash{}frac\{\textbackslash{}theta\}\{2\},\textbackslash{}; \textbackslash{}hat\{\textbackslash{}mathbf\{u\}\}\textbackslash{}sin\textbackslash{}frac\{\textbackslash{}theta\}\{2\}\textbackslash{}right), \textbackslash{}qquad \textbackslash{}|q\textbackslash{}| = \textbackslash{}sqrt\{w\^{}2 + x\^{}2 + y\^{}2 + z\^{}2\} = 1\$\$
+
+\begin{itemize}
+  \item \textbf{Coniugato e Inverso} (per \$\textbackslash{}|q\textbackslash{}|=1\$): \$q\^{}\{-1\} = q\^{}* = (w, -\textbackslash{}mathbf\{v\})\$.
+  \item \textbf{Composizione di rotazioni} (\$q\_1\$ seguita da \$q\_2\$): \$q\_\{\textbackslash{}text\{tot\}\} = q\_2 \textbackslash{}otimes q\_1\$ (non commutativa!).
+  \item \textbf{Rotazione di un vettore \$\textbackslash{}mathbf\{p\}\$}: \$p' = q \textbackslash{}otimes (0, \textbackslash{}mathbf\{p\}) \textbackslash{}otimes q\^{}*\$. In forma vettoriale veloce (senza convertire in matrice):
+\end{itemize}
+
+\begin{lstlisting}
+  Vec3 rotateVector(const Quat& q, const Vec3& v) noexcept {
+      Vec3 t = cross(q.v, v) * 2.0f;
+      return v + t * q.w + cross(q.v, t);
+  }
+\end{lstlisting}
+
+\begin{itemize}
+  \item \textbf{Doppio rivestimento (Double Cover):} \$q\$ e \$-q\$ rappresentano la \textbf{stessa rotazione 3D}. Prima di interpolare tra \$q\_a\$ e \$q\_b\$, controlla sempre se \$\textbackslash{}text\{dot\}(q\_a, q\_b) < 0\$; in tal caso nega \$q\_b\$ per percorrere l'arco più breve (\textit{shortest path}).
+\end{itemize}
+
+\subsection{4.3 SLERP vs NLERP}
+
+\begin{itemize}
+  \item \textbf{SLERP (Spherical Linear Interpolation):} velocità angolare costante lungo la geodetica della 4-sfera: \$\$\textbackslash{}text\{slerp\}(q\_a, q\_b, t) = \textbackslash{}frac\{\textbackslash{}sin((1-t)\textbackslash{}Omega)\}\{\textbackslash{}sin\textbackslash{}Omega\}q\_a + \textbackslash{}frac\{\textbackslash{}sin(t\textbackslash{}Omega)\}\{\textbackslash{}sin\textbackslash{}Omega\}q\_b, \textbackslash{}quad \textbackslash{}cos\textbackslash{}Omega = q\_a \textbackslash{}cdot q\_b\$\$
+  \item \textbf{NLERP (Normalized Linear Interpolation):} \$\textbackslash{}text\{normalize\}((1-t)q\_a + t q\_b)\$. Non ha velocità perfettamente costante per grandi angoli, ma è \textbf{molto più veloce} (niente \texttt{acos}/\texttt{sin}), commutativa e ideale per animazione scheletrica quando i keyframe sono ravvicinati.
+\end{itemize}
+
+\section{5. Curve di Bézier e Spline Parametriche}
+
+Le curve parametriche servono per traiettorie di camera, animazioni, font vettoriali e superfici di suddivisione.
+
+\subsection{5.1 Curva di Bézier Cubica (Polinomi di Bernstein)}
+
+Dati 4 punti di controllo \$\textbackslash{}mathbf\{P\}\_0, \textbackslash{}mathbf\{P\}\_1, \textbackslash{}mathbf\{P\}\_2, \textbackslash{}mathbf\{P\}\_3\$ e \$t \textbackslash{}in [0, 1]\$: \$\$\textbackslash{}mathbf\{B\}(t) = (1-t)\^{}3\textbackslash{}mathbf\{P\}\_0 + 3(1-t)\^{}2 t\textbackslash{}mathbf\{P\}\_1 + 3(1-t)t\^{}2\textbackslash{}mathbf\{P\}\_2 + t\^{}3\textbackslash{}mathbf\{P\}\_3\$\$
+
+\begin{itemize}
+  \item \textbf{Algoritmo di de Casteljau:} interpolazioni lineari ricorsive numericamente stabili, utili anche per suddividere una curva in due sotto-curve esatte.
+  \item \textbf{Derivata (vettore tangente):} \$\textbackslash{}mathbf\{B\}'(t) = 3(1-t)\^{}2(\textbackslash{}mathbf\{P\}\_1 - \textbackslash{}mathbf\{P\}\_0) + 6(1-t)t(\textbackslash{}mathbf\{P\}\_2 - \textbackslash{}mathbf\{P\}\_1) + 3t\^{}2(\textbackslash{}mathbf\{P\}\_3 - \textbackslash{}mathbf\{P\}\_2)\$.
+\end{itemize}
+
+\subsection{5.2 Confronto Spline}
+
+\par\vspace{4pt}
+{\footnotesize
+\begin{tabularx}{\textwidth}{>{\raggedright\arraybackslash}p{0.16\textwidth} >{\raggedright\arraybackslash}X >{\raggedright\arraybackslash}X >{\raggedright\arraybackslash}X >{\raggedright\arraybackslash}X}
+\toprule
+\textbf{Tipo di Spline} & \textbf{Interpola i punti di controllo?} & \textbf{Controllo locale?} & \textbf{Continuità tipica} & \textbf{Uso in Grafica} \\
+\midrule
+\textbf{Bézier Cubica} & Solo estremi \$\textbackslash{}mathbf\{P\}\_0, \textbackslash{}mathbf\{P\}\_3\$ & Globale sul segmento & \$C\^{}0\$ (o \$C\^{}1\$ manuale) & Font, UI, curve 2D \\
+\textbf{Hermite Cubica} & Sì (punti + tangenti) & Sì & \$C\^{}1\$ & Keyframe animation \\
+\textbf{Catmull-Rom} & \textbf{Sì (tutti i punti)} & Sì & \$C\^{}1\$ & Camera paths, binari \\
+\textbf{B-Spline Cubica} & No (approssima) & Sì & \textbf{\$C\^{}2\$} & Modellazione CAD/NURBS \\
+\bottomrule
+\end{tabularx}}
+\par\vspace{4pt}
+\section{6. Calcolo e Coordinate Sferiche per il Rendering}
+
+Nel shading fisicamente basato (PBR) e nel ray tracing si integra continuamente sull'\textbf{emisfero} attorno alla normale \$\textbackslash{}mathbf\{N\}\$:
+
+\begin{itemize}
+  \item \textbf{Coordinate sferiche} (con \$Z\$ verso l'alto, \$\textbackslash{}theta \textbackslash{}in [0, \textbackslash{}pi]\$ angolo polare, \$\textbackslash{}phi \textbackslash{}in [0, 2\textbackslash{}pi)\$ azimut): \$\$\textbackslash{}mathbf\{\textbackslash{}omega\} = (\textbackslash{}sin\textbackslash{}theta\textbackslash{}cos\textbackslash{}phi,\textbackslash{}; \textbackslash{}sin\textbackslash{}theta\textbackslash{}sin\textbackslash{}phi,\textbackslash{}; \textbackslash{}cos\textbackslash{}theta)\$\$
+  \item \textbf{Angolo Solido differenziale} (\$d\textbackslash{}omega\$, in steradianti): \$\$d\textbackslash{}omega = \textbackslash{}sin\textbackslash{}theta\textbackslash{},d\textbackslash{}theta\textbackslash{},d\textbackslash{}phi\$\$ Il fattore \$\textbackslash{}sin\textbackslash{}theta\$ (lo Jacobiano della trasformazione sferica) è fondamentale: i poli hanno meno area dell'equatore! L'intera sfera sottende \$4\textbackslash{}pi\textbackslash{}text\{ sr\}\$, l'emisfero \$2\textbackslash{}pi\textbackslash{}text\{ sr\}\$.
+  \item \textbf{Integrale del coseno sull'emisfero} (usato per normalizzare la BRDF Lambertiana \$\textbackslash{}frac\{\textbackslash{}rho\}\{\textbackslash{}pi\}\$): \$\$\textbackslash{}int\_\{\textbackslash{}Omega\^{}+\} \textbackslash{}cos\textbackslash{}theta\textbackslash{},d\textbackslash{}omega = \textbackslash{}int\_0\^{}\{2\textbackslash{}pi\} d\textbackslash{}phi \textbackslash{}int\_0\^{}\{\textbackslash{}pi/2\} \textbackslash{}cos\textbackslash{}theta\textbackslash{}sin\textbackslash{}theta\textbackslash{},d\textbackslash{}theta = 2\textbackslash{}pi \textbackslash{}cdot \textbackslash{}left[\textbackslash{}frac\{\textbackslash{}sin\^{}2\textbackslash{}theta\}\{2\}\textbackslash{}right]\_0\^{}\{\textbackslash{}pi/2\} = \textbackslash{}pi\$\$
+\end{itemize}
+
+
+\end{document}

@@ -1,0 +1,214 @@
+\documentclass[aspectratio=169,10pt]{beamer}
+\usetheme{Madrid}
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage[italian]{babel}
+\usepackage{lmodern}
+\usepackage{booktabs}
+\usepackage{tabularx}
+\usepackage{array}
+\usepackage{xcolor}
+\usepackage{listings}
+
+\definecolor{navy}{HTML}{0F172A}
+\definecolor{academicblue}{HTML}{1D4ED8}
+\definecolor{tealaccent}{HTML}{0F766E}
+\definecolor{warmorange}{HTML}{C2410C}
+\definecolor{softbg}{HTML}{F1F5F9}
+
+\setbeamercolor{palette primary}{bg=navy,fg=white}
+\setbeamercolor{palette secondary}{bg=academicblue,fg=white}
+\setbeamercolor{palette tertiary}{bg=tealaccent,fg=white}
+\setbeamercolor{structure}{fg=academicblue}
+\setbeamercolor{frametitle}{bg=navy,fg=white}
+\setbeamercolor{title}{bg=navy,fg=white}
+\setbeamercolor{block title}{bg=academicblue,fg=white}
+\setbeamercolor{block body}{bg=softbg,fg=black}
+\setbeamercolor{block title example}{bg=tealaccent,fg=white}
+\setbeamercolor{block title alerted}{bg=warmorange,fg=white}
+\setbeamertemplate{navigation symbols}{}
+
+\lstset{
+    basicstyle=\ttfamily\scriptsize,
+    backgroundcolor=\color{softbg},
+    frame=single,
+    rulecolor=\color{navy!25},
+    breaklines=true,
+    columns=fullflexible
+}
+
+\title[EC COUNCIL CPENT --- Lez. 02]{Lezione 02: 02 --- IoT \& Firmware Security Assessment}
+\subtitle{Corso Universitario --- EC COUNCIL CPENT}
+\author[Accademia LEARN]{Accademia LEARN}
+\institute[LEARN]{Materiale Didattico Ufficiale}
+\date{A.A. 2026/2027}
+
+\begin{document}
+
+\begin{frame}
+    \titlepage
+\end{frame}
+
+\begin{frame}{Agenda della Lezione 02}
+    \begin{enumerate}
+        \item 1. Obiettivi del Dominio CPENT
+        \item 2. Architettura di un Dispositivo IoT e Interfacce Hardware
+        \item 3. Estrazione e Analisi del Firmware
+        \item 4. Emulazione Firmware: QEMU vs FirmAE
+        \item 5. Architetture ARM e MIPS (Cenni Essenziali per Analisi Binaria)
+        \item 6. Protocolli IoT: MQTT, CoAP e BLE
+        \item 7. Checklist Rapida del Capitolo
+    \end{enumerate}
+\end{frame}
+
+\begin{frame}[fragile,allowframebreaks]{1. Obiettivi del Dominio CPENT}
+Il secondo dominio CPENT copre la valutazione della sicurezza dei dispositivi \textbf{Internet of Things (IoT)}, dall'analisi hardware e dell'immagine firmware fino all'ispezione dei binari embedded (ARM/MIPS) e dei protocolli di comunicazione radio e applicativi (MQTT, CoAP, BLE).\par\smallskip
+\end{frame}
+
+\begin{frame}[fragile,allowframebreaks]{2. Architettura di un Dispositivo IoT e Interfacce Hardware}
+Un dispositivo embedded tipico integra un SoC (System-on-Chip), memoria flash non volatile (NOR/NAND), memoria RAM e interfacce di debug/manutenzione spesso lasciate accessibili sul PCB.\par\smallskip
+\begin{lstlisting}
++-------------------------------------------------------+
+|                      PCB IoT                          |
+|  +-----------+    SPI/I2C    +---------------------+  |
+|  | SoC       |<------------->| Flash (Bootloader,  |  |
+|  | (ARM/MIPS)|               | Kernel, RootFS)     |  |
+|  +-----+-----+               +---------------------+  |
+|        |                                              |
+|   +----+-------------------+----------------------+   |
+|   | UART (TX/RX/GND)       | JTAG / SWD (Debug)   |   |
+|   +------------------------+----------------------+   |
++-------------------------------------------------------+
+\end{lstlisting}
+\medskip\textbf{\textcolor{academicblue}{Interfacce Hardware Principali per l'Acquisizione Firmware}}\par\smallskip
+\par\vspace{4pt}
+{\scriptsize
+\begin{tabularx}{\textwidth}{>{\raggedright\arraybackslash}p{0.20\textwidth} >{\raggedright\arraybackslash}p{0.22\textwidth} >{\raggedright\arraybackslash}p{0.24\textwidth} >{\raggedright\arraybackslash}X}
+\toprule
+\textbf{Interfaccia} & \textbf{Pin Principali} & \textbf{Scopo Tipico} & \textbf{Rischio di Sicurezza se Non Protetta} \\
+\midrule
+\textbf{UART} & TX, RX, GND (opz. VCC) & Console seriale di boot e diagnostica & Accesso diretto a shell di sistema o bootloader (es. U-Boot) \\
+\textbf{SPI} & MOSI, MISO, SCLK, CS & Lettura/scrittura diretta su chip Flash & Estrazione completa del firmware in chiaro dalla memoria flash \\
+\textbf{JTAG / SWD} & TDI, TDO, TCK, TMS, TRST & Debug hardware CPU, lettura registri/memoria & Ispezione dello stato di esecuzione e lettura di memorie protette \\
+\bottomrule
+\end{tabularx}}
+\par\vspace{4pt}
+\medskip\textbf{\textcolor{academicblue}{Mitigazioni Hardware}}\par\smallskip
+\begin{itemize}
+  \item Disabilitare fisicamente o logicamente JTAG/SWD in produzione (es. fusibili hardware / eFuse).
+  \item Rimuovere i pin header UART dalle schede di produzione e disabilitare la console interattiva nel bootloader.
+  \item Implementare \textbf{Secure Boot} con verifica crittografica delle firme del bootloader e del kernel.
+\end{itemize}
+\end{frame}
+
+\begin{frame}[fragile,allowframebreaks]{3. Estrazione e Analisi del Firmware}
+Quando un'immagine firmware viene acquisita (dal sito del produttore, da un aggiornamento OTA o via dump hardware), la prima fase consiste nell'identificazione della struttura, dell'entropia e dei filesystem incorporati (SquashFS, JFFS2, CramFS, UBIFS).\par\smallskip
+\medskip\textbf{\textcolor{academicblue}{Comandi Standard di Analisi Statica}}\par\smallskip
+\begin{lstlisting}
+# Identificare tipo di file e architettura di base
+file firmware.bin
+
+# Analizzare le firme binarie presenti nell'immagine firmware
+binwalk firmware.bin
+
+# Estrarre i componenti riconosciuti in una directory dedicata
+binwalk -e firmware.bin
+
+# Valutare l'entropia per distinguere compressione da cifratura
+binwalk -E firmware.bin
+
+# Cercare stringhe leggibili (percorsi di configurazione, versioni, endpoint)
+strings -n 8 firmware.bin | head -n 40
+\end{lstlisting}
+\medskip\textbf{\textcolor{academicblue}{Interpretazione dell'Entropia}}\par\smallskip
+\begin{itemize}
+  \item \textbf{Entropia bassa / variabile (0.2 - 0.7)}: codice non compresso, tabelle, stringhe in chiaro.
+  \item \textbf{Entropia alta con picchi strutturati (0.85 - 0.95)}: sezioni compresse (gzip, LZMA, SquashFS) generalmente estraibili.
+  \item \textbf{Entropia piatta vicina a 1.0 (\textasciitilde{}0.99)}: firmware cifrato o offuscato; richiede l'analisi del meccanismo di decifrazione nel bootloader o negli aggiornamenti precedenti.
+\end{itemize}
+\end{frame}
+
+\begin{frame}[fragile,allowframebreaks]{4. Emulazione Firmware: QEMU vs FirmAE}
+Per valutare dinamicamente servizi e binari embedded senza possedere l'hardware fisico si ricorre all'emulazione.\par\smallskip
+\medskip\textbf{\textcolor{academicblue}{Modalità di Emulazione}}\par\smallskip
+\begin{enumerate}
+  \item **QEMU User-Mode (\texttt{qemu-arm-static}, \texttt{qemu-mipsel-static})**: esegue un singolo binario compilato per ARM o MIPS all'interno di un ambiente \texttt{chroot} sul sistema host Linux x86\_64.
+  \item **QEMU Full-System (\texttt{qemu-system-arm}, \texttt{qemu-system-mips})**: emula l'intera architettura hardware, il kernel e il root filesystem.
+  \item \textbf{FirmAE / Firmadyne}: framework automatizzati basati su QEMU full-system che applicano patch al kernel e configurano interfacce di rete virtuali e NVRAM simulata per avviare interi firmware di router/gateway IoT.
+\end{enumerate}
+\begin{lstlisting}
+# Verificare l'architettura e l'endianness di un binario estratto
+readelf -h rootfs/bin/busybox
+
+# Eseguire un binario ARM in user-mode tramite chroot (esempio didattico)
+cp /usr/bin/qemu-arm-static rootfs/usr/bin/
+chroot rootfs /usr/bin/qemu-arm-static /bin/busybox --help
+\end{lstlisting}
+\medskip\textbf{\textcolor{academicblue}{Tabella Comparativa: Quando Usare QEMU User-Mode vs Full-System / FirmAE}}\par\smallskip
+\par\vspace{4pt}
+{\scriptsize
+\begin{tabularx}{\textwidth}{>{\raggedright\arraybackslash}p{0.24\textwidth} >{\raggedright\arraybackslash}p{0.28\textwidth} >{\raggedright\arraybackslash}X}
+\toprule
+\textbf{Criterio} & \textbf{QEMU User-Mode} & \textbf{QEMU Full-System / FirmAE} \\
+\midrule
+\textbf{Velocità di Setup} & Rapida (pochi secondi) & Media/Alta (richiede kernel compatibile e NVRAM) \\
+\textbf{Granularità} & Singolo binario/demone & Intero sistema operativo e stack di rete \\
+\textbf{Dipendenze Hardware} & Limitata (manca NVRAM/periferiche reali) & Simula periferiche e interfacce di rete complete \\
+\textbf{Caso d'Uso Ideale} & Analisi mirata di un binario CGI o servizio locale & Valutazione completa dell'interfaccia web e dei servizi di rete \\
+\bottomrule
+\end{tabularx}}
+\par\vspace{4pt}
+\end{frame}
+
+\begin{frame}[fragile,allowframebreaks]{5. Architetture ARM e MIPS (Cenni Essenziali per Analisi Binaria)}
+Nei dispositivi IoT prevalgono architetture RISC come \textbf{ARM} (32/64 bit) e \textbf{MIPS} (Big-Endian \texttt{mipseb} o Little-Endian \texttt{mipsel}):\par\smallskip
+\begin{itemize}
+  \item \textbf{ARM (32-bit)}: registri \texttt{R0-R12} (generici), \texttt{SP} (\texttt{R13}), \texttt{LR} (\texttt{R14}, Link Register per l'indirizzo di ritorno), \texttt{PC} (\texttt{R15}, Program Counter). I primi 4 argomenti di funzione sono passati in \texttt{R0-R3}.
+  \item \textbf{MIPS (32-bit)}: registri \texttt{\$a0-\$a3} (argomenti), \texttt{\$v0-\$v1} (valori di ritorno), \texttt{\$sp} (stack pointer), \texttt{\$ra} (return address). Caratteristica chiave è il \textbf{branch delay slot}: l'istruzione immediatamente successiva a un salto viene eseguita prima che il salto abbia effetto.
+\end{itemize}
+\end{frame}
+
+\begin{frame}[fragile,allowframebreaks]{6. Protocolli IoT: MQTT, CoAP e BLE}
+\medskip\textbf{\textcolor{academicblue}{MQTT (Message Queuing Telemetry Transport)}}\par\smallskip
+\begin{itemize}
+  \item \textbf{Architettura}: modello Publish/Subscribe basato su Broker centrale (porte standard \textbf{1883} TCP in chiaro, \textbf{8883} TCP con TLS).
+  \item \textbf{Aree di verifica}: accesso anonimo al broker, uso di wildcard (\texttt{\#}, \texttt{+}) senza ACL per topic, assenza di cifratura TLS.
+  \item \textbf{Hardening}: abilitare TLS 1.2+, autenticazione con certificati client (mTLS) o credenziali robuste, e applicare ACL granulari per singolo topic.
+\end{itemize}
+\medskip\textbf{\textcolor{academicblue}{CoAP (Constrained Application Protocol)}}\par\smallskip
+\begin{itemize}
+  \item \textbf{Architettura}: protocollo RESTful leggero progettato per dispositivi a risorse limitate, operante su \textbf{UDP porta 5683} (e \textbf{5684} con DTLS).
+  \item \textbf{Aree di verifica}: discovery delle risorse (\texttt{/.well-known/core}) esposto senza controllo accessi, assenza di DTLS, esposizione a fattori di amplificazione UDP se mal configurato.
+  \item \textbf{Hardening}: proteggere le comunicazioni con \textbf{DTLS} (o OSCORE) e limitare l'esposizione di CoAP alle sole reti interne fidate.
+\end{itemize}
+\medskip\textbf{\textcolor{academicblue}{BLE (Bluetooth Low Energy)}}\par\smallskip
+\begin{itemize}
+  \item \textbf{Architettura}: utilizza profili \textbf{GATT} (Generic Attribute Profile) organizzati in Services e Characteristics (identificati da UUID) con permessi di lettura, scrittura e notifica.
+  \item \textbf{Aree di verifica}: modalità di pairing deboli (\textit{Just Works} senza protezione MITM), caratteristiche GATT sensibili scrivibili senza autenticazione/cifratura, trasmissione di dati sensibili nei pacchetti di advertising.
+  \item \textbf{Hardening}: adottare \textbf{LE Secure Connections (LESC)} con Numeric Comparison o Passkey Entry e richiedere link cifrato per tutte le caratteristiche critiche.
+\end{itemize}
+\begin{exampleblock}{Nota Accademica}
+\textbf{Trappola d'esame}: Un grafico di entropia piatta vicino a 1.0 in \texttt{binwalk -E} indica quasi certamente un'immagine \textbf{cifrata}, non semplicemente compressa. Inoltre, su architetture \textbf{MIPS}, verificare sempre l'\textbf{endianness} (\texttt{MSB} Big-Endian vs \texttt{LSB} Little-Endian) con \texttt{readelf -h} prima di scegliere l'emulatore QEMU (\texttt{qemu-mips} vs \texttt{qemu-mipsel}): un mismatch provoca errori immediati di esecuzione.
+\end{exampleblock}
+\end{frame}
+
+\begin{frame}[fragile,allowframebreaks]{7. Checklist Rapida del Capitolo}
+\begin{itemize}
+  \item [ ] Verificare l'integrità, il formato e l'entropia del firmware prima dell'estrazione.
+  \item [ ] Controllare architettura e endianness dei binari estratti con \texttt{file} e \texttt{readelf}.
+  \item [ ] Verificare autenticazione, ACL e cifratura (TLS/DTLS/LESC) su MQTT, CoAP e BLE.
+  \item [ ] Documentare raccomandazioni di hardening hardware (Secure Boot, disabilitazione JTAG/UART).
+\end{itemize}
+\end{frame}
+
+\begin{frame}{Riepilogo e Prossimi Passi}
+    \begin{exampleblock}{Metodo di Studio Universitario}
+        \begin{enumerate}
+            \item Rileggi la \textbf{Dispensa PDF} completa e gli appunti Markdown del capitolo.
+            \item Esegui i laboratori pratici nella cartella \texttt{labs/} del corso.
+            \item Mettiti alla prova con i quesiti in \texttt{exam\_prep/} (se presenti) e consulta i testi in \texttt{BOOKS\_FREE\_PDF/}.
+        \end{enumerate}
+    \end{exampleblock}
+\end{frame}
+
+\end{document}

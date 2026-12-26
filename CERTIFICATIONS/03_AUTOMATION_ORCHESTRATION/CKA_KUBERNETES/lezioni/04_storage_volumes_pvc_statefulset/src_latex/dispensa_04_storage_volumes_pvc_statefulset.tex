@@ -1,0 +1,357 @@
+\documentclass[11pt,a4paper]{article}
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage[italian]{babel}
+\usepackage{lmodern}
+\usepackage[margin=2.0cm, headheight=15pt]{geometry}
+\usepackage{xcolor}
+\usepackage[most]{tcolorbox}
+\usepackage{listings}
+\usepackage{fancyhdr}
+\usepackage{hyperref}
+\usepackage{booktabs}
+\usepackage{tabularx}
+\usepackage{array}
+\usepackage{enumitem}
+
+\definecolor{navy}{HTML}{0F172A}
+\definecolor{academicblue}{HTML}{1D4ED8}
+\definecolor{tealaccent}{HTML}{0F766E}
+\definecolor{warmorange}{HTML}{C2410C}
+\definecolor{dangerred}{HTML}{B91C1C}
+\definecolor{slate}{HTML}{334155}
+\definecolor{codebg}{HTML}{F8FAFC}
+\definecolor{bluebg}{HTML}{EFF6FF}
+\definecolor{tealbg}{HTML}{F0FDFA}
+\definecolor{warnbg}{HTML}{FFF7ED}
+\definecolor{redbg}{HTML}{FEF2F2}
+
+\hypersetup{colorlinks=true, linkcolor=academicblue, urlcolor=tealaccent}
+\lstset{
+    basicstyle=\ttfamily\footnotesize,
+    backgroundcolor=\color{codebg},
+    frame=single,
+    rulecolor=\color{slate!30},
+    breaklines=true,
+    columns=fullflexible,
+    keepspaces=true,
+    xleftmargin=4pt,
+    xrightmargin=4pt
+}
+
+\pagestyle{fancy}\fancyhf{}
+\fancyhead[L]{\textcolor{slate}{\small\textbf{CKA KUBERNETES --- Lezione 04}}}
+\fancyhead[R]{\textcolor{slate}{\small Capitolo 04 --- Storage: Volumi, PV/PVC, StorageClass, CS...}}
+\fancyfoot[C]{\textcolor{slate}{\small Accademia LEARN --- Pagina \thepage}}
+\renewcommand{\headrulewidth}{0.4pt}
+
+\newtcolorbox{defbox}[1]{colback=bluebg, colframe=academicblue, fonttitle=\bfseries, title={#1}, arc=3pt, boxrule=0.8pt, breakable}
+\newtcolorbox{profbox}[1]{colback=tealbg, colframe=tealaccent, fonttitle=\bfseries, title={#1}, arc=3pt, boxrule=0.8pt, breakable}
+\newtcolorbox{trapbox}[1]{colback=redbg, colframe=dangerred, fonttitle=\bfseries, title={#1}, arc=3pt, boxrule=0.8pt, breakable}
+
+\setlength{\parskip}{0.5em}
+\setlength{\parindent}{0pt}
+\setlist[itemize]{leftmargin=1.4em, itemsep=2pt, topsep=3pt}
+\setlist[enumerate]{leftmargin=1.6em, itemsep=2pt, topsep=3pt}
+
+\begin{document}
+
+\begin{tcolorbox}[colback=navy, colframe=navy, coltext=white, arc=4pt, boxrule=0pt, top=11pt, bottom=11pt, left=14pt, right=14pt]
+    {\small\texttt{ACCADEMIA LEARN --- CORSO UNIVERSITARIO: CKA KUBERNETES}}\\[0.25cm]
+    {\LARGE\bfseries Lezione 04: Capitolo 04 --- Storage: Volumi, PV/PVC, StorageClass, CSI, Snapshots \& StatefulSet}\\[0.25cm]
+    {\small\textcolor{cyan!70!white}{Dispensa Accademica \LaTeX/PDF $\bullet$ Sorgente: \texttt{docs/04\_storage\_volumes\_pvc\_statefulset.md}}}
+\end{tcolorbox}
+
+\tableofcontents
+\vspace{0.35cm}
+
+\begin{profbox}{Nota Accademica}
+\textbf{Peso Ufficiale d'Esame (Dominio 4 --- Storage): 10\%}
+\end{profbox}
+
+\section{1. Volumi Effimeri e Speciali (Legati al Ciclo di Vita del Pod)}
+
+I container hanno un filesystem effimero: se un container crasha e viene ricreato da \texttt{kubelet}, tutti i file scritti nel suo layer scrivibile vanno persi. I \textbf{Volumi Kubernetes} risolvono questo problema a livello di Pod (o oltre, con PV/PVC).
+
+\par\vspace{4pt}
+{\footnotesize
+\begin{tabularx}{\textwidth}{>{\raggedright\arraybackslash}p{0.24\textwidth} >{\raggedright\arraybackslash}p{0.28\textwidth} >{\raggedright\arraybackslash}X}
+\toprule
+\textbf{Tipo di Volume} & \textbf{Ciclo di Vita} & \textbf{Caso d'Uso Tipico} \\
+\midrule
+**\texttt{emptyDir}** & Vive finché esiste il \textbf{Pod} (sopravvive ai restart dei container). Può usare \texttt{medium: Memory} (tmpfs RAM). & Condivisione file/log tra container principali, InitContainer e Sidecar. \\
+**\texttt{hostPath}** & Persiste sul filesystem locale di \textbf{quel singolo nodo}. & DaemonSet di sistema, Static Pod (\texttt{etcd}, certificati \texttt{/etc/kubernetes/pki}), test single-node. \textit{Mai in produzione multi-nodo per app.} \\
+**\texttt{configMap} / \texttt{secret}** & Read-only (gestito dal control plane). & Montare file di configurazione o certificati TLS nel Pod. \\
+**\texttt{downwardAPI}** & Effimero, generato da \texttt{kubelet}. & Esporre metadati del Pod (\texttt{metadata.name}, \texttt{status.podIP}, \texttt{metadata.labels}) come file. \\
+**\texttt{projected}** & Effimero, combina più sorgenti. & Unire \texttt{secret}, \texttt{configMap}, \texttt{downwardAPI} e \texttt{serviceAccountToken} in un'unica directory. \\
+\bottomrule
+\end{tabularx}}
+\par\vspace{4pt}
+Esempio rapido \texttt{emptyDir} in RAM + \texttt{hostPath}:
+
+\begin{lstlisting}
+volumes:
+- name: cache-vol
+  emptyDir:
+    medium: Memory
+    sizeLimit: 128Mi
+- name: host-logs
+  hostPath:
+    path: /var/log/app
+    type: DirectoryOrCreate
+\end{lstlisting}
+
+\section{2. PersistentVolume (PV) e PersistentVolumeClaim (PVC)}
+
+Kubernetes disaccoppia il provisioning dello storage (amministratore di infrastruttura $\rightarrow$ **\texttt{PV}\textbf{, risorsa }cluster-scoped\textbf{) dalla richiesta di storage da parte dell'applicazione (sviluppatore $\rightarrow$ }\texttt{PVC}\textbf{, risorsa }namespace-scoped**).
+
+\subsection{2.1 Ciclo di Vita (Lifecycle) di un PV}
+
+\begin{lstlisting}
+[Available] ---> (Binding 1:1 con PVC) ---> [Bound] ---> (Eliminazione PVC) ---> [Released] / [Deleted]
+\end{lstlisting}
+
+\begin{itemize}
+  \item **\texttt{Available}**: volume libero, pronto a essere legato a un PVC compatibile.
+  \item **\texttt{Bound}\textbf{: legato in modo esclusivo (relazione }1-a-1**) a uno specifico PVC.
+  \item **\texttt{Released}**: il PVC è stato eliminato, ma i dati sul PV sono ancora presenti (quando \texttt{reclaimPolicy: Retain}). Il PV \textbf{NON} può essere riutilizzato automaticamente finché un admin non pulisce i dati e rimuove \texttt{spec.claimRef} dal PV!
+  \item **\texttt{Failed}**: il reclaim automatico è fallito.
+\end{itemize}
+
+\subsection{2.2 Access Modes}
+
+\par\vspace{4pt}
+{\footnotesize
+\begin{tabularx}{\textwidth}{>{\raggedright\arraybackslash}p{0.24\textwidth} >{\raggedright\arraybackslash}p{0.28\textwidth} >{\raggedright\arraybackslash}X}
+\toprule
+\textbf{Access Mode} & \textbf{Sigla} & \textbf{Significato} \\
+\midrule
+**\texttt{ReadWriteOnce}** & \texttt{RWO} & Montabile in lettura/scrittura da \textbf{un solo nodo} alla volta (più Pod sullo stesso nodo possono condividerlo). \\
+**\texttt{ReadOnlyMany}** & \texttt{ROX} & Montabile in sola lettura da \textbf{più nodi} contemporaneamente. \\
+**\texttt{ReadWriteMany}** & \texttt{RWX} & Montabile in lettura/scrittura da \textbf{più nodi} contemporaneamente (es. NFS, CephFS, EFS). \\
+**\texttt{ReadWriteOncePod}** & \texttt{RWOP} & Montabile in lettura/scrittura da \textbf{un solo Pod} nell'intero cluster (supportato da CSI moderni). \\
+\bottomrule
+\end{tabularx}}
+\par\vspace{4pt}
+\subsection{2.3 \texttt{persistentVolumeReclaimPolicy}}
+
+Determina cosa accade al PV e allo storage fisico sottostante quando il PVC viene eliminato:
+
+\begin{itemize}
+  \item **\texttt{Retain}** (default per PV statici): mantiene il PV in stato \texttt{Released} e conserva i dati. Richiede intervento manuale per il recupero.
+  \item **\texttt{Delete}** (default per StorageClass dinamiche): elimina automaticamente sia l'oggetto PV sia il disco fisico sul provider (es. AWS EBS, GCE PD).
+  \item **\texttt{Recycle}*\textit{ (}deprecato*): eseguiva un semplice \texttt{rm -rf /volume/*} per rendere il PV di nuovo \texttt{Available}.
+\end{itemize}
+
+\section{3. Static Provisioning vs Dynamic Provisioning \& \texttt{StorageClass}}
+
+\subsection{3.1 Binding Statico (PV creato manualmente $\rightarrow$ PVC lo richiede)}
+
+Affinché un PVC si leghi a un PV statico, devono coincidere:
+
+\begin{enumerate}
+  \item **\texttt{storageClassName}** (identico su PV e PVC; se omesso su PVC usa la StorageClass di default del cluster! Per forzare il binding a un PV senza StorageClass imposta \texttt{storageClassName: ""} su entrambi).
+  \item **\texttt{accessModes}** (il PV deve supportare almeno gli access mode richiesti dal PVC).
+  \item **\texttt{capacity.storage}** del PV >= \texttt{resources.requests.storage} del PVC (il control plane sceglie il PV più piccolo che soddisfa la richiesta).
+  \item Opzionale: \texttt{selector.matchLabels} sul PVC che matcha le label del PV.
+\end{enumerate}
+
+\begin{lstlisting}
+apiVersion: v1
+kind: PersistentVolume
+metadata:
+  name: pv-data-01
+  labels:
+    tier: fast
+spec:
+  capacity:
+    storage: 5Gi
+  volumeMode: Filesystem
+  accessModes:
+  - ReadWriteOnce
+  persistentVolumeReclaimPolicy: Retain
+  storageClassName: manual
+  hostPath:
+    path: /mnt/data
+---
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: pvc-data-01
+  namespace: prod
+spec:
+  accessModes:
+  - ReadWriteOnce
+  storageClassName: manual
+  resources:
+    requests:
+      storage: 2Gi
+  selector:
+    matchLabels:
+      tier: fast
+\end{lstlisting}
+
+\subsection{3.2 \texttt{StorageClass} e Dynamic Provisioning}
+
+Con il provisioning dinamico, l'amministratore definisce una **\texttt{StorageClass}** (\texttt{storage.k8s.io/v1}, cluster-scoped). Quando un utente crea un PVC che referenzia quella StorageClass, il \textbf{CSI provisioner} crea automaticamente il disco fisico e l'oggetto PV.
+
+\begin{lstlisting}
+apiVersion: storage.k8s.io/v1
+kind: StorageClass
+metadata:
+  name: fast-local-csi
+  annotations:
+    # Rende questa StorageClass quella di DEFAULT del cluster!
+    storageclass.kubernetes.io/is-default-class: "true"
+provisioner: rancher.io/local-path       # oppure ebs.csi.aws.com, pd.csi.storage.gke.io, kubernetes.i...
+reclaimPolicy: Delete                    # Delete o Retain
+volumeBindingMode: WaitForFirstConsumer  # FONDAMENTALE per volumi zonali/locali!
+allowVolumeExpansion: true               # Abilita l'espansione live del PVC!
+\end{lstlisting}
+
+\subsection{3.3 \texttt{volumeBindingMode}: \texttt{Immediate} vs \texttt{WaitForFirstConsumer}}
+
+\begin{itemize}
+  \item **\texttt{Immediate}\textbf{ (default): il PV viene creato e legato al PVC }subito** alla creazione del PVC. Problema: su cluster multi-zona o con local storage, il disco potrebbe essere creato in \texttt{zone-a} mentre il Pod ha un \texttt{nodeAffinity} per \texttt{zone-b} $\rightarrow$ Pod bloccato in \texttt{Pending}!
+  \item **\texttt{WaitForFirstConsumer}\textbf{ (best practice e frequentissimo all'esame!): il PVC rimane in stato }\texttt{Pending}\textbf{ fino a quando non viene creato un Pod che lo usa. Lo scheduler sceglie prima il nodo ideale per il Pod e }poi** il provisioner crea il PV nella stessa zona/nodo.
+\end{itemize}
+
+\subsection{3.4 Cambiare la StorageClass di Default ed Espandere un PVC}
+
+\begin{lstlisting}
+# Rimuovere l'annotazione default dalla vecchia StorageClass
+kubectl patch storageclass standard \
+  -p '{"metadata": {"annotations":{"storageclass.kubernetes.io/is-default-class":"false"}}}'
+
+# Impostare la nuova StorageClass come default
+kubectl patch storageclass fast-local-csi \
+  -p '{"metadata": {"annotations":{"storageclass.kubernetes.io/is-default-class":"true"}}}'
+
+# Espandere un PVC esistente (richiede allowVolumeExpansion: true sulla StorageClass)
+kubectl patch pvc my-pvc -n prod -p '{"spec":{"resources":{"requests":{"storage":"10Gi"}}}}'
+# Oppure: kubectl edit pvc my-pvc -n prod
+\end{lstlisting}
+
+\textit{(Nota: è possibile solo }\textit{aumentare}\textit{ la dimensione di un PVC, mai ridurla!)}
+
+\section{4. CSI (Container Storage Interface) e Volume Snapshots}
+
+\subsection{4.1 Architettura CSI}
+
+CSI è lo standard che sostituisce i vecchi driver "in-tree" (compilati dentro Kubernetes). Un driver CSI gira come workload nel cluster:
+
+\begin{itemize}
+  \item \textbf{Controller Plugin} (Deployment): esegue operazioni control-plane (CreateVolume, DeleteVolume, Attach/Detach, CreateSnapshot).
+  \item \textbf{Node Plugin} (DaemonSet): gira su ogni worker node per formattare e montare (\texttt{mount}) il volume nel filesystem del Pod comunicando con \texttt{kubelet} via Unix domain socket.
+\end{itemize}
+
+\subsection{4.2 Volume Snapshots (\texttt{snapshot.storage.k8s.io/v1})}
+
+Funzionano con la stessa filosofia di \texttt{StorageClass} / \texttt{PVC} / \texttt{PV}:
+
+\begin{itemize}
+  \item **\texttt{VolumeSnapshotClass}** (cluster-scoped): definisce il \texttt{driver} CSI e \texttt{deletionPolicy} (\texttt{Delete} o \texttt{Retain}).
+  \item **\texttt{VolumeSnapshot}** (namespace-scoped): richiesta di snapshot di un PVC esistente (\texttt{source.persistentVolumeClaimName}).
+  \item **\texttt{VolumeSnapshotContent}** (cluster-scoped): lo snapshot fisico reale sul backend storage.
+  \item \textbf{Restore}: si crea un nuovo PVC specificando \texttt{spec.dataSource} che punta al \texttt{VolumeSnapshot}!
+\end{itemize}
+
+\begin{lstlisting}
+apiVersion: snapshot.storage.k8s.io/v1
+kind: VolumeSnapshot
+metadata:
+  name: db-snap-01
+  namespace: prod
+spec:
+  volumeSnapshotClassName: csi-snapclass
+  source:
+    persistentVolumeClaimName: data-postgres-0
+---
+# Ripristino dello snapshot in un nuovo PVC
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: db-restored-pvc
+  namespace: prod
+spec:
+  storageClassName: fast-local-csi
+  accessModes:
+  - ReadWriteOnce
+  resources:
+    requests:
+      storage: 10Gi
+  dataSource:
+    name: db-snap-01
+    kind: VolumeSnapshot
+    apiGroup: snapshot.storage.k8s.io
+\end{lstlisting}
+
+\section{5. \texttt{StatefulSet} con \texttt{volumeClaimTemplates}}
+
+Quando un'applicazione stateful (es. PostgreSQL, Redis, Elasticsearch) viene scalata a 3 repliche, ogni Pod deve avere il \textbf{proprio disco dedicato} (\texttt{data-db-0}, \texttt{data-db-1}, \texttt{data-db-2}). Un \texttt{Deployment} con un PVC normale montato condividerebbe lo stesso PVC tra tutte le repliche (fallendo con \texttt{RWO} su nodi diversi).
+
+\begin{lstlisting}
+apiVersion: v1
+kind: Service
+metadata:
+  name: db-headless
+  namespace: prod
+spec:
+  clusterIP: None          # Headless Service obbligatorio per identita DNS stabile
+  selector:
+    app: db
+  ports:
+  - port: 5432
+    name: postgres
+---
+apiVersion: apps/v1
+kind: StatefulSet
+metadata:
+  name: db
+  namespace: prod
+spec:
+  serviceName: "db-headless"
+  replicas: 3
+  selector:
+    matchLabels:
+      app: db
+  template:
+    metadata:
+      labels:
+        app: db
+    spec:
+      containers:
+      - name: db
+        image: nginx:1.27-alpine
+        ports:
+        - containerPort: 80
+        volumeMounts:
+        - name: data
+          mountPath: /usr/share/nginx/html
+  volumeClaimTemplates:
+  - metadata:
+      name: data
+    spec:
+      accessModes: ["ReadWriteOnce"]
+      storageClassName: fast-local-csi
+      resources:
+        requests:
+# ... (vedi file .md completo per il resto)
+\end{lstlisting}
+
+\begin{profbox}{Nota Accademica}
+\textbf{Comportamento alla cancellazione}: Eliminare o fare scale-down di un \texttt{StatefulSet} \textbf{NON elimina automaticamente i PVC} creati da \texttt{volumeClaimTemplates} (per sicurezza dati), a meno che non sia configurato \texttt{persistentVolumeClaimRetentionPolicy}.
+\end{profbox}
+
+\section{6. Trappole d'Esame (Dominio 4)}
+
+\begin{enumerate}
+  \item **PVC bloccato in \texttt{Pending} con \texttt{WaitForFirstConsumer}**: NON è un errore! Finché non crei un Pod che monta quel PVC, il PVC resterà correttamente in \texttt{Pending} (verificalo con \texttt{kubectl describe pvc}, vedrai l'evento \texttt{WaitForFirstConsumer: waiting for first consumer to be created before binding}).
+  \item **PVC non si lega al PV statico per mismatch di \texttt{storageClassName}**: Se il PV ha \texttt{storageClassName: ""} e il PVC non specifica \texttt{storageClassName}, Kubernetes inietta la StorageClass di default del cluster nel PVC, impedendo il binding! Specifica sempre esplicitamente \texttt{storageClassName} su entrambi.
+  \item \textbf{Impossibile modificare un PVC o un PV dopo il binding}: Non puoi ridurre la capacità di un PVC, né cambiare \texttt{accessModes} o \texttt{storageClassName} di un PVC esistente. Per cambiare tali parametri bisogna ricreare il PVC.
+  \item \textbf{Due StorageClass marcate come default}: Se aggiungi l'annotazione \texttt{is-default-class: "true"} a una nuova StorageClass senza impostare \texttt{"false"} sulla vecchia, i PVC senza \texttt{storageClassName} potrebbero comportarsi in modo imprevedibile o fallire la validazione.
+  \item **Eliminazione di un PVC bloccata in stato \texttt{Terminating}**: Kubernetes ha un finalizer \texttt{kubernetes.io/pvc-protection} che impedisce l'eliminazione di un PVC mentre è ancora montato da un Pod attivo. Elimina prima il Pod!
+\end{enumerate}
+
+
+\end{document}

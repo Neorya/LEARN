@@ -1,0 +1,307 @@
+\documentclass[11pt,a4paper]{article}
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage[italian]{babel}
+\usepackage{lmodern}
+\usepackage[margin=2.0cm, headheight=15pt]{geometry}
+\usepackage{xcolor}
+\usepackage[most]{tcolorbox}
+\usepackage{listings}
+\usepackage{fancyhdr}
+\usepackage{hyperref}
+\usepackage{booktabs}
+\usepackage{tabularx}
+\usepackage{array}
+\usepackage{enumitem}
+
+\definecolor{navy}{HTML}{0F172A}
+\definecolor{academicblue}{HTML}{1D4ED8}
+\definecolor{tealaccent}{HTML}{0F766E}
+\definecolor{warmorange}{HTML}{C2410C}
+\definecolor{dangerred}{HTML}{B91C1C}
+\definecolor{slate}{HTML}{334155}
+\definecolor{codebg}{HTML}{F8FAFC}
+\definecolor{bluebg}{HTML}{EFF6FF}
+\definecolor{tealbg}{HTML}{F0FDFA}
+\definecolor{warnbg}{HTML}{FFF7ED}
+\definecolor{redbg}{HTML}{FEF2F2}
+
+\hypersetup{colorlinks=true, linkcolor=academicblue, urlcolor=tealaccent}
+\lstset{
+    basicstyle=\ttfamily\footnotesize,
+    backgroundcolor=\color{codebg},
+    frame=single,
+    rulecolor=\color{slate!30},
+    breaklines=true,
+    columns=fullflexible,
+    keepspaces=true,
+    xleftmargin=4pt,
+    xrightmargin=4pt
+}
+
+\pagestyle{fancy}\fancyhf{}
+\fancyhead[L]{\textcolor{slate}{\small\textbf{AZURE IOT DEVELOPER AZ220 --- Lezione 03}}}
+\fancyhead[R]{\textcolor{slate}{\small Capitolo 3 --- Azure IoT Edge \& Moduli Containerizzati}}
+\fancyfoot[C]{\textcolor{slate}{\small Accademia LEARN --- Pagina \thepage}}
+\renewcommand{\headrulewidth}{0.4pt}
+
+\newtcolorbox{defbox}[1]{colback=bluebg, colframe=academicblue, fonttitle=\bfseries, title={#1}, arc=3pt, boxrule=0.8pt, breakable}
+\newtcolorbox{profbox}[1]{colback=tealbg, colframe=tealaccent, fonttitle=\bfseries, title={#1}, arc=3pt, boxrule=0.8pt, breakable}
+\newtcolorbox{trapbox}[1]{colback=redbg, colframe=dangerred, fonttitle=\bfseries, title={#1}, arc=3pt, boxrule=0.8pt, breakable}
+
+\setlength{\parskip}{0.5em}
+\setlength{\parindent}{0pt}
+\setlist[itemize]{leftmargin=1.4em, itemsep=2pt, topsep=3pt}
+\setlist[enumerate]{leftmargin=1.6em, itemsep=2pt, topsep=3pt}
+
+\begin{document}
+
+\begin{tcolorbox}[colback=navy, colframe=navy, coltext=white, arc=4pt, boxrule=0pt, top=11pt, bottom=11pt, left=14pt, right=14pt]
+    {\small\texttt{ACCADEMIA LEARN --- CORSO UNIVERSITARIO: AZURE IOT DEVELOPER AZ220}}\\[0.25cm]
+    {\LARGE\bfseries Lezione 03: Capitolo 3 --- Azure IoT Edge \& Moduli Containerizzati}\\[0.25cm]
+    {\small\textcolor{cyan!70!white}{Dispensa Accademica \LaTeX/PDF $\bullet$ Sorgente: \texttt{docs/03\_azure\_iot\_edge\_containers.md}}}
+\end{tcolorbox}
+
+\tableofcontents
+\vspace{0.35cm}
+
+\begin{profbox}{Nota Accademica}
+\textbf{Peso d'esame AZ-220}: \textasciitilde{}15--20\% (Implement Azure IoT Edge)
+\end{profbox}
+
+\textbf{Azure IoT Edge} sposta la logica cloud, l'analisi dati, il Machine Learning e il filtraggio direttamente sui dispositivi locali (gateway Linux/Windows) eseguendoli come \textbf{container OCI/Docker} gestiti centralmente da \textbf{Azure IoT Hub} (richiede obbligatoriamente \textbf{Standard Tier S1/S2/S3}).
+
+\section{1. Architettura dell'IoT Edge Runtime}
+
+Un dispositivo Azure IoT Edge esegue tre componenti fondamentali:
+
+\begin{enumerate}
+  \item **IoT Edge Security Daemon (\texttt{aziot-edged} + \texttt{aziot-identityd}, \texttt{aziot-certd}, \texttt{aziot-keyd})**: servizio di sistema nativo (systemd su Linux) configurato tramite \texttt{/etc/aziot/config.toml}. Gestisce il bootstrap del dispositivo, il provisioning DPS, l'accesso a TPM/HSM e l'avvio di \texttt{edgeAgent}.
+  \item **\texttt{edgeAgent} (IoT Edge Agent --- System Module)\textbf{: - Scarica il }Deployment Manifest** da IoT Hub. - Istanziare, avviare, monitorare e riavviare i container (incluso \texttt{edgeHub} e tutti i moduli custom). - Riporta lo stato di salute dei moduli a IoT Hub tramite il proprio \textbf{Module Twin}.
+  \item **\texttt{edgeHub} (IoT Edge Hub --- System Module)\textbf{: - Agisce come }proxy locale di IoT Hub** esponendo gli stessi endpoint MQTT (\texttt{8883}), AMQP (\texttt{5671}) e HTTPS (\texttt{443}). - Gestisce il \textbf{Message Routing} interno tra moduli (\texttt{FROM /messages/modules/... INTO ...}) e verso il cloud (\texttt{\$upstream}). - Implementa \textbf{Store-and-Forward (Offline Buffering)} salvando i messaggi su disco quando la connettività verso Azure cade. - Autentica e gestisce i dispositivi downstream (gateway trasparente).
+\end{enumerate}
+
+\begin{lstlisting}
++-----------------------------------------------------------------------+
+|                       AZURE IOT EDGE DEVICE                           |
+|                                                                       |
+|  [aziot-edged] (config.toml / HSM / Moby Engine)                      |
+|        |                                                              |
+|        v                                                              |
+|  +-----------+       +---------------------------------------------+  |
+|  | edgeAgent | ----> |                  edgeHub                    |  |
+|  +-----------+       | (Local Broker: MQTT/AMQP + Store & Forward) |  |
+|                      +------+-------------------------------+------+  |
+|                             ^                               |         |
+|           input1 / output1  |                               | $upstream
+|                      +------+------+                        v         |
+|                      | Custom Mod  |               [Azure IoT Hub]    |
+|                      | (Python/C#) |                                  |
+|                      +-------------+                                  |
++-----------------------------------------------------------------------+
+\end{lstlisting}
+
+\section{2. Deployment Manifest JSON}
+
+Il \textbf{Deployment Manifest} è un documento JSON distribuito da IoT Hub (su singolo dispositivo o su flotta tramite \textbf{Layered / Automatic Deployment}) che dichiara lo stato desiderato di \texttt{edgeAgent}, \texttt{edgeHub} e di tutti i moduli custom.
+
+\begin{lstlisting}
+{
+  "modulesContent": {
+    "$edgeAgent": {
+      "properties.desired": {
+        "schemaVersion": "1.1",
+        "runtime": {
+          "type": "docker",
+          "settings": {
+            "minDockerVersion": "v1.25",
+            "loggingOptions": "",
+            "registryCredentials": {
+              "myacr": {
+                "username": "myacr",
+                "password": "<ACR_PASSWORD>",
+                "address": "myacr.azurecr.io"
+              }
+            }
+          }
+        },
+        "systemModules": {
+          "edgeAgent": {
+            "type": "docker",
+            "settings": {
+              "image": "mcr.microsoft.com/azureiotedge-agent:1.5",
+              "createOptions": "{}"
+            }
+          },
+          "edgeHub": {
+            "type": "docker",
+            "status": "running",
+            "restartPolicy": "always",
+            "settings": {
+              "image": "mcr.microsoft.com/azureiotedge-hub:1.5",
+              "createOptions": "{\"HostConfig\":{\"PortBindings\":{\"5671/tcp\":[{\"HostPort\":\"5671\...
+            },
+            "env": {
+              "storageFolder": { "value": "/iotedge/storage" }
+            }
+          }
+        },
+        "modules": {
+          "tempSensor": {
+            "version": "1.0",
+            "type": "docker",
+            "status": "running",
+# ... (vedi file .md completo per il resto)
+\end{lstlisting}
+
+\subsection{Dettagli Critici del Manifest per l'Esame}
+
+\begin{itemize}
+  \item **Sintassi Route \texttt{edgeHub}**:
+  \item Da modulo a modulo: \texttt{FROM /messages/modules/<src>/outputs/<out> INTO BrokeredEndpoint("/modules/<dst>/inputs/<in>")}
+  \item Da modulo a IoT Hub: \texttt{FROM /messages/modules/<src>/outputs/<out> INTO \$upstream}
+  \item Da dispositivo downstream a modulo: \texttt{FROM /messages/* WHERE NOT IS\_DEFINED(\$connectionModuleId) INTO BrokeredEndpoint("/modules/filter/inputs/input1")}
+  \item \textbf{Route Priority}: attenzione! Qui la convenzione è \textbf{OPPOSTA} rispetto ad Automatic Device Management (ADM)! Nelle route di \texttt{edgeHub}, \textbf{0 è la priorità PIÙ ALTA} (es. \texttt{priority: 0} viene trasmesso prima di \texttt{priority: 1} quando il dispositivo torna online dopo un periodo offline; default \texttt{2}).
+  \item \textbf{Persistenza Store-and-Forward su Host}: di default \texttt{edgeHub} salva i messaggi nel filesystem effimero del container. Per sopravvivere a riavvii/aggiornamenti del container, bisogna montare una directory host tramite \texttt{HostConfig.Binds} e impostare la variabile d'ambiente \texttt{storageFolder} su \texttt{edgeHub}!
+\end{itemize}
+
+\begin{profbox}{Nota Accademica}
+\textbf{Trappola d'esame}: Confronto delle priorità in AZ-220:
+
+- \textbf{Automatic Device Management / IoT Edge Deployment Priority}: numero \textbf{PIÙ ALTO} vince (\texttt{priority: 20} > \texttt{priority: 10}).
+
+- **\texttt{edgeHub} Message Route Priority\textbf{: numero }PIÙ BASSO** vince (\texttt{priority: 0} è la massima priorità, poi \texttt{1}, \texttt{2}, \texttt{3}...).
+\end{profbox}
+
+\section{3. Sviluppo di Moduli Custom (Python / C\# / Docker)}
+
+Un modulo IoT Edge usa **\texttt{IoTHubModuleClient}** (in Python \texttt{azure.iot.device.aio}) o **\texttt{ModuleClient}** (in C\# \texttt{Microsoft.Azure.Devices.Client}) con \texttt{create\_from\_edge\_environment()}, che legge automaticamente le variabili d'ambiente iniettate da \texttt{edgeAgent} (\texttt{IOTEDGE\_WORKLOADURI}, \texttt{IOTEDGE\_MODULEID}, \texttt{IOTEDGE\_IOTHUBHOSTNAME}, ecc.).
+
+\begin{lstlisting}
+import asyncio, json
+from azure.iot.device.aio import IoTHubModuleClient
+
+THRESHOLD = 25.0
+
+async def main():
+    client = IoTHubModuleClient.create_from_edge_environment()
+    await client.connect()
+
+    async def message_handler(message):
+        if message.input_name == "input1":
+            data = json.loads(message.data.decode("utf-8"))
+            if data.get("machine", {}).get("temperature", 0) > THRESHOLD:
+                message.custom_properties["alert"] = "high_temp"
+                await client.send_message_to_output(message, "output1")
+
+    async def twin_patch_handler(patch):
+        global THRESHOLD
+        if "TemperatureThreshold" in patch:
+            THRESHOLD = float(patch["TemperatureThreshold"])
+            await client.patch_twin_reported_properties({"TemperatureThreshold": THRESHOLD})
+
+    client.on_message_received = message_handler
+    client.on_twin_desired_properties_patch_received = twin_patch_handler
+    await asyncio.Event().wait()
+
+asyncio.run(main())
+\end{lstlisting}
+
+\subsection{Comandi CLI Essenziali per Gestione \& Diagnostica IoT Edge}
+
+\begin{lstlisting}
+# Creare identita Edge Device su IoT Hub (--edge-enabled e obbligatorio!)
+az iot hub device-identity create \
+  --hub-name ih-prod-eu-01 \
+  --device-id edge-gw-milan-01 \
+  --edge-enabled
+
+# Applicare un Deployment Manifest a un singolo Edge Device
+az iot edge set-modules \
+  --hub-name ih-prod-eu-01 \
+  --device-id edge-gw-milan-01 \
+  --content deployment.json
+
+# Creare un Deployment su flotta (Automatic Deployment) tramite tag
+az iot edge deployment create \
+  --deployment-id dep-factory-v1 \
+  --hub-name ih-prod-eu-01 \
+  --content deployment.json \
+  --target-condition "tags.environment='production' AND tags.plant='Milan-01'" \
+  --priority 10
+
+# Comandi eseguiti direttamente sull'host Linux IoT Edge
+sudo iotedge check --verbose           # Diagnostica configurazione, DNS, TLS, Docker, porte
+sudo iotedge list                      # Elenco moduli in esecuzione e stato
+sudo iotedge logs edgeHub --tail 100   # Log del modulo edgeHub
+sudo iotedge system logs               # Log dei daemon aziot-edged / aziot-identityd
+\end{lstlisting}
+
+\section{4. Modalità Gateway e Nested (Layered) IoT Edge su ISA-95 / Purdue}
+
+Azure IoT Edge supporta tre pattern di gateway per dispositivi downstream:
+
+\begin{enumerate}
+  \item \textbf{Transparent Gateway}: i dispositivi downstream hanno la propria identità su IoT Hub, si connettono a \texttt{edgeHub} specificando \texttt{GatewayHostName=<FQDN\_EDGE>} nella connection string e si fidano della \textbf{CA Certificate} del gateway. \texttt{edgeHub} inoltra trasparentemente verso IoT Hub.
+  \item \textbf{Protocol Translation Gateway}: dispositivi non-IP/industriali (Modbus, BLE, OPC-UA, Zigbee) si collegano a un modulo traduttore su Edge; solo il gateway ha identità su IoT Hub.
+  \item \textbf{Identity Translation Gateway}: il modulo traduttore mappa ogni dispositivo legacy a una distinta identità su IoT Hub.
+\end{enumerate}
+
+\subsection{Nested (Layered) IoT Edge per Reti Industriali ISA-95 / Purdue}
+
+Negli impianti industriali conformi a \textbf{ISA-95 / Purdue Model}, i livelli OT inferiori (Level 3 --- Manufacturing Operations, Level 2 --- Control Systems) \textbf{non hanno accesso diretto a Internet}. Solo il Level 4 (Enterprise/DMZ) può raggiungere Azure.
+
+\begin{lstlisting}
+[Azure Cloud: IoT Hub + ACR]
+            ^  (HTTPS 443 / MQTT 8883 / AMQP 5671)
+            |
++-----------+----------------------------------------------+
+| Level 4 (Top Layer Edge -- DMZ)                           |
+|  - edgeHub (proxy telemetria/twins per figli)            |
+|  - Azure IoT Edge API Proxy (porta 443 -> proxy ACR/Blob)|
++-----------+----------------------------------------------+
+            ^  (Solo connessione interna L3 -> L4, NO Internet!)
+            |
++-----------+----------------------------------------------+
+| Level 3 (Lower Layer Edge -- OT Network)                  |
+|  - config.toml: parent_hostname = "l4-edge.corp.local"   |
+|  - Immagini Docker scaricate via $upstream:443 (API Proxy|
+|    su Level 4, non direttamente da MCR/ACR!)             |
++----------------------------------------------------------+
+\end{lstlisting}
+
+\subsection{Elementi Chiave di una Topologia Nested Edge}
+
+\begin{itemize}
+  \item \textbf{Relazione Parent-Child su IoT Hub}: impostata sul device figlio tramite \texttt{az iot hub device-identity parent set --device-id l3-edge --pd l4-edge}. Un dispositivo può avere un solo parent, ma un parent può avere molti figli.
+  \item **\texttt{parent\_hostname}** in \texttt{/etc/aziot/config.toml} sul dispositivo figlio: punta all'FQDN/IP del gateway parent di livello superiore.
+  \item \textbf{Azure IoT Edge API Proxy Module}: eseguito sul livello superiore (Level 4) per inoltrare richieste HTTP/HTTPS (in particolare \textbf{pull delle immagini container Docker} da ACR/MCR verso i livelli inferiori tramite \texttt{\$upstream:443}, e caricamento blob).
+  \item \textbf{Catena di Certificati CA condivisa}: tutti i layer condividono la stessa Root CA trust bundle (\texttt{trust\_bundle\_cert} in \texttt{config.toml}) affinché il figlio si fidi del certificato TLS presentato dal parent.
+\end{itemize}
+
+\begin{profbox}{Nota Accademica}
+\textbf{Trappola d'esame}: In uno scenario \textbf{Nested IoT Edge}, se i dispositivi di Level 3 non riescono a scaricare le immagini container dei moduli perché isolati da Internet, la soluzione corretta è distribuire il modulo **\texttt{IoT Edge API Proxy}** sul dispositivo parent (Level 4) e referenziare le immagini nei manifest dei figli con \texttt{\$upstream:443/<repo>/<image>:<tag>}.
+\end{profbox}
+
+\section{5. Offline Buffering \& Extended Offline Operation}
+
+Per far funzionare un dispositivo IoT Edge offline per giorni/settimane:
+
+\begin{enumerate}
+  \item Aumentare \texttt{storeAndForwardConfiguration.timeToLiveSecs} in \texttt{\$edgeHub} (default \texttt{7200}s = 2 ore; es. \texttt{604800}s = 7 giorni).
+  \item Mappare uno \textbf{storage persistente sull'host} (\texttt{HostConfig.Binds} + \texttt{env.storageFolder}) per sia \texttt{edgeHub} che \texttt{edgeAgent} (così la cache di autenticazione dei dispositivi downstream e i messaggi sopravvivono ai reboot).
+  \item Abilitare l'impostazione \textbf{DNS/Local Auth Cache} (integrata in \texttt{edgeHub} quando i dispositivi downstream si autenticano almeno una volta online).
+\end{enumerate}
+
+\section{6. Riepilogo Rapido per l'Esame}
+
+\begin{itemize}
+  \item \textbf{Prerequisito IoT Hub}: Azure IoT Edge richiede \textbf{Standard Tier} (S1/S2/S3).
+  \item **\texttt{edgeAgent}\textbf{: gestisce lifecycle dei container e manifest; }\texttt{edgeHub}**: gestisce routing, proxy MQTT/AMQP e store-and-forward.
+  \item \textbf{Layered Deployment}: permette di applicare moduli aggiuntivi o override su una base esistente senza riscrivere l'intero manifest (vince la priorità più alta).
+  \item **Route Priority in \texttt{edgeHub}**: \texttt{0} è la più alta priorità (inverso rispetto ad ADM/Deployment priority).
+  \item \textbf{Nested Edge}: richiede \texttt{parent\_hostname} in \texttt{config.toml}, relazione Parent-Child su IoT Hub, certificati CA fidati e modulo \textbf{API Proxy} sul parent per il pull delle immagini Docker.
+\end{itemize}
+
+
+\end{document}

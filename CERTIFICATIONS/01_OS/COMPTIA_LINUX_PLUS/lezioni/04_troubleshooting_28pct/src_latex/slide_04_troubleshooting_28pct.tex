@@ -1,0 +1,279 @@
+\documentclass[aspectratio=169,10pt]{beamer}
+\usetheme{Madrid}
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage[italian]{babel}
+\usepackage{lmodern}
+\usepackage{booktabs}
+\usepackage{tabularx}
+\usepackage{array}
+\usepackage{xcolor}
+\usepackage{listings}
+
+\definecolor{navy}{HTML}{0F172A}
+\definecolor{academicblue}{HTML}{1D4ED8}
+\definecolor{tealaccent}{HTML}{0F766E}
+\definecolor{warmorange}{HTML}{C2410C}
+\definecolor{softbg}{HTML}{F1F5F9}
+
+\setbeamercolor{palette primary}{bg=navy,fg=white}
+\setbeamercolor{palette secondary}{bg=academicblue,fg=white}
+\setbeamercolor{palette tertiary}{bg=tealaccent,fg=white}
+\setbeamercolor{structure}{fg=academicblue}
+\setbeamercolor{frametitle}{bg=navy,fg=white}
+\setbeamercolor{title}{bg=navy,fg=white}
+\setbeamercolor{block title}{bg=academicblue,fg=white}
+\setbeamercolor{block body}{bg=softbg,fg=black}
+\setbeamercolor{block title example}{bg=tealaccent,fg=white}
+\setbeamercolor{block title alerted}{bg=warmorange,fg=white}
+\setbeamertemplate{navigation symbols}{}
+
+\lstset{
+    basicstyle=\ttfamily\scriptsize,
+    backgroundcolor=\color{softbg},
+    frame=single,
+    rulecolor=\color{navy!25},
+    breaklines=true,
+    columns=fullflexible
+}
+
+\title[COMPTIA LINUX PLUS --- Lez. 04]{Lezione 04: Dominio 4.0 --- Troubleshooting (28\% dell'Esame XK0-005)}
+\subtitle{Corso Universitario --- COMPTIA LINUX PLUS}
+\author[Accademia LEARN]{Accademia LEARN}
+\institute[LEARN]{Materiale Didattico Ufficiale}
+\date{A.A. 2026/2027}
+
+\begin{document}
+
+\begin{frame}
+    \titlepage
+\end{frame}
+
+\begin{frame}{Agenda della Lezione 04}
+    \begin{enumerate}
+        \item 4.1 Metodologia Sistematica di Troubleshooting su Linux
+        \item 4.2 Troubleshooting dello Storage
+        \item 4.3 Troubleshooting di Rete (Bottom-Up: L1 -> L7)
+        \item 4.4 Troubleshooting di CPU, Processi e Memoria
+        \item 4.5 Troubleshooting di Utenti, Permessi, SELinux, Servizi e Librerie
+        \item 4.6 Matrice Rapida Sintomo -> Diagnosi -> Soluzione (Trappole d'Esame XK0-005)
+    \end{enumerate}
+\end{frame}
+
+\begin{frame}[fragile,allowframebreaks]{Inquadramento e Obiettivi}
+Il Dominio 4.0 rappresenta il \textbf{28\%} dell'esame CompTIA Linux+ XK0-005 ed è il vero banco di prova dell'esperienza pratica. CompTIA presenta output reali di comandi (\texttt{df}, \texttt{lsof}, \texttt{iostat}, \texttt{vmstat}, \texttt{ss}, \texttt{ethtool}, \texttt{dmesg}, \texttt{journalctl}, \texttt{ausearch}, \texttt{ldd}) chiedendo di individuare la \textbf{causa radice (root cause)} e l'azione correttiva minima e sicura.\par\smallskip
+\end{frame}
+
+\begin{frame}[fragile,allowframebreaks]{4.1 Metodologia Sistematica di Troubleshooting su Linux}
+Prima di eseguire comandi a caso, applica una metodologia rigorosa (modello CompTIA + metodo \textbf{USE} --- \textit{Utilization, Saturation, Errors}):\par\smallskip
+\medskip\textbf{\textcolor{academicblue}{Triage Rapido dei Primi 60 Secondi su un Server in Crisi}}\par\smallskip
+\begin{enumerate}
+  \item \texttt{uptime} / \texttt{w}: load average a 1, 5, 15 minuti.
+  \item \texttt{dmesg -T | tail -n 30}: errori hardware, I/O, OOM Killer, link down.
+  \item \texttt{vmstat 1 5}: CPU (\texttt{us}, \texttt{sy}, \texttt{wa}, \texttt{st}), memoria/swap (\texttt{si}, \texttt{so}), run queue (\texttt{r}).
+  \item \texttt{df -h} e \texttt{df -i}: spazio blocchi e inode.
+  \item \texttt{systemctl --failed} e \texttt{journalctl -p err -b}: unità fallite ed errori dal boot.
+  \item \texttt{ss -tulnp}: porte in ascolto e binding reali.
+\end{enumerate}
+\end{frame}
+
+\begin{frame}[fragile,allowframebreaks]{4.2 Troubleshooting dello Storage}
+\medskip\textbf{\textcolor{academicblue}{Caso 1: \texttt{No space left on device} --- Spazio Blocchi vs Esaurimento Inode}}\par\smallskip
+Questo è uno degli scenari più famosi dell'esame XK0-005!\par\smallskip
+\begin{itemize}
+  \item \textbf{Sintomo}: un'applicazione o \texttt{touch /var/app/test} fallisce con \texttt{No space left on device}, **MA \texttt{df -h} mostra il 45\% di spazio libero**!
+  \item \textbf{Diagnosi}: eseguire **\texttt{df -i}** (inode usage). Se \texttt{IUse\%} è al \textbf{100\%}, il filesystem (tipicamente ext4 con tabella inode fissa) ha esaurito gli inode a causa di milioni di file piccolissimi (es. file di sessione PHP in \texttt{/var/lib/php/sessions}, mail queue in \texttt{/var/spool/postfix/maildrop}, file temporanei).
+  \item \textbf{Individuazione directory colpevole}:
+\end{itemize}
+\begin{lstlisting}
+  # Conta il numero di file/inode per sottodirectory
+  find /var -xdev -printf '%h\n' | sort | uniq -c | sort -nr | head -n 10
+\end{lstlisting}
+\begin{itemize}
+  \item \textbf{Rimozione sicura di milioni di file} (\texttt{rm *} fallirebbe con \texttt{Argument list too long}!):
+\end{itemize}
+\begin{lstlisting}
+  find /var/spool/maildrop -type f -delete
+  # oppure con xargs: find /var/spool/maildrop -type f -print0 | xargs -0 rm -f
+\end{lstlisting}
+\medskip\textbf{\textcolor{academicblue}{Caso 2: Discrepanza tra \texttt{df -h} (100\% pieno) e \texttt{du -sh} (molto spazio libero) --- File Cancellati ma Ancora Aperti!}}\par\smallskip
+\begin{itemize}
+  \item \textbf{Sintomo}: hai cancellato un file di log enorme (\texttt{rm /var/log/app.log} da 40 GB), \texttt{du -sh /var} mostra 2 GB usati, **ma \texttt{df -h /var} mostra ancora 100\% pieno**!
+  \item \textbf{Spiegazione sotto il cofano}: \texttt{rm} esegue \texttt{unlink()}, rimuovendo la directory entry, ma il kernel \textbf{non libera l'inode né i blocchi dati} finché almeno un processo mantiene aperto un \textbf{file descriptor} verso quel file.
+  \item \textbf{Diagnosi}:
+\end{itemize}
+\begin{lstlisting}
+  lsof +L1
+  # Output tipico:
+  # java   4521  appuser  4w  REG  253,2  42949672960  0  131078  /var/log/app.log (deleted)
+\end{lstlisting}
+\begin{itemize}
+  \item \textbf{Soluzione}: 1. \textbf{Pulita (consigliata)}: riavviare o inviare \texttt{SIGHUP} (\texttt{systemctl reload/restart app}) al processo con PID \texttt{4521} così che chiuda il vecchio FD e liberi i blocchi. 2. \textbf{Senza riavviare il processo} (emergenza): troncare il file descriptor aperto via \texttt{procfs}:
+\end{itemize}
+\begin{lstlisting}
+     : > /proc/4521/fd/4
+\end{lstlisting}
+\medskip\textbf{\textcolor{academicblue}{Caso 3: Colli di Bottiglia I/O (\texttt{iowait}), Latenza Disco e \texttt{iotop} / \texttt{iostat}}}\par\smallskip
+\begin{itemize}
+  \item \textbf{Diagnosi}:
+  \item \texttt{iostat -xz 1}: guarda \texttt{\%util} (vicino al 100\% = disco saturo) e \texttt{await} (tempo medio di attesa I/O in ms; su SSD > 10--20 ms è anomalo).
+  \item \texttt{iotop -oPa}: mostra in tempo reale quali processi stanno generando più letture/scritture su disco.
+  \item Verifica stato SMART hardware: \texttt{smartctl -H /dev/sda} e \texttt{smartctl -a /dev/sda}.
+\end{itemize}
+\medskip\textbf{\textcolor{academicblue}{Caso 4: Filesystem Corrotto, Read-Only (\texttt{ro}) ed Errori \texttt{/etc/fstab}}}\par\smallskip
+\begin{itemize}
+  \item \textbf{Sintomo}: \texttt{Read-only file system} su un mount che dovrebbe essere \texttt{rw}.
+  \item \textbf{Causa}: il kernel rileva errori gravi sul filesystem o errori di I/O dal disco e lo rimonta automaticamente in \texttt{ro} (\texttt{errors=remount-ro}) per prevenire ulteriori corruzioni.
+  \item \textbf{Diagnosi e Riparazione}:
+\end{itemize}
+\begin{lstlisting}
+  dmesg -T | grep -iE "ext4|xfs|i/o error|read-only"
+  # 1. Smontare il filesystem (MAI eseguire fsck su un filesystem montato in rw!)
+  umount /dev/vg_data/lv_app
+  # 2. Riparazione in base al tipo di filesystem:
+  e2fsck -f -y /dev/vg_data/lv_app     # Per ext4
+  xfs_repair /dev/vg_data/lv_app       # Per XFS (se il log e sporco: mount & umount prima; -L solo co...
+  # 3. Rimontare in rw
+  mount /dev/vg_data/lv_app /data
+\end{lstlisting}
+\begin{itemize}
+  \item **Errore \texttt{/etc/fstab} al boot**: se un UUID errato o un disco mancante (senza \texttt{nofail}) manda il server in \texttt{emergency.target}, effettuare login come root, rimontare \texttt{/} in lettura/scrittura con \texttt{mount -o remount,rw /}, correggere \texttt{/etc/fstab}, verificare con \texttt{mount -a} e riavviare.
+\end{itemize}
+\end{frame}
+
+\begin{frame}[fragile,allowframebreaks]{4.3 Troubleshooting di Rete (Bottom-Up: L1 -> L7)}
+Affronta i problemi di rete seguendo lo stack OSI dal basso verso l'alto:\par\smallskip
+\par\vspace{4pt}
+{\scriptsize
+\begin{tabularx}{\textwidth}{>{\raggedright\arraybackslash}p{0.20\textwidth} >{\raggedright\arraybackslash}p{0.22\textwidth} >{\raggedright\arraybackslash}p{0.24\textwidth} >{\raggedright\arraybackslash}X}
+\toprule
+\textbf{Livello} & \textbf{Verifica} & \textbf{Strumenti Diagnostici} & \textbf{Errori Tipici} \\
+\midrule
+\textbf{L1/L2 (Fisico/Link)} & Cavo, link up, speed/duplex, errori CRC/drop & \texttt{ip link show}, \texttt{ethtool eth0}, \texttt{ethtool -S eth0} & \texttt{Link detected: no}, \texttt{Half Duplex} mismatch, \texttt{RX/TX dropped} \\
+\textbf{L3 (IP/Routing/ARP)} & Indirizzo IP/mask, gateway, route, ARP, MTU & \texttt{ip a}, \texttt{ip r}, \texttt{ip neigh}, \texttt{ping -M do -s 1472 <ip>}, \texttt{traceroute} / \texttt{mtr} & Subnet mask errata, default gateway mancante, \textbf{MTU mismatch} (es. tunnel VPN/VXLAN), ARP incompleto \\
+\textbf{L4 (TCP/UDP/Firewall)} & Porta in ascolto, IP di binding, firewall locale/remoto & \texttt{ss -tulnp}, \texttt{nc -zv <host> <port>}, \texttt{nmap}, \texttt{tcpdump} & Servizio in ascolto su \texttt{127.0.0.1} invece di \texttt{0.0.0.0}, porta bloccata da \texttt{firewalld}/\texttt{ufw}/\texttt{iptables} \\
+\textbf{L7 (DNS/Applicativo)} & Risoluzione nomi, certificati TLS, HTTP status & \texttt{dig}, \texttt{resolvectl status}, \texttt{curl -vk}, \texttt{openssl s\_client} & \texttt{/etc/resolv.conf} errato, ordine \texttt{/etc/nsswitch.conf}, certificato scaduto \\
+\bottomrule
+\end{tabularx}}
+\par\vspace{4pt}
+\medskip\textbf{\textcolor{academicblue}{Diagnosi Avanzata di Scenari Reali}}\par\smallskip
+\begin{itemize}
+  \item **Binding su loopback (\texttt{127.0.0.1})**: se \texttt{curl http://localhost:8080} funziona localmente ma da un altro host fallisce con \texttt{Connection refused}, controlla \texttt{ss -tulnp | grep 8080}: se appare \texttt{127.0.0.1:8080} invece di \texttt{0.0.0.0:8080} o \texttt{*:8080}, il demone non sta ascoltando sulle interfacce esterne!
+  \item **Firewall \texttt{DROP} vs \texttt{REJECT}**:
+  \item \texttt{Connection refused} immediato -> il pacchetto è arrivato all'host ma \textbf{nessun processo ascolta sulla porta}, oppure il firewall ha una regola \texttt{REJECT} (invia TCP RST / ICMP unreachable).
+  \item Timeout silenzioso (\texttt{Connection timed out}) -> pacchetti scartati silenziosamente da un firewall (\texttt{DROP}) o problema di routing asimmetrico.
+  \item **Analisi pacchetti live con \texttt{tcpdump} e filtri stato \texttt{ss}**:
+\end{itemize}
+\begin{lstlisting}
+  # Cattura traffico HTTP/HTTPS verso un host specifico senza risoluzione DNS (-nn)
+  tcpdump -i eth0 -nn "host 10.0.10.50 and (port 80 or port 443)" -c 50
+  # Salva su file .pcap per analisi Wireshark
+  tcpdump -i any -nn port 53 -w /tmp/dns_capture.pcap
+  # Sommario stati socket TCP (utile per individuare leak in CLOSE-WAIT vs picchi TIME-WAIT)
+  ss -s
+  ss -tan state close-wait
+\end{lstlisting}
+\textit{(Nota d'esame: molti socket in }*\texttt{CLOSE-WAIT}** indicano un bug dell'applicazione locale che non sta chiudendo i socket dopo aver ricevuto il \texttt{FIN} remoto; molti **\texttt{TIME-WAIT}*\textit{ sono invece normali su server ad alto traffico).}\par\smallskip
+\begin{itemize}
+  \item \textbf{MTU Mismatch (Path MTU Discovery Blackhole)}: ping piccoli funzionano (\texttt{ping 10.0.20.1}), ma SSH si blocca dopo l'handshake o i trasferimenti HTTP grandi vanno in timeout. Verifica con: \texttt{ping -M do -s 1472 10.0.20.1} (1472 + 20 byte IP + 8 byte ICMP = 1500 byte con bit Don't Fragment). Se fallisce con \texttt{Frag needed}, abbassa \texttt{-s} fino a trovare l'MTU reale (es. 1450 su VXLAN/PPPoE).
+\end{itemize}
+\end{frame}
+
+\begin{frame}[fragile,allowframebreaks]{4.4 Troubleshooting di CPU, Processi e Memoria}
+\medskip\textbf{\textcolor{academicblue}{Load Average: Come Interpretarlo Correttamente}}\par\smallskip
+\texttt{uptime} mostra: \texttt{load average: 4.50, 3.80, 2.10} (media a 1, 5, 15 minuti). Su Linux, il \textbf{load average} conta il numero medio di processi in stato **Runnable (\texttt{R})\textbf{ + }Uninterruptible Sleep (\texttt{D}, tipicamente in attesa di I/O su disco o NFS)**!\par\smallskip
+\begin{itemize}
+  \item \textbf{Regola d'oro}: confronta sempre il load average con il numero di CPU/vCPU (\texttt{nproc} o \texttt{lscpu}). Un load di \texttt{4.0} su un server con 16 core è basso (25\% utilizzo); su un server con 2 core indica saturazione (200\%).
+  \item **Load alto ma CPU idle (0\% \texttt{us}, alto \texttt{\%wa})\textbf{: il collo di bottiglia NON è la CPU, ma lo }storage/NFS** (molti processi in stato \texttt{D}).
+\end{itemize}
+\medskip\textbf{\textcolor{academicblue}{Stati dei Processi: Zombie (\texttt{Z}) vs Orphan}}\par\smallskip
+\par\vspace{4pt}
+{\scriptsize
+\begin{tabularx}{\textwidth}{>{\raggedright\arraybackslash}p{0.20\textwidth} >{\raggedright\arraybackslash}p{0.22\textwidth} >{\raggedright\arraybackslash}p{0.24\textwidth} >{\raggedright\arraybackslash}X}
+\toprule
+\textbf{Stato} & \textbf{Nome} & \textbf{Causa Tecnica} & \textbf{Come Risolvere} \\
+\midrule
+**\texttt{Z} (\texttt{defunct})** & \textbf{Zombie} & Il processo figlio è terminato, ma il \textbf{processo padre (PPID)} non ha ancora letto il suo exit code tramite syscall \texttt{wait()} & **\texttt{kill -9 <PID\_zombie>} NON FUNZIONA** (è già morto!). Invia \texttt{SIGCHLD} al padre o riavvia/termina il \textbf{processo padre (PPID)} (`ps -ef \textbackslash{} \\
+\textbf{Orphan} & \textbf{Orfano} & Il processo padre è terminato prima del figlio & Nessun problema immediato: viene adottato automaticamente da **PID 1 (\texttt{systemd})**, che ne raccoglierà l'exit code \\
+**\texttt{D}** & \textbf{Uninterruptible Sleep} & Bloccato in una syscall kernel (es. disco guasto o mount NFS hard non raggiungibile) & Non risponde nemmeno a \texttt{SIGKILL} (\texttt{kill -9}) finché l'I/O non si sblocca o si ripristina il server NFS / \texttt{umount -l} \\
+\bottomrule
+\end{tabularx}}
+\par\vspace{4pt}
+\medskip\textbf{\textcolor{academicblue}{Memoria, Swap Thrashing e OOM Killer}}\par\smallskip
+\begin{itemize}
+  \item \texttt{free -h}: guarda la colonna **\texttt{available}** (non \texttt{free}!). Linux usa intenzionalmente la RAM libera per \texttt{buff/cache} e la rilascia istantaneamente alle applicazioni quando serve.
+  \item \textbf{Swap Thrashing}: \texttt{vmstat 1} mostra valori costantemente elevati in **\texttt{si}\textbf{ (swap-in) e }\texttt{so}** (swap-out). Il sistema passa più tempo a spostare pagine tra RAM e disco che a lavorare. Controlla \texttt{vm.swappiness} (\texttt{sysctl vm.swappiness}) e identifica i memory leak (\texttt{ps aux --sort=-\%mem | head}).
+  \item \textbf{OOM Killer (Out-Of-Memory Killer)}: quando RAM + swap sono esauriti, il kernel termina il processo con il punteggio \texttt{oom\_score} più alto per salvare il sistema.
+  \item \textbf{Diagnosi}: \texttt{dmesg -T | grep -i -E "oom|killed process"} o \texttt{journalctl -k | grep -i "Out of memory"}.
+\end{itemize}
+\medskip\textbf{\textcolor{academicblue}{Strumenti di Profiling e Tracing (\texttt{vmstat}, \texttt{sar}, \texttt{strace}, \texttt{perf})}}\par\smallskip
+\begin{itemize}
+  \item **\texttt{sar}** (pacchetto \texttt{sysstat}): analizza metriche \textbf{storiche} (CPU \texttt{sar -u}, RAM \texttt{sar -r}, I/O \texttt{sar -b}, rete \texttt{sar -n DEV}) raccolte in \texttt{/var/log/sa/} --- insostituibile per problemi "accaduti ieri notte alle 03:00".
+  \item **\texttt{strace}\textbf{: traccia le }system call** di un processo (\texttt{strace -f -e trace=openat,connect -p <PID>}): ideale per scoprire quale file di configurazione o libreria mancante sta cercando un binario che crasha silenziosamente.
+  \item **\texttt{perf}**: profiler hardware/kernel per analizzare hotspot CPU (\texttt{perf top}).
+\end{itemize}
+\end{frame}
+
+\begin{frame}[fragile,allowframebreaks]{4.5 Troubleshooting di Utenti, Permessi, SELinux, Servizi e Librerie}
+\medskip\textbf{\textcolor{academicblue}{Permessi Directory (\texttt{+x} mancante) e Accesso Utenti}}\par\smallskip
+\begin{itemize}
+  \item \textbf{Sintomo}: un utente ha permessi \texttt{r--} su \texttt{/srv/docs/file.txt}, ma \texttt{cat /srv/docs/file.txt} fallisce con \texttt{Permission denied}.
+  \item \textbf{Causa}: per attraversare una directory e accedere agli inode dei file contenuti è obbligatorio il bit **\texttt{x} (execute/traverse)\textbf{ su }tutte** le directory del percorso (\texttt{/srv} e \texttt{/srv/docs}). Il bit \texttt{r} su una directory serve solo a listare i nomi con \texttt{ls}.
+  \item \textbf{Account bloccato / scaduto / shell errata}: controlla \texttt{chage -l <user>}, \texttt{/etc/passwd} (shell \texttt{/sbin/nologin}?), \texttt{/etc/shadow} (prefisso \texttt{!}?), \texttt{faillock --user <user>}, e presenza del file \texttt{/etc/nologin} (blocca tutti gli utenti non-root!).
+\end{itemize}
+\medskip\textbf{\textcolor{academicblue}{Diagnosi Servizi \texttt{systemd} Falliti}}\par\smallskip
+\begin{lstlisting}
+systemctl status nginx.service -l --no-pager
+journalctl -xeu nginx.service                # Log dettagliati con spiegazioni (-x) dalla fine (-e) pe...
+journalctl -u nginx.service --since "10 minutes ago"
+systemd-analyze verify /etc/systemd/system/myapp.service   # Valida sintassi unit file
+systemd-analyze blame                        # Mostra quali servizi rallentano il boot
+\end{lstlisting}
+\medskip\textbf{\textcolor{academicblue}{SELinux Denials (Causa Nascosta di Errori "Permission Denied")}}\par\smallskip
+Quando permessi POSIX, ownership e ACL sembrano perfetti ma il servizio fallisce comunque:\par\smallskip
+\begin{enumerate}
+  \item Verifica se SELinux è attivo: \texttt{getenforce}.
+  \item Cerca i denial AVC: \texttt{ausearch -m avc -ts recent} oppure \texttt{grep AVC /var/log/audit/audit.log}.
+  \item Analizza le cause principali (le 4 cause classiche di SELinux): - \textbf{Label errata} (es. file spostato con \texttt{mv}): \texttt{restorecon -Rv <path>} o \texttt{semanage fcontext}. - \textbf{Porta non autorizzata}: \texttt{semanage port -a -t <type> -p tcp <port>}. - \textbf{Booleano disattivo}: \texttt{setsebool -P <boolean> on}. - \textbf{Bug / policy mancante}: \texttt{audit2allow -a -M custom \&\& semodule -i custom.pp}.
+\end{enumerate}
+\medskip\textbf{\textcolor{academicblue}{Dipendenze Librerie Condivise (\texttt{ldd}, \texttt{ldconfig})}}\par\smallskip
+\begin{itemize}
+  \item \textbf{Sintomo}: eseguendo un binario appare \texttt{error while loading shared libraries: libfoo.so.2: cannot open shared object file}.
+  \item \textbf{Diagnosi}: \texttt{ldd /usr/local/bin/mytool} mostra tutte le librerie dinamiche richieste e quelle \texttt{=> not found}.
+  \item \textbf{Soluzione}: installare il pacchetto mancante oppure, se la libreria è in un percorso custom (es. \texttt{/opt/myapp/lib}), aggiungerlo in \texttt{/etc/ld.so.conf.d/myapp.conf} ed eseguire **\texttt{ldconfig}** per aggiornare la cache \texttt{/etc/ld.so.cache} (temporaneamente si può testare con \texttt{LD\_LIBRARY\_PATH}).
+\end{itemize}
+\end{frame}
+
+\begin{frame}[fragile,allowframebreaks]{4.6 Matrice Rapida Sintomo -> Diagnosi -> Soluzione (Trappole d'Esame XK0-005)}
+\par\vspace{4pt}
+{\scriptsize
+\begin{tabularx}{\textwidth}{>{\raggedright\arraybackslash}p{0.20\textwidth} >{\raggedright\arraybackslash}p{0.22\textwidth} >{\raggedright\arraybackslash}p{0.24\textwidth} >{\raggedright\arraybackslash}X}
+\toprule
+\textbf{Sintomo / Messaggio di Errore} & \textbf{Primo Comando Diagnostico} & \textbf{Causa Radice Classica} & \textbf{Soluzione Corretta} \\
+\midrule
+\texttt{No space left on device}, ma \texttt{df -h} ha spazio & \texttt{df -i} & Inode al 100\% (milioni di piccoli file) & Trova dir ed elimina file con \texttt{find ... -delete} \\
+\texttt{df -h} 100\%, ma \texttt{du -sh} mostra spazio libero & \texttt{lsof +L1} & File cancellati ma tenuti aperti da un processo & Riavvia/reload processo o tronca \texttt{/proc/<PID>/fd/<N>} \\
+\texttt{kill -9 <PID>} non elimina il processo \texttt{Z} & `ps -ef \textbackslash{} & grep defunct` & Processo Zombie (già morto, attende \texttt{wait()}) \\
+Servizio locale OK, da remoto \texttt{Connection refused} & \texttt{ss -tulnp} & Demone legato a \texttt{127.0.0.1} invece di \texttt{0.0.0.0} & Cambia bind address nella config e riavvia \\
+Apache/Nginx \texttt{403 Forbidden} dopo \texttt{mv} di file & \texttt{ls -Z} / \texttt{ausearch -m avc} & Contesto SELinux errato (\texttt{tmp\_t} / \texttt{user\_home\_t}) & \texttt{restorecon -Rv /var/www/html} \\
+\texttt{error while loading shared libraries} & \texttt{ldd <binario>} & Libreria mancante o cache \texttt{ld.so.cache} obsoleta & Aggiungi path in \texttt{/etc/ld.so.conf.d/} + \texttt{ldconfig} \\
+Boot bloccato in \texttt{emergency.target} & \texttt{journalctl -xb} / \texttt{cat /etc/fstab} & Voce errata o disco assente in \texttt{/etc/fstab} & \texttt{mount -o remount,rw /}, correggi \texttt{fstab} (\texttt{nofail}/\texttt{\_netdev}) \\
+\bottomrule
+\end{tabularx}}
+\par\vspace{4pt}
+\begin{alertblock}{Attenzione \& Trappola di Produzione}
+**Trappola d'Esame Finale --- Mai \texttt{fsck} su Filesystem Montato in \texttt{rw}!**\\ Se un'opzione d'esame propone di eseguire \texttt{fsck} o \texttt{e2fsck} direttamente su una partizione montata in lettura/scrittura, è \textbf{sempre un distrattore errato}: rischia di distruggere il filesystem. Prima occorre sempre \texttt{umount} (o rimontare in \texttt{ro} / usare live/rescue mode).
+\end{alertblock}
+\end{frame}
+
+\begin{frame}{Riepilogo e Prossimi Passi}
+    \begin{exampleblock}{Metodo di Studio Universitario}
+        \begin{enumerate}
+            \item Rileggi la \textbf{Dispensa PDF} completa e gli appunti Markdown del capitolo.
+            \item Esegui i laboratori pratici nella cartella \texttt{labs/} del corso.
+            \item Mettiti alla prova con i quesiti in \texttt{exam\_prep/} (se presenti) e consulta i testi in \texttt{BOOKS\_FREE\_PDF/}.
+        \end{enumerate}
+    \end{exampleblock}
+\end{frame}
+
+\end{document}

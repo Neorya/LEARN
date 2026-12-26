@@ -66,3 +66,19 @@ Tutti i laboratori sono riproducibili localmente in `/tmp/...` su Linux con stru
 2. **Memorizza le date chiave del CRA (Reg. UE 2024/2847)**: entrata in vigore **10 dicembre 2024**, obblighi di notifica vulnerabilità attivamente sfruttate dal **11 settembre 2026** (21 mesi), piena applicazione dal **11 dicembre 2027** (36 mesi).
 3. **Non confondere RED Delegated Act (EN 18031) con CRA**: RED DA è obbligatorio dal **1° agosto 2025** per i dispositivi radio connessi, mentre il CRA copre *tutti* i prodotti con elementi digitali (anche cablati e software standalone) e sostituirà/assorbirà i requisiti cyber di RED DA a regime.
 4. **Controlla sempre il ruolo economico** nelle domande CRA: *Manufacturer* (fabbricante), *Importer* (importatore), *Distributor* (distributore), *Open-Source Software Steward*.
+
+---
+
+<!-- UNIVERSITY_LECTURES_START -->
+## 🎓 Lezioni Universitarie (Dispense LaTeX→PDF & Slide Beamer 16:9)
+
+Ogni capitolo del corso dispone di **Dispensa Universitaria PDF** e **Slide Beamer 16:9 PDF** (con sorgenti `.tex` in `lezioni/<capitolo>/src_latex/`):
+
+| Lez. | Argomento | Appunti MD | Dispensa PDF | Slide Beamer 16:9 |
+| :---: | :--- | :---: | :---: | :---: |
+| **01** | Dominio 1: ETSI EN 303 645 — Le 13 Disposizioni & ETSI TS 103 701 | [MD](./docs/01_ETSI_EN_303_645_Disposizioni_e_TS_103_701.md) | [Dispensa PDF](./lezioni/01_ETSI_EN_303_645_Disposizioni_e_TS_103_701/dispensa_01_ETSI_EN_303_645_Disposizioni_e_TS_103_701.pdf) | [Slide PDF](./lezioni/01_ETSI_EN_303_645_Disposizioni_e_TS_103_701/slide_01_ETSI_EN_303_645_Disposizioni_e_TS_103_701.pdf) |
+| **02** | Dominio 2: EU Cyber Resilience Act (CRA — Regolamento UE 2024/2847) | [MD](./docs/02_EU_Cyber_Resilience_Act_CRA_2024_2847.md) | [Dispensa PDF](./lezioni/02_EU_Cyber_Resilience_Act_CRA_2024_2847/dispensa_02_EU_Cyber_Resilience_Act_CRA_2024_2847.pdf) | [Slide PDF](./lezioni/02_EU_Cyber_Resilience_Act_CRA_2024_2847/slide_02_EU_Cyber_Resilience_Act_CRA_2024_2847.pdf) |
+| **03** | Dominio 3: Gestione Vulnerabilità, SBOM & Obblighi di Notifica ENISA/CSIRT | [MD](./docs/03_Gestione_Vulnerabilita_SBOM_e_Notifiche_ENISA.md) | [Dispensa PDF](./lezioni/03_Gestione_Vulnerabilita_SBOM_e_Notifiche_ENISA/dispensa_03_Gestione_Vulnerabilita_SBOM_e_Notifiche_ENISA.pdf) | [Slide PDF](./lezioni/03_Gestione_Vulnerabilita_SBOM_e_Notifiche_ENISA/slide_03_Gestione_Vulnerabilita_SBOM_e_Notifiche_ENISA.pdf) |
+| **04** | Dominio 4: Mappatura con RED Delegated Act (EN 18031-1/2/3), IEC 62443-4-1/4-2 e ISO/SAE 21434 | [MD](./docs/04_Mappatura_RED_EN_18031_IEC_62443_ISO_21434.md) | [Dispensa PDF](./lezioni/04_Mappatura_RED_EN_18031_IEC_62443_ISO_21434/dispensa_04_Mappatura_RED_EN_18031_IEC_62443_ISO_21434.pdf) | [Slide PDF](./lezioni/04_Mappatura_RED_EN_18031_IEC_62443_ISO_21434/slide_04_Mappatura_RED_EN_18031_IEC_62443_ISO_21434.pdf) |
+| **05** | Dominio 5: Preparazione Audit TÜV SÜD / UL — Fascicolo Tecnico, Threat Modeling e EU DoC | [MD](./docs/05_Audit_TUV_SUD_UL_Fascicolo_Tecnico_e_DoC.md) | [Dispensa PDF](./lezioni/05_Audit_TUV_SUD_UL_Fascicolo_Tecnico_e_DoC/dispensa_05_Audit_TUV_SUD_UL_Fascicolo_Tecnico_e_DoC.pdf) | [Slide PDF](./lezioni/05_Audit_TUV_SUD_UL_Fascicolo_Tecnico_e_DoC/slide_05_Audit_TUV_SUD_UL_Fascicolo_Tecnico_e_DoC.pdf) |
+<!-- UNIVERSITY_LECTURES_END -->

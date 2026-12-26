@@ -66,3 +66,19 @@ pie title Distribuzione dei Domini CompTIA Linux+ (XK0-005)
 2. **Fase 2 — Automazione e Diagnostica**: Studia i Capitoli 3 e 4 (`Scripting/Containers/Automation` e `Troubleshooting`), memorizzando le relazioni tra sintomi, strumenti diagnostici (`df -i`, `lsof +L1`, `ss -tulpn`, `journalctl -xeu`, `iostat`, `vmstat`, `audit2allow`) e file di configurazione.
 3. **Fase 3 — Pratica Operativa**: Completa senza saltare alcun passaggio il **Lab 01**, il **Lab 02** e il **Lab 03** (e consulta il **Deep Dive Tecnico** per le matrici decisionali e i playbook di recovery).
 4. **Fase 4 — Verifica d'Esame**: Svolgi il **Mock Exam** in condizioni cronometrate (max 35–40 minuti per le 23 domande) prima di aprire i blocchi `<details>` delle soluzioni, e usa la **Guida PDF** per il ripasso finale pre-esame.
+
+---
+
+<!-- UNIVERSITY_LECTURES_START -->
+## 🎓 Lezioni Universitarie (Dispense LaTeX→PDF & Slide Beamer 16:9)
+
+Ogni capitolo del corso dispone di **Dispensa Universitaria PDF** e **Slide Beamer 16:9 PDF** (con sorgenti `.tex` in `lezioni/<capitolo>/src_latex/`):
+
+| Lez. | Argomento | Appunti MD | Dispensa PDF | Slide Beamer 16:9 |
+| :---: | :--- | :---: | :---: | :---: |
+| **01** | Dominio 1.0 — System Management (32% dell'Esame XK0-005) | [MD](./docs/01_system_management_32pct.md) | [Dispensa PDF](./lezioni/01_system_management_32pct/dispensa_01_system_management_32pct.pdf) | [Slide PDF](./lezioni/01_system_management_32pct/slide_01_system_management_32pct.pdf) |
+| **02** | Dominio 2.0 — Security (21% dell'Esame XK0-005) | [MD](./docs/02_security_21pct.md) | [Dispensa PDF](./lezioni/02_security_21pct/dispensa_02_security_21pct.pdf) | [Slide PDF](./lezioni/02_security_21pct/slide_02_security_21pct.pdf) |
+| **03** | Dominio 3.0 — Scripting, Containers, and Automation (19% dell'Esame XK0-005) | [MD](./docs/03_scripting_containers_e_automation_19pct.md) | [Dispensa PDF](./lezioni/03_scripting_containers_e_automation_19pct/dispensa_03_scripting_containers_e_automation_19pct.pdf) | [Slide PDF](./lezioni/03_scripting_containers_e_automation_19pct/slide_03_scripting_containers_e_automation_19pct.pdf) |
+| **04** | Dominio 4.0 — Troubleshooting (28% dell'Esame XK0-005) | [MD](./docs/04_troubleshooting_28pct.md) | [Dispensa PDF](./lezioni/04_troubleshooting_28pct/dispensa_04_troubleshooting_28pct.pdf) | [Slide PDF](./lezioni/04_troubleshooting_28pct/slide_04_troubleshooting_28pct.pdf) |
+| **05** | Deep Dive Tecnico e Scenari d'Esame — CompTIA Linux+ (XK0-005) | [MD](./docs/99_DEEP_DIVE_TECNICO_E_SCENARI_ESAME.md) | [Dispensa PDF](./lezioni/99_DEEP_DIVE_TECNICO_E_SCENARI_ESAME/dispensa_99_DEEP_DIVE_TECNICO_E_SCENARI_ESAME.pdf) | [Slide PDF](./lezioni/99_DEEP_DIVE_TECNICO_E_SCENARI_ESAME/slide_99_DEEP_DIVE_TECNICO_E_SCENARI_ESAME.pdf) |
+<!-- UNIVERSITY_LECTURES_END -->

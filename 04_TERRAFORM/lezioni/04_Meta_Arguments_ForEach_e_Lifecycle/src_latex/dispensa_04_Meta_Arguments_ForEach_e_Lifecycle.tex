@@ -1,0 +1,221 @@
+\documentclass[11pt,a4paper]{article}
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage[italian]{babel}
+\usepackage{lmodern}
+\usepackage[margin=2.0cm, headheight=15pt]{geometry}
+\usepackage{xcolor}
+\usepackage[most]{tcolorbox}
+\usepackage{listings}
+\usepackage{fancyhdr}
+\usepackage{hyperref}
+\usepackage{booktabs}
+\usepackage{tabularx}
+\usepackage{array}
+\usepackage{enumitem}
+
+\definecolor{navy}{HTML}{0F172A}
+\definecolor{academicblue}{HTML}{1D4ED8}
+\definecolor{tealaccent}{HTML}{0F766E}
+\definecolor{warmorange}{HTML}{C2410C}
+\definecolor{dangerred}{HTML}{B91C1C}
+\definecolor{slate}{HTML}{334155}
+\definecolor{codebg}{HTML}{F8FAFC}
+\definecolor{bluebg}{HTML}{EFF6FF}
+\definecolor{tealbg}{HTML}{F0FDFA}
+\definecolor{warnbg}{HTML}{FFF7ED}
+\definecolor{redbg}{HTML}{FEF2F2}
+
+\hypersetup{colorlinks=true, linkcolor=academicblue, urlcolor=tealaccent}
+\lstset{
+    basicstyle=\ttfamily\footnotesize,
+    backgroundcolor=\color{codebg},
+    frame=single,
+    rulecolor=\color{slate!30},
+    breaklines=true,
+    columns=fullflexible,
+    keepspaces=true,
+    xleftmargin=4pt,
+    xrightmargin=4pt
+}
+
+\pagestyle{fancy}\fancyhf{}
+\fancyhead[L]{\textcolor{slate}{\small\textbf{04 TERRAFORM --- Lezione 05}}}
+\fancyhead[R]{\textcolor{slate}{\small Modulo 04: Meta-Argomenti --- Perché `for\_each` Batte `co...}}
+\fancyfoot[C]{\textcolor{slate}{\small Accademia LEARN --- Pagina \thepage}}
+\renewcommand{\headrulewidth}{0.4pt}
+
+\newtcolorbox{defbox}[1]{colback=bluebg, colframe=academicblue, fonttitle=\bfseries, title={#1}, arc=3pt, boxrule=0.8pt, breakable}
+\newtcolorbox{profbox}[1]{colback=tealbg, colframe=tealaccent, fonttitle=\bfseries, title={#1}, arc=3pt, boxrule=0.8pt, breakable}
+\newtcolorbox{trapbox}[1]{colback=redbg, colframe=dangerred, fonttitle=\bfseries, title={#1}, arc=3pt, boxrule=0.8pt, breakable}
+
+\setlength{\parskip}{0.5em}
+\setlength{\parindent}{0pt}
+\setlist[itemize]{leftmargin=1.4em, itemsep=2pt, topsep=3pt}
+\setlist[enumerate]{leftmargin=1.6em, itemsep=2pt, topsep=3pt}
+
+\begin{document}
+
+\begin{tcolorbox}[colback=navy, colframe=navy, coltext=white, arc=4pt, boxrule=0pt, top=11pt, bottom=11pt, left=14pt, right=14pt]
+    {\small\texttt{ACCADEMIA LEARN --- CORSO UNIVERSITARIO: 04 TERRAFORM}}\\[0.25cm]
+    {\LARGE\bfseries Lezione 05: Modulo 04: Meta-Argomenti --- Perché \texttt{for\_each} Batte \texttt{count}, \texttt{lifecycle} e Refactoring con \texttt{moved}}\\[0.25cm]
+    {\small\textcolor{cyan!70!white}{Dispensa Accademica \LaTeX/PDF $\bullet$ Sorgente: \texttt{docs/04\_Meta\_Arguments\_ForEach\_e\_Lifecycle.md}}}
+\end{tcolorbox}
+
+\tableofcontents
+\vspace{0.35cm}
+
+\begin{profbox}{Nota Accademica}
+\textbf{Obiettivo per il System Designer}: Padroneggiare i \textbf{Meta-Argomenti} di Terraform (\texttt{for\_each}, \texttt{count}, \texttt{lifecycle}, \texttt{depends\_on}, \texttt{provider}) e capire uno dei tranelli più famosi in assoluto nelle architetture Infrastructure-as-Code: **perché usare \texttt{count} su una lista di risorse causa la distruzione accidentale della produzione quando rimuovi un elemento a metà lista, e come \texttt{for\_each} risolve il problema alla radice**.
+\end{profbox}
+
+\section{1. \texttt{count} vs \texttt{for\_each}: Il Pericolo Mortale dell'Indicizzazione Posizionale}
+
+Immagina di dover creare 3 container o 3 subnet per i tuoi servizi: \texttt{["auth", "orders", "payments"]}.
+
+\subsection{ L'Anti-Pattern: Usare \texttt{count} su una Lista (\texttt{[0]}, \texttt{[1]}, \texttt{[2]})}
+
+\begin{lstlisting}
+variable "services" {
+  default = ["auth", "orders", "payments"]
+}
+
+resource "docker_container" "app" {
+  count = length(var.services)
+  name  = "svc-${var.services[count.index]}"
+  image = "nginx:1.27-alpine"
+}
+\end{lstlisting}
+
+Come vengono salvate queste 3 risorse nel file \texttt{terraform.tfstate}? \textbf{Per indice numerico posizionale}:
+
+\begin{itemize}
+  \item \texttt{docker\_container.app[0]} \$\textbackslash{}rightarrow\$ \texttt{"svc-auth"}
+  \item \texttt{docker\_container.app[1]} \$\textbackslash{}rightarrow\$ \texttt{"svc-orders"}
+  \item \texttt{docker\_container.app[2]} \$\textbackslash{}rightarrow\$ \texttt{"svc-payments"}
+\end{itemize}
+
+**Cosa succede se domani decidi di dismettere il primo servizio \texttt{"auth"}** e cambi la lista in \texttt{["orders", "payments"]}?
+
+\begin{itemize}
+  \item L'indice \texttt{[0]} ora vale \texttt{"svc-orders"} (prima era \texttt{"svc-auth"}!).
+  \item L'indice \texttt{[1]} ora vale \texttt{"svc-payments"} (prima era \texttt{"svc-orders"}!).
+  \item L'indice \texttt{[2]} non esiste più!
+\end{itemize}
+
+\textbf{Risultato Catastrofico}: Invece di eliminare solo \texttt{"svc-auth"}, Terraform **distrugge e ricrea anche \texttt{"svc-orders"} e \texttt{"svc-payments"}** perché tutti gli indici numerici della lista sono scalati di 1 posizione a sinistra! Se erano 2 database o 2 server di produzione, hai appena causato un blackout totale!
+
+\subsection{ Il Pattern del System Designer: Usare SEMPRE \texttt{for\_each} (Indicizzato per Chiave Stabile!)}
+
+Con **\texttt{for\_each}** (che accetta una \texttt{map} o un \texttt{set} di stringhe), ogni risorsa viene salvata nello State file con \textbf{la sua chiave testuale immutabile} anziché un numero posizionale:
+
+\begin{lstlisting}
+variable "services" {
+  type = map(object({
+    port   = number
+    memory = number
+  }))
+  default = {
+    auth     = { port = 8081, memory = 256 }
+    orders   = { port = 8082, memory = 512 }
+    payments = { port = 8083, memory = 512 }
+  }
+}
+
+resource "docker_container" "app" {
+  for_each = var.services
+
+  name   = "svc-${each.key}"
+  image  = "nginx:1.27-alpine"
+  memory = each.value.memory
+
+  ports {
+    internal = 80
+    external = each.value.port
+  }
+}
+\end{lstlisting}
+
+Come vengono salvate ora le risorse in \texttt{terraform.tfstate}?
+
+\begin{itemize}
+  \item \texttt{docker\_container.app["auth"]}
+  \item \texttt{docker\_container.app["orders"]}
+  \item \texttt{docker\_container.app["payments"]}
+\end{itemize}
+
+Se domani rimuovi \texttt{"auth"} dalla mappa, Terraform elimina **esclusivamente \texttt{docker\_container.app["auth"]}**, lasciando \texttt{"orders"} e \texttt{"payments"} completamente intatti e accesi!
+
+\begin{profbox}{Nota Accademica}
+**Quando allora è giusto usare \texttt{count}?**
+
+Solo in \textbf{2 casi}:
+
+1. **Feature Flag Booleano (\texttt{0} oppure \texttt{1})**: per attivare o disattivare opzionalmente una risorsa:
+
+\texttt{count = var.enable\_monitoring ? 1 : 0}
+
+2. \textbf{Repliche 100\% identiche senza identità propria} dove aggiungi o togli solo dalla coda.
+\end{profbox}
+
+\section{2. Il Blocco \texttt{lifecycle}: Governare il Zero-Downtime e Proteggere i Dati}
+
+Di default, quando una modifica a una risorsa non può essere fatta "a caldo" (\textit{in-place}), Terraform:
+
+\begin{enumerate}
+  \item \textbf{Prima distrugge} la vecchia risorsa (\texttt{- destroy}),
+  \item \textbf{Poi crea} la nuova risorsa (\texttt{+ create}).
+\end{enumerate}
+
+Durante l'intervallo tra la distruzione e la creazione, il tuo servizio è \textbf{offline}!
+
+Il meta-argomento **\texttt{lifecycle \{\}}** dentro qualsiasi blocco \texttt{resource} ti permette di cambiare questo comportamento con \textbf{4 direttive architetturali}:
+
+\begin{lstlisting}
+resource "docker_container" "critical_api" {
+  name  = "prod-api-v2"
+  image = "nginx:1.27-alpine"
+
+  lifecycle {
+    # 1. ZERO-DOWNTIME REPLACEMENT: Crea PRIMA la nuova risorsa, e distruggi la vecchia SOLO dopo!
+    create_before_destroy = true
+
+    # 2. PROTEZIONE ANTI-CANCELLAZIONE: Blocca qualsiasi 'terraform apply' o 'destroy'
+    #    che tenterebbe di eliminare questa risorsa (vitale per Database e Bucket S3 di produzione!)
+    prevent_destroy = false
+
+    # 3. IGNORA MODIFICHE ESTERNE: Utile se un Autoscaler esterno (es. Kubernetes HPA)
+    #    o un controller modifica dinamicamente un tag o il numero di repliche a runtime!
+    ignore_changes = [
+      labels,
+    ]
+
+    # 4. CONTRATTO DI ARCHITETTURA (Precondition / Postcondition):
+    precondition {
+      condition     = var.environment != "prod" || var.enable_backups == true
+      error_message = "Non e permesso creare questa risorsa in produzione senza enable_backups = true!"
+    }
+  }
+}
+\end{lstlisting}
+
+\section{3. Refactoring Senza Distruzione: Il Blocco Dichiarativo \texttt{moved \{\}}}
+
+Cosa succede se dopo 6 mesi di progetto vuoi \textbf{rinominare} una risorsa nel tuo file \texttt{.tf} (ad esempio da \texttt{resource "docker\_network" "old\_name"} a \texttt{resource "docker\_network" "zero\_trust\_net"}, oppure spostarla dentro un \texttt{module})?
+
+\begin{itemize}
+  \item **Senza \texttt{moved \{\}}**: Terraform pensa che tu abbia cancellato \texttt{old\_name} e creato una nuova rete \texttt{zero\_trust\_net}, quindi \textbf{distrugge la rete esistente e ne crea una nuova}!
+  \item **Con il blocco \texttt{moved \{\}} (Terraform \$\textbackslash{}ge 1.1\$)**: Aggiungi nel tuo file \texttt{.tf}:
+\end{itemize}
+
+\begin{lstlisting}
+  moved {
+    from = docker_network.old_name
+    to   = docker_network.zero_trust_net
+  }
+\end{lstlisting}
+
+Al successivo \texttt{terraform plan} e \texttt{apply}, Terraform **aggiorna semplicemente il nome dentro \texttt{terraform.tfstate} senza toccare, spegnere o ricreare la risorsa reale** (\texttt{0 added, 0 changed, 0 destroyed})!
+
+
+\end{document}

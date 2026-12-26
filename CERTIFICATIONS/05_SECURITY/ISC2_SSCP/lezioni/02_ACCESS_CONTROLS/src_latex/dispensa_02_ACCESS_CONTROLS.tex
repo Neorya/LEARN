@@ -1,0 +1,195 @@
+\documentclass[11pt,a4paper]{article}
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage[italian]{babel}
+\usepackage{lmodern}
+\usepackage[margin=2.0cm, headheight=15pt]{geometry}
+\usepackage{xcolor}
+\usepackage[most]{tcolorbox}
+\usepackage{listings}
+\usepackage{fancyhdr}
+\usepackage{hyperref}
+\usepackage{booktabs}
+\usepackage{tabularx}
+\usepackage{array}
+\usepackage{enumitem}
+
+\definecolor{navy}{HTML}{0F172A}
+\definecolor{academicblue}{HTML}{1D4ED8}
+\definecolor{tealaccent}{HTML}{0F766E}
+\definecolor{warmorange}{HTML}{C2410C}
+\definecolor{dangerred}{HTML}{B91C1C}
+\definecolor{slate}{HTML}{334155}
+\definecolor{codebg}{HTML}{F8FAFC}
+\definecolor{bluebg}{HTML}{EFF6FF}
+\definecolor{tealbg}{HTML}{F0FDFA}
+\definecolor{warnbg}{HTML}{FFF7ED}
+\definecolor{redbg}{HTML}{FEF2F2}
+
+\hypersetup{colorlinks=true, linkcolor=academicblue, urlcolor=tealaccent}
+\lstset{
+    basicstyle=\ttfamily\footnotesize,
+    backgroundcolor=\color{codebg},
+    frame=single,
+    rulecolor=\color{slate!30},
+    breaklines=true,
+    columns=fullflexible,
+    keepspaces=true,
+    xleftmargin=4pt,
+    xrightmargin=4pt
+}
+
+\pagestyle{fancy}\fancyhf{}
+\fancyhead[L]{\textcolor{slate}{\small\textbf{ISC2 SSCP --- Lezione 02}}}
+\fancyhead[R]{\textcolor{slate}{\small Dominio 2 --- Access Controls (15\%)}}
+\fancyfoot[C]{\textcolor{slate}{\small Accademia LEARN --- Pagina \thepage}}
+\renewcommand{\headrulewidth}{0.4pt}
+
+\newtcolorbox{defbox}[1]{colback=bluebg, colframe=academicblue, fonttitle=\bfseries, title={#1}, arc=3pt, boxrule=0.8pt, breakable}
+\newtcolorbox{profbox}[1]{colback=tealbg, colframe=tealaccent, fonttitle=\bfseries, title={#1}, arc=3pt, boxrule=0.8pt, breakable}
+\newtcolorbox{trapbox}[1]{colback=redbg, colframe=dangerred, fonttitle=\bfseries, title={#1}, arc=3pt, boxrule=0.8pt, breakable}
+
+\setlength{\parskip}{0.5em}
+\setlength{\parindent}{0pt}
+\setlist[itemize]{leftmargin=1.4em, itemsep=2pt, topsep=3pt}
+\setlist[enumerate]{leftmargin=1.6em, itemsep=2pt, topsep=3pt}
+
+\begin{document}
+
+\begin{tcolorbox}[colback=navy, colframe=navy, coltext=white, arc=4pt, boxrule=0pt, top=11pt, bottom=11pt, left=14pt, right=14pt]
+    {\small\texttt{ACCADEMIA LEARN --- CORSO UNIVERSITARIO: ISC2 SSCP}}\\[0.25cm]
+    {\LARGE\bfseries Lezione 02: Dominio 2 --- Access Controls (15\%)}\\[0.25cm]
+    {\small\textcolor{cyan!70!white}{Dispensa Accademica \LaTeX/PDF $\bullet$ Sorgente: \texttt{docs/02\_ACCESS\_CONTROLS.md}}}
+\end{tcolorbox}
+
+\tableofcontents
+\vspace{0.35cm}
+
+Il Dominio 2 approfondisce l'implementazione operativa dei meccanismi di identificazione, autenticazione, autorizzazione, federazione, modelli di controllo degli accessi e gestione del ciclo di vita delle identità.
+
+\section{2.1 Concetti di Controllo degli Accessi (IAAA)}
+
+\begin{enumerate}
+  \item \textbf{Identification}: dichiarare un'identità univoca (username, badge ID, email).
+  \item \textbf{Authentication}: dimostrare di essere chi si dichiara tramite uno o più fattori.
+  \item \textbf{Authorization}: verificare quali azioni/risorse sono permesse a quella identità autenticata.
+  \item \textbf{Accountability (Accounting)}: registrare in modo integro e non ripudiabile tutte le azioni eseguite.
+\end{enumerate}
+
+\subsection{Fattori di Autenticazione e MFA}
+
+Per avere vera \textbf{MFA (Multi-Factor Authentication)} servono almeno \textbf{due categorie distinte}:
+
+\begin{itemize}
+  \item \textbf{Type 1 --- Something you know}: password, passphrase, PIN.
+  \item \textbf{Type 2 --- Something you have}: smart card, token hardware \textbf{FIDO2 / WebAuthn} (resistente al phishing!), app TOTP, certificato client.
+  \item \textbf{Type 3 --- Something you are}: biometria (impronta digitale, scansione iride, riconoscimento facciale, geometria della mano).
+\end{itemize}
+
+\subsection{Metriche Biometriche (Fondamentali per l'Esame!)}
+
+\begin{itemize}
+  \item \textbf{FAR (False Acceptance Rate --- Tipo II)}: percentuale di utenti \textbf{non autorizzati} erroneamente accettati. (Il più grave per la sicurezza!).
+  \item \textbf{FRR (False Rejection Rate --- Tipo I)}: percentuale di utenti \textbf{autorizzati} erroneamente respinti. (Impatta l'usabilità).
+  \item \textbf{CER / EER (Crossover Error Rate / Equal Error Rate)}: punto in cui \$\textbackslash{}text\{FAR\} = \textbackslash{}text\{FRR\}\$. \textbf{Più basso è il CER, più accurato è il sistema biometrico.}
+\end{itemize}
+
+\section{2.2 Architetture di Fiducia e Protocolli di Autenticazione}
+
+\subsection{Kerberos v5 (Porta TCP/UDP 88)}
+
+Protocollo di autenticazione basato su crittografia \textbf{simmetrica} e ticket con scadenza (default in Active Directory):
+
+\begin{enumerate}
+  \item Il client si autentica all'\textbf{AS (Authentication Server)} nel \textbf{KDC (Key Distribution Center)} e riceve un \textbf{TGT (Ticket Granting Ticket)}.
+  \item Il client presenta il TGT al \textbf{TGS (Ticket Granting Server)} per ottenere un \textbf{Service Ticket} per la risorsa desiderata.
+  \item Il client presenta il Service Ticket al server applicativo.
+\end{enumerate}
+
+\begin{itemize}
+  \item \textit{Requisito critico}: sincronizzazione oraria rigorosa via \textbf{NTP} (massimo 5 minuti di scarto) per prevenire \textbf{Replay Attacks}.
+\end{itemize}
+
+\subsection{RADIUS vs TACACS+ vs Diameter}
+
+\par\vspace{4pt}
+{\footnotesize
+\begin{tabularx}{\textwidth}{>{\raggedright\arraybackslash}p{0.20\textwidth} >{\raggedright\arraybackslash}p{0.22\textwidth} >{\raggedright\arraybackslash}p{0.24\textwidth} >{\raggedright\arraybackslash}X}
+\toprule
+\textbf{Protocollo} & \textbf{Trasporto / Porta} & \textbf{Cifratura} & \textbf{Uso Tipico} \\
+\midrule
+\textbf{RADIUS} & UDP 1812 (Auth) / 1813 (Acct) & Cifra \textbf{solo la password} (a meno di RadSec/TLS) & Accesso rete Wi-Fi (802.1X), VPN, ISP \\
+\textbf{TACACS+} & TCP 49 & Cifra \textbf{l'intero payload}; separa A, A e A & Amministrazione granulare di router/switch/firewall \\
+\textbf{Diameter} & TCP / SCTP 3868 & Supporta nativamente TLS / IPsec & Reti telecomunicazioni (4G/5G) ed evoluzione di RADIUS \\
+\bottomrule
+\end{tabularx}}
+\par\vspace{4pt}
+\subsection{Federazione e Single Sign-On (SSO)}
+
+\begin{itemize}
+  \item \textbf{SAML 2.0}: standard basato su \textbf{XML} per SSO web enterprise tra \textbf{Identity Provider (IdP)} e \textbf{Service Provider (SP)}.
+  \item \textbf{OAuth 2.0}: framework di \textbf{autorizzazione delegata} (REST/JSON) basato su \textbf{Access Token}; consente accesso a risorse senza condividere credenziali.
+  \item \textbf{OpenID Connect (OIDC)}: strato di \textbf{autenticazione} sopra OAuth 2.0 che rilascia un \textbf{ID Token} in formato \textbf{JWT} (\textit{JSON Web Token}).
+  \item \textbf{LDAP / LDAPS}: protocollo per interrogare servizi di directory (porta 389 in chiaro; usare sempre \textbf{LDAPS 636} o StartTLS).
+\end{itemize}
+
+\section{2.3 Modelli di Controllo degli Accessi}
+
+\par\vspace{4pt}
+{\footnotesize
+\begin{tabularx}{\textwidth}{>{\raggedright\arraybackslash}p{0.24\textwidth} >{\raggedright\arraybackslash}p{0.28\textwidth} >{\raggedright\arraybackslash}X}
+\toprule
+\textbf{Modello} & \textbf{Chi decide i permessi?} & \textbf{Caratteristiche e Casi d'Uso} \\
+\midrule
+\textbf{DAC (Discretionary)} & Il \textbf{proprietario} dell'oggetto & Flessibile (es. permessi NTFS, \texttt{chmod}/\texttt{chown} Linux). Rischio di propagazione involontaria dei permessi \\
+\textbf{MAC (Mandatory)} & Il \textbf{sistema} tramite etichette (\textit{security labels}) e \textit{clearances} & Rigidissimo, l'utente non può modificare i permessi. Ambiti governativi/militari, \textbf{SELinux} \\
+\textbf{RBAC (Role-Based)} & L'amministratore tramite \textbf{ruoli aziendali} & Scalabile, ideale per aziende con elevato turnover (es. ruolo "Helpdesk", "DBA") \\
+\textbf{ABAC (Attribute-Based)} & Policy dinamiche basate su \textbf{attributi} & Granulare e contestuale (ruolo + reparto + geolocalizzazione + stato EDR + orario). Ideale per Zero Trust \\
+\textbf{RuBAC (Rule-Based)} & Regole fisse definite dall'amministratore & Liste di controllo (ACL firewall/router, restrizioni orarie di accesso) \\
+\bottomrule
+\end{tabularx}}
+\par\vspace{4pt}
+\section{2.4 Gestione del Ciclo di Vita delle Identità (Identity Lifecycle)}
+
+\begin{lstlisting}
+[1. Provisioning] ---> [2. Maintenance & Access Review] ---> [3. Deprovisioning]
+ (Onboarding HR         (Cambio ruolo: rimuovere vecchi      (Offboarding immediato:
+  Least Privilege)       privilegi contro Privilege Creep)    disabilita -> revoca -> archivia)
+\end{lstlisting}
+
+\begin{itemize}
+  \item \textbf{Privilege Creep (Accumulo di Privilegi)}: avviene quando un dipendente cambia reparto accumulando nuovi permessi senza che vengano rimossi quelli precedenti. \textit{Mitigazione}: \textbf{Access Recertification / Review} periodica approvata dai Data Owner.
+  \item \textbf{Account Provisioning \& Deprovisioning}: automatizzare tramite integrazione \textbf{HR-driven IAM} (SCIM) per evitare \textit{orphaned accounts} (account orfani di ex-dipendenti).
+  \item \textbf{Privileged Access Management (PAM)}:
+  \item Separazione tra account standard e account amministrativi dedicati.
+  \item \textbf{Just-in-Time (JIT)} e \textbf{Just-Enough-Access (JEA)}.
+  \item \textbf{Password Vaulting} (check-out/check-in automatico con rotazione immediata post-uso) e \textbf{Session Recording}.
+  \item Disabilitazione o monitoraggio stretto di account di servizio (\textit{Service Accounts}) e rimozione delle credenziali di default.
+\end{itemize}
+
+\section{2.5 Comandi Operativi e Trappole d'Esame (Dominio 2)}
+
+\begin{lstlisting}
+# Verifica ticket Kerberos e tipo di cifratura (AES256 vs RC4)
+kinit -V utente@CORP.LOCAL && klist -e
+
+# Verifica sincronizzazione NTP (obbligatoria < 5 min per Kerberos e SAML)
+chronyc tracking
+
+# Verifica permessi ACL estesi (DAC) e contesto SELinux (MAC)
+getfacl /srv/finance/bilancio.csv
+ls -Z /srv/finance/bilancio.csv
+\end{lstlisting}
+
+\begin{profbox}{Nota Accademica}
+\textbf{Trappole d'Esame Dominio 2}:
+
+- \textbf{OAuth 2.0} gestisce l'\textbf{autorizzazione delegata} (Access Token), \textbf{NON} l'autenticazione utente (per quella serve \textbf{OIDC} con ID Token JWT).
+
+- \textbf{RADIUS} cifra solo la password su UDP 1812; \textbf{TACACS+} cifra l'intero payload su TCP 49 e separa AuthN/AuthZ/Acct per singolo comando CLI.
+
+- Abbassare il \textbf{FAR} (più sicurezza biometrica) fa aumentare il \textbf{FRR} (più falsi rifiuti). Per confronti e playbook vedi 99\_DEEP\_DIVE\_TECNICO\_E\_SCENARI\_ESAME.md.
+\end{profbox}
+
+
+\end{document}

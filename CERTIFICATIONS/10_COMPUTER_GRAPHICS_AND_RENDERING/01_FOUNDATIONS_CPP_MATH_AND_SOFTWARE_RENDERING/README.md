@@ -59,3 +59,19 @@ flowchart LR
 - Compilatore C++20: `g++ >= 11` o `clang++ >= 14` (o MSVC 2022)
 - Visualizzatore immagini PPM/TGA (es. GIMP, ImageMagick `convert`, VS Code extension *PBM/PPM/PGM Viewer* o Python/Pillow)
 - Nessuna libreria esterna richiesta: tutto è implementato con la sola Standard Library C++20.
+
+---
+
+<!-- UNIVERSITY_LECTURES_START -->
+## 🎓 Lezioni Universitarie (Dispense LaTeX→PDF & Slide Beamer 16:9)
+
+Ogni capitolo del corso dispone di **Dispensa Universitaria PDF** e **Slide Beamer 16:9 PDF** (con sorgenti `.tex` in `lezioni/<capitolo>/src_latex/`):
+
+| Lez. | Argomento | Appunti MD | Dispensa PDF | Slide Beamer 16:9 |
+| :---: | :--- | :---: | :---: | :---: |
+| **01** | 01 — Modern C++, Data-Oriented Design, Cache Locality & Bit Twiddling | [MD](./docs/01_MODERN_CPP_AND_DATA_ORIENTED_DESIGN.md) | [Dispensa PDF](./lezioni/01_MODERN_CPP_AND_DATA_ORIENTED_DESIGN/dispensa_01_MODERN_CPP_AND_DATA_ORIENTED_DESIGN.pdf) | [Slide PDF](./lezioni/01_MODERN_CPP_AND_DATA_ORIENTED_DESIGN/slide_01_MODERN_CPP_AND_DATA_ORIENTED_DESIGN.pdf) |
+| **02** | 02 — Matematica 3D Completa per la Computer Grafica | [MD](./docs/02_3D_MATHEMATICS_FOR_GRAPHICS.md) | [Dispensa PDF](./lezioni/02_3D_MATHEMATICS_FOR_GRAPHICS/dispensa_02_3D_MATHEMATICS_FOR_GRAPHICS.pdf) | [Slide PDF](./lezioni/02_3D_MATHEMATICS_FOR_GRAPHICS/slide_02_3D_MATHEMATICS_FOR_GRAPHICS.pdf) |
+| **03** | 03 — Software Rasterization da Zero (TinyRenderer Deep Dive) | [MD](./docs/03_SOFTWARE_RASTERIZATION_FROM_SCRATCH.md) | [Dispensa PDF](./lezioni/03_SOFTWARE_RASTERIZATION_FROM_SCRATCH/dispensa_03_SOFTWARE_RASTERIZATION_FROM_SCRATCH.pdf) | [Slide PDF](./lezioni/03_SOFTWARE_RASTERIZATION_FROM_SCRATCH/slide_03_SOFTWARE_RASTERIZATION_FROM_SCRATCH.pdf) |
+| **04** | 04 — Software Ray Tracing da Zero: Intersezioni, Materiali e BVH | [MD](./docs/04_SOFTWARE_RAY_TRACING_FROM_SCRATCH.md) | [Dispensa PDF](./lezioni/04_SOFTWARE_RAY_TRACING_FROM_SCRATCH/dispensa_04_SOFTWARE_RAY_TRACING_FROM_SCRATCH.pdf) | [Slide PDF](./lezioni/04_SOFTWARE_RAY_TRACING_FROM_SCRATCH/slide_04_SOFTWARE_RAY_TRACING_FROM_SCRATCH.pdf) |
+| **05** | 05 — Equazione del Rendering, Monte Carlo & Importance Sampling | [MD](./docs/05_MONTE_CARLO_INTEGRATION_AND_IMPORTANCE_SAMPLING.md) | [Dispensa PDF](./lezioni/05_MONTE_CARLO_INTEGRATION_AND_IMPORTANCE_SAMPLING/dispensa_05_MONTE_CARLO_INTEGRATION_AND_IMPORTANCE_SAMPLING.pdf) | [Slide PDF](./lezioni/05_MONTE_CARLO_INTEGRATION_AND_IMPORTANCE_SAMPLING/slide_05_MONTE_CARLO_INTEGRATION_AND_IMPORTANCE_SAMPLING.pdf) |
+<!-- UNIVERSITY_LECTURES_END -->

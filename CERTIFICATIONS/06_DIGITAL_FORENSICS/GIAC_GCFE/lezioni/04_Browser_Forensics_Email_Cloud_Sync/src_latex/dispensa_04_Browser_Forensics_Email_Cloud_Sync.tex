@@ -1,0 +1,280 @@
+\documentclass[11pt,a4paper]{article}
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage[italian]{babel}
+\usepackage{lmodern}
+\usepackage[margin=2.0cm, headheight=15pt]{geometry}
+\usepackage{xcolor}
+\usepackage[most]{tcolorbox}
+\usepackage{listings}
+\usepackage{fancyhdr}
+\usepackage{hyperref}
+\usepackage{booktabs}
+\usepackage{tabularx}
+\usepackage{array}
+\usepackage{enumitem}
+
+\definecolor{navy}{HTML}{0F172A}
+\definecolor{academicblue}{HTML}{1D4ED8}
+\definecolor{tealaccent}{HTML}{0F766E}
+\definecolor{warmorange}{HTML}{C2410C}
+\definecolor{dangerred}{HTML}{B91C1C}
+\definecolor{slate}{HTML}{334155}
+\definecolor{codebg}{HTML}{F8FAFC}
+\definecolor{bluebg}{HTML}{EFF6FF}
+\definecolor{tealbg}{HTML}{F0FDFA}
+\definecolor{warnbg}{HTML}{FFF7ED}
+\definecolor{redbg}{HTML}{FEF2F2}
+
+\hypersetup{colorlinks=true, linkcolor=academicblue, urlcolor=tealaccent}
+\lstset{
+    basicstyle=\ttfamily\footnotesize,
+    backgroundcolor=\color{codebg},
+    frame=single,
+    rulecolor=\color{slate!30},
+    breaklines=true,
+    columns=fullflexible,
+    keepspaces=true,
+    xleftmargin=4pt,
+    xrightmargin=4pt
+}
+
+\pagestyle{fancy}\fancyhf{}
+\fancyhead[L]{\textcolor{slate}{\small\textbf{GIAC GCFE --- Lezione 04}}}
+\fancyhead[R]{\textcolor{slate}{\small 04 --- Browser Forensics, Email \& Cloud Sync Artifacts}}
+\fancyfoot[C]{\textcolor{slate}{\small Accademia LEARN --- Pagina \thepage}}
+\renewcommand{\headrulewidth}{0.4pt}
+
+\newtcolorbox{defbox}[1]{colback=bluebg, colframe=academicblue, fonttitle=\bfseries, title={#1}, arc=3pt, boxrule=0.8pt, breakable}
+\newtcolorbox{profbox}[1]{colback=tealbg, colframe=tealaccent, fonttitle=\bfseries, title={#1}, arc=3pt, boxrule=0.8pt, breakable}
+\newtcolorbox{trapbox}[1]{colback=redbg, colframe=dangerred, fonttitle=\bfseries, title={#1}, arc=3pt, boxrule=0.8pt, breakable}
+
+\setlength{\parskip}{0.5em}
+\setlength{\parindent}{0pt}
+\setlist[itemize]{leftmargin=1.4em, itemsep=2pt, topsep=3pt}
+\setlist[enumerate]{leftmargin=1.6em, itemsep=2pt, topsep=3pt}
+
+\begin{document}
+
+\begin{tcolorbox}[colback=navy, colframe=navy, coltext=white, arc=4pt, boxrule=0pt, top=11pt, bottom=11pt, left=14pt, right=14pt]
+    {\small\texttt{ACCADEMIA LEARN --- CORSO UNIVERSITARIO: GIAC GCFE}}\\[0.25cm]
+    {\LARGE\bfseries Lezione 04: 04 --- Browser Forensics, Email \& Cloud Sync Artifacts}\\[0.25cm]
+    {\small\textcolor{cyan!70!white}{Dispensa Accademica \LaTeX/PDF $\bullet$ Sorgente: \texttt{docs/04\_Browser\_Forensics\_Email\_Cloud\_Sync.md}}}
+\end{tcolorbox}
+
+\tableofcontents
+\vspace{0.35cm}
+
+\begin{profbox}{Nota Accademica}
+\textbf{Peso d'esame GCFE}: \textasciitilde{}18\% | \textbf{SANS FOR500}: Book 4 \& Book 5
+\end{profbox}
+
+\section{1. Browser Forensics: Chromium (Google Chrome \& Microsoft Edge)}
+
+Sia \textbf{Google Chrome} sia \textbf{Microsoft Edge (Chromium)} condividono la stessa architettura di storage basata su \textbf{SQLite3}, file JSON e cache binarie.
+
+\subsection{Percorsi dei Profili}
+
+\begin{itemize}
+  \item \textbf{Chrome}: \texttt{C:\textbackslash{}Users\textbackslash{}<user>\textbackslash{}AppData\textbackslash{}Local\textbackslash{}Google\textbackslash{}Chrome\textbackslash{}User Data\textbackslash{}Default\textbackslash{}} (e \texttt{Profile 1}, \texttt{Profile 2}, ...)
+  \item \textbf{Edge (Chromium)}: \texttt{C:\textbackslash{}Users\textbackslash{}<user>\textbackslash{}AppData\textbackslash{}Local\textbackslash{}Microsoft\textbackslash{}Edge\textbackslash{}User Data\textbackslash{}Default\textbackslash{}}
+\end{itemize}
+
+\subsection{Database SQLite e File Forensi Chiave}
+
+\par\vspace{4pt}
+{\footnotesize
+\begin{tabularx}{\textwidth}{>{\raggedright\arraybackslash}p{0.24\textwidth} >{\raggedright\arraybackslash}p{0.28\textwidth} >{\raggedright\arraybackslash}X}
+\toprule
+\textbf{File} & \textbf{Formato} & \textbf{Tabelle / Contenuto Forense} \\
+\midrule
+**\texttt{History}** & SQLite3 & \texttt{urls} (URL, title, visit\_count, last\_visit\_time), \texttt{visits} (visit\_time, from\_visit, \textbf{transition}), \texttt{downloads} (current\_path, target\_path, tab\_url, total\_bytes, start\_time, end\_time, danger\_type), \texttt{downloads\_url\_chains} (catena redirect!), \texttt{keyword\_search\_terms}. \\
+**\texttt{Network\textbackslash{}Cookies}** (o \texttt{Cookies}) & SQLite3 & \texttt{cookies} (host\_key, name, \texttt{encrypted\_value} cifrato con DPAPI/AES-GCM via \texttt{Local State}, creation\_utc, last\_access\_utc). \\
+**\texttt{Login Data}** & SQLite3 & \texttt{logins} (origin\_url, username\_value, \texttt{password\_value} cifrato DPAPI/AES-GCM, date\_created, times\_used). \\
+**\texttt{Web Data}** & SQLite3 & \texttt{autofill} (campi form compilati dall'utente!), \texttt{credit\_cards}, \texttt{autofill\_profiles}. \\
+**\texttt{Bookmarks}** & JSON & Segnalibri salvati, cartelle e \texttt{date\_added} (WebKit timestamp). \\
+**\texttt{Preferences} / \texttt{Secure Preferences}** & JSON & Estensioni installate (ID, nome, permessi), homepage, profilo Google/Microsoft sincronizzato (\texttt{account\_info}). \\
+**\texttt{Cache\textbackslash{}Cache\_Data\textbackslash{}}** & Chromium Simple/Block Cache & \texttt{index}, \texttt{data\_0..3}, \texttt{f\_xxxxxx} --- frammenti HTML, immagini, JS, file scaricati. Analizzabili con \texttt{ChromeCacheView} o \texttt{Hindsight}. \\
+**\texttt{Sessions\textbackslash{}}** & SNSS binario & \texttt{Session\_*} e \texttt{Tabs\_*}: schede aperte e chiuse di recente (utile anche dopo crash). \\
+\bottomrule
+\end{tabularx}}
+\par\vspace{4pt}
+\subsection{Conversione Timestamp Chromium (WebKit / Chrome Epoch)}
+
+Chrome/Edge memorizzano i timestamp come \textbf{microsecondi dal 1\textdegree{} gennaio 1601 00:00:00 UTC} (stessa epoca di Windows FILETIME, ma diviso per 10 perché in microsecondi anziché 100ns):
+
+\begin{lstlisting}
+-- Query SQLite forense: Cronologia + Transizioni + Redirect su Chrome/Edge History
+SELECT
+    datetime((v.visit_time / 1000000) - 11644473600, 'unixepoch') AS visit_utc,
+    u.url,
+    u.title,
+    v.from_visit,
+    (v.transition & 255) AS core_transition,
+    u.visit_count
+FROM visits v
+JOIN urls u ON v.url = u.id
+ORDER BY v.visit_time DESC
+LIMIT 50;
+
+-- Query SQLite forense: Download con catena di redirect (downloads_url_chains)
+SELECT
+    datetime((d.start_time / 1000000) - 11644473600, 'unixepoch') AS start_utc,
+    d.target_path,
+    d.total_bytes,
+    d.tab_url,
+    c.url AS download_chain_url
+FROM downloads d
+JOIN downloads_url_chains c ON d.id = c.id
+ORDER BY d.start_time DESC;
+\end{lstlisting}
+
+\subsection{Codici \texttt{core\_transition} (\texttt{transition \& 0xFF}) in Chromium}
+
+\begin{itemize}
+  \item \texttt{0} (\texttt{LINK}): utente ha cliccato un link.
+  \item \texttt{1} (\texttt{TYPED}): utente ha \textbf{digitato manualmente} l'URL nella barra degli indirizzi (alta prova di intenzionalità!).
+  \item \texttt{2} (\texttt{AUTO\_BOOKMARK}): aperto da segnalibro.
+  \item \texttt{5} (\texttt{GENERATED}): selezionato dai suggerimenti della barra indirizzi (es. ricerca Google).
+  \item \texttt{7} (\texttt{FORM\_SUBMIT}): invio di un form HTML.
+  \item \texttt{8} (\texttt{RELOAD}): ricaricamento pagina.
+\end{itemize}
+
+\begin{profbox}{Nota Accademica}
+\textbf{Trappola d'esame}: L'offset in secondi tra il \texttt{1601-01-01} (WebKit/FILETIME) e il \texttt{1970-01-01} (Unix Epoch) è **\texttt{11644473600}\textbf{. Inoltre, ricorda di acquisire sempre i file }\texttt{-wal}\textbf{ e }\texttt{-shm}** insieme ai database SQLite (es. \texttt{History-wal}, \texttt{History-shm}), altrimenti le visite recenti non ancora consolidate nel DB principale andranno perse!
+\end{profbox}
+
+\section{2. Browser Forensics: Mozilla Firefox}
+
+\begin{itemize}
+  \item \textbf{Percorso Profilo}: \texttt{C:\textbackslash{}Users\textbackslash{}<user>\textbackslash{}AppData\textbackslash{}Roaming\textbackslash{}Mozilla\textbackslash{}Firefox\textbackslash{}Profiles\textbackslash{}<random>.default-release\textbackslash{}}
+  \item \textbf{Cache}: \texttt{C:\textbackslash{}Users\textbackslash{}<user>\textbackslash{}AppData\textbackslash{}Local\textbackslash{}Mozilla\textbackslash{}Firefox\textbackslash{}Profiles\textbackslash{}<random>.default-release\textbackslash{}cache2\textbackslash{}entries\textbackslash{}}
+\end{itemize}
+
+\subsection{Database SQLite Principali di Firefox}
+
+\par\vspace{4pt}
+{\footnotesize
+\begin{tabularx}{\textwidth}{>{\raggedright\arraybackslash}p{0.24\textwidth} >{\raggedright\arraybackslash}p{0.28\textwidth} >{\raggedright\arraybackslash}X}
+\toprule
+\textbf{File} & \textbf{Tabelle Chiave} & \textbf{Timestamp Format} \\
+\midrule
+**\texttt{places.sqlite}** & \texttt{moz\_places} (url, title, visit\_count), \texttt{moz\_historyvisits} (visit\_date, from\_visit, visit\_type), \texttt{moz\_bookmarks}, \texttt{moz\_annos} (metadati download: path locale, dimensione!). & \textbf{PRTime} (microsecondi dal \texttt{1970-01-01 00:00:00 UTC}) \\
+**\texttt{cookies.sqlite}** & \texttt{moz\_cookies} (host, name, value, creationTime, lastAccessed, expiry). & PRTime (microsecondi) / \texttt{expiry} in secondi Unix \\
+**\texttt{formhistory.sqlite}** & \texttt{moz\_formhistory} (fieldname, value, timesUsed, firstUsed, lastUsed). & PRTime \\
+**\texttt{logins.json} + \texttt{key4.db}** & Credenziali salvate (cifrate tramite \texttt{key4.db} / master password). & Millisecondi Unix \\
+**\texttt{sessionstore-backups/}** & \texttt{recovery.jsonlz4}, \texttt{previous.jsonlz4} --- schede aperte compresse in Mozilla LZ4. & Millisecondi Unix \\
+\bottomrule
+\end{tabularx}}
+\par\vspace{4pt}
+\begin{lstlisting}
+-- Query SQLite forense: Cronologia Firefox (places.sqlite -- PRTime)
+SELECT
+    datetime(hv.visit_date / 1000000, 'unixepoch') AS visit_utc,
+    p.url,
+    p.title,
+    hv.visit_type,
+    p.visit_count
+FROM moz_historyvisits hv
+JOIN moz_places p ON hv.place_id = p.id
+ORDER BY hv.visit_date DESC
+LIMIT 50;
+\end{lstlisting}
+
+*(In \texttt{moz\_historyvisits}, \texttt{visit\_type}: \texttt{1}=Link, \texttt{2}=Typed, \texttt{3}=Bookmark, \texttt{5}=Redirect Permanent, \texttt{6}=Redirect Temporary, \texttt{7}=Download).*
+
+\section{3. Legacy IE / Edge \& Windows ESE (\texttt{WebCacheV01.dat})}
+
+Anche quando un utente utilizza Chrome o Firefox, Windows continua ad aggiornare **\texttt{WebCacheV01.dat}** (\texttt{C:\textbackslash{}Users\textbackslash{}<user>\textbackslash{}AppData\textbackslash{}Local\textbackslash{}Microsoft\textbackslash{}Windows\textbackslash{}WebCache\textbackslash{}WebCacheV01.dat}), un database \textbf{ESE (Extensible Storage Engine)} condiviso da WinINet, Internet Explorer, Edge Legacy, Office e vari componenti di sistema!
+
+\begin{itemize}
+  \item \textbf{Contenuto Forense}:
+  \item Tabelle \texttt{Containers} (mappa \texttt{ContainerId} al nome: \texttt{History}, \texttt{Content}, \texttt{Cookies}, \texttt{iedownload}, \texttt{MSHist*}).
+  \item Tabelle \texttt{Container\_<N>}: URL visitati, file scaricati, **file locali aperti tramite Explorer/Office (\texttt{file:///C:/...})**!
+  \item \textbf{File di transazione}: \texttt{V01.log}, \texttt{V01tmp.log}, \texttt{V01.chk} (stessa regola di \texttt{SRUDB.dat}: eseguire recovery con \texttt{esentutl /r V01 /d} se dirty!).
+  \item \textbf{Tool di analisi}: \texttt{ESEDatabaseView}, \texttt{IECacheView}, \texttt{BrowsingHistoryView}, \texttt{Hindsight} (per Chromium), \texttt{Axiom}, \texttt{Plaso}.
+\end{itemize}
+
+\subsection{Zone.Identifier (Mark of the Web --- MOTW)}
+
+Quando un file viene scaricato da Internet tramite un browser moderno (Chrome, Edge, Firefox) su un volume \textbf{NTFS}, il browser crea automaticamente un \textbf{Alternate Data Stream (ADS)} chiamato **\texttt{Zone.Identifier}**:
+
+\begin{lstlisting}
+# Visualizzazione ADS Zone.Identifier in PowerShell
+Get-Content -Path "C:\Users\Alice\Downloads\Invoice_2026.zip" -Stream Zone.Identifier
+
+# Output tipico:
+[ZoneTransfer]
+ZoneId=3
+ReferrerUrl=https://mail.corporate-example.com/
+HostUrl=https://cdn.malicious-example.net/payload/Invoice_2026.zip
+\end{lstlisting}
+
+\begin{itemize}
+  \item **\texttt{ZoneId} valori**: \texttt{0}=Local Machine, \texttt{1}=Local Intranet, \texttt{2}=Trusted Sites, **\texttt{3}=Internet**, \texttt{4}=Restricted Sites.
+  \item \textbf{Valore forense}: \texttt{HostUrl} e \texttt{ReferrerUrl} provano \textbf{da quale esatto URL} il file è stato scaricato, anche se la cronologia del browser è stata cancellata! (Nota: i file spostati su una chiavetta \textbf{FAT32/exFAT} perdono l'ADS \texttt{Zone.Identifier}).
+\end{itemize}
+
+\section{4. Email Forensics: Microsoft Outlook (OST / PST) e Header}
+
+\subsection{Formati Client Email Windows}
+
+\par\vspace{4pt}
+{\footnotesize
+\begin{tabularx}{\textwidth}{>{\raggedright\arraybackslash}p{0.24\textwidth} >{\raggedright\arraybackslash}p{0.28\textwidth} >{\raggedright\arraybackslash}X}
+\toprule
+\textbf{Formato} & \textbf{Percorso Tipico} & \textbf{Utilizzo} \\
+\midrule
+\textbf{OST} (Offline Storage Table) & \texttt{C:\textbackslash{}Users\textbackslash{}<user>\textbackslash{}AppData\textbackslash{}Local\textbackslash{}Microsoft\textbackslash{}Outlook\textbackslash{}*.ost} & Cache locale di cassette Exchange / Microsoft 365 / IMAP. \\
+\textbf{PST} (Personal Storage Table) & \texttt{C:\textbackslash{}Users\textbackslash{}<user>\textbackslash{}Documents\textbackslash{}Outlook Files\textbackslash{}*.pst} & Archivi locali esportati o POP3. \\
+\textbf{MSG / EML} & Cartelle utente / Temp (\texttt{OLK*} in \texttt{\%LOCALAPPDATA\%\textbackslash{}Microsoft\textbackslash{}Windows\textbackslash{}INetCache\textbackslash{}Content.Outlook\textbackslash{}}) & Singoli messaggi o allegati aperti temporaneamente da Outlook! \\
+\bottomrule
+\end{tabularx}}
+\par\vspace{4pt}
+\begin{profbox}{Nota Accademica}
+\textbf{Trappola d'esame}: Quando un utente apre un allegato in Outlook (doppio click senza salvarlo), Outlook lo estrae nella cartella nascosta **\texttt{Content.Outlook\textbackslash{}<8\_char\_random>\textbackslash{}}** (sotto \texttt{INetCache} o \texttt{Temporary Internet Files}). Anche se l'email viene eliminata dal server, l'allegato può rimanere lì!
+\end{profbox}
+
+\subsection{Analisi degli Email Header (Phishing \& Attribution)}
+
+\begin{itemize}
+  \item I campi **\texttt{Received:}\textbf{ si leggono }dal basso verso l'alto** (il \texttt{Received:} più in basso è il primo hop, generato dal server SMTP del mittente o dal primo relay; quelli in alto sono aggiunti dal server del destinatario e sono i più affidabili).
+  \item \textbf{Controlli di autenticazione}: \texttt{Authentication-Results} (\texttt{SPF=pass/fail}, \texttt{DKIM=pass/fail}, \texttt{DMARC=pass/fail}), \texttt{Return-Path} vs \texttt{From}, \texttt{X-Originating-IP} (IP client del mittente, se presente), \texttt{Message-ID}.
+  \item \textbf{Tool forensi PST/OST}: \texttt{libpff} (\texttt{pffexport}), \texttt{XSTReader}, \texttt{MailXaminer}, \texttt{Nucleus Kernel}, \texttt{Autopsy}.
+\end{itemize}
+
+\section{5. Cloud Storage \& Sync Forensics (OneDrive, Dropbox, Google Drive)}
+
+I client di sincronizzazione cloud sono un vettore primario sia per \textbf{esfiltrazione dati (insider threat)} sia per \textbf{distribuzione di malware}.
+
+\par\vspace{4pt}
+{\footnotesize
+\begin{tabularx}{\textwidth}{>{\raggedright\arraybackslash}p{0.24\textwidth} >{\raggedright\arraybackslash}p{0.28\textwidth} >{\raggedright\arraybackslash}X}
+\toprule
+\textbf{Servizio} & \textbf{Percorsi Chiave su Windows} & \textbf{Artefatti Forensi Principali} \\
+\midrule
+\textbf{OneDrive} & \texttt{\%LOCALAPPDATA\%\textbackslash{}Microsoft\textbackslash{}OneDrive\textbackslash{}logs\textbackslash{}Personal\textbackslash{}} o \texttt{Business1\textbackslash{}}<br>\texttt{\%LOCALAPPDATA\%\textbackslash{}Microsoft\textbackslash{}OneDrive\textbackslash{}settings\textbackslash{}Business1\textbackslash{}} & **File \texttt{.odl} / \texttt{.odlgz}\textbf{ (OneDrive Diagnostics Logs --- decodificabili con }\texttt{ODLParser}** / \texttt{OneDriveExplorer}!): tracciano file sincronizzati, upload, download, rinomine.<br>**\texttt{<CID>.ini}\textbf{ e }\texttt{SyncEngineDatabase.db}*\textit{ (SQLite): mappatura di tutti i file nel cloud, anche }Files On-Demand* non scaricati localmente! \\
+\textbf{Dropbox} & \texttt{\%LOCALAPPDATA\%\textbackslash{}Dropbox\textbackslash{}} (o \texttt{\%APPDATA\%\textbackslash{}Dropbox\textbackslash{}}) & \texttt{info.json} (percorso cartella locale, account ID), \texttt{host.db} (Base64 del path locale), \texttt{filecache.dbx} / \texttt{aggregation.dbx} (SQLite cifrato nelle versioni moderne, ma \texttt{deleted.dbx} e log locali mantengono metadati). \\
+\textbf{Google Drive for Desktop} & \texttt{\%LOCALAPPDATA\%\textbackslash{}Google\textbackslash{}DriveFS\textbackslash{}<AccountID>\textbackslash{}} & \texttt{metadata\_sqlite\_db} (SQLite: \texttt{items}, \texttt{local\_relations}, \texttt{cloud\_relations} --- elenco completo di file locali e cloud, dimensioni, MD5, timestamp modifica), \texttt{Logs\textbackslash{}drive\_fs.txt}. \\
+\bottomrule
+\end{tabularx}}
+\par\vspace{4pt}
+\subsection{Tabella Riassuntiva dei Formati Timestamp Forensi (Must-Know GCFE)}
+
+\par\vspace{4pt}
+{\footnotesize
+\begin{tabularx}{\textwidth}{>{\raggedright\arraybackslash}p{0.20\textwidth} >{\raggedright\arraybackslash}p{0.22\textwidth} >{\raggedright\arraybackslash}p{0.24\textwidth} >{\raggedright\arraybackslash}X}
+\toprule
+\textbf{Formato} & \textbf{Epoca (Zero)} & \textbf{Risoluzione} & \textbf{Dove si Trova} \\
+\midrule
+\textbf{Windows FILETIME} & \texttt{1601-01-01 00:00:00 UTC} & 100 nanosecondi (64-bit) & \texttt{\$MFT}, Registry Key LastWrite, Prefetch, LNK, BAM, \texttt{\$I}, EVTX \\
+\textbf{WebKit / Chrome} & \texttt{1601-01-01 00:00:00 UTC} & Microsecondi (64-bit) & Chrome/Edge \texttt{History}, \texttt{Cookies}, \texttt{Downloads}, \texttt{Bookmarks} \\
+\textbf{PRTime (Mozilla)} & \texttt{1970-01-01 00:00:00 UTC} & Microsecondi (64-bit) & Firefox \texttt{places.sqlite}, \texttt{cookies.sqlite}, \texttt{formhistory.sqlite} \\
+\textbf{Unix Epoch} & \texttt{1970-01-01 00:00:00 UTC} & Secondi (32/64-bit) & \texttt{SOFTWARE\textbackslash{}...\textbackslash{}InstallDate}, Linux/macOS, vari JSON/SQLite \\
+\textbf{OLE Automation Date} & \texttt{1899-12-30 00:00:00 UTC} & Giorni (IEEE 754 float64) & SRUM (alcune tabelle), documenti Office OLE, IE/Edge ESE \\
+\textbf{SYSTEMTIME} & Struttura 16 byte (Anno, Mese, Giorno, Ora...) & Millisecondi & \texttt{SOFTWARE\textbackslash{}...\textbackslash{}NetworkList\textbackslash{}Profiles} (\texttt{DateCreated}, \texttt{DateLastConnected}) \\
+\bottomrule
+\end{tabularx}}
+\par\vspace{4pt}
+
+\end{document}

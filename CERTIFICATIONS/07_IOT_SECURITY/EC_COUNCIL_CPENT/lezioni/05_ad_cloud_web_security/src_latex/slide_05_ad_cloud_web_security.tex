@@ -1,0 +1,154 @@
+\documentclass[aspectratio=169,10pt]{beamer}
+\usetheme{Madrid}
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage[italian]{babel}
+\usepackage{lmodern}
+\usepackage{booktabs}
+\usepackage{tabularx}
+\usepackage{array}
+\usepackage{xcolor}
+\usepackage{listings}
+
+\definecolor{navy}{HTML}{0F172A}
+\definecolor{academicblue}{HTML}{1D4ED8}
+\definecolor{tealaccent}{HTML}{0F766E}
+\definecolor{warmorange}{HTML}{C2410C}
+\definecolor{softbg}{HTML}{F1F5F9}
+
+\setbeamercolor{palette primary}{bg=navy,fg=white}
+\setbeamercolor{palette secondary}{bg=academicblue,fg=white}
+\setbeamercolor{palette tertiary}{bg=tealaccent,fg=white}
+\setbeamercolor{structure}{fg=academicblue}
+\setbeamercolor{frametitle}{bg=navy,fg=white}
+\setbeamercolor{title}{bg=navy,fg=white}
+\setbeamercolor{block title}{bg=academicblue,fg=white}
+\setbeamercolor{block body}{bg=softbg,fg=black}
+\setbeamercolor{block title example}{bg=tealaccent,fg=white}
+\setbeamercolor{block title alerted}{bg=warmorange,fg=white}
+\setbeamertemplate{navigation symbols}{}
+
+\lstset{
+    basicstyle=\ttfamily\scriptsize,
+    backgroundcolor=\color{softbg},
+    frame=single,
+    rulecolor=\color{navy!25},
+    breaklines=true,
+    columns=fullflexible
+}
+
+\title[EC COUNCIL CPENT --- Lez. 05]{Lezione 05: 05 --- Active Directory, Cloud \& Web Architecture Security}
+\subtitle{Corso Universitario --- EC COUNCIL CPENT}
+\author[Accademia LEARN]{Accademia LEARN}
+\institute[LEARN]{Materiale Didattico Ufficiale}
+\date{A.A. 2026/2027}
+
+\begin{document}
+
+\begin{frame}
+    \titlepage
+\end{frame}
+
+\begin{frame}{Agenda della Lezione 05}
+    \begin{enumerate}
+        \item 1. Obiettivi del Dominio CPENT
+        \item 2. Sicurezza di Active Directory: Kerberos Delegation e ADCS
+        \item 3. Sicurezza Web e Cloud: SSRF e Protezione IMDS
+        \item 4. Isolamento dei Container e Prevenzione del Container Escape
+        \item 5. Checklist Rapida del Capitolo
+    \end{enumerate}
+\end{frame}
+
+\begin{frame}[fragile,allowframebreaks]{1. Obiettivi del Dominio CPENT}
+Il quinto dominio CPENT copre la valutazione di infrastrutture enterprise moderne: \textbf{Active Directory (AD)} e \textbf{ADCS (Active Directory Certificate Services)}, servizi \textbf{Cloud} (AWS/Azure/GCP, endpoint di metadati IMDS), architetture applicative \textbf{Web} e sicurezza dei \textbf{Container} (Docker/Kubernetes).\par\smallskip
+\end{frame}
+
+\begin{frame}[fragile,allowframebreaks]{2. Sicurezza di Active Directory: Kerberos Delegation e ADCS}
+\medskip\textbf{\textcolor{academicblue}{2.1 Meccanismi di Delega Kerberos (Architettura e Rischi)}}\par\smallskip
+In Active Directory, la delega consente a un servizio di autenticarsi verso risorse di backend per conto di un utente. Una configurazione eccessivamente permissiva crea percorsi di escalation di privilegio.\par\smallskip
+\par\vspace{4pt}
+{\scriptsize
+\begin{tabularx}{\textwidth}{>{\raggedright\arraybackslash}p{0.20\textwidth} >{\raggedright\arraybackslash}p{0.22\textwidth} >{\raggedright\arraybackslash}p{0.24\textwidth} >{\raggedright\arraybackslash}X}
+\toprule
+\textbf{Tipo di Delega} & \textbf{Caratteristica Principale} & \textbf{Rischio Architetturale} & \textbf{Mitigazione Consigliata} \\
+\midrule
+\textbf{Unconstrained Delegation} & Il servizio riceve e memorizza in memoria il TGT completo dell'utente & Un servizio compromesso può riutilizzare i TGT di utenti privilegiati che vi si connettono & Disabilitare ovunque tranne sui Domain Controller; aggiungere gli admin al gruppo \textbf{Protected Users} \\
+\textbf{Constrained Delegation (KCD)} & Limitata a specifici SPN di destinazione (\texttt{msDS-AllowedToDelegateTo}) & Rischio se combinata con transizione di protocollo (\texttt{TRUSTED\_TO\_AUTH\_FOR\_DELEGATION}) verso servizi critici & Limitare gli SPN allo stretto necessario e disabilitare la transizione di protocollo ove non richiesta \\
+\textbf{Resource-Based Constrained Delegation (RBCD)} & Configurata sull'oggetto risorsa di destinazione (\texttt{msDS-AllowedToActOnBehalfOfOtherIdentity}) & Chi possiede permessi di scrittura (\texttt{GenericWrite}/\texttt{WriteDacl}) sull'oggetto computer può modificare la delega & Applicare principio del minimo privilegio sulle ACL AD e monitorare modifiche all'attributo RBCD \\
+\bottomrule
+\end{tabularx}}
+\par\vspace{4pt}
+\medskip\textbf{\textcolor{academicblue}{2.2 Active Directory Certificate Services (ADCS)}}\par\smallskip
+ADCS gestisce il rilascio di certificati X.509 per autenticazione (PKINIT / Smart Card Logon) e cifratura. I punti critici di audit riguardano i \textbf{Certificate Templates}:\par\smallskip
+\begin{itemize}
+  \item \textbf{Permessi di Enrollment}: verificare che template utilizzabili per l'autenticazione client (EKU \textit{Client Authentication}) non consentano contemporaneamente l'enrollment a gruppi troppo ampi (\textit{Domain Users}) e la specifica arbitraria del \textbf{Subject Alternative Name (SAN)} da parte del richiedente (\texttt{CT\_FLAG\_ENROLLEE\_SUPPLIES\_SUBJECT}).
+  \item \textbf{Approvazione Manageriale}: richiedere \textit{CA Certificate Manager Approval} per i template sensibili.
+  \item \textbf{Hardening}: abilitare \textbf{EPA (Extended Protection for Authentication)} sugli endpoint web di enrollment (CES/CEP/NDES) e applicare il binding forte dei certificati sui Domain Controller.
+\end{itemize}
+\end{frame}
+
+\begin{frame}[fragile,allowframebreaks]{3. Sicurezza Web e Cloud: SSRF e Protezione IMDS}
+\medskip\textbf{\textcolor{academicblue}{3.1 Server-Side Request Forgery (SSRF)}}\par\smallskip
+La vulnerabilità \textbf{SSRF} si verifica quando un'applicazione web accetta un URL o un host fornito dall'utente e genera richieste HTTP/TCP dal lato server senza validazione rigorosa.\par\smallskip
+\begin{lstlisting}
+[Client] ---> [App Web Vulnerabile] ---> [Servizi Interni / IMDS 169.254.169.254]
+                     |
+              (Manca allowlist
+               e controllo IP)
+\end{lstlisting}
+\medskip\textbf{\textcolor{academicblue}{3.2 Protezione dell'Instance Metadata Service (IMDSv1 vs IMDSv2)}}\par\smallskip
+Negli ambienti Cloud (es. AWS EC2, Azure, GCP), le istanze accedono a configurazioni e credenziali temporanee IAM tramite l'indirizzo link-local \texttt{169.254.169.254}.\par\smallskip
+\begin{itemize}
+  \item \textbf{IMDSv1 (Legacy)}: risponde a semplici richieste \texttt{GET} senza token di sessione; è particolarmente esposto in presenza di vulnerabilità SSRF o reverse proxy mal configurati.
+  \item \textbf{IMDSv2 (Raccomandato)}: richiede una sessione autenticata tramite richiesta \texttt{PUT} con header specifico (\texttt{X-aws-ec2-metadata-token-ttl-seconds}) che restituisce un token temporaneo, e imposta di default un limite di hop IP (\texttt{HttpPutResponseHopLimit=1}) che blocca l'inoltro tramite proxy/container.
+\end{itemize}
+\medskip\textbf{\textcolor{academicblue}{Mitigazioni Difensive per SSRF e Cloud}}\par\smallskip
+\begin{itemize}
+  \item Validare gli URL in ingresso tramite \textbf{allowlist} di domini e schemi (\texttt{https://} only).
+  \item Risolvere il DNS e verificare che l'IP risultante non appartenga a range privati (\texttt{10.0.0.0/8}, \texttt{172.16.0.0/12}, \texttt{192.168.0.0/16}), loopback (\texttt{127.0.0.0/8}) o link-local (\texttt{169.254.0.0/16}).
+  \item Imporre \textbf{IMDSv2 obbligatorio} (\texttt{HttpTokens=required}) su tutte le istanze cloud e applicare policy IAM basate sul principio del minimo privilegio.
+\end{itemize}
+\end{frame}
+
+\begin{frame}[fragile,allowframebreaks]{4. Isolamento dei Container e Prevenzione del Container Escape}
+I container Linux si basano su \textbf{Namespaces} (isolamento di PID, rete, mount, utenti) e \textbf{Cgroups} (limiti di risorse), ma condividono il kernel con l'host sottostante.\par\smallskip
+\medskip\textbf{\textcolor{academicblue}{Configurazioni ad Alto Rischio da Verificare in Audit}}\par\smallskip
+\begin{enumerate}
+  \item **Container in modalità \texttt{--privileged}**: concede quasi tutte le Linux Capabilities e l'accesso diretto ai dispositivi dell'host (\texttt{/dev}), annullando di fatto l'isolamento.
+  \item **Mount del Docker Socket (\texttt{/var/run/docker.sock})**: consente a un processo nel container di comunicare con il demone Docker dell'host con privilegi equivalenti a \texttt{root}.
+  \item \textbf{Capabilities Eccessive}: assegnazione di capabilities critiche come \texttt{CAP\_SYS\_ADMIN}, \texttt{CAP\_SYS\_PTRACE} o \texttt{CAP\_DAC\_OVERRIDE}.
+  \item **Esecuzione come UID 0 (\texttt{root}) senza User Namespace Remapping**: aumenta l'impatto di eventuali errori di configurazione dei volumi montati.
+\end{enumerate}
+\medskip\textbf{\textcolor{academicblue}{Verifica Difensiva della Configurazione di un Container}}\par\smallskip
+\begin{lstlisting}
+# Verificare se un container gira in modalita privileged o con mount sensibili
+docker inspect --format '{{.Name}} | Privileged={{.HostConfig.Privileged}} | CapAdd={{.HostConfig.CapA...
+
+# Esempio di avvio container con hardening di base (non-root, read-only, drop capabilities)
+docker run --rm --read-only --cap-drop=ALL --security-opt=no-new-privileges:true --user 1000:1000 alpi...
+\end{lstlisting}
+\begin{exampleblock}{Nota Accademica}
+\textbf{Trappola d'esame}: Un container configurato senza \texttt{--privileged} può comunque compromettere l'isolamento dell'host se monta il socket \texttt{/var/run/docker.sock} o se riceve capabilities sensibili come \texttt{CAP\_SYS\_ADMIN}. In ambito cloud, inoltre, migrare da IMDSv1 a \textbf{IMDSv2} riduce drasticamente il rischio SSRF, ma occorre verificare che il valore \texttt{HttpPutResponseHopLimit} sia impostato a \texttt{1} se non è necessario l'accesso ai metadati dall'interno dei container.
+\end{exampleblock}
+\end{frame}
+
+\begin{frame}[fragile,allowframebreaks]{5. Checklist Rapida del Capitolo}
+\begin{itemize}
+  \item [ ] Distinguere Unconstrained Delegation, Constrained Delegation (KCD) e RBCD in Active Directory.
+  \item [ ] Verificare i permessi di enrollment e i flag SAN sui template ADCS.
+  \item [ ] Applicare allowlist DNS/IP contro SSRF e imporre IMDSv2 negli ambienti cloud.
+  \item [ ] Applicare \texttt{--cap-drop=ALL}, \texttt{--read-only}, utente non-root e \texttt{no-new-privileges} sui container.
+\end{itemize}
+\end{frame}
+
+\begin{frame}{Riepilogo e Prossimi Passi}
+    \begin{exampleblock}{Metodo di Studio Universitario}
+        \begin{enumerate}
+            \item Rileggi la \textbf{Dispensa PDF} completa e gli appunti Markdown del capitolo.
+            \item Esegui i laboratori pratici nella cartella \texttt{labs/} del corso.
+            \item Mettiti alla prova con i quesiti in \texttt{exam\_prep/} (se presenti) e consulta i testi in \texttt{BOOKS\_FREE\_PDF/}.
+        \end{enumerate}
+    \end{exampleblock}
+\end{frame}
+
+\end{document}

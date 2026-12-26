@@ -1,0 +1,169 @@
+\documentclass[11pt,a4paper]{article}
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage[italian]{babel}
+\usepackage{lmodern}
+\usepackage[margin=2.0cm, headheight=15pt]{geometry}
+\usepackage{xcolor}
+\usepackage[most]{tcolorbox}
+\usepackage{listings}
+\usepackage{fancyhdr}
+\usepackage{hyperref}
+\usepackage{booktabs}
+\usepackage{tabularx}
+\usepackage{array}
+\usepackage{enumitem}
+
+\definecolor{navy}{HTML}{0F172A}
+\definecolor{academicblue}{HTML}{1D4ED8}
+\definecolor{tealaccent}{HTML}{0F766E}
+\definecolor{warmorange}{HTML}{C2410C}
+\definecolor{dangerred}{HTML}{B91C1C}
+\definecolor{slate}{HTML}{334155}
+\definecolor{codebg}{HTML}{F8FAFC}
+\definecolor{bluebg}{HTML}{EFF6FF}
+\definecolor{tealbg}{HTML}{F0FDFA}
+\definecolor{warnbg}{HTML}{FFF7ED}
+\definecolor{redbg}{HTML}{FEF2F2}
+
+\hypersetup{colorlinks=true, linkcolor=academicblue, urlcolor=tealaccent}
+\lstset{
+    basicstyle=\ttfamily\footnotesize,
+    backgroundcolor=\color{codebg},
+    frame=single,
+    rulecolor=\color{slate!30},
+    breaklines=true,
+    columns=fullflexible,
+    keepspaces=true,
+    xleftmargin=4pt,
+    xrightmargin=4pt
+}
+
+\pagestyle{fancy}\fancyhf{}
+\fancyhead[L]{\textcolor{slate}{\small\textbf{OSCP PEN200 --- Lezione 03}}}
+\fancyhead[R]{\textcolor{slate}{\small 03 --- Memory Safety \& Code Review}}
+\fancyfoot[C]{\textcolor{slate}{\small Accademia LEARN --- Pagina \thepage}}
+\renewcommand{\headrulewidth}{0.4pt}
+
+\newtcolorbox{defbox}[1]{colback=bluebg, colframe=academicblue, fonttitle=\bfseries, title={#1}, arc=3pt, boxrule=0.8pt, breakable}
+\newtcolorbox{profbox}[1]{colback=tealbg, colframe=tealaccent, fonttitle=\bfseries, title={#1}, arc=3pt, boxrule=0.8pt, breakable}
+\newtcolorbox{trapbox}[1]{colback=redbg, colframe=dangerred, fonttitle=\bfseries, title={#1}, arc=3pt, boxrule=0.8pt, breakable}
+
+\setlength{\parskip}{0.5em}
+\setlength{\parindent}{0pt}
+\setlist[itemize]{leftmargin=1.4em, itemsep=2pt, topsep=3pt}
+\setlist[enumerate]{leftmargin=1.6em, itemsep=2pt, topsep=3pt}
+
+\begin{document}
+
+\begin{tcolorbox}[colback=navy, colframe=navy, coltext=white, arc=4pt, boxrule=0pt, top=11pt, bottom=11pt, left=14pt, right=14pt]
+    {\small\texttt{ACCADEMIA LEARN --- CORSO UNIVERSITARIO: OSCP PEN200}}\\[0.25cm]
+    {\LARGE\bfseries Lezione 03: 03 --- Memory Safety \& Code Review}\\[0.25cm]
+    {\small\textcolor{cyan!70!white}{Dispensa Accademica \LaTeX/PDF $\bullet$ Sorgente: \texttt{docs/03\_memory\_safety\_code\_review.md}}}
+\end{tcolorbox}
+
+\tableofcontents
+\vspace{0.35cm}
+
+\section{Obiettivi del Modulo}
+
+\begin{itemize}
+  \item Comprendere il layout della memoria di un processo (stack, heap, segmenti dati e codice).
+  \item Riconoscere i difetti di gestione della memoria nel codice C/C++ e le relative protezioni moderne del compilatore e del sistema operativo.
+  \item Applicare criteri metodologici per la revisione, il porting e la verifica sicura di script Python e sorgenti C.
+\end{itemize}
+
+\section{1. Layout della Memoria di un Processo}
+
+Un processo in esecuzione su architettura x86/x86\_64 organizza il proprio spazio di indirizzamento virtuale in regioni distinte:
+
+\begin{lstlisting}
+Indirizzi Alti
++---------------------------------------+
+| Stack (cresce verso indirizzi bassi)  |  Variabili locali, frame di chiamata
++---------------------------------------+
+|              ...                      |
++---------------------------------------+
+| Heap (cresce verso indirizzi alti)    |  Allocazioni dinamiche (malloc/free)
++---------------------------------------+
+| BSS / Data                            |  Variabili globali e statiche
++---------------------------------------+
+| Text (.text)                          |  Codice macchina eseguibile (sola lettura)
++---------------------------------------+
+Indirizzi Bassi
+\end{lstlisting}
+
+\subsection{Cause Radice dei Difetti di Memoria}
+
+\begin{itemize}
+  \item \textbf{Scrittura fuori dai limiti (Buffer Overflow)}: Copia di dati in un buffer di dimensione fissa senza verificare la lunghezza sorgente (es. uso di \texttt{strcpy}, \texttt{gets}, \texttt{sprintf}).
+  \item \textbf{Use-After-Free / Double Free}: Accesso o rilascio ripetuto di aree heap già deallocate.
+  \item \textbf{Integer Overflow}: Calcoli di dimensione che vanno in wrap-around, portando ad allocazioni insufficienti.
+\end{itemize}
+
+\section{2. Protezioni Moderne di Compilatore e Sistema Operativo}
+
+\par\vspace{4pt}
+{\footnotesize
+\begin{tabularx}{\textwidth}{>{\raggedright\arraybackslash}p{0.20\textwidth} >{\raggedright\arraybackslash}p{0.22\textwidth} >{\raggedright\arraybackslash}p{0.24\textwidth} >{\raggedright\arraybackslash}X}
+\toprule
+\textbf{Protezione} & \textbf{Livello} & \textbf{Meccanismo Difensivo} & \textbf{Verifica su Linux} \\
+\midrule
+\textbf{DEP / NX (No-Execute)} & Hardware / OS & Impedisce l'esecuzione di codice da pagine di memoria dati (stack/heap) & Flag \texttt{GNU\_STACK} (\texttt{readelf -l}) \\
+\textbf{ASLR} & Sistema Operativo & Randomizza gli indirizzi base di stack, heap e librerie condivise & \texttt{/proc/sys/kernel/randomize\_va\_space} \\
+\textbf{Stack Canaries} & Compilatore & Inserisce un valore sentinella prima dell'indirizzo di ritorno & Compilazione con \texttt{-fstack-protector-strong} \\
+\textbf{PIE / RELRO} & Compilatore / Linker & Randomizza il binario principale e rende la GOT in sola lettura & Compilazione con \texttt{-fPIE -pie -Wl,-z,relro,-z,now} \\
+\bottomrule
+\end{tabularx}}
+\par\vspace{4pt}
+\section{3. Revisione Sicura di Codice C e Python}
+
+\subsection{Esempio di Gestione Sicura dei Buffer in C}
+
+Sostituire funzioni prive di controllo sui limiti con varianti bounded e verificare sempre il valore di ritorno:
+
+\begin{lstlisting}
+#include <stdio.h>
+#include <string.h>
+
+void copy_label(char *dest, size_t dest_size, const char *src) {
+    if (dest == NULL || src == NULL || dest_size == 0) {
+        return;
+    }
+    snprintf(dest, dest_size, "%s", src);
+}
+\end{lstlisting}
+
+\subsection{Revisione e Porting di Script Tecnici (Python 2 -> Python 3)}
+
+Durante un assessment o la manutenzione di strumenti di test, è frequente dover analizzare e aggiornare codice legacy:
+
+\par\vspace{4pt}
+{\footnotesize
+\begin{tabularx}{\textwidth}{>{\raggedright\arraybackslash}p{0.24\textwidth} >{\raggedright\arraybackslash}p{0.28\textwidth} >{\raggedright\arraybackslash}X}
+\toprule
+\textbf{Aspetto} & \textbf{Comportamento Legacy (Python 2)} & \textbf{Standard Moderno (Python 3)} \\
+\midrule
+\textbf{Stringhe vs Byte} & \texttt{str} rappresentava sia testo sia byte & Distinzione netta tra \texttt{str} (Unicode) e \texttt{bytes} \\
+\textbf{Socket I/O} & Accettava stringhe direttamente & Richiede esplicitamente \texttt{.encode()} / \texttt{.decode()} \\
+\textbf{Librerie HTTP} & \texttt{urllib2}, \texttt{httplib} & \texttt{urllib.request}, \texttt{http.client}, \texttt{requests} \\
+\textbf{Gestione Eccezioni} & \texttt{except Exception, e:} & \texttt{except Exception as e:} \\
+\bottomrule
+\end{tabularx}}
+\par\vspace{4pt}
+\section{4. Verifica di Compilazione Sicura}
+
+\begin{lstlisting}
+# Compilazione C con protezioni moderne attive
+gcc -O2 -Wall -Wextra -fstack-protector-strong -D_FORTIFY_SOURCE=2 -fPIE -pie -Wl,-z,relro,-z,now app....
+
+# Controllo delle protezioni ELF sul binario compilato
+readelf -l app | grep -E "GNU_STACK|GNU_RELRO"
+\end{lstlisting}
+
+\begin{profbox}{Nota Accademica}
+\textbf{Trappola d'esame}: Compilare o eseguire codice recuperato da repository esterni senza leggerne attentamente le dipendenze, le versioni di architettura (32-bit vs 64-bit) e la gestione della codifica porta spesso a errori silenziosi o comportamenti imprevisti. Analizzare sempre il sorgente riga per riga prima di ogni esecuzione in laboratorio.
+\end{profbox}
+
+
+\end{document}

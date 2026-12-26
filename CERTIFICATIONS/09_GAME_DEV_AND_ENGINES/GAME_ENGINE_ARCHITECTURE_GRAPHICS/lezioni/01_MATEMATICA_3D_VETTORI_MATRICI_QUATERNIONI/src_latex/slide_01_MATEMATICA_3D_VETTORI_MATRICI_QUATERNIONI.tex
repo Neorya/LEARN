@@ -1,0 +1,228 @@
+\documentclass[aspectratio=169,10pt]{beamer}
+\usetheme{Madrid}
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage[italian]{babel}
+\usepackage{lmodern}
+\usepackage{booktabs}
+\usepackage{tabularx}
+\usepackage{array}
+\usepackage{xcolor}
+\usepackage{listings}
+
+\definecolor{navy}{HTML}{0F172A}
+\definecolor{academicblue}{HTML}{1D4ED8}
+\definecolor{tealaccent}{HTML}{0F766E}
+\definecolor{warmorange}{HTML}{C2410C}
+\definecolor{softbg}{HTML}{F1F5F9}
+
+\setbeamercolor{palette primary}{bg=navy,fg=white}
+\setbeamercolor{palette secondary}{bg=academicblue,fg=white}
+\setbeamercolor{palette tertiary}{bg=tealaccent,fg=white}
+\setbeamercolor{structure}{fg=academicblue}
+\setbeamercolor{frametitle}{bg=navy,fg=white}
+\setbeamercolor{title}{bg=navy,fg=white}
+\setbeamercolor{block title}{bg=academicblue,fg=white}
+\setbeamercolor{block body}{bg=softbg,fg=black}
+\setbeamercolor{block title example}{bg=tealaccent,fg=white}
+\setbeamercolor{block title alerted}{bg=warmorange,fg=white}
+\setbeamertemplate{navigation symbols}{}
+
+\lstset{
+    basicstyle=\ttfamily\scriptsize,
+    backgroundcolor=\color{softbg},
+    frame=single,
+    rulecolor=\color{navy!25},
+    breaklines=true,
+    columns=fullflexible
+}
+
+\title[GAME ENGINE ARCHITECTURE G --- Lez. 01]{Lezione 01: Modulo 01 --- Matematica 3D: Vettori, Matrici MVP, Quaternioni \& Interpolazione}
+\subtitle{Corso Universitario --- GAME ENGINE ARCHITECTURE GRAPHICS}
+\author[Accademia LEARN]{Accademia LEARN}
+\institute[LEARN]{Materiale Didattico Ufficiale}
+\date{A.A. 2026/2027}
+
+\begin{document}
+
+\begin{frame}
+    \titlepage
+\end{frame}
+
+\begin{frame}{Agenda della Lezione 01}
+    \begin{enumerate}
+        \item 1. Algebra Vettoriale nel Rendering e nella Fisica
+        \item 2. Coordinate Omogenee e Pipeline delle Matrici MVP
+        \item 3. Rotazioni 3D, Gimbal Lock e Quaternioni
+        \item 4. Interpolazione: Lerp, Nlerp e Slerp
+        \item 5. Performance Trade-off e Anti-Pattern
+    \end{enumerate}
+\end{frame}
+
+\begin{frame}[fragile,allowframebreaks]{Inquadramento e Obiettivi}
+La matematica 3D è il linguaggio strutturale di qualsiasi motore grafico o fisico. Errori di convenzione (mano destra vs mano sinistra, ordine di moltiplicazione, perdita di precisione nel depth buffer o \textit{Gimbal Lock}) si manifestano come bug visivi sottili e catastrofici in produzione.\par\smallskip
+\end{frame}
+
+\begin{frame}[fragile,allowframebreaks]{1. Algebra Vettoriale nel Rendering e nella Fisica}
+Un vettore \$\textbackslash{}mathbf\{v\} = (x, y, z)\^{}T \textbackslash{}in \textbackslash{}mathbb\{R\}\^{}3\$ rappresenta una direzione e una magnitudine, mentre un punto \$P \textbackslash{}in \textbackslash{}mathbb\{R\}\^{}3\$ rappresenta una posizione nello spazio affine.\par\smallskip
+\medskip\textbf{\textcolor{academicblue}{1.1 Norma e Normalizzazione}}\par\smallskip
+\$\$\textbackslash{}|\textbackslash{}mathbf\{v\}\textbackslash{}| = \textbackslash{}sqrt\{x\^{}2 + y\^{}2 + z\^{}2\}, \textbackslash{}qquad \textbackslash{}hat\{\textbackslash{}mathbf\{v\}\} = \textbackslash{}frac\{\textbackslash{}mathbf\{v\}\}\{\textbackslash{}|\textbackslash{}mathbf\{v\}\textbackslash{}|\}\$\$\par\smallskip
+\begin{exampleblock}{Nota Accademica}
+\textbf{Ottimizzazione critica}: Per confrontare distanze (es. \texttt{dist(A, B) < radius}) **evitare sempre \texttt{sqrt()}** e confrontare le norme al quadrato: \$\textbackslash{}|\textbackslash{}mathbf\{a\} - \textbackslash{}mathbf\{b\}\textbackslash{}|\^{}2 < r\^{}2\$.
+\end{exampleblock}
+\medskip\textbf{\textcolor{academicblue}{1.2 Prodotto Scalare (Dot Product)}}\par\smallskip
+\$\$\textbackslash{}mathbf\{a\} \textbackslash{}cdot \textbackslash{}mathbf\{b\} = a\_x b\_x + a\_y b\_y + a\_z b\_z = \textbackslash{}|\textbackslash{}mathbf\{a\}\textbackslash{}|\textbackslash{},\textbackslash{}|\textbackslash{}mathbf\{b\}\textbackslash{}| \textbackslash{}cos\textbackslash{}theta\$\$\par\smallskip
+Per vettori unitari (\$\textbackslash{}|\textbackslash{}hat\{\textbackslash{}mathbf\{a\}\}\textbackslash{}| = \textbackslash{}|\textbackslash{}hat\{\textbackslash{}mathbf\{b\}\}\textbackslash{}| = 1\$), \$\textbackslash{}hat\{\textbackslash{}mathbf\{a\}\} \textbackslash{}cdot \textbackslash{}hat\{\textbackslash{}mathbf\{b\}\} = \textbackslash{}cos\textbackslash{}theta\$:\par\smallskip
+\begin{itemize}
+  \item \$\textbackslash{}hat\{\textbackslash{}mathbf\{a\}\} \textbackslash{}cdot \textbackslash{}hat\{\textbackslash{}mathbf\{b\}\} > 0\$: stesso emisfero (\$\textbackslash{}theta < 90\^{}\textbackslash{}circ\$) --- usato nel \textbf{Backface Culling} e nel \textbf{Lambertian Diffuse} (\$\textbackslash{}max(0, \textbackslash{}hat\{\textbackslash{}mathbf\{N\}\} \textbackslash{}cdot \textbackslash{}hat\{\textbackslash{}mathbf\{L\}\})\$).
+  \item \$\textbackslash{}hat\{\textbackslash{}mathbf\{a\}\} \textbackslash{}cdot \textbackslash{}hat\{\textbackslash{}mathbf\{b\}\} = 0\$: ortogonalità (\$\textbackslash{}theta = 90\^{}\textbackslash{}circ\$).
+  \item \$\textbackslash{}hat\{\textbackslash{}mathbf\{a\}\} \textbackslash{}cdot \textbackslash{}hat\{\textbackslash{}mathbf\{b\}\} < 0\$: emisfero opposto (\$\textbackslash{}theta > 90\^{}\textbackslash{}circ\$).
+  \item \textbf{Proiezione ortogonale} di \$\textbackslash{}mathbf\{a\}\$ su \$\textbackslash{}hat\{\textbackslash{}mathbf\{b\}\}\$: \$\textbackslash{}text\{proj\}\_\{\textbackslash{}hat\{\textbackslash{}mathbf\{b\}\}\}(\textbackslash{}mathbf\{a\}) = (\textbackslash{}mathbf\{a\} \textbackslash{}cdot \textbackslash{}hat\{\textbackslash{}mathbf\{b\}\})\textbackslash{},\textbackslash{}hat\{\textbackslash{}mathbf\{b\}\}\$.
+  \item \textbf{Riflessione} di un raggio incidente \$\textbackslash{}hat\{\textbackslash{}mathbf\{I\}\}\$ rispetto alla normale \$\textbackslash{}hat\{\textbackslash{}mathbf\{N\}\}\$: \$\$\textbackslash{}mathbf\{R\} = \textbackslash{}hat\{\textbackslash{}mathbf\{I\}\} - 2(\textbackslash{}hat\{\textbackslash{}mathbf\{I\}\} \textbackslash{}cdot \textbackslash{}hat\{\textbackslash{}mathbf\{N\}\})\textbackslash{}hat\{\textbackslash{}mathbf\{N\}\}\$\$
+\end{itemize}
+\medskip\textbf{\textcolor{academicblue}{1.3 Prodotto Vettoriale (Cross Product)}}\par\smallskip
+\$\$\textbackslash{}mathbf\{a\} \textbackslash{}times \textbackslash{}mathbf\{b\} = \textbackslash{}begin\{pmatrix\} a\_y b\_z - a\_z b\_y \textbackslash{}\textbackslash{} a\_z b\_x - a\_x b\_z \textbackslash{}\textbackslash{} a\_x b\_y - a\_y b\_x \textbackslash{}end\{pmatrix\}, \textbackslash{}qquad \textbackslash{}|\textbackslash{}mathbf\{a\} \textbackslash{}times \textbackslash{}mathbf\{b\}\textbackslash{}| = \textbackslash{}|\textbackslash{}mathbf\{a\}\textbackslash{}|\textbackslash{},\textbackslash{}|\textbackslash{}mathbf\{b\}\textbackslash{}| \textbackslash{}sin\textbackslash{}theta\$\$\par\smallskip
+Proprietà fondamentali:\par\smallskip
+\begin{itemize}
+  \item Anticommutativo: \$\textbackslash{}mathbf\{a\} \textbackslash{}times \textbackslash{}mathbf\{b\} = -(\textbackslash{}mathbf\{b\} \textbackslash{}times \textbackslash{}mathbf\{a\})\$.
+  \item Il vettore risultante è ortogonale al piano generato da \$\textbackslash{}mathbf\{a\}\$ e \$\textbackslash{}mathbf\{b\}\$.
+  \item \textbf{Calcolo normale di un triangolo} \$(V\_0, V\_1, V\_2)\$ con winding counter-clockwise (CCW): \$\$\textbackslash{}mathbf\{N\} = \textbackslash{}text\{normalize\}\textbackslash{}big((V\_1 - V\_0) \textbackslash{}times (V\_2 - V\_0)\textbackslash{}big)\$\$
+  \item \textbf{Costruzione di una base ortonormale (Gram-Schmidt / Camera LookAt)}: dato il vettore \texttt{forward} e \texttt{worldUp}, si ottiene \texttt{right = normalize(cross(forward, worldUp))} e \texttt{up = cross(right, forward)}.
+\end{itemize}
+\end{frame}
+
+\begin{frame}[fragile,allowframebreaks]{2. Coordinate Omogenee e Pipeline delle Matrici MVP}
+In \$\textbackslash{}mathbb\{R\}\^{}3\$ una matrice \$3 \textbackslash{}times 3\$ può rappresentare solo trasformazioni \textbf{lineari} (rotazione, scala, shear), ma \textbf{non la traslazione}. Estendendo lo spazio a coordinate omogenee \$\textbackslash{}mathbb\{P\}\^{}3\$ tramite la quarta componente \$w\$:\par\smallskip
+\begin{itemize}
+  \item \textbf{Punto}: \$(x, y, z, 1)\^{}T\$ (subisce traslazione).
+  \item \textbf{Vettore direzione}: \$(x, y, z, 0)\^{}T\$ (invariante alla traslazione).
+\end{itemize}
+\medskip\textbf{\textcolor{academicblue}{2.1 Trasformazioni Affini e Composizione (TRS)}}\par\smallskip
+L'ordine standard di composizione di una matrice \textbf{Model} (con vettori colonna, convenzione OpenGL/Vulkan/GLM) è *\textit{T } R \textit{ S}* (applica prima Scala, poi Rotazione, infine Traslazione):\par\smallskip
+\$\$M\_\{\textbackslash{}text\{model\}\} = T \textbackslash{}cdot R \textbackslash{}cdot S = \textbackslash{}begin\{pmatrix\} r\_\{00\}s\_x \& r\_\{01\}s\_y \& r\_\{02\}s\_z \& t\_x \textbackslash{}\textbackslash{} r\_\{10\}s\_x \& r\_\{11\}s\_y \& r\_\{12\}s\_z \& t\_y \textbackslash{}\textbackslash{} r\_\{20\}s\_x \& r\_\{21\}s\_y \& r\_\{22\}s\_z \& t\_z \textbackslash{}\textbackslash{} 0 \& 0 \& 0 \& 1 \textbackslash{}end\{pmatrix\}\$\$\par\smallskip
+\begin{exampleblock}{Nota Accademica}
+\textbf{Attenzione alle Normali (Non-Uniform Scaling)}: Se \$M\_\{\textbackslash{}text\{model\}\}\$ contiene una scala non uniforme (\$s\_x \textbackslash{}neq s\_y\$), trasformare una normale \$\textbackslash{}mathbf\{n\}\$ direttamente con \$M\_\{3\textbackslash{}times 3\}\$ la deforma facendola perdere l'ortogonalità alla superficie. La matrice corretta è la \textbf{Normal Matrix} (inversa trasposta della \$3 \textbackslash{}times 3\$ superiore):\\ \$\$\textbackslash{}mathbf\{n\}' = \textbackslash{}text\{normalize\}\textbackslash{}Big((M\_\{3\textbackslash{}times 3\}\^{}\{-1\})\^{}T \textbackslash{}, \textbackslash{}mathbf\{n\}\textbackslash{}Big)\$\$
+\end{exampleblock}
+\medskip\textbf{\textcolor{academicblue}{2.2 Gli Spazi della Pipeline di Trasformazione (MVP)}}\par\smallskip
+\medskip\textbf{\textcolor{academicblue}{Matrice View (LookAt, Right-Handed)}}\par\smallskip
+Dato l'occhio \$\textbackslash{}mathbf\{e\}\$, il target \$\textbackslash{}mathbf\{c\}\$ e il vettore up \$\textbackslash{}mathbf\{u\}\$: \$\$\textbackslash{}mathbf\{f\} = \textbackslash{}text\{normalize\}(\textbackslash{}mathbf\{e\} - \textbackslash{}mathbf\{c\}), \textbackslash{}quad \textbackslash{}mathbf\{r\} = \textbackslash{}text\{normalize\}(\textbackslash{}mathbf\{u\} \textbackslash{}times \textbackslash{}mathbf\{f\}), \textbackslash{}quad \textbackslash{}mathbf\{u\}' = \textbackslash{}mathbf\{f\} \textbackslash{}times \textbackslash{}mathbf\{r\}\$\$ \$\$V = \textbackslash{}begin\{pmatrix\} r\_x \& r\_y \& r\_z \& -(\textbackslash{}mathbf\{r\} \textbackslash{}cdot \textbackslash{}mathbf\{e\}) \textbackslash{}\textbackslash{} u'\_x \& u'\_y \& u'\_z \& -(\textbackslash{}mathbf\{u\}' \textbackslash{}cdot \textbackslash{}mathbf\{e\}) \textbackslash{}\textbackslash{} f\_x \& f\_y \& f\_z \& -(\textbackslash{}mathbf\{f\} \textbackslash{}cdot \textbackslash{}mathbf\{e\}) \textbackslash{}\textbackslash{} 0 \& 0 \& 0 \& 1 \textbackslash{}end\{pmatrix\}\$\$\par\smallskip
+\medskip\textbf{\textcolor{academicblue}{Matrice di Proiezione Prospettica e Reverse-Z}}\par\smallskip
+Con campo visivo verticale \$\textbackslash{}text\{fov\}\_y\$, aspect ratio \$a = W/H\$, piani \$n\$ (near) e \$f\$ (far), la proiezione prospettica per NDC \$z \textbackslash{}in [0, 1]\$ (Vulkan / DirectX 12) è:\par\smallskip
+\$\$P\_\{\textbackslash{}text\{persp\}\} = \textbackslash{}begin\{pmatrix\} \textbackslash{}frac\{1\}\{a \textbackslash{}tan(\textbackslash{}text\{fov\}\_y/2)\} \& 0 \& 0 \& 0 \textbackslash{}\textbackslash{} 0 \& \textbackslash{}frac\{1\}\{\textbackslash{}tan(\textbackslash{}text\{fov\}\_y/2)\} \& 0 \& 0 \textbackslash{}\textbackslash{} 0 \& 0 \& -\textbackslash{}frac\{f\}\{f - n\} \& -\textbackslash{}frac\{fn\}\{f - n\} \textbackslash{}\textbackslash{} 0 \& 0 \& -1 \& 0 \textbackslash{}end\{pmatrix\}\$\$\par\smallskip
+Dopo la divisione prospettica (\$z\_\{\textbackslash{}text\{ndc\}\} = z\_\{\textbackslash{}text\{clip\}\} / w\_\{\textbackslash{}text\{clip\}\}\$, dove \$w\_\{\textbackslash{}text\{clip\}\} = -z\_\{\textbackslash{}text\{view\}\}\$), la profondità è \textbf{non lineare} (\$\textbackslash{}propto 1/z\_\{\textbackslash{}text\{view\}\}\$). Con il mapping standard \$n \textbackslash{}to 0, f \textbackslash{}to 1\$, oltre il 90\% dei valori float è sprecato vicinissimo al near plane, causando \textbf{Z-Fighting} a lunga distanza.\par\smallskip
+**Soluzione Senior --- Reverse-Z con Floating-Point Depth Buffer (\texttt{D32\_SFLOAT})**: Mappando \$n \textbackslash{}to 1.0\$ e \$f \textbackslash{}to 0.0\$ (o addirittura \$f \textbackslash{}to \textbackslash{}infty\$):\par\smallskip
+\begin{itemize}
+  \item La distribuzione logaritmica dell'esponente IEEE-754 vicino allo \texttt{0.0} compensa quasi perfettamente la non-linearità \$1/z\$ della prospettiva.
+  \item Elimina il Z-fighting su mondi aperti di decine di chilometri e permette un \textit{Infinite Far Plane} (\$P\_\{22\} = 0, P\_\{23\} = n\$).
+\end{itemize}
+\medskip\textbf{\textcolor{academicblue}{2.3 Convenzioni API a Confronto}}\par\smallskip
+\par\vspace{4pt}
+{\scriptsize
+\begin{tabularx}{\textwidth}{>{\raggedright\arraybackslash}p{0.20\textwidth} >{\raggedright\arraybackslash}p{0.22\textwidth} >{\raggedright\arraybackslash}p{0.24\textwidth} >{\raggedright\arraybackslash}X}
+\toprule
+\textbf{API} & \textbf{Coordinate System (NDC)} & \textbf{Profondità \$z\_\{\textbackslash{}text\{ndc\}\}\$} & \textbf{Origine \$Y\$ NDC} \\
+\midrule
+\textbf{OpenGL} & Left-handed in NDC (RHS in View) & \$[-1, 1]\$ (configurabile \$[0,1]\$ via \texttt{glClipControl}) & \$+Y\$ verso l'alto \\
+\textbf{DirectX 12} & Left-handed & \$[0, 1]\$ & \$+Y\$ verso l'alto \\
+\textbf{Vulkan} & Right-handed (Y invertita in clip space) & \$[0, 1]\$ & \$+Y\$ verso il \textbf{basso} \\
+\bottomrule
+\end{tabularx}}
+\par\vspace{4pt}
+\end{frame}
+
+\begin{frame}[fragile,allowframebreaks]{3. Rotazioni 3D, Gimbal Lock e Quaternioni}
+\medskip\textbf{\textcolor{academicblue}{3.1 Angoli di Eulero e Gimbal Lock}}\par\smallskip
+Rappresentare un orientamento 3D con tre rotazioni sequenziali (Pitch \$X\$, Yaw \$Y\$, Roll \$Z\$) soffre di tre problemi strutturali:\par\smallskip
+\begin{enumerate}
+  \item \textbf{Ambiguità d'ordine}: \$R\_x R\_y R\_z \textbackslash{}neq R\_z R\_y R\_x\$ (esistono 12 convenzioni diverse).
+  \item \textbf{Gimbal Lock}: Quando l'asse intermedio ruota di \$\textbackslash{}pm 90\^{}\textbackslash{}circ\$, il primo e il terzo asse si allineano sullo stesso piano, \textbf{perdendo un grado di libertà} (da 3 DoF a 2 DoF).
+  \item \textbf{Interpolazione distorta}: Interpolare linearmente gli angoli di Eulero produce traiettorie curve innaturali e velocità angolare non uniforme.
+\end{enumerate}
+\medskip\textbf{\textcolor{academicblue}{3.2 Algebra dei Quaternioni}}\par\smallskip
+Un \textbf{quaternione} \$\textbackslash{}mathbf\{q\} \textbackslash{}in \textbackslash{}mathbb\{H\}\$ è un numero ipercomplesso a 4 componenti: \$\$\textbackslash{}mathbf\{q\} = w + x\textbackslash{}mathbf\{i\} + y\textbackslash{}mathbf\{j\} + z\textbackslash{}mathbf\{k\} = (w, \textbackslash{}mathbf\{v\}), \textbackslash{}qquad \textbackslash{}mathbf\{i\}\^{}2 = \textbackslash{}mathbf\{j\}\^{}2 = \textbackslash{}mathbf\{k\}\^{}2 = \textbackslash{}mathbf\{i\}\textbackslash{}mathbf\{j\}\textbackslash{}mathbf\{k\} = -1\$\$\par\smallskip
+Un \textbf{quaternione unitario} (\$\textbackslash{}|\textbackslash{}mathbf\{q\}\textbackslash{}| = \textbackslash{}sqrt\{w\^{}2 + x\^{}2 + y\^{}2 + z\^{}2\} = 1\$) rappresenta una rotazione di angolo \$\textbackslash{}theta\$ attorno a un asse unitario \$\textbackslash{}hat\{\textbackslash{}mathbf\{u\}\}\$: \$\$\textbackslash{}mathbf\{q\} = \textbackslash{}left(\textbackslash{}cos\textbackslash{}frac\{\textbackslash{}theta\}\{2\}, \textbackslash{}; \textbackslash{}hat\{\textbackslash{}mathbf\{u\}\}\textbackslash{}sin\textbackslash{}frac\{\textbackslash{}theta\}\{2\}\textbackslash{}right)\$\$\par\smallskip
+\begin{exampleblock}{Nota Accademica}
+\textbf{Doppia Copertura (Double Cover)}: \$\textbackslash{}mathbf\{q\}\$ e \$-\textbackslash{}mathbf\{q\}\$ rappresentano esattamente la \textbf{stessa rotazione 3D} (\$\textbackslash{}theta\$ e \$\textbackslash{}theta + 2\textbackslash{}pi\$). Questa proprietà è vitale durante lo \textit{Slerp} per evitare di percorrere l'arco lungo (\$> 180\^{}\textbackslash{}circ\$).
+\end{exampleblock}
+\medskip\textbf{\textcolor{academicblue}{Operazioni Fondamentali}}\par\smallskip
+\begin{itemize}
+  \item \textbf{Coniugato}: \$\textbackslash{}mathbf\{q\}\^{}\textit{ = (w, -\textbackslash{}mathbf\{v\})\$. Per quaternioni unitari, l'inverso coincide con il coniugato: \$\textbackslash{}mathbf\{q\}\^{}\{-1\} = \textbackslash{}mathbf\{q\}\^{}}\$.
+  \item \textbf{Prodotto di Hamilton} (composizione di rotazioni \$\textbackslash{}mathbf\{q\}\_2\$ poi \$\textbackslash{}mathbf\{q\}\_1\$): \$\$\textbackslash{}mathbf\{q\}\_1 \textbackslash{}otimes \textbackslash{}mathbf\{q\}\_2 = \textbackslash{}big(w\_1 w\_2 - \textbackslash{}mathbf\{v\}\_1 \textbackslash{}cdot \textbackslash{}mathbf\{v\}\_2, \textbackslash{}; w\_1\textbackslash{}mathbf\{v\}\_2 + w\_2\textbackslash{}mathbf\{v\}\_1 + \textbackslash{}mathbf\{v\}\_1 \textbackslash{}times \textbackslash{}mathbf\{v\}\_2\textbackslash{}big)\$\$
+  \item \textbf{Rotazione di un vettore} \$\textbackslash{}mathbf\{p\} = (0, \textbackslash{}mathbf\{v\})\$: \$\$\textbackslash{}mathbf\{p\}' = \textbackslash{}mathbf\{q\} \textbackslash{}otimes \textbackslash{}mathbf\{p\} \textbackslash{}otimes \textbackslash{}mathbf\{q\}\^{}*\$\$ Forma ottimizzata senza moltiplicazione completa (solo 2 cross product): \$\$\textbackslash{}mathbf\{t\} = 2(\textbackslash{}mathbf\{q\}\_v \textbackslash{}times \textbackslash{}mathbf\{v\}), \textbackslash{}qquad \textbackslash{}mathbf\{v\}' = \textbackslash{}mathbf\{v\} + w\textbackslash{}mathbf\{t\} + (\textbackslash{}mathbf\{q\}\_v \textbackslash{}times \textbackslash{}mathbf\{t\})\$\$
+\end{itemize}
+\medskip\textbf{\textcolor{academicblue}{3.3 Confronto tra Rappresentazioni di Rotazione}}\par\smallskip
+\par\vspace{4pt}
+{\scriptsize
+\begin{tabularx}{\textwidth}{>{\raggedright\arraybackslash}p{0.16\textwidth} >{\raggedright\arraybackslash}X >{\raggedright\arraybackslash}X >{\raggedright\arraybackslash}X >{\raggedright\arraybackslash}X}
+\toprule
+\textbf{Rappresentazione} & \textbf{Memoria} & \textbf{Gimbal Lock} & \textbf{Composizione} & \textbf{Interpolazione} \\
+\midrule
+\textbf{Euler Angles} & 3 float (12 B) & Sì & Complessa & Scadente \\
+\textbf{Matrice \$3\textbackslash{}times 3\$} & 9 float (36 B) & No & 27 mul + 18 add & Difficile (serve re-ortonormalizzazione) \\
+\textbf{Quaternione Unitario} & 4 float (16 B) & \textbf{No} & 16 mul + 12 add & Eccellente (\textbf{Slerp} / \textbf{Nlerp}) \\
+\bottomrule
+\end{tabularx}}
+\par\vspace{4pt}
+\end{frame}
+
+\begin{frame}[fragile,allowframebreaks]{4. Interpolazione: Lerp, Nlerp e Slerp}
+\medskip\textbf{\textcolor{academicblue}{4.1 Linear Interpolation (Lerp)}}\par\smallskip
+\$\$\textbackslash{}text\{Lerp\}(\textbackslash{}mathbf\{a\}, \textbackslash{}mathbf\{b\}, t) = (1 - t)\textbackslash{}mathbf\{a\} + t\textbackslash{}mathbf\{b\}, \textbackslash{}qquad t \textbackslash{}in [0, 1]\$\$ Perfetta per posizioni, colori e scalari; applicata ai quaternioni non mantiene norma unitaria né velocità angolare costante.\par\smallskip
+\medskip\textbf{\textcolor{academicblue}{4.2 Normalized Linear Interpolation (Nlerp)}}\par\smallskip
+\$\$\textbackslash{}text\{Nlerp\}(\textbackslash{}mathbf\{q\}\_0, \textbackslash{}mathbf\{q\}\_1, t) = \textbackslash{}frac\{(1 - t)\textbackslash{}mathbf\{q\}\_0 + t\textbackslash{}mathbf\{q\}\_1\}\{\textbackslash{}|(1 - t)\textbackslash{}mathbf\{q\}\_0 + t\textbackslash{}mathbf\{q\}\_1\textbackslash{}|\}\$\$\par\smallskip
+\begin{itemize}
+  \item \textbf{Pro}: Velocissima (nessuna chiamata a \texttt{acos}/\texttt{sin}), commutativa, mantiene il percorso geodetico più corto sulla ipersfera \$S\^{}3\$.
+  \item \textbf{Contro}: Velocità angolare leggermente non uniforme (più veloce al centro \$t=0.5\$), trascurabile per passi temporali brevi (es. animazione scheletrica a 60 Hz).
+\end{itemize}
+\medskip\textbf{\textcolor{academicblue}{4.3 Spherical Linear Interpolation (Slerp)}}\par\smallskip
+Mantiene \textbf{velocità angolare rigorosamente costante} lungo l'arco massimo di \$S\^{}3\$: \$\$\textbackslash{}text\{Slerp\}(\textbackslash{}mathbf\{q\}\_0, \textbackslash{}mathbf\{q\}\_1, t) = \textbackslash{}frac\{\textbackslash{}sin((1-t)\textbackslash{}Omega)\}\{\textbackslash{}sin\textbackslash{}Omega\}\textbackslash{}mathbf\{q\}\_0 + \textbackslash{}frac\{\textbackslash{}sin(t\textbackslash{}Omega)\}\{\textbackslash{}sin\textbackslash{}Omega\}\textbackslash{}mathbf\{q\}\_1, \textbackslash{}qquad \textbackslash{}cos\textbackslash{}Omega = \textbackslash{}mathbf\{q\}\_0 \textbackslash{}cdot \textbackslash{}mathbf\{q\}\_1\$\$\par\smallskip
+\medskip\textbf{\textcolor{academicblue}{Implementazione C++20 Production-Ready (con Shortest-Path Check e Fallback Nlerp)}}\par\smallskip
+\begin{lstlisting}
+#include <cmath>
+
+struct Quat {
+    float x, y, z, w;
+};
+
+inline float dot(const Quat& a, const Quat& b) {
+    return a.x * b.x + a.y * b.y + a.z * b.z + a.w * b.w;
+}
+
+inline Quat normalize(const Quat& q) {
+    float invLen = 1.0f / std::sqrt(dot(q, q));
+    return { q.x * invLen, q.y * invLen, q.z * invLen, q.w * invLen };
+}
+
+inline Quat slerp(Quat q0, Quat q1, float t) {
+# ...
+\end{lstlisting}
+\end{frame}
+
+\begin{frame}[fragile,allowframebreaks]{5. Performance Trade-off e Anti-Pattern}
+\par\vspace{4pt}
+{\scriptsize
+\begin{tabularx}{\textwidth}{>{\raggedright\arraybackslash}p{0.24\textwidth} >{\raggedright\arraybackslash}p{0.28\textwidth} >{\raggedright\arraybackslash}X}
+\toprule
+\textbf{Anti-Pattern} & \textbf{Conseguenza} & \textbf{Soluzione Senior} \\
+\midrule
+\textbf{Invertire una matrice \$4\textbackslash{}times 4\$ generica} per ottenere la View Matrix & \textasciitilde{}100 operazioni FP + instabilità numerica & La matrice rigida è ortonormale: \$M\^{}\{-1\} = \textbackslash{}begin\{pmatrix\} R\^{}T \& -R\^{}T \textbackslash{}mathbf\{t\} \textbackslash{}\textbackslash{} 0 \& 1 \textbackslash{}end\{pmatrix\}\$ \\
+\textbf{Accumulare rotazioni senza rinormalizzare} & Drift numerico (\$\textbackslash{} & \textbackslash{}mathbf\{q\}\textbackslash{} \\
+**Usare \texttt{slerp} su 50.000 bone per frame** & Bottleneck su \texttt{acos}/\texttt{sin} in CPU & Usare \textbf{Nlerp} (SIMD AVX2/SSE) per skeletal blending; riservare \textbf{Slerp} a camere e rotazioni ampie \\
+\textbf{Near plane troppo piccolo} (es. \texttt{near = 0.0001}, \texttt{far = 100000}) & Z-fighting severo su tutta la scena & Usare \textbf{Reverse-Z} + \texttt{D32\_SFLOAT} e tenere \texttt{near} il più grande possibile (es. \texttt{0.1}--\texttt{0.25}) \\
+**Non controllare \texttt{dot(q0, q1) < 0} in Slerp/Nlerp** & Il personaggio fa una piroetta improvvisa di \$350\^{}\textbackslash{}circ\$ invece di ruotare di \$10\^{}\textbackslash{}circ\$ & Negare sempre \texttt{q1} se il prodotto scalare è negativo \\
+\bottomrule
+\end{tabularx}}
+\par\vspace{4pt}
+\end{frame}
+
+\begin{frame}{Riepilogo e Prossimi Passi}
+    \begin{exampleblock}{Metodo di Studio Universitario}
+        \begin{enumerate}
+            \item Rileggi la \textbf{Dispensa PDF} completa e gli appunti Markdown del capitolo.
+            \item Esegui i laboratori pratici nella cartella \texttt{labs/} del corso.
+            \item Mettiti alla prova con i quesiti in \texttt{exam\_prep/} (se presenti) e consulta i testi in \texttt{BOOKS\_FREE\_PDF/}.
+        \end{enumerate}
+    \end{exampleblock}
+\end{frame}
+
+\end{document}

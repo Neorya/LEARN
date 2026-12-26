@@ -1,0 +1,574 @@
+\documentclass[11pt,a4paper]{article}
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage[italian]{babel}
+\usepackage{lmodern}
+\usepackage[margin=2.0cm, headheight=15pt]{geometry}
+\usepackage{xcolor}
+\usepackage[most]{tcolorbox}
+\usepackage{listings}
+\usepackage{fancyhdr}
+\usepackage{hyperref}
+\usepackage{booktabs}
+\usepackage{tabularx}
+\usepackage{array}
+\usepackage{enumitem}
+
+\definecolor{navy}{HTML}{0F172A}
+\definecolor{academicblue}{HTML}{1D4ED8}
+\definecolor{tealaccent}{HTML}{0F766E}
+\definecolor{warmorange}{HTML}{C2410C}
+\definecolor{dangerred}{HTML}{B91C1C}
+\definecolor{slate}{HTML}{334155}
+\definecolor{codebg}{HTML}{F8FAFC}
+\definecolor{bluebg}{HTML}{EFF6FF}
+\definecolor{tealbg}{HTML}{F0FDFA}
+\definecolor{warnbg}{HTML}{FFF7ED}
+\definecolor{redbg}{HTML}{FEF2F2}
+
+\hypersetup{colorlinks=true, linkcolor=academicblue, urlcolor=tealaccent}
+\lstset{
+    basicstyle=\ttfamily\footnotesize,
+    backgroundcolor=\color{codebg},
+    frame=single,
+    rulecolor=\color{slate!30},
+    breaklines=true,
+    columns=fullflexible,
+    keepspaces=true,
+    xleftmargin=4pt,
+    xrightmargin=4pt
+}
+
+\pagestyle{fancy}\fancyhf{}
+\fancyhead[L]{\textcolor{slate}{\small\textbf{CKA KUBERNETES --- Lezione 01}}}
+\fancyhead[R]{\textcolor{slate}{\small Capitolo 01 --- Architettura del Cluster, Installazione `...}}
+\fancyfoot[C]{\textcolor{slate}{\small Accademia LEARN --- Pagina \thepage}}
+\renewcommand{\headrulewidth}{0.4pt}
+
+\newtcolorbox{defbox}[1]{colback=bluebg, colframe=academicblue, fonttitle=\bfseries, title={#1}, arc=3pt, boxrule=0.8pt, breakable}
+\newtcolorbox{profbox}[1]{colback=tealbg, colframe=tealaccent, fonttitle=\bfseries, title={#1}, arc=3pt, boxrule=0.8pt, breakable}
+\newtcolorbox{trapbox}[1]{colback=redbg, colframe=dangerred, fonttitle=\bfseries, title={#1}, arc=3pt, boxrule=0.8pt, breakable}
+
+\setlength{\parskip}{0.5em}
+\setlength{\parindent}{0pt}
+\setlist[itemize]{leftmargin=1.4em, itemsep=2pt, topsep=3pt}
+\setlist[enumerate]{leftmargin=1.6em, itemsep=2pt, topsep=3pt}
+
+\begin{document}
+
+\begin{tcolorbox}[colback=navy, colframe=navy, coltext=white, arc=4pt, boxrule=0pt, top=11pt, bottom=11pt, left=14pt, right=14pt]
+    {\small\texttt{ACCADEMIA LEARN --- CORSO UNIVERSITARIO: CKA KUBERNETES}}\\[0.25cm]
+    {\LARGE\bfseries Lezione 01: Capitolo 01 --- Architettura del Cluster, Installazione \texttt{kubeadm}, RBAC, PKI, \texttt{etcd}, Helm \& Kustomize}\\[0.25cm]
+    {\small\textcolor{cyan!70!white}{Dispensa Accademica \LaTeX/PDF $\bullet$ Sorgente: \texttt{docs/01\_architettura\_installazione\_rbac\_etcd.md}}}
+\end{tcolorbox}
+
+\tableofcontents
+\vspace{0.35cm}
+
+\begin{profbox}{Nota Accademica}
+\textbf{Peso Ufficiale d'Esame (Dominio 1 --- Cluster Architecture, Installation \& Configuration): 25\%}
+\end{profbox}
+
+\section{1. Architettura Interna di Kubernetes}
+
+Un cluster Kubernetes segue un'architettura distribuita basata su stato dichiarativo (\textit{desired state} vs \textit{actual state}) divisa in \textbf{Control Plane} (gestione e orchestrazione) e \textbf{Data Plane / Worker Nodes} (esecuzione dei workload).
+
+\begin{lstlisting}
++-----------------------------------------------------------------------+
+|                           CONTROL PLANE                               |
+|                                                                       |
+|  [kubectl] ---> [kube-apiserver :6443] <---> [etcd :2379/:2380]       |
+|                        ^         ^                                    |
+|                        |         |                                    |
+|         [kube-scheduler]         [kube-controller-manager]            |
+|                                  [cloud-controller-manager]           |
++-----------------------------------------------------------------------+
+                                   ^
+                                   | (TLS / HTTPS :6443)
++-----------------------------------------------------------------------+
+|                           WORKER NODE                                 |
+|                                                                       |
+|  [kubelet :10250] <---> [CRI: containerd] ---> [Pod / Container]      |
+|  [kube-proxy]     <---> [iptables / IPVS]                             |
+|  [CNI Plugin]     <---> [Pod Network / veth]                          |
++-----------------------------------------------------------------------+
+\end{lstlisting}
+
+\subsection{1.1 Componenti del Control Plane}
+
+\begin{enumerate}
+  \item **\texttt{kube-apiserver}** (Porta \texttt{6443/TCP}): - È l'**unico componente che comunica direttamente con \texttt{etcd}**. Tutti gli altri componenti (\texttt{kubelet}, \texttt{kube-scheduler}, \texttt{kube-controller-manager}, \texttt{kubectl}) parlano esclusivamente con l'API Server via REST/HTTPS. - Esegue in sequenza la pipeline delle richieste: \textbf{Authentication} (certificati X.509, Bearer Token, OIDC) $\rightarrow$ \textbf{Authorization} (RBAC, Node, Webhook) $\rightarrow$ \textbf{Admission Control} (Mutating Admission Webhooks $\rightarrow$ Validating Admission Webhooks) $\rightarrow$ **Persistenza su \texttt{etcd}**. - È stateless e scalabile orizzontalmente dietro un load balancer (es. HAProxy/Keepalived).
+  \item **\texttt{etcd}** (Porte \texttt{2379/TCP} client, \texttt{2380/TCP} peer-to-peer): - Key-value store distribuito, consistente e persistente basato sull'algoritmo di consenso \textbf{Raft}. - Memorizza l'intero stato del cluster (Pod, Secret, ConfigMap, RBAC, Endpoints, ecc.). - In alta affidabilità richiede un numero dispari di membri (\texttt{2n+1}: 3, 5 o 7 nodi) per tollerare \texttt{n} guasti mantenendo il quorum (\texttt{(N/2)+1}).
+  \item **\texttt{kube-scheduler}** (Porta \texttt{10259/TCP} metrics): - Osserva (\textit{watch}) i Pod appena creati senza \texttt{spec.nodeName} assegnato. - Esegue un processo in due fasi: \textbf{Filtering} (scarta i nodi che non soddisfano richieste CPU/RAM, Taints, NodeAffinity, PVC zone) e \textbf{Scoring} (assegna un punteggio ai nodi idonei per bilanciare il carico) e infine esegue il \textbf{Binding} scrivendo \texttt{nodeName} tramite \texttt{kube-apiserver}.
+  \item **\texttt{kube-controller-manager}** (Porta \texttt{10257/TCP} metrics): - Esegue i loop di riconciliazione (\textit{control loops}) integrati: Node Controller (rileva nodi offline dopo \texttt{node-monitor-grace-period}), ReplicaSet Controller, Deployment Controller, EndpointSlice Controller, ServiceAccount \& Token Controller, Job Controller.
+  \item **\texttt{cloud-controller-manager}** (opzionale su cloud provider): - Separa la logica specifica del cloud (LoadBalancer, Node lifecycle su AWS/GCP/Azure, Route controller).
+\end{enumerate}
+
+\subsection{1.2 Componenti dei Worker Nodes}
+
+\begin{enumerate}
+  \item **\texttt{kubelet}** (Porta \texttt{10250/TCP}, demone \texttt{systemd} --- \textbf{NON è un Pod!}): - Agente eseguito su ogni nodo. Legge i \texttt{PodSpec} dall'API Server (o dalla directory locale degli Static Pod \texttt{/etc/kubernetes/manifests}) e assicura che i container siano in esecuzione e sani (\textit{probes}). - Comunica con il container runtime attraverso \textbf{CRI} (Container Runtime Interface, es. \texttt{unix:///run/containerd/containerd.sock}), con la rete tramite \textbf{CNI} e con lo storage tramite \textbf{CSI}.
+  \item **\texttt{kube-proxy}** (DaemonSet in \texttt{kube-system}): - Mantiene le regole di rete sui nodi (\texttt{iptables}, \texttt{IPVS} o \texttt{nftables}) per tradurre il traffico destinato ai Virtual IP dei \texttt{Service} verso gli IP reali dei Pod backend. - Nota: in cluster con \textbf{Cilium} in modalità \texttt{kube-proxy-replacement}, Cilium sostituisce \texttt{kube-proxy} usando eBPF.
+  \item **Container Runtime (CRI --- \texttt{containerd} / \texttt{CRI-O})\textbf{: - Gestisce download delle immagini OCI, creazione dei namespace Linux/cgroups e ciclo di vita dei container. - Tool CLI di ispezione compatibile CRI all'esame: }\texttt{crictl}** (configurato via \texttt{/etc/crictl.yaml}).
+\end{enumerate}
+
+\section{2. Installazione Cluster da Zero con \texttt{kubeadm}}
+
+All'esame CKA potrebbe essere richiesto di inizializzare un control plane, unire un worker node, o correggere prerequisiti mancanti su un nodo Linux.
+
+\subsection{2.1 Prerequisiti di Sistema (su TUTTI i nodi)}
+
+\begin{lstlisting}
+# 1. Disabilitare la swap (obbligatorio per kubelet salvo configurazioni specifiche)
+sudo swapoff -a
+sudo sed -i '/ swap / s/^\(.*\)$/#\1/g' /etc/fstab
+
+# 2. Caricare i moduli kernel per containerd e bridging di rete
+cat <<EOF | sudo tee /etc/modules-load.d/k8s.conf
+overlay
+br_netfilter
+EOF
+
+sudo modprobe overlay
+sudo modprobe br_netfilter
+
+# 3. Parametri sysctl per IP forwarding e bridge iptables
+cat <<EOF | sudo tee /etc/sysctl.d/k8s.conf
+net.bridge.bridge-nf-call-iptables  = 1
+net.bridge.bridge-nf-call-ip6tables = 1
+net.ipv4.ip_forward                 = 1
+EOF
+
+sudo sysctl --system
+\end{lstlisting}
+
+\subsection{2.2 Configurazione di \texttt{containerd} (\texttt{SystemdCgroup = true})}
+
+Una delle configurazioni più critiche (e frequente fonte di errore) è abilitare \texttt{SystemdCgroup = true} in \texttt{containerd} affinché coincida con il driver cgroup di \texttt{kubelet}:
+
+\begin{lstlisting}
+sudo mkdir -p /etc/containerd
+containerd config default | sudo tee /etc/containerd/config.toml > /dev/null
+sudo sed -i 's/SystemdCgroup = false/SystemdCgroup = true/g' /etc/containerd/config.toml
+sudo systemctl restart containerd
+sudo systemctl enable containerd
+\end{lstlisting}
+
+\subsection{2.3 Installazione Pacchetti \texttt{kubeadm}, \texttt{kubelet}, \texttt{kubectl} (Ubuntu/Debian --- repository \texttt{pkgs.k8s.io})}
+
+\begin{lstlisting}
+sudo apt-get update
+sudo apt-get install -y apt-transport-https ca-certificates curl gpg
+
+# Aggiungi chiave GPG e repository per la versione desiderata (es. v1.32)
+curl -fsSL https://pkgs.k8s.io/core:/stable:/v1.32/deb/Release.key | \
+  sudo gpg --dearmor -o /etc/apt/keyrings/kubernetes-apt-keyring.gpg
+
+echo 'deb [signed-by=/etc/apt/keyrings/kubernetes-apt-keyring.gpg] https://pkgs.k8s.io/core:/stable:/v...
+  sudo tee /etc/apt/sources.list.d/kubernetes.list
+
+sudo apt-get update
+sudo apt-get install -y kubelet kubeadm kubectl
+# Blocca gli aggiornamenti automatici accidentali!
+sudo apt-mark hold kubelet kubeadm kubectl
+sudo systemctl enable --now kubelet
+\end{lstlisting}
+
+\subsection{2.4 Inizializzazione Control Plane e Join Worker Node}
+
+\begin{lstlisting}
+# Sul Control Plane
+sudo kubeadm init \
+  --pod-network-cidr=192.168.0.0/16 \
+  --apiserver-advertise-address=10.0.0.10 \
+  --kubernetes-version=v1.32.0
+
+# Configurare kubeconfig per l'utente corrente
+mkdir -p $HOME/.kube
+sudo cp -i /etc/kubernetes/admin.conf $HOME/.kube/config
+sudo chown $(id -u):$(id -g) $HOME/.kube/config
+
+# Installare un plugin CNI (es. Calico o Flannel) -- senza CNI i nodi restano NotReady!
+kubectl apply -f https://raw.githubusercontent.com/projectcalico/calico/v3.28.0/manifests/calico.yaml
+\end{lstlisting}
+
+Per rigenerare il comando di join se il token è scaduto (validità default: 24h):
+
+\begin{lstlisting}
+kubeadm token create --print-join-command
+# Output tipico da eseguire sul worker node:
+# sudo kubeadm join 10.0.0.10:6443 --token <token> --discovery-token-ca-cert-hash sha256:<hash>
+\end{lstlisting}
+
+\section{3. Upgrade del Cluster con \texttt{kubeadm} (Task Classico CKA!)}
+
+Kubernetes supporta l'upgrade \textbf{di una sola minor version alla volta} (es. \texttt{1.31.x} $\rightarrow$ \texttt{1.32.x}; mai saltare da \texttt{1.30} direttamente a \texttt{1.32}).
+
+\subsection{3.1 Procedura sul Control Plane}
+
+\begin{lstlisting}
+# 1. Verifica versione attuale e nodi
+kubectl get nodes
+
+# 2. (Se nuova minor version) Aggiorna il file repo apt da v1.31 a v1.32
+sudo sed -i 's/v1.31/v1.32/g' /etc/apt/sources.list.d/kubernetes.list
+sudo apt-get update
+apt-cache madison kubeadm | head -n 5
+
+# 3. Aggiorna PRIMA solo kubeadm
+sudo apt-mark unhold kubeadm
+sudo apt-get install -y kubeadm=1.32.0-1.1
+sudo apt-mark hold kubeadm
+
+# 4. Verifica il piano di upgrade
+sudo kubeadm upgrade plan
+
+# 5. Applica l'upgrade ai componenti del control plane (API server, etcd, controller, scheduler)
+sudo kubeadm upgrade apply v1.32.0
+# (Nota: su control plane secondari in HA si usa `sudo kubeadm upgrade node`)
+
+# 6. Drain del nodo control plane (dalla workstation o dal control plane stesso)
+kubectl drain <controlplane-node> --ignore-daemonsets --delete-emptydir-data
+
+# 7. Aggiorna kubelet e kubectl
+sudo apt-mark unhold kubelet kubectl
+sudo apt-get install -y kubelet=1.32.0-1.1 kubectl=1.32.0-1.1
+sudo apt-mark hold kubelet kubectl
+
+# 8. Riavvia kubelet
+sudo systemctl daemon-reload
+sudo systemctl restart kubelet
+
+# 9. Riporta il nodo schedulabile
+kubectl uncordon <controlplane-node>
+\end{lstlisting}
+
+\subsection{3.2 Procedura sui Worker Nodes}
+
+\begin{lstlisting}
+# 1. Dal control plane: esegui drain del worker node
+kubectl drain <worker-node> --ignore-daemonsets --delete-emptydir-data
+
+# 2. SSH sul worker node e aggiorna repo apt se cambio minor version
+ssh <worker-node>
+sudo sed -i 's/v1.31/v1.32/g' /etc/apt/sources.list.d/kubernetes.list
+sudo apt-get update
+
+# 3. Aggiorna kubeadm
+sudo apt-mark unhold kubeadm
+sudo apt-get install -y kubeadm=1.32.0-1.1
+sudo apt-mark hold kubeadm
+
+# 4. Aggiorna la configurazione kubelet del nodo
+sudo kubeadm upgrade node
+
+# 5. Aggiorna kubelet e kubectl e riavvia kubelet
+sudo apt-mark unhold kubelet kubectl
+sudo apt-get install -y kubelet=1.32.0-1.1 kubectl=1.32.0-1.1
+sudo apt-mark hold kubelet kubectl
+sudo systemctl daemon-reload
+sudo systemctl restart kubelet
+
+# 6. Dal control plane: uncordon del worker node
+kubectl uncordon <worker-node>
+\end{lstlisting}
+
+\section{4. Backup e Restore di \texttt{etcd} (Garantito quasi al 100\% all'Esame!)}
+
+\subsection{4.1 Come trovare rapidamente endpoint e certificati di \texttt{etcd}}
+
+Leggi il manifest dello static pod di \texttt{etcd} in \texttt{/etc/kubernetes/manifests/etcd.yaml} (oppure \texttt{kubectl -n kube-system describe pod etcd-<controlplane>}):
+
+\begin{lstlisting}
+grep -E "listen-client-urls|trusted-ca-file|cert-file|key-file|data-dir" /etc/kubernetes/manifests/etc...
+\end{lstlisting}
+
+Percorsi standard in cluster \texttt{kubeadm}:
+
+\begin{itemize}
+  \item \texttt{--endpoints=https://127.0.0.1:2379}
+  \item \texttt{--cacert=/etc/kubernetes/pki/etcd/ca.crt}
+  \item \texttt{--cert=/etc/kubernetes/pki/etcd/server.crt}
+  \item \texttt{--key=/etc/kubernetes/pki/etcd/server.key}
+\end{itemize}
+
+\subsection{4.2 Eseguire il Backup (Snapshot)}
+
+\begin{lstlisting}
+ETCDCTL_API=3 etcdctl \
+  --endpoints=https://127.0.0.1:2379 \
+  --cacert=/etc/kubernetes/pki/etcd/ca.crt \
+  --cert=/etc/kubernetes/pki/etcd/server.crt \
+  --key=/etc/kubernetes/pki/etcd/server.key \
+  snapshot save /opt/etcd-backup.db
+
+# Verifica l'integrita dello snapshot (etcdutl e lo strumento moderno; in alternativa etcdctl snapshot...
+etcdutl snapshot status /opt/etcd-backup.db --write-out=table
+\end{lstlisting}
+
+\subsection{4.3 Eseguire il Restore di \texttt{etcd}}
+
+\begin{profbox}{Nota Accademica}
+\textbf{IMPORTANTE}: Ripristina SEMPRE lo snapshot in una \textbf{nuova directory} (\texttt{--data-dir=/var/lib/etcd-from-backup}), poi aggiorna \texttt{/etc/kubernetes/manifests/etcd.yaml} per puntare a quella nuova directory. Non sovrascrivere \texttt{/var/lib/etcd} mentre \texttt{etcd} è attivo!
+\end{profbox}
+
+\begin{lstlisting}
+# 1. Ripristina lo snapshot in una nuova directory dati (non servono certificati per il restore locale)
+sudo etcdutl snapshot restore /opt/etcd-backup.db \
+  --data-dir=/var/lib/etcd-from-backup
+# (Se etcdutl non e installato, usa: ETCDCTL_API=3 etcdctl snapshot restore /opt/etcd-backup.db --data...
+
+# 2. Modifica /etc/kubernetes/manifests/etcd.yaml:
+#    Aggiorna il volume hostPath "etcd-data" da /var/lib/etcd a /var/lib/etcd-from-backup
+sudo vim /etc/kubernetes/manifests/etcd.yaml
+\end{lstlisting}
+
+In \texttt{/etc/kubernetes/manifests/etcd.yaml}, cerca la sezione \texttt{volumes:} in fondo al file:
+
+\begin{lstlisting}
+  volumes:
+  - hostPath:
+      path: /etc/kubernetes/pki/etcd
+      type: DirectoryOrCreate
+    name: etcd-certs
+  - hostPath:
+      path: /var/lib/etcd-from-backup   # <--- MODIFICATO QUI!
+      type: DirectoryOrCreate
+    name: etcd-data
+\end{lstlisting}
+
+*(Nota: il \texttt{mountPath} dentro il container rimane \texttt{/var/lib/etcd}, così come \texttt{--data-dir=/var/lib/etcd}, perché il volume hostPath monta \texttt{/var/lib/etcd-from-backup} dell'host dentro \texttt{/var/lib/etcd} del container!)*
+
+\begin{lstlisting}
+# 3. Attendi 20-40 secondi che kubelet ricrei lo static pod etcd e che kube-apiserver si riconnetta
+sudo crictl ps | grep etcd
+kubectl get pods -A
+\end{lstlisting}
+
+\section{5. PKI, Certificati e \texttt{CertificateSigningRequest} (CSR)}
+
+Tutti i certificati in un cluster \texttt{kubeadm} si trovano in \texttt{/etc/kubernetes/pki/}.
+
+\subsection{5.1 Verifica e Rinnovo Certificati con \texttt{kubeadm}}
+
+\begin{lstlisting}
+# Controlla la scadenza di tutti i certificati del control plane
+sudo kubeadm certs check-expiration
+
+# Rinnova tutti i certificati (o uno specifico es. apiserver)
+sudo kubeadm certs renew all
+# Dopo il rinnovo, riavvia i pod statici del control plane o sposta/rimetti i manifest, e riavvia kubelet
+sudo systemctl restart kubelet
+\end{lstlisting}
+
+\subsection{5.2 Creazione di un Nuovo Utente tramite CSR API}
+
+Kubernetes \textbf{non} ha un oggetto \texttt{User} nativo; identifica gli utenti umani tramite il campo \texttt{CN} (Common Name = username) e \texttt{O} (Organization = group) di un certificato client firmato dalla CA del cluster.
+
+\begin{lstlisting}
+# 1. Genera chiave privata e CSR con OpenSSL (utente "marco", gruppo "developers")
+openssl genrsa -out marco.key 2048
+openssl req -new -key marco.key -out marco.csr -subj "/CN=marco/O=developers"
+
+# 2. Codifica il CSR in base64 su una singola riga
+CSR_B64=$(cat marco.csr | base64 | tr -d '\n')
+
+# 3. Crea l'oggetto CertificateSigningRequest in Kubernetes
+cat <<EOF | kubectl apply -f -
+apiVersion: certificates.k8s.io/v1
+kind: CertificateSigningRequest
+metadata:
+  name: marco-csr
+spec:
+  request: ${CSR_B64}
+  signerName: kubernetes.io/kube-apiserver-client
+  expirationSeconds: 86400  # opzionale (es. 24 ore)
+  usages:
+  - client auth
+EOF
+
+# 4. Approva il CSR
+kubectl get csr
+kubectl certificate approve marco-csr
+
+# 5. Estrai il certificato firmato
+kubectl get csr marco-csr -o jsonpath='{.status.certificate}' | base64 -d > marco.crt
+
+# 6. Configura kubeconfig per l'utente marco
+kubectl config set-credentials marco \
+  --client-certificate=marco.crt \
+  --client-key=marco.key \
+  --embed-certs=true
+
+kubectl config set-context marco-context \
+  --cluster=kubernetes \
+  --user=marco
+\end{lstlisting}
+
+\section{6. RBAC (Role-Based Access Control)}
+
+RBAC controlla \textbf{chi} (\texttt{Subject}: User, Group, ServiceAccount) può fare \textbf{cosa} (\texttt{verbs}: get, list, watch, create, update, patch, delete) su \textbf{quali risorse} (\texttt{resources} e \texttt{apiGroups}).
+
+\par\vspace{4pt}
+{\footnotesize
+\begin{tabularx}{\textwidth}{>{\raggedright\arraybackslash}p{0.24\textwidth} >{\raggedright\arraybackslash}p{0.28\textwidth} >{\raggedright\arraybackslash}X}
+\toprule
+\textbf{Oggetto} & \textbf{Scope} & \textbf{Descrizione} \\
+\midrule
+**\texttt{Role}** & Namespace & Definisce permessi all'interno di uno specifico namespace. \\
+**\texttt{ClusterRole}** & Cluster & Definisce permessi su risorse cluster-wide (\texttt{nodes}, \texttt{pv}, \texttt{namespaces}) oppure riutilizzabili su tutti i namespace. \\
+**\texttt{RoleBinding}** & Namespace & Associa un \texttt{Role} **oppure un \texttt{ClusterRole}\textbf{ a un Subject }limitatamente a quel namespace**. \\
+**\texttt{ClusterRoleBinding}** & Cluster & Associa un \texttt{ClusterRole} a un Subject \textbf{su tutto il cluster}. \\
+\bottomrule
+\end{tabularx}}
+\par\vspace{4pt}
+\subsection{6.1 Comandi Imperativi Ultra-Veloci per l'Esame}
+
+\begin{lstlisting}
+# Creare un ServiceAccount
+kubectl create sa app-sa -n prod
+
+# Creare un Role imperativamente
+kubectl create role pod-reader \
+  --verb=get,list,watch \
+  --resource=pods,pods/log \
+  -n prod
+
+# Creare un RoleBinding associando il Role al ServiceAccount
+kubectl create rolebinding pod-reader-binding \
+  --role=pod-reader \
+  --serviceaccount=prod:app-sa \
+  -n prod
+
+# Creare un ClusterRole per gestire PersistentVolumes e Nodes
+kubectl create clusterrole storage-admin \
+  --verb=get,list,watch,create,delete \
+  --resource=persistentvolumes,nodes
+
+# Creare un ClusterRoleBinding per un utente e un gruppo
+kubectl create clusterrolebinding storage-admin-binding \
+  --clusterrole=storage-admin \
+  --user=marco \
+  --group=ops-team
+
+# VERIFICA SEMPRE I PERMESSI con `kubectl auth can-i`!
+kubectl auth can-i list pods -n prod --as=system:serviceaccount:prod:app-sa
+kubectl auth can-i delete nodes --as=marco
+kubectl auth can-i create deployments -n dev --as=marco --as-group=developers
+\end{lstlisting}
+
+\subsection{6.2 Manifest YAML Completo (RBAC + Pod con ServiceAccount)}
+
+\begin{lstlisting}
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
+  name: deploy-manager
+  namespace: staging
+rules:
+- apiGroups: ["apps"]          # Deployment e nel gruppo "apps" (core API e "")
+  resources: ["deployments", "replicasets"]
+  verbs: ["get", "list", "watch", "create", "update", "patch"]
+- apiGroups: [""]
+  resources: ["pods"]
+  verbs: ["get", "list"]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: deploy-manager-rb
+  namespace: staging
+subjects:
+- kind: ServiceAccount
+  name: ci-bot
+  namespace: staging
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: Role
+  name: deploy-manager
+\end{lstlisting}
+
+\begin{profbox}{Nota Accademica}
+\textbf{Tip}: Se non ricordi l'\texttt{apiGroup} di una risorsa all'esame, usa: \texttt{kubectl api-resources | grep -i <risorsa>}.
+\end{profbox}
+
+\section{7. Helm e Kustomize (Obiettivi Aggiornati Curriculum 2025/2026)}
+
+\subsection{7.1 Helm (Package Manager per Kubernetes)}
+
+Helm gestisce applicazioni pacchettizzate come \textbf{Chart} e installate come \textbf{Release}.
+
+\begin{lstlisting}
+# Gestione repository
+helm repo add bitnami https://charts.bitnami.com/bitnami
+helm repo update
+helm search repo nginx
+
+# Installazione con override dei valori
+helm install my-web bitnami/nginx \
+  --namespace web --create-namespace \
+  --set replicaCount=3 \
+  -f custom-values.yaml
+
+# Ispezione dei valori di default di un chart prima di installarlo
+helm show values bitnami/nginx > values.yaml
+
+# Upgrade, History e Rollback
+helm list -A
+helm upgrade my-web bitnami/nginx -n web --set replicaCount=5
+helm history my-web -n web
+helm rollback my-web 1 -n web
+
+# Rendering dei manifest senza installare (utile per debug o ispezione)
+helm template my-web bitnami/nginx -f custom-values.yaml
+
+# Disinstallazione
+helm uninstall my-web -n web
+\end{lstlisting}
+
+\subsection{7.2 Kustomize (Gestione Dichiarativa senza Template)}
+
+Kustomize è integrato nativamente in \texttt{kubectl} (\texttt{kubectl apply -k <dir>} e \texttt{kubectl kustomize <dir>}). Utilizza una struttura \textbf{Base + Overlays} (es. \texttt{dev}, \texttt{prod}).
+
+Esempio \texttt{overlays/prod/kustomization.yaml}:
+
+\begin{lstlisting}
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+namespace: production
+namePrefix: prod-
+commonLabels:
+  env: prod
+resources:
+- ../../base
+images:
+- name: nginx
+  newTag: "1.27-alpine"
+replicas:
+- name: web-deploy
+  count: 4
+patches:
+- path: patch-resources.yaml
+\end{lstlisting}
+
+\begin{lstlisting}
+# Anteprima YAML generato
+kubectl kustomize overlays/prod/
+
+# Applicazione diretta al cluster
+kubectl apply -k overlays/prod/
+\end{lstlisting}
+
+\section{8. Trappole d'Esame (Dominio 1)}
+
+\begin{enumerate}
+  \item **\texttt{kubeadm} Upgrade --- Ordine sbagliato dei pacchetti**: Aggiornare \texttt{kubelet} prima di \texttt{kubeadm upgrade apply} può causare instabilità. L'ordine rigoroso è sempre: \texttt{kubeadm} $\rightarrow$ \texttt{kubeadm upgrade apply/node} $\rightarrow$ \texttt{drain} $\rightarrow$ \texttt{kubelet} \& \texttt{kubectl} $\rightarrow$ \texttt{systemctl daemon-reload \&\& systemctl restart kubelet} $\rightarrow$ \texttt{uncordon}.
+  \item **Dimenticare \texttt{--ignore-daemonsets} nel \texttt{kubectl drain}**: Il comando fallisce se ci sono DaemonSet (come \texttt{kube-proxy} o Calico) sul nodo. Usa sempre \texttt{kubectl drain <node> --ignore-daemonsets --delete-emptydir-data}.
+  \item **\texttt{etcd} Restore --- \texttt{ETCDCTL\_API=3} e nuova \texttt{--data-dir}**: Dimenticare di aggiornare il \texttt{hostPath} in \texttt{/etc/kubernetes/manifests/etcd.yaml} fa ripartire \texttt{etcd} con i vecchi dati. Inoltre, verifica che \texttt{etcd} sia effettivamente risorto controllando \texttt{crictl ps} e \texttt{kubectl get pods -A}.
+  \item **RBAC --- \texttt{apiGroups} errato**: \texttt{pods}, \texttt{services}, \texttt{configmaps}, \texttt{secrets} sono nel core group \texttt{""}, mentre \texttt{deployments}, \texttt{daemonsets}, \texttt{statefulsets} sono in \texttt{"apps"}, \texttt{ingresses}/\texttt{networkpolicies} in \texttt{"networking.k8s.io"}, \texttt{jobs}/\texttt{cronjobs} in \texttt{"batch"}.
+  \item **RBAC --- \texttt{RoleBinding} con \texttt{ClusterRole}**: Se leghi un \texttt{ClusterRole} tramite un \texttt{RoleBinding} in namespace \texttt{alpha}, i permessi valgono \textbf{solo} nel namespace \texttt{alpha} (pattern molto usato in esame per riutilizzare il ClusterRole built-in \texttt{view} o \texttt{edit}).
+  \item **CSR --- \texttt{signerName} e \texttt{usages}**: Per utenti client Kubernetes, \texttt{signerName} deve essere \texttt{kubernetes.io/kube-apiserver-client} e \texttt{usages} deve contenere \texttt{client auth}.
+\end{enumerate}
+
+
+\end{document}

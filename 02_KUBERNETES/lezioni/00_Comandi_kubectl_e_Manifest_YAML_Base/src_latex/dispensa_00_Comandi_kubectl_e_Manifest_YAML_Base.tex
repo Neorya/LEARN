@@ -1,0 +1,273 @@
+\documentclass[11pt,a4paper]{article}
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage[italian]{babel}
+\usepackage{lmodern}
+\usepackage[margin=2.0cm, headheight=15pt]{geometry}
+\usepackage{xcolor}
+\usepackage[most]{tcolorbox}
+\usepackage{listings}
+\usepackage{fancyhdr}
+\usepackage{hyperref}
+\usepackage{booktabs}
+\usepackage{tabularx}
+\usepackage{array}
+\usepackage{enumitem}
+
+\definecolor{navy}{HTML}{0F172A}
+\definecolor{academicblue}{HTML}{1D4ED8}
+\definecolor{tealaccent}{HTML}{0F766E}
+\definecolor{warmorange}{HTML}{C2410C}
+\definecolor{dangerred}{HTML}{B91C1C}
+\definecolor{slate}{HTML}{334155}
+\definecolor{codebg}{HTML}{F8FAFC}
+\definecolor{bluebg}{HTML}{EFF6FF}
+\definecolor{tealbg}{HTML}{F0FDFA}
+\definecolor{warnbg}{HTML}{FFF7ED}
+\definecolor{redbg}{HTML}{FEF2F2}
+
+\hypersetup{colorlinks=true, linkcolor=academicblue, urlcolor=tealaccent}
+\lstset{
+    basicstyle=\ttfamily\footnotesize,
+    backgroundcolor=\color{codebg},
+    frame=single,
+    rulecolor=\color{slate!30},
+    breaklines=true,
+    columns=fullflexible,
+    keepspaces=true,
+    xleftmargin=4pt,
+    xrightmargin=4pt
+}
+
+\pagestyle{fancy}\fancyhf{}
+\fancyhead[L]{\textcolor{slate}{\small\textbf{02 KUBERNETES --- Lezione 01}}}
+\fancyhead[R]{\textcolor{slate}{\small Modulo 00: Guida Completa ai Comandi `kubectl` e ai Man...}}
+\fancyfoot[C]{\textcolor{slate}{\small Accademia LEARN --- Pagina \thepage}}
+\renewcommand{\headrulewidth}{0.4pt}
+
+\newtcolorbox{defbox}[1]{colback=bluebg, colframe=academicblue, fonttitle=\bfseries, title={#1}, arc=3pt, boxrule=0.8pt, breakable}
+\newtcolorbox{profbox}[1]{colback=tealbg, colframe=tealaccent, fonttitle=\bfseries, title={#1}, arc=3pt, boxrule=0.8pt, breakable}
+\newtcolorbox{trapbox}[1]{colback=redbg, colframe=dangerred, fonttitle=\bfseries, title={#1}, arc=3pt, boxrule=0.8pt, breakable}
+
+\setlength{\parskip}{0.5em}
+\setlength{\parindent}{0pt}
+\setlist[itemize]{leftmargin=1.4em, itemsep=2pt, topsep=3pt}
+\setlist[enumerate]{leftmargin=1.6em, itemsep=2pt, topsep=3pt}
+
+\begin{document}
+
+\begin{tcolorbox}[colback=navy, colframe=navy, coltext=white, arc=4pt, boxrule=0pt, top=11pt, bottom=11pt, left=14pt, right=14pt]
+    {\small\texttt{ACCADEMIA LEARN --- CORSO UNIVERSITARIO: 02 KUBERNETES}}\\[0.25cm]
+    {\LARGE\bfseries Lezione 01: Modulo 00: Guida Completa ai Comandi \texttt{kubectl} e ai Manifest YAML Base}\\[0.25cm]
+    {\small\textcolor{cyan!70!white}{Dispensa Accademica \LaTeX/PDF $\bullet$ Sorgente: \texttt{docs/00\_Comandi\_kubectl\_e\_Manifest\_YAML\_Base.md}}}
+\end{tcolorbox}
+
+\tableofcontents
+\vspace{0.35cm}
+
+\begin{profbox}{Nota Accademica}
+\textbf{Obiettivo del Modulo}: Costruire fondamenta solide sull'utilizzo quotidiano di Kubernetes: capire la filosofia \textbf{Dichiarativa ("Stato Desiderato")} rispetto a quella Imperativa, imparare la struttura universale dei 4 campi di ogni file YAML di Kubernetes (\texttt{apiVersion}, \texttt{kind}, \texttt{metadata}, \texttt{spec}) e padroneggiare tutti i comandi fondamentali della CLI **\texttt{kubectl}**.
+\end{profbox}
+
+\section{1. Il Modello Mentale di Kubernetes: Imperativo vs Dichiarativo}
+
+Quando usi Docker da riga di comando (\texttt{docker run -d -p 8080:80 nginx}), stai dando un ordine \textbf{Imperativo}: \textit{"Avvia adesso questo container"}. Se 3 ore dopo quel container o quel server muore, nessuno lo ricrea su un altro server.
+
+In \textbf{Kubernetes}, invece, lavori in modo \textbf{Dichiarativo}:
+
+\begin{enumerate}
+  \item Scrivi in un file \textbf{YAML} il tuo *\textit{Stato Desiderato (}Desired State\textit{)}\textit{: }"Voglio che nel cluster ci siano sempre 3 repliche del servizio \texttt{orders-api} con versione \texttt{1.4.0} e 512MB di RAM ciascuna"*.
+  \item Invii il file all'API Server di Kubernetes con **\texttt{kubectl apply -f deployment.yaml}**.
+  \item Kubernetes confronta continuamente lo *\textit{Stato Attuale (}Current State\textit{)}\textit{ con il tuo }\textit{Stato Desiderato}*: se una replica muore (stato attuale = 2, desiderato = 3), Kubernetes crea automaticamente una nuova replica in pochi millisecondi!
+\end{enumerate}
+
+\section{2. L'Anatomia Universale di Qualsiasi File YAML di Kubernetes}
+
+Che tu stia creando un semplice \texttt{Pod}, un \texttt{Deployment}, un \texttt{Service}, una \texttt{NetworkPolicy} o un \texttt{Ingress}, \textbf{ogni singolo oggetto in Kubernetes ha sempre gli stessi 4 campi radice obbligatori}:
+
+\begin{lstlisting}
+# 1. Quale gruppo e versione dell'API di Kubernetes stiamo usando?
+apiVersion: apps/v1
+
+# 2. Che tipo di oggetto vogliamo creare? (Pod, Deployment, Service, ConfigMap...)
+kind: Deployment
+
+# 3. Come si chiama questo oggetto, in quale Namespace vive e quali etichette (labels) ha?
+metadata:
+  name: orders-api
+  namespace: production
+  labels:
+    app: orders
+    tier: backend
+
+# 4. Qual e lo STATO DESIDERATO specifico di questo oggetto?
+spec:
+  replicas: 3
+  selector:
+    matchLabels:
+      app: orders
+  template:
+    metadata:
+      labels:
+        app: orders
+    spec:
+      containers:
+        - name: api
+          image: myorg/orders-api:1.4.0
+          ports:
+            - containerPort: 8000
+\end{lstlisting}
+
+\begin{profbox}{Nota del Professore}
+**Il comando segreto quando non ricordi i campi YAML: \texttt{kubectl explain}!**
+
+Non serve imparare a memoria tutta la documentazione YAML: Kubernetes ha un manuale interattivo integrato nella CLI!
+
+Prova in qualsiasi momento:
+
+* \texttt{kubectl explain pod.spec.containers} (mostra tutti i campi accettati dentro \texttt{containers})
+
+* \texttt{kubectl explain deployment.spec.strategy --recursive} (mostra l'intero albero dei campi!)
+
+* \texttt{kubectl api-resources} (elenca tutti i \texttt{kind} e le rispettive \texttt{apiVersion} e abbreviazioni come \texttt{po}, \texttt{svc}, \texttt{deploy}, \texttt{sts}, \texttt{cm}, \texttt{ns}, \texttt{netpol}).
+\end{profbox}
+
+\section{3. Labels, Selectors e Namespaces: Come Kubernetes Organizza gli Oggetti}
+
+In un cluster con 2.000 Pod, come fa un Load Balancer (\texttt{Service}) a sapere quali Pod fanno parte del backend dei pagamenti? E come separiamo l'ambiente di \texttt{staging} da quello di \texttt{production}?
+
+\subsection{3.1 \texttt{Namespaces} (Partizionamento Logico / Virtual Clusters)}
+
+Un \textbf{Namespace} è una cartella logica (un "cluster virtuale") dentro lo stesso cluster fisico.
+
+\begin{itemize}
+  \item Di default Kubernetes ha:
+  \item \texttt{default} (dove finiscono gli oggetti se non specifichi \texttt{-n <namespace>}).
+  \item \texttt{kube-system} (dove girano i componenti vitali di Kubernetes: \texttt{coredns}, \texttt{etcd}, \texttt{kube-apiserver}, \texttt{calico}/\texttt{cilium}).
+  \item \texttt{kube-public} e \texttt{kube-node-lease}.
+  \item \textbf{Regola d'oro}: In progetti reali non mettere mai le tue applicazioni nel namespace \texttt{default}! Crea sempre un namespace dedicato (es. \texttt{kubectl create namespace ecommerce-prod}).
+\end{itemize}
+
+\subsection{3.2 \texttt{Labels} e \texttt{Selectors} (Il "Collante" di Kubernetes)}
+
+In Kubernetes gli oggetti \textbf{non sono collegati per nome o per indirizzo IP}, ma tramite **Etichette chiave-valore (\texttt{labels})**:
+
+\begin{itemize}
+  \item I Pod portano delle etichette: \texttt{labels: \{ app: orders, env: prod \}}.
+  \item Un \texttt{Service} o un \texttt{Deployment} usa un **\texttt{selector}** (\texttt{app: orders}) per trovare dinamicamente tutti i Pod che indossano quell'etichetta!
+\end{itemize}
+
+\section{4. Tutti i Comandi \texttt{kubectl} Essenziali per Categoria}
+
+\subsection{4.1 Contesto, Cluster e Configurazione (\texttt{kubeconfig})}
+
+\texttt{kubectl} legge il file \texttt{\textasciitilde{}/.kube/config} per sapere a quale cluster connettersi e con quali credenziali.
+
+\par\vspace{4pt}
+{\footnotesize
+\begin{tabularx}{\textwidth}{>{\raggedright\arraybackslash}p{0.32\textwidth} >{\raggedright\arraybackslash}X}
+\toprule
+\textbf{Comando} & \textbf{Cosa fa} \\
+\midrule
+**\texttt{kubectl config get-contexts}** & Elenca tutti i cluster configurati sul tuo PC (es. \texttt{minikube}, \texttt{kind-dev}, \texttt{aws-prod}). \\
+**\texttt{kubectl config use-context <nome>}** & Cambia il cluster attivo su cui verranno eseguiti i comandi \texttt{kubectl}. \\
+**\texttt{kubectl config set-context --current --namespace=<ns>}** & Imposta il namespace predefinito così non devi scrivere \texttt{-n <ns>} a ogni comando! \\
+**\texttt{kubectl cluster-info}\textbf{ / }\texttt{kubectl get nodes -o wide}** & Mostra lo stato del Control Plane e l'elenco dei server (Worker Nodes) del cluster con IP, OS e versione kernel. \\
+\bottomrule
+\end{tabularx}}
+\par\vspace{4pt}
+\subsection{4.2 Creare, Applicare ed Eliminare Risorse (Il Ciclo Dichiarativo)}
+
+\par\vspace{4pt}
+{\footnotesize
+\begin{tabularx}{\textwidth}{>{\raggedright\arraybackslash}p{0.32\textwidth} >{\raggedright\arraybackslash}X}
+\toprule
+\textbf{Comando} & \textbf{Cosa fa e perché usarlo} \\
+\midrule
+**\texttt{kubectl apply -f <file\_o\_cartella/>}** & \textbf{Il comando \#1 di Kubernetes}: crea o aggiorna le risorse dichiarate nel file YAML. È \textbf{idempotente} (puoi lanciarlo 100 volte e applica solo le modifiche!). \\
+**\texttt{kubectl diff -f <file.yaml>}** & \textbf{Best practice da Senior}: ti mostra esattamente quali righe cambieranno nel cluster \textit{prima} di eseguire \texttt{kubectl apply}! \\
+**\texttt{kubectl delete -f <file.yaml>}*\textit{ }(o \texttt{kubectl delete pod <nome>})* & Elimina le risorse specificate nel file YAML (o una singola risorsa per tipo e nome). \\
+**\texttt{kubectl run <nome> --image=<img> --dry-run=client -o yaml > pod.yaml}** & \textbf{Trucco di produttività}: non crea nulla nel cluster (\texttt{--dry-run=client}), ma genera istantaneamente uno scheletro YAML pulito pronto da modificare! \\
+\bottomrule
+\end{tabularx}}
+\par\vspace{4pt}
+\subsection{4.3 Ispezionare e Cercare Risorse (\texttt{get} e \texttt{describe})}
+
+\par\vspace{4pt}
+{\footnotesize
+\begin{tabularx}{\textwidth}{>{\raggedright\arraybackslash}p{0.32\textwidth} >{\raggedright\arraybackslash}X}
+\toprule
+\textbf{Comando} & \textbf{Cosa fa} \\
+\midrule
+**\texttt{kubectl get pods}*\textit{ }(o \texttt{po})* & Elenca i Pod nel namespace corrente (aggiungi **\texttt{-A}*\textit{ per vedere }tutti* i namespace del cluster!). \\
+**\texttt{kubectl get pods -o wide}** & Mostra anche su quale \textbf{Nodo fisico/VM} sta girando ogni Pod e qual è il suo \textbf{IP interno}. \\
+**\texttt{kubectl get pods -w}** (\texttt{--watch}) & Rimane in ascolto e aggiorna lo schermo in tempo reale man mano che i Pod cambiano stato (\texttt{Pending} $\rightarrow$ \texttt{ContainerCreating} $\rightarrow$ \texttt{Running}). \\
+**\texttt{kubectl get all -n <ns>}** & Mostra in un colpo solo Pod, Services, Deployments, ReplicaSets e StatefulSets del namespace. \\
+**\texttt{kubectl get pods -l app=orders}** & Filtra solo i Pod che hanno la label \texttt{app=orders}. \\
+**\texttt{kubectl get pod <nome> -o yaml}** & Stampa l'intero manifesto YAML vivo del Pod così come è salvato nel database \texttt{etcd} del cluster. \\
+**\texttt{kubectl describe pod <nome>}** & \textbf{Il comando \#1 per il Debugging}: mostra tutti i dettagli del Pod e, in fondo, la tabella **\texttt{Events}** (perché un Pod è bloccato in \texttt{Pending}, \texttt{ImagePullBackOff} o \texttt{CrashLoopBackOff}). \\
+\bottomrule
+\end{tabularx}}
+\par\vspace{4pt}
+\subsection{4.4 Debugging Live: Logs, Shell (\texttt{exec}), Port-Forward e Consumi (\texttt{top})}
+
+\par\vspace{4pt}
+{\footnotesize
+\begin{tabularx}{\textwidth}{>{\raggedright\arraybackslash}p{0.32\textwidth} >{\raggedright\arraybackslash}X}
+\toprule
+\textbf{Comando} & \textbf{Cosa fa} \\
+\midrule
+**\texttt{kubectl logs -f <pod>}** & Stampa e segue in tempo reale i log del Pod. \\
+**\texttt{kubectl logs <pod> -c <nome\_container>}** & Se un Pod ha più container (es. App + Sidecar), specifica di quale container vuoi leggere i log. \\
+**\texttt{kubectl logs <pod> --previous}*\textit{ }(o \texttt{-p})* & **Fondamentale per \texttt{CrashLoopBackOff}*\textit{: mostra i log dell'istanza }precedente* del container che è appena andata in crash prima del riavvio! \\
+**\texttt{kubectl exec -it <pod> -- sh}** & Apre una shell interattiva dentro il container del Pod (nota il \texttt{--} che separa i flag di \texttt{kubectl} dal comando \texttt{sh} da eseguire nel container). \\
+**\texttt{kubectl port-forward pod/<nome> 8080:8000}*\textit{ }(o \texttt{svc/<nome>})* & Crea un \textbf{tunnel sicuro diretto} dalla porta \texttt{8080} del tuo PC (\texttt{localhost:8080}) alla porta \texttt{8000} di un Pod o Service privato nel cluster, senza doverlo esporre su Internet! \\
+**\texttt{kubectl top nodes}\textbf{ / }\texttt{kubectl top pods}** & Mostra il consumo reale di CPU (in millicores \texttt{m}) e RAM (in \texttt{Mi}) di ogni nodo e di ogni Pod (richiede \texttt{metrics-server}). \\
+\bottomrule
+\end{tabularx}}
+\par\vspace{4pt}
+\subsection{4.5 Gestire Aggiornamenti e Rollback (\texttt{rollout} \& \texttt{scale})}
+
+\par\vspace{4pt}
+{\footnotesize
+\begin{tabularx}{\textwidth}{>{\raggedright\arraybackslash}p{0.32\textwidth} >{\raggedright\arraybackslash}X}
+\toprule
+\textbf{Comando} & \textbf{Cosa fa} \\
+\midrule
+**\texttt{kubectl rollout status deployment/<nome>}** & Segue in tempo reale l'avanzamento di un aggiornamento Zero-Downtime finché tutte le nuove repliche non sono pronte. \\
+**\texttt{kubectl rollout history deployment/<nome>}** & Mostra la cronologia delle revisioni precedenti del Deployment. \\
+**\texttt{kubectl rollout undo deployment/<nome>}** & \textbf{Pulsante di emergenza}: annulla l'ultimo deploy difettoso e riporta istantaneamente il servizio alla versione precedente funzionante! \\
+**\texttt{kubectl rollout restart deployment/<nome>}** & Riavvia gradualmente tutti i Pod del Deployment uno alla volta senza downtime (utile dopo aver ruotato una configurazione). \\
+**\texttt{kubectl scale deployment/<nome> --replicas=5}** & Scala immediatamente il numero di Pod a 5 (in produzione preferisci aggiornare \texttt{replicas: 5} nel file YAML o usare un \texttt{HorizontalPodAutoscaler}). \\
+\bottomrule
+\end{tabularx}}
+\par\vspace{4pt}
+\section{5. Come Creare un Cluster Kubernetes Locale Leggero sul tuo PC}
+
+Per eseguire i laboratori di questo corso sul tuo PC Linux (dove hai già Docker installato!) hai due opzioni leggerissime:
+
+\begin{enumerate}
+  \item *\textit{Kind (}Kubernetes IN Docker\textit{ --- Consigliatissimo, avvia un cluster in 15 secondi usando container Docker come "nodi"!)}*:
+\end{enumerate}
+
+\begin{lstlisting}
+   # Crea un cluster Kubernetes completo dentro un container Docker:
+   kind create cluster --name learn-k8s
+   # Quando hai finito di studiare, lo elimini in 2 secondi:
+   kind delete cluster --name learn-k8s
+\end{lstlisting}
+
+\begin{enumerate}
+  \item \textbf{Minikube}:
+\end{enumerate}
+
+\begin{lstlisting}
+   minikube start --driver=docker
+\end{lstlisting}
+
+\begin{profbox}{Nota Accademica}
+ \textbf{Prossimo Passo Pratico}: Vai subito nel **Lab 00 (\texttt{labs/lab00-kubectl-e-primo-pod/README.md})** per mettere le mani su \texttt{kubectl} e scrivere il tuo primo Pod YAML da zero!
+\end{profbox}
+
+
+\end{document}

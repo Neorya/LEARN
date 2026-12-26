@@ -1,0 +1,394 @@
+\documentclass[11pt,a4paper]{article}
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage[italian]{babel}
+\usepackage{lmodern}
+\usepackage[margin=2.0cm, headheight=15pt]{geometry}
+\usepackage{xcolor}
+\usepackage[most]{tcolorbox}
+\usepackage{listings}
+\usepackage{fancyhdr}
+\usepackage{hyperref}
+\usepackage{booktabs}
+\usepackage{tabularx}
+\usepackage{array}
+\usepackage{enumitem}
+
+\definecolor{navy}{HTML}{0F172A}
+\definecolor{academicblue}{HTML}{1D4ED8}
+\definecolor{tealaccent}{HTML}{0F766E}
+\definecolor{warmorange}{HTML}{C2410C}
+\definecolor{dangerred}{HTML}{B91C1C}
+\definecolor{slate}{HTML}{334155}
+\definecolor{codebg}{HTML}{F8FAFC}
+\definecolor{bluebg}{HTML}{EFF6FF}
+\definecolor{tealbg}{HTML}{F0FDFA}
+\definecolor{warnbg}{HTML}{FFF7ED}
+\definecolor{redbg}{HTML}{FEF2F2}
+
+\hypersetup{colorlinks=true, linkcolor=academicblue, urlcolor=tealaccent}
+\lstset{
+    basicstyle=\ttfamily\footnotesize,
+    backgroundcolor=\color{codebg},
+    frame=single,
+    rulecolor=\color{slate!30},
+    breaklines=true,
+    columns=fullflexible,
+    keepspaces=true,
+    xleftmargin=4pt,
+    xrightmargin=4pt
+}
+
+\pagestyle{fancy}\fancyhf{}
+\fancyhead[L]{\textcolor{slate}{\small\textbf{LFCS --- Lezione 03}}}
+\fancyhead[R]{\textcolor{slate}{\small Capitolo 3 --- Networking, Netplan, Firewall e Servizi di...}}
+\fancyfoot[C]{\textcolor{slate}{\small Accademia LEARN --- Pagina \thepage}}
+\renewcommand{\headrulewidth}{0.4pt}
+
+\newtcolorbox{defbox}[1]{colback=bluebg, colframe=academicblue, fonttitle=\bfseries, title={#1}, arc=3pt, boxrule=0.8pt, breakable}
+\newtcolorbox{profbox}[1]{colback=tealbg, colframe=tealaccent, fonttitle=\bfseries, title={#1}, arc=3pt, boxrule=0.8pt, breakable}
+\newtcolorbox{trapbox}[1]{colback=redbg, colframe=dangerred, fonttitle=\bfseries, title={#1}, arc=3pt, boxrule=0.8pt, breakable}
+
+\setlength{\parskip}{0.5em}
+\setlength{\parindent}{0pt}
+\setlist[itemize]{leftmargin=1.4em, itemsep=2pt, topsep=3pt}
+\setlist[enumerate]{leftmargin=1.6em, itemsep=2pt, topsep=3pt}
+
+\begin{document}
+
+\begin{tcolorbox}[colback=navy, colframe=navy, coltext=white, arc=4pt, boxrule=0pt, top=11pt, bottom=11pt, left=14pt, right=14pt]
+    {\small\texttt{ACCADEMIA LEARN --- CORSO UNIVERSITARIO: LFCS}}\\[0.25cm]
+    {\LARGE\bfseries Lezione 03: Capitolo 3 --- Networking, Netplan, Firewall e Servizi di Rete}\\[0.25cm]
+    {\small\textcolor{cyan!70!white}{Dispensa Accademica \LaTeX/PDF $\bullet$ Sorgente: \texttt{docs/03\_networking\_netplan\_firewall\_e\_servizi.md}}}
+\end{tcolorbox}
+
+\tableofcontents
+\vspace{0.35cm}
+
+\begin{profbox}{Nota Accademica}
+\textbf{Dominio LFCS}: \textit{Networking} --- \textbf{Peso d'esame: 25\%}
+
+\textbf{Obiettivo}: configurare interfacce di rete, routing statico e IP forwarding in modo persistente (Netplan e \texttt{nmcli}), gestire DNS e sincronizzazione oraria, blindare il sistema con \texttt{nftables}/\texttt{iptables}/\texttt{ufw} e SSH hardening, configurare reverse proxy HTTP (Nginx/Apache) e diagnosticare problemi di rete con \texttt{ip}, \texttt{ss}, \texttt{tcpdump}, \texttt{curl} e \texttt{nc}.
+\end{profbox}
+
+\section{1. Stack TCP/IP Linux e \texttt{iproute2} (\texttt{ip})}
+
+Il pacchetto moderno \texttt{iproute2} (\texttt{ip}, \texttt{ss}) ha sostituito definitivamente i vecchi \texttt{net-tools} (\texttt{ifconfig}, \texttt{route}, \texttt{netstat}). Le modifiche fatte con \texttt{ip} sono \textbf{temporanee} (valide fino al riavvio).
+
+\begin{lstlisting}
+# Interfacce Layer 2 (MAC, stato UP/DOWN, MTU)
+ip -br link show
+sudo ip link set dev ens33 up
+sudo ip link set dev ens33 mtu 1400
+
+# Indirizzi IP Layer 3 (IPv4 e IPv6)
+ip -br -c addr show
+sudo ip addr add 192.168.50.10/24 dev ens33
+sudo ip addr del 192.168.50.10/24 dev ens33
+
+# Tabella di routing (LPM - Longest Prefix Match)
+ip route show
+sudo ip route add 10.20.0.0/16 via 192.168.50.1 dev ens33
+sudo ip route replace default via 192.168.50.1
+ip route get 8.8.8.8                  # Mostra esatto next-hop e interfaccia scelta dal kernel
+
+# Tabella ARP / Neighbor Discovery (IPv4/IPv6)
+ip neigh show
+\end{lstlisting}
+
+\section{2. Configurazione di Rete Persistente: Netplan (Ubuntu) e \texttt{nmcli} (RHEL)}
+
+\subsection{2.1 Netplan (\texttt{/etc/netplan/*.yaml}) --- Standard Ubuntu LTS}
+
+Netplan è un livello dichiarativo YAML che genera automaticamente la configurazione per il renderer sottostante (\texttt{systemd-networkd} su server o \texttt{NetworkManager} su desktop).
+
+\begin{profbox}{Nota Accademica}
+\textbf{Sicurezza dei permessi}: i file in \texttt{/etc/netplan/} devono avere permessi \texttt{0600} (\texttt{chmod 600 /etc/netplan/*.yaml}), altrimenti \texttt{netplan apply} emette warning o rifiuta configurazioni sensibili.
+\end{profbox}
+
+Esempio completo con IP statico, rotte statiche, DNS e interfaccia secondaria in DHCP (\texttt{/etc/netplan/01-netcfg.yaml}):
+
+\begin{lstlisting}
+network:
+  version: 2
+  renderer: networkd
+  ethernets:
+    ens33:
+      dhcp4: false
+      addresses:
+        - 192.168.50.10/24
+        - 192.168.50.11/24
+      routes:
+        - to: default
+          via: 192.168.50.1
+        - to: 10.20.0.0/16
+          via: 192.168.50.254
+          metric: 100
+      nameservers:
+        search: [corp.local, example.com]
+        addresses: [1.1.1.1, 8.8.8.8]
+    ens34:
+      dhcp4: true
+\end{lstlisting}
+
+*(Nota: \texttt{gateway4:} è deprecato in Ubuntu 22.04/24.04; usa sempre \texttt{routes: [\{to: default, via: ...\}]}!)*
+
+\begin{lstlisting}
+# Validare e testare con rollback automatico dopo 120s se si perde la sessione SSH!
+sudo netplan try
+
+# Applicare immediatamente la configurazione
+sudo netplan apply
+
+# Ispezionare lo stato effettivo
+networkctl status ens33
+\end{lstlisting}
+
+\subsection{2.2 NetworkManager (\texttt{nmcli}) --- Cross-Distro / RHEL}
+
+\begin{lstlisting}
+nmcli device status
+nmcli connection show
+
+# Creare una connessione statica persistente
+sudo nmcli con add type ethernet con-name static-eth0 ifname eth0 \
+  ipv4.method manual ipv4.addresses 192.168.50.10/24 \
+  ipv4.gateway 192.168.50.1 ipv4.dns "1.1.1.1 8.8.8.8"
+
+# Modificare e riattivare
+sudo nmcli con mod static-eth0 +ipv4.routes "10.20.0.0/16 192.168.50.254"
+sudo nmcli con up static-eth0
+\end{lstlisting}
+
+\section{3. Risoluzione DNS e Hostname}
+
+L'ordine di risoluzione dei nomi è governato da \texttt{/etc/nsswitch.conf} (riga \texttt{hosts: files dns}).
+
+\begin{enumerate}
+  \item \texttt{/etc/hosts} --- mappatura locale statica (\texttt{192.168.50.20 db01.corp.local db01}).
+  \item \texttt{systemd-resolved} --- stub resolver locale su \texttt{127.0.0.53:53} (su Ubuntu \texttt{/etc/resolv.conf} è un symlink a \texttt{/run/systemd/resolve/stub-resolv.conf}).
+\end{enumerate}
+
+\begin{lstlisting}
+# Impostare l'hostname persistente (/etc/hostname)
+sudo hostnamectl set-hostname web01.corp.local
+
+# Ispezionare i DNS attivi su Ubuntu (systemd-resolved)
+resolvectl status
+resolvectl query google.com
+
+# Query DNS diagnostiche
+dig @8.8.8.8 example.com A +short
+dig example.com MX
+dig -x 8.8.8.8 +short       # Reverse DNS (PTR)
+host example.com
+getent hosts db01           # Rispetta /etc/nsswitch.conf (testa anche /etc/hosts!)
+\end{lstlisting}
+
+\section{4. IP Forwarding e Firewalling (\texttt{ufw}, \texttt{nftables}, \texttt{iptables})}
+
+\subsection{IP Forwarding (Trasformare Linux in un Router)}
+
+\begin{lstlisting}
+echo "net.ipv4.ip_forward = 1" | sudo tee /etc/sysctl.d/99-forwarding.conf
+sudo sysctl --system
+\end{lstlisting}
+
+\subsection{4.1 \texttt{ufw} (Uncomplicated Firewall --- Standard Ubuntu)}
+
+\begin{lstlisting}
+# 1. SEMPRE consentire SSH prima di abilitare UFW!
+sudo ufw allow 22/tcp comment 'SSH Admin'
+sudo ufw default deny incoming
+sudo ufw default allow outgoing
+
+# Regole comuni d'esame
+sudo ufw allow from 192.168.50.0/24 to any port 80,443 proto tcp
+sudo ufw allow in on ens33 to any port 5432 proto tcp
+sudo ufw deny from 203.0.113.50
+sudo ufw limit 22/tcp            # Rate-limiting anti brute-force
+
+# Abilitazione, verifica numerata ed eliminazione
+sudo ufw enable
+sudo ufw status verbose
+sudo ufw status numbered
+sudo ufw delete 3
+\end{lstlisting}
+
+\subsection{4.2 \texttt{nftables} (Framework Moderno del Kernel --- Sostituto di \texttt{iptables})}
+
+Configurazione persistente in \texttt{/etc/nftables.conf} (abilitata con \texttt{systemctl enable --now nftables}):
+
+\begin{lstlisting}
+#!/usr/sbin/nft -f
+flush ruleset
+
+table inet filter {
+    chain input {
+        type filter hook input priority 0; policy drop;
+        iifname "lo" accept
+        ct state established,related accept
+        ct state invalid drop
+        ip protocol icmp accept
+        tcp dport { 22, 80, 443 } accept
+    }
+    chain forward {
+        type filter hook forward priority 0; policy drop;
+    }
+    chain output {
+        type filter hook output priority 0; policy accept;
+    }
+}
+\end{lstlisting}
+
+\begin{lstlisting}
+sudo nft -c -f /etc/nftables.conf     # Check sintassi senza applicare
+sudo nft -f /etc/nftables.conf        # Applica ruleset
+sudo nft list ruleset -a              # Mostra ruleset con handle numerici
+\end{lstlisting}
+
+**NAT / Masquerade e Port Forwarding (DNAT) con \texttt{nftables}** (richiede \texttt{net.ipv4.ip\_forward = 1}):
+
+\begin{lstlisting}
+table ip nat {
+    chain prerouting {
+        type nat hook prerouting priority -100; policy accept;
+        iifname "ens33" tcp dport 8080 dnat to 10.50.0.20:80
+    }
+    chain postrouting {
+        type nat hook postrouting priority 100; policy accept;
+        oifname "ens33" ip saddr 10.50.0.0/24 masquerade
+    }
+}
+\end{lstlisting}
+
+\textit{(Per configurazioni Netplan avanzate con LACP Bonding 802.3ad, VLAN 802.1Q e policy routing, vedi il Capitolo 99 --- Deep Dive Tecnico.)}
+
+\subsection{4.3 \texttt{iptables} (Legacy / \texttt{iptables-nft})}
+
+\begin{lstlisting}
+sudo iptables -A INPUT -m conntrack --ctstate ESTABLISHED,RELATED -j ACCEPT
+sudo iptables -A INPUT -p tcp --dport 22 -j ACCEPT
+sudo iptables -A INPUT -p tcp -s 10.0.0.0/8 --dport 8080 -j ACCEPT
+sudo iptables -P INPUT DROP
+# Persistenza su Ubuntu: apt install iptables-persistent && netfilter-persistent save
+sudo iptables -L -n -v --line-numbers
+\end{lstlisting}
+
+\section{5. SSH Hardening, Chiavi e Tunneling}
+
+File di configurazione del demone: \texttt{/etc/ssh/sshd\_config} e drop-in in \texttt{/etc/ssh/sshd\_config.d/*.conf} (su Ubuntu i drop-in in \texttt{sshd\_config.d/} sono inclusi all'inizio di \texttt{sshd\_config}, e in OpenSSH \textbf{vince la prima occorrenza}!).
+
+\begin{lstlisting}
+# /etc/ssh/sshd_config.d/99-hardening.conf
+Port 22
+PermitRootLogin no
+PasswordAuthentication no
+PubkeyAuthentication yes
+MaxAuthTries 3
+AllowUsers admin opsuser
+ClientAliveInterval 300
+ClientAliveCountMax 2
+X11Forwarding no
+\end{lstlisting}
+
+\begin{lstlisting}
+# Validare SEMPRE prima del reload!
+sudo sshd -t
+sudo sshd -T | grep -E 'permitrootlogin|passwordauthentication|allowusers'
+sudo systemctl reload ssh
+\end{lstlisting}
+
+\subsection{Autenticazione a Chiavi e Tunneling}
+
+\begin{lstlisting}
+# Generare coppia Ed25519 e copiarla sul server
+ssh-keygen -t ed25519 -C "admin@lfcs"
+ssh-copy-id -i ~/.ssh/id_ed25519.pub admin@192.168.50.10
+
+# Permessi OBBLIGATORI (altrimenti sshd ignora le chiavi per sicurezza!):
+# ~/.ssh -> 700, ~/.ssh/authorized_keys -> 600, ~/.ssh/id_ed25519 -> 600
+
+# Local Port Forwarding: accede al DB remoto 10.0.0.5:5432 tramite localhost:15432
+ssh -f -N -L 15432:10.0.0.5:5432 admin@bastion.corp.local
+
+# Remote Port Forwarding: espone il proprio localhost:8080 sulla porta 9000 del server
+ssh -f -N -R 9000:127.0.0.1:8080 admin@bastion.corp.local
+\end{lstlisting}
+
+\section{6. Sincronizzazione Oraria (\texttt{chrony} e \texttt{systemd-timesyncd})}
+
+I certificati TLS, Kerberos, i log distribuiti e i cluster richiedono clock sincronizzati.
+
+\begin{itemize}
+  \item **\texttt{systemd-timesyncd}**: client SNTP leggero preinstallato su Ubuntu (\texttt{/etc/systemd/timesyncd.conf}, direttiva \texttt{NTP=}).
+  \item **\texttt{chrony}**: implementazione NTP completa (client e server), gestisce meglio drift e connessioni intermittenti (\texttt{/etc/chrony/chrony.conf}, servizio \texttt{chrony}).
+\end{itemize}
+
+\begin{lstlisting}
+timedatectl status
+sudo timedatectl set-timezone Europe/Rome
+sudo timedatectl set-ntp true
+
+# Verifica Chrony (se installato)
+chronyc tracking
+chronyc sources -v
+\end{lstlisting}
+
+\section{7. Web Server e Reverse Proxy (Nginx / Apache)}
+
+Esempio d'esame classico: configurare \textbf{Nginx} come reverse proxy sulla porta \texttt{80} verso un backend applicativo locale su \texttt{127.0.0.1:8080}, oppure servire una directory statica su VirtualHost.
+
+\begin{lstlisting}
+# /etc/nginx/sites-available/app-proxy.conf
+server {
+    listen 80;
+    server_name app.corp.local;
+
+    location / {
+        proxy_pass http://127.0.0.1:8080;
+        proxy_set_header Host $host;
+        proxy_set_header X-Real-IP $remote_addr;
+        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+        proxy_set_header X-Forwarded-Proto $scheme;
+    }
+}
+\end{lstlisting}
+
+\begin{lstlisting}
+# Abilitare il sito su Ubuntu (symlink in sites-enabled)
+sudo ln -s /etc/nginx/sites-available/app-proxy.conf /etc/nginx/sites-enabled/
+sudo rm -f /etc/nginx/sites-enabled/default
+sudo nginx -t                          # Validazione sintassi OBBLIGATORIA
+sudo systemctl reload nginx
+\end{lstlisting}
+
+Su **Apache (\texttt{apache2})**: configurazioni in \texttt{/etc/apache2/sites-available/}, abilitazione con \texttt{a2ensite}, moduli reverse proxy con \texttt{a2enmod proxy proxy\_http}, validazione con \texttt{apache2ctl configtest}.
+
+\section{8. Diagnostica di Rete (\texttt{ss}, \texttt{tcpdump}, \texttt{curl}, \texttt{nc})}
+
+\par\vspace{4pt}
+{\footnotesize
+\begin{tabularx}{\textwidth}{>{\raggedright\arraybackslash}p{0.32\textwidth} >{\raggedright\arraybackslash}X}
+\toprule
+\textbf{Strumento} & \textbf{Comandi Essenziali} \\
+\midrule
+**\texttt{ss}** & \texttt{ss -tulpn} (porte TCP/UDP in ascolto + processo/PID), \texttt{ss -tan state established} \\
+**\texttt{tcpdump}** & \texttt{sudo tcpdump -i ens33 -nn port 80}, \texttt{sudo tcpdump -i any -nn host 192.168.50.10 -w capture.pcap} \\
+**\texttt{curl}** & \texttt{curl -I http://app.corp.local} (solo header), \texttt{curl -k -v -H "Host: app.corp.local" http://127.0.0.1} \\
+**\texttt{nc} (netcat)** & \texttt{nc -zv 192.168.50.10 5432} (test porta TCP aperta), \texttt{nc -lvnp 9999} (listener TCP rapido) \\
+\bottomrule
+\end{tabularx}}
+\par\vspace{4pt}
+\section{9. Trappole d'Esame LFCS (Capitolo 3)}
+
+\begin{enumerate}
+  \item **Drop-in \texttt{sshd\_config.d/} su Ubuntu**: su Ubuntu cloud image spesso esiste \texttt{/etc/ssh/sshd\_config.d/50-cloud-init.conf} o \texttt{60-cloudimg-settings.conf} con \texttt{PasswordAuthentication yes}. Poiché in OpenSSH vince la \textbf{prima} direttiva incontrata, se aggiungi \texttt{PasswordAuthentication no} alla fine di \texttt{/etc/ssh/sshd\_config} \textbf{non avrà effetto}! Verifica sempre con \texttt{sshd -T | grep passwordauthentication}.
+  \item \textbf{Indentazione YAML in Netplan}: YAML rifiuta i caratteri \texttt{TAB}. Usa solo spazi e verifica con \texttt{netplan try} o \texttt{netplan generate}.
+  \item **Firewall UFW vs \texttt{nftables}**: non abilitare entrambi contemporaneamente, altrimenti le regole vanno in conflitto. Controlla cosa è attivo (\texttt{ufw status}, \texttt{systemctl is-active nftables}).
+  \item **Connessione bloccata da \texttt{localhost} vs \texttt{0.0.0.0}**: se un servizio ascolta su \texttt{127.0.0.1:8080} (\texttt{ss -tulpn}), nessun client esterno potrà raggiungerlo nemmeno aprendo il firewall --- serve bind su \texttt{0.0.0.0} o un reverse proxy.
+  \item **Dimenticare \texttt{nginx -t} / \texttt{sshd -t}**: riavviare un servizio con un errore di sintassi lo lascia in stato \texttt{failed}. Testa sempre la configurazione prima del reload.
+\end{enumerate}
+
+
+\end{document}

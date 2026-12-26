@@ -1,0 +1,142 @@
+\documentclass[11pt,a4paper]{article}
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage[italian]{babel}
+\usepackage{lmodern}
+\usepackage[margin=2.0cm, headheight=15pt]{geometry}
+\usepackage{xcolor}
+\usepackage[most]{tcolorbox}
+\usepackage{listings}
+\usepackage{fancyhdr}
+\usepackage{hyperref}
+\usepackage{booktabs}
+\usepackage{tabularx}
+\usepackage{array}
+\usepackage{enumitem}
+
+\definecolor{navy}{HTML}{0F172A}
+\definecolor{academicblue}{HTML}{1D4ED8}
+\definecolor{tealaccent}{HTML}{0F766E}
+\definecolor{warmorange}{HTML}{C2410C}
+\definecolor{dangerred}{HTML}{B91C1C}
+\definecolor{slate}{HTML}{334155}
+\definecolor{codebg}{HTML}{F8FAFC}
+\definecolor{bluebg}{HTML}{EFF6FF}
+\definecolor{tealbg}{HTML}{F0FDFA}
+\definecolor{warnbg}{HTML}{FFF7ED}
+\definecolor{redbg}{HTML}{FEF2F2}
+
+\hypersetup{colorlinks=true, linkcolor=academicblue, urlcolor=tealaccent}
+\lstset{
+    basicstyle=\ttfamily\footnotesize,
+    backgroundcolor=\color{codebg},
+    frame=single,
+    rulecolor=\color{slate!30},
+    breaklines=true,
+    columns=fullflexible,
+    keepspaces=true,
+    xleftmargin=4pt,
+    xrightmargin=4pt
+}
+
+\pagestyle{fancy}\fancyhf{}
+\fancyhead[L]{\textcolor{slate}{\small\textbf{ISC2 CISSP --- Lezione 06}}}
+\fancyhead[R]{\textcolor{slate}{\small Dominio 6 --- Security Assessment and Testing (12\%)}}
+\fancyfoot[C]{\textcolor{slate}{\small Accademia LEARN --- Pagina \thepage}}
+\renewcommand{\headrulewidth}{0.4pt}
+
+\newtcolorbox{defbox}[1]{colback=bluebg, colframe=academicblue, fonttitle=\bfseries, title={#1}, arc=3pt, boxrule=0.8pt, breakable}
+\newtcolorbox{profbox}[1]{colback=tealbg, colframe=tealaccent, fonttitle=\bfseries, title={#1}, arc=3pt, boxrule=0.8pt, breakable}
+\newtcolorbox{trapbox}[1]{colback=redbg, colframe=dangerred, fonttitle=\bfseries, title={#1}, arc=3pt, boxrule=0.8pt, breakable}
+
+\setlength{\parskip}{0.5em}
+\setlength{\parindent}{0pt}
+\setlist[itemize]{leftmargin=1.4em, itemsep=2pt, topsep=3pt}
+\setlist[enumerate]{leftmargin=1.6em, itemsep=2pt, topsep=3pt}
+
+\begin{document}
+
+\begin{tcolorbox}[colback=navy, colframe=navy, coltext=white, arc=4pt, boxrule=0pt, top=11pt, bottom=11pt, left=14pt, right=14pt]
+    {\small\texttt{ACCADEMIA LEARN --- CORSO UNIVERSITARIO: ISC2 CISSP}}\\[0.25cm]
+    {\LARGE\bfseries Lezione 06: Dominio 6 --- Security Assessment and Testing (12\%)}\\[0.25cm]
+    {\small\textcolor{cyan!70!white}{Dispensa Accademica \LaTeX/PDF $\bullet$ Sorgente: \texttt{docs/06\_SECURITY\_ASSESSMENT\_AND\_TESTING.md}}}
+\end{tcolorbox}
+
+\tableofcontents
+\vspace{0.35cm}
+
+Il Dominio 6 esamina come verificare oggettivamente che i controlli di sicurezza progettati siano davvero efficaci nel tempo: strategie di audit, report SOC, vulnerability assessment, penetration testing, test del software (SAST/DAST/IAST) e metriche di sicurezza (KPI/KRI).
+
+\section{6.1 Strategie di Audit e Report SOC (AICPA)}
+
+\subsection{Tipologie di Audit}
+
+\begin{itemize}
+  \item \textbf{Internal Audit (First-Party)}: eseguito dal team di audit interno per verificare conformità alle policy aziendali (indipendente dall'IT, ma interno all'azienda).
+  \item \textbf{External / Second-Party Audit}: eseguito da un cliente o partner commerciale su un fornitore.
+  \item \textbf{Third-Party Independent Audit}: eseguito da ente certificatore o revisore indipendente (massima oggettività; richiesto per ISO 27001, PCI-DSS, SOC 2).
+\end{itemize}
+
+\subsection{Report SOC (System and Organization Controls --- Cruciale per il CISSP!)}
+
+\par\vspace{4pt}
+{\footnotesize
+\begin{tabularx}{\textwidth}{>{\raggedright\arraybackslash}p{0.24\textwidth} >{\raggedright\arraybackslash}p{0.28\textwidth} >{\raggedright\arraybackslash}X}
+\toprule
+\textbf{Report} & \textbf{Scope Principale} & \textbf{Destinatari} \\
+\midrule
+\textbf{SOC 1} & Controlli interni rilevanti per il \textbf{Financial Reporting (ICFR)} & Revisori contabili e clienti aziendali (uso ristretto) \\
+\textbf{SOC 2} & \textbf{Trust Services Criteria}: \textit{Security} (obbligatorio), \textit{Availability, Processing Integrity, Confidentiality, Privacy} & Clienti, partner, CISO e revisori sotto \textbf{NDA} (report dettagliato con controlli e risultati dei test) \\
+\textbf{SOC 3} & Stessi criteri di SOC 2, ma in formato \textbf{sintetico pubblico} (sigillo di fiducia marketing) & \textbf{Pubblico generale} (senza dettagli tecnici sensibili) \\
+\bottomrule
+\end{tabularx}}
+\par\vspace{4pt}
+\subsection{SOC 2 Type 1 vs SOC 2 Type 2 (Domanda Classicissima!)}
+
+\begin{itemize}
+  \item \textbf{Type 1}: valuta l'adeguatezza della \textbf{progettazione (design)} dei controlli in un \textbf{preciso istante temporale} (\textit{point-in-time}, es. 30 novembre 2026). Non dimostra che i controlli abbiano funzionato nel tempo!
+  \item \textbf{Type 2}: valuta sia la progettazione sia l'\textbf{efficacia operativa (operating effectiveness)} dei controlli lungo un \textbf{periodo continuativo} (tipicamente \textbf{6--12 mesi}). \textbf{Offre un livello di garanzia nettamente superiore} nella valutazione di un fornitore cloud/SaaS!
+\end{itemize}
+
+\section{6.2 Vulnerability Assessment vs Penetration Testing}
+
+\begin{itemize}
+  \item \textbf{Vulnerability Assessment}: scansione sistematica e automatizzata per identificare e prioritizzare le vulnerabilità note su tutta la superficie d'attacco (preferire \textit{Authenticated/Credentialed Scan} per accuratezza).
+  \item \textbf{Penetration Testing}: simulazione controllata di un attacco reale per dimostrare l'effettiva sfruttabilità e l'impatto sul business.
+  \item \textbf{Fasi}: Planning \& Scoping (\textbf{Rules of Engagement + Autorizzazione Scritta obbligatoria!}) \$\textbackslash{}rightarrow\$ Reconnaissance \$\textbackslash{}rightarrow\$ Discovery/Scanning \$\textbackslash{}rightarrow\$ Exploitation \$\textbackslash{}rightarrow\$ Reporting \& Remediation Verification.
+  \item \textbf{Approcci}: \textit{White/Crystal Box} (piena conoscenza, più approfondito ed efficiente), \textit{Gray Box} (conoscenza parziale, simula insider), \textit{Black Box} (zero conoscenza, simula attaccante esterno).
+  \item \textbf{Breach and Attack Simulation (BAS)}: piattaforme automatizzate che eseguono continuamente simulazioni di TTP (MITRE ATT\&CK) per verificare l'efficacia di SIEM, EDR e firewall.
+\end{itemize}
+
+\section{6.3 Software Security Testing: SAST, DAST, IAST e Fuzzing}
+
+\par\vspace{4pt}
+{\footnotesize
+\begin{tabularx}{\textwidth}{>{\raggedright\arraybackslash}p{0.20\textwidth} >{\raggedright\arraybackslash}p{0.22\textwidth} >{\raggedright\arraybackslash}p{0.24\textwidth} >{\raggedright\arraybackslash}X}
+\toprule
+\textbf{Tecnica} & \textbf{Approccio} & \textbf{Come Funziona} & \textbf{Punti di Forza / Limiti} \\
+\midrule
+\textbf{SAST} (\textit{Static}) & White-Box & Analizza codice sorgente o bytecode \textbf{senza eseguirlo} & Trova bug molto presto nell'SDLC (Shift Left), indica la riga esatta; può generare falsi positivi e non rileva errori runtime/config \\
+\textbf{DAST} (\textit{Dynamic}) & Black-Box & Testa l'applicazione \textbf{in esecuzione} dall'esterno (HTTP/API) & Rileva problemi runtime, auth, configurazione; non vede il codice sorgente e interviene più tardi \\
+\textbf{IAST} (\textit{Interactive}) & Gray-Box & Strumenta l'applicazione dall'interno tramite agenti durante i test funzionali/QA & Combina visibilità del codice + contesto runtime; bassissimi falsi positivi \\
+\textbf{SCA} (\textit{Software Composition Analysis}) & Dipendenze & Analizza librerie open-source/terze parti rispetto a CVE e licenze; produce \textbf{SBOM} & Essenziale contro attacchi \textit{Supply Chain} \\
+\textbf{Fuzzing} & Dinamico & Invia enormi volumi di input casuali, malformati o mutati (\textit{Mutation} vs \textit{Generation Fuzzing}) & Scopre crash, memory leak, Buffer Overflow e bug zero-day \\
+\bottomrule
+\end{tabularx}}
+\par\vspace{4pt}
+\begin{itemize}
+  \item \textbf{Code Coverage Analysis}: misura la percentuale di codice testato (\textit{Statement, Branch, Condition, Path Coverage}).
+  \item \textbf{Misuse Case Testing / Abuse Cases}: progettare test specifici su come un attaccante potrebbe abusare delle funzionalità legittime dell'applicazione.
+  \item \textbf{Test Data}: \textbf{MAI utilizzare dati reali di produzione (PII/PCI) negli ambienti di sviluppo o test!} Usare dati sintetici o anonimizzati.
+\end{itemize}
+
+\section{6.4 Raccolta Dati di Processo, KPI e KRI}
+
+\begin{itemize}
+  \item \textbf{KPI (Key Performance Indicator)}: misura l'efficienza operativa di un processo di sicurezza (es. \textit{Tempo medio di patching vulnerabilità critiche}, \textit{\% di dipendenti che ha completato il training}, \textit{MTTR degli incidenti}).
+  \item \textbf{KRI (Key Risk Indicator)}: segnale precoce di un aumento dell'esposizione al rischio (es. \textit{numero di sistemi critici con patch scadute > 30 giorni}, \textit{tasso di clic su phishing simulato > 10\%}, \textit{aumento tentativi di esfiltrazione DLP}).
+  \item \textbf{Management Review \& Reporting}: tradurre i dati tecnici in metriche comprensibili al \textbf{Board of Directors} per guidare budget, investimenti e decisioni sul Risk Appetite.
+\end{itemize}
+
+
+\end{document}

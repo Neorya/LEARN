@@ -1,0 +1,128 @@
+\documentclass[11pt,a4paper]{article}
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage[italian]{babel}
+\usepackage{lmodern}
+\usepackage[margin=2.0cm, headheight=15pt]{geometry}
+\usepackage{xcolor}
+\usepackage[most]{tcolorbox}
+\usepackage{listings}
+\usepackage{fancyhdr}
+\usepackage{hyperref}
+\usepackage{booktabs}
+\usepackage{tabularx}
+\usepackage{array}
+\usepackage{enumitem}
+
+\definecolor{navy}{HTML}{0F172A}
+\definecolor{academicblue}{HTML}{1D4ED8}
+\definecolor{tealaccent}{HTML}{0F766E}
+\definecolor{warmorange}{HTML}{C2410C}
+\definecolor{dangerred}{HTML}{B91C1C}
+\definecolor{slate}{HTML}{334155}
+\definecolor{codebg}{HTML}{F8FAFC}
+\definecolor{bluebg}{HTML}{EFF6FF}
+\definecolor{tealbg}{HTML}{F0FDFA}
+\definecolor{warnbg}{HTML}{FFF7ED}
+\definecolor{redbg}{HTML}{FEF2F2}
+
+\hypersetup{colorlinks=true, linkcolor=academicblue, urlcolor=tealaccent}
+\lstset{
+    basicstyle=\ttfamily\footnotesize,
+    backgroundcolor=\color{codebg},
+    frame=single,
+    rulecolor=\color{slate!30},
+    breaklines=true,
+    columns=fullflexible,
+    keepspaces=true,
+    xleftmargin=4pt,
+    xrightmargin=4pt
+}
+
+\pagestyle{fancy}\fancyhf{}
+\fancyhead[L]{\textcolor{slate}{\small\textbf{03 VAGRANT --- Lezione 04}}}
+\fancyhead[R]{\textcolor{slate}{\small Modulo 03: Networking Virtuale --- NAT Engine, Port Forwa...}}
+\fancyfoot[C]{\textcolor{slate}{\small Accademia LEARN --- Pagina \thepage}}
+\renewcommand{\headrulewidth}{0.4pt}
+
+\newtcolorbox{defbox}[1]{colback=bluebg, colframe=academicblue, fonttitle=\bfseries, title={#1}, arc=3pt, boxrule=0.8pt, breakable}
+\newtcolorbox{profbox}[1]{colback=tealbg, colframe=tealaccent, fonttitle=\bfseries, title={#1}, arc=3pt, boxrule=0.8pt, breakable}
+\newtcolorbox{trapbox}[1]{colback=redbg, colframe=dangerred, fonttitle=\bfseries, title={#1}, arc=3pt, boxrule=0.8pt, breakable}
+
+\setlength{\parskip}{0.5em}
+\setlength{\parindent}{0pt}
+\setlist[itemize]{leftmargin=1.4em, itemsep=2pt, topsep=3pt}
+\setlist[enumerate]{leftmargin=1.6em, itemsep=2pt, topsep=3pt}
+
+\begin{document}
+
+\begin{tcolorbox}[colback=navy, colframe=navy, coltext=white, arc=4pt, boxrule=0pt, top=11pt, bottom=11pt, left=14pt, right=14pt]
+    {\small\texttt{ACCADEMIA LEARN --- CORSO UNIVERSITARIO: 03 VAGRANT}}\\[0.25cm]
+    {\LARGE\bfseries Lezione 04: Modulo 03: Networking Virtuale --- NAT Engine, Port Forwarding, Host-Only Private Networks e Bridged}\\[0.25cm]
+    {\small\textcolor{cyan!70!white}{Dispensa Accademica \LaTeX/PDF $\bullet$ Sorgente: \texttt{docs/03\_Networking\_Virtuale\_e\_Topologie\_Rete.md}}}
+\end{tcolorbox}
+
+\tableofcontents
+\vspace{0.35cm}
+
+\begin{profbox}{Nota Accademica}
+\textbf{Obiettivo per il System Designer}: Progettare la topologia di rete virtuale tra l'Host, le Macchine Virtuali e la rete esterna. Capire perché **ogni VM Vagrant possiede sempre \texttt{eth0} in NAT\textbf{, come funzionano gli switch virtuali }Host-Only (\texttt{private\_network})\textbf{ per isolare il traffico backend tra VM, e quando usare }\texttt{public\_network} (Bridged)**.
+\end{profbox}
+
+\section{1. La Prima Regola di Vagrant Networking: Il Ruolo Sacro di \texttt{eth0} (NAT)}
+
+Quando entri in qualsiasi Macchina Virtuale creata da Vagrant ed esegui \texttt{ip addr}, noterai che la **prima scheda di rete (\texttt{eth0} / \texttt{enp0s3})** ha sempre un IP del tipo \texttt{10.0.2.15/24} (VirtualBox) o \texttt{192.168.121.x/24} (libvirt) collegato a un \textbf{NAT Engine}.
+
+\begin{profbox}{Nota Accademica}
+**Perché Vagrant impone che \texttt{eth0} sia SEMPRE una scheda NAT?**
+
+1. **Accesso a Internet per i pacchetti (\texttt{apt}/\texttt{dnf})**: Permette alla VM di scaricare aggiornamenti in uscita usando la connessione del tuo PC senza bisogno di configurare la rete aziendale.
+
+2. **Il canale di controllo \texttt{vagrant ssh}**: Vagrant crea automaticamente un port forwarding sul loopback dell'Host (\texttt{127.0.0.1:2222 -> eth0:22}) attraverso cui \texttt{vagrant ssh} e i \texttt{provisioner} (Ansible/Shell) entrano nella VM!
+
+\textit{ }\textit{Regola}*: Non disabilitare e non sovrascrivere mai \texttt{eth0}! Tutte le reti aggiuntive che dichiari nel \texttt{Vagrantfile} verranno aggiunte da Vagrant come **seconde o terze schede di rete (\texttt{eth1}, \texttt{eth2})**!
+\end{profbox}
+
+\section{2. Le 3 Modalità di Rete Dichiarabili nel \texttt{Vagrantfile}}
+
+\subsection{Matrice Decisionale delle 3 Reti Vagrant}
+
+\par\vspace{4pt}
+{\footnotesize
+\begin{tabularx}{\textwidth}{>{\raggedright\arraybackslash}p{0.24\textwidth} >{\raggedright\arraybackslash}p{0.28\textwidth} >{\raggedright\arraybackslash}X}
+\toprule
+\textbf{Tipo di Rete nel \texttt{Vagrantfile}} & \textbf{Chi può raggiungere la VM?} & \textbf{Caso d'Uso nel System Design} \\
+\midrule
+**1. \texttt{forwarded\_port}**<br>\texttt{config.vm.network "forwarded\_port", guest: 80, host: 8080, host\_ip: "127.0.0.1"} & Solo il tuo PC su \texttt{localhost:8080} (a meno che non ometti \texttt{host\_ip: "127.0.0.1"}, esponendo la porta sulla LAN!). & Esporre velocemente la porta di una singola VM (es. una dashboard web o API) sul browser del tuo PC. **Aggiungi sempre \texttt{host\_ip: "127.0.0.1"} per sicurezza** e \texttt{auto\_correct: true} per evitare conflitti di porta tra più VM! \\
+**2. \texttt{private\_network} (Host-Only)**<br>\texttt{config.vm.network "private\_network", ip: "192.168.56.10"} & **Solo il tuo PC Host (\texttt{192.168.56.1}) e le altre VM collegate alla stessa subnet**. Invisibile dall'esterno del tuo PC! & \textbf{Lo standard per tutte le architetture Multi-Macchina}: permette al Load Balancer (\texttt{192.168.56.10}), agli App Server (\texttt{.11}, \texttt{.12}) e al Database (\texttt{.20}) di comunicare su tutte le porte con IP fissi e predicibili in totale isolamento! \\
+**3. \texttt{public\_network} (Bridged)**<br>\texttt{config.vm.network "public\_network"} & \textbf{Tutti i computer, telefoni e dispositivi collegati alla tua stessa rete Wi-Fi / LAN fisica aziendale!} (La VM richiede un IP direttamente al router DHCP della tua casa/ufficio). & Testare un servizio con colleghi sulla stessa LAN, testare PXE boot o appliance di rete che devono apparire come macchine fisiche reali sullo switch. \\
+\bottomrule
+\end{tabularx}}
+\par\vspace{4pt}
+\section{3. Pattern di System Design: Segmentazione Multi-Subnet (Frontend Subnet vs Backend Subnet)}
+
+Proprio come abbiamo visto con le reti Docker e le \texttt{NetworkPolicy} di Kubernetes, anche con Vagrant puoi creare \textbf{due switch virtuali Layer-2 completamente separati} in un cluster Multi-Macchina per simulare una vera architettura \textbf{DMZ + Rete Dati Interna}:
+
+\begin{lstlisting}
+Vagrant.configure("2") do |config|
+  config.vm.box = "debian/bookworm64"
+
+  # 1. Nodo Bastion / Load Balancer (Dual-Homed: collegato a ENTRAMBE le subnet!)
+  config.vm.define "gateway" do |gw|
+    gw.vm.hostname = "gateway"
+    gw.vm.network "private_network", ip: "192.168.56.10"  # eth1: Subnet DMZ (56.0/24)
+    gw.vm.network "private_network", ip: "192.168.57.10"  # eth2: Subnet Backend (57.0/24)
+  end
+
+  # 2. Nodo Database (Collegato SOLO alla Subnet Backend 192.168.57.0/24!)
+  config.vm.define "database" do |db|
+    db.vm.hostname = "database"
+    db.vm.network "private_network", ip: "192.168.57.20"  # eth1: Subnet Backend (57.0/24)
+  end
+end
+\end{lstlisting}
+
+Con questa configurazione, \texttt{gateway} e \texttt{database} possono comunicare sulla rete \texttt{192.168.57.0/24}, mentre qualsiasi macchina che si trovi solo nella rete DMZ \texttt{192.168.56.0/24} è isolata a livello Layer-2/Layer-3 dal database!
+
+
+\end{document}

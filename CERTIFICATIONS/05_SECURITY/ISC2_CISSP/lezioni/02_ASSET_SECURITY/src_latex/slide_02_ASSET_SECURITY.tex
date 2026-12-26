@@ -1,0 +1,164 @@
+\documentclass[aspectratio=169,10pt]{beamer}
+\usetheme{Madrid}
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage[italian]{babel}
+\usepackage{lmodern}
+\usepackage{booktabs}
+\usepackage{tabularx}
+\usepackage{array}
+\usepackage{xcolor}
+\usepackage{listings}
+
+\definecolor{navy}{HTML}{0F172A}
+\definecolor{academicblue}{HTML}{1D4ED8}
+\definecolor{tealaccent}{HTML}{0F766E}
+\definecolor{warmorange}{HTML}{C2410C}
+\definecolor{softbg}{HTML}{F1F5F9}
+
+\setbeamercolor{palette primary}{bg=navy,fg=white}
+\setbeamercolor{palette secondary}{bg=academicblue,fg=white}
+\setbeamercolor{palette tertiary}{bg=tealaccent,fg=white}
+\setbeamercolor{structure}{fg=academicblue}
+\setbeamercolor{frametitle}{bg=navy,fg=white}
+\setbeamercolor{title}{bg=navy,fg=white}
+\setbeamercolor{block title}{bg=academicblue,fg=white}
+\setbeamercolor{block body}{bg=softbg,fg=black}
+\setbeamercolor{block title example}{bg=tealaccent,fg=white}
+\setbeamercolor{block title alerted}{bg=warmorange,fg=white}
+\setbeamertemplate{navigation symbols}{}
+
+\lstset{
+    basicstyle=\ttfamily\scriptsize,
+    backgroundcolor=\color{softbg},
+    frame=single,
+    rulecolor=\color{navy!25},
+    breaklines=true,
+    columns=fullflexible
+}
+
+\title[ISC2 CISSP --- Lez. 02]{Lezione 02: Dominio 2 --- Asset Security (10\%)}
+\subtitle{Corso Universitario --- ISC2 CISSP}
+\author[Accademia LEARN]{Accademia LEARN}
+\institute[LEARN]{Materiale Didattico Ufficiale}
+\date{A.A. 2026/2027}
+
+\begin{document}
+
+\begin{frame}
+    \titlepage
+\end{frame}
+
+\begin{frame}{Agenda della Lezione 02}
+    \begin{enumerate}
+        \item 2.1 Classificazione delle Informazioni e degli Asset
+        \item 2.2 Ruoli e Responsabilità sui Dati (Data Roles)
+        \item 2.3 Ciclo di Vita dei Dati (Data Security Lifecycle)
+        \item 2.4 Data Remanence e Sanitizzazione (NIST SP 800-88)
+        \item 2.5 Protezione della Privacy e Tecniche di Tutela dei Dati
+    \end{enumerate}
+\end{frame}
+
+\begin{frame}[fragile,allowframebreaks]{Inquadramento e Obiettivi}
+Il Dominio 2 riguarda la protezione delle informazioni e degli asset fisici/digitali durante l'intero ciclo di vita: classificazione, ruoli di responsabilità, privacy, conservazione, sanitizzazione sicura (\textit{data remanence}) e gestione dei supporti.\par\smallskip
+\end{frame}
+
+\begin{frame}[fragile,allowframebreaks]{2.1 Classificazione delle Informazioni e degli Asset}
+Classificare i dati permette di applicare controlli \textbf{proporzionati al valore e al rischio}, evitando sia la sotto-protezione di segreti critici sia la spesa eccessiva su dati pubblici.\par\smallskip
+\par\vspace{4pt}
+{\scriptsize
+\begin{tabularx}{\textwidth}{>{\raggedright\arraybackslash}p{0.24\textwidth} >{\raggedright\arraybackslash}p{0.28\textwidth} >{\raggedright\arraybackslash}X}
+\toprule
+\textbf{Ambito Governativo / Militare} & \textbf{Ambito Commerciale / Aziendale} & \textbf{Impatto della Divulgazione} \\
+\midrule
+\textbf{Top Secret} & \textbf{Restricted / Critical / Proprietary} & Danno eccezionalmente grave alla sicurezza nazionale o alla sopravvivenza aziendale \\
+\textbf{Secret} & \textbf{Confidential} & Danno grave al business, perdita vantaggio competitivo, sanzioni \\
+\textbf{Confidential} & \textbf{Private / Internal Use Only} & Danno limitato; uso riservato ai dipendenti \\
+\textbf{Unclassified} & \textbf{Public} & Nessun danno; destinato alla divulgazione esterna \\
+\bottomrule
+\end{tabularx}}
+\par\vspace{4pt}
+\begin{exampleblock}{Nota Accademica}
+\textbf{Regola CISSP sulla Classificazione}: I sistemi e i supporti che elaborano o archiviano dati di più livelli devono essere protetti secondo il \textbf{livello di classificazione più alto} presente su di essi (\textit{High-Water Mark}).
+\end{exampleblock}
+\end{frame}
+
+\begin{frame}[fragile,allowframebreaks]{2.2 Ruoli e Responsabilità sui Dati (Data Roles)}
+Distinguere esattamente questi ruoli è fondamentale per l'esame CISSP:\par\smallskip
+\par\vspace{4pt}
+{\scriptsize
+\begin{tabularx}{\textwidth}{>{\raggedright\arraybackslash}p{0.32\textwidth} >{\raggedright\arraybackslash}X}
+\toprule
+\textbf{Ruolo} & \textbf{Responsabilità Principale} \\
+\midrule
+\textbf{Data Owner} & Dirigente/Business Manager con responsabilità finale (\textit{accountability}) sul set di dati: \textbf{decide la classificazione}, i criteri di accesso, la retention e l'approvazione delle eccezioni \\
+\textbf{Data Custodian} & Personale IT/DBA/SysAdmin che esegue le direttive del Data Owner: implementa tecnicamente backup, cifratura, permessi ACL e patching \\
+\textbf{Data Steward} & Responsabile della \textbf{qualità, accuratezza, coerenza e conformità} dei dati nel quotidiano (ponte tra Data Owner e utenti) \\
+\textbf{Data Controller} \textit{(GDPR)} & L'organizzazione che determina \textbf{finalità e mezzi} del trattamento dei dati personali \\
+\textbf{Data Processor} \textit{(GDPR)} & Terza parte (es. provider cloud, società paghe) che elabora i dati \textbf{per conto e su istruzione} del Data Controller \\
+\textbf{Data Subject} \textit{(GDPR)} & La persona fisica a cui appartengono i dati personali \\
+\textbf{User} & Dipendente o soggetto autorizzato che utilizza i dati nel rispetto della AUP \\
+\bottomrule
+\end{tabularx}}
+\par\vspace{4pt}
+\end{frame}
+
+\begin{frame}[fragile,allowframebreaks]{2.3 Ciclo di Vita dei Dati (Data Security Lifecycle)}
+\begin{lstlisting}
+[1. Create] -> [2. Store] -> [3. Use] -> [4. Share] -> [5. Archive] -> [6. Destroy]
+\end{lstlisting}
+\begin{enumerate}
+  \item \textbf{Create}: classificazione immediata e tagging/labeling alla nascita del dato.
+  \item \textbf{Store}: protezione \textit{at rest} (AES-256, TDE, controlli fisici, storage ridondato).
+  \item \textbf{Use}: protezione \textit{in use} (RBAC/ABAC, endpoint hardening, Confidential Computing/TEE, schermo privacy).
+  \item \textbf{Share}: protezione \textit{in transit} (TLS 1.3, S/MIME, DLP, DRM/IRM).
+  \item \textbf{Archive}: conservazione a lungo termine secondo \textbf{Data Retention Policy} (requisiti legali/fiscali vs minimizzazione GDPR: \textit{non conservare mai i dati più a lungo del necessario!}).
+  \item \textbf{Destroy}: eliminazione irreversibile alla fine della retention per eliminare la \textbf{Data Remanence}.
+\end{enumerate}
+\end{frame}
+
+\begin{frame}[fragile,allowframebreaks]{2.4 Data Remanence e Sanitizzazione (NIST SP 800-88)}
+La \textbf{Data Remanence} è la traccia residua di dati che rimane su un supporto di memorizzazione anche dopo una normale cancellazione (\texttt{rm}, \texttt{delete} o formattazione rapida), perché vengono rimossi solo i puntatori del filesystem.\par\smallskip
+\medskip\textbf{\textcolor{academicblue}{I 3 Livelli di Sanitizzazione (NIST SP 800-88 Rev. 1)}}\par\smallskip
+\par\vspace{4pt}
+{\scriptsize
+\begin{tabularx}{\textwidth}{>{\raggedright\arraybackslash}p{0.24\textwidth} >{\raggedright\arraybackslash}p{0.28\textwidth} >{\raggedright\arraybackslash}X}
+\toprule
+\textbf{Livello} & \textbf{Tecniche} & \textbf{Efficacia e Supporti} \\
+\midrule
+\textbf{1. Clear} & Sovrascrittura logica con zeri o dati casuali tramite comandi standard di lettura/scrittura & Protegge contro tecniche di recupero non invasive; \textbf{non} affidabile al 100\% su SSD (wear leveling / over-provisioning) \\
+\textbf{2. Purge} & \textbf{Degaussing} (campo magnetico intenso per HDD/nastri), \textbf{Cryptographic Erasure (Crypto-Shredding)} (distruzione della chiave crittografica), comandi firmware \texttt{ATA Secure Erase} / \texttt{NVMe Format} & Rende il recupero irrealizzabile anche con tecniche di laboratorio avanzate. \textbf{Attenzione}: il Degaussing \textbf{NON funziona su SSD/Flash}! Per gli SSD usare \textbf{Crypto-Shredding} o \textbf{Destroy} \\
+\textbf{3. Destroy} & Distruzione fisica irreversibile: triturazione (\textit{shredding}), incenerimento (\textit{incineration}), polverizzazione (\textit{pulverizing}), fusione, disintegrazione chimica & Unico metodo accettabile per dati Top Secret / altamente sensibili o supporti guasti non sanitizzabili. Richiede sempre un \textbf{Certificate of Destruction} \\
+\bottomrule
+\end{tabularx}}
+\par\vspace{4pt}
+\begin{exampleblock}{Nota Accademica}
+\textbf{Trappola d'esame CISSP}: Se un'azienda usa \textbf{SSD cifrati} in cloud (multi-tenant) o dismette dischi a stato solido, il metodo di sanitizzazione corretto è \textbf{Cryptographic Erasure (Crypto-Shredding)} (distruzione sicura della chiave di cifratura) o \textbf{Distruzione fisica} --- \textbf{mai} il Degaussing!
+\end{exampleblock}
+\end{frame}
+
+\begin{frame}[fragile,allowframebreaks]{2.5 Protezione della Privacy e Tecniche di Tutela dei Dati}
+\begin{itemize}
+  \item \textbf{Data Masking}: oscura parzialmente i dati reali (es. \texttt{****-****-****-1234}), statico (su DB di test) o dinamico (in tempo reale in base al ruolo utente).
+  \item \textbf{Tokenization}: sostituisce un dato sensibile (es. numero carta di credito PAN) con un \textbf{token casuale privo di valore matematico}, conservando la mappatura in un \textit{Token Vault} isolato. Fondamentale per ridurre lo \textbf{scope PCI-DSS}!
+  \item \textbf{Anonymization}: rimozione irreversibile di tutti gli identificatori diretti e indiretti affinché il dato non sia più riconducibile a una persona (esce dallo scope GDPR se davvero irreversibile).
+  \item \textbf{Pseudonymization}: sostituzione degli identificatori con uno pseudonimo reversibile tramite una chiave/tabella separata (resta comunque dato personale sotto GDPR, ma riduce il rischio).
+  \item \textbf{DLP (Data Loss Prevention)}:
+  \item \textit{Network DLP}: analizza traffico email/web in uscita al perimetro.
+  \item \textit{Endpoint DLP}: blocca copia su USB, stampa, screenshot o upload browser direttamente sul PC.
+  \item \textit{Storage / Cloud DLP}: scansiona repository, file server e SaaS per trovare dati classificati archiviati in posizioni non autorizzate.
+  \item \textbf{DRM / IRM (Digital / Information Rights Management)}: applica protezioni persistenti (cifratura + divieto di stampa, copia, inoltro o scadenza temporale) direttamente al singolo documento, anche dopo che lascia il perimetro aziendale.
+\end{itemize}
+\end{frame}
+
+\begin{frame}{Riepilogo e Prossimi Passi}
+    \begin{exampleblock}{Metodo di Studio Universitario}
+        \begin{enumerate}
+            \item Rileggi la \textbf{Dispensa PDF} completa e gli appunti Markdown del capitolo.
+            \item Esegui i laboratori pratici nella cartella \texttt{labs/} del corso.
+            \item Mettiti alla prova con i quesiti in \texttt{exam\_prep/} (se presenti) e consulta i testi in \texttt{BOOKS\_FREE\_PDF/}.
+        \end{enumerate}
+    \end{exampleblock}
+\end{frame}
+
+\end{document}

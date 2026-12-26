@@ -71,3 +71,20 @@ Tre esercitazioni riproducibili in ambiente Linux (`/tmp/...`) per fissare coman
 1. **Gestione del tempo**: 150 domande in 240 minuti equivalgono a **1,6 minuti per domanda**. Segna le domande lunghe (log/header/hex) e torna su di esse al secondo passaggio.
 2. **Parole chiave forensi**: presta attenzione a termini come *FIRST*, *MOST volatile*, *BEST preserves integrity*, *admissible in court*, *read-only*.
 3. **Regola d'oro**: non lavorare **mai** sull'evidenza originale; documenta sempre ogni passaggio nella Chain of Custody; verifica gli hash prima e dopo ogni copia.
+
+---
+
+<!-- UNIVERSITY_LECTURES_START -->
+## 🎓 Lezioni Universitarie (Dispense LaTeX→PDF & Slide Beamer 16:9)
+
+Ogni capitolo del corso dispone di **Dispensa Universitaria PDF** e **Slide Beamer 16:9 PDF** (con sorgenti `.tex` in `lezioni/<capitolo>/src_latex/`):
+
+| Lez. | Argomento | Appunti MD | Dispensa PDF | Slide Beamer 16:9 |
+| :---: | :--- | :---: | :---: | :---: |
+| **01** | 01 — Processo Forense, Chain of Custody, RFC 3227 & Acquisizione Bit-Stream | [MD](./docs/01_processo_forense_chain_of_custody_acquisizione.md) | [Dispensa PDF](./lezioni/01_processo_forense_chain_of_custody_acquisizione/dispensa_01_processo_forense_chain_of_custody_acquisizione.pdf) | [Slide PDF](./lezioni/01_processo_forense_chain_of_custody_acquisizione/slide_01_processo_forense_chain_of_custody_acquisizione.pdf) |
+| **02** | 02 — File System Forensics (MBR/GPT, NTFS, FAT32, ext4, APFS, Carving & ADS) | [MD](./docs/02_file_system_forensics.md) | [Dispensa PDF](./lezioni/02_file_system_forensics/dispensa_02_file_system_forensics.pdf) | [Slide PDF](./lezioni/02_file_system_forensics/slide_02_file_system_forensics.pdf) |
+| **03** | 03 — Windows, Linux & macOS Forensics | [MD](./docs/03_windows_linux_macos_forensics.md) | [Dispensa PDF](./lezioni/03_windows_linux_macos_forensics/dispensa_03_windows_linux_macos_forensics.pdf) | [Slide PDF](./lezioni/03_windows_linux_macos_forensics/slide_03_windows_linux_macos_forensics.pdf) |
+| **04** | 04 — Network, Log & Email Forensics | [MD](./docs/04_network_log_email_forensics.md) | [Dispensa PDF](./lezioni/04_network_log_email_forensics/dispensa_04_network_log_email_forensics.pdf) | [Slide PDF](./lezioni/04_network_log_email_forensics/slide_04_network_log_email_forensics.pdf) |
+| **05** | 05 — Malware, Memory & Database Forensics | [MD](./docs/05_malware_memory_database_forensics.md) | [Dispensa PDF](./lezioni/05_malware_memory_database_forensics/dispensa_05_malware_memory_database_forensics.pdf) | [Slide PDF](./lezioni/05_malware_memory_database_forensics/slide_05_malware_memory_database_forensics.pdf) |
+| **06** | 06 — Mobile, Cloud, Dark Web & Reportistica Peritale | [MD](./docs/06_mobile_cloud_darkweb_reportistica.md) | [Dispensa PDF](./lezioni/06_mobile_cloud_darkweb_reportistica/dispensa_06_mobile_cloud_darkweb_reportistica.pdf) | [Slide PDF](./lezioni/06_mobile_cloud_darkweb_reportistica/slide_06_mobile_cloud_darkweb_reportistica.pdf) |
+<!-- UNIVERSITY_LECTURES_END -->

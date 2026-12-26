@@ -1,0 +1,188 @@
+\documentclass[11pt,a4paper]{article}
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage[italian]{babel}
+\usepackage{lmodern}
+\usepackage[margin=2.0cm, headheight=15pt]{geometry}
+\usepackage{xcolor}
+\usepackage[most]{tcolorbox}
+\usepackage{listings}
+\usepackage{fancyhdr}
+\usepackage{hyperref}
+\usepackage{booktabs}
+\usepackage{tabularx}
+\usepackage{array}
+\usepackage{enumitem}
+
+\definecolor{navy}{HTML}{0F172A}
+\definecolor{academicblue}{HTML}{1D4ED8}
+\definecolor{tealaccent}{HTML}{0F766E}
+\definecolor{warmorange}{HTML}{C2410C}
+\definecolor{dangerred}{HTML}{B91C1C}
+\definecolor{slate}{HTML}{334155}
+\definecolor{codebg}{HTML}{F8FAFC}
+\definecolor{bluebg}{HTML}{EFF6FF}
+\definecolor{tealbg}{HTML}{F0FDFA}
+\definecolor{warnbg}{HTML}{FFF7ED}
+\definecolor{redbg}{HTML}{FEF2F2}
+
+\hypersetup{colorlinks=true, linkcolor=academicblue, urlcolor=tealaccent}
+\lstset{
+    basicstyle=\ttfamily\footnotesize,
+    backgroundcolor=\color{codebg},
+    frame=single,
+    rulecolor=\color{slate!30},
+    breaklines=true,
+    columns=fullflexible,
+    keepspaces=true,
+    xleftmargin=4pt,
+    xrightmargin=4pt
+}
+
+\pagestyle{fancy}\fancyhf{}
+\fancyhead[L]{\textcolor{slate}{\small\textbf{01 FOUNDATIONS CPP MATH AND SOFTWARE RENDERING --- Lezione 05}}}
+\fancyhead[R]{\textcolor{slate}{\small 05 --- Equazione del Rendering, Monte Carlo \& Importance ...}}
+\fancyfoot[C]{\textcolor{slate}{\small Accademia LEARN --- Pagina \thepage}}
+\renewcommand{\headrulewidth}{0.4pt}
+
+\newtcolorbox{defbox}[1]{colback=bluebg, colframe=academicblue, fonttitle=\bfseries, title={#1}, arc=3pt, boxrule=0.8pt, breakable}
+\newtcolorbox{profbox}[1]{colback=tealbg, colframe=tealaccent, fonttitle=\bfseries, title={#1}, arc=3pt, boxrule=0.8pt, breakable}
+\newtcolorbox{trapbox}[1]{colback=redbg, colframe=dangerred, fonttitle=\bfseries, title={#1}, arc=3pt, boxrule=0.8pt, breakable}
+
+\setlength{\parskip}{0.5em}
+\setlength{\parindent}{0pt}
+\setlist[itemize]{leftmargin=1.4em, itemsep=2pt, topsep=3pt}
+\setlist[enumerate]{leftmargin=1.6em, itemsep=2pt, topsep=3pt}
+
+\begin{document}
+
+\begin{tcolorbox}[colback=navy, colframe=navy, coltext=white, arc=4pt, boxrule=0pt, top=11pt, bottom=11pt, left=14pt, right=14pt]
+    {\small\texttt{ACCADEMIA LEARN --- CORSO UNIVERSITARIO: 01 FOUNDATIONS CPP MATH AND SOFTWARE RENDERING}}\\[0.25cm]
+    {\LARGE\bfseries Lezione 05: 05 --- Equazione del Rendering, Monte Carlo \& Importance Sampling}\\[0.25cm]
+    {\small\textcolor{cyan!70!white}{Dispensa Accademica \LaTeX/PDF $\bullet$ Sorgente: \texttt{docs/05\_MONTE\_CARLO\_INTEGRATION\_AND\_IMPORTANCE\_SAMPLING.md}}}
+\end{tcolorbox}
+
+\tableofcontents
+\vspace{0.35cm}
+
+Il terzo volume di \textit{Ray Tracing: The Rest of Your Life} trasforma un semplice ray tracer stocastico in un \textbf{Path Tracer fisicamente corretto} capace di convergere rapidamente anche in scene complesse (es. Cornell Box con piccole luci d'area) grazie alla teoria dell'integrazione Monte Carlo.
+
+\section{1. L'Equazione del Rendering di Kajiya (1986)}
+
+La radianza uscente \$L\_o(\textbackslash{}mathbf\{p\}, \textbackslash{}boldsymbol\{\textbackslash{}omega\}\_o)\$ da un punto \$\textbackslash{}mathbf\{p\}\$ nella direzione \$\textbackslash{}boldsymbol\{\textbackslash{}omega\}\_o\$ è la somma della luce emessa direttamente \$L\_e\$ e della luce riflessa proveniente da tutte le direzioni dell'emisfero \$\textbackslash{}Omega\^{}+\$:
+
+\$\$L\_o(\textbackslash{}mathbf\{p\}, \textbackslash{}boldsymbol\{\textbackslash{}omega\}\_o) = L\_e(\textbackslash{}mathbf\{p\}, \textbackslash{}boldsymbol\{\textbackslash{}omega\}\_o) + \textbackslash{}int\_\{\textbackslash{}Omega\^{}+\} f\_r(\textbackslash{}mathbf\{p\}, \textbackslash{}boldsymbol\{\textbackslash{}omega\}\_i, \textbackslash{}boldsymbol\{\textbackslash{}omega\}\_o)\textbackslash{}, L\_i(\textbackslash{}mathbf\{p\}, \textbackslash{}boldsymbol\{\textbackslash{}omega\}\_i)\textbackslash{}, (\textbackslash{}mathbf\{n\} \textbackslash{}cdot \textbackslash{}boldsymbol\{\textbackslash{}omega\}\_i)\textbackslash{}, d\textbackslash{}boldsymbol\{\textbackslash{}omega\}\_i\$\$
+
+dove:
+
+\begin{itemize}
+  \item \$L\_e\$: radianza emessa (non nulla solo sulle sorgenti luminose).
+  \item \$f\_r(\textbackslash{}mathbf\{p\}, \textbackslash{}boldsymbol\{\textbackslash{}omega\}\_i, \textbackslash{}boldsymbol\{\textbackslash{}omega\}\_o)\$: \textbf{BRDF} (\textit{Bidirectional Reflectance Distribution Function}, unità \$\textbackslash{}text\{sr\}\^{}\{-1\}\$). Per un materiale Lambertiano con albedo \$\textbackslash{}rho \textbackslash{}in [0, 1]\$: \$f\_r = \textbackslash{}frac\{\textbackslash{}rho\}\{\textbackslash{}pi\}\$.
+  \item \$L\_i(\textbackslash{}mathbf\{p\}, \textbackslash{}boldsymbol\{\textbackslash{}omega\}\_i)\$: radianza incidente dalla direzione \$\textbackslash{}boldsymbol\{\textbackslash{}omega\}\_i\$ (che a sua volta è \$L\_o\$ del prossimo punto colpito $\rightarrow$ equazione ricorsiva infinita!).
+  \item \$(\textbackslash{}mathbf\{n\} \textbackslash{}cdot \textbackslash{}boldsymbol\{\textbackslash{}omega\}\_i) = \textbackslash{}cos\textbackslash{}theta\_i\$: legge del coseno di Lambert (foreshortening geometrico).
+\end{itemize}
+
+\section{2. Integrazione Monte Carlo}
+
+L'integrale sopra è multidimensionale (ogni rimbalzo aggiunge 2 dimensioni) e discontinuo (ombre, visibilità). I metodi deterministici (trapezi, Simpson) soffrono la \textit{curse of dimensionality} (\$O(N\^{}\{-1/d\})\$). L'\textbf{integrazione Monte Carlo} stima un integrale arbitrario campionando \$N\$ punti casuali \$X\_1, \textbackslash{}dots, X\_N\$ da una \textbf{PDF} (\textit{Probability Density Function}) \$p(x)\$ tale che \$p(x) > 0\$ ovunque \$f(x) \textbackslash{}ne 0\$:
+
+\$\$I = \textbackslash{}int\_D f(x)\textbackslash{},dx \textbackslash{}approx \textbackslash{}hat\{I\}\_N = \textbackslash{}frac\{1\}\{N\} \textbackslash{}sum\_\{i=1\}\^{}\{N\} \textbackslash{}frac\{f(X\_i)\}\{p(X\_i)\}\$\$
+
+\subsection{Proprietà Fondamentali}
+
+\begin{enumerate}
+  \item \textbf{Unbiased (Non Distorto):} il valore atteso è esattamente l'integrale vero: \$\$\textbackslash{}mathbb\{E\}[\textbackslash{}hat\{I\}\_N] = \textbackslash{}int\_D \textbackslash{}frac\{f(x)\}\{p(x)\}\textbackslash{}, p(x)\textbackslash{}, dx = I\$\$
+  \item \textbf{Tasso di Convergenza \$O(1/\textbackslash{}sqrt\{N\})\$:} indipendente dalla dimensione! Tuttavia, per dimezzare il rumore (deviazione standard), servono \textbf{4$\times$ più campioni (spp)}. Ecco perché ridurre la varianza tramite \textit{Importance Sampling} è fondamentale.
+\end{enumerate}
+
+\section{3. Importance Sampling e Inverse Transform Sampling}
+
+L'intuizione dell'\textbf{Importance Sampling} è semplice: se scegliamo una PDF \$p(x)\$ \textbf{proporzionale alla funzione integranda} \$f(x)\$ (\$p(x) = c \textbackslash{}cdot f(x)\$), allora il rapporto \$\textbackslash{}frac\{f(X\_i)\}\{p(X\_i)\} = \textbackslash{}frac\{1\}\{c\}\$ diventa costante e la \textbf{varianza crolla a zero}!
+
+\subsection{3.1 Campionamento Uniforme vs Cosine-Weighted Hemisphere}
+
+Per una superficie Lambertiana, l'integrando contiene \$\textbackslash{}cos\textbackslash{}theta\$.
+
+\begin{itemize}
+  \item \textbf{Uniform Hemisphere:} \$p(\textbackslash{}boldsymbol\{\textbackslash{}omega\}) = \textbackslash{}frac\{1\}\{2\textbackslash{}pi\}\$. Spreco di raggi vicino all'orizzonte dove \$\textbackslash{}cos\textbackslash{}theta \textbackslash{}approx 0\$.
+  \item \textbf{Cosine-Weighted Hemisphere:} scegliamo \$p(\textbackslash{}boldsymbol\{\textbackslash{}omega\}) = \textbackslash{}frac\{\textbackslash{}cos\textbackslash{}theta\}\{\textbackslash{}pi\}\$. Sostituendo nello stimatore Monte Carlo per una BRDF Lambertiana \$f\_r = \textbackslash{}frac\{\textbackslash{}rho\}\{\textbackslash{}pi\}\$: \$\$\textbackslash{}frac\{f\_r(\textbackslash{}boldsymbol\{\textbackslash{}omega\}\_i) \textbackslash{}, L\_i(\textbackslash{}boldsymbol\{\textbackslash{}omega\}\_i) \textbackslash{}, \textbackslash{}cos\textbackslash{}theta\}\{p(\textbackslash{}boldsymbol\{\textbackslash{}omega\}\_i)\} = \textbackslash{}frac\{\textbackslash{}frac\{\textbackslash{}rho\}\{\textbackslash{}pi\} \textbackslash{}, L\_i \textbackslash{}, \textbackslash{}cos\textbackslash{}theta\}\{\textbackslash{}frac\{\textbackslash{}cos\textbackslash{}theta\}\{\textbackslash{}pi\}\} = \textbackslash{}rho \textbackslash{}, L\_i\$\$ Il \$\textbackslash{}cos\textbackslash{}theta\$ e il \$\textbackslash{}pi\$ \textbf{si cancellano esattamente}!
+\end{itemize}
+
+\subsection{3.2 Come Generare Campioni: Inverse Transform Sampling}
+
+Dati due numeri uniformi \$u\_1, u\_2 \textbackslash{}in [0, 1)\$, invertendo la CDF marginale e condizionata per \$p(\textbackslash{}theta, \textbackslash{}phi) = \textbackslash{}frac\{\textbackslash{}cos\textbackslash{}theta \textbackslash{}sin\textbackslash{}theta\}\{\textbackslash{}pi\}\$ (metodo di Malley):
+
+\begin{lstlisting}
+// Genera una direzione in tangent space (Z = normale) con PDF = cos(theta) / PI
+inline Vec3 sampleCosineHemisphere(float u1, float u2) noexcept {
+    constexpr float TWO_PI = 6.28318530718f;
+    float phi = TWO_PI * u1;
+    float r = std::sqrt(u2);
+    float x = r * std::cos(phi);
+    float y = r * std::sin(phi);
+    float z = std::sqrt(std::max(0.0f, 1.0f - u2));
+    return { x, y, z }; // pdf = z / PI
+}
+\end{lstlisting}
+
+\section{4. Next Event Estimation (Direct Light Sampling)}
+
+In una stanza buia illuminata da un piccolo faretto sul soffitto, il path tracing puro (\textit{unidirectional}) fa rimbalzare raggi a caso sperando di colpire la lampadina: il 99.9\% dei raggi la manca, producendo un'immagine piena di rumore (\textit{fireflies}).
+
+\textbf{Soluzione --- Next Event Estimation (NEE):} a ogni intersezione campioniamo \textbf{direttamente un punto \$\textbackslash{}mathbf\{y\}\$ sulla superficie della luce} (area \$A\$, normale \$\textbackslash{}mathbf\{n\}\_L\$) con PDF d'area \$p\_A(\textbackslash{}mathbf\{y\}) = \textbackslash{}frac\{1\}\{A\}\$, lanciamo uno \textit{shadow ray} per verificare la visibilità \$V(\textbackslash{}mathbf\{p\}, \textbackslash{}mathbf\{y\}) \textbackslash{}in \textbackslash{}\{0, 1\textbackslash{}\}\$, e convertiamo la PDF d'area in PDF di angolo solido tramite lo Jacobiano geometrico:
+
+\$\$p\_\{\textbackslash{}omega\}(\textbackslash{}boldsymbol\{\textbackslash{}omega\}\_i) = p\_A(\textbackslash{}mathbf\{y\}) \textbackslash{}cdot \textbackslash{}frac\{\textbackslash{}|\textbackslash{}mathbf\{y\} - \textbackslash{}mathbf\{p\}\textbackslash{}|\^{}2\}\{|\textbackslash{}mathbf\{n\}\_L \textbackslash{}cdot (-\textbackslash{}boldsymbol\{\textbackslash{}omega\}\_i)|\}\$\$
+
+\section{5. Multiple Importance Sampling (MIS --- Eric Veach, 1995)}
+
+Cosa succede se abbiamo \textbf{sia} superfici quasi-speculari (dove il BRDF sampling è ottimo e il Light sampling è pessimo) \textbf{sia} luci piccole su superfici diffuse (dove il Light sampling è ottimo e il BRDF sampling è pessimo)?
+
+Veach ha dimostrato che possiamo combinare \textbf{entrambi} gli stimatori (\$p\_1 = p\_\{\textbackslash{}text\{light\}\}\$ e \$p\_2 = p\_\{\textbackslash{}text\{brdf\}\}\$) pesando ciascun campione con la \textbf{Balance Heuristic} o la \textbf{Power Heuristic} (\$\textbackslash{}beta = 2\$, standard de facto nei renderer di produzione come PBRT, Arnold, Cycles):
+
+\$\$w\_1(x) = \textbackslash{}frac\{p\_1(x)\^{}\textbackslash{}beta\}\{p\_1(x)\^{}\textbackslash{}beta + p\_2(x)\^{}\textbackslash{}beta\}, \textbackslash{}qquad w\_2(x) = \textbackslash{}frac\{p\_2(x)\^{}\textbackslash{}beta\}\{p\_1(x)\^{}\textbackslash{}beta + p\_2(x)\^{}\textbackslash{}beta\}\$\$
+
+\begin{lstlisting}
+inline float powerHeuristic(float pdfA, float pdfB) noexcept {
+    float a2 = pdfA * pdfA;
+    float b2 = pdfB * pdfB;
+    return a2 / (a2 + b2);
+}
+\end{lstlisting}
+
+\par\vspace{4pt}
+{\footnotesize
+\begin{tabularx}{\textwidth}{>{\raggedright\arraybackslash}p{0.20\textwidth} >{\raggedright\arraybackslash}p{0.22\textwidth} >{\raggedright\arraybackslash}p{0.24\textwidth} >{\raggedright\arraybackslash}X}
+\toprule
+\textbf{Tecnica di Sampling} & \textbf{Luce piccola + Superficie Diffusa} & \textbf{Luce grande + Specchio Lucido} & \textbf{Varianza Globale} \\
+\midrule
+Solo BRDF Sampling & Pessima (fireflies) & Ottima & Alta \\
+Solo Light Sampling (NEE) & Ottima & Pessima & Alta \\
+\textbf{MIS (BRDF + Light)} & \textbf{Ottima} & \textbf{Ottima} & \textbf{Minima (Robustissima)} \\
+\bottomrule
+\end{tabularx}}
+\par\vspace{4pt}
+\section{6. Russian Roulette (Terminazione Unbiased)}
+
+Troncare i percorsi dopo un numero fisso di rimbalzi (es. \texttt{maxDepth = 5}) introduce \textbf{bias} (l'immagine diventa sistematicamente più scura perché si perde energia dai rimbalzi multipli, specialmente in vetro o stanze bianche).
+
+La \textbf{Russian Roulette} termina stocasticamente i raggi a bassa energia mantenendo lo stimatore \textbf{matematicamente unbiased}:
+
+\begin{itemize}
+  \item Dopo 2--3 rimbalzi, calcoliamo una probabilità di sopravvivenza \$q = \textbackslash{}min(\textbackslash{}max(\textbackslash{}text\{throughput\}.r, g, b), 0.95)\$.
+  \item Generiamo \$\textbackslash{}xi \textbackslash{}in [0, 1)\$:
+  \item Se \$\textbackslash{}xi > q\$: terminiamo il percorso!
+  \item Se \$\textbackslash{}xi \textbackslash{}le q\$: il percorso continua e \textbf{dividiamo il throughput per \$q\$} (\texttt{throughput /= q}), compensando esattamente in media i percorsi terminati!
+\end{itemize}
+
+\section{7. Quasi-Monte Carlo: Stratified \& Low-Discrepancy Sampling}
+
+Usare \texttt{std::mt19937} (rumore bianco puro) crea cluster casuali di campioni e buchi vuoti. Per accelerare la convergenza senza cambiare la matematica:
+
+\begin{itemize}
+  \item \textbf{Stratified (Jittered) Sampling:} dividere il pixel in una griglia \$k \textbackslash{}times k\$ di celle e campionare un punto casuale dentro ciascuna cella.
+  \item \textbf{Low-Discrepancy Sequences (Halton, Sobol, Blue Noise):} distribuiscono i campioni in modo quasi-uniforme evitando raggruppamenti, portando la convergenza pratica verso \$O(\textbackslash{}frac\{\textbackslash{}log N\}\{N\})\$ invece di \$O(N\^{}\{-1/2\})\$ per funzioni regolari.
+  \item \textbf{RNG Veloce per Path Tracing:} invece di \texttt{std::mt19937} (stato enorme da 2.5 KB!), usa \textbf{PCG32} o \textbf{Xoshiro256++} (stato 8--32 byte, 10$\times$ più veloce, eccellente qualità statistica, facilmente seeded per pixel/sample).
+\end{itemize}
+
+
+\end{document}

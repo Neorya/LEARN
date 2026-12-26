@@ -1,0 +1,238 @@
+\documentclass[aspectratio=169,10pt]{beamer}
+\usetheme{Madrid}
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage[italian]{babel}
+\usepackage{lmodern}
+\usepackage{booktabs}
+\usepackage{tabularx}
+\usepackage{array}
+\usepackage{xcolor}
+\usepackage{listings}
+
+\definecolor{navy}{HTML}{0F172A}
+\definecolor{academicblue}{HTML}{1D4ED8}
+\definecolor{tealaccent}{HTML}{0F766E}
+\definecolor{warmorange}{HTML}{C2410C}
+\definecolor{softbg}{HTML}{F1F5F9}
+
+\setbeamercolor{palette primary}{bg=navy,fg=white}
+\setbeamercolor{palette secondary}{bg=academicblue,fg=white}
+\setbeamercolor{palette tertiary}{bg=tealaccent,fg=white}
+\setbeamercolor{structure}{fg=academicblue}
+\setbeamercolor{frametitle}{bg=navy,fg=white}
+\setbeamercolor{title}{bg=navy,fg=white}
+\setbeamercolor{block title}{bg=academicblue,fg=white}
+\setbeamercolor{block body}{bg=softbg,fg=black}
+\setbeamercolor{block title example}{bg=tealaccent,fg=white}
+\setbeamercolor{block title alerted}{bg=warmorange,fg=white}
+\setbeamertemplate{navigation symbols}{}
+
+\lstset{
+    basicstyle=\ttfamily\scriptsize,
+    backgroundcolor=\color{softbg},
+    frame=single,
+    rulecolor=\color{navy!25},
+    breaklines=true,
+    columns=fullflexible
+}
+
+\title[GIAC GCFE --- Lez. 05]{Lezione 05: 05 --- Windows Event Logs (EVTX), Volume Shadow Copies (VSS) \& Timeline Creation}
+\subtitle{Corso Universitario --- GIAC GCFE}
+\author[Accademia LEARN]{Accademia LEARN}
+\institute[LEARN]{Materiale Didattico Ufficiale}
+\date{A.A. 2026/2027}
+
+\begin{document}
+
+\begin{frame}
+    \titlepage
+\end{frame}
+
+\begin{frame}{Agenda della Lezione 05}
+    \begin{enumerate}
+        \item 1. Windows Event Logs (EVTX) Forensics
+        \item 2. Volume Shadow Copies (VSS) Forensics
+        \item 3. NTFS \texttt{\$MFT}, \texttt{\$UsnJrnl} e Creazione di Timeline
+        \item 4. Super-Timeline con Plaso (\texttt{log2timeline.py} \& \texttt{psort.py})
+    \end{enumerate}
+\end{frame}
+
+\begin{frame}[fragile,allowframebreaks]{Inquadramento e Obiettivi}
+\begin{exampleblock}{Nota Accademica}
+\textbf{Peso d'esame GCFE}: \textasciitilde{}18\% | \textbf{SANS FOR500}: Book 5 \& Book 6
+\end{exampleblock}
+\end{frame}
+
+\begin{frame}[fragile,allowframebreaks]{1. Windows Event Logs (EVTX) Forensics}
+Da Windows Vista in poi, i log di sistema sono salvati in formato XML binario (\textbf{EVTX}, header \texttt{ElfFile\textbackslash{}0}, chunk da 64 KB) nella directory: \texttt{C:\textbackslash{}Windows\textbackslash{}System32\textbackslash{}winevt\textbackslash{}Logs\textbackslash{}}\par\smallskip
+Tutti i timestamp interni ai record EVTX (\texttt{TimeCreated SystemTime}) sono memorizzati in \textbf{UTC}.\par\smallskip
+\medskip\textbf{\textcolor{academicblue}{Mappa degli Event ID Critici per il GCFE}}\par\smallskip
+\medskip\textbf{\textcolor{academicblue}{A. Autenticazione, Account \& Logon (\texttt{Security.evtx})}}\par\smallskip
+\par\vspace{4pt}
+{\scriptsize
+\begin{tabularx}{\textwidth}{>{\raggedright\arraybackslash}p{0.24\textwidth} >{\raggedright\arraybackslash}p{0.28\textwidth} >{\raggedright\arraybackslash}X}
+\toprule
+\textbf{Event ID} & \textbf{Descrizione} & \textbf{Dettagli Forensi Critici} \\
+\midrule
+**\texttt{4624}** & \textbf{Successful Logon} & Controllare sempre **\texttt{LogonType}**, \texttt{TargetUserName}, \texttt{IpAddress}, \texttt{WorkstationName}, \texttt{LogonProcessName} e \texttt{TargetLogonId} (per correlare con \texttt{4634}/\texttt{4647}). \\
+**\texttt{4625}** & \textbf{Failed Logon} & Brute-force / password spraying. Controllare \texttt{Status}/\texttt{SubStatus} (\texttt{0xC000006A} password errata, \texttt{0xC0000064} utente inesistente, \texttt{0xC0000234} account bloccato). \\
+**\texttt{4634} / \texttt{4647}** & \textbf{Logoff} (\texttt{4634} sessione terminata, \texttt{4647} user-initiated logoff) & Correlare tramite \texttt{TargetLogonId} con \texttt{4624} per calcolare la durata della sessione. \\
+**\texttt{4648}** & \textbf{Logon Using Explicit Credentials} & \texttt{runas}, movimento laterale con credenziali diverse, RDP outbound. \\
+**\texttt{4672}** & \textbf{Special Privileges Assigned to New Logon} & Indica logon con privilegi amministrativi (\texttt{SeDebugPrivilege}, \texttt{SeBackupPrivilege}). \\
+**\texttt{4688}** & \textbf{A New Process Has Been Created} & Richiede audit abilitato; con command-line logging attivo mostra **\texttt{CommandLine}** e \texttt{ParentProcessName}. \\
+**\texttt{4720} / \texttt{4726} / \texttt{4732}** & \textbf{User Created / Deleted / Added to Local Group} & Creazione account backdoor e aggiunta al gruppo \texttt{Administrators} (\texttt{S-1-5-32-544}). \\
+**\texttt{1102}** & \textbf{Audit Log Was Cleared} (\texttt{Security.evtx}) & Anti-forensics! Registra \texttt{SubjectUserName} e \texttt{SubjectUserSid} di chi ha cancellato il log. \\
+\bottomrule
+\end{tabularx}}
+\par\vspace{4pt}
+\medskip\textbf{\textcolor{academicblue}{Logon Types di \texttt{4624} / \texttt{4625} (Da Memorizzare!)}}\par\smallskip
+\begin{itemize}
+  \item **\texttt{2} (Interactive)**: logon fisico da tastiera/console locale.
+  \item **\texttt{3} (Network)**: accesso via rete (SMB share \texttt{\textbackslash{}\textbackslash{}host\textbackslash{}C\$}, PsExec, WMI, WinRM, IIS).
+  \item **\texttt{4} (Batch)**: Scheduled Task.
+  \item **\texttt{5} (Service)**: avvio di un servizio Windows.
+  \item **\texttt{7} (Unlock)**: sblocco workstation (anche riconnessione a sessione RDP già esistente!).
+  \item **\texttt{8} (NetworkCleartext)**: autenticazione di rete in chiaro (es. IIS Basic Auth, alcuni script).
+  \item **\texttt{9} (NewCredentials)**: \texttt{runas /netonly} (es. pass-the-hash / strumenti offensivi con credenziali alternate).
+  \item **\texttt{10} (RemoteInteractive)\textbf{: }RDP / Terminal Services** (nuova sessione interattiva remota).
+  \item **\texttt{11} (CachedInteractive)**: logon con credenziali di dominio in cache (laptop offline).
+\end{itemize}
+\medskip\textbf{\textcolor{academicblue}{B. RDP (Remote Desktop Protocol) --- Correlazione Multi-Log}}\par\smallskip
+Un accesso RDP lascia tracce in \textbf{4 log distinti}:\par\smallskip
+\begin{enumerate}
+  \item **\texttt{Microsoft-Windows-TerminalServices-RemoteConnectionManager/Operational.evtx} --- ID \texttt{1149}\textbf{: autenticato a livello di rete (NLA/RDP) --- registra }Source IP*\textit{, Domain e Username (avviene }prima* del completamento del logon!).
+  \item **\texttt{Security.evtx} --- ID \texttt{4624} (LogonType \texttt{10} o \texttt{7})**: conferma il logon riuscito.
+  \item **\texttt{Microsoft-Windows-TerminalServices-LocalSessionManager/Operational.evtx} --- ID \texttt{21} / \texttt{22} / \texttt{23} / \texttt{24} / \texttt{25}**: - \texttt{21}: Session Logon Succeeded (con \textbf{Source Network Address}!) - \texttt{22}: Shell Start (\texttt{explorer.exe} avviato) - \texttt{23}: Session Logoff - \texttt{24}: Session Disconnected - \texttt{25}: \textbf{Session Reconnection Succeeded} (cruciale: genera LogonType \texttt{7} in Security, non \texttt{10}!)
+  \item **\texttt{Microsoft-Windows-TerminalServices-RDPClient/Operational.evtx} --- ID \texttt{1024} / \texttt{1102}\textbf{: connessioni }RDP in uscita (outbound)** da questa macchina verso un altro host!
+\end{enumerate}
+\medskip\textbf{\textcolor{academicblue}{C. Sistema, Servizi, PowerShell \& Anti-Forensics}}\par\smallskip
+\begin{itemize}
+  \item **\texttt{System.evtx}**:
+  \item **\texttt{7045}**: Nuovo servizio installato (indica \texttt{ServiceName}, \texttt{ImagePath}, \texttt{ServiceType}, \texttt{StartType}).
+  \item **\texttt{7036}**: Servizio avviato/fermato.
+  \item **\texttt{104}**: Un Event Log (diverso da Security) è stato cancellato (\texttt{System}, \texttt{Application}, ecc.).
+  \item **\texttt{6005} / \texttt{6006} / \texttt{6008}**: Avvio Event Log (boot), arresto pulito, arresto imprevisto.
+  \item **\texttt{Microsoft-Windows-PowerShell/Operational.evtx}**:
+  \item **\texttt{4103}**: Module Logging (pipeline execution).
+  \item **\texttt{4104}\textbf{: }Script Block Logging\textbf{ --- registra il }codice deoffuscato** eseguito in memoria da PowerShell!
+  \item **\texttt{Windows PowerShell.evtx}\textbf{ (legacy): }\texttt{400}** (Engine Started --- mostra \texttt{HostApplication}), **\texttt{800}** (Pipeline Execution).
+\end{itemize}
+\begin{lstlisting}
+# Parsing EVTX con EvtxECmd (Eric Zimmerman) e uso delle Maps integrate
+.\EvtxECmd.exe -d "C:\Cases\CASE01\Windows\System32\winevt\Logs" `
+               --csv "C:\Cases\CASE01\CSV" --csvf "EVTX_All.csv"
+
+# Parsing selettivo di soli Event ID critici
+.\EvtxECmd.exe -f "C:\Cases\CASE01\Logs\Security.evtx" --inc 4624,4625,4648,4672,4720,1102 `
+               --csv "C:\Cases\CASE01\CSV" --csvf "Security_Triage.csv"
+\end{lstlisting}
+\begin{exampleblock}{Nota Accademica}
+\textbf{Trappola d'esame}: Un **Event ID \texttt{1149}** in \texttt{RemoteConnectionManager} \textbf{NON} prova da solo che l'utente abbia ottenuto una sessione RDP attiva (può comparire anche se la connessione si interrompe dopo NLA o se l'utente non ha il diritto \textit{Allow log on through Remote Desktop Services}). Va sempre correlato con \texttt{Security 4624} (Type 10/7) e \texttt{LocalSessionManager 21/25}!
+\end{exampleblock}
+\end{frame}
+
+\begin{frame}[fragile,allowframebreaks]{2. Volume Shadow Copies (VSS) Forensics}
+Le \textbf{Volume Shadow Copies (VSS)} sono snapshot incrementali (copy-on-write) creati automaticamente da Windows (es. prima di aggiornamenti, installazioni MSI o punti di ripristino) e memorizzati in \texttt{System Volume Information\textbackslash{}}.\par\smallskip
+\medskip\textbf{\textcolor{academicblue}{Perché le VSS sono Oro Forense}}\par\smallskip
+\begin{itemize}
+  \item Permettono di recuperare \textbf{versioni storiche} di \texttt{NTUSER.DAT}, \texttt{SYSTEM}, \texttt{SAM}, \texttt{Amcache.hve}, \texttt{History} del browser, file cancellati dal disco o cifrati da ransomware (se l'attaccante non ha eseguito \texttt{vssadmin delete shadows /all /quiet}).
+  \item Consentono il \textbf{diff temporale} tra ieri e oggi (es. cosa esisteva prima che l'utente eseguisse \texttt{CCleaner} o cancellasse i log).
+\end{itemize}
+\medskip\textbf{\textcolor{academicblue}{Gestione e Montaggio delle VSS (Windows \& Linux/SIFT)}}\par\smallskip
+\begin{lstlisting}
+# Su sistema Windows live o immagine montata (come Administrator)
+vssadmin list shadows
+
+# Creazione di un link simbolico per navigare/eseguire KAPE su una Shadow Copy specifica
+mklink /d C:\VSS_Mount_1 \\?\GLOBALROOT\Device\HarddiskVolumeShadowCopy1\
+# Poi si puo puntare KAPE o EZ Tools direttamente su C:\VSS_Mount_1 !
+\end{lstlisting}
+\begin{lstlisting}
+# Su Linux / SIFT Workstation usando libvshadow (vshadowinfo + vshadowmount)
+vshadowinfo -o $((2048*512)) /mnt/ewf_mount/ewf1
+vshadowmount -o $((2048*512)) /mnt/ewf_mount/ewf1 /mnt/vss_raw/
+
+# Montare lo snapshot vss1 in sola lettura per analizzarlo
+mount -o ro,loop,show_sys_files,streams_interface=windows /mnt/vss_raw/vss1 /mnt/vss1_mount
+\end{lstlisting}
+\end{frame}
+
+\begin{frame}[fragile,allowframebreaks]{3. NTFS \texttt{\$MFT}, \texttt{\$UsnJrnl} e Creazione di Timeline}
+\medskip\textbf{\textcolor{academicblue}{\texttt{\$MFT} (Master File Table) \& Timestomping Detection}}\par\smallskip
+Ogni file/directory su NTFS ha un record da 1024 byte nel \texttt{\$MFT} con \textbf{due attributi di timestamp}:\par\smallskip
+\begin{enumerate}
+  \item **\texttt{\$STANDARD\_INFORMATION} (\texttt{0x10}, \texttt{\$SI})**: modificabile da strumenti user-mode (es. \texttt{timestomp}, PowerShell \texttt{(Get-Item).CreationTime = ...}). È quello mostrato da Windows Explorer.
+  \item **\texttt{\$FILE\_NAME} (\texttt{0x30}, \texttt{\$FN})\textbf{: aggiornato }solo dal kernel NTFS** (alla creazione, rinomina o spostamento tra volumi). Non è facilmente modificabile da user-mode.
+\end{enumerate}
+\textbf{Regola Forense Anti-Timestomping}:\par\smallskip
+\begin{itemize}
+  \item Se **\texttt{\$SI Created < \$FN Created}\textbf{ $\rightarrow$ forte indicatore di }timestomping** (l'attaccante ha retrodatato \texttt{\$SI}) oppure di copia del file (attenzione: su Windows, quando si \textit{copia} un file, \texttt{\$SI Modified} viene preservato dal file sorgente mentre \texttt{\$SI Created} diventa l'ora della copia, quindi **\texttt{\$SI Modified < \$SI Created}** è normale per file copiati o scaricati!).
+  \item Se i **nanosecondi di \texttt{\$SI}** sono tutti zeri (\texttt{.0000000}) mentre \texttt{\$FN} ha frazioni di secondo reali $\rightarrow$ probabile manipolazione via API/tool.
+\end{itemize}
+\begin{lstlisting}
+# Parsing completo $MFT con MFTECmd (Eric Zimmerman)
+.\MFTECmd.exe -f "C:\Cases\CASE01\$MFT" --csv "C:\Cases\CASE01\CSV" --csvf "MFT.csv"
+
+# Generazione file bodyfile (formato Sleuth Kit) da $MFT per mactime
+.\MFTECmd.exe -f "C:\Cases\CASE01\$MFT" --body "C:\Cases\CASE01\Timeline" --bodyf "mft.body" --bdl C
+
+# Parsing USN Journal ($UsnJrnl:$J) correlato al $MFT per avere i percorsi completi!
+.\MFTECmd.exe -f "C:\Cases\CASE01\$J" -m "C:\Cases\CASE01\$MFT" `
+              --csv "C:\Cases\CASE01\CSV" --csvf "USNJ.csv"
+\end{lstlisting}
+\end{frame}
+
+\begin{frame}[fragile,allowframebreaks]{4. Super-Timeline con Plaso (\texttt{log2timeline.py} \& \texttt{psort.py})}
+La \textbf{Super-Timeline} fonde in un'unica sequenza cronologica UTC tutti gli artefatti: \texttt{\$MFT}, Registry Hive, EVTX, Prefetch, LNK, Jump Lists, Browser SQLite, Recycle Bin, SetupAPI.\par\smallskip
+\begin{lstlisting}
+   [Immagine E01 / Directory Triage]
+                  
+                    log2timeline.py (Estrazione multi-parser)
+          [case01.plaso]  (Storage SQLite/Plaso compresso)
+                  
+                    psort.py (Filtraggio temporale & Export CSV/L2TCSV)
+     [timeline_window.csv]    Timeline Explorer / Excel / grep
+\end{lstlisting}
+\medskip\textbf{\textcolor{academicblue}{Comandi Reali Plaso (SIFT Workstation)}}\par\smallskip
+\begin{lstlisting}
+# 1. Creazione dello storage .plaso da immagine E01 (o directory KAPE triage)
+log2timeline.py --storage-file /cases/case01.plaso --parsers "win7" /mnt/evidence/HOST01.E01
+
+# In alternativa su directory triage KAPE con fuso orario esplicito
+log2timeline.py --storage-file /cases/case01.plaso --timezone "UTC" /cases/CASE01/Triage/
+
+# 2. Ispezione rapida dello storage Plaso
+pinfo.py /cases/case01.plaso
+
+# 3. Filtraggio per finestra temporale (time-slicing) ed export in formato l2tcsv
+psort.py -o l2tcsv -w /cases/timeline_incident.csv /cases/case01.plaso \
+         "date > '2026-05-12 08:00:00' AND date < '2026-05-12 18:00:00'"
+\end{lstlisting}
+\medskip\textbf{\textcolor{academicblue}{Quando Usare Plaso vs Eric Zimmerman Tools}}\par\smallskip
+\par\vspace{4pt}
+{\scriptsize
+\begin{tabularx}{\textwidth}{>{\raggedright\arraybackslash}p{0.24\textwidth} >{\raggedright\arraybackslash}p{0.28\textwidth} >{\raggedright\arraybackslash}X}
+\toprule
+\textbf{Criterio} & \textbf{**Eric Zimmerman Tools (\texttt{MFTECmd}, \texttt{PECmd}, \texttt{RECmd}, \texttt{EvtxECmd})**} & \textbf{**Plaso (\texttt{log2timeline.py} / \texttt{psort.py})**} \\
+\midrule
+\textbf{Velocità \& Triage} & Estremamente veloce (secondi/minuti), perfetto con \textbf{KAPE} e \textbf{Timeline Explorer}. & Più lento (minuti/ore su immagini grandi), ideale per analisi approfondite. \\
+\textbf{Profondità singolo artefatto} & \textbf{Massima} (supporto immediato a nuove build Win 11, \texttt{.LOG1}/\texttt{.LOG2}, mappe EVTX, output CSV puliti per artefatto). & Ottima copertura multi-OS (Windows, Linux, macOS), ma alcuni campi granulari sono aggregati nel campo \texttt{desc}. \\
+\textbf{Vista Unificata (Super-Timeline)} & Richiede unione manuale dei CSV (o \texttt{Timeline Explorer} / \texttt{MFTECmd --body}). & \textbf{Nativa}: un unico file cronologico unificato con \texttt{MACB} e filtro SQL-like via \texttt{psort.py}. \\
+\textbf{Uso in Esame GCFE (CyberLive)} & \textbf{Strumenti principali} sulle VM Windows d'esame (\texttt{EZTools} + \texttt{Registry Explorer} + \texttt{Timeline Explorer}). & Testato su concetti, comandi CLI (\texttt{log2timeline.py}, \texttt{psort.py}, \texttt{mactime}) e lettura formato \texttt{l2tcsv}. \\
+\bottomrule
+\end{tabularx}}
+\par\vspace{4pt}
+\end{frame}
+
+\begin{frame}{Riepilogo e Prossimi Passi}
+    \begin{exampleblock}{Metodo di Studio Universitario}
+        \begin{enumerate}
+            \item Rileggi la \textbf{Dispensa PDF} completa e gli appunti Markdown del capitolo.
+            \item Esegui i laboratori pratici nella cartella \texttt{labs/} del corso.
+            \item Mettiti alla prova con i quesiti in \texttt{exam\_prep/} (se presenti) e consulta i testi in \texttt{BOOKS\_FREE\_PDF/}.
+        \end{enumerate}
+    \end{exampleblock}
+\end{frame}
+
+\end{document}

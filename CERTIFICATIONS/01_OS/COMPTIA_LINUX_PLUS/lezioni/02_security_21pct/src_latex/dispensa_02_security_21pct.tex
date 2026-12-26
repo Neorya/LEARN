@@ -1,0 +1,420 @@
+\documentclass[11pt,a4paper]{article}
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage[italian]{babel}
+\usepackage{lmodern}
+\usepackage[margin=2.0cm, headheight=15pt]{geometry}
+\usepackage{xcolor}
+\usepackage[most]{tcolorbox}
+\usepackage{listings}
+\usepackage{fancyhdr}
+\usepackage{hyperref}
+\usepackage{booktabs}
+\usepackage{tabularx}
+\usepackage{array}
+\usepackage{enumitem}
+
+\definecolor{navy}{HTML}{0F172A}
+\definecolor{academicblue}{HTML}{1D4ED8}
+\definecolor{tealaccent}{HTML}{0F766E}
+\definecolor{warmorange}{HTML}{C2410C}
+\definecolor{dangerred}{HTML}{B91C1C}
+\definecolor{slate}{HTML}{334155}
+\definecolor{codebg}{HTML}{F8FAFC}
+\definecolor{bluebg}{HTML}{EFF6FF}
+\definecolor{tealbg}{HTML}{F0FDFA}
+\definecolor{warnbg}{HTML}{FFF7ED}
+\definecolor{redbg}{HTML}{FEF2F2}
+
+\hypersetup{colorlinks=true, linkcolor=academicblue, urlcolor=tealaccent}
+\lstset{
+    basicstyle=\ttfamily\footnotesize,
+    backgroundcolor=\color{codebg},
+    frame=single,
+    rulecolor=\color{slate!30},
+    breaklines=true,
+    columns=fullflexible,
+    keepspaces=true,
+    xleftmargin=4pt,
+    xrightmargin=4pt
+}
+
+\pagestyle{fancy}\fancyhf{}
+\fancyhead[L]{\textcolor{slate}{\small\textbf{COMPTIA LINUX PLUS --- Lezione 02}}}
+\fancyhead[R]{\textcolor{slate}{\small Dominio 2.0 --- Security (21\% dell'Esame XK0-005)}}
+\fancyfoot[C]{\textcolor{slate}{\small Accademia LEARN --- Pagina \thepage}}
+\renewcommand{\headrulewidth}{0.4pt}
+
+\newtcolorbox{defbox}[1]{colback=bluebg, colframe=academicblue, fonttitle=\bfseries, title={#1}, arc=3pt, boxrule=0.8pt, breakable}
+\newtcolorbox{profbox}[1]{colback=tealbg, colframe=tealaccent, fonttitle=\bfseries, title={#1}, arc=3pt, boxrule=0.8pt, breakable}
+\newtcolorbox{trapbox}[1]{colback=redbg, colframe=dangerred, fonttitle=\bfseries, title={#1}, arc=3pt, boxrule=0.8pt, breakable}
+
+\setlength{\parskip}{0.5em}
+\setlength{\parindent}{0pt}
+\setlist[itemize]{leftmargin=1.4em, itemsep=2pt, topsep=3pt}
+\setlist[enumerate]{leftmargin=1.6em, itemsep=2pt, topsep=3pt}
+
+\begin{document}
+
+\begin{tcolorbox}[colback=navy, colframe=navy, coltext=white, arc=4pt, boxrule=0pt, top=11pt, bottom=11pt, left=14pt, right=14pt]
+    {\small\texttt{ACCADEMIA LEARN --- CORSO UNIVERSITARIO: COMPTIA LINUX PLUS}}\\[0.25cm]
+    {\LARGE\bfseries Lezione 02: Dominio 2.0 --- Security (21\% dell'Esame XK0-005)}\\[0.25cm]
+    {\small\textcolor{cyan!70!white}{Dispensa Accademica \LaTeX/PDF $\bullet$ Sorgente: \texttt{docs/02\_security\_21pct.md}}}
+\end{tcolorbox}
+
+\tableofcontents
+\vspace{0.35cm}
+
+Il Dominio 2.0 copre il \textbf{21\%} dell'esame CompTIA Linux+ XK0-005. Valuta la capacità di applicare il principio del minimo privilegio, irrobustire i servizi di rete (SSH, TLS/PKI, PAM), configurare l'identità locale e centralizzata, governare il traffico di rete tramite firewall multi-distribuzione, gestire il Mandatory Access Control (\textbf{SELinux} e \textbf{AppArmor}), e proteggere dati a riposo e in transito (LUKS, GPG, ACL, \texttt{chattr}).
+
+\section{2.1 Best Practice di Sicurezza: PKI/TLS, PAM, SSH Hardening, \texttt{auditd}, AIDE e Chroot}
+
+\subsection{Public Key Infrastructure (PKI) e Certificati X.509 / TLS}
+
+Un certificato X.509 lega una chiave pubblica a un'identità (CN/SAN), firmata digitalmente da una Certificate Authority (CA).
+
+\begin{itemize}
+  \item \textbf{Workflow OpenSSL (chiave privata -> CSR -> certificato)}:
+\end{itemize}
+
+\begin{lstlisting}
+  # 1. Generare chiave privata RSA 4096 bit (o ECDSA P-256)
+  openssl genpkey -algorithm RSA -pkeyopt rsa_keygen_bits:4096 -out server.key
+  chmod 600 server.key
+  # 2. Creare Certificate Signing Request (CSR)
+  openssl req -new -key server.key -out server.csr -subj "/CN=web01.corp.local/O=Corp"
+  # 3. Creare certificato self-signed valido 365 giorni (per test/lab)
+  openssl req -x509 -newkey rsa:4096 -nodes -keyout server.key -out server.crt -days 365
+  # 4. Ispezionare un certificato locale o remoto
+  openssl x509 -in server.crt -noout -text
+  openssl s_client -connect web01.corp.local:443 -servername web01.corp.local
+\end{lstlisting}
+
+\begin{itemize}
+  \item \textbf{Trust Store di sistema}:
+  \item RHEL/Rocky: copiare la CA in \texttt{/etc/pki/ca-trust/source/anchors/} ed eseguire \texttt{update-ca-trust extract}.
+  \item Debian/Ubuntu: copiare la CA (\texttt{.crt}) in \texttt{/usr/local/share/ca-certificates/} ed eseguire \texttt{update-ca-certificates}.
+\end{itemize}
+
+\subsection{Pluggable Authentication Modules (PAM) e MFA}
+
+PAM (\texttt{/etc/pam.d/<servizio>}) disaccoppia i programmi (es. \texttt{sshd}, \texttt{login}, \texttt{sudo}) dai meccanismi di autenticazione. Ogni riga ha 4 campi: \texttt{<module-type> <control-flag> <module-path> [arguments]}.
+
+\begin{itemize}
+  \item **Tipi di modulo (\texttt{module-type})**: 1. \texttt{auth}: verifica identità (password, TOTP/MFA \texttt{pam\_google\_authenticator.so}, smartcard). 2. \texttt{account}: verifica validità account (scadenza password, fascia oraria \texttt{pam\_time.so}, restrizioni host \texttt{pam\_access.so}). 3. \texttt{password}: aggiornamento credenziali e complessità (\texttt{pam\_pwquality.so}, \texttt{pam\_unix.so}). 4. \texttt{session}: setup/teardown della sessione (creazione home \texttt{pam\_mkhomedir.so}, limiti risorse \texttt{pam\_limits.so} da \texttt{/etc/security/limits.conf}).
+  \item \textbf{Control Flags critici}:
+  \item \texttt{required}: deve avere successo; se fallisce continua comunque gli altri moduli per non rivelare quale controllo è fallito, poi nega l'accesso.
+  \item \texttt{requisite}: come \texttt{required}, ma interrompe \textbf{immediatamente} la catena al primo fallimento.
+  \item \texttt{sufficient}: se ha successo (e nessun \texttt{required} precedente è fallito), concede subito l'accesso; se fallisce viene ignorato.
+  \item \texttt{optional}: il risultato conta solo se è l'unico modulo per quel tipo.
+  \item \textbf{Lockout dopo tentativi falliti}: modulo moderno **\texttt{pam\_faillock.so}** (sostituisce il deprecato \texttt{pam\_tally2}), gestito con \texttt{faillock --user alice --reset}.
+  \item **Esempio di stack PAM (\texttt{/etc/pam.d/system-auth} estratto)**:
+\end{itemize}
+
+\begin{lstlisting}
+  auth      required    pam_env.so
+  auth      required    pam_faillock.so preauth silent deny=5 unlock_time=900
+  auth      sufficient  pam_unix.so try_first_pass
+  auth      [default=die] pam_faillock.so authfail deny=5 unlock_time=900
+  auth      required    pam_deny.so
+  account   required    pam_faillock.so
+  account   required    pam_unix.so
+\end{lstlisting}
+
+*(Nota d'esame: se un utente fallisce \texttt{pam\_unix.so}, il controllo prosegue su \texttt{pam\_faillock.so authfail} che registra il fallimento; dopo 5 errori, \texttt{preauth} blocca i tentativi successivi per 900s).*
+
+\subsection{SSH Hardening (\texttt{/etc/ssh/sshd\_config} e \texttt{/etc/ssh/sshd\_config.d/*.conf})}
+
+\begin{lstlisting}
+# /etc/ssh/sshd_config.d/99-hardening.conf
+Port 2222
+PermitRootLogin no
+PasswordAuthentication no
+PubkeyAuthentication yes
+PermitEmptyPasswords no
+MaxAuthTries 3
+LoginGraceTime 30
+ClientAliveInterval 300
+ClientAliveCountMax 2
+X11Forwarding no
+AllowGroups ssh-admins
+\end{lstlisting}
+
+\begin{itemize}
+  \item \textbf{Verifica sintassi PRIMA di riavviare} (fondamentale per non chiudersi fuori!): \texttt{sshd -t}.
+  \item \textbf{Chiavi SSH}: \texttt{ssh-keygen -t ed25519 -C "admin@corp"}, distribuzione con \texttt{ssh-copy-id -i \textasciitilde{}/.ssh/id\_ed25519.pub user@host}.
+  \item \textbf{Permessi obbligatori lato server}: \texttt{\textasciitilde{}/.ssh} deve essere \texttt{700}, \texttt{\textasciitilde{}/.ssh/authorized\_keys} deve essere \texttt{600}, la chiave privata client \texttt{600} (se troppo permissivi, \texttt{sshd} ignora silenziosamente la chiave con \texttt{StrictModes yes}).
+  \item \textbf{SSH Agent \& Tunneling}:
+  \item Local Port Forwarding: \texttt{ssh -L 8080:10.0.0.5:80 user@bastion} (accedi a \texttt{localhost:8080} per raggiungere \texttt{10.0.0.5:80} tramite bastion).
+  \item Remote Port Forwarding: \texttt{ssh -R 9000:localhost:3000 user@bastion}.
+  \item Dynamic SOCKS5 Proxy: \texttt{ssh -D 1080 user@bastion}.
+\end{itemize}
+
+\subsection{Auditing (\texttt{auditd}), File Integrity Monitoring (AIDE) e Chroot Jail}
+
+\begin{itemize}
+  \item **\texttt{auditd}**: framework di auditing a livello kernel. Log in \texttt{/var/log/audit/audit.log}, regole persistenti in \texttt{/etc/audit/rules.d/*.rules}.
+\end{itemize}
+
+\begin{lstlisting}
+  # Monitorare ogni scrittura (-w) e modifica attributi (wa) su /etc/passwd con chiave (-k)
+  auditctl -w /etc/passwd -p wa -k identity_changes
+  # Ricerca eventi per chiave e generazione report
+  ausearch -k identity_changes -i
+  aureport --auth --failed
+\end{lstlisting}
+
+\begin{itemize}
+  \item \textbf{AIDE (Advanced Intrusion Detection Environment)}: calcola hash crittografici (SHA-256/512) dei file critici di sistema (\texttt{/etc/aide.conf}), crea un database baseline (\texttt{aide --init}), poi confronta lo stato corrente (\texttt{aide --check}) per rilevare manomissioni (rootkit/backdoor).
+  \item \textbf{Chroot Jail}: isola un processo (es. SFTP-only users con \texttt{ChrootDirectory \%h} in \texttt{sshd\_config}) cambiando la sua directory root \texttt{/} apparente. Nota: \texttt{chroot} \textbf{non} è una sandbox di sicurezza completa per processi privilegiati (root può evadere).
+\end{itemize}
+
+\section{2.2 Identity \& Access Management (IAM)}
+
+\subsection{File di Autenticazione Locale}
+
+\begin{itemize}
+  \item \texttt{/etc/passwd} (\texttt{0644}): \texttt{username:x:UID:GID:GECOS:home:shell}. La \texttt{x} indica che l'hash della password è in \texttt{/etc/shadow}.
+  \item \texttt{/etc/shadow} (\texttt{0000} o \texttt{0640} root:shadow): \texttt{alice:\$6\$salt\$hash...:19800:0:90:7:14::}
+  \item Prefissi algoritmo hash: \texttt{\$1\$} MD5 (deprecato), \texttt{\$5\$} SHA-256, \texttt{\$6\$} SHA-512, \texttt{\$y\$} \textbf{yescrypt} (default moderno Debian/RHEL).
+  \item Account bloccato: \texttt{!} o \texttt{*} all'inizio del campo hash (\texttt{passwd -l} o \texttt{usermod -L}).
+  \item Campi aging (in giorni): \texttt{last\_change : min\_days : max\_days : warn\_days : inactive\_days : expire\_date}. Gestione: \texttt{chage -l alice}, \texttt{chage -M 90 -W 7 alice}, \texttt{chage -d 0 alice} (forza cambio password al prossimo login).
+  \item \texttt{/etc/group} e \texttt{/etc/gshadow}: definizione gruppi e membri supplementari.
+  \item \textbf{Gestione utenti}: \texttt{useradd -m -s /bin/bash -G wheel,docker alice}, \texttt{usermod -aG developers alice} (ATTENZIONE: **\texttt{-aG}**, mai \texttt{-G} da solo altrimenti rimuove l'utente da tutti gli altri gruppi supplementari!), \texttt{userdel -r alice}.
+  \item \textbf{Shell di blocco}: \texttt{/sbin/nologin} o \texttt{/usr/sbin/nologin} (per account di servizio: impedisce login interattivo mostrando un messaggio educato).
+\end{itemize}
+
+\subsection{Privilegi Elevati: \texttt{su} vs \texttt{sudo}}
+
+\begin{itemize}
+  \item \texttt{su -} (o \texttt{su -l}): avvia una \textbf{login shell} completa caricando l'ambiente di \texttt{root} (\texttt{\$PATH}, \texttt{\$HOME}). Senza \texttt{-}, mantiene l'ambiente dell'utente chiamante.
+  \item **\texttt{sudo}\textbf{: delega granulare con logging centralizzato. Si modifica }sempre** con \texttt{visudo} o \texttt{visudo -f /etc/sudoers.d/webadmins} (verifica la sintassi prima di salvare, evitando di rompere \texttt{sudo}).
+\end{itemize}
+
+\begin{lstlisting}
+  # /etc/sudoers.d/webadmins
+  # Sintassi: chi  host=(runas_user:runas_group)  [NOPASSWD:] comandi
+  %webadmins ALL=(root) NOPASSWD: /usr/bin/systemctl restart nginx, /usr/bin/systemctl reload nginx
+\end{lstlisting}
+
+\subsection{Identità Centralizzata: LDAP, SSSD e Kerberos}
+
+\begin{itemize}
+  \item \textbf{LDAP (Lightweight Directory Access Protocol, TCP 389 / LDAPS 636)}: directory gerarchica per utenti/gruppi centralizzati (OpenLDAP, Active Directory, FreeIPA).
+  \item \textbf{Kerberos (UDP/TCP 88)}: protocollo di autenticazione SSO basato su \textbf{ticket} crittografici emessi da un \textbf{KDC} (Key Distribution Center: AS + TGS) senza inviare password in chiaro in rete. Comandi client: \texttt{kinit user@CORP.LOCAL} (ottiene TGT), \texttt{klist} (elenca ticket), \texttt{kdestroy}. Richiede sincronizzazione NTP stretta (\texttt{chronyd}, skew max 5 minuti!).
+  \item \textbf{SSSD (System Security Services Daemon)}: demone moderno (\texttt{/etc/sssd/sssd.conf}, permessi \texttt{0600}) che integra Linux con Active Directory, FreeIPA o LDAP+Kerberos, fornendo caching offline delle credenziali. Join a dominio AD: \texttt{realm discover corp.local} -> \texttt{realm join corp.local -U Administrator}.
+\end{itemize}
+
+\section{2.3 Firewalling Linux: \texttt{firewalld}, \texttt{ufw}, \texttt{nftables}, \texttt{iptables} e NAT}
+
+Sotto il cofano, tutti i firewall Linux moderni operano tramite il framework \textbf{Netfilter} nel kernel. Il backend legacy è \texttt{iptables}, sostituito oggi da **\texttt{nftables}** (usato come backend sia da \texttt{firewalld} sia da \texttt{ufw} nelle distro recenti).
+
+\subsection{1. \texttt{firewalld} (RHEL / Rocky / Fedora / SUSE)}
+
+Basato su \textbf{Zone} (\texttt{public}, \texttt{internal}, \texttt{dmz}, \texttt{trusted}, \texttt{drop}) e separazione tra configurazione \textbf{runtime} (immediata, persa al reload) e \textbf{permanent} (\texttt{--permanent}, applicata dopo \texttt{--reload}).
+
+\begin{lstlisting}
+firewall-cmd --get-default-zone
+firewall-cmd --get-active-zones
+firewall-cmd --list-all --zone=public
+# Aprire servizio o porta in modo permanente e ricaricare
+firewall-cmd --zone=public --add-service=https --permanent
+firewall-cmd --zone=public --add-port=8443/tcp --permanent
+# Rich rule: consentire SSH solo da una subnet specifica
+firewall-cmd --zone=public --add-rich-rule='rule family="ipv4" source address="10.0.10.0/24" service n...
+firewall-cmd --reload
+# Rimuovere un servizio o verificare differenze runtime->permanent: firewall-cmd --runtime-to-permanent
+\end{lstlisting}
+
+\subsection{2. \texttt{ufw} (Uncomplicated Firewall --- Debian / Ubuntu)}
+
+\begin{lstlisting}
+ufw default deny incoming
+ufw default allow outgoing
+ufw allow 22/tcp
+ufw allow from 10.0.10.0/24 to any port 5432 proto tcp
+ufw deny 23/tcp
+ufw enable
+ufw status numbered
+ufw delete 3
+\end{lstlisting}
+
+\subsection{3. \texttt{iptables} e \texttt{nftables}}
+
+\begin{itemize}
+  \item **\texttt{iptables}** (catene \texttt{INPUT}, \texttt{OUTPUT}, \texttt{FORWARD}; tabelle \texttt{filter} default, \texttt{nat}, \texttt{mangle}):
+\end{itemize}
+
+\begin{lstlisting}
+  # Regole stateful + SSH + drop default
+  iptables -A INPUT -m conntrack --ctstate ESTABLISHED,RELATED -j ACCEPT
+  iptables -A INPUT -p tcp --dport 22 -j ACCEPT
+  iptables -P INPUT DROP
+  # NAT Masquerade (router/gateway; richiede sysctl net.ipv4.ip_forward=1)
+  iptables -t nat -A POSTROUTING -o eth0 -j MASQUERADE
+\end{lstlisting}
+
+\begin{itemize}
+  \item **\texttt{nftables}** (\texttt{/etc/nftables.conf}, comando \texttt{nft}): sintassi unificata IPv4/IPv6 (\texttt{inet}), aggiornamenti atomici, tabelle e catene definite dall'utente:
+\end{itemize}
+
+\begin{lstlisting}
+  nft list ruleset
+  nft add rule inet filter input tcp dport 443 accept
+\end{lstlisting}
+
+\section{2.4 Mandatory Access Control (MAC): SELinux vs AppArmor}
+
+Il controllo classico UNIX (rwx + ACL) è \textbf{DAC (Discretionary Access Control)}: il proprietario di un file può decidere chi vi accede, e \texttt{root} può fare tutto. Il \textbf{MAC (Mandatory Access Control)} impone policy centralizzate dal kernel che **neppure \texttt{root} può violare** se un servizio compromesso tenta azioni fuori dal proprio dominio.
+
+\par\vspace{4pt}
+{\footnotesize
+\begin{tabularx}{\textwidth}{>{\raggedright\arraybackslash}p{0.24\textwidth} >{\raggedright\arraybackslash}p{0.28\textwidth} >{\raggedright\arraybackslash}X}
+\toprule
+\textbf{Caratteristica} & \textbf{SELinux (RHEL / Rocky / Fedora)} & \textbf{AppArmor (Ubuntu / Debian / SUSE)} \\
+\midrule
+\textbf{Modello di identificazione} & \textbf{Inode / Label-based} (contesti memorizzati negli xattr del filesystem) & \textbf{Path-based} (regole basate sui percorsi dei file) \\
+\textbf{Modalità operative} & \texttt{Enforcing}, \texttt{Permissive} (logga ma non blocca), \texttt{Disabled} & \texttt{enforce}, \texttt{complain} (logga ma non blocca), \texttt{unconfined} \\
+\textbf{Comportamento su Hard Link / Move} & \texttt{mv} \textbf{preserva} il contesto sorgente (causa classica di denial!); \texttt{cp} eredita quello della destinazione & Dipende dal percorso finale; se un file viene spostato cambia la regola applicata \\
+\textbf{File di configurazione} & \texttt{/etc/selinux/config} & \texttt{/etc/apparmor.d/<profilo>} \\
+\textbf{Comandi di stato} & \texttt{getenforce}, \texttt{sestatus} & \texttt{aa-status} \\
+\textbf{Cambio modalità} & \texttt{setenforce 0} (Permissive) / \texttt{setenforce 1} (Enforcing) & \texttt{aa-complain /usr/sbin/nginx} / \texttt{aa-enforce /usr/sbin/nginx} \\
+\bottomrule
+\end{tabularx}}
+\par\vspace{4pt}
+\subsection{SELinux in Profondità (Molto Testato su XK0-005!)}
+
+Ogni processo, file e porta possiede un \textbf{contesto di sicurezza} a 4 campi: \texttt{user:role:type:level} (es. \texttt{system\_u:object\_r:httpd\_sys\_content\_t:s0}). Il campo più importante nella \textit{Targeted Policy} è il \textbf{Type} (\texttt{*\_t}).
+
+\begin{lstlisting}
+# Visualizzare contesti di file, processi e porte
+ls -Z /var/www/html
+ps -eZ | grep httpd
+semanage port -l | grep http_port_t
+
+# 1. Caso tipico: Web root spostata in /srv/web -> etichettatura persistente!
+semanage fcontext -a -t httpd_sys_content_t "/srv/web(/.*)?"
+restorecon -Rv /srv/web
+# (Nota: chcon -t ... cambia il contesto solo temporaneamente; un restorecon lo annulla!)
+
+# 2. Caso tipico: Apache/Nginx su porta non standard 8081
+semanage port -a -t http_port_t -p tcp 8081
+
+# 3. Booleani SELinux (es. permettere a httpd di connettersi a un DB remoto)
+getsebool -a | grep httpd
+setsebool -P httpd_can_network_connect_db on   # -P = persistente!
+
+# 4. Analisi denial (AVC) e generazione modulo custom
+ausearch -m avc -ts recent
+sealert -a /var/log/audit/audit.log
+audit2allow -a -M my_custom_policy && semodule -i my_custom_policy.pp
+\end{lstlisting}
+
+\subsection{AppArmor in Profondità}
+
+\begin{lstlisting}
+aa-status                              # Mostra profili caricati in enforce/complain
+aa-complain /usr/sbin/smbd             # Passa un profilo in modalita complain
+aa-enforce /usr/sbin/smbd              # Riporta in modalita enforce
+aa-logprof                             # Aggiorna interattivamente i profili leggendo i log
+\end{lstlisting}
+
+\section{2.5 Permessi, Bit Speciali, ACL, Attributi Estesi e Cifratura (LUKS / GPG)}
+
+\subsection{Permessi Standard, \texttt{umask} e Bit Speciali}
+
+\begin{itemize}
+  \item **\texttt{umask}**: sottrae (maschera) bit dai permessi di default (\texttt{666} per file, \texttt{777} per directory). Con \texttt{umask 0022}: file creati come \texttt{644}, directory come \texttt{755}. Con \texttt{umask 0027}: file \texttt{640}, directory \texttt{750}.
+  \item \textbf{Bit Speciali}:
+  \item **SUID (\texttt{4000}, \texttt{u+s}, \texttt{rwsr-xr-x})\textbf{: eseguibile lanciato con i privilegi del }proprietario** del file (es. \texttt{/usr/bin/passwd}).
+  \item **SGID (\texttt{2000}, \texttt{g+s}, \texttt{rwxr-sr-x})\textbf{: su eseguibile usa il gruppo del file; }su directory\textbf{ fa sì che tutti i nuovi file creati ereditino il }gruppo della directory** (fondamentale per directory di team condivise!).
+  \item **Sticky Bit (\texttt{1000}, \texttt{+t}, \texttt{rwxrwxrwt})**: su directory (es. \texttt{/tmp}) impedisce agli utenti di cancellare o rinominare file che non possiedono, anche se hanno permesso \texttt{w} sulla directory.
+  \item *(Se appare una \texttt{S} o \texttt{T} maiuscola significa che manca il sottostante bit \texttt{x}!).*
+\end{itemize}
+
+\subsection{Access Control Lists (ACL)}
+
+Permettono permessi granulari per più utenti/gruppi specifici (indicati da un \texttt{+} in \texttt{ls -l}):
+
+\begin{lstlisting}
+setfacl -m u:alice:rw /srv/project/report.txt       # Permesso per utente alice
+setfacl -m d:g:devs:rwx /srv/project/               # Default ACL ereditata dai nuovi file
+getfacl /srv/project/report.txt                     # Ispezione ACL (controllare sempre 'mask::' e '#e...
+setfacl -m m::rwx /srv/project/report.txt           # Aggiorna la ACL mask se limita i permessi effettivi
+setfacl -x u:alice /srv/project/report.txt          # Rimozione singola entry
+setfacl -b /srv/project/report.txt                  # Rimozione di tutte le ACL
+\end{lstlisting}
+
+*(Per file completi \texttt{nftables.conf}, \texttt{auditd} syscall rules e checklist 10 punti SSH, vedi Deep Dive Tecnico).*
+
+\subsection{Attributi Estesi del Filesystem (\texttt{lsattr} / \texttt{chattr})}
+
+Operano a livello di filesystem (ext4/XFS) e si applicano **anche a \texttt{root}**:
+
+\begin{itemize}
+  \item \texttt{chattr +i /etc/resolv.conf} (\textbf{immutable}): nessuno (neppure \texttt{root}!) può modificare, rinominare o cancellare il file finché non si rimuove con \texttt{chattr -i}.
+  \item \texttt{chattr +a /var/log/secure.log} (\textbf{append-only}): permette solo di accodare nuovi dati, impedendo sovrascrittura o cancellazione (ottimo anti-tampering per i log).
+  \item Ispezione: \texttt{lsattr /etc/resolv.conf}.
+\end{itemize}
+
+\subsection{Cifratura Dischi (LUKS / \texttt{cryptsetup}) e File (GPG)}
+
+\begin{itemize}
+  \item \textbf{LUKS (Linux Unified Key Setup)} --- cifratura a blocchi (data-at-rest):
+\end{itemize}
+
+\begin{lstlisting}
+  cryptsetup luksFormat /dev/sdb1                   # Formatta con header LUKS2 e passphrase
+  cryptsetup open /dev/sdb1 secure_data             # Sblocca in /dev/mapper/secure_data
+  mkfs.ext4 /dev/mapper/secure_data
+  mount /dev/mapper/secure_data /mnt/secure
+  # Chiusura: umount /mnt/secure && cryptsetup close secure_data
+  # Mount automatico al boot: configurare /etc/crypttab + /etc/fstab
+\end{lstlisting}
+
+\begin{itemize}
+  \item \textbf{GPG (GNU Privacy Guard)} --- cifratura asimmetrica/simmetrica e firma file:
+\end{itemize}
+
+\begin{lstlisting}
+  gpg --full-generate-key                           # Genera coppia chiavi pubblica/privata
+  gpg --encrypt --recipient bob@corp.local doc.pdf  # Cifra con chiave PUBBLICA di Bob
+  gpg --decrypt doc.pdf.gpg > doc.pdf               # Bob decifra con la sua chiave PRIVATA
+  gpg --clearsign release.txt                       # Firma digitale (integrita + non ripudio)
+  gpg --symmetric secret.txt                        # Cifratura simmetrica con passphrase
+\end{lstlisting}
+
+\section{2.6 Trappole d'Esame XK0-005 (Dominio 2.0)}
+
+\begin{trapbox}{Attenzione \& Trappola di Produzione}
+**Trappola 1 --- \texttt{mv} vs \texttt{cp} con SELinux**:
+
+Se un file creato in \texttt{/tmp} (\texttt{tmp\_t}) viene \textbf{spostato} (\texttt{mv}) in \texttt{/var/www/html}, **mantiene il contesto \texttt{tmp\_t}** e Apache/Nginx restituirà \texttt{403 Forbidden}! La soluzione canonica è \texttt{restorecon -v /var/www/html/file.html} (non disabilitare SELinux!).
+\end{trapbox}
+
+\begin{trapbox}{Attenzione \& Trappola di Produzione}
+**Trappola 2 --- \texttt{chcon} non è persistente**:
+
+\texttt{chcon} modifica solo gli xattr del file; al primo \texttt{restorecon} o relabel del filesystem la modifica sparisce. Per renderla persistente occorre \texttt{semanage fcontext -a -t ...} seguito da \texttt{restorecon -Rv}.
+\end{trapbox}
+
+\begin{trapbox}{Attenzione \& Trappola di Produzione}
+**Trappola 3 --- \texttt{usermod -G} senza \texttt{-a}**:
+
+\texttt{usermod -G wheel alice} \textbf{rimuove} \texttt{alice} da tutti gli altri gruppi supplementari! Usa sempre \texttt{usermod -aG wheel alice}.
+\end{trapbox}
+
+\begin{trapbox}{Attenzione \& Trappola di Produzione}
+**Trappola 4 --- \texttt{root} non riesce a modificare un file**:
+
+Se nemmeno \texttt{root} riesce a cancellare o modificare un file su un filesystem montato in \texttt{rw}, controlla **\texttt{lsattr}\textbf{ per il bit }\texttt{i}\textbf{ (immutable) o }\texttt{a}** (append-only), e rimuovilo con \texttt{chattr -i}.
+\end{trapbox}
+
+\begin{trapbox}{Attenzione \& Trappola di Produzione}
+**Trappola 5 --- \texttt{firewall-cmd} senza \texttt{--reload}**:
+
+Aggiungere una regola con \texttt{--permanent} \textbf{non} la attiva subito nella configurazione runtime! Bisogna sempre eseguire \texttt{firewall-cmd --reload} (oppure applicarla sia senza sia con \texttt{--permanent}).
+\end{trapbox}
+
+
+\end{document}

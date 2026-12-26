@@ -1,0 +1,199 @@
+\documentclass[aspectratio=169,10pt]{beamer}
+\usetheme{Madrid}
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage[italian]{babel}
+\usepackage{lmodern}
+\usepackage{booktabs}
+\usepackage{tabularx}
+\usepackage{array}
+\usepackage{xcolor}
+\usepackage{listings}
+
+\definecolor{navy}{HTML}{0F172A}
+\definecolor{academicblue}{HTML}{1D4ED8}
+\definecolor{tealaccent}{HTML}{0F766E}
+\definecolor{warmorange}{HTML}{C2410C}
+\definecolor{softbg}{HTML}{F1F5F9}
+
+\setbeamercolor{palette primary}{bg=navy,fg=white}
+\setbeamercolor{palette secondary}{bg=academicblue,fg=white}
+\setbeamercolor{palette tertiary}{bg=tealaccent,fg=white}
+\setbeamercolor{structure}{fg=academicblue}
+\setbeamercolor{frametitle}{bg=navy,fg=white}
+\setbeamercolor{title}{bg=navy,fg=white}
+\setbeamercolor{block title}{bg=academicblue,fg=white}
+\setbeamercolor{block body}{bg=softbg,fg=black}
+\setbeamercolor{block title example}{bg=tealaccent,fg=white}
+\setbeamercolor{block title alerted}{bg=warmorange,fg=white}
+\setbeamertemplate{navigation symbols}{}
+
+\lstset{
+    basicstyle=\ttfamily\scriptsize,
+    backgroundcolor=\color{softbg},
+    frame=single,
+    rulecolor=\color{navy!25},
+    breaklines=true,
+    columns=fullflexible
+}
+
+\title[ISFCE CCE --- Lez. 05]{Lezione 05: 05 --- Forensic Reporting \& Practical Exam Workflow}
+\subtitle{Corso Universitario --- ISFCE CCE}
+\author[Accademia LEARN]{Accademia LEARN}
+\institute[LEARN]{Materiale Didattico Ufficiale}
+\date{A.A. 2026/2027}
+
+\begin{document}
+
+\begin{frame}
+    \titlepage
+\end{frame}
+
+\begin{frame}{Agenda della Lezione 05}
+    \begin{enumerate}
+        \item 1. Come Funzionano i 3 Practical Test Media del CCE
+        \item 2. Workflow Operativo Standard per Ogni Practical Test Media
+        \item 3. Struttura Rigorosa del Forensic Examination Report (Standard CCE)
+        \item 4. Costruzione della Forensic Timeline (MACB \& Plaso/TSK)
+        \item 5. Errori Fatali che Portano alla Bocciatura Pratica CCE
+    \end{enumerate}
+\end{frame}
+
+\begin{frame}[fragile,allowframebreaks]{Inquadramento e Obiettivi}
+\begin{exampleblock}{Nota Accademica}
+\textbf{Peso indicativo d'esame}: \textasciitilde{}15\% (scritto) + \textbf{fattore decisivo (Pass/Fail)} nei 3 Practical Test Media del CCE.\\ \textbf{Obiettivo}: Padroneggiare il workflow operativo completo dei 3 esami pratici ISFCE CCE, redigere un \textit{Forensic Examination Report} ineccepibile, costruire timeline accurate e prevenire tutti gli errori fatali che portano alla bocciatura in sede di revisione indipendente.
+\end{exampleblock}
+\end{frame}
+
+\begin{frame}[fragile,allowframebreaks]{1. Come Funzionano i 3 Practical Test Media del CCE}
+Una volta superato l'esame scritto online (\$\textbackslash{}ge 80\textbackslash{}\%\$), il candidato riceve accesso in sequenza (o in blocco controllato) a \textbf{3 immagini forensi reali} (\textit{Practical Test Media 1, 2 e 3}), ciascuna accompagnata da uno scenario investigativo fittizio (es. frode interna, furto di proprietà intellettuale, abuso di risorse aziendali, illecito informatico).\par\smallskip
+\medskip\textbf{\textcolor{academicblue}{Processo di Valutazione ISFCE (\textit{Independent Peer Review})}}\par\smallskip
+\begin{itemize}
+  \item Ogni report consegnato dal candidato viene valutato da \textbf{esaminatori CCE certificati indipendenti}.
+  \item Non viene valutato solo \textit{cosa} hai trovato, ma \textbf{come lo hai trovato, verificato e documentato}.
+  \item Se il revisore non riesce a verificare le tue affermazioni partendo dal report (mancano path esatti, hash, offset, fuso orario, o ci sono conclusioni speculative non supportate da prove), il test pratico viene \textbf{respinto}.
+\end{itemize}
+\end{frame}
+
+\begin{frame}[fragile,allowframebreaks]{2. Workflow Operativo Standard per Ogni Practical Test Media}
+Seguire rigorosamente questa sequenza in 7 fasi elimina le sviste e garantisce completezza:\par\smallskip
+\begin{lstlisting}
+[1. Ricezione & Verifica Hash] -> [2. Backup Master + Working Copy] -> [3. Disk/Partition/FS Analysis]
+                                                                                     |
+[7. Peer Self-Review & Invio]  <- [6. Stesura Report CCE]  <- [5. Timeline & Correlazione] <- [4. Deep...
+\end{lstlisting}
+\medskip\textbf{\textcolor{academicblue}{Fase 1 --- Ricezione, Verifica Hash e Preparazione Ambiente}}\par\smallskip
+\begin{enumerate}
+  \item Scaricare l'immagine test e calcolare immediatamente \textbf{MD5 e SHA-256}, confrontandoli con gli hash forniti da ISFCE.
+  \item Conservare l'immagine originale intatta in una cartella sola lettura (\texttt{Master\_Evidence/}).
+  \item Creare una copia di lavoro (\texttt{Working\_Copy/}) e verificare che l'hash della copia corrisponda al 100\%.
+  \item Aprire un file di \textbf{Contemporaneous Examination Notes} registrando data/ora UTC, OS della workstation forense e \textbf{versioni esatte di tutti i tool} usati.
+\end{enumerate}
+\medskip\textbf{\textcolor{academicblue}{Fase 2 --- Analisi Strutturale (Low-Level)}}\par\smallskip
+\begin{itemize}
+  \item Verificare lo schema di partizionamento (\texttt{mmls}): controllare eventuali \textbf{partizioni eliminate}, spazio non partizionato (\textit{unpartitioned space}) e settori nascosti tra MBR e prima partizione (LBA 1--2047).
+  \item Analizzare il VBR/Superblock (\texttt{fsstat}): tipo di file system, dimensione cluster, fuso orario, numero di serie del volume (\textit{Volume Serial Number}).
+\end{itemize}
+\medskip\textbf{\textcolor{academicblue}{Fase 3 --- Analisi Sistematica del Contenuto (Checklist Anti-Omissione)}}\par\smallskip
+Eseguire \textbf{tutti} i seguenti controlli su ogni partizione:\par\smallskip
+\begin{enumerate}
+  \item \textbf{File attivi} (inclusi file nascosti e di sistema).
+  \item \textbf{File eliminati} (MFT / Directory Entry + \texttt{\$Recycle.Bin} \texttt{\$I}/\texttt{\$R}).
+  \item \textbf{File Signature Analysis (Signature Mismatch)}: confrontare l'estensione di \textbf{ogni file} con i suoi magic bytes!
+  \item \textbf{Alternate Data Streams (ADS)} (su NTFS).
+  \item \textbf{Unallocated Space \& File Slack}: keyword search (ASCII + UTF-16LE!) e data carving completo (JPEG, PNG, GIF, PDF, ZIP/OOXML, OLE2, LNK, testo).
+  \item \textbf{Metadati interni}: EXIF su tutte le immagini, \texttt{docProps} su documenti Office, metadati PDF, dati in coda al footer (\textit{trailing data} / steganografia).
+  \item \textbf{Artefatti OS/Applicativi}: Registry hives, LNK, Prefetch, Shellbags, Email (\texttt{.pst}, \texttt{.ost}, \texttt{.eml}, \texttt{.mbox}), Browser history/cache/downloads, Chat logs, archivi compressi/protetti da password.
+  \item \textbf{Dual-Tool Verification}: confermare ogni evidenza rilevante con un secondo strumento o ispezione Hex manuale.
+\end{enumerate}
+\end{frame}
+
+\begin{frame}[fragile,allowframebreaks]{3. Struttura Rigorosa del Forensic Examination Report (Standard CCE)}
+Un report CCE professionale deve essere \textbf{chiaro, oggettivo, comprensibile anche a un giudice/giuria non tecnico}, ma tecnicamente inattaccabile nella sezione di dettaglio.\par\smallskip
+\medskip\textbf{\textcolor{academicblue}{Sezioni Obbligatorie del Report CCE}}\par\smallskip
+\par\vspace{4pt}
+{\scriptsize
+\begin{tabularx}{\textwidth}{>{\raggedright\arraybackslash}p{0.24\textwidth} >{\raggedright\arraybackslash}p{0.28\textwidth} >{\raggedright\arraybackslash}X}
+\toprule
+\textbf{\#} & \textbf{Sezione} & \textbf{Contenuto Essenziale Richiesto} \\
+\midrule
+\textbf{1} & \textbf{Title Page \& Case Information} & Titolo del caso, Case Number, data del report, nome/qualifiche dell'esaminatore, committente/richiedente. \\
+\textbf{2} & \textbf{Executive Summary} & Sintesi chiara e non tecnica (max 1 pagina) dello scopo dell'incarico e dei principali risultati oggettivi. Nessuna opinione legale ("colpevole/innocente"). \\
+\textbf{3} & \textbf{Evidence Received \& Chain of Custody} & Elenco reperti/immagini ricevute, identificativi univoci, formato immagine, \textbf{Hash MD5 e SHA-256 di acquisizione e verifica}, integrità confermata. \\
+\textbf{4} & \textbf{Examination Environment \& Methodology} & Workstation usata, elenco di \textbf{tutti i tool forensi con numero di versione esatto}, metodo di validazione, riferimento temporale (UTC + fuso orario del sistema analizzato). \\
+\textbf{5} & \textbf{Disk \& File System Overview} & Geometria dell'immagine, dimensione in byte/settori, tabella partizioni (LBA inizio/fine, tipo), dettagli file system (cluster size, Volume Serial Number, OS rilevato). \\
+\textbf{6} & \textbf{Detailed Examination Findings} & Cuore del report: ogni evidenza presentata con \textbf{percorso completo} (o offset LBA/byte se da unallocated/carving), stato (Attivo/Eliminato/Carved), dimensione, \textbf{hash MD5/SHA-256 del singolo file estratto}, timestamp MACB (in UTC + ora locale se rilevante), e significato tecnico oggettivo. \\
+\textbf{7} & \textbf{Forensic Timeline} & Cronologia ordinata degli eventi chiave (creazione, accesso, modifica, cancellazione, navigazione, collegamento USB) con chiara indicazione della fonte di ogni timestamp (MFT \texttt{\$SI}, \texttt{\$FN}, EXIF, \texttt{\$I}, Registry, EVTX). \\
+\textbf{8} & \textbf{Conclusions (Objective Technical Summary)} & Riepilogo puntuale che collega i fatti tecnici trovati alle domande investigative iniziali, indicando eventuali limiti tecnici (es. file parzialmente sovrascritti o cifrati). \\
+\textbf{9} & \textbf{Appendices \& Exhibits} & Export dei file chiave (o hash list completa), screenshot Hex/artefatti leggibili, log di verifica hash (\texttt{ewfverify} / \texttt{sha256sum}), glossario dei termini tecnici per lettori non specialisti. \\
+\bottomrule
+\end{tabularx}}
+\par\vspace{4pt}
+\end{frame}
+
+\begin{frame}[fragile,allowframebreaks]{4. Costruzione della Forensic Timeline (MACB \& Plaso/TSK)}
+La timeline correla eventi provenienti da fonti eterogenee (file system, Registry, LNK, browser, EXIF, log) per ricostruire la sequenza esatta delle azioni.\par\smallskip
+\medskip\textbf{\textcolor{academicblue}{Significato dei Timestamp MACB (NTFS / FAT)}}\par\smallskip
+\begin{itemize}
+  \item \textbf{M (Modified)}: contenuto del file modificato.
+  \item \textbf{A (Accessed)}: file letto/aperto (su Windows moderni spesso disabilitato per performance via \texttt{NtfsDisableLastAccessUpdate}, tranne su Win10+ in configurazioni specifiche).
+  \item \textbf{C (Changed / MFT Entry Modified --- solo NTFS)}: metadati del record MFT modificati (rinomina, cambio permessi, spostamento).
+  \item \textbf{B (Born / Created)}: creazione del file nel volume corrente.
+\end{itemize}
+\medskip\textbf{\textcolor{academicblue}{Comandi CLI per Timeline Forense con The Sleuth Kit}}\par\smallskip
+\begin{lstlisting}
+# 1. Estrae il bodyfile (formato pipe-delimited) dalla partizione NTFS a LBA 2048
+fls -r -m "C:/" -o 2048 /tmp/evidence.raw > /tmp/bodyfile.txt
+
+# 2. Genera la timeline ordinata cronologicamente in UTC con mactime
+mactime -b /tmp/bodyfile.txt -d -z UTC > /tmp/timeline_utc.csv
+
+# 3. Filtrare la timeline su una finestra temporale di interesse
+mactime -b /tmp/bodyfile.txt -d -z UTC 2026-01-15..2026-01-20 > /tmp/timeline_window.csv
+\end{lstlisting}
+\begin{exampleblock}{Nota Accademica}
+\textbf{Trappola d'esame (FAT vs NTFS Timestamps)}:\\ - \textbf{NTFS} memorizza i timestamp in \textbf{UTC} (formato \texttt{FILETIME} 64-bit, intervalli da 100 nanosecondi dal \texttt{1601-01-01 00:00:00 UTC}).\\ - \textbf{FAT12/16/32} memorizza i timestamp in \textbf{ORA LOCALE} (senza informazione di fuso orario!) e con risoluzione limitata: \textit{Modified} ha risoluzione di \textbf{2 secondi}, \textit{Accessed} memorizza \textbf{solo la DATA} (nessuna ora, quindi \texttt{00:00:00})! Se dimentichi questo dettaglio nella timeline di un'immagine FAT, introdurrai errori di fuso orario e interpretazioni errate.
+\end{exampleblock}
+\end{frame}
+
+\begin{frame}[fragile,allowframebreaks]{5. Errori Fatali che Portano alla Bocciatura Pratica CCE}
+Questa checklist riassume le cause più frequenti di fallimento nei 3 Practical Test Media ISFCE:\par\smallskip
+\par\vspace{4pt}
+{\scriptsize
+\begin{tabularx}{\textwidth}{>{\raggedright\arraybackslash}p{0.20\textwidth} >{\raggedright\arraybackslash}p{0.22\textwidth} >{\raggedright\arraybackslash}p{0.24\textwidth} >{\raggedright\arraybackslash}X}
+\toprule
+\textbf{\#} & \textbf{Errore Fatale} & \textbf{Perché Causa Bocciatura} & \textbf{Come Evitarlo} \\
+\midrule
+\textbf{1} & \textbf{Mancata verifica/documentazione degli Hash} & Non dimostra integrità dell'immagine né dei file estratti (viola FRE 901 e standard ISFCE). & Inserire sempre MD5 + SHA-256 dell'immagine (ricezione + verifica) e di \textbf{ogni singolo file probatorio} citato. \\
+\textbf{2} & \textbf{Non rilevare file rinominati (Signature Mismatch)} & Perdere un \texttt{.zip}, \texttt{.pdf} o \texttt{.jpg} camuffato da \texttt{.dll}/\texttt{.txt} significa perdere evidenze primarie del caso. & Eseguire sempre Signature Analysis su 100\% dei file (es. \texttt{file}, Autopsy File Type ID, X-Ways). \\
+\textbf{3} & \textbf{Ignorare Unallocated Space, File Slack e ADS} & Molte evidenze nei test CCE risiedono in file eliminati, slack space o Alternate Data Streams. & Eseguire carving completo su unallocated + keyword search raw (ASCII \& UTF-16LE) + check ADS. \\
+\textbf{4} & \textbf{Errori di Fuso Orario / Timestamp non specificati} & Riportare date senza indicare se sono UTC o Local Time rende la timeline ambiguamente inutilizzabile in tribunale. & Specificare \textbf{sempre} il fuso orario (\texttt{UTC}) su ogni timestamp e documentare \texttt{TimeZoneInformation}. \\
+\textbf{5} & \textbf{Speculazione o Giudizi Legali ("L'utente è colpevole")} & Viola il Codice Etico ISFCE e l'imparzialità scientifica dell'esperto. & Usare linguaggio rigorosamente fattuale: *"L'account \texttt{jdoe} risultava autenticato al momento della creazione del file..."* --- mai attribuire intenzionalità o colpevolezza. \\
+\textbf{6} & \textbf{Report non riproducibile (mancano path/offset/versioni tool)} & Il revisore indipendente non può verificare da dove provenga il reperto. & Per ogni reperto indicare: Partition, Path completo (o LBA/Byte offset), MFT/Inode \#, Hash, Tool + versione. \\
+\textbf{7} & \textbf{Affidarsi ciecamente a un solo tool senza verifica Hex} & Un bug o una mancata decodifica (es. EXIF comment, trailing data, FAT32 deleted high cluster) passa inosservata. & Verificare sempre manualmente in Hex Editor (\texttt{HxD}/\texttt{xxd}) e incrociare con un secondo tool (TSK + Autopsy/FTK). \\
+\bottomrule
+\end{tabularx}}
+\par\vspace{4pt}
+\medskip\textbf{\textcolor{academicblue}{Checklist Finale Pre-Consegna Report CCE}}\par\smallskip
+\begin{itemize}
+  \item [ ] Hash MD5 e SHA-256 dell'immagine originale verificati e riportati correttamente.
+  \item [ ] Versioni esatte di tutti i tool forensi elencate nella metodologia.
+  \item [ ] Tutti i timestamp etichettati esplicitamente con fuso orario (\texttt{UTC}).
+  \item [ ] Signature mismatch controllato su tutti i file attivi ed eliminati.
+  \item [ ] Unallocated space, File Slack, Recycle Bin, Metadati EXIF/Office/PDF e archivi protetti analizzati.
+  \item [ ] Nessuna speculazione, opinione personale o affermazione di colpevolezza nel testo.
+  \item [ ] Ogni file probatorio referenziato con percorso completo/offset, dimensione e hash univoco.
+\end{itemize}
+\end{frame}
+
+\begin{frame}{Riepilogo e Prossimi Passi}
+    \begin{exampleblock}{Metodo di Studio Universitario}
+        \begin{enumerate}
+            \item Rileggi la \textbf{Dispensa PDF} completa e gli appunti Markdown del capitolo.
+            \item Esegui i laboratori pratici nella cartella \texttt{labs/} del corso.
+            \item Mettiti alla prova con i quesiti in \texttt{exam\_prep/} (se presenti) e consulta i testi in \texttt{BOOKS\_FREE\_PDF/}.
+        \end{enumerate}
+    \end{exampleblock}
+\end{frame}
+
+\end{document}

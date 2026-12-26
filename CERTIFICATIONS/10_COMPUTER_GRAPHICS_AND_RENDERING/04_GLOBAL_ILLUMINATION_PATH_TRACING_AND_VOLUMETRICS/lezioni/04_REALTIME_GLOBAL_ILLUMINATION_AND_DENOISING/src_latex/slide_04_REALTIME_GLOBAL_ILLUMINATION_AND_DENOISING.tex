@@ -1,0 +1,161 @@
+\documentclass[aspectratio=169,10pt]{beamer}
+\usetheme{Madrid}
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage[italian]{babel}
+\usepackage{lmodern}
+\usepackage{booktabs}
+\usepackage{tabularx}
+\usepackage{array}
+\usepackage{xcolor}
+\usepackage{listings}
+
+\definecolor{navy}{HTML}{0F172A}
+\definecolor{academicblue}{HTML}{1D4ED8}
+\definecolor{tealaccent}{HTML}{0F766E}
+\definecolor{warmorange}{HTML}{C2410C}
+\definecolor{softbg}{HTML}{F1F5F9}
+
+\setbeamercolor{palette primary}{bg=navy,fg=white}
+\setbeamercolor{palette secondary}{bg=academicblue,fg=white}
+\setbeamercolor{palette tertiary}{bg=tealaccent,fg=white}
+\setbeamercolor{structure}{fg=academicblue}
+\setbeamercolor{frametitle}{bg=navy,fg=white}
+\setbeamercolor{title}{bg=navy,fg=white}
+\setbeamercolor{block title}{bg=academicblue,fg=white}
+\setbeamercolor{block body}{bg=softbg,fg=black}
+\setbeamercolor{block title example}{bg=tealaccent,fg=white}
+\setbeamercolor{block title alerted}{bg=warmorange,fg=white}
+\setbeamertemplate{navigation symbols}{}
+
+\lstset{
+    basicstyle=\ttfamily\scriptsize,
+    backgroundcolor=\color{softbg},
+    frame=single,
+    rulecolor=\color{navy!25},
+    breaklines=true,
+    columns=fullflexible
+}
+
+\title[04 GLOBAL ILLUMINATION PAT --- Lez. 04]{Lezione 04: 04 --- Real-Time Global Illumination \& Denoising (SVGF)}
+\subtitle{Corso Universitario --- 04 GLOBAL ILLUMINATION PATH TRACING AND VOLUMETRICS}
+\author[Accademia LEARN]{Accademia LEARN}
+\institute[LEARN]{Materiale Didattico Ufficiale}
+\date{A.A. 2026/2027}
+
+\begin{document}
+
+\begin{frame}
+    \titlepage
+\end{frame}
+
+\begin{frame}{Agenda della Lezione 04}
+    \begin{enumerate}
+        \item 1. Radiance Cascades (Alexander Sannikov --- Grinding Gear Games)
+        \item 2. Voxel Cone Tracing (VXGI) \& DDGI
+        \item 3. ReSTIR (Reservoir-based Spatio-Temporal Importance Resampling)
+        \item 4. Unreal Engine 5 Lumen \& Surfel GI
+        \item 5. Real-Time Denoising: SVGF, NRD \& Ray Reconstruction
+    \end{enumerate}
+\end{frame}
+
+\begin{frame}[fragile,allowframebreaks]{Inquadramento e Obiettivi}
+Calcolare Global Illumination dinamica (rimbalzi multipli di luce indiretta + riflessi) a 60 FPS significa dover risolvere l'Equazione del Rendering con un budget di \textbf{0.5 -- 2 raggi per pixel} (invece dei 4.000 raggi del cinema!). Questo capitolo analizza i 6 paradigmi moderni che rendono possibile la GI in tempo reale.\par\smallskip
+\end{frame}
+
+\begin{frame}[fragile,allowframebreaks]{1. Radiance Cascades (Alexander Sannikov --- Grinding Gear Games)}
+Introdotta nel 2023--2024 (\textit{Path of Exile 2}), \textbf{Radiance Cascades} è una delle innovazioni più importanti del decennio per la GI senza rumore Monte Carlo e senza light leaking.\par\smallskip
+\medskip\textbf{\textcolor{academicblue}{Il Teorema della Penombra (Penumbra Theorem)}}\par\smallskip
+Osservazione fisica chiave:\par\smallskip
+\begin{itemize}
+  \item \textbf{Vicino a un oggetto (raggi corti):} La luce cambia rapidamente nello \textbf{spazio} (alte frequenze spaziali, ombre di contatto nitide), ma richiede \textbf{bassa risoluzione angolare} (pochi raggi/direzioni).
+  \item \textbf{Lontano da un oggetto (raggi lunghi):} Le ombre sono morbide (basse frequenze spaziali -> bastano poche probe distanziate), ma servono \textbf{molte direzioni angolari} per non mancare piccole luci lontane (no ringing!).
+\end{itemize}
+\textbf{Funzionamento:} Si costruisce una piramide di \textbf{Cascate} \$c = 0, 1, \textbackslash{}dots, N\$:\par\smallskip
+\begin{itemize}
+  \item \textbf{Cascade 0:} Alta risoluzione spaziale (es. ogni 2x2 pixel), bassa risoluzione angolare (es. 4 direzioni), intervallo raggi \$[0, t\_0]\$.
+  \item \textbf{Cascade \$c+1\$:} Risoluzione spaziale \textbf{dimezzata} per dimensione, risoluzione angolare \textbf{raddoppiata} (o quadruplicata in 3D), intervallo raggi \$[t\_c, t\_\{c+1\}]\$.
+  \item \textbf{Cascade Merging (dall'alto verso il basso):} Per ogni raggio della Cascade \$c\$ che \textbf{non} colpisce nulla entro \$[t\_c, t\_\{c+1\}]\$, si interpola bilinearmente la radianza dalla Cascade \$c+1\$ (sulla stessa direzione) accumulando la trasmittanza \$\textbackslash{}alpha\$.
+  \item \textbf{Risultato:} Costo costante indipendente dal numero di luci, \textbf{zero rumore stocastico} (non richiede nemmeno denoiser pesanti!) e \textbf{zero light leaking}.
+\end{itemize}
+\end{frame}
+
+\begin{frame}[fragile,allowframebreaks]{2. Voxel Cone Tracing (VXGI) \& DDGI}
+\medskip\textbf{\textcolor{academicblue}{2.1 Voxel Cone Tracing (Crassin et al. 2011)}}\par\smallskip
+Voxelizza la scena dinamica in una \textbf{3D Clipmap} (es. \texttt{256\^{}3} voxel attorno alla camera) usando hardware conservative rasterization, inietta la luce diretta nei voxel e genera mipmaps 3D anisotropi. Per calcolare la GI diffusa o speculare in un pixel, si lanciano 5--6 \textbf{coni} che campionano mipmap 3D via via più grossolani lungo la direzione del cono. \textit{Limiti:} Consumo elevato di VRAM/bandwidth, risoluzione limitata dei voxel (light leaking attraverso muri sottili).\par\smallskip
+\medskip\textbf{\textcolor{academicblue}{2.2 DDGI --- Dynamic Diffuse Global Illumination (Majercik / NVIDIA 2019)}}\par\smallskip
+Sostituisce le lightmap statiche con una griglia 3D di \textbf{Irradiance Probes} aggiornate dinamicamente via Hardware Ray Tracing:\par\smallskip
+\begin{enumerate}
+  \item A ogni frame, ogni probe lancia \textasciitilde{}128--256 raggi sferici (sfera di Fibonacci ruotata casualmente).
+  \item Ogni probe memorizza \textbf{due piccole texture ottaedriche} (es. \texttt{8x8} per Irradiance, \texttt{16x16} per Visibility): - \textbf{Irradiance Octahedral Map:} radianza diffusa media filtrata temporalmente (hysteresis \$\textbackslash{}alpha \textbackslash{}approx 0.97\$). - **Chebyshev Visibility Map (\texttt{RG16F}):** memorizza distanza media \$E[r]\$ e distanza quadratica \$E[r\^{}2]\$ per ogni direzione!
+  \item \textbf{Eliminazione del Light Leaking:} Durante il lookup trilineare delle 8 probe attorno a un pixel \$\textbackslash{}mathbf\{x\}\$, DDGI usa la \textbf{disuguaglianza di Chebyshev} sulla Visibility Map della probe per pesare a zero le probe che si trovano "dall'altro lato di un muro".
+  \item \textbf{Probe Relocation \& Classification:} Un compute shader sposta automaticamente le probe che finiscono incastrate dentro i muri e disattiva quelle nello spazio vuoto lontano dalla geometria.
+\end{enumerate}
+\end{frame}
+
+\begin{frame}[fragile,allowframebreaks]{3. ReSTIR (Reservoir-based Spatio-Temporal Importance Resampling)}
+Proposto da Bitterli, Wyman, Pharr et al. (NVIDIA / Dartmouth, SIGGRAPH 2020) e diventato il cuore di \textit{Cyberpunk 2077 Overdrive}, \textit{Alan Wake 2} e \textit{RTXDI}: \textbf{ReSTIR} permette di renderizzare \textbf{milioni di luci dinamiche} (o path tracing completo) con \textbf{1 solo shadow ray per pixel}!\par\smallskip
+\medskip\textbf{\textcolor{academicblue}{3.1 RIS (Resampled Importance Sampling) \& Weighted Reservoir Sampling (WRS)}}\par\smallskip
+Invece di valutare tutte le \$M\$ luci, generiamo \$M\$ candidati leggeri (es. \$M = 32\$ luci a caso) e calcoliamo per ciascuno il peso target \$w\_i = \textbackslash{}frac\{\textbackslash{}hat\{p\}(x\_i)\}\{p(x\_i)\}\$ (dove \$\textbackslash{}hat\{p\}\$ è il contributo stimato senza shadow ray: BRDF \$\textbackslash{}times L\_e \textbackslash{}times G\$). Un \textbf{Reservoir} (solo 16--32 byte per pixel!) seleziona \textbf{1 solo campione vincente} \$y\$ in streaming con memoria \$O(1)\$:\par\smallskip
+\begin{lstlisting}
+struct Reservoir {
+    uint  sampleIdx; // Indice della luce / cammino scelto
+    float wSum;      // Somma dei pesi di tutti i candidati visti
+    uint  M;         // Numero totale di candidati visti
+    float W;         // Peso finale unbiased: W = (1 / p_hat(y)) * (wSum / M)
+};
+
+bool updateReservoir(inout Reservoir r, uint candidateIdx, float weight, float rnd) {
+    r.wSum += weight;
+    r.M += 1;
+    if (rnd < (weight / max(r.wSum, 1e-7))) {
+        r.sampleIdx = candidateIdx;
+        return true;
+    }
+    return false;
+}
+\end{lstlisting}
+\medskip\textbf{\textcolor{academicblue}{3.2 Riutilizzo Temporale e Spaziale (Il Segreto di ReSTIR)}}\par\smallskip
+\begin{itemize}
+  \item \textbf{Temporal Reuse:} Ogni pixel combina il proprio Reservoir con quello dello stesso punto nel \textbf{frame precedente} (via motion vectors). In pochi frame, \$M\$ accumula centinaia di candidati!
+  \item \textbf{Spatial Reuse:} Ogni pixel combina il proprio Reservoir con 3--5 pixel vicini (con normali e profondità simili). I campioni "buoni" trovati da un pixel si propagano istantaneamente ai vicini -> \textbf{M efficace passa da 32 a > 10.000 candidati al costo di 1 shadow ray!}
+  \item \textbf{Evoluzioni:} \textbf{ReSTIR DI} (Direct Illumination su milioni di luci emissive), \textbf{ReSTIR GI} (1-bounce indirect), \textbf{ReSTIR PT} (multi-bounce Path Tracing con \textit{shift mapping} tra pixel per preservare specular/glossy senza bias!).
+\end{itemize}
+\end{frame}
+
+\begin{frame}[fragile,allowframebreaks]{4. Unreal Engine 5 Lumen \& Surfel GI}
+\medskip\textbf{\textcolor{academicblue}{4.1 UE5 Lumen (Software + Hardware Ray Tracing Ibrido)}}\par\smallskip
+Lumen calcola GI dinamica multi-bounce e riflessi speculari \textbf{anche su GPU senza RT Cores} combinando 4 livelli di tracciamento in cascata:\par\smallskip
+\begin{enumerate}
+  \item \textbf{Screen Traces:} Raymarching veloce sul Depth Buffer (dettagli fini vicini, costo bassissimo).
+  \item \textbf{Mesh Signed Distance Fields (Mesh SDF) / Hardware RT:} Se lo screen trace fallisce o esce dallo schermo, passa ai \textbf{Mesh SDF} (o alla TLAS Hardware RT) fino a \textasciitilde{}200 metri.
+  \item \textbf{Global Distance Field:} Per raggi lunghi oltre 200 m.
+  \item \textbf{Surface Cache (Cards) \& Radiance Cache:} Per non dover eseguire material shaders complessi a ogni rimbalzo di un raggio, Lumen cattura offline/asincronamente l'albedo, normale ed emissività di ogni mesh su piccole \textbf{Cards} ortografiche (Surface Cache) e aggiorna lì la luce diretta + multi-bounce! Una \textbf{Screen-Space Radiance Cache} (probe sparse piazzate solo sui pixel visibili) filtra i raggi lunghi.
+\end{enumerate}
+\medskip\textbf{\textcolor{academicblue}{4.2 Surfel GI (EA SEED --- \textit{PICA PICA} / GIBS)}}\par\smallskip
+Piazza dinamicamente dischi orientati (\textbf{Surfels}, \textasciitilde{}100K--500K in una hash grid 3D) sulle superfici visibili della scena. Ogni surfel accumula irradianza lanciando raggi Hardware RT con campionamento adattivo (MSME --- Multi-Scale Mean Estimator), adattandosi istantaneamente a geometrie e luci dinamiche.\par\smallskip
+\end{frame}
+
+\begin{frame}[fragile,allowframebreaks]{5. Real-Time Denoising: SVGF, NRD \& Ray Reconstruction}
+Con 1--2 raggi per pixel, l'immagine grezza è piena di rumore. \textbf{SVGF (Spatiotemporal Variance-Guided Filtering --- Schied et al. 2017)} è l'algoritmo fondamentale di denoising real-time:\par\smallskip
+\medskip\textbf{\textcolor{academicblue}{I 4 Pilastri di SVGF}}\par\smallskip
+\begin{enumerate}
+  \item \textbf{Demodulazione dell'Albedo:} Si divide il segnale grezzo per l'albedo della superficie \textbf{prima} del denoising e lo si rimoltiplica \textbf{dopo}! Così si preserva il 100\% della nitidezza delle texture ad alta frequenza.
+  \item \textbf{Temporal Accumulation:} Riproietta il pixel del frame precedente usando i Motion Vectors; scarta la storia se \texttt{Normal}, \texttt{Depth} o \texttt{MeshID} non combaciano (\textit{disocclusion}).
+  \item \textbf{Variance Estimation:} Calcola media e secondo momento (\$\textbackslash{}mu\_1 = E[L], \textbackslash{}mu\_2 = E[L\^{}2] \textbackslash{}implies \textbackslash{}sigma\^{}2 = \textbackslash{}mu\_2 - \textbackslash{}mu\_1\^{}2\$). Se la storia temporale è corta (< 4 frame), stima la varianza spazialmente su una finestra \$7\textbackslash{}times 7\$.
+  \item \textbf{À-Trous Wavelet Filter (5 iterazioni, step \$1, 2, 4, 8, 16\$):} Un filtro bilaterale sparso con pesi \textbf{edge-stopping} su Profondità (\$w\_z\$), Normale (\$w\_n\$) e \textbf{Luminanza guidata dalla Varianza} (\$w\_l = \textbackslash{}exp\textbackslash{}left(-\textbackslash{}frac\{|L\_p - L\_q|\}\{\textbackslash{}sigma\_l \textbackslash{}sqrt\{\textbackslash{}sigma\^{}2\_p\} + \textbackslash{}epsilon\}\textbackslash{}right)\$): dove la varianza è alta sfoca aggressivamente, dove è già convergente preserva i dettagli fini!
+\end{enumerate}
+\textit{(Oggi affiancato da }\textit{NVIDIA NRD}\textit{ --- ReBLUR / ReLAX --- e da }\textit{DLSS 3.5 Ray Reconstruction}\textit{, che sostituisce i denoiser analitici con una rete neurale addestrata su path tracer offline).}\par\smallskip
+\end{frame}
+
+\begin{frame}{Riepilogo e Prossimi Passi}
+    \begin{exampleblock}{Metodo di Studio Universitario}
+        \begin{enumerate}
+            \item Rileggi la \textbf{Dispensa PDF} completa e gli appunti Markdown del capitolo.
+            \item Esegui i laboratori pratici nella cartella \texttt{labs/} del corso.
+            \item Mettiti alla prova con i quesiti in \texttt{exam\_prep/} (se presenti) e consulta i testi in \texttt{BOOKS\_FREE\_PDF/}.
+        \end{enumerate}
+    \end{exampleblock}
+\end{frame}
+
+\end{document}

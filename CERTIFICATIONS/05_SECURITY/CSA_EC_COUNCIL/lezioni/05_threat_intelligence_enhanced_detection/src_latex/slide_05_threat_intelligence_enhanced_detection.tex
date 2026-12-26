@@ -1,0 +1,172 @@
+\documentclass[aspectratio=169,10pt]{beamer}
+\usetheme{Madrid}
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage[italian]{babel}
+\usepackage{lmodern}
+\usepackage{booktabs}
+\usepackage{tabularx}
+\usepackage{array}
+\usepackage{xcolor}
+\usepackage{listings}
+
+\definecolor{navy}{HTML}{0F172A}
+\definecolor{academicblue}{HTML}{1D4ED8}
+\definecolor{tealaccent}{HTML}{0F766E}
+\definecolor{warmorange}{HTML}{C2410C}
+\definecolor{softbg}{HTML}{F1F5F9}
+
+\setbeamercolor{palette primary}{bg=navy,fg=white}
+\setbeamercolor{palette secondary}{bg=academicblue,fg=white}
+\setbeamercolor{palette tertiary}{bg=tealaccent,fg=white}
+\setbeamercolor{structure}{fg=academicblue}
+\setbeamercolor{frametitle}{bg=navy,fg=white}
+\setbeamercolor{title}{bg=navy,fg=white}
+\setbeamercolor{block title}{bg=academicblue,fg=white}
+\setbeamercolor{block body}{bg=softbg,fg=black}
+\setbeamercolor{block title example}{bg=tealaccent,fg=white}
+\setbeamercolor{block title alerted}{bg=warmorange,fg=white}
+\setbeamertemplate{navigation symbols}{}
+
+\lstset{
+    basicstyle=\ttfamily\scriptsize,
+    backgroundcolor=\color{softbg},
+    frame=single,
+    rulecolor=\color{navy!25},
+    breaklines=true,
+    columns=fullflexible
+}
+
+\title[CSA EC COUNCIL --- Lez. 05]{Lezione 05: Modulo 05 --- Enhanced Incident Detection with Threat Intelligence}
+\subtitle{Corso Universitario --- CSA EC COUNCIL}
+\author[Accademia LEARN]{Accademia LEARN}
+\institute[LEARN]{Materiale Didattico Ufficiale}
+\date{A.A. 2026/2027}
+
+\begin{document}
+
+\begin{frame}
+    \titlepage
+\end{frame}
+
+\begin{frame}{Agenda della Lezione 05}
+    \begin{enumerate}
+        \item 1. I Quattro Livelli di Threat Intelligence
+        \item 2. Il Ciclo di Vita della Threat Intelligence (Intelligence Lifecycle)
+        \item 3. La Piramide del Dolore (Pyramid of Pain --- David Bianco)
+        \item 4. Standard e Piattaforme CTI: STIX, TAXII, MISP, OpenCTI
+        \item 5. Integrazione CTI nel SOC (TIP + SIEM)
+        \item 6. Checklist Rapida Modulo 05
+    \end{enumerate}
+\end{frame}
+
+\begin{frame}[fragile,allowframebreaks]{Inquadramento e Obiettivi}
+La \textbf{Cyber Threat Intelligence (CTI)} trasforma dati grezzi sulle minacce in informazioni contestualizzate e azionabili (\textit{actionable intelligence}) per migliorare rilevazione, prioritizzazione e risposta nel SOC.\par\smallskip
+\end{frame}
+
+\begin{frame}[fragile,allowframebreaks]{1. I Quattro Livelli di Threat Intelligence}
+\par\vspace{4pt}
+{\scriptsize
+\begin{tabularx}{\textwidth}{>{\raggedright\arraybackslash}p{0.20\textwidth} >{\raggedright\arraybackslash}p{0.22\textwidth} >{\raggedright\arraybackslash}p{0.24\textwidth} >{\raggedright\arraybackslash}X}
+\toprule
+\textbf{Tipo di CTI} & \textbf{Pubblico Target} & \textbf{Orizzonte Temporale} & \textbf{Contenuto Tipico} \\
+\midrule
+\textbf{Strategic} & CISO, Board, Executive & Lungo termine & Trend geopolitici, impatti di business, rischi di settore \\
+\textbf{Tactical} & SOC Manager, Threat Hunters, Architetti & Medio termine & TTP (Tattiche, Tecniche, Procedure) degli avversari \\
+\textbf{Operational} & Incident Responders, Tier 2/3 & Breve-medio termine & Dettagli su campagne attive, infrastrutture e obiettivi imminenti \\
+\textbf{Technical} & SIEM, Firewall, EDR, Analisti Tier 1 & Immediato / Breve & IoC specifici (IP, domini, URL, hash) consumabili via feed \\
+\bottomrule
+\end{tabularx}}
+\par\vspace{4pt}
+\begin{exampleblock}{Nota Accademica}
+\textbf{Trappola d'esame}: Non confondere \textbf{Tactical} (TTP degli attaccanti, utili per progettare difese e hunting) con \textbf{Technical} (IoC grezzi come IP/hash che scadono rapidamente).
+\end{exampleblock}
+\end{frame}
+
+\begin{frame}[fragile,allowframebreaks]{2. Il Ciclo di Vita della Threat Intelligence (Intelligence Lifecycle)}
+\begin{lstlisting}
+[ 1. Planning & Direction ] -> [ 2. Collection ] -> [ 3. Processing ]
+             ^                                              |
+             |                                              v
+ [ 6. Feedback & Review ]  <- [ 5. Dissemination ] <- [ 4. Analysis ]
+\end{lstlisting}
+\begin{enumerate}
+  \item \textbf{Planning \& Direction:} Definizione dei \textit{Priority Intelligence Requirements (PIR)} in base agli asset critici.
+  \item \textbf{Collection:} Raccolta dati da fonti interne (log SOC, incidenti passati) ed esterne (OSINT, ISAC, feed commerciali).
+  \item \textbf{Processing:} Normalizzazione, deduplica e strutturazione dei dati grezzi (es. in formato STIX).
+  \item \textbf{Analysis:} Valutazione di affidabilità della fonte, rilevanza per l'azienda e correlazione con l'ambiente interno.
+  \item \textbf{Dissemination:} Distribuzione mirata (feed automatici al SIEM, report esecutivi al management).
+  \item \textbf{Feedback:} Verifica dell'efficacia della CTI prodotta per affinare i requisiti futuri.
+\end{enumerate}
+\end{frame}
+
+\begin{frame}[fragile,allowframebreaks]{3. La Piramide del Dolore (Pyramid of Pain --- David Bianco)}
+Indica quanto è difficile (\textit{doloroso}) per un attaccante cambiare un determinato indicatore una volta che il SOC lo rileva e blocca:\par\smallskip
+\begin{lstlisting}
+                  /\
+                 /  \        TTPs (Tough!)        <- Massima efficacia difensiva
+                /----\
+               /      \      Tools (Challenging)
+              /--------\
+             /          \    Network/Host Artifacts (Annoying)
+            /------------\
+           /              \  Domain Names (Simple)
+          /----------------\
+         /                  \ IP Addresses (Easy)
+        /--------------------\
+       /                      \ Hash Values (Trivial) <- Facili da cambiare
+      /------------------------\
+\end{lstlisting}
+\begin{itemize}
+  \item \textbf{Lezione per il SOC:} Basarsi solo su hash e IP (base della piramide) offre protezione effimera. Integrare rilevazioni basate su \textbf{artefatti} e \textbf{TTP} (vertice) garantisce resilienza a lungo termine.
+\end{itemize}
+\end{frame}
+
+\begin{frame}[fragile,allowframebreaks]{4. Standard e Piattaforme CTI: STIX, TAXII, MISP, OpenCTI}
+\par\vspace{4pt}
+{\scriptsize
+\begin{tabularx}{\textwidth}{>{\raggedright\arraybackslash}p{0.24\textwidth} >{\raggedright\arraybackslash}p{0.28\textwidth} >{\raggedright\arraybackslash}X}
+\toprule
+\textbf{Standard / Tool} & \textbf{Ruolo} & \textbf{Dettagli Chiave per l'Esame} \\
+\midrule
+\textbf{STIX} (\textit{Structured Threat Information Expression}) & \textbf{Formato / Linguaggio} & Schema standard (JSON in STIX 2.x) per descrivere IoC, campagne, TTP e relazioni tra entità \\
+\textbf{TAXII} (\textit{Trusted Automated Exchange of Intelligence Information}) & \textbf{Protocollo di Trasporto} & Protocollo applicativo su HTTPS per scambiare pacchetti STIX in modalità \textit{Collection} o \textit{Channel} \\
+\textbf{MISP} & \textbf{Threat Sharing Platform} & Piattaforma open-source molto diffusa per raccolta, correlazione e condivisione di IoC tra organizzazioni/ISAC \\
+\textbf{OpenCTI} & \textbf{Knowledge Management TIP} & Piattaforma strutturata su STIX 2.1 per gestire relazioni tra minacce, report e integrazione con SIEM/SOAR \\
+\bottomrule
+\end{tabularx}}
+\par\vspace{4pt}
+\medskip\textbf{\textcolor{academicblue}{Quando usare STIX vs TAXII}}\par\smallskip
+\begin{itemize}
+  \item \textbf{STIX} risponde a \textit{"Come descrivo la minaccia?"} (contenuto).
+  \item \textbf{TAXII} risponde a \textit{"Come trasmetto la descrizione in modo automatizzato?"} (trasporto).
+\end{itemize}
+\begin{exampleblock}{Nota Accademica}
+\textbf{Trappola d'esame}: All'esame è frequente trovare domande che scambiano STIX e TAXII. Ricorda: \textbf{STIX = Structure} (formato dati), \textbf{TAXII = Transport} (il "taxi" che trasporta i dati).
+\end{exampleblock}
+\end{frame}
+
+\begin{frame}[fragile,allowframebreaks]{5. Integrazione CTI nel SOC (TIP + SIEM)}
+Una \textbf{Threat Intelligence Platform (TIP)} aggrega feed multipli, rimuove duplicati, assegna uno \textit{score di confidenza} e inoltra al SIEM solo gli indicatori validati e aggiornati (con \textit{aging/expiration} automatica per evitare falsi positivi dovuti a IP riciclati).\par\smallskip
+\end{frame}
+
+\begin{frame}[fragile,allowframebreaks]{6. Checklist Rapida Modulo 05}
+\begin{itemize}
+  \item [ ] Distinguo i 4 tipi di CTI (Strategic, Tactical, Operational, Technical).
+  \item [ ] Conosco l'ordine dei 6 livelli della Pyramid of Pain dal più semplice (Hash) al più difficile (TTP).
+  \item [ ] Non confondo mai STIX (formato) e TAXII (trasporto).
+  \item [ ] Comprendo l'importanza di \textit{confidence scoring} e \textit{indicator expiration} nella TIP per evitare FP nel SIEM.
+\end{itemize}
+\end{frame}
+
+\begin{frame}{Riepilogo e Prossimi Passi}
+    \begin{exampleblock}{Metodo di Studio Universitario}
+        \begin{enumerate}
+            \item Rileggi la \textbf{Dispensa PDF} completa e gli appunti Markdown del capitolo.
+            \item Esegui i laboratori pratici nella cartella \texttt{labs/} del corso.
+            \item Mettiti alla prova con i quesiti in \texttt{exam\_prep/} (se presenti) e consulta i testi in \texttt{BOOKS\_FREE\_PDF/}.
+        \end{enumerate}
+    \end{exampleblock}
+\end{frame}
+
+\end{document}

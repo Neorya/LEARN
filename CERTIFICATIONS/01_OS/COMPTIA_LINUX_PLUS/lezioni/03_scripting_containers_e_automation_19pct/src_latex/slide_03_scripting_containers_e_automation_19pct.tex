@@ -1,0 +1,377 @@
+\documentclass[aspectratio=169,10pt]{beamer}
+\usetheme{Madrid}
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage[italian]{babel}
+\usepackage{lmodern}
+\usepackage{booktabs}
+\usepackage{tabularx}
+\usepackage{array}
+\usepackage{xcolor}
+\usepackage{listings}
+
+\definecolor{navy}{HTML}{0F172A}
+\definecolor{academicblue}{HTML}{1D4ED8}
+\definecolor{tealaccent}{HTML}{0F766E}
+\definecolor{warmorange}{HTML}{C2410C}
+\definecolor{softbg}{HTML}{F1F5F9}
+
+\setbeamercolor{palette primary}{bg=navy,fg=white}
+\setbeamercolor{palette secondary}{bg=academicblue,fg=white}
+\setbeamercolor{palette tertiary}{bg=tealaccent,fg=white}
+\setbeamercolor{structure}{fg=academicblue}
+\setbeamercolor{frametitle}{bg=navy,fg=white}
+\setbeamercolor{title}{bg=navy,fg=white}
+\setbeamercolor{block title}{bg=academicblue,fg=white}
+\setbeamercolor{block body}{bg=softbg,fg=black}
+\setbeamercolor{block title example}{bg=tealaccent,fg=white}
+\setbeamercolor{block title alerted}{bg=warmorange,fg=white}
+\setbeamertemplate{navigation symbols}{}
+
+\lstset{
+    basicstyle=\ttfamily\scriptsize,
+    backgroundcolor=\color{softbg},
+    frame=single,
+    rulecolor=\color{navy!25},
+    breaklines=true,
+    columns=fullflexible
+}
+
+\title[COMPTIA LINUX PLUS --- Lez. 03]{Lezione 03: Dominio 3.0 --- Scripting, Containers, and Automation (19\% dell'Esame XK0-005)}
+\subtitle{Corso Universitario --- COMPTIA LINUX PLUS}
+\author[Accademia LEARN]{Accademia LEARN}
+\institute[LEARN]{Materiale Didattico Ufficiale}
+\date{A.A. 2026/2027}
+
+\begin{document}
+
+\begin{frame}
+    \titlepage
+\end{frame}
+
+\begin{frame}{Agenda della Lezione 03}
+    \begin{enumerate}
+        \item 3.1 Bash Scripting Avanzato
+        \item 3.2 Container Management (Docker \& Podman)
+        \item 3.3 Controllo di Versione con Git
+        \item 3.4 Infrastructure as Code (IaC), Automazione e CI/CD
+        \item 3.5 Trappole d'Esame XK0-005 (Dominio 3.0)
+    \end{enumerate}
+\end{frame}
+
+\begin{frame}[fragile,allowframebreaks]{Inquadramento e Obiettivi}
+Il Dominio 3.0 vale il \textbf{19\%} dell'esame CompTIA Linux+ XK0-005 e riflette l'evoluzione moderna del sistemista Linux verso ruoli DevOps/SRE. Copre la programmazione shell \textbf{Bash} di livello produttivo, la gestione dei \textbf{container} (Docker e Podman), il controllo di versione \textbf{Git} e gli strumenti di \textbf{Infrastructure as Code (IaC)} e automazione (Ansible, Terraform, Cloud-init, CI/CD).\par\smallskip
+\end{frame}
+
+\begin{frame}[fragile,allowframebreaks]{3.1 Bash Scripting Avanzato}
+\medskip\textbf{\textcolor{academicblue}{Struttura, Shebang, Exit Codes e Modalità Difensiva}}\par\smallskip
+Uno script Bash affidabile inizia con lo shebang e le opzioni di sicurezza:\par\smallskip
+\begin{lstlisting}
+#!/usr/bin/env bash
+set -euo pipefail
+# -e (errexit): termina subito se un comando restituisce exit code != 0
+# -u (nounset): errore se si referenzia una variabile non definita
+# -o pipefail: una pipeline fallisce se QUALSIASI comando nella pipe fallisce (non solo l'ultimo)
+# -x (xtrace): attiva il debugging stampando ogni comando espanso (utile con bash -x script.sh)
+\end{lstlisting}
+\begin{itemize}
+  \item **Exit Code (\texttt{\$?})**: \texttt{0} significa successo; \texttt{1--255} indica errore (\texttt{126} permesso negato / non eseguibile, \texttt{127} comando non trovato, \texttt{130} interrotto con \texttt{Ctrl+C}).
+  \item \textbf{Variabili speciali}:
+  \item \texttt{\$0}: nome dello script; \texttt{\$1..\$9}, \texttt{\$\{10\}}: parametri posizionali.
+  \item \texttt{\$\#}: numero di argomenti passati.
+  \item \texttt{"\$@"}: tutti gli argomenti preservando gli spazi individuali (preferire sempre \texttt{"\$@"} rispetto a \texttt{\$*}).
+  \item \texttt{\$\$}: PID della shell corrente; \texttt{\$!}: PID dell'ultimo processo avviato in background.
+\end{itemize}
+\medskip\textbf{\textcolor{academicblue}{Quoting, Espansioni e Array}}\par\smallskip
+\begin{itemize}
+  \item **Single quotes (\texttt{'...'})**: testo letterale, nessuna espansione (\texttt{'\$USER'} stampa \texttt{\$USER}).
+  \item **Double quotes (\texttt{"..."})**: preserva gli spazi (evita word splitting) ma espande \texttt{\$VAR}, \texttt{\$(cmd)} e \texttt{\$((expr))}.
+  \item \textbf{Command substitution}: \texttt{\$(date +\%F)} (preferito al legacy `\texttt{ }date +\%F\texttt{ }` perché annidabile).
+  \item \textbf{Arithmetic expansion}: \texttt{count=\$((count + 1))}.
+  \item \textbf{Array indicizzati e associativi}:
+\end{itemize}
+\begin{lstlisting}
+  servers=("web01" "web02" "db01")
+  echo "Primo: ${servers[0]}, Totale: ${#servers[@]}"
+  for s in "${servers[@]}"; do echo "Checking $s"; done
+
+  declare -A ports=([http]=80 [https]=443 [ssh]=22)
+  echo "HTTPS port: ${ports[https]}"
+\end{lstlisting}
+\medskip\textbf{\textcolor{academicblue}{Test Condizionali (\texttt{[ ]} vs \texttt{[[ ]]}), \texttt{if/elif/case} e Cicli}}\par\smallskip
+\begin{itemize}
+  \item \texttt{[ ... ]} (POSIX \texttt{test}): richiede quoting rigoroso e \texttt{-a}/\texttt{-o}.
+  \item \texttt{[[ ... ]]} (Bash extended test): più sicuro, supporta \texttt{\&\&}, \texttt{||}, pattern matching (\texttt{== *.log}) e regex (\texttt{=\textasciitilde{} \^{}[0-9]+\$}) senza word splitting.
+\end{itemize}
+\par\vspace{4pt}
+{\scriptsize
+\begin{tabularx}{\textwidth}{>{\raggedright\arraybackslash}p{0.24\textwidth} >{\raggedright\arraybackslash}p{0.28\textwidth} >{\raggedright\arraybackslash}X}
+\toprule
+\textbf{Categoria} & \textbf{Operatori Principali} & \textbf{Significato} \\
+\midrule
+\textbf{File} & \texttt{-e}, \texttt{-f}, \texttt{-d}, \texttt{-L}, \texttt{-r}, \texttt{-w}, \texttt{-x}, \texttt{-s} & Esiste, file regolare, directory, symlink, leggibile, scrivibile, eseguibile, non vuoto (\texttt{> 0 byte}) \\
+\textbf{Stringhe} & \texttt{-z "\$s"}, \texttt{-n "\$s"}, \texttt{==}, \texttt{!=} & Vuota, non vuota, uguale, diversa \\
+\textbf{Interi} & \texttt{-eq}, \texttt{-ne}, \texttt{-gt}, \texttt{-ge}, \texttt{-lt}, \texttt{-le} & \texttt{=}, \texttt{!=}, \texttt{>}, \texttt{>=}, \texttt{<}, \texttt{<=} (NON usare \texttt{>} per numeri in \texttt{[ ]}!) \\
+\bottomrule
+\end{tabularx}}
+\par\vspace{4pt}
+\begin{lstlisting}
+# Esempio combinato: if/elif, case, cicli, funzioni e getopts
+#!/usr/bin/env bash
+set -euo pipefail
+
+log_msg() {
+    local level="$1"
+    local msg="$2"
+    printf '[%s] [%s] %s\n' "$(date '+%F %T')" "$level" "$msg" >&2
+}
+
+ACTION="status"
+while getopts ":a:h" opt; do
+    case "$opt" in
+        a) ACTION="$OPTARG" ;;
+        h) echo "Uso: $0 -a <start|stop|status>"; exit 0 ;;
+        \?) log_msg "ERROR" "Opzione non valida: -$OPTARG"; exit 2 ;;
+# ...
+\end{lstlisting}
+\begin{itemize}
+  \item **Ciclo \texttt{while read}** sicuro per leggere file riga per riga:
+\end{itemize}
+\begin{lstlisting}
+  while IFS=: read -r user _ uid gid _ home shell; do
+      [[ "$uid" -ge 1000 && "$shell" != *nologin ]] && echo "$user ($uid) -> $home"
+  done < /etc/passwd
+\end{lstlisting}
+\medskip\textbf{\textcolor{academicblue}{Redirezioni I/O, Pipe e Elaborazione Testo (\texttt{grep}, \texttt{sed}, \texttt{awk}, \texttt{cut}, \texttt{tr}, \texttt{xargs})}}\par\smallskip
+\begin{itemize}
+  \item \textbf{File Descriptors}: \texttt{0} (\texttt{stdin}), \texttt{1} (\texttt{stdout}), \texttt{2} (\texttt{stderr}).
+  \item \texttt{cmd > out.log 2>\&1} (oppure \texttt{cmd \&> out.log} in Bash): redirige sia stdout che stderr nello stesso file. \textbf{Attenzione all'ordine}: \texttt{cmd 2>\&1 > out.log} manda stderr al vecchio stdout (terminale) e poi stdout al file!
+  \item \texttt{cmd 2>/dev/null}: scarta gli errori.
+  \item \texttt{cmd | tee output.log}: stampa su stdout \textbf{e} salva contemporaneamente su file (\texttt{tee -a} in append).
+  \item Here-document (\texttt{<<'EOF'}): passa blocchi multilinea a \texttt{stdin} (quotare \texttt{'EOF'} disabilita l'espansione variabili).
+  \item \textbf{Text Processing Toolkit}:
+  \item **\texttt{grep}**: \texttt{-E} (regex estese), \texttt{-i} (case-insensitive), \texttt{-v} (inverti match), \texttt{-r} (ricorsivo), \texttt{-c} (conteggio), \texttt{-o} (solo match).
+\end{itemize}
+\begin{lstlisting}
+    grep -Ei "error|crit|fail" /var/log/syslog | grep -v "ignored"
+\end{lstlisting}
+\begin{itemize}
+  \item **\texttt{sed}** (Stream Editor):
+\end{itemize}
+\begin{lstlisting}
+    sed -i.bak 's/^PermitRootLogin.*/PermitRootLogin no/' /etc/ssh/sshd_config
+    sed -n '10,20p' /var/log/messages          # Stampa solo righe 10..20
+    sed '/^#/d; /^$/d' /etc/sysctl.conf        # Rimuove commenti e righe vuote
+\end{lstlisting}
+\begin{itemize}
+  \item **\texttt{awk}** (elaborazione colonnare e aggregazioni):
+\end{itemize}
+\begin{lstlisting}
+    # Stampa username e shell degli utenti con UID >= 1000
+    awk -F: '$3 >= 1000 {print $1, $7}' /etc/passwd
+    # Somma i byte trasferiti nella colonna 10 di un access log Nginx
+    awk '{sum += $10} END {print "Totale MB:", sum/1048576}' /var/log/nginx/access.log
+\end{lstlisting}
+\begin{itemize}
+  \item **\texttt{cut} / \texttt{tr} / \texttt{sort} / \texttt{uniq}**:
+\end{itemize}
+\begin{lstlisting}
+    # Top 5 IP per numero di richieste in un log
+    cut -d' ' -f1 /var/log/nginx/access.log | sort | uniq -c | sort -nr | head -n 5
+    echo "hello world" | tr '[:lower:]' '[:upper:]'
+\end{lstlisting}
+\end{frame}
+
+\begin{frame}[fragile,allowframebreaks]{3.2 Container Management (Docker \& Podman)}
+I container isolano i processi condividendo il \textbf{kernel dell'host} tramite due primitive Linux:\par\smallskip
+\begin{itemize}
+  \item \textbf{Namespaces} (isolamento visibilità): \texttt{pid} (processi), \texttt{net} (interfacce/porte), \texttt{mnt} (filesystem), \texttt{ipc}, \texttt{uts} (hostname), \texttt{user} (UID/GID mapping).
+  \item \textbf{cgroups v2} (Control Groups): limitazione e accounting delle risorse (CPU, RAM, I/O).
+\end{itemize}
+\medskip\textbf{\textcolor{academicblue}{Docker vs Podman (Architettura a Confronto)}}\par\smallskip
+\par\vspace{4pt}
+{\scriptsize
+\begin{tabularx}{\textwidth}{>{\raggedright\arraybackslash}p{0.24\textwidth} >{\raggedright\arraybackslash}p{0.28\textwidth} >{\raggedright\arraybackslash}X}
+\toprule
+\textbf{Caratteristica} & \textbf{Docker} & \textbf{Podman (RHEL / Red Hat ecosystem)} \\
+\midrule
+\textbf{Architettura} & Client-Server con demone persistente \texttt{dockerd} (di default eseguito come \texttt{root}) & \textbf{Daemonless} (modello fork/exec diretto via \texttt{conmon} + \texttt{crun}/\texttt{runc}) \\
+\textbf{Rootless} & Supportato con configurazione extra & \textbf{Rootless nativo out-of-the-box} (maggiore sicurezza) \\
+\textbf{Pod nativi} & No (usa Docker Compose) & \textbf{Sì} (\texttt{podman pod create}), compatibile con YAML Kubernetes (\texttt{podman generate kube}) \\
+\textbf{Integrazione Systemd} & Gestito dal demone Docker (\texttt{--restart=always}) & Integrazione nativa tramite \textbf{Quadlet} o \texttt{podman generate systemd} \\
+\textbf{Compatibilità CLI \& OCI} & Immagini OCI / \texttt{Dockerfile} & CLI drop-in compatibile (\texttt{alias docker=podman}), supporta \texttt{Containerfile} e \texttt{Dockerfile} \\
+\bottomrule
+\end{tabularx}}
+\par\vspace{4pt}
+\medskip\textbf{\textcolor{academicblue}{\texttt{Dockerfile} / \texttt{Containerfile} Best Practice (Multi-Stage Build)}}\par\smallskip
+\begin{lstlisting}
+# Stage 1: Build
+FROM python:3.12-slim AS builder
+WORKDIR /app
+COPY requirements.txt .
+RUN pip install --no-cache-dir --prefix=/install -r requirements.txt
+
+# Stage 2: Runtime minimale e non-root
+FROM python:3.12-slim
+WORKDIR /app
+COPY --from=builder /install /usr/local
+COPY app.py .
+RUN useradd -r -u 1001 appuser
+USER appuser
+EXPOSE 8080
+ENV APP_ENV=production
+ENTRYPOINT ["python3"]
+# ...
+\end{lstlisting}
+\begin{itemize}
+  \item **\texttt{COPY} vs \texttt{ADD}**: preferire \texttt{COPY}; \texttt{ADD} estrae automaticamente archivi \texttt{.tar} locali e può scaricare URL (comportamento spesso indesiderato).
+  \item **\texttt{ENTRYPOINT} vs \texttt{CMD}**: \texttt{ENTRYPOINT} definisce l'eseguibile fisso del container; \texttt{CMD} fornisce argomenti di default sovrascrivibili da CLI (\texttt{docker run img custom\_arg}).
+\end{itemize}
+\medskip\textbf{\textcolor{academicblue}{Comandi Operativi Container, Volumi e Reti}}\par\smallskip
+\begin{lstlisting}
+# Build, Tag, Login e Push verso un registro
+podman build -t registry.corp.local/apps/api:1.0 .
+podman login registry.corp.local
+podman push registry.corp.local/apps/api:1.0
+
+# Run con porta, env, limiti risorse e volume persistente
+podman run -d --name api-prod \
+  -p 8080:8080 \
+  --memory=512m --cpus=1 \
+  -v api_data:/var/lib/app \
+  -v /srv/config:/etc/app:ro,Z \
+  registry.corp.local/apps/api:1.0
+# Nota SELinux su Podman/Docker: :Z etichetta il bind mount per uso esclusivo del container; :z condiv...
+
+# Diagnostica e ispezione
+podman ps -a
+# ...
+\end{lstlisting}
+\begin{itemize}
+  \item \textbf{Storage persistente}:
+  \item \textbf{Named Volume} (\texttt{-v api\_data:/data}): gestito dal container engine, portabile, ideale per database.
+  \item \textbf{Bind Mount} (\texttt{-v /host/dir:/container/dir}): mappa una directory specifica dell'host (attenzione a permessi UID e flag SELinux \texttt{:Z}/\texttt{:z}).
+  \item \textbf{tmpfs Mount} (\texttt{--tmpfs /run/secrets}): solo in RAM, mai scritto su disco.
+  \item \textbf{Networking Container}:
+  \item \texttt{bridge} (default): rete virtuale NAT isolata sull'host. \textbf{Attenzione d'esame}: sulla rete \texttt{bridge} predefinita di Docker (\texttt{docker0}) i container \textbf{non} si risolvono per nome DNS (solo per IP); creando una \textbf{user-defined bridge} (\texttt{docker network create app-net}) viene abilitato il DNS interno automatico!
+  \item \texttt{host}: il container condivide lo stack di rete dell'host (nessun NAT, prestazioni massime, nessun isolamento porte).
+  \item \texttt{none}: nessuna interfaccia di rete (solo \texttt{lo}).
+  \item \texttt{overlay}: rete multi-host (Docker Swarm / orchestratori).
+  \item **Cleanup sicuro negli script Bash con \texttt{trap}**:
+\end{itemize}
+\begin{lstlisting}
+  TMPDIR="$(mktemp -d)"
+  trap 'rm -rf "$TMPDIR"' EXIT INT TERM
+\end{lstlisting}
+\begin{itemize}
+  \item **Segreti in Ansible (\texttt{ansible-vault})**: cifra credenziali/variabili con \texttt{ansible-vault create secrets.yml} ed esegue con \texttt{ansible-playbook site.yml --ask-vault-pass}. *(Per esempi completi di Podman Quadlet e \texttt{\#cloud-config} Cloud-init, vedi Deep Dive Tecnico).*
+  \item \textbf{Orchestrazione (Docker Compose \& Kubernetes)}:
+  \item \textbf{Compose} (\texttt{compose.yaml}): definisce stack multi-container su un singolo host (\texttt{docker compose up -d}).
+  \item \textbf{Kubernetes}: orchestrazione cluster multi-nodo; componenti chiave: \textbf{Control Plane} (\texttt{kube-apiserver}, \texttt{etcd}, \texttt{kube-scheduler}, \texttt{kube-controller-manager}) e \textbf{Worker Nodes} (\texttt{kubelet}, \texttt{kube-proxy}, container runtime \texttt{containerd}/\texttt{CRI-O}). Oggetti base: \textbf{Pod}, \textbf{Deployment} (replica + rolling update), \textbf{Service} (ClusterIP/NodePort/LoadBalancer), \textbf{Ingress}, \textbf{PersistentVolume}.
+\end{itemize}
+\end{frame}
+
+\begin{frame}[fragile,allowframebreaks]{3.3 Controllo di Versione con Git}
+\medskip\textbf{\textcolor{academicblue}{Comandi Git Essenziali per XK0-005}}\par\smallskip
+\begin{lstlisting}
+git clone https://git.corp.local/infra/scripts.git
+git status
+git diff                         # Modifiche non staged; git diff --staged per modifiche staged
+git add -p                       # Staging interattivo per hunk
+git commit -m "fix: handle empty mount point in backup script"
+git log --oneline --graph --all
+
+# Branching, Merging e Rebasing
+git switch -c feat/lvm-check     # Crea e passa al nuovo branch (equivalente moderno di checkout -b)
+git switch main
+git merge feat/lvm-check         # Unisce mantenendo la storia (crea merge commit se divergenza)
+git rebase main                  # Riapplica i commit del branch corrente in cima a main (storia linea...
+
+# Operazioni avanzate
+git stash push -m "wip"          # Salva modifiche locali sporche temporaneamente; git stash pop
+git cherry-pick <commit-hash>    # Applica un singolo commit specifico sul branch corrente
+# ...
+\end{lstlisting}
+\begin{itemize}
+  \item **\texttt{.gitignore}**: esclude file temporanei, log, chiavi private (\texttt{*.key}, \texttt{.env}, \texttt{build/}). Attenzione: \texttt{.gitignore} non ha effetto sui file già tracciati (serve prima \texttt{git rm --cached <file>}).
+  \item \textbf{Risoluzione conflitti di merge}: Git inserisce marcatori \texttt{<<<<<<< HEAD}, \texttt{=======}, \texttt{>>>>>>> branch}. Si edita il file scegliendo il codice corretto, si rimuovono i marcatori, poi \texttt{git add <file>} e \texttt{git commit}.
+\end{itemize}
+\end{frame}
+
+\begin{frame}[fragile,allowframebreaks]{3.4 Infrastructure as Code (IaC), Automazione e CI/CD}
+\medskip\textbf{\textcolor{academicblue}{Ansible (Configuration Management Agentless)}}\par\smallskip
+Ansible è \textbf{agentless} (usa SSH + Python sui nodi gestiti), \textbf{dichiarativo} e \textbf{idempotente} (eseguire più volte lo stesso playbook produce sempre lo stesso stato finale senza duplicare modifiche).\par\smallskip
+\begin{itemize}
+  \item \textbf{Inventory} (\texttt{inventory.ini}):
+\end{itemize}
+\begin{lstlisting}
+  [webservers]
+  web01.corp.local ansible_user=admin
+  web02.corp.local ansible_user=admin
+\end{lstlisting}
+\begin{itemize}
+  \item \textbf{Playbook} (\texttt{site.yml}):
+\end{itemize}
+\begin{lstlisting}
+  ---
+  - name: Configura Web Server Nginx
+    hosts: webservers
+    become: true
+    vars:
+      http_port: 80
+    tasks:
+      - name: Installa Nginx
+        ansible.builtin.package:
+          name: nginx
+          state: present
+
+      - name: Deploy configurazione da template Jinja2
+        ansible.builtin.template:
+          src: nginx.conf.j2
+          dest: /etc/nginx/nginx.conf
+# ...
+\end{lstlisting}
+\begin{itemize}
+  \item Esecuzione: \texttt{ansible-playbook -i inventory.ini site.yml --check --diff} (dry-run con diff!). Comando ad-hoc: \texttt{ansible webservers -i inventory.ini -m ping}.
+\end{itemize}
+\medskip\textbf{\textcolor{academicblue}{Terraform, Cloud-init e Pipeline CI/CD}}\par\smallskip
+\begin{itemize}
+  \item \textbf{Terraform (Provisioning IaC)}: crea e gestisce l'infrastruttura cloud/virtuale (VM, VPC, dischi, load balancer) in linguaggio HCL (\texttt{.tf}) tracciando lo stato reale in \texttt{terraform.tfstate}. Workflow: \texttt{terraform init} -> \texttt{terraform plan} -> \texttt{terraform apply} -> \texttt{terraform destroy}.
+  \item \textbf{Differenza chiave d'esame}: \textbf{Terraform} fa \textit{provisioning dell'infrastruttura} (crea le VM/reti); \textbf{Ansible} fa \textit{configuration management} (configura OS, pacchetti e servizi dentro le VM).
+  \item \textbf{Cloud-init}: standard de-facto per il bootstrap iniziale di istanze cloud (AWS, Azure, GCP, OpenStack, KVM). Legge YAML \texttt{user-data} (\texttt{\#cloud-config}) al primo avvio per creare utenti, iniettare chiavi SSH, installare pacchetti e formattare dischi.
+  \item \textbf{CI/CD (Continuous Integration / Continuous Delivery \& Deployment)}:
+  \item \textbf{CI}: ad ogni commit/PR esegue automaticamente lint, build, unit test e scan di sicurezza.
+  \item \textbf{CD (Delivery vs Deployment)}: \textit{Delivery} prepara l'artefatto pronto per il rilascio (approvazione manuale in produzione); \textit{Deployment} rilascia automaticamente in produzione al superamento di tutti i test.
+  \item \textbf{Infrastruttura Immutabile}: invece di patchare server live, si costruisce una nuova immagine (es. con Packer o Dockerfile) e si sostituiscono le istanze (Blue/Green o Canary deployment).
+\end{itemize}
+\end{frame}
+
+\begin{frame}[fragile,allowframebreaks]{3.5 Trappole d'Esame XK0-005 (Dominio 3.0)}
+\begin{alertblock}{Attenzione \& Trappola di Produzione}
+\textbf{Trappola 1 --- Confronti numerici vs lessicografici in Bash}:\\ Scrivere \texttt{[ "\$a" > "\$b" ]} \textbf{NON confronta due numeri}: \texttt{>} è un operatore di redirezione che crea un file chiamato \texttt{\$b}! Per i numeri usare sempre \texttt{-gt}, \texttt{-lt}, \texttt{-eq}, \texttt{-ne}, \texttt{-ge}, \texttt{-le} (oppure \texttt{(( a > b ))}).
+\end{alertblock}
+\begin{alertblock}{Attenzione \& Trappola di Produzione}
+**Trappola 2 --- \texttt{git revert} vs \texttt{git reset --hard} su branch condivisi**:\\ Se un commit errato è già stato pushato su \texttt{main} (condiviso col team), la soluzione corretta è **\texttt{git revert <hash>}**, MAI \texttt{git reset --hard} + force push, perché \texttt{revert} preserva la storia condivisa.
+\end{alertblock}
+\begin{alertblock}{Attenzione \& Trappola di Produzione}
+\textbf{Trappola 3 --- Bind mount container e SELinux}:\\ Se un container Podman/Docker su RHEL/Rocky riceve \texttt{Permission denied} accedendo a un bind mount host nonostante i permessi \texttt{755}/\texttt{777}, manca il suffisso SELinux **\texttt{:Z}\textbf{ (privato) o }\texttt{:z}** (condiviso) nell'opzione \texttt{-v}.
+\end{alertblock}
+\begin{alertblock}{Attenzione \& Trappola di Produzione}
+\textbf{Trappola 4 --- Ordine redirezione stderr/stdout}:\\ \texttt{cmd > file.log 2>\&1} redirige entrambi in \texttt{file.log}. \texttt{cmd 2>\&1 > file.log} \textbf{NON} cattura stderr in \texttt{file.log} (stderr rimane sul terminale).
+\end{alertblock}
+\begin{alertblock}{Attenzione \& Trappola di Produzione}
+**Trappola 5 --- \texttt{git pull} vs \texttt{git fetch}**:\\ \texttt{git fetch} scarica i metadati remoti \textbf{senza} modificare la working directory; \texttt{git pull} equivale a \texttt{git fetch} + \texttt{git merge} (o \texttt{rebase}) immediato.
+\end{alertblock}
+\end{frame}
+
+\begin{frame}{Riepilogo e Prossimi Passi}
+    \begin{exampleblock}{Metodo di Studio Universitario}
+        \begin{enumerate}
+            \item Rileggi la \textbf{Dispensa PDF} completa e gli appunti Markdown del capitolo.
+            \item Esegui i laboratori pratici nella cartella \texttt{labs/} del corso.
+            \item Mettiti alla prova con i quesiti in \texttt{exam\_prep/} (se presenti) e consulta i testi in \texttt{BOOKS\_FREE\_PDF/}.
+        \end{enumerate}
+    \end{exampleblock}
+\end{frame}
+
+\end{document}

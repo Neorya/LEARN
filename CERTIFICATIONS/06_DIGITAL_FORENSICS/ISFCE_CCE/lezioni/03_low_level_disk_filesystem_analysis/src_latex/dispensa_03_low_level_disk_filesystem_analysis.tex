@@ -1,0 +1,285 @@
+\documentclass[11pt,a4paper]{article}
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage[italian]{babel}
+\usepackage{lmodern}
+\usepackage[margin=2.0cm, headheight=15pt]{geometry}
+\usepackage{xcolor}
+\usepackage[most]{tcolorbox}
+\usepackage{listings}
+\usepackage{fancyhdr}
+\usepackage{hyperref}
+\usepackage{booktabs}
+\usepackage{tabularx}
+\usepackage{array}
+\usepackage{enumitem}
+
+\definecolor{navy}{HTML}{0F172A}
+\definecolor{academicblue}{HTML}{1D4ED8}
+\definecolor{tealaccent}{HTML}{0F766E}
+\definecolor{warmorange}{HTML}{C2410C}
+\definecolor{dangerred}{HTML}{B91C1C}
+\definecolor{slate}{HTML}{334155}
+\definecolor{codebg}{HTML}{F8FAFC}
+\definecolor{bluebg}{HTML}{EFF6FF}
+\definecolor{tealbg}{HTML}{F0FDFA}
+\definecolor{warnbg}{HTML}{FFF7ED}
+\definecolor{redbg}{HTML}{FEF2F2}
+
+\hypersetup{colorlinks=true, linkcolor=academicblue, urlcolor=tealaccent}
+\lstset{
+    basicstyle=\ttfamily\footnotesize,
+    backgroundcolor=\color{codebg},
+    frame=single,
+    rulecolor=\color{slate!30},
+    breaklines=true,
+    columns=fullflexible,
+    keepspaces=true,
+    xleftmargin=4pt,
+    xrightmargin=4pt
+}
+
+\pagestyle{fancy}\fancyhf{}
+\fancyhead[L]{\textcolor{slate}{\small\textbf{ISFCE CCE --- Lezione 03}}}
+\fancyhead[R]{\textcolor{slate}{\small 03 --- Low-Level Disk \& File System Analysis}}
+\fancyfoot[C]{\textcolor{slate}{\small Accademia LEARN --- Pagina \thepage}}
+\renewcommand{\headrulewidth}{0.4pt}
+
+\newtcolorbox{defbox}[1]{colback=bluebg, colframe=academicblue, fonttitle=\bfseries, title={#1}, arc=3pt, boxrule=0.8pt, breakable}
+\newtcolorbox{profbox}[1]{colback=tealbg, colframe=tealaccent, fonttitle=\bfseries, title={#1}, arc=3pt, boxrule=0.8pt, breakable}
+\newtcolorbox{trapbox}[1]{colback=redbg, colframe=dangerred, fonttitle=\bfseries, title={#1}, arc=3pt, boxrule=0.8pt, breakable}
+
+\setlength{\parskip}{0.5em}
+\setlength{\parindent}{0pt}
+\setlist[itemize]{leftmargin=1.4em, itemsep=2pt, topsep=3pt}
+\setlist[enumerate]{leftmargin=1.6em, itemsep=2pt, topsep=3pt}
+
+\begin{document}
+
+\begin{tcolorbox}[colback=navy, colframe=navy, coltext=white, arc=4pt, boxrule=0pt, top=11pt, bottom=11pt, left=14pt, right=14pt]
+    {\small\texttt{ACCADEMIA LEARN --- CORSO UNIVERSITARIO: ISFCE CCE}}\\[0.25cm]
+    {\LARGE\bfseries Lezione 03: 03 --- Low-Level Disk \& File System Analysis}\\[0.25cm]
+    {\small\textcolor{cyan!70!white}{Dispensa Accademica \LaTeX/PDF $\bullet$ Sorgente: \texttt{docs/03\_low\_level\_disk\_filesystem\_analysis.md}}}
+\end{tcolorbox}
+
+\tableofcontents
+\vspace{0.35cm}
+
+\begin{profbox}{Nota Accademica}
+\textbf{Peso indicativo d'esame}: \textasciitilde{}25\% (cuore tecnico dell'esame scritto e dei 3 Practical Test Media CCE).
+
+\textbf{Obiettivo}: Saper leggere e interpretare manualmente in esadecimale MBR, GPT, VBR, strutture FAT12/16/32 (cluster chain e directory entry) e record NTFS MFT (resident vs non-resident, data runs, timestamp \texttt{\$SI} vs \texttt{\$FN}, Slack Space).
+\end{profbox}
+
+\section{1. Analisi Hex/ASCII e Endianness}
+
+In informatica forense a basso livello, i dati su dischi x86/x64 (MBR, FAT, NTFS) sono memorizzati quasi esclusivamente in formato \textbf{Little-Endian} (il byte meno significativo si trova all'offset di memoria più basso).
+
+\subsection{Conversione Little-Endian (Esempio Pratico d'Esame)}
+
+Supponiamo di leggere i 4 byte del campo \textit{Starting LBA} in una Partition Entry MBR:
+
+\begin{itemize}
+  \item Byte su disco (Hex): \texttt{00 08 00 00}
+  \item Inversione in ordine Big-Endian (valore numerico): \texttt{0x00000800}
+  \item Conversione in decimale: \$8 \textbackslash{}times 16\^{}2 = 2048\$ (settore LBA \texttt{2048}, ovvero offset \$2048 \textbackslash{}times 512 = 1.048.576\$ byte = \textbf{1 MiB}).
+\end{itemize}
+
+Altro esempio --- dimensione file (4 byte): \texttt{4A 2B 01 00} -> \texttt{0x00012B4A} -> \$76.618\$ byte.
+
+\begin{profbox}{Nota Accademica}
+\textbf{Trappola d'esame}: Le stringhe ASCII/UTF-16LE e i \textbf{magic bytes} (es. \texttt{FF D8 FF E0} per JPEG, \texttt{25 50 44 46} per \texttt{\%PDF}) si leggono \textbf{da sinistra a destra} nell'ordine in cui appaiono; invece i campi numerici multi-byte di MBR, FAT, NTFS e timestamp Windows (\texttt{FILETIME} 64-bit) si leggono in \textbf{Little-Endian}.
+\end{profbox}
+
+\section{2. Schemi di Partizionamento: MBR vs GPT}
+
+\subsection{Master Boot Record (MBR) --- Settore LBA 0 (512 byte)}
+
+\begin{lstlisting}
++-----------------------------------------------------------------------+
+| Offset 0x000 - 0x1BD (446 byte) : Bootstrap Code (Bootloader)         |
++-----------------------------------------------------------------------+
+| Offset 0x1BE - 0x1CD (16 byte)  : Partition Table Entry #1            |
+| Offset 0x1CE - 0x1DD (16 byte)  : Partition Table Entry #2            |
+| Offset 0x1DE - 0x1ED (16 byte)  : Partition Table Entry #3            |
+| Offset 0x1EE - 0x1FD (16 byte)  : Partition Table Entry #4            |
++-----------------------------------------------------------------------+
+| Offset 0x1FE - 0x1FF (2 byte)   : Boot Signature = 0x55 0xAA          |
++-----------------------------------------------------------------------+
+\end{lstlisting}
+
+\subsection{Struttura di una singola Partition Entry MBR (16 byte)}
+
+\par\vspace{4pt}
+{\footnotesize
+\begin{tabularx}{\textwidth}{>{\raggedright\arraybackslash}p{0.20\textwidth} >{\raggedright\arraybackslash}p{0.22\textwidth} >{\raggedright\arraybackslash}p{0.24\textwidth} >{\raggedright\arraybackslash}X}
+\toprule
+\textbf{Offset Relativo} & \textbf{Dimensione} & \textbf{Campo} & \textbf{Note Forensi} \\
+\midrule
+\texttt{0x00} & 1 byte & Bootable Flag & \texttt{0x80} = attiva/avviabile, \texttt{0x00} = non avviabile \\
+\texttt{0x01--0x03} & 3 byte & Starting CHS & Legacy \\
+\texttt{0x04} & 1 byte & \textbf{Partition Type} & \texttt{0x07}=NTFS/exFAT, \texttt{0x0B}/\texttt{0x0C}=FAT32, \texttt{0x05}/\texttt{0x0F}=Extended, \texttt{0x83}=Linux, \texttt{0xEE}=GPT Protective \\
+\texttt{0x05--0x07} & 3 byte & Ending CHS & Legacy \\
+\texttt{0x08--0x0B} & 4 byte & \textbf{Starting LBA} (LE) & Settore iniziale della partizione (limite MBR: \$2\^{}\{32\} \textbackslash{}times 512\textbackslash{}text\{B\} = 2\textbackslash{}text\{ TiB\}\$) \\
+\texttt{0x0C--0x0F} & 4 byte & \textbf{Total Sectors} (LE) & Numero totale di settori nella partizione \\
+\bottomrule
+\end{tabularx}}
+\par\vspace{4pt}
+\subsection{GUID Partition Table (GPT) --- Standard UEFI}
+
+Supera il limite dei 2 TiB e delle 4 partizioni primarie:
+
+\begin{itemize}
+  \item \textbf{LBA 0}: \textit{Protective MBR} (tipo partizione \texttt{0xEE}) per impedire a vecchi tool MBR di sovrascrivere il disco.
+  \item \textbf{LBA 1}: \textit{Primary GPT Header} --- firma ASCII **\texttt{EFI PART}** (\texttt{45 46 49 20 50 41 52 54}), contiene CRC32 dell'header e della partition array.
+  \item \textbf{LBA 2 -- LBA 33}: \textit{Partition Entry Array} (fino a \textbf{128 partizioni} standard, 128 byte ciascuna, con Partition Type GUID, Unique Partition GUID, Starting/Ending LBA a 64 bit e nome UTF-16LE).
+  \item \textbf{Ultimi 33 settori del disco}: \textit{Backup GPT Array + Backup GPT Header} (fondamentali per recuperare partizioni se il GPT primario è stato cancellato o danneggiato!).
+\end{itemize}
+
+\begin{lstlisting}
+# Analisi rapida della tabella delle partizioni con The Sleuth Kit
+mmls /tmp/evidence.raw
+\end{lstlisting}
+
+\section{3. File System FAT (FAT12 / FAT16 / FAT32)}
+
+Il file system FAT è composto da \textbf{3 regioni sequenziali} a partire dal primo settore della partizione (\textbf{VBR --- Volume Boot Record}):
+
+\begin{lstlisting}
+[ Reserved Area (VBR + FSInfo + Backup VBR) ] -> [ FAT Area (FAT1 + FAT2) ] -> [ Data Area (Cluster 2....
+\end{lstlisting}
+
+\subsection{Campi Chiave del VBR / BPB (BIOS Parameter Block) FAT32}
+
+\par\vspace{4pt}
+{\footnotesize
+\begin{tabularx}{\textwidth}{>{\raggedright\arraybackslash}p{0.20\textwidth} >{\raggedright\arraybackslash}p{0.22\textwidth} >{\raggedright\arraybackslash}p{0.24\textwidth} >{\raggedright\arraybackslash}X}
+\toprule
+\textbf{Offset VBR} & \textbf{Dimensione} & \textbf{Campo} & \textbf{Significato} \\
+\midrule
+\texttt{0x03} & 8 byte & OEM Name & es. \texttt{MSDOS5.0}, \texttt{mkfs.fat} \\
+\texttt{0x0B} & 2 byte & \textbf{Bytes per Sector} (LE) & Tipicamente \texttt{0x0200} = 512 byte \\
+\texttt{0x0D} & 1 byte & \textbf{Sectors per Cluster} & Potenza di 2 (es. \texttt{0x08} = 8 settori = 4096B) \\
+\texttt{0x0E} & 2 byte & \textbf{Reserved Sectors} (LE) & Numero settori prima di FAT1 (es. \texttt{0x0020} = 32) \\
+\texttt{0x10} & 1 byte & \textbf{Number of FATs} & Quasi sempre \texttt{0x02} (FAT1 + copia FAT2) \\
+\texttt{0x24} & 4 byte & \textbf{Sectors per FAT} (FAT32, LE) & Dimensione di ciascuna tabella FAT in settori \\
+\texttt{0x2C} & 4 byte & \textbf{Root Directory Cluster} (LE) & Tipicamente Cluster \texttt{2} (\texttt{0x02 00 00 00}) \\
+\texttt{0x1FE} & 2 byte & Signature & \texttt{0x55 0xAA} \\
+\bottomrule
+\end{tabularx}}
+\par\vspace{4pt}
+\subsection{Formula Forense di Calcolo LBA di un Cluster FAT32}
+
+\$\$\textbackslash{}text\{DataAreaStartLBA\} = \textbackslash{}text\{PartitionStartLBA\} + \textbackslash{}text\{ReservedSectors\} + (\textbackslash{}text\{NumFATs\} \textbackslash{}times \textbackslash{}text\{SectorsPerFAT\})\$\$ \$\$\textbackslash{}text\{ClusterLBA\}(C) = \textbackslash{}text\{DataAreaStartLBA\} + (C - 2) \textbackslash{}times \textbackslash{}text\{SectorsPerCluster\}\$\$ \textit{(I cluster 0 e 1 sono riservati; il primo cluster dati allocabile è sempre il }\textit{Cluster 2}\textit{).}
+
+\subsection{FAT Table \& Cluster Chains}
+
+Ogni entry nella FAT32 occupa \textbf{4 byte (32 bit, di cui 28 usati)} e punta al cluster successivo del file:
+
+\begin{itemize}
+  \item \texttt{0x00000000}: cluster libero (\textit{unallocated}).
+  \item \texttt{0x00000003}: il file continua al cluster 3.
+  \item \texttt{0x0FFFFFF8} -- \texttt{0x0FFFFFFF}: \textbf{EOF (End of File)}, ultimo cluster del file.
+  \item \texttt{0x0FFFFFF7}: \textbf{Bad Cluster}.
+\end{itemize}
+
+\subsection{Directory Entry FAT (32 byte --- Formato 8.3 e LFN)}
+
+Ogni file/cartella ha una entry standard da 32 byte:
+
+\begin{itemize}
+  \item \texttt{0x00--0x0A} (11 byte): Nome file 8.3 (8 nome + 3 estensione). **Se il file viene eliminato, il primo byte (\texttt{0x00}) viene sovrascritto con \texttt{0xE5}**, mentre il resto del nome, la dimensione e (su FAT16) il cluster iniziale restano intatti!
+  \item \texttt{0x0B} (1 byte): Attributi (\texttt{0x01}=Read-Only, \texttt{0x02}=Hidden, \texttt{0x04}=System, \texttt{0x08}=Volume Label, \texttt{0x10}=Directory, \texttt{0x20}=Archive, **\texttt{0x0F}=Long File Name / LFN**).
+  \item \texttt{0x14--0x15} (2 byte): \textbf{High 16 bits} del cluster iniziale (solo FAT32).
+  \item \texttt{0x1A--0x1B} (2 byte): \textbf{Low 16 bits} del cluster iniziale.
+  \item \texttt{0x1C--0x1F} (4 byte): Dimensione esatta del file in byte (LE).
+\end{itemize}
+
+\begin{profbox}{Nota Accademica}
+\textbf{Trappola d'esame (FAT32 Deleted Files)}: Quando un file viene eliminato su \textbf{FAT32} da Windows, il SO non solo imposta il primo byte a \texttt{0xE5} e azzera la cluster chain nella FAT, ma **azzera anche i 2 byte High Cluster (\texttt{0x14--0x15})** nella directory entry! Su volumi grandi (>65.535 cluster), questo significa che i soli 2 byte Low Cluster non bastano a ritrovare il file senza carving o ricostruzione dell'offset superiore.
+\end{profbox}
+
+\section{4. File System NTFS e Master File Table (MFT)}
+
+In \textbf{NTFS}, \textit{tutto è un file}, inclusi i metadati del file system (\texttt{\$MFT}, \texttt{\$LogFile}, \texttt{\$Bitmap}, \texttt{\$Boot}, \texttt{\$UsnJrnl}). Ogni file o cartella ha almeno un record da \textbf{1024 byte} all'interno di \texttt{\$MFT}.
+
+\subsection{Header del Record MFT (primi 48--56 byte)}
+
+\begin{itemize}
+  \item \texttt{0x00--0x03}: Firma ASCII **\texttt{FILE}** (\texttt{46 49 4C 45}) --- (oppure \texttt{BAAD} se corrotto).
+  \item \texttt{0x16--0x17}: \textbf{Flags} (2 byte LE):
+  \item \texttt{0x00 00}: file \textbf{eliminato} (inattivo)
+  \item \texttt{0x01 00}: file \textbf{attivo} (in use)
+  \item \texttt{0x02 00}: directory \textbf{eliminata}
+  \item \texttt{0x03 00}: directory \textbf{attiva}
+\end{itemize}
+
+\subsection{Attributi Principali di un Record MFT}
+
+\par\vspace{4pt}
+{\footnotesize
+\begin{tabularx}{\textwidth}{>{\raggedright\arraybackslash}p{0.24\textwidth} >{\raggedright\arraybackslash}p{0.28\textwidth} >{\raggedright\arraybackslash}X}
+\toprule
+\textbf{Tipo Hex} & \textbf{Nome Attributo} & \textbf{Contenuto Forense Chiave} \\
+\midrule
+\texttt{0x10} & **\texttt{\$STANDARD\_INFORMATION} (\texttt{\$SI})** & 4 timestamp MACB (Created, Modified, MFT Modified, Accessed), permessi DOS, Owner ID. \textbf{Facilmente alterabile da tool timestomping} (es. \texttt{timestomp}, \texttt{SetFileTime} API). \\
+\texttt{0x30} & **\texttt{\$FILE\_NAME} (\texttt{\$FN})** & Nome file UTF-16LE, Parent Directory MFT Reference, 4 timestamp MACB. \textbf{Aggiornato solo dal kernel NTFS} (difficile da falsificare in user-space). \\
+\texttt{0x80} & **\texttt{\$DATA}** & Contenuto del file. Può essere \textbf{Resident} (piccoli file < \textasciitilde{}700 byte memorizzati direttamente dentro il record MFT da 1024B!) o \textbf{Non-Resident} (puntatori a cluster esterni tramite \textbf{Data Runs}). \\
+\texttt{0x90} / \texttt{0xA0} & \texttt{\$INDEX\_ROOT} / \texttt{\$INDEX\_ALLOCATION} & Contenuto delle directory (B-tree dei file figli). \\
+\bottomrule
+\end{tabularx}}
+\par\vspace{4pt}
+\begin{profbox}{Nota Accademica}
+\textbf{Trappola d'esame (Timestomping Detection)}: Se il timestamp \texttt{Created} in \texttt{\$STANDARD\_INFORMATION} è \textbf{anteriore} al timestamp \texttt{Created} in \texttt{\$FILE\_NAME} (oppure i sub-secondi di \texttt{\$SI} sono esattamente \texttt{.0000000}), è un fortissimo indicatore di \textbf{Timestomping} (manipolazione anti-forense dei timestamp)! Nota però che una normale copia di file su NTFS aggiorna \texttt{\$FN} Created al momento della copia lasciando \texttt{\$SI} Modified al valore originale: analizza sempre entrambi i set di timestamp insieme.
+\end{profbox}
+
+\subsection{Decodifica Manuale di un Data Run (Attributo \texttt{\$DATA} Non-Resident)}
+
+Quando un file supera \textasciitilde{}700 byte, il flag \textit{Non-Resident} (offset \texttt{+0x08} dell'attributo) vale \texttt{0x01} e l'attributo contiene una sequenza di \textbf{Data Runs} (\textit{Runlist}):
+
+Esempio reale in Hex: \texttt{32 20 00 40 01 00 00} (terminato da \texttt{0x00})
+
+\begin{enumerate}
+  \item \textbf{Header byte}: \texttt{0x32} -> si divide in due nibble: - Nibble basso (\texttt{2}): \textbf{2 byte} per la lunghezza (\textit{cluster count}). - Nibble alto (\texttt{3}): \textbf{3 byte} per l'offset iniziale (\textit{starting cluster}, signed LE).
+  \item \textbf{Cluster Count} (2 byte LE): \texttt{20 00} -> \texttt{0x0020} = \textbf{32 cluster}.
+  \item \textbf{Starting Cluster Offset} (3 byte LE): \texttt{40 01 00} -> \texttt{0x000140} = \textbf{Cluster 320}.
+  \item \textbf{Significato}: il file occupa \textbf{32 cluster contigui a partire dal Cluster 320} (da 320 a 351).
+  \item Se segue un secondo Data Run, il suo offset è \textbf{relativo} (signed) allo starting cluster del run precedente!
+\end{enumerate}
+
+\subsection{Alternate Data Streams (ADS)}
+
+NTFS consente a un file di avere più attributi \texttt{\$DATA}: uno anonimo (default) e uno o più con nome (es. \texttt{documento.txt:segreto.exe}).
+
+\begin{itemize}
+  \item Artefatto forense classico: \texttt{Zone.Identifier} (\texttt{file.pdf:Zone.Identifier}) creato da browser/client Windows, che registra \texttt{ZoneId=3} (Internet), \texttt{ReferrerUrl} e \texttt{HostUrl} da cui il file è stato scaricato!
+\end{itemize}
+
+\section{5. Slack Space e Unallocated Space}
+
+\begin{lstlisting}
+|<-------------------- 1 Cluster (es. 4096 byte = 8 settori da 512B) -------------------->|
+|======== File Reale (es. 1200 byte) ========|..RAM Slack..|........ File Slack .........|
+|<-- Sett. 0 (512B) -->|<-- Sett. 1 -->|<S.2>|             |<---- Settori 3..7 --------->|
+\end{lstlisting}
+
+\begin{itemize}
+  \item \textbf{File Slack (Cluster Slack)}: spazio inutilizzato tra la fine logica del file (EOF) e la fine fisica dell'ultimo cluster allocato. Può contenere frammenti di file precedentemente eliminati!
+  \item \textbf{RAM Slack}: porzione dal termine logico del file alla fine dell'ultimo settore (512B). Sui sistemi Windows moderni viene azzerata (\texttt{0x00}), ma su vecchi OS (Windows 95/98) conteneva residui della RAM.
+  \item \textbf{Volume Slack}: spazio tra la fine del file system e la fine della partizione.
+  \item \textbf{Unallocated Space}: cluster non attualmente assegnati a nessun file attivo (dove risiedono i dati dei file eliminati finché non sovrascritti).
+\end{itemize}
+
+\subsection{Comandi The Sleuth Kit (TSK) Essenziali per l'Esame}
+
+\begin{lstlisting}
+mmls image.raw                      # Mostra partizioni e offset LBA
+fsstat -o 2048 image.raw            # Dettagli VBR/Superblock (cluster size, FAT/MFT)
+fls -r -p -o 2048 image.raw         # Lista ricorsiva file attivi e cancellati (*)
+istat -o 2048 image.raw 42          # Dettagli completi MFT Record #42 ($SI, $FN, Data Runs)
+icat -o 2048 image.raw 42 > out.bin # Estrae il contenuto del file (inode/MFT #42)
+blkls -o 2048 image.raw > unalloc   # Estrae tutto l'unallocated space per carving/grep
+\end{lstlisting}
+
+
+\end{document}

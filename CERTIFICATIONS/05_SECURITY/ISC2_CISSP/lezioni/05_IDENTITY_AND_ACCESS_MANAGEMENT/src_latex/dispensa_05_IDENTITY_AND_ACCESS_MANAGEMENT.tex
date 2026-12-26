@@ -1,0 +1,156 @@
+\documentclass[11pt,a4paper]{article}
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage[italian]{babel}
+\usepackage{lmodern}
+\usepackage[margin=2.0cm, headheight=15pt]{geometry}
+\usepackage{xcolor}
+\usepackage[most]{tcolorbox}
+\usepackage{listings}
+\usepackage{fancyhdr}
+\usepackage{hyperref}
+\usepackage{booktabs}
+\usepackage{tabularx}
+\usepackage{array}
+\usepackage{enumitem}
+
+\definecolor{navy}{HTML}{0F172A}
+\definecolor{academicblue}{HTML}{1D4ED8}
+\definecolor{tealaccent}{HTML}{0F766E}
+\definecolor{warmorange}{HTML}{C2410C}
+\definecolor{dangerred}{HTML}{B91C1C}
+\definecolor{slate}{HTML}{334155}
+\definecolor{codebg}{HTML}{F8FAFC}
+\definecolor{bluebg}{HTML}{EFF6FF}
+\definecolor{tealbg}{HTML}{F0FDFA}
+\definecolor{warnbg}{HTML}{FFF7ED}
+\definecolor{redbg}{HTML}{FEF2F2}
+
+\hypersetup{colorlinks=true, linkcolor=academicblue, urlcolor=tealaccent}
+\lstset{
+    basicstyle=\ttfamily\footnotesize,
+    backgroundcolor=\color{codebg},
+    frame=single,
+    rulecolor=\color{slate!30},
+    breaklines=true,
+    columns=fullflexible,
+    keepspaces=true,
+    xleftmargin=4pt,
+    xrightmargin=4pt
+}
+
+\pagestyle{fancy}\fancyhf{}
+\fancyhead[L]{\textcolor{slate}{\small\textbf{ISC2 CISSP --- Lezione 05}}}
+\fancyhead[R]{\textcolor{slate}{\small Dominio 5 --- Identity and Access Management (13\%)}}
+\fancyfoot[C]{\textcolor{slate}{\small Accademia LEARN --- Pagina \thepage}}
+\renewcommand{\headrulewidth}{0.4pt}
+
+\newtcolorbox{defbox}[1]{colback=bluebg, colframe=academicblue, fonttitle=\bfseries, title={#1}, arc=3pt, boxrule=0.8pt, breakable}
+\newtcolorbox{profbox}[1]{colback=tealbg, colframe=tealaccent, fonttitle=\bfseries, title={#1}, arc=3pt, boxrule=0.8pt, breakable}
+\newtcolorbox{trapbox}[1]{colback=redbg, colframe=dangerred, fonttitle=\bfseries, title={#1}, arc=3pt, boxrule=0.8pt, breakable}
+
+\setlength{\parskip}{0.5em}
+\setlength{\parindent}{0pt}
+\setlist[itemize]{leftmargin=1.4em, itemsep=2pt, topsep=3pt}
+\setlist[enumerate]{leftmargin=1.6em, itemsep=2pt, topsep=3pt}
+
+\begin{document}
+
+\begin{tcolorbox}[colback=navy, colframe=navy, coltext=white, arc=4pt, boxrule=0pt, top=11pt, bottom=11pt, left=14pt, right=14pt]
+    {\small\texttt{ACCADEMIA LEARN --- CORSO UNIVERSITARIO: ISC2 CISSP}}\\[0.25cm]
+    {\LARGE\bfseries Lezione 05: Dominio 5 --- Identity and Access Management (13\%)}\\[0.25cm]
+    {\small\textcolor{cyan!70!white}{Dispensa Accademica \LaTeX/PDF $\bullet$ Sorgente: \texttt{docs/05\_IDENTITY\_AND\_ACCESS\_MANAGEMENT.md}}}
+\end{tcolorbox}
+
+\tableofcontents
+\vspace{0.35cm}
+
+Il Dominio 5 copre la gestione completa del ciclo di vita delle identità, l'autenticazione forte, i protocolli enterprise (Kerberos, RADIUS, TACACS+, SAML, OAuth 2.0, OIDC), i modelli di controllo degli accessi e la protezione degli account privilegiati.
+
+\section{5.1 Controllo degli Accessi Fisici e Logici \& Autenticazione}
+
+\begin{itemize}
+  \item \textbf{IAAA}: Identification, Authentication, Authorization, Accountability.
+  \item \textbf{MFA (Multi-Factor Authentication)}: combinazione di almeno 2 fattori distinti (\textit{Something you know}, \textit{Something you have}, \textit{Something you are}). \textbf{FIDO2 / WebAuthn (Passkeys)} è lo standard phishing-resistant moderno.
+  \item \textbf{Biometria}:
+  \item \textbf{FRR (Type I Error)}: falso rifiuto di un utente legittimo.
+  \item \textbf{FAR (Type II Error)}: falsa accettazione di un impostore (il più grave per la sicurezza!).
+  \item \textbf{CER / EER}: punto in cui \$\textbackslash{}text\{FAR\} = \textbackslash{}text\{FRR\}\$ (più basso = sistema più accurato).
+  \item \textit{Privacy biometrica}: i tratti biometrici \textbf{non possono essere cambiati} se compromessi! Salvare sempre solo template matematici/hash salati, mai immagini grezze.
+\end{itemize}
+
+\section{5.2 Protocolli di Autenticazione Enterprise e Federazione}
+
+\subsection{Kerberos v5 (Porta 88) --- Flusso Completo}
+
+Basato su crittografia \textbf{simmetrica} e gestito dal \textbf{KDC (Key Distribution Center)} composto da \textbf{AS} (\textit{Authentication Server}) e \textbf{TGS} (\textit{Ticket Granting Server}):
+
+\begin{enumerate}
+  \item Il client richiede autenticazione all'\textbf{AS} (usando l'hash della propria password per la pre-autenticazione).
+  \item L'AS verifica le credenziali e restituisce un \textbf{TGT (Ticket Granting Ticket)} cifrato con la chiave segreta del TGS (\texttt{krbtgt}) + una \textit{session key}.
+  \item Quando il client vuole accedere a un server applicativo (es. File Server), invia il \textbf{TGT} + un \textit{Authenticator} (con timestamp) al \textbf{TGS}.
+  \item Il TGS valida il TGT e rilascia un \textbf{Service Ticket (ST)} cifrato con la chiave del server applicativo.
+  \item Il client presenta il \textbf{Service Ticket} al server applicativo, che lo decifra con la propria chiave e concede l'accesso.
+\end{enumerate}
+
+\begin{profbox}{Nota Accademica}
+\textbf{Rischi e Mitigazioni Kerberos}:
+
+- \textbf{Clock Skew > 5 min}: fallisce l'autenticazione (serve \textbf{NTP}).
+
+- \textbf{KDC = Single Point of Failure}: richiede ridondanza (Domain Controller multipli).
+
+- \textbf{Golden Ticket}: se l'attaccante ruba l'hash dell'account \texttt{krbtgt}, può forgiare TGT per qualsiasi utente/privilegio (mitigazione: rotazione doppia della password \texttt{krbtgt} e Tiering AD).
+\end{profbox}
+
+\subsection{RADIUS vs TACACS+ vs Diameter}
+
+\begin{itemize}
+  \item \textbf{RADIUS (UDP 1812/1813)}: combina Authentication \& Authorization, cifra \textbf{solo la password} (a meno di RadSec/TLS); ideale per Wi-Fi 802.1X e VPN.
+  \item \textbf{TACACS+ (TCP 49)}: separa nettamente A, A e A, cifra l'\textbf{intero pacchetto}; ideale per autorizzazione per singolo comando su router/switch.
+  \item \textbf{Diameter (TCP/SCTP 3868)}: successore di RADIUS con TLS/IPsec nativo (telecomunicazioni).
+\end{itemize}
+
+\subsection{Federazione e Single Sign-On (SSO)}
+
+\par\vspace{4pt}
+{\footnotesize
+\begin{tabularx}{\textwidth}{>{\raggedright\arraybackslash}p{0.20\textwidth} >{\raggedright\arraybackslash}p{0.22\textwidth} >{\raggedright\arraybackslash}p{0.24\textwidth} >{\raggedright\arraybackslash}X}
+\toprule
+\textbf{Standard} & \textbf{Formato} & \textbf{Scopo Principale} & \textbf{Componenti / Token} \\
+\midrule
+\textbf{SAML 2.0} & \textbf{XML} & \textbf{SSO Enterprise Web} (autenticazione + attributi) & \textbf{IdP} (Identity Provider) \$\textbackslash{}rightarrow\$ \textbf{SP} (Service Provider) tramite \textit{SAML Assertion} firmata \\
+\textbf{OAuth 2.0} & \textbf{JSON / REST} & \textbf{Autorizzazione Delegata} (accesso API senza password) & Resource Owner, Client, Authorization Server, Resource Server; rilascia \textbf{Access Token} \\
+\textbf{OpenID Connect (OIDC)} & \textbf{JSON / JWT} & \textbf{Autenticazione moderna} costruita sopra OAuth 2.0 & Rilascia \textbf{ID Token (JWT)} firmato + Access Token; ideale per App Mobile/SPA/Cloud \\
+\bottomrule
+\end{tabularx}}
+\par\vspace{4pt}
+\begin{profbox}{Nota Accademica}
+\textbf{Trappola d'esame CISSP}: \textbf{OAuth 2.0 NON è un protocollo di autenticazione}, ma di \textbf{autorizzazione}! Per autenticare un utente su OAuth 2.0 serve \textbf{OpenID Connect (OIDC)}.
+\end{profbox}
+
+\section{5.3 Modelli di Controllo degli Accessi}
+
+\begin{itemize}
+  \item \textbf{DAC (Discretionary Access Control)}: il proprietario dell'oggetto assegna i permessi (NTFS/POSIX). Flessibile ma vulnerabile a trojan e condivisioni improprie.
+  \item \textbf{MAC (Mandatory Access Control)}: il sistema applica rigidamente \textit{Security Labels} (oggetti) e \textit{Clearances} (soggetti); l'utente non può aggirarlo (es. SELinux, modelli Bell-LaPadula/Biba).
+  \item \textbf{RBAC (Role-Based Access Control)}: permessi legati ai ruoli organizzativi; riduce il carico amministrativo in grandi aziende con turnover.
+  \item \textbf{ABAC (Attribute-Based Access Control)}: policy dinamiche valutate su attributi di soggetto, risorsa, azione e ambiente (es. XACML, Zero Trust).
+  \item \textbf{Rule-Based Access Control (RuBAC)}: regole deterministiche (ACL di rete, restrizioni orarie).
+  \item \textbf{Risk-Based / Adaptive Access Control}: richiede MFA aggiuntiva (\textit{step-up authentication}) o blocca l'accesso se rileva un rischio elevato (es. IP anomalo, \textit{impossible travel}).
+\end{itemize}
+
+\section{5.4 Identity Governance (IGA), Lifecycle e PAM}
+
+\begin{itemize}
+  \item \textbf{Identity Proofing / Registration}: verifica rigorosa dell'identità prima del rilascio delle credenziali.
+  \item \textbf{Provisioning / Deprovisioning}: automatizzato via \textbf{SCIM} integrato con HR per eliminare \textit{orphaned accounts} e \textbf{Privilege Creep}.
+  \item \textbf{Access Reviews / Recertification}: revisione periodica (trimestrale/semestrale) dei permessi da parte dei \textbf{Data Owner} (non dell'IT!).
+  \item \textbf{PAM (Privileged Access Management)}:
+  \item \textbf{Just-in-Time (JIT)} e \textbf{Just-Enough-Access (JEA)}: zero privilegi permanenti (\textit{Zero Standing Privileges}).
+  \item \textbf{Password Vaulting}, rotazione automatica e \textbf{Session Recording} per audit e non-ripudio.
+  \item Gestione sicura di \textbf{Non-Human Identities} (Service Accounts, API Keys, Workload Identities / OIDC Federation).
+\end{itemize}
+
+
+\end{document}

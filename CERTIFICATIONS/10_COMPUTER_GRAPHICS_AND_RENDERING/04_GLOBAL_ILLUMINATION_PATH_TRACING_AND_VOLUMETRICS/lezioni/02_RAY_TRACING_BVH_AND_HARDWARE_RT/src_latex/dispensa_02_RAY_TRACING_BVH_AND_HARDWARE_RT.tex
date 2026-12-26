@@ -1,0 +1,187 @@
+\documentclass[11pt,a4paper]{article}
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage[italian]{babel}
+\usepackage{lmodern}
+\usepackage[margin=2.0cm, headheight=15pt]{geometry}
+\usepackage{xcolor}
+\usepackage[most]{tcolorbox}
+\usepackage{listings}
+\usepackage{fancyhdr}
+\usepackage{hyperref}
+\usepackage{booktabs}
+\usepackage{tabularx}
+\usepackage{array}
+\usepackage{enumitem}
+
+\definecolor{navy}{HTML}{0F172A}
+\definecolor{academicblue}{HTML}{1D4ED8}
+\definecolor{tealaccent}{HTML}{0F766E}
+\definecolor{warmorange}{HTML}{C2410C}
+\definecolor{dangerred}{HTML}{B91C1C}
+\definecolor{slate}{HTML}{334155}
+\definecolor{codebg}{HTML}{F8FAFC}
+\definecolor{bluebg}{HTML}{EFF6FF}
+\definecolor{tealbg}{HTML}{F0FDFA}
+\definecolor{warnbg}{HTML}{FFF7ED}
+\definecolor{redbg}{HTML}{FEF2F2}
+
+\hypersetup{colorlinks=true, linkcolor=academicblue, urlcolor=tealaccent}
+\lstset{
+    basicstyle=\ttfamily\footnotesize,
+    backgroundcolor=\color{codebg},
+    frame=single,
+    rulecolor=\color{slate!30},
+    breaklines=true,
+    columns=fullflexible,
+    keepspaces=true,
+    xleftmargin=4pt,
+    xrightmargin=4pt
+}
+
+\pagestyle{fancy}\fancyhf{}
+\fancyhead[L]{\textcolor{slate}{\small\textbf{04 GLOBAL ILLUMINATION PATH TRACING AND VOLUMETRICS --- Lezione 02}}}
+\fancyhead[R]{\textcolor{slate}{\small 02 --- Ray Tracing, BVH (SAH) \& Hardware Ray Tracing (Vul...}}
+\fancyfoot[C]{\textcolor{slate}{\small Accademia LEARN --- Pagina \thepage}}
+\renewcommand{\headrulewidth}{0.4pt}
+
+\newtcolorbox{defbox}[1]{colback=bluebg, colframe=academicblue, fonttitle=\bfseries, title={#1}, arc=3pt, boxrule=0.8pt, breakable}
+\newtcolorbox{profbox}[1]{colback=tealbg, colframe=tealaccent, fonttitle=\bfseries, title={#1}, arc=3pt, boxrule=0.8pt, breakable}
+\newtcolorbox{trapbox}[1]{colback=redbg, colframe=dangerred, fonttitle=\bfseries, title={#1}, arc=3pt, boxrule=0.8pt, breakable}
+
+\setlength{\parskip}{0.5em}
+\setlength{\parindent}{0pt}
+\setlist[itemize]{leftmargin=1.4em, itemsep=2pt, topsep=3pt}
+\setlist[enumerate]{leftmargin=1.6em, itemsep=2pt, topsep=3pt}
+
+\begin{document}
+
+\begin{tcolorbox}[colback=navy, colframe=navy, coltext=white, arc=4pt, boxrule=0pt, top=11pt, bottom=11pt, left=14pt, right=14pt]
+    {\small\texttt{ACCADEMIA LEARN --- CORSO UNIVERSITARIO: 04 GLOBAL ILLUMINATION PATH TRACING AND VOLUMETRICS}}\\[0.25cm]
+    {\LARGE\bfseries Lezione 02: 02 --- Ray Tracing, BVH (SAH) \& Hardware Ray Tracing (Vulkan KHR / DXR)}\\[0.25cm]
+    {\small\textcolor{cyan!70!white}{Dispensa Accademica \LaTeX/PDF $\bullet$ Sorgente: \texttt{docs/02\_RAY\_TRACING\_BVH\_AND\_HARDWARE\_RT.md}}}
+\end{tcolorbox}
+
+\tableofcontents
+\vspace{0.35cm}
+
+Senza una struttura di accelerazione spaziale, testare un raggio contro \$N\$ triangoli costa \$O(N)\$: per 10 milioni di triangoli a 1080p, un singolo frame richiederebbe \$2 \textbackslash{}times 10\^{}\{13\}\$ test! Una \textbf{Bounding Volume Hierarchy (BVH)} riduce il costo a \textbf{\$O(\textbackslash{}log N)\$} (\textasciitilde{}25--40 nodi visitati per raggio).
+
+\section{1. Costruzione BVH: Surface Area Heuristic (SAH) \& Binned SAH}
+
+\subsection{1.1 Perché la Surface Area Heuristic (SAH)?}
+
+La probabilità geometrica che un raggio casuale che colpisce un AABB padre \$P\$ colpisca anche un AABB figlio \$C \textbackslash{}subset P\$ è proporzionale al rapporto delle loro \textbf{aree superficiali}: \$\$P(C \textbackslash{}mid P) = \textbackslash{}frac\{S(C)\}\{S(P)\}, \textbackslash{}qquad S(\textbackslash{}text\{AABB\}) = 2(w h + h d + d w)\$\$
+
+Di conseguenza, il costo atteso di dividere un nodo \$P\$ in due figli \$(L, R)\$ contenenti rispettivamente \$N\_L\$ e \$N\_R\$ primitive è:
+
+\$\$\textbackslash{}text\{Cost\}(L, R) = C\_\{\textbackslash{}text\{trav\}\} + \textbackslash{}frac\{S(L)\}\{S(P)\} N\_L C\_\{\textbackslash{}text\{isect\}\} + \textbackslash{}frac\{S(R)\}\{S(P)\} N\_R C\_\{\textbackslash{}text\{isect\}\}\$\$
+
+Se il costo minimo trovato su tutti gli split è peggiore del costo di non dividere (\$N\_P \textbackslash{}cdot C\_\{\textbackslash{}text\{isect\}\}\$), il nodo diventa una \textbf{foglia}.
+
+\subsection{1.2 Binned SAH (Ingo Wald 2007) --- \$O(N \textbackslash{}log N)\$ Veloce}
+
+Valutare esattamente tutti i \$3N\$ piani di taglio è lento (\$O(N \textbackslash{}log\^{}2 N)\$). \textbf{Binned SAH} proietta i centroidi dei triangoli su ciascuno dei 3 assi \$(X, Y, Z)\$ e li raggruppa in \$B\$ \textbf{bin} (tipicamente \$B = 8\$ o \$16\$):
+
+\begin{enumerate}
+  \item Un singolo passaggio lineare aggiorna \texttt{binCount[b]} e \texttt{binBounds[b]} per ogni bin.
+  \item Uno sweep da sinistra a destra e da destra a sinistra valuta i \$B - 1\$ piani di taglio in tempo \$O(B)\$ costante.
+  \item Produce BVH di qualità pari al \textbf{99\%} del Full SAH con una velocità di costruzione \textbf{10x superiore}.
+\end{enumerate}
+
+\textit{(Per geometrie altamente dinamiche su GPU si usa }\textit{LBVH / HLBVH}\textit{, che ordina i centroidi lungo una }\textit{curva Z-order di Morton}\textit{ a 30 bit con Radix Sort parallelo costruendo milioni di triangoli in < 2 ms).}
+
+\section{2. Traversal: Slab Method, Ordered Traversal \& Wide BVH}
+
+\subsection{2.1 Ray-AABB Intersection --- Slab Method (Kay-Kajiya / Majercik)}
+
+Un AABB è l'intersezione di 3 coppie di piani paralleli (\textit{slabs}). Pre-calcolando \texttt{invDir = 1.0 / ray.dir}:
+
+\begin{lstlisting}
+inline bool intersectAABB(
+    const Vec3& orig, const Vec3& invDir, float tMax,
+    const Vec3& bMin, const Vec3& bMax, float& tHit)
+{
+    float tx1 = (bMin.x - orig.x) * invDir.x;
+    float tx2 = (bMax.x - orig.x) * invDir.x;
+    float tmin = std::min(tx1, tx2);
+    float tmax = std::max(tx1, tx2);
+
+    float ty1 = (bMin.y - orig.y) * invDir.y;
+    float ty2 = (bMax.y - orig.y) * invDir.y;
+    tmin = std::max(tmin, std::min(ty1, ty2));
+    tmax = std::min(tmax, std::max(ty1, ty2));
+
+    float tz1 = (bMin.z - orig.z) * invDir.z;
+    float tz2 = (bMax.z - orig.z) * invDir.z;
+    tmin = std::max(tmin, std::min(tz1, tz2));
+    tmax = std::min(tmax, std::max(tz1, tz2));
+
+    tHit = tmin;
+    // Nota: in produzione si aggiunge un margine ULP (1 + 2*gamma_3) su tmax per "waterproofness"!
+    return tmax >= std::max(0.0f, tmin) && tmin < tMax;
+}
+\end{lstlisting}
+
+\subsection{2.2 Stack-Based Ordered Traversal (Near-Child First)}
+
+Durante il traversal, si testa sempre \textbf{entrambi} i figli \$(L, R)\$:
+
+\begin{itemize}
+  \item Se colpisce entrambi, si fa \textbf{push sullo stack del figlio più lontano} e si scende immediatamente nel \textbf{figlio più vicino} (\texttt{nearChild}).
+  \item \textbf{Perché è cruciale?} Trovando subito un'intersezione vicina si riduce \texttt{ray.tMax}: quando si farà pop del figlio lontano, il test \texttt{tHitFar < ray.tMax} scarterà istantaneamente interi sottoalberi senza mai visitarli!
+  \item \textbf{Wide BVH (BVH4 / BVH8 --- Embree / NVIDIA RT Cores):} Invece di 2 figli, ogni nodo ha 4 o 8 figli compressi (quantizzati a 8 bit rispetto al parent AABB, stile \textit{Compressed Wide BVH} di Ylitie/NVIDIA), testati in parallelo con una singola istruzione SIMD (AVX2) o in hardware nei RT Cores.
+\end{itemize}
+
+\section{3. Gerarchia a Due Livelli: BLAS \& TLAS}
+
+Per animare migliaia di istanze e personaggi a 60 FPS senza ricostruire l'intera scena:
+
+\begin{itemize}
+  \item \textbf{BLAS (Bottom-Level Acceleration Structure):} Contiene i triangoli reali di una singola mesh nel proprio \textbf{Object Space}. Costruita una sola volta al caricamento. Per mesh deformabili (skinned), si usa \textbf{BVH Refit} (aggiorna solo gli AABB dal basso verso l'alto in < 0.2 ms, con rebuild periodico quando la topologia si degrada).
+  \item \textbf{TLAS (Top-Level Acceleration Structure):} Contiene solo i riferimenti alle BLAS + matrice di trasformazione \$3\textbackslash{}times 4\$ (\texttt{WorldToObject} / \texttt{ObjectToWorld}), \texttt{InstanceCustomIndex}, \texttt{VisibilityMask} e \texttt{SBTOffset}. Ricostruita da zero a ogni frame in pochi microsecondi!
+\end{itemize}
+
+\section{4. Hardware Ray Tracing: Vulkan KHR \& DirectX Raytracing (DXR)}
+
+Le GPU moderne (NVIDIA RTX RT Cores, AMD RDNA2/3 Ray Accelerators, Intel Arc) eseguono traversal BVH e intersezione triangoli in unità hardware dedicate. Esistono due modelli di programmazione:
+
+\subsection{4.1 Ray Tracing Pipeline (\texttt{VK\_KHR\_ray\_tracing\_pipeline} / DXR \texttt{TraceRay})}
+
+\begin{enumerate}
+  \item **Ray Generation (\texttt{rgen}):** Entry point 2D/3D (es. 1 thread per pixel). Genera il raggio primario, chiama \texttt{traceRayEXT(...)} e scrive il risultato nell'immagine di output.
+  \item **Intersection (\texttt{rint}):** Solo per primitive procedurali (sfere, curve/capelli, volumi). Per triangoli è implementato in hardware fisso!
+  \item **Any-Hit (\texttt{rahit}):\textbf{ Invocato per ogni intersezione candidata su geometria }non opaca*\textit{ (es. alpha-cutout foglie). }Attenzione performance:* interrompe il traversal hardware -> marcare sempre le mesh opache con \texttt{VK\_GEOMETRY\_OPAQUE\_BIT\_KHR}!
+  \item **Closest-Hit (\texttt{rchit}):** Invocato una sola volta sull'intersezione più vicina. Valuta materiale, texture e lancia raggi secondari (shadow/bounce).
+  \item **Miss (\texttt{rmiss}):** Invocato se il raggio non colpisce nulla (es. campiona Skybox/Atmosphere).
+\end{enumerate}
+
+\subsection{4.2 Shader Binding Table (SBT)}
+
+La \textbf{SBT} è un buffer GPU che collega ciascuna geometria/istanza nella TLAS agli shader handle (\texttt{ClosestHit}, \texttt{AnyHit}, \texttt{Intersection}) e ai suoi parametri locali (\textit{Shader Record Data}, es. puntatori a Vertex/Index Buffer e MaterialID).
+
+La formula di indicizzazione dell'Hit Group nella SBT è (Vulkan / DXR): \$\$\textbackslash{}text\{HitGroupIndex\} = \textbackslash{}text\{InstanceSBTOffset\} + \textbackslash{}text\{GeometryIndex\} \textbackslash{}times \textbackslash{}text\{SBTstride\} + \textbackslash{}text\{SBToffset\}\$\$
+
+\begin{itemize}
+  \item \texttt{SBToffset} permette di avere più tipi di raggi nella stessa pipeline (es. \texttt{0} = Radiance Ray con shading completo, \texttt{1} = Shadow Ray ultraleggero).
+  \item Gli indirizzi base delle 4 regioni della SBT (\texttt{RayGen}, \texttt{Miss}, \texttt{HitGroup}, \texttt{Callable}) devono rispettare l'allineamento hardware \texttt{shaderGroupBaseAlignment} (es. 64 byte).
+\end{itemize}
+
+\subsection{4.3 Inline Ray Tracing (\texttt{VK\_KHR\_ray\_query} / DXR 1.1 \texttt{RayQuery})}
+
+Permette di tracciare raggi \textbf{direttamente dentro un Compute Shader o Fragment Shader} senza bisogno della SBT né di una Ray Tracing Pipeline dedicata! È amatissimo nei motori AAA (es. \textbf{UE5 Lumen}, \textit{Metro Exodus Enhanced}, \textit{Doom Eternal}) per ombre ray-traced, riflessi ibridi e probe updates (DDGI) perché evita la divergenza di shader invocation e si integra perfettamente nel Render Graph.
+
+\begin{lstlisting}
+// Inline Ray Tracing (GLSL VK_KHR_ray_query) per Shadow Ray in un Compute Shader
+rayQueryEXT rq;
+rayQueryInitializeEXT(rq, topLevelAS,
+    gl_RayFlagsTerminateOnFirstHitEXT | gl_RayFlagsOpaqueEXT,
+    0xFF, origin, 0.001, lightDir, lightDist);
+
+while (rayQueryProceedEXT(rq)) { } // Traversal hardware completo
+
+bool inShadow = (rayQueryGetIntersectionTypeEXT(rq, true) != gl_RayQueryCommittedIntersectionNoneEXT);
+\end{lstlisting}
+
+
+\end{document}

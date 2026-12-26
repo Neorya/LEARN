@@ -1,0 +1,281 @@
+\documentclass[11pt,a4paper]{article}
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage[italian]{babel}
+\usepackage{lmodern}
+\usepackage[margin=2.0cm, headheight=15pt]{geometry}
+\usepackage{xcolor}
+\usepackage[most]{tcolorbox}
+\usepackage{listings}
+\usepackage{fancyhdr}
+\usepackage{hyperref}
+\usepackage{booktabs}
+\usepackage{tabularx}
+\usepackage{array}
+\usepackage{enumitem}
+
+\definecolor{navy}{HTML}{0F172A}
+\definecolor{academicblue}{HTML}{1D4ED8}
+\definecolor{tealaccent}{HTML}{0F766E}
+\definecolor{warmorange}{HTML}{C2410C}
+\definecolor{dangerred}{HTML}{B91C1C}
+\definecolor{slate}{HTML}{334155}
+\definecolor{codebg}{HTML}{F8FAFC}
+\definecolor{bluebg}{HTML}{EFF6FF}
+\definecolor{tealbg}{HTML}{F0FDFA}
+\definecolor{warnbg}{HTML}{FFF7ED}
+\definecolor{redbg}{HTML}{FEF2F2}
+
+\hypersetup{colorlinks=true, linkcolor=academicblue, urlcolor=tealaccent}
+\lstset{
+    basicstyle=\ttfamily\footnotesize,
+    backgroundcolor=\color{codebg},
+    frame=single,
+    rulecolor=\color{slate!30},
+    breaklines=true,
+    columns=fullflexible,
+    keepspaces=true,
+    xleftmargin=4pt,
+    xrightmargin=4pt
+}
+
+\pagestyle{fancy}\fancyhf{}
+\fancyhead[L]{\textcolor{slate}{\small\textbf{AWS SYSOPS SOA C02 --- Lezione 01}}}
+\fancyhead[R]{\textcolor{slate}{\small Capitolo 01 --- Monitoring, Logging e Remediation Automat...}}
+\fancyfoot[C]{\textcolor{slate}{\small Accademia LEARN --- Pagina \thepage}}
+\renewcommand{\headrulewidth}{0.4pt}
+
+\newtcolorbox{defbox}[1]{colback=bluebg, colframe=academicblue, fonttitle=\bfseries, title={#1}, arc=3pt, boxrule=0.8pt, breakable}
+\newtcolorbox{profbox}[1]{colback=tealbg, colframe=tealaccent, fonttitle=\bfseries, title={#1}, arc=3pt, boxrule=0.8pt, breakable}
+\newtcolorbox{trapbox}[1]{colback=redbg, colframe=dangerred, fonttitle=\bfseries, title={#1}, arc=3pt, boxrule=0.8pt, breakable}
+
+\setlength{\parskip}{0.5em}
+\setlength{\parindent}{0pt}
+\setlist[itemize]{leftmargin=1.4em, itemsep=2pt, topsep=3pt}
+\setlist[enumerate]{leftmargin=1.6em, itemsep=2pt, topsep=3pt}
+
+\begin{document}
+
+\begin{tcolorbox}[colback=navy, colframe=navy, coltext=white, arc=4pt, boxrule=0pt, top=11pt, bottom=11pt, left=14pt, right=14pt]
+    {\small\texttt{ACCADEMIA LEARN --- CORSO UNIVERSITARIO: AWS SYSOPS SOA C02}}\\[0.25cm]
+    {\LARGE\bfseries Lezione 01: Capitolo 01 --- Monitoring, Logging e Remediation Automatica}\\[0.25cm]
+    {\small\textcolor{cyan!70!white}{Dispensa Accademica \LaTeX/PDF $\bullet$ Sorgente: \texttt{docs/01\_Monitoring\_Logging\_Remediation.md}}}
+\end{tcolorbox}
+
+\tableofcontents
+\vspace{0.35cm}
+
+\begin{profbox}{Nota Accademica}
+\textbf{Dominio coperto}: Dominio 1 -- \textit{Monitoring, Logging, and Remediation} (\textbf{20\%} --- il dominio più pesante di SOA-C02).
+\end{profbox}
+
+\section{1. Amazon CloudWatch: Metriche Standard vs Unified Agent}
+
+Per default, AWS raccoglie metriche \textbf{a livello hypervisor} ogni 5 minuti (\textit{Basic Monitoring}, gratuito) o ogni 1 minuto (\textit{Detailed Monitoring}, a pagamento): \texttt{CPUUtilization}, \texttt{NetworkIn/Out}, \texttt{DiskReadOps/WriteOps}, \texttt{StatusCheckFailed}.
+
+\begin{profbox}{Nota Accademica}
+\textbf{Regola d'oro SysOps}: CloudWatch \textbf{NON} raccoglie di default \textbf{utilizzo RAM (Memoria)}, \textbf{spazio libero su disco (Disk Space)} o \textbf{Swap}! Per raccogliere queste metriche a livello di sistema operativo (e inviare log applicativi da \texttt{/var/log/*}), devi installare e configurare il \textbf{CloudWatch Unified Agent} sull'istanza EC2 e associarle un \textbf{IAM Role} con la policy \texttt{CloudWatchAgentServerPolicy}.
+\end{profbox}
+
+\subsection{Risoluzione delle Metriche Custom}
+
+\begin{itemize}
+  \item \textbf{Standard Resolution}: 1 minuto (60s).
+  \item \textbf{High Resolution}: fino a \textbf{1 secondo} (\texttt{StorageResolution = 1}). Utile per picchi brevissimi su microservizi/trading.
+  \item \textbf{Retention}:
+  \item < 60s: 3 ore
+  \item 1 minuto: 15 giorni
+  \item 5 minuti: 63 giorni
+  \item 1 ora: \textbf{15 mesi}
+\end{itemize}
+
+\subsection{CloudWatch Alarms e Stati}
+
+Un allarme può assumere 3 stati: \texttt{OK}, \texttt{ALARM}, \texttt{INSUFFICIENT\_DATA}.
+
+\begin{itemize}
+  \item \textbf{Azioni dirette di un CloudWatch Alarm}: 1. Notifica \textbf{SNS} (email, SMS, Lambda, PagerDuty) 2. Azione \textbf{Auto Scaling} (scale-out / scale-in) 3. Azione \textbf{EC2}: \texttt{Stop}, \texttt{Terminate}, \texttt{Reboot}, **\texttt{Recover}** (sposta l'istanza su un nuovo host fisico mantenendo stesso Instance ID, IP privato, Elastic IP e volumi EBS quando \texttt{StatusCheckFailed\_System} = 1!). 4. Creazione \textbf{SSM OpsItem} o \textbf{Incident Manager}.
+  \item \textbf{Composite Alarms}: Combinano lo stato di più allarmi tramite logica booleana (\texttt{AND}, \texttt{OR}, \texttt{NOT}) per ridurre l'\textit{alarm fatigue} (es. allerta solo se \texttt{CPU > 85\% AND Disk > 90\%}).
+  \item \textbf{Missing Data Treatment}: \texttt{missing}, \texttt{notBreaching} (utile per metriche sporadiche come errori Lambda), \texttt{breaching}, \texttt{ignore}.
+\end{itemize}
+
+\section{2. CloudWatch Logs: Metric Filters, Subscription Filters e Logs Insights}
+
+\par\vspace{4pt}
+{\footnotesize
+\begin{tabularx}{\textwidth}{>{\raggedright\arraybackslash}p{0.32\textwidth} >{\raggedright\arraybackslash}X}
+\toprule
+\textbf{Funzionalità} & \textbf{Scopo Operativo} \\
+\midrule
+\textbf{Metric Filters} & Scansionano in tempo reale un Log Group (es. cercando \texttt{"ERROR"} o \texttt{HTTP 500}) e generano una \textbf{Custom Metric} su cui impostare un CloudWatch Alarm. \\
+\textbf{Subscription Filters} & Inviano log in streaming real-time verso \textbf{Lambda}, \textbf{Kinesis Data Streams}, \textbf{Data Firehose} o \textbf{OpenSearch} (anche cross-account). \\
+\textbf{CloudWatch Logs Insights} & Motore di query interattivo ad alte prestazioni su Log Groups (es. `fields @timestamp, @message \\
+\textbf{Log Retention} & Default: \textit{Never Expire}. Impostare sempre una retention (es. 30/90 giorni) o esportare su S3 Glacier per ridurre i costi! \\
+\bottomrule
+\end{tabularx}}
+\par\vspace{4pt}
+\section{3. Remediation Automatica Event-Driven}
+
+Uno dei pattern più testati in SOA-C02 è la \textbf{remediation automatica senza intervento umano} (\textit{self-healing}).
+
+\subsection{Scenari Tipici di Remediation all'Esame}
+
+\par\vspace{4pt}
+{\footnotesize
+\begin{tabularx}{\textwidth}{>{\raggedright\arraybackslash}p{0.24\textwidth} >{\raggedright\arraybackslash}p{0.28\textwidth} >{\raggedright\arraybackslash}X}
+\toprule
+\textbf{Problema Rilevato} & \textbf{Rilevamento} & \textbf{Remediation Consigliata (Minimo Sforzo)} \\
+\midrule
+Istanza EC2 fallisce \texttt{StatusCheckFailed\_System} (guasto host hardware) & CloudWatch Alarm & Azione EC2 **\texttt{Recover}** direttamente sull'allarme \\
+Istanza EC2 fallisce \texttt{StatusCheckFailed\_Instance} (OS bloccato) & CloudWatch Alarm & Azione EC2 **\texttt{Reboot}** (o sostituzione via ASG) \\
+Security Group modificato con porta 22 aperta a \texttt{0.0.0.0/0} & \textbf{AWS Config} (\texttt{restricted-ssh}) & \textbf{AWS Config Auto-Remediation} con documento SSM \texttt{AWS-DisableIncomingSSHOnPort22} \\
+Bucket S3 reso pubblico & AWS Config (\texttt{s3-bucket-public-read-prohibited}) & Config Auto-Remediation con SSM \texttt{AWS-DisableS3BucketPublicReadWrite} \\
+GuardDuty rileva istanza EC2 compromessa (crypto-mining/C2) & \textbf{GuardDuty} $\rightarrow$ \textbf{EventBridge} & Lambda o SSM Automation che sostituisce il Security Group con uno di quarantena + crea EBS Snapshot forense \\
+Manutenzione programmata / ritiro hardware EC2 & \textbf{AWS Health} $\rightarrow$ \textbf{EventBridge} & Notifica SNS + trigger SSM Automation per Stop/Start controllato \\
+\bottomrule
+\end{tabularx}}
+\par\vspace{4pt}
+\section{4. Osservabilità Avanzata: X-Ray, CloudTrail e AWS Health}
+
+\begin{itemize}
+  \item \textbf{AWS X-Ray}: Distributed tracing end-to-end per microservizi, API Gateway, Lambda, ECS ed EC2 (richiede X-Ray Daemon / ADOT). Genera una \textbf{Service Map} per individuare colli di bottiglia di latenza tra microservizi e query DB lente.
+  \item \textbf{AWS Health Dashboard (Personal Health Dashboard)}: Mostra eventi di manutenzione, degrado servizi e ritiro istanze specifici del \textit{tuo} account; integrabile con EventBridge per alert automatici.
+  \item \textbf{CloudWatch Synthetics (Canaries)}: Script Node.js/Python eseguiti periodicamente per simulare il percorso utente (controllo endpoint HTTP, login, checkout, certificati in scadenza) 24/7.
+  \item \textbf{CloudWatch Contributor Insights}: Identifica i "Top-N" contributor che impattano le prestazioni (es. gli IP che generano più 5xx su ALB o le partition key più calde su DynamoDB).
+\end{itemize}
+
+\section{5. Trappole d'Esame Frequenti (Dominio 1)}
+
+\begin{enumerate}
+  \item \textbf{RAM e Disco non visibili in CloudWatch}: Non cercare una metrica nativa EC2 per memoria o disco. La risposta corretta richiede sempre l'installazione del \textbf{CloudWatch Unified Agent} + ruolo IAM con \texttt{CloudWatchAgentServerPolicy}.
+  \item \textbf{System Status Check vs Instance Status Check}: - \texttt{StatusCheckFailed\_System} = problema sull'hardware AWS $\rightarrow$ \textbf{Stop \& Start} (migra su nuovo host fisico) o azione CloudWatch \textbf{EC2 Recover}. - \texttt{StatusCheckFailed\_Instance} = problema software/OS dentro la VM $\rightarrow$ \textbf{Reboot} o ispezione console/system log.
+  \item \textbf{Analisi log in tempo reale vs query ad-hoc}: Per contare occorrenze di \texttt{"502 Bad Gateway"} e far scattare un allarme automatico $\rightarrow$ \textbf{CloudWatch Metric Filter + Alarm}. Per investigare un incidente passato su 5 Log Groups $\rightarrow$ \textbf{CloudWatch Logs Insights}.
+  \item \textbf{SSM Parameter Store per configurazione agente}: In grandi flotte EC2, salva il file JSON di configurazione del CloudWatch Agent in \textbf{SSM Parameter Store} e distribuiscilo tramite \textbf{SSM Run Command} (\texttt{AmazonCloudWatch-ManageAgent}).
+\end{enumerate}
+
+\section{6. Configurazione Completa del CloudWatch Unified Agent (\texttt{amazon-cloudwatch-agent.json})}
+
+Uno degli argomenti più pratici in SOA-C02 è la struttura del file di configurazione dell'agente (salvato tipicamente in \texttt{/opt/aws/amazon-cloudwatch-agent/etc/amazon-cloudwatch-agent.json} oppure in SSM Parameter Store sotto il nome \texttt{AmazonCloudWatch-linux-prod}).
+
+\begin{lstlisting}
+{
+  "agent": {
+    "metrics_collection_interval": 60,
+    "run_as_user": "cwagent",
+    "omit_hostname": false
+  },
+  "metrics": {
+    "namespace": "CWAgent",
+    "append_dimensions": {
+      "AutoScalingGroupName": "${aws:AutoScalingGroupName}",
+      "InstanceId": "${aws:InstanceId}",
+      "InstanceType": "${aws:InstanceType}"
+    },
+    "aggregation_dimensions": [
+      ["AutoScalingGroupName"],
+      ["InstanceId"]
+    ],
+    "metrics_collected": {
+      "mem": {
+        "measurement": [
+          "mem_used_percent",
+          "mem_available_percent"
+        ],
+        "metrics_collection_interval": 60
+      },
+      "disk": {
+        "measurement": [
+          "disk_used_percent",
+          "disk_inodes_free"
+        ],
+        "resources": [
+          "/",
+          "/var"
+        ],
+        "ignore_file_system_types": [
+          "sysfs",
+          "devtmpfs",
+          "tmpfs"
+        ]
+      },
+      "swap": {
+        "measurement": [
+          "swap_used_percent"
+        ]
+      }
+# ... (vedi file .md completo per il resto)
+\end{lstlisting}
+
+\begin{profbox}{Nota Accademica}
+**Dettaglio d'Esame su \texttt{aggregation\_dimensions}**: Senza \texttt{["AutoScalingGroupName"]} in \texttt{aggregation\_dimensions}, le metriche RAM/Disco sono pubblicate solo per singola \texttt{InstanceId} e \textbf{non possono guidare una Scaling Policy aggregata dell'ASG}!
+\end{profbox}
+
+\section{7. Comandi AWS CLI Essenziali (Monitoring, Logs e Remediation)}
+
+\begin{lstlisting}
+# 1. Distribuire e avviare il CloudWatch Agent su tutte le EC2 taggate Env=Prod tramite SSM Run Command
+aws ssm send-command \
+  --document-name "AmazonCloudWatch-ManageAgent" \
+  --targets "Key=tag:Env,Values=Prod" \
+  --parameters 'action=configure,mode=ec2,optionalConfigurationSource=ssm,optionalConfigurationLocatio...
+  --max-concurrency "20%" \
+  --max-errors "5%"
+
+# 2. Creare un CloudWatch Alarm con azione EC2 Recover su StatusCheckFailed_System
+aws cloudwatch put-metric-alarm \
+  --alarm-name "EC2-SystemCheck-Recover-i-0123456789abcdef0" \
+  --namespace "AWS/EC2" \
+  --metric-name "StatusCheckFailed_System" \
+  --dimensions Name=InstanceId,Value=i-0123456789abcdef0 \
+  --statistic Maximum \
+  --period 60 \
+  --evaluation-periods 2 \
+  --datapoints-to-alarm 2 \
+  --threshold 1 \
+  --comparison-operator GreaterThanOrEqualToThreshold \
+  --alarm-actions "arn:aws:automate:eu-west-1:ec2:recover" "arn:aws:sns:eu-west-1:111122223333:OpsAlerts"
+
+# 3. Creare un Composite Alarm (riduce alarm fatigue: scatta solo se entrambi sono in ALARM)
+aws cloudwatch put-composite-alarm \
+  --alarm-name "Prod-Critical-CPU-And-RAM" \
+  --alarm-rule 'ALARM("High-CPU-Alarm") AND ALARM("High-RAM-Alarm")' \
+  --alarm-actions "arn:aws:sns:eu-west-1:111122223333:PagerDuty-Critical"
+
+# 4. Avviare una query CloudWatch Logs Insights e leggerne i risultati
+QUERY_ID=$(aws logs start-query \
+  --log-group-name "/prod/web/nginx-error" \
+  --start-time $(date -d '1 hour ago' +%s) \
+  --end-time $(date +%s) \
+  --query-string 'fields @timestamp, @message | filter @message like /502|503|504/ | stats count() as ...
+  --query 'queryId' --output text)
+
+aws logs get-query-results --query-id "$QUERY_ID"
+
+# 5. Pubblicare una metrica custom High-Resolution (1 secondo)
+aws cloudwatch put-metric-data \
+  --namespace "TradingApp/Latency" \
+  --metric-name "OrderExecutionMs" \
+  --value 42.5 \
+  --unit Milliseconds \
+  --storage-resolution 1
+\end{lstlisting}
+
+\section{8. Matrice Decisionale: Quale Strumento di Log/Metriche Scegliere?}
+
+\par\vspace{4pt}
+{\footnotesize
+\begin{tabularx}{\textwidth}{>{\raggedright\arraybackslash}p{0.24\textwidth} >{\raggedright\arraybackslash}p{0.28\textwidth} >{\raggedright\arraybackslash}X}
+\toprule
+\textbf{Requisito} & \textbf{Strumento Corretto} & \textbf{Perché NON gli altri} \\
+\midrule
+Contare occorrenze di \texttt{"OutOfMemory"} e far scattare un allarme entro 1 minuto & \textbf{CloudWatch Metric Filter + Alarm} & Logs Insights è on-demand (non genera allarmi nativi); Athena è batch su S3 \\
+Inviare log in tempo reale a OpenSearch o SIEM esterno (Splunk/Datadog) & \textbf{CloudWatch Subscription Filter} ($\rightarrow$ Firehose/Lambda) & Metric Filter estrae solo numeri, non spedisce il payload dei log \\
+Analisi ad-hoc di un incidente su 10 Log Groups degli ultimi 3 giorni & \textbf{CloudWatch Logs Insights} & Più veloce e serverless rispetto a esportare su S3 + Athena \\
+Analisi SQL storica a basso costo su anni di log archiviati & \textbf{Export su S3 + Amazon Athena} & Mantenere anni di log in CloudWatch Logs è molto costoso \\
+Monitorare un endpoint HTTPS esterno (checkout) ogni 5 min con screenshot & \textbf{CloudWatch Synthetics (Canaries)} & Route 53 Health Check non esegue flussi multi-step né cattura DOM/screenshot \\
+Trovare i Top 10 IP che generano errori 4xx/5xx su ALB o API Gateway & \textbf{CloudWatch Contributor Insights} & Identifica nativamente i top-N contributor senza query manuali \\
+\bottomrule
+\end{tabularx}}
+\par\vspace{4pt}
+
+\end{document}

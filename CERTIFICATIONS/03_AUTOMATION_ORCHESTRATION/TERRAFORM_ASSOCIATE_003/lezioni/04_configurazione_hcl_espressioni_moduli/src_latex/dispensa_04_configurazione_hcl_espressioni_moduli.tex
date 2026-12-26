@@ -1,0 +1,540 @@
+\documentclass[11pt,a4paper]{article}
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage[italian]{babel}
+\usepackage{lmodern}
+\usepackage[margin=2.0cm, headheight=15pt]{geometry}
+\usepackage{xcolor}
+\usepackage[most]{tcolorbox}
+\usepackage{listings}
+\usepackage{fancyhdr}
+\usepackage{hyperref}
+\usepackage{booktabs}
+\usepackage{tabularx}
+\usepackage{array}
+\usepackage{enumitem}
+
+\definecolor{navy}{HTML}{0F172A}
+\definecolor{academicblue}{HTML}{1D4ED8}
+\definecolor{tealaccent}{HTML}{0F766E}
+\definecolor{warmorange}{HTML}{C2410C}
+\definecolor{dangerred}{HTML}{B91C1C}
+\definecolor{slate}{HTML}{334155}
+\definecolor{codebg}{HTML}{F8FAFC}
+\definecolor{bluebg}{HTML}{EFF6FF}
+\definecolor{tealbg}{HTML}{F0FDFA}
+\definecolor{warnbg}{HTML}{FFF7ED}
+\definecolor{redbg}{HTML}{FEF2F2}
+
+\hypersetup{colorlinks=true, linkcolor=academicblue, urlcolor=tealaccent}
+\lstset{
+    basicstyle=\ttfamily\footnotesize,
+    backgroundcolor=\color{codebg},
+    frame=single,
+    rulecolor=\color{slate!30},
+    breaklines=true,
+    columns=fullflexible,
+    keepspaces=true,
+    xleftmargin=4pt,
+    xrightmargin=4pt
+}
+
+\pagestyle{fancy}\fancyhf{}
+\fancyhead[L]{\textcolor{slate}{\small\textbf{TERRAFORM ASSOCIATE 003 --- Lezione 04}}}
+\fancyhead[R]{\textcolor{slate}{\small Capitolo 04 --- Configurazione HCL, Espressioni Avanzate,...}}
+\fancyfoot[C]{\textcolor{slate}{\small Accademia LEARN --- Pagina \thepage}}
+\renewcommand{\headrulewidth}{0.4pt}
+
+\newtcolorbox{defbox}[1]{colback=bluebg, colframe=academicblue, fonttitle=\bfseries, title={#1}, arc=3pt, boxrule=0.8pt, breakable}
+\newtcolorbox{profbox}[1]{colback=tealbg, colframe=tealaccent, fonttitle=\bfseries, title={#1}, arc=3pt, boxrule=0.8pt, breakable}
+\newtcolorbox{trapbox}[1]{colback=redbg, colframe=dangerred, fonttitle=\bfseries, title={#1}, arc=3pt, boxrule=0.8pt, breakable}
+
+\setlength{\parskip}{0.5em}
+\setlength{\parindent}{0pt}
+\setlist[itemize]{leftmargin=1.4em, itemsep=2pt, topsep=3pt}
+\setlist[enumerate]{leftmargin=1.6em, itemsep=2pt, topsep=3pt}
+
+\begin{document}
+
+\begin{tcolorbox}[colback=navy, colframe=navy, coltext=white, arc=4pt, boxrule=0pt, top=11pt, bottom=11pt, left=14pt, right=14pt]
+    {\small\texttt{ACCADEMIA LEARN --- CORSO UNIVERSITARIO: TERRAFORM ASSOCIATE 003}}\\[0.25cm]
+    {\LARGE\bfseries Lezione 04: Capitolo 04 --- Configurazione HCL, Espressioni Avanzate, Meta-Arguments e Moduli}\\[0.25cm]
+    {\small\textcolor{cyan!70!white}{Dispensa Accademica \LaTeX/PDF $\bullet$ Sorgente: \texttt{docs/04\_configurazione\_hcl\_espressioni\_moduli.md}}}
+\end{tcolorbox}
+
+\tableofcontents
+\vspace{0.35cm}
+
+\begin{profbox}{Nota Accademica}
+\textbf{Domini Ufficiali Coperti:}
+
+- \textbf{Dominio 5:} Interact with Terraform modules
+
+- \textbf{Dominio 8:} Read, generate, and modify configuration
+\end{profbox}
+
+\section{1. Blocchi Fondamentali HCL: \texttt{resource}, \texttt{data}, \texttt{variable}, \texttt{locals}, \texttt{output}}
+
+\subsection{1.1 \texttt{resource} vs \texttt{data}}
+
+\begin{itemize}
+  \item **\texttt{resource "<TYPE>" "<LOCAL\_NAME>"}\textbf{: Dichiara un oggetto infrastrutturale }gestito da Terraform** (CRUD completo: creazione, lettura, aggiornamento, distruzione). L'indirizzo è \texttt{<TYPE>.<LOCAL\_NAME>} (es. \texttt{aws\_vpc.main}).
+  \item **\texttt{data "<TYPE>" "<LOCAL\_NAME>"}\textbf{: Esegue una }query in sola lettura\textbf{ verso il provider per recuperare informazioni su risorse già esistenti (es. ultima AMI Ubuntu, Availability Zones della regione, VPC creata da un altro team). L'indirizzo inizia sempre con }\texttt{data.}** (es. \texttt{data.aws\_ami.ubuntu.id}).
+\end{itemize}
+
+\begin{lstlisting}
+# Data source: legge l'ultima AMI Ubuntu 22.04 senza crearla
+data "aws_ami" "ubuntu" {
+  most_recent = true
+  owners      = ["099720109477"] # Canonical
+
+  filter {
+    name   = "name"
+    values = ["ubuntu/images/hvm-ssd/ubuntu-jammy-22.04-amd64-server-*"]
+  }
+}
+
+# Resource: crea una nuova istanza EC2 referenziando il data source
+resource "aws_instance" "app" {
+  ami           = data.aws_ami.ubuntu.id
+  instance_type = var.instance_type
+}
+\end{lstlisting}
+
+\subsection{1.2 Input Variables (\texttt{variable}) e Sistema dei Tipi}
+
+\subsection{Tipi Primitivi}
+
+\begin{itemize}
+  \item \texttt{string} (es. \texttt{"eu-west-1"})
+  \item \texttt{number} (es. \texttt{42}, \texttt{3.14})
+  \item \texttt{bool} (es. \texttt{true}, \texttt{false})
+\end{itemize}
+
+\subsection{Tipi Complessi (Collection Types vs Structural Types)}
+
+\begin{itemize}
+  \item \textbf{Collection Types} (tutti gli elementi hanno lo \textbf{stesso tipo}):
+  \item \texttt{list(<TYPE>)}: sequenza ordinata con indice numerico, ammette duplicati (\texttt{["a", "b", "a"]}).
+  \item \texttt{set(<TYPE>)}: collezione \textbf{non ordinata} di elementi \textbf{univoci}, senza indice numerico (\texttt{toset(["a", "b"])}).
+  \item \texttt{map(<TYPE>)}: coppia chiave-valore dove le chiavi sono stringhe e tutti i valori hanno lo stesso tipo (\texttt{\{ dev = "t3.micro", prod = "t3.large" \}}).
+  \item \textbf{Structural Types} (gli elementi possono avere \textbf{tipi diversi}):
+  \item \texttt{object(\{ key1 = type1, key2 = optional(type2, default) \})}: schema fisso con attributi tipizzati diversi.
+  \item \texttt{tuple([string, number, bool])}: sequenza ordinata di lunghezza fissa con tipi diversi per posizione.
+  \item \texttt{any}: disabilita il vincolo di tipo esplicito.
+\end{itemize}
+
+\subsection{Blocco \texttt{variable} Completo con \texttt{validation}, \texttt{sensitive} e \texttt{nullable}}
+
+\begin{lstlisting}
+variable "environment" {
+  description = "Ambiente di deploy consentito (dev, staging, prod)"
+  type        = string
+  default     = "dev"
+  nullable    = false # Impedisce di passare null esplicitamente
+
+  validation {
+    condition     = contains(["dev", "staging", "prod"], var.environment)
+    error_message = "Il valore di environment deve essere uno tra: dev, staging, prod."
+  }
+}
+
+variable "db_password" {
+  description = "Password del database (mascherata in CLI)"
+  type        = string
+  sensitive   = true # Nasconde il valore in plan/apply CLI (ma resta nello state!)
+}
+
+variable "server_config" {
+  type = object({
+    name          = string
+    cpu_count     = number
+    enable_backup = optional(bool, true)
+  })
+}
+\end{lstlisting}
+
+\subsection{1.3 Ordine di Precedenza delle Variabili (DOMANDA D'ESAME GARANTITA!)}
+
+Quando una stessa variabile viene valorizzata in più posti, Terraform applica questa \textbf{gerarchia rigorosa} (dal \textbf{più basso} al \textbf{più alto} --- l'ultimo vince!):
+
+\par\vspace{4pt}
+{\footnotesize
+\begin{tabularx}{\textwidth}{>{\raggedright\arraybackslash}p{0.24\textwidth} >{\raggedright\arraybackslash}p{0.28\textwidth} >{\raggedright\arraybackslash}X}
+\toprule
+\textbf{Priorità} & \textbf{Fonte} & \textbf{Note} \\
+\midrule
+\textbf{1 (Più bassa)} & \texttt{default} nel blocco \texttt{variable} & Usato solo se nessun altro valore è fornito. \\
+\textbf{2} & Variabili d'ambiente \texttt{TF\_VAR\_<name>} & Es. \texttt{export TF\_VAR\_environment="staging"}. \\
+\textbf{3} & File \texttt{terraform.tfvars} (se presente) & Caricato \textbf{automaticamente} da Terraform. \\
+\textbf{4} & File \texttt{terraform.tfvars.json} (se presente) & Caricato \textbf{automaticamente} da Terraform. \\
+\textbf{5} & File \texttt{*.auto.tfvars} o \texttt{*.auto.tfvars.json} & Caricati \textbf{automaticamente} in ordine lessicografico (alfabetico). \\
+\textbf{6 (Più alta)} & Flag CLI \texttt{-var="k=v"} e \texttt{-var-file="custom.tfvars"} & Valutati nell'ordine in cui compaiono sulla riga di comando (l'ultimo vince!). \\
+\bottomrule
+\end{tabularx}}
+\par\vspace{4pt}
+\begin{profbox}{Nota Accademica}
+\textbf{Nota:} Se una variabile **non ha \texttt{default}\textbf{ e non è fornita da nessuna delle fonti sopra, Terraform chiede il valore }interattivamente** nel terminale (o fallisce se eseguito con \texttt{-input=false} in CI/CD).
+\end{profbox}
+
+\subsection{1.4 \texttt{locals} e \texttt{output}}
+
+\begin{itemize}
+  \item **\texttt{locals}**: Valori calcolati interni al modulo (come variabili locali/costanti derivate). Non possono essere sovrascritti da CLI o \texttt{.tfvars}. Si referenziano con \texttt{local.<nome>} (al \textbf{singolare}!).
+  \item **\texttt{output}**: Espongono valori al termine di \texttt{terraform apply}, permettono di estrarre dati con \texttt{terraform output <name>} (o \texttt{-raw}, \texttt{-json}), passano valori da un \textbf{child module} al \textbf{root module} e pubblicano dati per \texttt{terraform\_remote\_state}.
+\end{itemize}
+
+\begin{lstlisting}
+locals {
+  name_prefix = "${var.environment}-payments"
+  common_tags = {
+    Environment = var.environment
+    ManagedBy   = "Terraform"
+  }
+}
+
+output "app_endpoint" {
+  description = "URL dell'applicazione"
+  value       = "https://${aws_instance.app.public_dns}"
+  sensitive   = false
+  depends_on  = [aws_instance.app] # Raro, usato solo per forzare l'ordine di valutazione
+}
+\end{lstlisting}
+
+\begin{profbox}{Nota Accademica}
+\textbf{Attenzione d'esame:} Se un \texttt{output} referenzia una variabile o un attributo \texttt{sensitive = true}, Terraform \textbf{obbliga} a marcare anche l'\texttt{output} con \texttt{sensitive = true}, altrimenti restituisce un errore!
+\end{profbox}
+
+\section{2. Meta-Arguments: \texttt{depends\_on}, \texttt{count}, \texttt{for\_each}, \texttt{lifecycle}}
+
+I meta-arguments sono argomenti speciali gestiti da Terraform Core disponibili su qualsiasi blocco \texttt{resource} (e molti anche su \texttt{module} e \texttt{data}).
+
+\subsection{2.1 \texttt{depends\_on}}
+
+Crea una \textbf{dipendenza esplicita} nel DAG quando non esiste un riferimento diretto tra attributi. Accetta una \textbf{lista di riferimenti a risorse o moduli} (non espressioni arbitrarie).
+
+\begin{lstlisting}
+resource "aws_instance" "worker" {
+  ami           = data.aws_ami.ubuntu.id
+  instance_type = "t3.micro"
+  depends_on    = [aws_iam_role_policy.s3_read_access]
+}
+\end{lstlisting}
+
+\subsection{2.2 \texttt{count} vs \texttt{for\_each} (UNO DEGLI ARGOMENTI PIÙ TESTATI ALL'ESAME!)}
+
+\subsection{\texttt{count} (Indicizzazione Numerica)}
+
+Accetta un numero intero (\texttt{0}, \texttt{1}, \texttt{2}, ...). Ogni istanza è identificata da un \textbf{indice numerico} (\texttt{aws\_iam\_user.users[0]}, \texttt{aws\_iam\_user.users[1]}).
+
+\begin{lstlisting}
+variable "user_names" {
+  type    = list(string)
+  default = ["alice", "bob", "charlie"]
+}
+
+resource "aws_iam_user" "users" {
+  count = length(var.user_names)
+  name  = var.user_names[count.index]
+}
+\end{lstlisting}
+
+**IL PROBLEMA DELLO SHIFT CON \texttt{count}:** Se rimuovi \texttt{"alice"} (indice \texttt{0}) dalla lista \texttt{["alice", "bob", "charlie"]} -> \texttt{["bob", "charlie"]}:
+
+\begin{itemize}
+  \item Indice \texttt{[0]} diventa \texttt{"bob"} (prima era \texttt{"alice"}) -> \textbf{modifica/ricrea}
+  \item Indice \texttt{[1]} diventa \texttt{"charlie"} (prima era \texttt{"bob"}) -> \textbf{modifica/ricrea}
+  \item Indice \texttt{[2]} sparisce -> **distrugge \texttt{"charlie"}!**
+\end{itemize}
+
+Rimuovere un elemento in testa alla lista causa un effetto domino distruttivo su tutte le risorse successive!
+
+**Quando usare \texttt{count}?**
+
+\begin{enumerate}
+  \item \textbf{Creazione condizionale} (pattern classico: \texttt{count = var.enable\_monitoring ? 1 : 0}).
+  \item Risorse \textbf{identiche e intercambiabili} (es. N istanze stateless identiche).
+\end{enumerate}
+
+\subsection{\texttt{for\_each} (Indicizzazione per Chiave --- Best Practice!)}
+
+Accetta **solo una \texttt{map} o un \texttt{set} di stringhe** (NON accetta direttamente una \texttt{list}: devi prima convertirla con \texttt{toset(var.lista)}!). Ogni istanza è identificata dalla propria \textbf{chiave stringa} (\texttt{aws\_iam\_user.users["bob"]}).
+
+\begin{lstlisting}
+variable "users" {
+  type = map(object({
+    role = string
+  }))
+  default = {
+    alice   = { role = "admin" }
+    bob     = { role = "developer" }
+    charlie = { role = "auditor" }
+  }
+}
+
+resource "aws_iam_user" "users" {
+  for_each = var.users
+  name     = each.key
+
+  tags = {
+    Role = each.value.role
+  }
+}
+\end{lstlisting}
+
+Se ora rimuovi \texttt{alice} dalla mappa, Terraform distrugge \textbf{SOLO} \texttt{aws\_iam\_user.users["alice"]} senza toccare \texttt{bob} né \texttt{charlie}!
+
+\begin{profbox}{Nota Accademica}
+\textbf{Regola fondamentale:} Non puoi usare \texttt{count} e \texttt{for\_each} insieme nello stesso blocco \texttt{resource} o \texttt{module}. Inoltre, le chiavi di \texttt{for\_each} (e il numero di \texttt{count}) **devono essere noti al momento del \texttt{plan}** (non possono dipendere da attributi calcolati solo durante \texttt{apply}, come un ID generato dal cloud).
+\end{profbox}
+
+\subsection{2.3 Il Blocco \texttt{lifecycle}}
+
+Personalizza il comportamento di creazione, aggiornamento e distruzione di una risorsa:
+
+\begin{lstlisting}
+resource "aws_instance" "web" {
+  ami           = data.aws_ami.ubuntu.id
+  instance_type = "t3.micro"
+
+  lifecycle {
+    # 1. Crea la nuova istanza PRIMA di distruggere la vecchia (zero-downtime replacement)
+    create_before_destroy = true
+
+    # 2. Impedisce a Terraform di distruggere la risorsa (genera un errore in plan/apply)
+    #    ATTENZIONE: vale solo finche il blocco resource resta nel codice!
+    prevent_destroy = true
+
+    # 3. Ignora le modifiche esterne (drift) su specifici attributi (o `all`)
+    ignore_changes = [
+      tags["LastPatched"],
+      ami,
+    ]
+
+    # 4. Forza la sostituzione di questa risorsa quando cambia un'altra risorsa/attributo
+    replace_triggered_by = [
+      aws_security_group.web.id
+    ]
+
+    # 5. Precondition (valutata PRIMA di creare/modificare) e Postcondition (DOPO)
+    precondition {
+      condition     = data.aws_ami.ubuntu.architecture == "x86_64"
+      error_message = "L'AMI selezionata deve avere architettura x86_64."
+    }
+
+    postcondition {
+      condition     = self.public_ip != ""
+      error_message = "L'istanza deve avere un IP pubblico assegnato."
+    }
+  }
+}
+\end{lstlisting}
+
+\section{3. Blocchi Avanzati HCL: \texttt{dynamic}, \texttt{moved}, \texttt{removed}, \texttt{check}}
+
+\subsection{3.1 Blocchi \texttt{dynamic} (Generare Blocchi Annidati Ripetibili)}
+
+Quando una risorsa ha blocchi annidati ripetibili (come \texttt{ingress} in un \texttt{aws\_security\_group}), il blocco \texttt{dynamic} li genera dinamicamente iterando su una collezione:
+
+\begin{lstlisting}
+variable "ingress_ports" {
+  type    = list(number)
+  default = [80, 443, 8080]
+}
+
+resource "aws_security_group" "web" {
+  name = "web-sg"
+
+  dynamic "ingress" {
+    for_each = var.ingress_ports
+    iterator = port # Opzionale: rinomina la variabile temporanea (default: nome del blocco = ingress)
+
+    content {
+      from_port   = port.value
+      to_port     = port.value
+      protocol    = "tcp"
+      cidr_blocks = ["0.0.0.0/0"]
+    }
+  }
+}
+\end{lstlisting}
+
+\begin{profbox}{Nota Accademica}
+\textbf{Nota:} Non abusare dei blocchi \texttt{dynamic}: HashiCorp raccomanda di usarli solo per moduli riutilizzabili dove il numero di blocchi annidati varia dinamicamente, perché riducono la leggibilità.
+\end{profbox}
+
+\subsection{3.2 Blocco \texttt{moved} (Refactoring Dichiarativo Senza Distruzione --- Terraform 1.1+)}
+
+Quando rinomini una risorsa o la sposti dentro un modulo, normalmente Terraform pianificherebbe \texttt{destroy} della vecchia + \texttt{create} della nuova. Il blocco \texttt{moved} dice a Terraform di aggiornare lo state \textbf{in-place senza distruggere nulla} (sostituendo il comando imperativo \texttt{terraform state mv} nei team!):
+
+\begin{lstlisting}
+# Sposta una risorsa rinominata o migrata da count a for_each senza ricrearla
+moved {
+  from = aws_instance.web_old
+  to   = module.compute.aws_instance.web["primary"]
+}
+\end{lstlisting}
+
+\subsection{3.3 Blocco \texttt{removed} (Terraform 1.7+) e Blocco \texttt{check} (Terraform 1.5+)}
+
+\begin{itemize}
+  \item **\texttt{removed}**: Versione dichiarativa di \texttt{terraform state rm}. Rimuove la risorsa dallo state senza distruggere l'oggetto reale nel cloud:
+\end{itemize}
+
+\begin{lstlisting}
+  removed {
+    from = aws_s3_bucket.legacy
+    lifecycle {
+      destroy = false
+    }
+  }
+\end{lstlisting}
+
+\begin{itemize}
+  \item **\texttt{check}**: Esegue asserzioni continue di validazione infrastrutturale (es. verificare con un \texttt{data "http"} che un sito risponda \texttt{200 OK}) generando \textbf{warning} non bloccanti se la condizione fallisce, senza interrompere l'apply.
+\end{itemize}
+
+\section{4. Espressioni Avanzate, Built-in Functions e \texttt{terraform console}}
+
+\subsection{4.1 \texttt{for} Expressions, Splat (\texttt{[*]}), Ternario e Heredoc}
+
+\begin{lstlisting}
+locals {
+  names = ["alice", "bob", "charlie"]
+
+  # for -> restituisce una LIST [...] con filtro if
+  upper_long_names = [for n in local.names : upper(n) if length(n) > 3]
+  # Risultato: ["ALICE", "CHARLIE"]
+
+  # for -> restituisce una MAP {...}
+  name_lengths = { for n in local.names : n => length(n) }
+  # Risultato: { alice = 5, bob = 3, charlie = 7 }
+
+  # Operatore ternario: condition ? true_val : false_val
+  is_prod       = var.environment == "prod"
+  instance_size = local.is_prod ? "t3.large" : "t3.micro"
+
+  # Splat expression [*] su liste di oggetti (equivale a [for i in aws_instance.web : i.id])
+  # Nota: funziona su LISTE (es. risorse con count), NON direttamente su mappe for_each
+  #       (per for_each usa: values(aws_instance.web)[*].id)
+  all_instance_ids = aws_instance.web[*].id
+
+  # Heredoc standard (<<EOF) vs Indented Heredoc (<<-EOF che rimuove l'indentazione iniziale)
+  startup_script = <<-EOF
+    #!/bin/bash
+    echo "Environment: ${var.environment}"
+  EOF
+}
+\end{lstlisting}
+
+\subsection{4.2 Funzioni Built-in Fondamentali per l'Esame}
+
+Terraform \textbf{non supporta funzioni custom definite dall'utente in HCL} (esistono solo le \textbf{built-in functions} di Terraform Core e le provider-defined functions in 1.8+).
+
+\par\vspace{4pt}
+{\footnotesize
+\begin{tabularx}{\textwidth}{>{\raggedright\arraybackslash}p{0.24\textwidth} >{\raggedright\arraybackslash}p{0.28\textwidth} >{\raggedright\arraybackslash}X}
+\toprule
+\textbf{Categoria} & \textbf{Funzioni Principali} & \textbf{Esempio \& Risultato} \\
+\midrule
+\textbf{Stringhe} & \texttt{join}, \texttt{split}, \texttt{format}, \texttt{upper}, \texttt{lower}, \texttt{replace}, \texttt{trimspace} & \texttt{join("-", ["a", "b"])} -> \texttt{"a-b"}<br>\texttt{format("web-\%02d", 3)} -> \texttt{"web-03"} \\
+\textbf{Collezioni} & \texttt{length}, \texttt{lookup}, \texttt{merge}, \texttt{flatten}, \texttt{coalesce}, \texttt{concat}, \texttt{distinct}, \texttt{contains}, \texttt{keys}, \texttt{values}, \texttt{zipmap} & \texttt{lookup(\{a=1\}, "b", 99)} -> \texttt{99}<br>\texttt{merge(\{a=1\}, \{b=2\})} -> \texttt{\{a=1, b=2\}}<br>\texttt{flatten([["a"], ["b", "c"]])} -> \texttt{["a", "b", "c"]}<br>\texttt{coalesce("", "fallback")} -> \texttt{"fallback"} \\
+\textbf{Conversione} & \texttt{toset}, \texttt{tolist}, \texttt{tomap}, \texttt{tonumber}, \texttt{tostring} & \texttt{toset(["a", "b", "a"])} -> set \texttt{["a", "b"]} \\
+\textbf{Filesystem} & \texttt{file}, \texttt{templatefile}, \texttt{abspath}, \texttt{dirname} & \texttt{file("\$\{path.module\}/init.sh")}<br>\texttt{templatefile("tpl.tftpl", \{ port = 80 \})} \\
+\textbf{Encoding} & \texttt{jsonencode}, \texttt{jsondecode}, \texttt{yamldecode}, \texttt{base64encode} & \texttt{jsonencode(\{ Version = "2012-10-17" \})} \\
+\textbf{Rete} & \texttt{cidrsubnet(prefix, newbits, netnum)}, \texttt{cidrhost} & \texttt{cidrsubnet("10.0.0.0/16", 8, 2)} -> \texttt{"10.0.2.0/24"} \\
+\textbf{Numeriche} & \texttt{max}, \texttt{min}, \texttt{abs}, \texttt{ceil}, \texttt{floor} & \texttt{max(10, 25, 5)} -> \texttt{25} \\
+\textbf{Error Handling} & \texttt{try}, \texttt{can} & \texttt{try(var.obj.opt, "default")}<br>\texttt{can(regex("\^{}[a-z]+\$", var.name))} \\
+\bottomrule
+\end{tabularx}}
+\par\vspace{4pt}
+\subsection{4.3 \texttt{terraform console}}
+
+Apre una \textbf{REPL interattiva} per testare espressioni HCL, funzioni built-in, variabili, \texttt{locals} e valori presenti nello state corrente senza modificare nulla:
+
+\begin{lstlisting}
+$ terraform console
+> cidrsubnet("10.0.0.0/16", 8, 5)
+"10.0.5.0/24"
+> [for x in ["dev", "prod"] : upper(x)]
+[
+  "DEV",
+  "PROD",
+]
+> exit
+\end{lstlisting}
+
+\section{5. Moduli Terraform (Dominio 5)}
+
+Un \textbf{Modulo} è un contenitore per più risorse utilizzate insieme. Ogni configurazione Terraform ha almeno un modulo: il \textbf{Root Module} (i file \texttt{.tf} nella directory di lavoro principale). Un modulo richiamato da un altro modulo tramite un blocco \texttt{module} è detto \textbf{Child Module}.
+
+\subsection{5.1 Chiamare un Modulo e Tipi di \texttt{source}}
+
+\begin{lstlisting}
+# 1. Modulo dal Terraform Registry pubblico (sintassi: <NAMESPACE>/<NAME>/<PROVIDER>)
+module "vpc" {
+  source  = "terraform-aws-modules/vpc/aws"
+  version = "~> 5.8.0" # Pinning consigliato! Funziona SOLO per Registry (pubblico/privato)!
+
+  name = "prod-vpc"
+  cidr = "10.0.0.0/16"
+}
+
+# 2. Modulo locale (inizia SEMPRE con ./ o ../)
+module "app_service" {
+  source      = "./modules/app_service"
+  vpc_id      = module.vpc.vpc_id       # Accesso a un output di un altro modulo!
+  environment = var.environment
+}
+
+# 3. Modulo da repository Git (versioning tramite query parameter ?ref=...)
+module "security_baseline" {
+  source = "git::https://github.com/acme/tf-modules.git//modules/security?ref=v1.4.0"
+  # Nota il doppio slash `//` per indicare una sottodirectory dentro il repository!
+}
+
+# 4. Modulo da S3 o GCS bucket
+module "archive_mod" {
+  source = "s3::https://s3-eu-west-1.amazonaws.com/my-modules-bucket/vpc.zip"
+}
+\end{lstlisting}
+
+\subsection{5.2 Regole Fondamentali sui Moduli (Spesso Oggetto di Domande d'Esame!)}
+
+\begin{enumerate}
+  \item \textbf{Variable Scope (Incapsulamento):} I \textbf{child module NON ereditano} automaticamente le variabili, i \texttt{locals} o le risorse del root module! Ogni valore necessario deve essere \textbf{passato esplicitamente} come argomento nel blocco \texttt{module \{ ... \}} e dichiarato come \texttt{variable} dentro il child module.
+  \item \textbf{Accesso agli Output:} Il root module può accedere ai valori di un child module **solo se il child module li esporta con un blocco \texttt{output}\textbf{, usando la sintassi }\texttt{module.<MODULE\_NAME>.<OUTPUT\_NAME>}**.
+  \item **Argomento \texttt{version}:** L'attributo \texttt{version = "\textasciitilde{}> 5.0"} nel blocco \texttt{module} è supportato \textbf{esclusivamente} per moduli provenienti da un \textbf{Terraform Registry} (pubblico o privato). Per moduli Git si usa \texttt{?ref=v1.2.0}; per moduli locali non esiste \texttt{version}.
+  \item **Quando esegui \texttt{terraform init} / \texttt{terraform get}:** Ogni volta che aggiungi un nuovo blocco \texttt{module} o cambi il suo \texttt{source}/\texttt{version}, devi eseguire \texttt{terraform init} (o \texttt{terraform get -update}) per scaricare il modulo in \texttt{.terraform/modules/}.
+  \item \textbf{Standard Module Structure (Best Practice HashiCorp):}
+\end{enumerate}
+
+\begin{lstlisting}
+   modules/vpc/
+    README.md          # Documentazione input/output/esempi
+    main.tf            # Risorse principali del modulo
+    variables.tf       # Input variables con type e description
+    outputs.tf         # Output esposti al chiamante
+    versions.tf        # Vincoli required_version e required_providers
+\end{lstlisting}
+
+\begin{enumerate}
+  \item \textbf{Public vs Private Registry:} - **Public Terraform Registry (\texttt{registry.terraform.io}):\textbf{ Gratuito, aperto alla community, integra moduli verificati (badge blu) e non verificati. - }Private Registry (HCP Terraform / Terraform Enterprise):** Consente alle aziende di pubblicare, versionare e condividere moduli e provider interni approvati con controllo accessi RBAC (\texttt{app.terraform.io/<ORG>/<NAME>/<PROVIDER>}).
+\end{enumerate}
+
+\section{6. Trappole d'Esame (Exam Traps --- Domini 5, 8)}
+
+\begin{enumerate}
+  \item **"Se definisco \texttt{terraform.tfvars}, \texttt{prod.auto.tfvars} e passo \texttt{-var=\textbackslash{}"env=dev\textbackslash{}"} da CLI, quale valore vince?"\textbf{ -> Vince }\texttt{-var="env=dev"}** (precedenza massima!).
+  \item **"Puoi passare direttamente una \texttt{list(string)} a \texttt{for\_each}?"\textbf{ -> }NO!** \texttt{for\_each} accetta solo \texttt{map} o \texttt{set}. Devi convertire la lista con \texttt{toset(var.my\_list)}.
+  \item **"Se un \texttt{variable} ha \texttt{sensitive = true} e lo esponi in un \texttt{output} senza \texttt{sensitive = true}, cosa succede?"\textbf{ -> Terraform restituisce un }errore**! Anche l'output deve dichiarare \texttt{sensitive = true}.
+  \item **"Un child module può accedere direttamente a \texttt{var.region} definita nel root module?"\textbf{ -> }NO!** Le variabili hanno scope locale al modulo; devono essere passate esplicitamente nel blocco \texttt{module}.
+  \item **"L'attributo \texttt{version} dentro un blocco \texttt{module} funziona anche per \texttt{source = \textbackslash{}"./modules/vpc\textbackslash{}"} o \texttt{source = \textbackslash{}"git::...\textbackslash{}"}?"\textbf{ -> }NO!** \texttt{version} funziona \textbf{solo} per moduli scaricati da un Terraform Registry.
+  \item **"Cosa fa \texttt{prevent\_destroy = true} se cancelli l'intero blocco \texttt{resource} dal file \texttt{.tf} ed esegui \texttt{terraform apply}?"\textbf{ -> }ATTENZIONE!** Se rimuovi completamente il blocco \texttt{resource} dal codice, sparisce anche il blocco \texttt{lifecycle \{ prevent\_destroy = true \}}, quindi Terraform \textbf{distruggerà comunque la risorsa}! \texttt{prevent\_destroy} protegge solo mentre il blocco rimane nel codice (es. contro \texttt{terraform destroy} o ricreazioni forzate).
+  \item **"Come accedi all'output \texttt{vpc\_id} di un child module chiamato \texttt{network}?"** -> \texttt{module.network.vpc\_id}.
+  \item \textbf{"Puoi scrivere funzioni personalizzate in HCL?"} -> \textbf{NO!} Terraform supporta solo le built-in functions (e funzioni esposte dai provider nelle versioni più recenti).
+  \item **"Qual è la differenza tra \texttt{<<EOF} e \texttt{<<-EOF}?"** -> \texttt{<<-EOF} (\textit{indented heredoc}) rimuove automaticamente gli spazi di indentazione comuni a sinistra di tutte le righe.
+\end{enumerate}
+
+
+\end{document}

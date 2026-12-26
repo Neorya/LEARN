@@ -1,0 +1,142 @@
+\documentclass[aspectratio=169,10pt]{beamer}
+\usetheme{Madrid}
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage[italian]{babel}
+\usepackage{lmodern}
+\usepackage{booktabs}
+\usepackage{tabularx}
+\usepackage{array}
+\usepackage{xcolor}
+\usepackage{listings}
+
+\definecolor{navy}{HTML}{0F172A}
+\definecolor{academicblue}{HTML}{1D4ED8}
+\definecolor{tealaccent}{HTML}{0F766E}
+\definecolor{warmorange}{HTML}{C2410C}
+\definecolor{softbg}{HTML}{F1F5F9}
+
+\setbeamercolor{palette primary}{bg=navy,fg=white}
+\setbeamercolor{palette secondary}{bg=academicblue,fg=white}
+\setbeamercolor{palette tertiary}{bg=tealaccent,fg=white}
+\setbeamercolor{structure}{fg=academicblue}
+\setbeamercolor{frametitle}{bg=navy,fg=white}
+\setbeamercolor{title}{bg=navy,fg=white}
+\setbeamercolor{block title}{bg=academicblue,fg=white}
+\setbeamercolor{block body}{bg=softbg,fg=black}
+\setbeamercolor{block title example}{bg=tealaccent,fg=white}
+\setbeamercolor{block title alerted}{bg=warmorange,fg=white}
+\setbeamertemplate{navigation symbols}{}
+
+\lstset{
+    basicstyle=\ttfamily\scriptsize,
+    backgroundcolor=\color{softbg},
+    frame=single,
+    rulecolor=\color{navy!25},
+    breaklines=true,
+    columns=fullflexible
+}
+
+\title[04 GLOBAL ILLUMINATION PAT --- Lez. 01]{Lezione 01: 01 --- Equazione del Rendering di Kajiya \& Integrazione Monte Carlo}
+\subtitle{Corso Universitario --- 04 GLOBAL ILLUMINATION PATH TRACING AND VOLUMETRICS}
+\author[Accademia LEARN]{Accademia LEARN}
+\institute[LEARN]{Materiale Didattico Ufficiale}
+\date{A.A. 2026/2027}
+
+\begin{document}
+
+\begin{frame}
+    \titlepage
+\end{frame}
+
+\begin{frame}{Agenda della Lezione 01}
+    \begin{enumerate}
+        \item 1. Equazione del Rendering di Kajiya (1986)
+        \item 2. Integrazione Monte Carlo e Riduzione della Varianza
+        \item 3. Next Event Estimation (NEE) \& Multiple Importance Sampling (MIS)
+        \item 4. Russian Roulette (Terminazione Unbiased)
+    \end{enumerate}
+\end{frame}
+
+\begin{frame}[fragile,allowframebreaks]{Inquadramento e Obiettivi}
+Tutta la sintesi di immagini fotorealistiche --- dal cinema Pixar al ray tracing real-time in \textit{Cyberpunk 2077} --- consiste nel risolvere un'unica equazione integrale ricorsiva formulata da James Kajiya nel 1986.\par\smallskip
+\end{frame}
+
+\begin{frame}[fragile,allowframebreaks]{1. Equazione del Rendering di Kajiya (1986)}
+\medskip\textbf{\textcolor{academicblue}{1.1 Forma Emisferica (Solid Angle Form)}}\par\smallskip
+La radianza uscente \$L\_o(\textbackslash{}mathbf\{x\}, \textbackslash{}omega\_o)\$ da un punto \$\textbackslash{}mathbf\{x\}\$ verso la direzione \$\textbackslash{}omega\_o\$ è la somma della luce emessa \$L\_e\$ e dell'integrale emisferico di tutta la luce incidente \$L\_i\$ riflessa dalla BSDF \$f\_r\$:\par\smallskip
+\$\$L\_o(\textbackslash{}mathbf\{x\}, \textbackslash{}omega\_o) = L\_e(\textbackslash{}mathbf\{x\}, \textbackslash{}omega\_o) + \textbackslash{}int\_\{\textbackslash{}Omega\^{}+\} f\_r(\textbackslash{}mathbf\{x\}, \textbackslash{}omega\_i, \textbackslash{}omega\_o)\textbackslash{}, L\_i(\textbackslash{}mathbf\{x\}, \textbackslash{}omega\_i)\textbackslash{}, (\textbackslash{}mathbf\{n\} \textbackslash{}cdot \textbackslash{}omega\_i)\textbackslash{}, d\textbackslash{}omega\_i\$\$\par\smallskip
+Poiché la radianza è invariante nel vuoto, \$L\_i(\textbackslash{}mathbf\{x\}, \textbackslash{}omega\_i) = L\_o(\textbackslash{}text\{raycast\}(\textbackslash{}mathbf\{x\}, \textbackslash{}omega\_i), -\textbackslash{}omega\_i)\$: l'equazione è un'\textbf{equazione integrale di Fredholm di seconda specie} (ricorsiva all'infinito!).\par\smallskip
+\medskip\textbf{\textcolor{academicblue}{1.2 Forma d'Area (Three-Point Form) e Path Integral di Veach (1997)}}\par\smallskip
+Cambiando variabile dall'angolo solido \$d\textbackslash{}omega\_i\$ all'area superficiale \$dA(\textbackslash{}mathbf\{y\})\$ sulla scena \$\textbackslash{}mathcal\{M\}\$, compare il \textbf{termine geometrico} \$G(\textbackslash{}mathbf\{x\} \textbackslash{}leftrightarrow \textbackslash{}mathbf\{y\})\$:\par\smallskip
+\$\$d\textbackslash{}omega\_i = \textbackslash{}frac\{|\textbackslash{}mathbf\{n\}\_y \textbackslash{}cdot (-\textbackslash{}omega\_i)|\}\{\textbackslash{}|\textbackslash{}mathbf\{x\} - \textbackslash{}mathbf\{y\}\textbackslash{}|\^{}2\}\textbackslash{}, dA(\textbackslash{}mathbf\{y\}), \textbackslash{}qquad G(\textbackslash{}mathbf\{x\} \textbackslash{}leftrightarrow \textbackslash{}mathbf\{y\}) = V(\textbackslash{}mathbf\{x\} \textbackslash{}leftrightarrow \textbackslash{}mathbf\{y\}) \textbackslash{}frac\{|\textbackslash{}mathbf\{n\}\_x \textbackslash{}cdot \textbackslash{}omega\_\{x\textbackslash{}to y\}|\textbackslash{},|\textbackslash{}mathbf\{n\}\_y \textbackslash{}cdot \textbackslash{}omega\_\{y\textbackslash{}to x\}|\}\{\textbackslash{}|\textbackslash{}mathbf\{x\} - \textbackslash{}mathbf\{y\}\textbackslash{}|\^{}2\}\$\$\par\smallskip
+dove \$V(\textbackslash{}mathbf\{x\} \textbackslash{}leftrightarrow \textbackslash{}mathbf\{y\}) \textbackslash{}in \textbackslash{}\{0, 1\textbackslash{}\}\$ è la funzione di mutua visibilità. Espandendo la ricorsione come serie di Neumann (\$L = L\_e + T L\_e + T\^{}2 L\_e + \textbackslash{}dots\$), Eric Veach ha espresso il valore di un pixel \$I\_j\$ come un \textbf{integrale sullo spazio di tutti i cammini di trasporto \$\textbackslash{}bar\{\textbackslash{}mathbf\{x\}\} = (\textbackslash{}mathbf\{x\}\_0, \textbackslash{}mathbf\{x\}\_1, \textbackslash{}dots, \textbackslash{}mathbf\{x\}\_k)\$} di qualsiasi lunghezza \$k \textbackslash{}ge 1\$:\par\smallskip
+\$\$I\_j = \textbackslash{}int\_\{\textbackslash{}mathcal\{P\}\} f\_j(\textbackslash{}bar\{\textbackslash{}mathbf\{x\}\})\textbackslash{}, d\textbackslash{}mu(\textbackslash{}bar\{\textbackslash{}mathbf\{x\}\})\$\$\par\smallskip
+Questa formulazione unifica Path Tracing, Bidirectional Path Tracing (BDPT) e Metropolis Light Transport (MLT).\par\smallskip
+\end{frame}
+
+\begin{frame}[fragile,allowframebreaks]{2. Integrazione Monte Carlo e Riduzione della Varianza}
+Integrare analiticamente in dimensioni infinite (cammini a \$k\$ rimbalzi) è impossibile. Lo \textbf{stimatore Monte Carlo} approssima \$I = \textbackslash{}int\_\textbackslash{}mathcal\{D\} g(x)\textbackslash{}, dx\$ estraendo \$N\$ campioni casuali \$X\_i \textbackslash{}sim p(x)\$ da una densità di probabilità (PDF) \$p(x) > 0\$:\par\smallskip
+\$\$\textbackslash{}langle I \textbackslash{}rangle\_N = \textbackslash{}frac\{1\}\{N\} \textbackslash{}sum\_\{i=1\}\^{}\{N\} \textbackslash{}frac\{g(X\_i)\}\{p(X\_i)\}\$\$\par\smallskip
+\medskip\textbf{\textcolor{academicblue}{Proprietà Fondamentali}}\par\smallskip
+\begin{enumerate}
+  \item \textbf{Unbiased (Non distorto):} \$\textbackslash{}mathbb\{E\}[\textbackslash{}langle I \textbackslash{}rangle\_N] = I\$ per qualsiasi \$N \textbackslash{}ge 1\$ (purché \$p(x) > 0\$ ovunque \$g(x) \textbackslash{}neq 0\$).
+  \item \textbf{Tasso di Convergenza:} La varianza decresce come \$\textbackslash{}text\{Var\}[\textbackslash{}langle I \textbackslash{}rangle\_N] = \textbackslash{}frac\{\textbackslash{}sigma\^{}2\}\{N\}\$, quindi l'errore (rumore visivo, RMSE) decresce come \textbf{\$O(1/\textbackslash{}sqrt\{N\})\$}. - \textbf{Conseguenza pratica:} Per \textbf{dimezzare} il rumore in un Path Tracer brute-force occorre \textbf{quadruplicare} il numero di raggi per pixel (4x tempo di render!). Ecco perché le tecniche di \textbf{Variance Reduction} sono vitali.
+\end{enumerate}
+\medskip\textbf{\textcolor{academicblue}{2.1 Importance Sampling (Campionamento per Importanza)}}\par\smallskip
+Se scegliamo una PDF \$p(x) \textbackslash{}propto g(x)\$, il rapporto \$g(X\_i)/p(X\_i)\$ diventa quasi costante e la varianza crolla verso zero!\par\smallskip
+\begin{itemize}
+  \item \textbf{Diffuse (Lambertiano):} Campiona l'emisfero con PDF proporzionale al coseno: \$p(\textbackslash{}omega\_i) = \textbackslash{}frac\{\textbackslash{}cos\textbackslash{}theta\}\{\textbackslash{}pi\}\$ (Cosine-Weighted Hemisphere Sampling). Il termine \$\textbackslash{}cos\textbackslash{}theta\$ e \$\textbackslash{}pi\$ si cancellano esattamente!
+  \item \textbf{Speculare GGX --- VNDF Sampling (Heitz 2018):} Invece di campionare tutte le microfacet normali \$D(\textbackslash{}mathbf\{h\})\$ (che genera molti raggi sotto la superficie a grazing angles!), il \textbf{Sampling of the Distribution of Visible Normals (VNDF)} campiona solo le microfacet effettivamente visibili dalla direzione \$\textbackslash{}mathbf\{v\}\$, riducendo drasticamente i \textit{fireflies} e la varianza sui materiali lucidi/ruvidi.
+  \item \textbf{Low-Discrepancy Sequences (Quasi-Monte Carlo):} Sostituire numeri pseudo-casuali indipendenti con sequenze \textbf{Sobol}, \textbf{Halton}, \textbf{Owen-Scrambled Sobol} o \textbf{Blue Noise} screen-space distribuisce i campioni in modo più uniforme, accelerando la convergenza verso \$O(1/N)\$ su funzioni regolari.
+\end{itemize}
+\end{frame}
+
+\begin{frame}[fragile,allowframebreaks]{3. Next Event Estimation (NEE) \& Multiple Importance Sampling (MIS)}
+\medskip\textbf{\textcolor{academicblue}{3.1 Next Event Estimation (Direct Light Sampling)}}\par\smallskip
+In una stanza con una piccola lampadina, un raggio lanciato a caso dalla BRDF colpirà la lampadina forse 1 volta su 10.000 -> rumore estremo! Con \textbf{NEE}, a ogni rimbalzo \$\textbackslash{}mathbf\{x\}\$ dividiamo il calcolo in:\par\smallskip
+\begin{enumerate}
+  \item \textbf{Luce Diretta:} Campioniamo esplicitamente un punto \$\textbackslash{}mathbf\{y\}\$ sulla sorgente luminosa (con PDF d'area \$p\_A(\textbackslash{}mathbf\{y\})\$, convertita in angolo solido \$p\_\{\textbackslash{}text\{light\}\}(\textbackslash{}omega\_i) = p\_A(\textbackslash{}mathbf\{y\}) \textbackslash{}frac\{\textbackslash{}|\textbackslash{}mathbf\{x\}-\textbackslash{}mathbf\{y\}\textbackslash{}|\^{}2\}\{|\textbackslash{}mathbf\{n\}\_y \textbackslash{}cdot (-\textbackslash{}omega\_i)|\}\$) e lanciamo uno \textbf{Shadow Ray}.
+  \item \textbf{Luce Indiretta:} Campioniamo una direzione dalla BSDF (\$p\_\{\textbackslash{}text\{bsdf\}\}(\textbackslash{}omega\_i)\$) per continuare il cammino. \textit{(Attenzione: se non usiamo MIS, dobbiamo evitare il double-counting ignorando l'emissione diretta sul rimbalzo BSDF, ma questo fallisce sugli specchi!).}
+\end{enumerate}
+\medskip\textbf{\textcolor{academicblue}{3.2 Multiple Importance Sampling (MIS --- Eric Veach 1995)}}\par\smallskip
+Cosa succede se abbiamo una \textbf{luce grande} e una \textbf{superficie quasi a specchio} (\$\textbackslash{}alpha \textbackslash{}approx 0.01\$)?\par\smallskip
+\begin{itemize}
+  \item \textbf{NEE (Light Sampling)} ha varianza altissima (quasi tutti i punti sulla luce sono fuori dal picco stretto della GGX).
+  \item \textbf{BSDF Sampling} ha varianza bassissima (il raggio riflesso colpisce quasi sempre la luce).
+\end{itemize}
+Viceversa, con una \textbf{luce piccola} e una \textbf{superficie diffusa}, NEE vince nettamente su BSDF Sampling!\par\smallskip
+\textbf{Soluzione MIS:} Combiniamo \textbf{entrambe} le strategie (NEE + BSDF) pesandole con la \textbf{Power Heuristic} (\$\textbackslash{}beta = 2\$, dimostrata quasi-ottimale da Veach):\par\smallskip
+\$\$w\_i(\textbackslash{}omega) = \textbackslash{}frac\{(n\_i \textbackslash{}, p\_i(\textbackslash{}omega))\^{}\textbackslash{}beta\}\{\textbackslash{}sum\_k (n\_k \textbackslash{}, p\_k(\textbackslash{}omega))\^{}\textbackslash{}beta\} \textbackslash{}quad \textbackslash{}xrightarrow\{n\_1=n\_2=1,\textbackslash{}; \textbackslash{}beta=2\} \textbackslash{}quad w\_\{\textbackslash{}text\{light\}\} = \textbackslash{}frac\{p\_\{\textbackslash{}text\{light\}\}\^{}2\}\{p\_\{\textbackslash{}text\{light\}\}\^{}2 + p\_\{\textbackslash{}text\{bsdf\}\}\^{}2\}, \textbackslash{}quad w\_\{\textbackslash{}text\{bsdf\}\} = \textbackslash{}frac\{p\_\{\textbackslash{}text\{bsdf\}\}\^{}2\}\{p\_\{\textbackslash{}text\{light\}\}\^{}2 + p\_\{\textbackslash{}text\{bsdf\}\}\^{}2\}\$\$\par\smallskip
+\begin{lstlisting}
+// Core MIS Power Heuristic (beta = 2)
+inline float powerHeuristic(float pdfA, float pdfB) {
+    float a2 = pdfA * pdfA;
+    float b2 = pdfB * pdfB;
+    return a2 / (a2 + b2 + 1e-12f);
+}
+\end{lstlisting}
+Con MIS, lo stimatore ottiene automaticamente il \textbf{meglio di entrambe le strategie} su ogni singolo pixel, rimanendo 100\% \textbf{unbiased}!\par\smallskip
+\end{frame}
+
+\begin{frame}[fragile,allowframebreaks]{4. Russian Roulette (Terminazione Unbiased)}
+Come fermare un path tracer senza introdurre bias (troncare forzatamente a 5 rimbalzi scurisce le scene chiuse/vetri)? Dopo i primi 2--3 rimbalzi, si decide di continuare il cammino con probabilità \$q \textbackslash{}in (0, 1)\$, tipicamente proporzionale al massimo canale del \texttt{throughput} corrente \$\textbackslash{}beta\$:\par\smallskip
+\$\$q = \textbackslash{}min\textbackslash{}left(\textbackslash{}max(\textbackslash{}beta\_r, \textbackslash{}beta\_g, \textbackslash{}beta\_b), \textbackslash{}; 0.95\textbackslash{}right)\$\$\par\smallskip
+\begin{itemize}
+  \item Con probabilità \$1 - q\$: il raggio termina (contributo \$0\$).
+  \item Con probabilità \$q\$: il raggio sopravvive e il suo throughput viene \textbf{diviso per \$q\$}: \$\textbackslash{}beta \textbackslash{}leftarrow \textbackslash{}beta / q\$.
+\end{itemize}
+\textbf{Dimostrazione che è Unbiased:} \$\$\textbackslash{}mathbb\{E\}[\textbackslash{}text\{Valore\}] = (1 - q) \textbackslash{}cdot 0 + q \textbackslash{}cdot \textbackslash{}left(\textbackslash{}frac\{\textbackslash{}text\{Valore\}\}\{q\}\textbackslash{}right) = \textbackslash{}text\{Valore\}\$\$ I cammini scuri che contribuiscono pochissimo vengono terminati presto (risparmiando milioni di raggi), mentre l'energia media rimane matematicamente esatta!\par\smallskip
+\end{frame}
+
+\begin{frame}{Riepilogo e Prossimi Passi}
+    \begin{exampleblock}{Metodo di Studio Universitario}
+        \begin{enumerate}
+            \item Rileggi la \textbf{Dispensa PDF} completa e gli appunti Markdown del capitolo.
+            \item Esegui i laboratori pratici nella cartella \texttt{labs/} del corso.
+            \item Mettiti alla prova con i quesiti in \texttt{exam\_prep/} (se presenti) e consulta i testi in \texttt{BOOKS\_FREE\_PDF/}.
+        \end{enumerate}
+    \end{exampleblock}
+\end{frame}
+
+\end{document}

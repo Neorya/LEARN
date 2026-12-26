@@ -59,3 +59,19 @@ Al termine di questo corso sarai in grado di:
 2. **Settimana 2:** Modulo 02 + Lab 02 (GPU-Driven Culling, Hi-Z e Visibility Buffer).
 3. **Settimana 3:** Modulo 03 + Modulo 04 + Lab 01 (PBR, IBL, CSM e Clustered Shading).
 4. **Settimana 4:** Modulo 05 + Mock Exam (18 domande da colloquio Rendering Engineer) + ripasso su PDF Study Guide.
+
+---
+
+<!-- UNIVERSITY_LECTURES_START -->
+## 🎓 Lezioni Universitarie (Dispense LaTeX→PDF & Slide Beamer 16:9)
+
+Ogni capitolo del corso dispone di **Dispensa Universitaria PDF** e **Slide Beamer 16:9 PDF** (con sorgenti `.tex` in `lezioni/<capitolo>/src_latex/`):
+
+| Lez. | Argomento | Appunti MD | Dispensa PDF | Slide Beamer 16:9 |
+| :---: | :--- | :---: | :---: | :---: |
+| **01** | 01 — Renderer Architectures, FrameGraph, GPU-Driven & Visibility Buffer | [MD](./docs/01_RENDERER_ARCHITECTURES_AND_FRAMEGRAPH.md) | [Dispensa PDF](./lezioni/01_RENDERER_ARCHITECTURES_AND_FRAMEGRAPH/dispensa_01_RENDERER_ARCHITECTURES_AND_FRAMEGRAPH.pdf) | [Slide PDF](./lezioni/01_RENDERER_ARCHITECTURES_AND_FRAMEGRAPH/slide_01_RENDERER_ARCHITECTURES_AND_FRAMEGRAPH.pdf) |
+| **02** | 02 — Geometry, Culling, Meshlets, Mesh Shaders & Nanite | [MD](./docs/02_GEOMETRY_CULLING_MESHLETS_AND_NANITE.md) | [Dispensa PDF](./lezioni/02_GEOMETRY_CULLING_MESHLETS_AND_NANITE/dispensa_02_GEOMETRY_CULLING_MESHLETS_AND_NANITE.pdf) | [Slide PDF](./lezioni/02_GEOMETRY_CULLING_MESHLETS_AND_NANITE/slide_02_GEOMETRY_CULLING_MESHLETS_AND_NANITE.pdf) |
+| **03** | 03 — Physics of Light, PBR BRDF, Disney/OpenPBR & IBL | [MD](./docs/03_PHYSICS_OF_LIGHT_PBR_AND_CINEMA_BSDFS.md) | [Dispensa PDF](./lezioni/03_PHYSICS_OF_LIGHT_PBR_AND_CINEMA_BSDFS/dispensa_03_PHYSICS_OF_LIGHT_PBR_AND_CINEMA_BSDFS.pdf) | [Slide PDF](./lezioni/03_PHYSICS_OF_LIGHT_PBR_AND_CINEMA_BSDFS/slide_03_PHYSICS_OF_LIGHT_PBR_AND_CINEMA_BSDFS.pdf) |
+| **04** | 04 — Lighting, Shadows & Area Lights (LTC) | [MD](./docs/04_LIGHTING_SHADOWS_AND_AREA_LIGHTS.md) | [Dispensa PDF](./lezioni/04_LIGHTING_SHADOWS_AND_AREA_LIGHTS/dispensa_04_LIGHTING_SHADOWS_AND_AREA_LIGHTS.pdf) | [Slide PDF](./lezioni/04_LIGHTING_SHADOWS_AND_AREA_LIGHTS/slide_04_LIGHTING_SHADOWS_AND_AREA_LIGHTS.pdf) |
+| **05** | 05 — Production Case Studies: AAA Engines & Cinema VFX | [MD](./docs/05_PRODUCTION_CASE_STUDIES_AAA_AND_VFX.md) | [Dispensa PDF](./lezioni/05_PRODUCTION_CASE_STUDIES_AAA_AND_VFX/dispensa_05_PRODUCTION_CASE_STUDIES_AAA_AND_VFX.pdf) | [Slide PDF](./lezioni/05_PRODUCTION_CASE_STUDIES_AAA_AND_VFX/slide_05_PRODUCTION_CASE_STUDIES_AAA_AND_VFX.pdf) |
+<!-- UNIVERSITY_LECTURES_END -->

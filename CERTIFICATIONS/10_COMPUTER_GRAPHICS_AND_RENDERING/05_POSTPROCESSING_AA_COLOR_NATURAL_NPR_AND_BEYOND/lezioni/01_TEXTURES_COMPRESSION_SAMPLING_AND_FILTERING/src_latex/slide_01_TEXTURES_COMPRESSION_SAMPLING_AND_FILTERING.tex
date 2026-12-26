@@ -1,0 +1,217 @@
+\documentclass[aspectratio=169,10pt]{beamer}
+\usetheme{Madrid}
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage[italian]{babel}
+\usepackage{lmodern}
+\usepackage{booktabs}
+\usepackage{tabularx}
+\usepackage{array}
+\usepackage{xcolor}
+\usepackage{listings}
+
+\definecolor{navy}{HTML}{0F172A}
+\definecolor{academicblue}{HTML}{1D4ED8}
+\definecolor{tealaccent}{HTML}{0F766E}
+\definecolor{warmorange}{HTML}{C2410C}
+\definecolor{softbg}{HTML}{F1F5F9}
+
+\setbeamercolor{palette primary}{bg=navy,fg=white}
+\setbeamercolor{palette secondary}{bg=academicblue,fg=white}
+\setbeamercolor{palette tertiary}{bg=tealaccent,fg=white}
+\setbeamercolor{structure}{fg=academicblue}
+\setbeamercolor{frametitle}{bg=navy,fg=white}
+\setbeamercolor{title}{bg=navy,fg=white}
+\setbeamercolor{block title}{bg=academicblue,fg=white}
+\setbeamercolor{block body}{bg=softbg,fg=black}
+\setbeamercolor{block title example}{bg=tealaccent,fg=white}
+\setbeamercolor{block title alerted}{bg=warmorange,fg=white}
+\setbeamertemplate{navigation symbols}{}
+
+\lstset{
+    basicstyle=\ttfamily\scriptsize,
+    backgroundcolor=\color{softbg},
+    frame=single,
+    rulecolor=\color{navy!25},
+    breaklines=true,
+    columns=fullflexible
+}
+
+\title[05 POSTPROCESSING AA COLOR --- Lez. 01]{Lezione 01: 01 --- Textures, Compressione Hardware (BCn/ASTC), Sampling, Mipmapping \& Triplanar Mapping}
+\subtitle{Corso Universitario --- 05 POSTPROCESSING AA COLOR NATURAL NPR AND BEYOND}
+\author[Accademia LEARN]{Accademia LEARN}
+\institute[LEARN]{Materiale Didattico Ufficiale}
+\date{A.A. 2026/2027}
+
+\begin{document}
+
+\begin{frame}
+    \titlepage
+\end{frame}
+
+\begin{frame}{Agenda della Lezione 01}
+    \begin{enumerate}
+        \item 1. Perché la Compressione delle Texture è Obbligatoria su GPU
+        \item 2. Formati BCn (DirectX / Vulkan / Desktop GPU) e ASTC (Mobile \& Moderno)
+        \item 3. Teorema di Nyquist-Shannon, Aliasing di Texture e Moiré
+        \item 4. Mipmapping, Derivate Screen-Space (\texttt{dFdx}/\texttt{dFdy}) e Pixel Quads
+        \item 5. Filtraggio Anisotropico (AF)
+        \item 6. Triplanar Mapping \& Triplanar Normal Mapping
+        \item 7. Checklist Diagnostica da Graphics Programmer
+    \end{enumerate}
+\end{frame}
+
+\begin{frame}[fragile,allowframebreaks]{1. Perché la Compressione delle Texture è Obbligatoria su GPU}
+Una texture \texttt{4096 x 4096} non compressa in formato \texttt{RGBA8} occupa:\par\smallskip
+\$\$4096 \textbackslash{}times 4096 \textbackslash{}times 4\textbackslash{}text\{ byte\} = 67\textbackslash{},108\textbackslash{},864\textbackslash{}text\{ byte\} = 64\textbackslash{}text\{ MiB\}\$\$\par\smallskip
+Con la catena di mipmap (+33\%), una singola mappa sale a \textbf{85.3 MiB}. In una scena AAA con centinaia di materiali PBR (Albedo, Normal, ORM --- Occlusion/Roughness/Metallic, Emissive), texture non compresse saturerebbero istantaneamente sia la \textbf{VRAM} sia --- fattore ancora più critico --- la \textbf{banda di memoria (memory bandwidth)} e le \textbf{cache L1/L2 delle Texture Mapping Unit (TMU)}.\par\smallskip
+A differenza di PNG o JPEG (che richiedono decompressione sequenziale dell'intera immagine su CPU prima dell'upload in VRAM), i formati \textbf{Block Compression (BCn)} e \textbf{ASTC} sono progettati per:\par\smallskip
+\begin{enumerate}
+  \item \textbf{Accesso casuale O(1)} a qualunque texel \texttt{(u, v)} direttamente in hardware dentro la TMU.
+  \item \textbf{Tasso di compressione fisso} (fixed bit-rate per blocco di pixel, tipicamente blocchi \texttt{4x4}).
+  \item \textbf{Decompressione on-the-fly} nella cache texture, mantenendo i dati compressi sia in VRAM che lungo il bus di memoria.
+\end{enumerate}
+\end{frame}
+
+\begin{frame}[fragile,allowframebreaks]{2. Formati BCn (DirectX / Vulkan / Desktop GPU) e ASTC (Mobile \& Moderno)}
+Tutti i formati \textbf{BC1--BC7} (noti anche come DXTC / S3TC / RGTC / BPTC in OpenGL/Vulkan) comprimono blocchi di \textbf{4x4 texel (16 pixel)} in \textbf{8 byte (4 bpp --- bit per pixel)} oppure \textbf{16 byte (8 bpp)}.\par\smallskip
+\medskip\textbf{\textcolor{academicblue}{Tabella Comparativa dei Formati BC1--BC7}}\par\smallskip
+\par\vspace{4pt}
+{\scriptsize
+\begin{tabularx}{\textwidth}{>{\raggedright\arraybackslash}p{0.16\textwidth} >{\raggedright\arraybackslash}X >{\raggedright\arraybackslash}X >{\raggedright\arraybackslash}X >{\raggedright\arraybackslash}X}
+\toprule
+\textbf{Formato} & \textbf{OpenGL/Vulkan} & \textbf{Dimensione blocco 4x4} & \textbf{Bit/Pixel (bpp)} & \textbf{Canali} \\
+\midrule
+\textbf{BC1} & DXT1 & 8 byte & 4 bpp & RGB (+1-bit Alpha opz.) \\
+\textbf{BC2} & DXT3 & 16 byte & 8 bpp & RGBA \\
+\textbf{BC3} & DXT5 & 16 byte & 8 bpp & RGBA \\
+\textbf{BC4} & RGTC1 & 8 byte & 4 bpp & R (1 canale) \\
+\textbf{BC5} & RGTC2 & 16 byte & 8 bpp & RG (2 canali) \\
+\textbf{BC6H} & BPTC\_FLOAT & 16 byte & 8 bpp & RGB (HDR Float16) \\
+\textbf{BC7} & BPTC\_UNORM & 16 byte & 8 bpp & RGB / RGBA \\
+\bottomrule
+\end{tabularx}}
+\par\vspace{4pt}
+\medskip\textbf{\textcolor{academicblue}{Come Funziona la Compressione a Blocchi (Esempio BC1 vs BC7)}}\par\smallskip
+In \textbf{BC1}, ogni blocco \texttt{4x4} memorizza due colori estremi (\textit{endpoints}) \$c\_0\$ e \$c\_1\$ in formato \texttt{RGB565} (16 bit ciascuno = 32 bit totali). L'hardware genera due colori intermedi per interpolazione lineare lungo il segmento in spazio RGB:\par\smallskip
+\$\$c\_2 = \textbackslash{}frac\{2\}\{3\} c\_0 + \textbackslash{}frac\{1\}\{3\} c\_1, \textbackslash{}qquad c\_3 = \textbackslash{}frac\{1\}\{3\} c\_0 + \textbackslash{}frac\{2\}\{3\} c\_1\$\$\par\smallskip
+I restanti 32 bit contengono \textbf{16 indici da 2 bit} (uno per texel) che selezionano \$\textbackslash{}\{c\_0, c\_1, c\_2, c\_3\textbackslash{}\}\$. Il limite di BC1 è che tutti i 16 pixel del blocco devono giacere su una singola retta nello spazio RGB: se un blocco contiene contemporaneamente un bordo rosso e uno verde, si verificano gravi artefatti di \textit{color bleeding} e \textit{blocking}.\par\smallskip
+\textbf{BC7} risolve questo problema introducendo \textbf{partizioni geometriche (subset)}: un blocco \texttt{4x4} può essere suddiviso in 2 o 3 regioni (es. diagonale, verticale, angolare) ciascuna con la propria coppia di endpoint, scegliendo dinamicamente tra \textbf{8 modalità} per ottimizzare il rapporto precisione-endpoint vs precisione-indici. Inoltre BC7 gestisce correttamente \textbf{sRGB} (decodifica hardware lineare \textit{dopo} la decompressione degli endpoint).\par\smallskip
+\medskip\textbf{\textcolor{academicblue}{Perché le Normal Map usano BC5 (e NON BC1/BC3)?}}\par\smallskip
+In BC1/BC3 i canali R, G, B sono compressi insieme su un'unica retta 3D e con soli 5 bit per R e B (RGB565). Questo introduce artefatti di quantizzazione visibilissimi sui riflessi speculari PBR. Con \textbf{BC5}:\par\smallskip
+\begin{itemize}
+  \item I canali \texttt{X} e \texttt{Y} della normale in tangent space sono memorizzati in due canali 8-bit completamente indipendenti (indici da 3 bit = 8 livelli per canale).
+  \item Il canale \texttt{Z} (sempre positivo in tangent space) viene ricostruito nello shader con una sola istruzione:
+\end{itemize}
+\begin{lstlisting}
+vec3 decodeNormalBC5(vec2 rg) {
+    vec2 xy = rg * 2.0 - 1.0;
+    float z = sqrt(max(0.0, 1.0 - dot(xy, xy)));
+    return vec3(xy, z);
+}
+\end{lstlisting}
+\medskip\textbf{\textcolor{academicblue}{ASTC (Adaptive Scalable Texture Compression)}}\par\smallskip
+Sviluppato da ARM e adottato da Vulkan, OpenGL ES 3.2, Metal e GPU mobile/desktop moderne (Apple Silicon, Qualcomm Adreno, ARM Mali, Intel Arc), \textbf{ASTC} supera il vincolo fisso \texttt{4x4}:\par\smallskip
+\begin{itemize}
+  \item Ogni blocco occupa sempre \textbf{128 bit (16 byte)}, ma la dimensione del blocco può variare da **\texttt{4x4} (8.0 bpp, qualità massima)\textbf{ fino a }\texttt{12x12} (0.89 bpp, compressione estrema)**, inclusi blocchi 3D (es. \texttt{4x4x4} per texture volumetriche).
+  \item Supporta nativamente 1, 2, 3 o 4 canali, sRGB, HDR e Dual-Plane (es. per normal map o alpha decorrelato).
+\end{itemize}
+\end{frame}
+
+\begin{frame}[fragile,allowframebreaks]{3. Teorema di Nyquist-Shannon, Aliasing di Texture e Moiré}
+Quando una texture ad alta frequenza (es. una scacchiera, una griglia metallica o mattoni distanti) viene proiettata su pochi pixel dello schermo, la frequenza spaziale del segnale supera la \textbf{frequenza di Nyquist} della griglia di pixel:\par\smallskip
+\$\$f\_\{\textbackslash{}text\{signal\}\} > f\_\{\textbackslash{}text\{Nyquist\}\} = \textbackslash{}frac\{1\}\{2\} f\_\{\textbackslash{}text\{sampling\}\}\$\$\par\smallskip
+Le alte frequenze non campionabili si "ripiegano" (\textit{folding}) nello spettro visibile come false basse frequenze: nascono \textbf{pattern di Moiré} e \textbf{shimmering / sparkling temporale} appena la camera si muove di una frazione di pixel.\par\smallskip
+Per eliminare l'aliasing in fase di minificazione, è necessario applicare un \textbf{filtro passa-basso (pre-filtering)} proporzionale all'impronta (\textit{footprint}) del pixel proiettato nello spazio UV della texture. Calcolare l'integrale esatto dell'impronta al volo per ogni pixel sarebbe proibitivo: la soluzione hardware universale è il \textbf{Mipmapping}.\par\smallskip
+\end{frame}
+
+\begin{frame}[fragile,allowframebreaks]{4. Mipmapping, Derivate Screen-Space (\texttt{dFdx}/\texttt{dFdy}) e Pixel Quads}
+Una \textbf{mipmap chain} (dal latino \textit{multum in parvo}) è una piramide pre-calcolata di versioni dimezzate della texture: livello 0 (\$N \textbackslash{}times N\$), livello 1 (\$N/2 \textbackslash{}times N/2\$), ..., livello \$\textbackslash{}log\_2 N\$ (\$1 \textbackslash{}times 1\$).\par\smallskip
+\medskip\textbf{\textcolor{academicblue}{Overhead di Memoria}}\par\smallskip
+La somma geometrica delle aree dei mipmap è:\par\smallskip
+\$\$\textbackslash{}sum\_\{i=0\}\^{}\{\textbackslash{}infty\} \textbackslash{}left(\textbackslash{}frac\{1\}\{4\}\textbackslash{}right)\^{}i = 1 + \textbackslash{}frac\{1\}\{4\} + \textbackslash{}frac\{1\}\{16\} + \textbackslash{}dots = \textbackslash{}frac\{1\}\{1 - 1/4\} = \textbackslash{}frac\{4\}\{3\}\$\$\par\smallskip
+Quindi una catena completa di mipmap aumenta l'occupazione di memoria di esattamente \textbf{+33.3\%}, ma migliora drasticamente la \textbf{coerenza della cache texture} (poiché oggetti lontani campionano livelli piccoli che stanno interamente in L1).\par\smallskip
+\begin{exampleblock}{Nota Accademica}
+\textbf{Nota sulla generazione dei mipmap}: un semplice \textbf{box filter} (\texttt{2x2} media) introduce attenuazione eccessiva o aliasing residuo; in produzione si preferiscono filtri \textbf{Kaiser} o \textbf{Lanczos} in \textbf{spazio lineare} (mai mediare valori sRGB direttamente, altrimenti le texture lontane si scuriscono!). Per le \textbf{Normal Map} e le \textbf{Roughness Map}, mediare le normali riduce la lunghezza del vettore medio \$\textbackslash{}|\textbackslash{}bar\{\textbackslash{}mathbf\{n\}\}\textbackslash{}| < 1\$: questo segnale di varianza deve essere convertito in un incremento della Roughness del mipmap corrispondente (\textbf{Toksvig / LEAN / Kaplanyan Normal-to-Roughness Filtering}) per evitare che gli oggetti lontani diventino artificialmente lucidi o "scintillanti".
+\end{exampleblock}
+\medskip\textbf{\textcolor{academicblue}{Come la GPU Calcola il Livello Mip (LOD): i 2x2 Pixel Quads}}\par\smallskip
+Le GPU eseguono sempre i Fragment Shader a gruppi di \textbf{2x2 pixel adiacenti} chiamati \textbf{Pixel Quads} (anche sui bordi dei triangoli, usando \textit{helper lanes} scartati prima del blending). Questo permette alle ALU di calcolare le \textbf{derivate parziali screen-space} con una singola sottrazione tra lane adiacenti nel warp/wavefront:\par\smallskip
+\$\$\textbackslash{}frac\{\textbackslash{}partial \textbackslash{}mathbf\{u\}\}\{\textbackslash{}partial x\} = \textbackslash{}texttt\{dFdx\}(\textbackslash{}mathbf\{u\}), \textbackslash{}qquad \textbackslash{}frac\{\textbackslash{}partial \textbackslash{}mathbf\{u\}\}\{\textbackslash{}partial y\} = \textbackslash{}texttt\{dFdy\}(\textbackslash{}mathbf\{u\})\$\$\par\smallskip
+Moltiplicando per la risoluzione della texture \$(W, H)\$, otteniamo i vettori del footprint in texel:\par\smallskip
+\$\$\textbackslash{}mathbf\{J\}\_x = \textbackslash{}left(W \textbackslash{}frac\{\textbackslash{}partial u\}\{\textbackslash{}partial x\},\textbackslash{}; H \textbackslash{}frac\{\textbackslash{}partial v\}\{\textbackslash{}partial x\}\textbackslash{}right), \textbackslash{}qquad \textbackslash{}mathbf\{J\}\_y = \textbackslash{}left(W \textbackslash{}frac\{\textbackslash{}partial u\}\{\textbackslash{}partial y\},\textbackslash{}; H \textbackslash{}frac\{\textbackslash{}partial v\}\{\textbackslash{}partial y\}\textbackslash{}right)\$\$\par\smallskip
+Il filtro \textbf{Trilineare} (isotropico) sceglie il livello di dettaglio \$\textbackslash{}lambda\$ (LOD) in base alla norma massima (o alla lunghezza del lato maggiore):\par\smallskip
+\$\$\textbackslash{}rho = \textbackslash{}max\textbackslash{}left(\textbackslash{}|\textbackslash{}mathbf\{J\}\_x\textbackslash{}|\_2,\textbackslash{}; \textbackslash{}|\textbackslash{}mathbf\{J\}\_y\textbackslash{}|\_2\textbackslash{}right), \textbackslash{}qquad \textbackslash{}lambda = \textbackslash{}log\_2(\textbackslash{}rho)\$\$\par\smallskip
+Il sampler campiona i due livelli interi \$\textbackslash{}lfloor \textbackslash{}lambda \textbackslash{}rfloor\$ e \$\textbackslash{}lceil \textbackslash{}lambda \textbackslash{}rceil\$ con filtraggio bilineare (4 texel ciascuno) e li interpola linearmente usando \$\textbackslash{}text\{fract\}(\textbackslash{}lambda)\$ (totale: 8 texel).\par\smallskip
+\begin{exampleblock}{Nota Accademica}
+\textbf{Trappola classica nei Compute Shader e nei Branch Divergenti}:\\ 1. Nei \textbf{Compute Shader} non esistono 2x2 pixel quads automatici, quindi \texttt{texture()} (LOD implicito) non è disponibile: occorre usare \texttt{textureLod()} o \texttt{textureGrad()} calcolando analiticamente le derivate.\\ 2. Se un \texttt{if} divergente separa i 4 pixel di un quad e solo alcuni chiamano \texttt{texture()}, le derivate \texttt{dFdx}/\texttt{dFdy} risultano corrotte (causando seam visibili o mip errati). Usare \texttt{textureGrad()} calcolando \texttt{dFdx}/\texttt{dFdy} \textit{fuori} dal branch!
+\end{exampleblock}
+\end{frame}
+
+\begin{frame}[fragile,allowframebreaks]{5. Filtraggio Anisotropico (AF)}
+Quando una superficie (es. una strada o un pavimento) viene osservata ad \textbf{angolo radente (grazing angle)}, un pixel quadrato sullo schermo si proietta nello spazio UV come un \textbf{trapezio molto allungato} (approssimato da un'ellisse con asse maggiore \$\textbackslash{}rho\_\{\textbackslash{}max\}\$ e asse minore \$\textbackslash{}rho\_\{\textbackslash{}min\}\$, con \$\textbackslash{}rho\_\{\textbackslash{}max\} \textbackslash{}gg \textbackslash{}rho\_\{\textbackslash{}min\}\$).\par\smallskip
+\begin{itemize}
+  \item Il \textbf{filtraggio trilineare isotropico} sceglie \$\textbackslash{}lambda = \textbackslash{}log\_2(\textbackslash{}rho\_\{\textbackslash{}max\})\$: questo previene l'aliasing lungo l'asse lungo, ma \textbf{sfoca eccessivamente} la texture lungo l'asse corto (il pavimento diventa una poltiglia sfocata a pochi metri dalla camera).
+  \item Il \textbf{filtraggio anisotropico (2x, 4x, 8x, 16x)} sceglie invece il livello mip basato sull'\textbf{asse minore} \$\textbackslash{}rho\_\{\textbackslash{}min\}\$:
+\end{itemize}
+\$\$N\_\{\textbackslash{}text\{aniso\}\} = \textbackslash{}min\textbackslash{}left(\textbackslash{}left\textbackslash{}lceil \textbackslash{}frac\{\textbackslash{}rho\_\{\textbackslash{}max\}\}\{\textbackslash{}rho\_\{\textbackslash{}min\}\} \textbackslash{}right\textbackslash{}rceil,\textbackslash{}; N\_\{\textbackslash{}max\}\textbackslash{}right), \textbackslash{}qquad \textbackslash{}lambda\_\{\textbackslash{}text\{aniso\}\} = \textbackslash{}log\_2\textbackslash{}left(\textbackslash{}frac\{\textbackslash{}rho\_\{\textbackslash{}max\}\}\{N\_\{\textbackslash{}text\{aniso\}\}\}\textbackslash{}right)\$\$\par\smallskip
+e distribuisce \$N\_\{\textbackslash{}text\{aniso\}\}\$ campioni trilineari equidistanti lungo l'asse maggiore dell'ellisse (approssimazione hardware del filtro teoricamente ottimale \textbf{EWA --- Elliptical Weighted Average} di Heckbert). Con \texttt{16x AF} il costo prestazionale sulle GPU moderne è trascurabile rispetto all'enorme guadagno di nitidezza sulle superfici oblique.\par\smallskip
+\end{frame}
+
+\begin{frame}[fragile,allowframebreaks]{6. Triplanar Mapping \& Triplanar Normal Mapping}
+Su terreni procedurali, pareti rocciose verticali, grotte (Marching Cubes / Voxel) o mesh senza coordinate UV pulite, la proiezione UV planare causa grave \textbf{texture stretching} sui pendii ripidi.\par\smallskip
+Il \textbf{Triplanar Mapping} proietta la texture lungo i tre assi cardinali del mondo (\texttt{YZ}, \texttt{XZ}, \texttt{XY}) e fonde i tre risultati usando pesi derivati dalla normale geometrica in world-space \$\textbackslash{}mathbf\{N\}\_w\$:\par\smallskip
+\begin{lstlisting}
+vec3 computeTriplanarWeights(vec3 worldNormal, float sharpness) {
+    vec3 w = pow(abs(worldNormal), vec3(sharpness));
+    return w / max(w.x + w.y + w.z, 1e-5);
+}
+\end{lstlisting}
+\medskip\textbf{\textcolor{academicblue}{Il Problema delle Normal Map in Triplanar Mapping}}\par\smallskip
+Fondere tre \textit{albedo} con \texttt{albedoX * w.x + albedoY * w.y + albedoZ * w.z} funziona banalmente. Ma per le \textbf{Normal Map} (che sono in \textit{tangent space} locale di ciascuna proiezione), fare una media naive o ruotarle in modo errato produce normali invertite sulle facce negative (\texttt{-X}, \texttt{-Y}, \texttt{-Z}) e appiattimento del rilievo sulle zone di transizione.\par\smallskip
+La soluzione di riferimento industriale (Ben Golus, \textit{Normal Mapping for a Triplanar Shader}) usa il \textbf{Whiteout Blending} (o \textbf{RNM --- Reoriented Normal Mapping}) applicato a ciascuno dei 3 piani, tenendo conto del segno dell'asse:\par\smallskip
+\begin{lstlisting}
+// Whiteout Triplanar Normal Mapping (World Space)
+vec3 sampleTriplanarNormal(sampler2D normalMap, vec3 worldPos, vec3 worldNormal, float scale, float sh...
+    vec3 blend = pow(abs(worldNormal), vec3(sharpness));
+    blend /= max(blend.x + blend.y + blend.z, 1e-5);
+
+    // Coordinate UV per i 3 piani (con correzione flip opzionale per coerenza)
+    vec2 uvX = worldPos.zy * scale;
+    vec2 uvY = worldPos.xz * scale;
+    vec2 uvZ = worldPos.xy * scale;
+
+    // Decode normali tangent-space [-1, 1]
+    vec3 tnormalX = texture(normalMap, uvX).xyz * 2.0 - 1.0;
+    vec3 tnormalY = texture(normalMap, uvY).xyz * 2.0 - 1.0;
+    vec3 tnormalZ = texture(normalMap, uvZ).xyz * 2.0 - 1.0;
+
+    // Swizzle della normale di superficie nello spazio locale di ciascun piano
+# ...
+\end{lstlisting}
+\medskip\textbf{\textcolor{academicblue}{Trade-off Prestazionali del Triplanar}}\par\smallskip
+\begin{itemize}
+  \item Richiede \textbf{3 texture fetch} per ogni mappa (Albedo + Normal + ORM = 9 campionamenti anziché 3).
+  \item \textbf{Ottimizzazione comune}: usare un \textit{early-out} branch o \textbf{Biplanar Mapping} (Inigo Quilez), che campiona solo i 2 assi dominanti della normale riducendo il costo del 33\% con qualità visiva quasi indistinguibile, oppure calcolare \texttt{dFdx}/\texttt{dFdy} esplicitamente se si usano branch dinamici.
+\end{itemize}
+\end{frame}
+
+\begin{frame}[fragile,allowframebreaks]{7. Checklist Diagnostica da Graphics Programmer}
+\begin{itemize}
+  \item [ ] Le texture di colore (Albedo, Emissive) sono caricate con formato \texttt{*\_SRGB} (\texttt{BC7\_SRGB} / \texttt{ASTC\_SRGB}) mentre Normal, Roughness, Metallic, AO e maschere usano formati lineari \texttt{*\_UNORM} (\texttt{BC5\_UNORM}, \texttt{BC4\_UNORM}, \texttt{BC7\_UNORM})?
+  \item [ ] I mipmap sono stati generati in \textbf{spazio lineare} e le normal map applicano filtraggio roughness-aware (Toksvig/LEAN)?
+  \item [ ] Il filtraggio anisotropico (\texttt{maxAnisotropy = 8.0} o \texttt{16.0}) è abilitato su tutte le superfici ambientali?
+  \item [ ] In caso di Moiré persistente su dettagli geometrici o texture ad alto contrasto, si è verificato in RenderDoc che le derivate \texttt{dFdx}/\texttt{dFdy} non siano alterate da branch divergenti o coordinate non continue (es. \texttt{fract()} su atlas senza \texttt{textureGrad})?
+\end{itemize}
+\end{frame}
+
+\begin{frame}{Riepilogo e Prossimi Passi}
+    \begin{exampleblock}{Metodo di Studio Universitario}
+        \begin{enumerate}
+            \item Rileggi la \textbf{Dispensa PDF} completa e gli appunti Markdown del capitolo.
+            \item Esegui i laboratori pratici nella cartella \texttt{labs/} del corso.
+            \item Mettiti alla prova con i quesiti in \texttt{exam\_prep/} (se presenti) e consulta i testi in \texttt{BOOKS\_FREE\_PDF/}.
+        \end{enumerate}
+    \end{exampleblock}
+\end{frame}
+
+\end{document}

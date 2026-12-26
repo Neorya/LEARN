@@ -1,0 +1,217 @@
+\documentclass[aspectratio=169,10pt]{beamer}
+\usetheme{Madrid}
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage[italian]{babel}
+\usepackage{lmodern}
+\usepackage{booktabs}
+\usepackage{tabularx}
+\usepackage{array}
+\usepackage{xcolor}
+\usepackage{listings}
+
+\definecolor{navy}{HTML}{0F172A}
+\definecolor{academicblue}{HTML}{1D4ED8}
+\definecolor{tealaccent}{HTML}{0F766E}
+\definecolor{warmorange}{HTML}{C2410C}
+\definecolor{softbg}{HTML}{F1F5F9}
+
+\setbeamercolor{palette primary}{bg=navy,fg=white}
+\setbeamercolor{palette secondary}{bg=academicblue,fg=white}
+\setbeamercolor{palette tertiary}{bg=tealaccent,fg=white}
+\setbeamercolor{structure}{fg=academicblue}
+\setbeamercolor{frametitle}{bg=navy,fg=white}
+\setbeamercolor{title}{bg=navy,fg=white}
+\setbeamercolor{block title}{bg=academicblue,fg=white}
+\setbeamercolor{block body}{bg=softbg,fg=black}
+\setbeamercolor{block title example}{bg=tealaccent,fg=white}
+\setbeamercolor{block title alerted}{bg=warmorange,fg=white}
+\setbeamertemplate{navigation symbols}{}
+
+\lstset{
+    basicstyle=\ttfamily\scriptsize,
+    backgroundcolor=\color{softbg},
+    frame=single,
+    rulecolor=\color{navy!25},
+    breaklines=true,
+    columns=fullflexible
+}
+
+\title[AZURE ADMINISTRATOR AZ 104 --- Lez. 02]{Lezione 02: Capitolo 02 --- Azure Storage, Ridondanza, Sicurezza e Migrazione}
+\subtitle{Corso Universitario --- AZURE ADMINISTRATOR AZ 104}
+\author[Accademia LEARN]{Accademia LEARN}
+\institute[LEARN]{Materiale Didattico Ufficiale}
+\date{A.A. 2026/2027}
+
+\begin{document}
+
+\begin{frame}
+    \titlepage
+\end{frame}
+
+\begin{frame}{Agenda della Lezione 02}
+    \begin{enumerate}
+        \item 1. Storage Accounts e Opzioni di Ridondanza
+        \item 2. Azure Blob Storage: Access Tiers e Lifecycle Management
+        \item 3. Sicurezza di Accesso: Shared Access Signatures (SAS) e RBAC
+        \item 4. Azure Files, Azure File Sync e Strumenti di Trasferimento
+        \item 5. Protezione di Rete dello Storage Account
+        \item 6. Comandi CLI, AzCopy, Internals e Trappole d'Esame (Dominio 2)
+    \end{enumerate}
+\end{frame}
+
+\begin{frame}[fragile,allowframebreaks]{Inquadramento e Obiettivi}
+\begin{exampleblock}{Nota Accademica}
+\textbf{Dominio coperto}: Dominio 2 -- \textit{Implement and Manage Storage} (\textbf{15--20\%} dell'esame).
+\end{exampleblock}
+\end{frame}
+
+\begin{frame}[fragile,allowframebreaks]{1. Storage Accounts e Opzioni di Ridondanza}
+Un \textbf{Azure Storage Account} fornisce un namespace univoco globale (\texttt{<nome>.blob.core.windows.net}; solo lettere minuscole e numeri, 3--24 caratteri) per \textbf{Blob}, \textbf{Files}, \textbf{Queues} e \textbf{Tables}.\par\smallskip
+\medskip\textbf{\textcolor{academicblue}{Matrice delle Ridondanze Azure Storage (Domanda d'Esame Garantita!)}}\par\smallskip
+\par\vspace{4pt}
+{\scriptsize
+\begin{tabularx}{\textwidth}{>{\raggedright\arraybackslash}p{0.16\textwidth} >{\raggedright\arraybackslash}X >{\raggedright\arraybackslash}X >{\raggedright\arraybackslash}X >{\raggedright\arraybackslash}X}
+\toprule
+\textbf{Ridondanza} & \textbf{Copie} & \textbf{Scope Protezione} & \textbf{Lettura Regione Secondaria} & \textbf{Caso d'Uso} \\
+\midrule
+\textbf{LRS} (Locally Redundant) & 3 copie & 1 singolo Data Center (1 AZ) & No & Costo minimo, dati ricreabili, Dev/Test \\
+\textbf{ZRS} (Zone-Redundant) & 3 copie & \textbf{3 Availability Zones} (stessa Region) & No & Alta disponibilità regionale, tolleranza guasto intera AZ \\
+\textbf{GRS} (Geo-Redundant) & 6 copie & 3 copie LRS in Primaria + 3 copie asincrone in \textbf{Paired Region} & No (solo dopo failover) & Disaster Recovery geografico \\
+\textbf{RA-GRS} (Read-Access GRS) & 6 copie & Come GRS & \textbf{Sì} (endpoint \texttt{-secondary}) & DR + letture ad alta disponibilità dalla Region secondaria \\
+\textbf{GZRS} (Geo-Zone-Redundant) & 6 copie & \textbf{3 AZ in Primaria} + 3 copie LRS in Paired Region & No (solo dopo failover) & Massima resilienza (HA locale + DR geografico) \\
+\textbf{RA-GZRS} & 6 copie & Come GZRS & \textbf{Sì} (endpoint \texttt{-secondary}) & Massima resilienza e disponibilità in lettura (99.99\% read SLA) \\
+\bottomrule
+\end{tabularx}}
+\par\vspace{4pt}
+\begin{exampleblock}{Nota Accademica}
+\textbf{Trappola d'esame}: La replica verso la Region secondaria in GRS/GZRS è \textbf{asincrona} (RPO tipico < 15 minuti). Inoltre, per cambiare da LRS a ZRS/GZRS su account esistenti si esegue una \textit{live migration} supportata (o replica manuale su vecchi tipi).
+\end{exampleblock}
+\end{frame}
+
+\begin{frame}[fragile,allowframebreaks]{2. Azure Blob Storage: Access Tiers e Lifecycle Management}
+\medskip\textbf{\textcolor{academicblue}{Tipi di Blob}}\par\smallskip
+\begin{itemize}
+  \item \textbf{Block Blobs}: File testuali, immagini, video, backup (fino a \textasciitilde{}190 TB). Default per il 95\% dei casi.
+  \item \textbf{Append Blobs}: Ottimizzati per operazioni di accodamento (\texttt{Append}) come file di log.
+  \item \textbf{Page Blobs}: Accesso casuale a blocchi da 512 byte (usati dai dischi VHD delle VM).
+\end{itemize}
+\medskip\textbf{\textcolor{academicblue}{Access Tiers (Livelli di Accesso)}}\par\smallskip
+\par\vspace{4pt}
+{\scriptsize
+\begin{tabularx}{\textwidth}{>{\raggedright\arraybackslash}p{0.16\textwidth} >{\raggedright\arraybackslash}X >{\raggedright\arraybackslash}X >{\raggedright\arraybackslash}X >{\raggedright\arraybackslash}X}
+\toprule
+\textbf{Tier} & \textbf{Durata Minima (Early Deletion)} & \textbf{Costo Storage} & \textbf{Costo Accesso} & \textbf{Note d'Esame} \\
+\midrule
+\textbf{Hot} & Nessuna & Alto & Basso & Accesso frequente \\
+\textbf{Cool} & \textbf{30 giorni} & Medio-Basso & Medio & Backup a breve termine, dati infrequenti \\
+\textbf{Cold} & \textbf{90 giorni} & Basso & Medio-Alto & Accesso raro ma comunque \textbf{online} (immediato) \\
+\textbf{Archive} & \textbf{180 giorni} & \textbf{Minimo} & Alto & \textbf{Offline!} Non leggibile direttamente: richiede \textbf{Rehydration} verso Hot/Cool (Standard: fino a \textbf{15 ore}; High Priority: < \textbf{1 ora} per blob < 10 GB) \\
+\bottomrule
+\end{tabularx}}
+\par\vspace{4pt}
+\begin{itemize}
+  \item \textbf{Lifecycle Management}: Regole JSON automatiche che spostano i blob (es. Hot $\rightarrow$ Cool dopo 30g $\rightarrow$ Archive dopo 90g $\rightarrow$ Delete dopo 365g) in base a \texttt{daysAfterModificationGreaterThan} o \texttt{daysAfterLastAccessTimeGreaterThan}.
+  \item \textbf{Object Replication}: Replica asincrona di Block Blobs tra due Storage Account (anche in Region diverse). \textbf{Prerequisiti}: \textbf{Blob Versioning} abilitato su entrambi gli account e \textbf{Change Feed} abilitato sull'account sorgente.
+  \item \textbf{Immutability Policies (WORM)}: Time-based retention o Legal Hold a livello di container/versione.
+\end{itemize}
+\end{frame}
+
+\begin{frame}[fragile,allowframebreaks]{3. Sicurezza di Accesso: Shared Access Signatures (SAS) e RBAC}
+\par\vspace{4pt}
+{\scriptsize
+\begin{tabularx}{\textwidth}{>{\raggedright\arraybackslash}p{0.20\textwidth} >{\raggedright\arraybackslash}p{0.22\textwidth} >{\raggedright\arraybackslash}p{0.24\textwidth} >{\raggedright\arraybackslash}X}
+\toprule
+\textbf{Meccanismo} & \textbf{Sicurezza} & \textbf{Revocabilità} & \textbf{Quando Sceglierlo} \\
+\midrule
+\textbf{Access Keys (Account Keys)} & Bassa (accesso root totale) & Rigenerazione chiave (impatta tutte le app!) & Evitare in produzione; usare solo se richiesto da app legacy \\
+\textbf{Microsoft Entra ID (RBAC)} & \textbf{Massima} (es. \textit{Storage Blob Data Reader/Contributor}) & Immediata & \textbf{Best practice Microsoft} per utenti e Managed Identities \\
+\textbf{User Delegation SAS} & \textbf{Alta} (firmata con credenziali Entra ID, non con Account Key) & Revocabile revocando la user delegation key & \textbf{SAS più sicura} per Blob e Data Lake Gen2 \\
+\textbf{Service SAS} & Media (firmata con Account Key, scope singolo servizio/blob) & Solo con \textbf{Stored Access Policy} (o rigenerando key) & Accesso temporaneo granulare a container/blob \\
+\textbf{Account SAS} & Media-Bassa (firmata con Account Key, multi-servizio) & Solo rigenerando Account Key & Operazioni a livello account \\
+\bottomrule
+\end{tabularx}}
+\par\vspace{4pt}
+\begin{exampleblock}{Nota Accademica}
+\textbf{Stored Access Policy (Domanda Classica!)}: Un token SAS standard \textit{non può essere revocato} prima della scadenza senza rigenerare l'Account Key. Associando un \textbf{Service SAS} a una \textbf{Stored Access Policy} (massimo 5 per container), puoi modificare la data di scadenza o \textbf{revocare istantaneamente} il SAS cancellando la policy!
+\end{exampleblock}
+\end{frame}
+
+\begin{frame}[fragile,allowframebreaks]{4. Azure Files, Azure File Sync e Strumenti di Trasferimento}
+\medskip\textbf{\textcolor{academicblue}{Azure Files}}\par\smallskip
+Share di file gestite accessibili via \textbf{SMB 3.0} (Windows/Linux/macOS, porta \textbf{TCP 445}) o \textbf{NFS 4.1} (solo tier Premium, Linux).\par\smallskip
+\begin{itemize}
+  \item \textbf{Autenticazione Identity-based}: Integrazione con Active Directory on-premises, Microsoft Entra Domain Services o Entra Kerberos.
+  \item \textbf{Azure File Sync}: Trasforma un Windows Server on-premises in una \textbf{cache locale} di una Azure File Share!
+  \item \textbf{Cloud Tiering}: I file acceduti di rado vengono rimossi dal disco locale lasciando un puntatore trasparente (risparmia spazio sul server on-premises), mentre i file recenti restano in locale a bassa latenza.
+  \item \textbf{Architettura}: 1 \textit{Storage Sync Service} $\rightarrow$ 1 \textit{Sync Group} (composto da \textbf{1 Cloud Endpoint} = Azure File Share + \textit{N} \textbf{Server Endpoints} = cartelle Windows Server).
+\end{itemize}
+\medskip\textbf{\textcolor{academicblue}{Strumenti di Trasferimento Dati}}\par\smallskip
+\begin{itemize}
+  \item \textbf{AzCopy}: Utility CLI ad alte prestazioni (scriptabile, parallelismo, \texttt{azcopy copy}, \texttt{azcopy sync}) per trasferire dati da/verso Blob e Azure Files, anche da AWS S3 o Google Cloud.
+  \item \textbf{Azure Storage Explorer}: App desktop GUI multipiattaforma per navigare e gestire Storage Accounts.
+  \item \textbf{Azure Import/Export} (propri dischi SATA) e \textbf{Azure Data Box} (appliance fornita da Microsoft: 80 TB / 1 PB) per migrazioni offline massive.
+\end{itemize}
+\end{frame}
+
+\begin{frame}[fragile,allowframebreaks]{5. Protezione di Rete dello Storage Account}
+\begin{itemize}
+  \item \textbf{Storage Firewall}: Consente di limitare l'accesso a specifici IP pubblici o subnet tramite \textbf{Service Endpoints}. \textit{Nota}: abilita l'eccezione \textit{"Allow Azure services on the trusted services list"} per far funzionare Azure Backup, Site Recovery e Monitor.
+  \item \textbf{Private Endpoint (Azure Private Link)}: Assegna un \textbf{IP privato della tua VNet} allo Storage Account, eliminando completamente l'esposizione pubblica su Internet (richiede Private DNS Zone \texttt{privatelink.blob.core.windows.net}).
+\end{itemize}
+\end{frame}
+
+\begin{frame}[fragile,allowframebreaks]{6. Comandi CLI, AzCopy, Internals e Trappole d'Esame (Dominio 2)}
+\medskip\textbf{\textcolor{academicblue}{Comandi Operativi Essenziali (Azure CLI \& AzCopy)}}\par\smallskip
+\begin{lstlisting}
+# 1. Generare una User Delegation SAS (la piu sicura: firmata con Entra ID, non Account Key!)
+END=$(date -u -d "+2 hours" '+%Y-%m-%dT%H:%MZ')
+az storage blob generate-sas \
+  --account-name stprod001 \
+  --container-name docs \
+  --name report.pdf \
+  --permissions r \
+  --expiry "$END" \
+  --auth-mode login \
+  --as-user \
+  --https-only -o tsv
+
+# 2. Avviare Rehydration ad alta priorita di un Blob in Archive Tier
+az storage blob set-tier \
+  --account-name stprod001 \
+  --container-name archive-data \
+# ...
+\end{lstlisting}
+\medskip\textbf{\textcolor{academicblue}{Internals Private Endpoint DNS Resolution (Trappola Frequente!)}}\par\smallskip
+\begin{lstlisting}
+Client nella VNet (o On-Prem via DNS Forwarder)
+     Query: stprod001.blob.core.windows.net
+   
+Azure DNS (168.63.129.16)  CNAME: stprod001.privatelink.blob.core.windows.net
+   
+   
+Private DNS Zone (privatelink.blob.core.windows.net) [collegata via VNet Link]
+     Record A: stprod001 -> 10.20.3.4 (IP privato del Private Endpoint)
+   
+Traffico instradato internamente sulla VNet (mai su Internet pubblico!)
+\end{lstlisting}
+\medskip\textbf{\textcolor{academicblue}{Trappole d'Esame Critiche (Dominio 2)}}\par\smallskip
+\begin{enumerate}
+  \item \textbf{Early Deletion Penalty}: Spostare un blob da \textbf{Cool} dopo 10 giorni comporta comunque l'addebito dei restanti \textbf{20 giorni} di storage Cool (minimo 30g); per \textbf{Cold} minimo \textbf{90g}; per \textbf{Archive} minimo \textbf{180g}.
+  \item \textbf{Account-level vs Blob-level Tier}: Lo Storage Account ha un \textit{default access tier} (\texttt{Hot} o \texttt{Cool}), ma \texttt{Cold} e \texttt{Archive} possono essere impostati \textbf{solo a livello di singolo Blob} (mai come default dell'account).
+  \item \textbf{Storage Firewall + Accesso dalla stessa Region}: Se abiliti \textit{Selected networks} sul firewall dello Storage Account, anche le VM nella \textbf{stessa Region} vengono bloccate se la loro subnet non ha un \textbf{Service Endpoint} (\texttt{Microsoft.Storage}) o un \textbf{Private Endpoint} --- aggiungere l'IP pubblico della VM spesso non funziona nella stessa Region perché il traffico usa IP privati Azure!
+  \item \textbf{Azure File Sync --- Requisiti}: Richiede un Windows Server (2016/2019/2022) con \textbf{Azure File Sync Agent} registrato, porta \textbf{TCP 443} in uscita (non serve 445 per la sincronizzazione tra server e Azure!). In un Sync Group ci può essere \textbf{un solo Cloud Endpoint} ma \textbf{più Server Endpoints} (su server diversi).
+\end{enumerate}
+\end{frame}
+
+\begin{frame}{Riepilogo e Prossimi Passi}
+    \begin{exampleblock}{Metodo di Studio Universitario}
+        \begin{enumerate}
+            \item Rileggi la \textbf{Dispensa PDF} completa e gli appunti Markdown del capitolo.
+            \item Esegui i laboratori pratici nella cartella \texttt{labs/} del corso.
+            \item Mettiti alla prova con i quesiti in \texttt{exam\_prep/} (se presenti) e consulta i testi in \texttt{BOOKS\_FREE\_PDF/}.
+        \end{enumerate}
+    \end{exampleblock}
+\end{frame}
+
+\end{document}

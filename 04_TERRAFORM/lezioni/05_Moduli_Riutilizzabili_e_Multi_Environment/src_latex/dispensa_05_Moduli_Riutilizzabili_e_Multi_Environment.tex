@@ -1,0 +1,154 @@
+\documentclass[11pt,a4paper]{article}
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage[italian]{babel}
+\usepackage{lmodern}
+\usepackage[margin=2.0cm, headheight=15pt]{geometry}
+\usepackage{xcolor}
+\usepackage[most]{tcolorbox}
+\usepackage{listings}
+\usepackage{fancyhdr}
+\usepackage{hyperref}
+\usepackage{booktabs}
+\usepackage{tabularx}
+\usepackage{array}
+\usepackage{enumitem}
+
+\definecolor{navy}{HTML}{0F172A}
+\definecolor{academicblue}{HTML}{1D4ED8}
+\definecolor{tealaccent}{HTML}{0F766E}
+\definecolor{warmorange}{HTML}{C2410C}
+\definecolor{dangerred}{HTML}{B91C1C}
+\definecolor{slate}{HTML}{334155}
+\definecolor{codebg}{HTML}{F8FAFC}
+\definecolor{bluebg}{HTML}{EFF6FF}
+\definecolor{tealbg}{HTML}{F0FDFA}
+\definecolor{warnbg}{HTML}{FFF7ED}
+\definecolor{redbg}{HTML}{FEF2F2}
+
+\hypersetup{colorlinks=true, linkcolor=academicblue, urlcolor=tealaccent}
+\lstset{
+    basicstyle=\ttfamily\footnotesize,
+    backgroundcolor=\color{codebg},
+    frame=single,
+    rulecolor=\color{slate!30},
+    breaklines=true,
+    columns=fullflexible,
+    keepspaces=true,
+    xleftmargin=4pt,
+    xrightmargin=4pt
+}
+
+\pagestyle{fancy}\fancyhf{}
+\fancyhead[L]{\textcolor{slate}{\small\textbf{04 TERRAFORM --- Lezione 06}}}
+\fancyhead[R]{\textcolor{slate}{\small Modulo 05: Architettura a Moduli Riutilizzabili e Topol...}}
+\fancyfoot[C]{\textcolor{slate}{\small Accademia LEARN --- Pagina \thepage}}
+\renewcommand{\headrulewidth}{0.4pt}
+
+\newtcolorbox{defbox}[1]{colback=bluebg, colframe=academicblue, fonttitle=\bfseries, title={#1}, arc=3pt, boxrule=0.8pt, breakable}
+\newtcolorbox{profbox}[1]{colback=tealbg, colframe=tealaccent, fonttitle=\bfseries, title={#1}, arc=3pt, boxrule=0.8pt, breakable}
+\newtcolorbox{trapbox}[1]{colback=redbg, colframe=dangerred, fonttitle=\bfseries, title={#1}, arc=3pt, boxrule=0.8pt, breakable}
+
+\setlength{\parskip}{0.5em}
+\setlength{\parindent}{0pt}
+\setlist[itemize]{leftmargin=1.4em, itemsep=2pt, topsep=3pt}
+\setlist[enumerate]{leftmargin=1.6em, itemsep=2pt, topsep=3pt}
+
+\begin{document}
+
+\begin{tcolorbox}[colback=navy, colframe=navy, coltext=white, arc=4pt, boxrule=0pt, top=11pt, bottom=11pt, left=14pt, right=14pt]
+    {\small\texttt{ACCADEMIA LEARN --- CORSO UNIVERSITARIO: 04 TERRAFORM}}\\[0.25cm]
+    {\LARGE\bfseries Lezione 06: Modulo 05: Architettura a Moduli Riutilizzabili e Topologie Multi-Ambiente (\texttt{dev} / \texttt{stage} / \texttt{prod})}\\[0.25cm]
+    {\small\textcolor{cyan!70!white}{Dispensa Accademica \LaTeX/PDF $\bullet$ Sorgente: \texttt{docs/05\_Moduli\_Riutilizzabili\_e\_Multi\_Environment.md}}}
+\end{tcolorbox}
+
+\tableofcontents
+\vspace{0.35cm}
+
+\begin{profbox}{Nota Accademica}
+\textbf{Obiettivo per il System Designer}: Evitare l'anti-pattern del \textbf{"Terralith"} (un unico gigantesco file \texttt{main.tf} con 3.000 righe e un unico file \texttt{terraform.tfstate} per tutta l'azienda) scomponendo l'infrastruttura in \textbf{Moduli Riutilizzabili Versionati} e **Ambienti Isolati (\texttt{dev}, \texttt{staging}, \texttt{prod}) con Blast Radius confinato**.
+\end{profbox}
+
+\section{1. Che Cos'è un Modulo in Terraform? (Root Module vs Child Modules)}
+
+Se una \texttt{resource} è una singola variabile e un blocco \texttt{variable} è un parametro, un \textbf{Modulo Terraform} è una \textbf{Funzione / Classe riutilizzabile}:
+
+\begin{itemize}
+  \item Prende in ingresso delle **\texttt{variables}** (l'interfaccia pubblica di input),
+  \item Crea internamente un insieme coerente di risorse collegate tra loro (es. Rete + Container + Volume + Healthcheck),
+  \item Restituisce all'esterno degli **\texttt{outputs}** (l'interfaccia pubblica di output, come l'ID della rete o l'URL del servizio).
+\end{itemize}
+
+\subsection{Anatomia Standard di un Modulo Certificato}
+
+Ogni modulo è semplicemente una cartella che contiene almeno questi \textbf{4 file}:
+
+\begin{lstlisting}
+modules/microservice-stack/
+ README.md        # Documentazione degli input e degli output del modulo
+ versions.tf      # Versioni minime richieste dei provider
+ variables.tf     # Tutti gli input (con type, description e validation!)
+ main.tf          # Le risorse interne incapsulate dal modulo
+ outputs.tf       # I valori restituiti al chiamante (es. module.orders.network_id)
+\end{lstlisting}
+
+\begin{defbox}{Concetto Fondamentale}
+**Regola Architetturale: Un Child Module NON deve mai dichiarare il blocco \texttt{provider \{\}}!**
+
+I blocchi \texttt{provider "aws" \{\}} o \texttt{provider "docker" \{\}} (con le credenziali o gli endpoint) vanno dichiarati \textbf{esclusivamente nel Root Module} (il progetto principale che invoca il modulo). Il Child Module deve contenere solo \texttt{terraform \{ required\_providers \{ ... \} \}} in \texttt{versions.tf}, così può essere riutilizzato su account, regioni o server diversi!
+\end{defbox}
+
+\section{2. Perché il "Terralith" (Unico Stato Monolitico) è un Grave Anti-Pattern}
+
+All'inizio molti team mettono Rete, Database, Cluster Kubernetes, DNS e Microservizi di tutti gli ambienti dentro un'unica cartella con un unico \texttt{terraform.tfstate} (\textbf{"Terralith"}). Perché questo crolla in produzione?
+
+\begin{enumerate}
+  \item \textbf{Blast Radius Totale}: Un errore in una singola variabile di un microservizio di \texttt{dev} può causare una modifica accidentale alla rete o al database di \texttt{prod}!
+  \item **Lentezza di \texttt{terraform plan}**: Ogni volta che lanci \texttt{terraform plan}, Terraform deve fare il refresh via API di 2.000 risorse (impiegando 10--15 minuti per cambiare una sola porta!).
+  \item \textbf{Contesa sul Lock dello Stato}: Solo 1 persona in tutta l'azienda può lanciare \texttt{apply} alla volta perché c'è un solo lock globale!
+\end{enumerate}
+
+\section{3. Come Strutturare gli Ambienti (\texttt{dev}, \texttt{stage}, \texttt{prod}): Directory-per-Environment vs Workspaces}
+
+Un System Designer ha due modi per separare \texttt{dev}, \texttt{staging} e \texttt{prod}. Vediamo perché **la separazione per Directory (\texttt{environments/dev/}, \texttt{environments/prod/}) vince quasi sempre sui \texttt{terraform workspace} CLI**:
+
+\par\vspace{4pt}
+{\footnotesize
+\begin{tabularx}{\textwidth}{>{\raggedright\arraybackslash}p{0.24\textwidth} >{\raggedright\arraybackslash}p{0.28\textwidth} >{\raggedright\arraybackslash}X}
+\toprule
+\textbf{Criterio} & \textbf{\texttt{terraform workspace select prod} (CLI Workspaces)} & \textbf{Directory Separate (\texttt{environments/dev/} e \texttt{environments/prod/})} \\
+\midrule
+\textbf{Visibilità dell'ambiente attivo} & \textbf{Nascosta nello stato del terminale!} È facilissimo dimenticarsi di essere sul workspace \texttt{prod} e lanciare \texttt{terraform destroy} pensando di essere in \texttt{dev}! & **Esplicita nel filesystem (\texttt{cd environments/prod})**: impossibile confondersi o sbagliare cartella in una Pull Request su Git! \\
+\textbf{Isolamento di Credenziali e Backend} & Tutti i workspace condividono lo **stesso blocco \texttt{backend}**. & Ogni cartella ambiente ha il **proprio \texttt{backend.tf} separato** (anche su account Cloud fisicamente diversi per \texttt{dev} e \texttt{prod}!). \\
+\textbf{Promozione Graduale delle Versioni dei Moduli} & Tutti i workspace usano esattamente la stessa versione del codice \texttt{.tf}. & \texttt{dev} può testare la versione \texttt{v2.0.0} di un modulo (\texttt{source = "...?ref=v2.0.0"}) mentre \texttt{prod} rimane stabile sulla \texttt{v1.4.0}! \\
+\bottomrule
+\end{tabularx}}
+\par\vspace{4pt}
+\subsection{La Struttura Repository Enterprise di Riferimento (Layered + Multi-Env)}
+
+\begin{lstlisting}
+infrastructure-repo/
+ modules/                          # <-- Componenti Riutilizzabili (DRY)
+    zero-trust-network/
+       variables.tf
+       main.tf
+       outputs.tf
+    stateless-microservice/
+        variables.tf
+        main.tf
+        outputs.tf
+ environments/                     # <-- Stati Isolati per Ambiente (Blast Radius ridotto!)
+     dev/
+        main.tf                   # Chiama: module "net" { env = "dev", ... }
+        outputs.tf
+     prod/
+         main.tf                   # Chiama: module "net" { env = "prod", replicas = 3, ... }
+         outputs.tf
+\end{lstlisting}
+
+\begin{profbox}{Nota Accademica}
+ \textbf{Prossimo Passo Pratico}: Nel **Lab 02 (\texttt{labs/lab02-moduli-e-multi-environment/README.md})** costruirai esattamente questa architettura con \texttt{modules/} ed \texttt{environments/dev} vs \texttt{environments/prod}!
+\end{profbox}
+
+
+\end{document}

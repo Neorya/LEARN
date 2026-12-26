@@ -1,0 +1,260 @@
+\documentclass[11pt,a4paper]{article}
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage[italian]{babel}
+\usepackage{lmodern}
+\usepackage[margin=2.0cm, headheight=15pt]{geometry}
+\usepackage{xcolor}
+\usepackage[most]{tcolorbox}
+\usepackage{listings}
+\usepackage{fancyhdr}
+\usepackage{hyperref}
+\usepackage{booktabs}
+\usepackage{tabularx}
+\usepackage{array}
+\usepackage{enumitem}
+
+\definecolor{navy}{HTML}{0F172A}
+\definecolor{academicblue}{HTML}{1D4ED8}
+\definecolor{tealaccent}{HTML}{0F766E}
+\definecolor{warmorange}{HTML}{C2410C}
+\definecolor{dangerred}{HTML}{B91C1C}
+\definecolor{slate}{HTML}{334155}
+\definecolor{codebg}{HTML}{F8FAFC}
+\definecolor{bluebg}{HTML}{EFF6FF}
+\definecolor{tealbg}{HTML}{F0FDFA}
+\definecolor{warnbg}{HTML}{FFF7ED}
+\definecolor{redbg}{HTML}{FEF2F2}
+
+\hypersetup{colorlinks=true, linkcolor=academicblue, urlcolor=tealaccent}
+\lstset{
+    basicstyle=\ttfamily\footnotesize,
+    backgroundcolor=\color{codebg},
+    frame=single,
+    rulecolor=\color{slate!30},
+    breaklines=true,
+    columns=fullflexible,
+    keepspaces=true,
+    xleftmargin=4pt,
+    xrightmargin=4pt
+}
+
+\pagestyle{fancy}\fancyhf{}
+\fancyhead[L]{\textcolor{slate}{\small\textbf{UNREAL ENGINE 5 CPP --- Lezione 02}}}
+\fancyhead[R]{\textcolor{slate}{\small 02 --- Gameplay Framework, Integrazione Ibrida C++ \& Blue...}}
+\fancyfoot[C]{\textcolor{slate}{\small Accademia LEARN --- Pagina \thepage}}
+\renewcommand{\headrulewidth}{0.4pt}
+
+\newtcolorbox{defbox}[1]{colback=bluebg, colframe=academicblue, fonttitle=\bfseries, title={#1}, arc=3pt, boxrule=0.8pt, breakable}
+\newtcolorbox{profbox}[1]{colback=tealbg, colframe=tealaccent, fonttitle=\bfseries, title={#1}, arc=3pt, boxrule=0.8pt, breakable}
+\newtcolorbox{trapbox}[1]{colback=redbg, colframe=dangerred, fonttitle=\bfseries, title={#1}, arc=3pt, boxrule=0.8pt, breakable}
+
+\setlength{\parskip}{0.5em}
+\setlength{\parindent}{0pt}
+\setlist[itemize]{leftmargin=1.4em, itemsep=2pt, topsep=3pt}
+\setlist[enumerate]{leftmargin=1.6em, itemsep=2pt, topsep=3pt}
+
+\begin{document}
+
+\begin{tcolorbox}[colback=navy, colframe=navy, coltext=white, arc=4pt, boxrule=0pt, top=11pt, bottom=11pt, left=14pt, right=14pt]
+    {\small\texttt{ACCADEMIA LEARN --- CORSO UNIVERSITARIO: UNREAL ENGINE 5 CPP}}\\[0.25cm]
+    {\LARGE\bfseries Lezione 02: 02 --- Gameplay Framework, Integrazione Ibrida C++ \& Blueprints \& Enhanced Input System}\\[0.25cm]
+    {\small\textcolor{cyan!70!white}{Dispensa Accademica \LaTeX/PDF $\bullet$ Sorgente: \texttt{docs/02\_gameplay\_framework\_cpp\_blueprints\_input.md}}}
+\end{tcolorbox}
+
+\tableofcontents
+\vspace{0.35cm}
+
+\section{1. Il Gameplay Framework di Unreal Engine 5}
+
+Unreal impone una separazione architetturale pulita e ben definita tra \textbf{regole del gioco}, \textbf{stato condiviso}, \textbf{controllo del giocatore} e \textbf{rappresentazione fisica nel mondo}. Conoscere dove risiede ogni classe in Multiplayer (Server vs Client) è fondamentale per superare l'esame.
+
+\subsection{Tabella Riassuntiva di Esistenza in Rete (Chi Esiste Dove?)}
+
+\par\vspace{4pt}
+{\footnotesize
+\begin{tabularx}{\textwidth}{>{\raggedright\arraybackslash}p{0.16\textwidth} >{\raggedright\arraybackslash}X >{\raggedright\arraybackslash}X >{\raggedright\arraybackslash}X >{\raggedright\arraybackslash}X}
+\toprule
+\textbf{Classe} & \textbf{Esiste sul Server?} & \textbf{Esiste sul Client Owner?} & \textbf{Esiste sugli Altri Client?} & \textbf{Persistenza tra Livelli} \\
+\midrule
+**\texttt{UGameInstance}** & Sì & Sì & Sì (locale) & \textbf{Sì} (dura per tutta la sessione dell'app) \\
+**\texttt{AGameModeBase}** & \textbf{Sì (Solo qui!)} & **NO (\texttt{nullptr})** & **NO (\texttt{nullptr})** & No (ricreato per ogni mappa) \\
+**\texttt{AGameStateBase}** & Sì & Sì & Sì & No \\
+**\texttt{APlayerController}** & Sì (tutti i player) & Sì (solo il proprio) & \textbf{NO} & No (eccetto Seamless Travel) \\
+**\texttt{APlayerState}** & Sì (tutti) & Sì (tutti) & Sì (tutti) & No (copiato in Seamless Travel) \\
+**\texttt{APawn} / \texttt{ACharacter}** & Sì (tutti) & Sì (tutti) & Sì (tutti, se rilevanti) & No (distrutto alla morte/respawn) \\
+**\texttt{AHUD} / \texttt{UUserWidget}** & No (Dedicated Server) & \textbf{Sì (Solo Client locale)} & No & No \\
+\bottomrule
+\end{tabularx}}
+\par\vspace{4pt}
+\begin{profbox}{Nota Accademica}
+**Trappola d'esame (\texttt{GetAuthGameMode()} lato Client)**: Chiamare \texttt{GetWorld()->GetAuthGameMode()} su un Client restituisce **sempre \texttt{nullptr}**, perché il \texttt{GameMode} esiste \textbf{esclusivamente sul Server} (per proteggere le regole di gioco dai cheat). Qualsiasi stato di partita che i Client devono leggere (timer, punteggio team, fase del match) va replicato dentro **\texttt{AGameStateBase}**, non in \texttt{AGameModeBase}!
+\end{profbox}
+
+\subsection{\texttt{APawn} vs \texttt{ACharacter}}
+
+\begin{itemize}
+  \item **\texttt{APawn}**: base di qualsiasi entità controllabile (\texttt{APlayerController} o \texttt{AAIController}), con movimento generico.
+  \item **\texttt{ACharacter}**: sottoclasse di \texttt{APawn} specializzata per personaggi bipedi, che include nativamente:
+  \item \texttt{UCapsuleComponent} (collisione radice).
+  \item \texttt{USkeletalMeshComponent} (mesh animata).
+  \item **\texttt{UCharacterMovementComponent} (CMC)\textbf{: locomozione complessa (camminata, salto, nuoto, volo, pendenze) con }Client-Side Prediction \& Server Reconciliation** integrate per il multiplayer!
+\end{itemize}
+
+\section{2. Integrazione Ibrida C++ \& Blueprints}
+
+Il mantra ufficiale di Epic Games (es. progetto \textit{Lyra}) è: \textbf{Architettura, sistemi core, performance-critical loop e networking in C++; configurazione dati, riferimenti ad asset, VFX/SFX e logica di prototipazione/design in Blueprints}.
+
+\subsection{Specifier \texttt{UPROPERTY} (Visibilità \& Accesso)}
+
+\begin{itemize}
+  \item \textbf{Editing nell'Editor}:
+  \item \texttt{EditDefaultsOnly}: modificabile \textbf{solo} nel Blueprint Class Default (ottimo per statistiche classe).
+  \item \texttt{EditInstanceOnly}: modificabile \textbf{solo} sulle istanze piazzate nel livello.
+  \item \texttt{EditAnywhere}: modificabile sia nel Blueprint che sulle istanze nel livello.
+  \item \texttt{VisibleAnywhere} / \texttt{VisibleDefaultsOnly}: solo lettura nell'Inspector (standard per puntatori a Componenti come \texttt{TObjectPtr<UStaticMeshComponent>}, così puoi editarne le proprietà interne ma non sovrascrivere il puntatore!).
+  \item \textbf{Accesso in Blueprint Graph}:
+  \item \texttt{BlueprintReadOnly}: leggibile (Get) in Blueprint, non modificabile (Set).
+  \item \texttt{BlueprintReadWrite}: leggibile e scrivibile in Blueprint.
+  \item \texttt{meta = (AllowPrivateAccess = "true")}: permette di esporre a Blueprint un membro \texttt{private:} C++ preservando l'incapsulamento!
+\end{itemize}
+
+\subsection{Specifier \texttt{UFUNCTION} (C++ $\leftrightarrow$ Blueprint Bridge)}
+
+\par\vspace{4pt}
+{\footnotesize
+\begin{tabularx}{\textwidth}{>{\raggedright\arraybackslash}p{0.20\textwidth} >{\raggedright\arraybackslash}p{0.22\textwidth} >{\raggedright\arraybackslash}p{0.24\textwidth} >{\raggedright\arraybackslash}X}
+\toprule
+\textbf{Specifier} & \textbf{Direzione} & \textbf{Implementazione C++} & \textbf{Override in Blueprint} \\
+\midrule
+**\texttt{BlueprintCallable}** & BP chiama C++ & Obbligatoria & No \\
+**\texttt{BlueprintPure}** & BP chiama C++ (senza pin di esecuzione, nessun side-effect) & Obbligatoria & No \\
+**\texttt{BlueprintImplementableEvent}** & C++ chiama BP & \textbf{Vietata} (generata da UHT) & Opzionale in BP \\
+**\texttt{BlueprintNativeEvent}** & C++ chiama BP con fallback C++ & Obbligatoria in **\texttt{FuncName\_Implementation()}** & Opzionale (può chiamare \texttt{Parent: FuncName}) \\
+\bottomrule
+\end{tabularx}}
+\par\vspace{4pt}
+\begin{lstlisting}
+UCLASS()
+class MYGAME_API AInteractableDoor : public AActor
+{
+    GENERATED_BODY()
+
+public:
+    // Implementazione solo in Blueprint (es. Timeline apertura porta + Audio)
+    UFUNCTION(BlueprintImplementableEvent, Category = "Interaction")
+    void OnDoorOpenedVisuals();
+
+    // Implementazione di default in C++ (_Implementation), overridabile in Blueprint
+    UFUNCTION(BlueprintNativeEvent, BlueprintCallable, Category = "Interaction")
+    bool CanInteract(AActor* Interactor) const;
+    virtual bool CanInteract_Implementation(AActor* Interactor) const;
+};
+
+// Nel file .cpp:
+bool AInteractableDoor::CanInteract_Implementation(AActor* Interactor) const
+{
+    return IsValid(Interactor);
+}
+\end{lstlisting}
+
+\subsection{UMG (\texttt{UUserWidget}) e \texttt{meta = (BindWidget)}}
+
+Per collegare widget disegnati nel Blueprint UMG al C++ senza fragili ricerche per nome:
+
+\begin{lstlisting}
+UPROPERTY(meta = (BindWidget))
+TObjectPtr<class UProgressBar> HealthBar; // Obbligatorio: errore compile BP se manca!
+
+UPROPERTY(meta = (BindWidgetOptional))
+TObjectPtr<class UTextBlock> OptionalSubtitle; // Opzionale
+\end{lstlisting}
+
+\subsection{Data-Driven Design: \texttt{UDataAsset} vs \texttt{UDataTable}}
+
+\begin{itemize}
+  \item **\texttt{UPrimaryDataAsset} / \texttt{UDataAsset}**: singoli asset tipizzati (es. \texttt{DA\_Weapon\_Rifle}), ideali per configurazioni ricche con riferimenti ad altri asset e supporto all'\textbf{Asset Manager} (\texttt{FPrimaryAssetId}).
+  \item **\texttt{UDataTable}** (basato su \texttt{FTableRowBase}): tabelle importabili da CSV/JSON, ideali per bilanciamento numerico massivo (es. curve XP, tabelle loot, statistiche 100 armi).
+\end{itemize}
+
+\section{3. Enhanced Input System (\texttt{EnhancedInput} Plugin)}
+
+In UE5 il vecchio Input System (\texttt{Project Settings -> Input}) è deprecato in favore dell'\textbf{Enhanced Input System}, progettato per input contestuali, rimappabili e complessi.
+
+\subsection{Setup Completo in C++ (\texttt{ACharacter} / \texttt{APlayerController})}
+
+\begin{lstlisting}
+#include "EnhancedInputComponent.h"
+#include "EnhancedInputSubsystems.h"
+#include "InputActionValue.h"
+
+void AMyHeroCharacter::BeginPlay()
+{
+    Super::BeginPlay();
+
+    // Aggiungi l'InputMappingContext al LocalPlayerSubsystem (solo Client locale!)
+    if (const APlayerController* PC = Cast<APlayerController>(Controller))
+    {
+        if (UEnhancedInputLocalPlayerSubsystem* Subsystem =
+            ULocalPlayer::GetSubsystem<UEnhancedInputLocalPlayerSubsystem>(PC->GetLocalPlayer()))
+        {
+            Subsystem->AddMappingContext(DefaultMappingContext, 0); // Priorita' 0
+        }
+    }
+}
+
+void AMyHeroCharacter::SetupPlayerInputComponent(UInputComponent* PlayerInputComponent)
+{
+    Super::SetupPlayerInputComponent(PlayerInputComponent);
+
+    if (UEnhancedInputComponent* EIC = CastChecked<UEnhancedInputComponent>(PlayerInputComponent))
+    {
+        EIC->BindAction(MoveAction, ETriggerEvent::Triggered, this, &AMyHeroCharacter::HandleMove);
+        EIC->BindAction(JumpAction, ETriggerEvent::Started, this, &ACharacter::Jump);
+        EIC->BindAction(JumpAction, ETriggerEvent::Completed, this, &ACharacter::StopJumping);
+    }
+}
+
+void AMyHeroCharacter::HandleMove(const FInputActionValue& Value)
+{
+    const FVector2D MovementVector = Value.Get<FVector2D>();
+    if (Controller != nullptr)
+    {
+        const FRotator YawRotation(0.f, Controller->GetControlRotation().Yaw, 0.f);
+        const FVector ForwardDir = FRotationMatrix(YawRotation).GetUnitAxis(EAxis::X);
+        const FVector RightDir   = FRotationMatrix(YawRotation).GetUnitAxis(EAxis::Y);
+
+        AddMovementInput(ForwardDir, MovementVector.Y);
+        AddMovementInput(RightDir, MovementVector.X);
+    }
+}
+\end{lstlisting}
+
+\subsection{\texttt{ETriggerEvent} Principali}
+
+\begin{itemize}
+  \item \texttt{Started}: primo frame in cui il trigger inizia la valutazione.
+  \item \texttt{Ongoing}: il trigger è in corso (es. \texttt{Hold} mentre tieni premuto prima di raggiungere la soglia).
+  \item \texttt{Triggered}: il trigger ha avuto successo (per input continui come \texttt{Move}, scatta ogni frame).
+  \item \texttt{Completed}: il trigger ha concluso il ciclo (es. rilascio tasto).
+  \item \texttt{Canceled}: il trigger è stato interrotto prima di completarsi (es. rilascio anticipato di un \texttt{Hold}).
+\end{itemize}
+
+\section{4. Riepilogo Trappole d'Esame (Capitolo 02)}
+
+\par\vspace{4pt}
+{\footnotesize
+\begin{tabularx}{\textwidth}{>{\raggedright\arraybackslash}p{0.24\textwidth} >{\raggedright\arraybackslash}p{0.28\textwidth} >{\raggedright\arraybackslash}X}
+\toprule
+\textbf{Trappola} & \textbf{Comportamento Reale} & \textbf{Soluzione Corretta} \\
+\midrule
+Accedere a \texttt{GetWorld()->GetAuthGameMode()} su un Client & Restituisce \texttt{nullptr} (esiste solo sul Server) & Mettere i dati condivisi in \texttt{AGameStateBase} o \texttt{APlayerState} \\
+Mettere \texttt{EditAnywhere} su un \texttt{TObjectPtr<UStaticMeshComponent>} & Permette di sostituire il puntatore nell'Editor corrompendo il componente & Usare **\texttt{VisibleAnywhere}** per i Componenti creati con \texttt{CreateDefaultSubobject} \\
+Definire il corpo di una \texttt{BlueprintNativeEvent} come \texttt{MyFunc()} invece di \texttt{MyFunc\_Implementation()} & Errore di link/compilazione UHT & Implementare sempre \texttt{MyFunc\_Implementation()} nel \texttt{.cpp} \\
+Aggiungere \texttt{AddMappingContext} su un Dedicated Server & \texttt{GetLocalPlayer()} è \texttt{nullptr} sul Server & Controllare \texttt{IsLocallyControlled()} o verificare \texttt{if (Subsystem)} prima di aggiungere l'IMC \\
+Confondere \texttt{ETriggerEvent::Started} e \texttt{Triggered} per un'azione \texttt{Jump} & \texttt{Triggered} su un tasto premuto può scattare ogni frame; per one-shot usare \texttt{Started} (o \texttt{Pressed} trigger) & Usare \texttt{ETriggerEvent::Started} per salti/spari singoli, \texttt{Triggered} per movimento continuo \\
+\bottomrule
+\end{tabularx}}
+\par\vspace{4pt}
+
+\end{document}

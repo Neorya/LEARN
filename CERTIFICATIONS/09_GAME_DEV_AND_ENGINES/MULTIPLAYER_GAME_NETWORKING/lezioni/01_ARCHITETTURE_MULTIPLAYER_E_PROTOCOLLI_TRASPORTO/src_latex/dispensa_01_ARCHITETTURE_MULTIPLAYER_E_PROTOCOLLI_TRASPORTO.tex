@@ -1,0 +1,184 @@
+\documentclass[11pt,a4paper]{article}
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage[italian]{babel}
+\usepackage{lmodern}
+\usepackage[margin=2.0cm, headheight=15pt]{geometry}
+\usepackage{xcolor}
+\usepackage[most]{tcolorbox}
+\usepackage{listings}
+\usepackage{fancyhdr}
+\usepackage{hyperref}
+\usepackage{booktabs}
+\usepackage{tabularx}
+\usepackage{array}
+\usepackage{enumitem}
+
+\definecolor{navy}{HTML}{0F172A}
+\definecolor{academicblue}{HTML}{1D4ED8}
+\definecolor{tealaccent}{HTML}{0F766E}
+\definecolor{warmorange}{HTML}{C2410C}
+\definecolor{dangerred}{HTML}{B91C1C}
+\definecolor{slate}{HTML}{334155}
+\definecolor{codebg}{HTML}{F8FAFC}
+\definecolor{bluebg}{HTML}{EFF6FF}
+\definecolor{tealbg}{HTML}{F0FDFA}
+\definecolor{warnbg}{HTML}{FFF7ED}
+\definecolor{redbg}{HTML}{FEF2F2}
+
+\hypersetup{colorlinks=true, linkcolor=academicblue, urlcolor=tealaccent}
+\lstset{
+    basicstyle=\ttfamily\footnotesize,
+    backgroundcolor=\color{codebg},
+    frame=single,
+    rulecolor=\color{slate!30},
+    breaklines=true,
+    columns=fullflexible,
+    keepspaces=true,
+    xleftmargin=4pt,
+    xrightmargin=4pt
+}
+
+\pagestyle{fancy}\fancyhf{}
+\fancyhead[L]{\textcolor{slate}{\small\textbf{MULTIPLAYER GAME NETWORKING --- Lezione 01}}}
+\fancyhead[R]{\textcolor{slate}{\small Modulo 01 --- Architetture Multiplayer \& Protocolli di Tr...}}
+\fancyfoot[C]{\textcolor{slate}{\small Accademia LEARN --- Pagina \thepage}}
+\renewcommand{\headrulewidth}{0.4pt}
+
+\newtcolorbox{defbox}[1]{colback=bluebg, colframe=academicblue, fonttitle=\bfseries, title={#1}, arc=3pt, boxrule=0.8pt, breakable}
+\newtcolorbox{profbox}[1]{colback=tealbg, colframe=tealaccent, fonttitle=\bfseries, title={#1}, arc=3pt, boxrule=0.8pt, breakable}
+\newtcolorbox{trapbox}[1]{colback=redbg, colframe=dangerred, fonttitle=\bfseries, title={#1}, arc=3pt, boxrule=0.8pt, breakable}
+
+\setlength{\parskip}{0.5em}
+\setlength{\parindent}{0pt}
+\setlist[itemize]{leftmargin=1.4em, itemsep=2pt, topsep=3pt}
+\setlist[enumerate]{leftmargin=1.6em, itemsep=2pt, topsep=3pt}
+
+\begin{document}
+
+\begin{tcolorbox}[colback=navy, colframe=navy, coltext=white, arc=4pt, boxrule=0pt, top=11pt, bottom=11pt, left=14pt, right=14pt]
+    {\small\texttt{ACCADEMIA LEARN --- CORSO UNIVERSITARIO: MULTIPLAYER GAME NETWORKING}}\\[0.25cm]
+    {\LARGE\bfseries Lezione 01: Modulo 01 --- Architetture Multiplayer \& Protocolli di Trasporto (TCP HoL vs Reliable UDP / ENet / QUIC)}\\[0.25cm]
+    {\small\textcolor{cyan!70!white}{Dispensa Accademica \LaTeX/PDF $\bullet$ Sorgente: \texttt{docs/01\_ARCHITETTURE\_MULTIPLAYER\_E\_PROTOCOLLI\_TRASPORTO.md}}}
+\end{tcolorbox}
+
+\tableofcontents
+\vspace{0.35cm}
+
+Nel networking per videogiochi in tempo reale la metrica dominante non è il throughput medio, ma la \textbf{latenza di coda (p99 RTT)} e il \textbf{jitter}. Una variazione improvvisa di 80 ms rompe l'illusione di simultaneità molto più di una latenza costante di 60 ms.
+
+\section{1. Topologie e Modelli di Autorità}
+
+\subsection{1.1 Authoritative Dedicated Server (Standard FPS, Battle Royale, MMO, MOBA)}
+
+Il server gira in datacenter senza grafica (\textit{headless}), riceve solo \textbf{input} (o richieste di intent) dai client, esegue la simulazione autorevole e trasmette gli \textbf{snapshot di stato}.
+
+\begin{itemize}
+  \item \textbf{Pro}: Massima sicurezza anti-cheat ("\textit{Never Trust the Client}"), latenza equa, nessuna esposizione degli IP dei giocatori (protezione DDoS), nessun \textit{Host Advantage}.
+  \item \textbf{Contro}: Costi infrastrutturali cloud continui (CPU + egress bandwidth).
+\end{itemize}
+
+\subsection{1.2 Client-Hosted (Listen Server)}
+
+Uno dei giocatori funge contemporaneamente da client e da server autorevole.
+
+\begin{itemize}
+  \item \textbf{Pro}: Costo server quasi nullo (serve solo un servizio di lobby/NAT punchthrough STUN/TURN).
+  \item \textbf{Contro}: \textbf{Host Advantage} (ping 0 ms per l'host), facilità di cheating lato host, complessità della \textbf{Host Migration} quando l'host si disconnette, e limiti di banda upload residenziale.
+\end{itemize}
+
+\subsection{1.3 Peer-to-Peer (P2P): Lockstep vs Rollback (GGPO)}
+
+Usato dove i costi server sono proibitivi o la precisione al singolo frame è vitale:
+
+\begin{itemize}
+  \item \textbf{Deterministic Lockstep} (RTS con migliaia di unità, es. \textit{Age of Empires}, \textit{StarCraft}): ogni peer invia solo gli input di comando (pochi byte) ed esegue una simulazione 100\% deterministica (fixed-point math). \textbf{Limite}: tutti i peer devono attendere il peer più lento (\textit{input delay} = RTT massimo).
+  \item \textbf{Rollback Netcode / GGPO} (Fighting games 1v1, es. \textit{Street Fighter 6}, \textit{Guilty Gear}): ogni peer predice che l'input dell'avversario resti invariato e simula immediatamente senza delay. Quando l'input reale arriva in ritardo e differisce dalla predizione, il gioco \textbf{riavvolge lo stato} al frame corretto e risimula fino al presente in < 1 ms (invisibile se entro 2--4 frame).
+\end{itemize}
+
+\subsection{1.4 Matrice Decisionale}
+
+\par\vspace{4pt}
+{\footnotesize
+\begin{tabularx}{\textwidth}{>{\raggedright\arraybackslash}p{0.16\textwidth} >{\raggedright\arraybackslash}X >{\raggedright\arraybackslash}X >{\raggedright\arraybackslash}X >{\raggedright\arraybackslash}X}
+\toprule
+\textbf{Modello} & \textbf{Costo Cloud} & \textbf{Sicurezza Anti-Cheat} & \textbf{Banda Client} & \textbf{Genere Tipico} \\
+\midrule
+\textbf{Dedicated Authoritative} & Alto & \textbf{Massima} & Bassa (\$O(1)\$ verso server) & FPS, Battle Royale, MOBA, MMO \\
+\textbf{Listen Server} & Minimo & Bassa (Host può barare) & Alta per Host (\$O(N)\$) & Co-op 2--4 giocatori \\
+\textbf{P2P Lockstep} & Minimo & Media (Desync detection) & Minima (solo input) & RTS con 5.000+ unità \\
+\textbf{P2P Rollback (GGPO)} & Minimo & Media & Bassa (\$1\textbackslash{}text\{v\}1\$) & Fighting Games 1v1 \\
+\bottomrule
+\end{tabularx}}
+\par\vspace{4pt}
+\section{2. Il Problema di TCP: Head-of-Line (HoL) Blocking}
+
+Molti sviluppatori junior scelgono TCP pensando "mi serve affidabilità". Nei giochi real-time (FPS, racing, action), \textbf{TCP è quasi sempre un anti-pattern} per lo streaming di stato:
+
+Tre difetti fatali di TCP nei giochi real-time:
+
+\begin{enumerate}
+  \item \textbf{Head-of-Line (HoL) Blocking}: Un singolo pacchetto perso blocca la consegna di tutti gli snapshot successivi, anche se lo snapshot \#100 è ormai obsoleto e sostituito dal \#103!
+  \item \textbf{Ritrasmissione obbligatoria di dati scaduti}: Nel gaming, un vecchio aggiornamento di posizione perso \textbf{non va ritrasmesso} --- basta ricevere il prossimo snapshot aggiornato.
+  \item \textbf{Congestion Control aggressivo + Algoritmo di Nagle}: Anche disabilitando Nagle (\texttt{TCP\_NODELAY}), una singola perdita dimezza la \textit{congestion window} (\texttt{cwnd}) introducendo spike di latenza.
+\end{enumerate}
+
+\section{3. Reliable UDP (RUDP), ENet e QUIC}
+
+La soluzione industriale è costruire sopra \textbf{UDP} un layer leggero con \textbf{canali logici multipli}:
+
+\begin{itemize}
+  \item \textbf{Canale Unreliable Unordered}: posizioni, rotazioni, snapshot di stato (se un pacchetto si perde, si ignora).
+  \item \textbf{Canale Unreliable Sequenced}: stato continuo dove i pacchetti più vecchi dell'ultimo ricevuto vengono scartati immediatamente.
+  \item \textbf{Canale Reliable Ordered}: chat, eventi di inventario, cambio fase partita, RPC critici.
+\end{itemize}
+
+\subsection{3.1 Meccanismo di ACK Bitfield (Zero Overhead per ACK)}
+
+Invece di inviare pacchetti di ACK separati, ogni pacchetto UDP trasporta un header compatto (es. 10--12 byte):
+
+\begin{lstlisting}
+struct PacketHeader {
+    uint16_t protocolId;    // Magic number per filtrare traffico spurio
+    uint16_t sequence;      // Numero di sequenza del pacchetto corrente (con wrap-around)
+    uint16_t ack;           // Ultimo sequence ricevuto dal peer remoto
+    uint32_t ackBitfield;   // Bitmask dei 32 pacchetti precedenti ad 'ack' (1 = ricevuto)
+};
+\end{lstlisting}
+
+\begin{itemize}
+  \item Con soli \textbf{4 byte} (\texttt{ackBitfield}), ogni singolo pacchetto conferma la ricezione degli ultimi \textbf{33 pacchetti}!
+  \item \textbf{Wrap-around sicuro (RFC 1982)}: per confrontare due \texttt{uint16\_t} \texttt{s1} e \texttt{s2} gestendo il rollover da \texttt{65535} a \texttt{0}:
+\end{itemize}
+
+\begin{lstlisting}
+  inline bool sequenceGreaterThan(uint16_t s1, uint16_t s2) {
+      return ((s1 > s2) && (s1 - s2 <= 32768)) ||
+             ((s1 < s2) && (s2 - s1 >  32768));
+  }
+\end{lstlisting}
+
+\begin{itemize}
+  \item \textbf{MTU e Frammentazione}: Mantenere i datagrammi UDP sotto \textbf{1200 byte} (safe MTU su IPv4/IPv6 + tunnel VPN/PPPoE) per evitare frammentazione IP (se un frammento IP si perde, l'intero datagramma viene scartato dal router).
+\end{itemize}
+
+\subsection{3.2 Librerie e Protocolli Moderni a Confronto}
+
+\par\vspace{4pt}
+{\footnotesize
+\begin{tabularx}{\textwidth}{>{\raggedright\arraybackslash}p{0.16\textwidth} >{\raggedright\arraybackslash}X >{\raggedright\arraybackslash}X >{\raggedright\arraybackslash}X >{\raggedright\arraybackslash}X}
+\toprule
+\textbf{Tecnologia} & \textbf{Livello} & \textbf{Crittografia} & \textbf{Multi-Stream senza HoL} & \textbf{Note Produzione} \\
+\midrule
+\textbf{ENet} & C lightweight RUDP & No (da aggiungere) & Sì (canali indipendenti) & Semplicissimo, usato in Godot e indie/AA \\
+\textbf{Valve GameNetworkingSockets} & C++ RUDP + SDR & \textbf{Sì} (Curve25519 + AES-GCM) & Sì (Reliable + Unreliable) & Supporta Steam Datagram Relay (protezione DDoS nativa) \\
+\textbf{QUIC (RFC 9000) + Datagram (RFC 9221)} & IETF Standard su UDP & \textbf{TLS 1.3 obbligatorio} (0-RTT) & Sì (Stream indipendenti + Unreliable Datagrams) & \textbf{Connection Migration} (cambio Wi-Fi -> 5G senza cadere!), nativo su Web via \textbf{WebTransport} \\
+\bottomrule
+\end{tabularx}}
+\par\vspace{4pt}
+\begin{profbox}{Nota Accademica}
+\textbf{QUIC Connection Migration}: Identificando la connessione tramite un \texttt{Connection ID} invece che tramite la tupla \texttt{(IP, Porta)}, un giocatore mobile che passa da Wi-Fi a 5G durante un match non subisce disconnessione!
+\end{profbox}
+
+
+\end{document}

@@ -1,0 +1,222 @@
+\documentclass[aspectratio=169,10pt]{beamer}
+\usetheme{Madrid}
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage[italian]{babel}
+\usepackage{lmodern}
+\usepackage{booktabs}
+\usepackage{tabularx}
+\usepackage{array}
+\usepackage{xcolor}
+\usepackage{listings}
+
+\definecolor{navy}{HTML}{0F172A}
+\definecolor{academicblue}{HTML}{1D4ED8}
+\definecolor{tealaccent}{HTML}{0F766E}
+\definecolor{warmorange}{HTML}{C2410C}
+\definecolor{softbg}{HTML}{F1F5F9}
+
+\setbeamercolor{palette primary}{bg=navy,fg=white}
+\setbeamercolor{palette secondary}{bg=academicblue,fg=white}
+\setbeamercolor{palette tertiary}{bg=tealaccent,fg=white}
+\setbeamercolor{structure}{fg=academicblue}
+\setbeamercolor{frametitle}{bg=navy,fg=white}
+\setbeamercolor{title}{bg=navy,fg=white}
+\setbeamercolor{block title}{bg=academicblue,fg=white}
+\setbeamercolor{block body}{bg=softbg,fg=black}
+\setbeamercolor{block title example}{bg=tealaccent,fg=white}
+\setbeamercolor{block title alerted}{bg=warmorange,fg=white}
+\setbeamertemplate{navigation symbols}{}
+
+\lstset{
+    basicstyle=\ttfamily\scriptsize,
+    backgroundcolor=\color{softbg},
+    frame=single,
+    rulecolor=\color{navy!25},
+    breaklines=true,
+    columns=fullflexible
+}
+
+\title[AZURE ADMINISTRATOR AZ 104 --- Lez. 01]{Lezione 01: Capitolo 01 --- Microsoft Entra ID, RBAC, Governance e Cost Management}
+\subtitle{Corso Universitario --- AZURE ADMINISTRATOR AZ 104}
+\author[Accademia LEARN]{Accademia LEARN}
+\institute[LEARN]{Materiale Didattico Ufficiale}
+\date{A.A. 2026/2027}
+
+\begin{document}
+
+\begin{frame}
+    \titlepage
+\end{frame}
+
+\begin{frame}{Agenda della Lezione 01}
+    \begin{enumerate}
+        \item 1. Microsoft Entra ID (ex Azure Active Directory)
+        \item 2. Gerarchia di Governance Azure e Azure RBAC
+        \item 3. Azure Policy vs RBAC vs Resource Locks
+        \item 4. Managed Identities (Zero Segreti nel Codice)
+        \item 5. Spostamento Risorse, Tag e Cost Management
+    \end{enumerate}
+\end{frame}
+
+\begin{frame}[fragile,allowframebreaks]{Inquadramento e Obiettivi}
+\begin{exampleblock}{Nota Accademica}
+\textbf{Dominio coperto}: Dominio 1 -- \textit{Manage Azure Identities and Governance} (\textbf{20--25\%} dell'esame).
+\end{exampleblock}
+\end{frame}
+
+\begin{frame}[fragile,allowframebreaks]{1. Microsoft Entra ID (ex Azure Active Directory)}
+\textbf{Microsoft Entra ID} è il servizio di Identity \& Access Management (IAM) cloud multi-tenant di Microsoft.\par\smallskip
+\medskip\textbf{\textcolor{academicblue}{Concetti e Licenze d'Esame}}\par\smallskip
+\begin{itemize}
+  \item \textbf{Tenant}: Istanza dedicata di Entra ID associata a un'organizzazione (es. \texttt{azienda.onmicrosoft.com}). Ogni Azure Subscription si fida di un solo Tenant Entra ID.
+  \item \textbf{Tipi di Gruppi}:
+  \item \textbf{Security Groups}: Gestiscono accesso a risorse Azure (RBAC) e applicazioni.
+  \item \textbf{Microsoft 365 Groups}: Collaborazione (Teams, SharePoint, casella condivisa).
+  \item \textbf{Membership Types}:
+  \item \textbf{Assigned}: Aggiunta manuale degli utenti.
+  \item \textbf{Dynamic User / Dynamic Device}: Appartenenza automatica basata su regole sugli attributi (es. \texttt{user.department -eq "Finance"}). \textbf{Richiede licenza Entra ID P1 o P2}!
+  \item \textbf{External Identities (B2B Guest Users)}: Inviti utenti esterni (\texttt{\#EXT\#}) usando il loro account aziendale o Google/Microsoft. Puoi limitare chi può invitare guest in \textit{External collaboration settings}.
+  \item \textbf{Administrative Units (AU)}: Contenitori logici per delegare l'amministrazione di un sottoinsieme di utenti/gruppi (es. solo la filiale Italia) senza concedere permessi sull'intero Tenant.
+  \item \textbf{Self-Service Password Reset (SSPR)}: Permette agli utenti di resettare la password; il \textbf{Password Writeback} verso Active Directory on-premises richiede \textbf{Entra ID P1/P2} + \textbf{Microsoft Entra Connect}.
+\end{itemize}
+\end{frame}
+
+\begin{frame}[fragile,allowframebreaks]{2. Gerarchia di Governance Azure e Azure RBAC}
+\begin{exampleblock}{Nota Accademica}
+\textbf{Ereditarietà}: RBAC, \textbf{Azure Policy} e \textbf{Resource Locks} assegnati a uno scope superiore vengono \textbf{ereditati} da tutti gli scope figli (Management Group $\rightarrow$ Subscription $\rightarrow$ Resource Group $\rightarrow$ Resource).
+\end{exampleblock}
+\medskip\textbf{\textcolor{academicblue}{Azure RBAC vs Microsoft Entra ID Roles (Trappola Classica!)}}\par\smallskip
+\begin{itemize}
+  \item \textbf{Azure RBAC Roles}: Controllano l'accesso alle \textbf{risorse Azure} (VM, Storage, VNet, SQL) tramite scope gerarchici.
+  \item \textbf{Owner}: Accesso completo a tutte le risorse \textbf{+ diritto di delegare accessi (assegnare ruoli RBAC)}.
+  \item \textbf{Contributor}: Crea e gestisce tutte le risorse, ma \textbf{NON può assegnare ruoli RBAC} né creare Blueprints/Azure Lighthouse.
+  \item \textbf{Reader}: Sola lettura.
+  \item \textbf{User Access Administrator}: Può gestire gli accessi RBAC degli utenti, ma non modificare le risorse stesse.
+  \item \textbf{Microsoft Entra ID Roles}: Controllano gli oggetti nella \textbf{directory Entra ID} (Global Administrator, User Administrator, Billing Administrator, Application Administrator).
+\end{itemize}
+\medskip\textbf{\textcolor{academicblue}{Custom RBAC Roles}}\par\smallskip
+Un ruolo custom JSON ha 5 proprietà chiave: \texttt{Actions} (control plane), \texttt{NotActions}, \texttt{DataActions} (data plane, es. lettura blob), \texttt{NotDataActions} e \texttt{AssignableScopes}.\par\smallskip
+\begin{itemize}
+  \item \textbf{Limiti d'esame}: Massimo \textbf{5.000 ruoli custom} per Tenant Entra ID. Se \texttt{AssignableScopes} include un Management Group, puoi usare solo \texttt{Actions} / \texttt{NotActions} (\textbf{non} \texttt{DataActions} a livello di Management Group!).
+  \item \textbf{Esempio JSON completo (VM Operator con sola lettura Blob)}:
+\end{itemize}
+\begin{lstlisting}
+{
+  "Name": "Custom VM Restart & Blob Reader",
+  "IsCustom": true,
+  "Description": "Riavvia VM e legge blob senza poter eliminare risorse",
+  "Actions": [
+    "Microsoft.Compute/virtualMachines/start/action",
+    "Microsoft.Compute/virtualMachines/restart/action",
+    "Microsoft.Compute/virtualMachines/read",
+    "Microsoft.Resources/subscriptions/resourceGroups/read"
+  ],
+  "NotActions": [
+    "Microsoft.Compute/virtualMachines/delete"
+  ],
+  "DataActions": [
+    "Microsoft.Storage/storageAccounts/blobServices/containers/blobs/read"
+  ],
+# ...
+\end{lstlisting}
+\begin{lstlisting}
+# Creazione ruolo custom e assegnazione a un gruppo Entra ID
+az role definition create --role-definition @custom-vm-role.json
+az role assignment create \
+  --assignee-object-id "<GROUP_OBJECT_ID>" \
+  --assignee-principal-type Group \
+  --role "Custom VM Restart & Blob Reader" \
+  --scope "/subscriptions/<SUB_ID>/resourceGroups/rg-prod"
+\end{lstlisting}
+\medskip\textbf{\textcolor{academicblue}{Ordine di Valutazione Autorizzazioni Azure (Internals)}}\par\smallskip
+\begin{lstlisting}
+Richiesta API ARM (Control/Data Plane)
+   
+   
+[1] Deny Assignments (Azure Blueprints / Managed Apps)  Se Deny = BLOCCATO subito
+   
+   
+[2] Azure RBAC (Allow additivo su MG -> Sub -> RG -> Res)  Nessun Allow = BLOCCATO (403)
+   
+   
+[3] Resource Locks (ReadOnly / CanNotDelete)  Operazione vietata dal Lock = BLOCCATO (409)
+   
+   
+[4] Azure Policy (Evaluate: Append -> Modify -> Deny -> Audit -> DINE)  Se Deny = BLOCCATO (403)
+   
+   
+[5] Esecuzione sul Resource Provider (es. Microsoft.Compute)
+\end{lstlisting}
+\medskip\textbf{\textcolor{academicblue}{Comandi CLI/PowerShell Essenziali (Dominio 1)}}\par\smallskip
+\begin{lstlisting}
+# Verifica permessi effettivi di un utente su uno scope
+az role assignment list --assignee user@azienda.com --scope "/subscriptions/<SUB_ID>" --include-inheri...
+
+# Creare un Gruppo Dinamico (richiede Entra ID P1/P2) - Sintassi regola d'esame:
+# (user.department -eq "Finance") -and (user.country -eq "Italy")
+# (device.deviceOSType -eq "Windows") -and (device.isCompliant -eq true)
+
+# Gestione Resource Locks e Policy Remediation
+az lock create --name LockProdRG --lock-type CanNotDelete --resource-group rg-prod
+az policy remediation create \
+  --name remediate-tags \
+  --policy-assignment "inherit-costcenter-tag" \
+  --resource-group rg-prod \
+  --resource-discovery-mode ReEvaluateCompliance
+\end{lstlisting}
+\end{frame}
+
+\begin{frame}[fragile,allowframebreaks]{3. Azure Policy vs RBAC vs Resource Locks}
+\par\vspace{4pt}
+{\scriptsize
+\begin{tabularx}{\textwidth}{>{\raggedright\arraybackslash}p{0.24\textwidth} >{\raggedright\arraybackslash}p{0.28\textwidth} >{\raggedright\arraybackslash}X}
+\toprule
+\textbf{Meccanismo} & \textbf{Cosa Fa} & \textbf{Comportamento Chiave d'Esame} \\
+\midrule
+\textbf{Azure RBAC} & Controlla \textbf{chi} può fare \textbf{quali azioni} sulle risorse & Modello \textbf{additivo} (Allow); un utente con ruolo Owner può creare qualsiasi VM in qualsiasi Region \\
+\textbf{Azure Policy} & Impone \textbf{standard e compliance} sulle proprietà delle risorse (es. "solo Region \texttt{westeurope}", "solo SKU VM \texttt{Standard\_B2s}", "Tag \texttt{CostCenter} obbligatorio") & Si applica \textbf{anche agli Owner}! Effetti principali: \texttt{Deny}, \texttt{Audit}, \texttt{Modify}, \texttt{Append}, \texttt{DeployIfNotExists} (DINE) \\
+\textbf{Resource Locks} & Protegge da eliminazioni o modifiche accidentali & Due livelli: **\texttt{CanNotDelete}\textbf{ (puoi leggere/modificare, non eliminare) e }\texttt{ReadOnly}\textbf{ (puoi solo leggere; }attenzione\textbf{: può rompere operazioni di backup o listing storage keys!). Solo }Owner\textbf{ o }User Access Administrator** possono rimuovere un Lock. \\
+\bottomrule
+\end{tabularx}}
+\par\vspace{4pt}
+\begin{itemize}
+  \item \textbf{Policy Initiatives}: Raggruppano più Policy Definitions in un unico pacchetto gestibile (es. \textit{ISO 27001} o \textit{Azure Security Benchmark}).
+  \item \textbf{Remediation Tasks}: Eseguono la correzione retroattiva su risorse già esistenti non conformi per policy con effetto \texttt{DeployIfNotExists} o \texttt{Modify} (richiede una \textbf{Managed Identity}).
+\end{itemize}
+\end{frame}
+
+\begin{frame}[fragile,allowframebreaks]{4. Managed Identities (Zero Segreti nel Codice)}
+Una \textbf{Managed Identity} fornisce a una risorsa Azure (VM, App Service, AKS, Function) un'identità Entra ID gestita automaticamente per autenticarsi verso Key Vault, Storage o SQL \textbf{senza credenziali nel codice}.\par\smallskip
+\par\vspace{4pt}
+{\scriptsize
+\begin{tabularx}{\textwidth}{>{\raggedright\arraybackslash}p{0.24\textwidth} >{\raggedright\arraybackslash}p{0.28\textwidth} >{\raggedright\arraybackslash}X}
+\toprule
+\textbf{Tipo} & \textbf{Ciclo di Vita} & \textbf{Condivisione tra Risorse} \\
+\midrule
+\textbf{System-Assigned} & Creata con la risorsa; \textbf{eliminata automaticamente} quando la risorsa viene cancellata & \textbf{No} (1-a-1) \\
+\textbf{User-Assigned} & Risorsa Azure indipendente con ciclo di vita autonomo & \textbf{Sì} (1-a-molti, es. un intero cluster di 20 VM) \\
+\bottomrule
+\end{tabularx}}
+\par\vspace{4pt}
+\end{frame}
+
+\begin{frame}[fragile,allowframebreaks]{5. Spostamento Risorse, Tag e Cost Management}
+\begin{itemize}
+  \item **Spostamento Risorse (\texttt{Move})*\textit{: Puoi spostare risorse tra Resource Group o tra Subscription nello stesso Tenant. }Regola\textit{: durante il move sia il RG sorgente che il RG destinazione vengono temporaneamente bloccati. Le risorse dentro un RG possono trovarsi in }\textit{Region diverse}* rispetto al RG stesso (il RG memorizza solo i metadati).
+  \item \textbf{Tags}: Coppie chiave-valore per billing e automazione. \textbf{Trappola d'esame}: I tag assegnati a un Resource Group \textbf{NON vengono ereditati automaticamente} dalle risorse figlie! Per forzarli o ereditarli usa \textbf{Azure Policy} (\texttt{Inherit a tag from the resource group} / \texttt{Modify}).
+  \item \textbf{Azure Cost Management}: Budgets con Action Groups/alert, Cost Analysis, Azure Reservations (1--3 anni) e \textbf{Azure Hybrid Benefit} (usa licenze Windows Server / SQL Server con Software Assurance per risparmiare fino al 40--85\%).
+\end{itemize}
+\end{frame}
+
+\begin{frame}{Riepilogo e Prossimi Passi}
+    \begin{exampleblock}{Metodo di Studio Universitario}
+        \begin{enumerate}
+            \item Rileggi la \textbf{Dispensa PDF} completa e gli appunti Markdown del capitolo.
+            \item Esegui i laboratori pratici nella cartella \texttt{labs/} del corso.
+            \item Mettiti alla prova con i quesiti in \texttt{exam\_prep/} (se presenti) e consulta i testi in \texttt{BOOKS\_FREE\_PDF/}.
+        \end{enumerate}
+    \end{exampleblock}
+\end{frame}
+
+\end{document}

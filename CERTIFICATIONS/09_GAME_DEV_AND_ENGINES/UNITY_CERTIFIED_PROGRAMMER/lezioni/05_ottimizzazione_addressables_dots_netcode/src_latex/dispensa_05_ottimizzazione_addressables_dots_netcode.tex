@@ -1,0 +1,280 @@
+\documentclass[11pt,a4paper]{article}
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage[italian]{babel}
+\usepackage{lmodern}
+\usepackage[margin=2.0cm, headheight=15pt]{geometry}
+\usepackage{xcolor}
+\usepackage[most]{tcolorbox}
+\usepackage{listings}
+\usepackage{fancyhdr}
+\usepackage{hyperref}
+\usepackage{booktabs}
+\usepackage{tabularx}
+\usepackage{array}
+\usepackage{enumitem}
+
+\definecolor{navy}{HTML}{0F172A}
+\definecolor{academicblue}{HTML}{1D4ED8}
+\definecolor{tealaccent}{HTML}{0F766E}
+\definecolor{warmorange}{HTML}{C2410C}
+\definecolor{dangerred}{HTML}{B91C1C}
+\definecolor{slate}{HTML}{334155}
+\definecolor{codebg}{HTML}{F8FAFC}
+\definecolor{bluebg}{HTML}{EFF6FF}
+\definecolor{tealbg}{HTML}{F0FDFA}
+\definecolor{warnbg}{HTML}{FFF7ED}
+\definecolor{redbg}{HTML}{FEF2F2}
+
+\hypersetup{colorlinks=true, linkcolor=academicblue, urlcolor=tealaccent}
+\lstset{
+    basicstyle=\ttfamily\footnotesize,
+    backgroundcolor=\color{codebg},
+    frame=single,
+    rulecolor=\color{slate!30},
+    breaklines=true,
+    columns=fullflexible,
+    keepspaces=true,
+    xleftmargin=4pt,
+    xrightmargin=4pt
+}
+
+\pagestyle{fancy}\fancyhf{}
+\fancyhead[L]{\textcolor{slate}{\small\textbf{UNITY CERTIFIED PROGRAMMER --- Lezione 05}}}
+\fancyhead[R]{\textcolor{slate}{\small 05 --- Ottimizzazione, Profiler, Object Pooling, Addressa...}}
+\fancyfoot[C]{\textcolor{slate}{\small Accademia LEARN --- Pagina \thepage}}
+\renewcommand{\headrulewidth}{0.4pt}
+
+\newtcolorbox{defbox}[1]{colback=bluebg, colframe=academicblue, fonttitle=\bfseries, title={#1}, arc=3pt, boxrule=0.8pt, breakable}
+\newtcolorbox{profbox}[1]{colback=tealbg, colframe=tealaccent, fonttitle=\bfseries, title={#1}, arc=3pt, boxrule=0.8pt, breakable}
+\newtcolorbox{trapbox}[1]{colback=redbg, colframe=dangerred, fonttitle=\bfseries, title={#1}, arc=3pt, boxrule=0.8pt, breakable}
+
+\setlength{\parskip}{0.5em}
+\setlength{\parindent}{0pt}
+\setlist[itemize]{leftmargin=1.4em, itemsep=2pt, topsep=3pt}
+\setlist[enumerate]{leftmargin=1.6em, itemsep=2pt, topsep=3pt}
+
+\begin{document}
+
+\begin{tcolorbox}[colback=navy, colframe=navy, coltext=white, arc=4pt, boxrule=0pt, top=11pt, bottom=11pt, left=14pt, right=14pt]
+    {\small\texttt{ACCADEMIA LEARN --- CORSO UNIVERSITARIO: UNITY CERTIFIED PROGRAMMER}}\\[0.25cm]
+    {\LARGE\bfseries Lezione 05: 05 --- Ottimizzazione, Profiler, Object Pooling, Addressables, DOTS/ECS \& Netcode}\\[0.25cm]
+    {\small\textcolor{cyan!70!white}{Dispensa Accademica \LaTeX/PDF $\bullet$ Sorgente: \texttt{docs/05\_ottimizzazione\_addressables\_dots\_netcode.md}}}
+\end{tcolorbox}
+
+\tableofcontents
+\vspace{0.35cm}
+
+\section{1. Unity Profiler e Analisi delle Performance}
+
+La regola fondamentale dell'ottimizzazione in Unity è: \textbf{non ottimizzare mai alla cieca --- misura sempre prima con il Profiler su target hardware reale (Development Build)}.
+
+\subsection{Come Capire se Sei CPU-Bound o GPU-Bound}
+
+\begin{itemize}
+  \item **\texttt{Gfx.WaitForPresentOnGfxThread}\textbf{ alto sul Main Thread: la CPU sta aspettando la GPU $\rightarrow$ sei }GPU-Bound** (troppi poligoni, shader pesanti, overdraw, risoluzione alta).
+  \item **\texttt{WaitForTargetFPS}**: VSync attivo (il gioco è già al framerate target, tempo libero).
+  \item **\texttt{PlayerLoop} / \texttt{BehaviourUpdate} / \texttt{Physics.Processing} / \texttt{GC.Collect}\textbf{ alti: sei }CPU-Bound**.
+  \item \textbf{Deep Profiling}: instrumenta ogni singolo metodo C\#. Utile per individuare hotspot precisi, ma introduce enorme overhead (non usare per misurare gli FPS assoluti; usa invece \texttt{Profiler.BeginSample("MyBlock")} / \texttt{Profiler.EndSample()}).
+  \item \textbf{Memory Profiler (Package)}: permette di scattare snapshot della memoria (Managed Heap vs Native C++ Memory --- Texture, Mesh, Audio, RenderTextures) e confrontarli (\textit{Diff}) per trovare memory leak.
+\end{itemize}
+
+\section{2. GC Allocations e Zero-Allocation C\#}
+
+Unity utilizza il \textbf{Boehm-Demers-Weiser Garbage Collector} (con modalità \textbf{Incremental GC} per spalmare il lavoro su più frame). È un GC \textbf{non-compattante} e \textbf{non-generazionale}: ogni allocazione su Heap in \texttt{Update()} provoca prima o poi spike di framerate (\texttt{GC.Collect}).
+
+\subsection{Fonti Comuni di Allocazioni GC (e come eliminarle)}
+
+\par\vspace{4pt}
+{\footnotesize
+\begin{tabularx}{\textwidth}{>{\raggedright\arraybackslash}p{0.32\textwidth} >{\raggedright\arraybackslash}X}
+\toprule
+\textbf{Anti-Pattern (Alloca GC!)} & \textbf{Alternativa Zero-Allocation} \\
+\midrule
+\texttt{if (other.tag == "Enemy")} (alloca una stringa ad ogni chiamata) & \texttt{if (other.CompareTag("Enemy"))} \\
+\texttt{string s = "HP: " + hp;} in \texttt{Update} & \texttt{StringBuilder} riutilizzato o aggiornamento solo su evento \texttt{OnHealthChanged} \\
+\texttt{Physics.RaycastAll(...)} / \texttt{OverlapSphere(...)} & \texttt{Physics.RaycastNonAlloc(...)} / \texttt{OverlapSphereNonAlloc(...)} \\
+\texttt{GetComponents<T>()} (crea un nuovo array) & \texttt{GetComponents<T>(List<T> results)} con lista pre-allocata \\
+\texttt{yield return new WaitForSeconds(1f);} in loop & Caching in \texttt{private static readonly WaitForSeconds Wait1s = new(1f);} \\
+\texttt{LINQ} (\texttt{list.Where(...).ToList()}) in hot paths & Cicli \texttt{for} classici (evitano enumeratori boxed e chiusure lambda) \\
+Lambda che catturano variabili locali in \texttt{Update} & Metodi istanza o \texttt{static} lambda (\texttt{static x => ...}) \\
+\texttt{Camera.main} in Unity < 2020.2 (usava \texttt{FindGameObjectsWithTag}) & Cached in \texttt{Awake()} (dalla 2020.2 è cachato internamente, ma il caching locale resta best practice) \\
+\bottomrule
+\end{tabularx}}
+\par\vspace{4pt}
+\section{3. Object Pooling (\texttt{UnityEngine.Pool.ObjectPool<T>})}
+
+Chiamare continuamente \texttt{Instantiate()} e \texttt{Destroy()} (es. proiettili, particelle, nemici) causa frammentazione della memoria e picchi GC. Dal 2021 LTS Unity fornisce \texttt{UnityEngine.Pool.ObjectPool<T>} integrato.
+
+\begin{lstlisting}
+using UnityEngine;
+using UnityEngine.Pool;
+
+public class BulletPoolManager : MonoBehaviour
+{
+    [SerializeField] private Bullet bulletPrefab;
+    [SerializeField] private int defaultCapacity = 50;
+    [SerializeField] private int maxPoolSize = 200;
+
+    private IObjectPool<Bullet> _pool;
+
+    private void Awake()
+    {
+        _pool = new ObjectPool<Bullet>(
+            createFunc: () =>
+            {
+                Bullet b = Instantiate(bulletPrefab);
+                b.SetPool(_pool);
+                return b;
+            },
+            actionOnGet: b => b.gameObject.SetActive(true),
+            actionOnRelease: b => b.gameObject.SetActive(false),
+            actionOnDestroy: b => Destroy(b.gameObject),
+            collectionCheck: true, // In dev lancia eccezione se rilasci 2 volte lo stesso oggetto
+            defaultCapacity: defaultCapacity,
+            maxSize: maxPoolSize
+        );
+    }
+
+    public Bullet SpawnBullet(Vector3 pos, Quaternion rot)
+    {
+        Bullet b = _pool.Get();
+        b.transform.SetPositionAndRotation(pos, rot);
+        b.ResetVelocity(); // Fondamentale resettare lo stato fisico!
+        return b;
+    }
+}
+\end{lstlisting}
+
+\section{4. Addressables Asset System (\texttt{com.unity.addressables})}
+
+In Unity tradizionale, la cartella \texttt{Resources/} è \textbf{fortemente sconsigliata in produzione} (aumenta i tempi di avvio, include tutto nella build finale, non permette patch remote). \textbf{Addressables} è lo standard moderno costruito sopra gli \texttt{AssetBundle}.
+
+\subsection{Concetti Chiave}
+
+\begin{itemize}
+  \item \textbf{Address}: chiave logica indipendente dal percorso fisico (locale o CDN remoto).
+  \item **AssetReference / \texttt{AssetReferenceT<T>}\textbf{: riferimento serializzabile nell'Inspector che }non carica l'asset in memoria automaticamente** con la scena (a differenza di un riferimento diretto \texttt{GameObject}/\texttt{Texture2D}).
+  \item \textbf{Reference Counting}: ogni \texttt{LoadAssetAsync} incrementa il contatore interno; devi \textbf{sempre} chiamare \texttt{Addressables.Release(handle)} (o \texttt{Addressables.ReleaseInstance(go)}) quando l'asset non serve più, altrimenti l'AssetBundle resta bloccato in RAM!
+\end{itemize}
+
+\begin{lstlisting}
+using UnityEngine;
+using UnityEngine.AddressableAssets;
+using UnityEngine.ResourceManagement.AsyncOperations;
+
+public class DynamicEnemySpawner : MonoBehaviour
+{
+    [SerializeField] private AssetReferenceGameObject enemyAssetRef;
+    private AsyncOperationHandle<GameObject> _loadHandle;
+
+    public async void SpawnEnemyAsync(Vector3 position)
+    {
+        _loadHandle = Addressables.LoadAssetAsync<GameObject>(enemyAssetRef);
+        GameObject prefab = await _loadHandle.Task;
+
+        if (_loadHandle.Status == AsyncOperationStatus.Succeeded)
+        {
+            Instantiate(prefab, position, Quaternion.identity);
+        }
+    }
+
+    private void OnDestroy()
+    {
+        if (_loadHandle.IsValid())
+        {
+            Addressables.Release(_loadHandle);
+        }
+    }
+}
+\end{lstlisting}
+
+\section{5. DOTS (Data-Oriented Technology Stack): ECS, Job System e Burst}
+
+La programmazione orientata agli oggetti (OOP) tradizionale sparge i \texttt{MonoBehaviour} casualmente nell'heap causando \textbf{CPU Cache Misses}. \textbf{DOTS} applica il \textit{Data-Oriented Design} disponendo i dati contiguamente in memoria (Chunks da 16 KB) e sfruttando tutti i core della CPU.
+
+\begin{itemize}
+  \item \textbf{Entity}: un semplice ID leggero (nessuna logica, nessun dato proprio).
+  \item **Component (\texttt{IComponentData})**: \texttt{struct} unmanaged contenente \textbf{solo dati} (es. \texttt{float Speed;}).
+  \item **System (\texttt{ISystem})**: logica pura che itera su tutte le Entity che possiedono un determinato set di Component (Archetype).
+  \item **C\# Job System (\texttt{IJob}, \texttt{IJobParallelFor}, \texttt{IJobEntity})**: esegue calcoli sui Worker Threads usando \texttt{NativeArray<T>} (memoria nativa unmanaged, \textbf{zero GC}). \textbf{Obbligo}: ogni \texttt{NativeArray} deve essere liberato con \texttt{.Dispose()} (altrimenti memory leak nativo rilevato dal Safety System).
+  \item \texttt{Allocator.Temp}: valido 1 frame, velocissimo.
+  \item \texttt{Allocator.TempJob}: valido fino a 4 frame, ideale per Job.
+  \item \texttt{Allocator.Persistent}: durata illimitata, più lento ad allocare.
+  \item **Burst Compiler (\texttt{[BurstCompile]})\textbf{: compila il C\# HPC\# in codice macchina altamente vettorizzato }SIMD**.
+\end{itemize}
+
+\section{6. Netcode for GameObjects (NGO)}
+
+\textbf{Netcode for GameObjects} è la soluzione multiplayer high-level ufficiale di Unity, basata su architettura \textbf{Server-Authoritative} (Dedicated Server o Host = Server + Client locale).
+
+\subsection{Componenti Fondamentali}
+
+\begin{itemize}
+  \item **\texttt{NetworkManager}**: gestisce connessione, trasporto (\texttt{UnityTransport} su UDP), lista dei Network Prefabs e spawn dei player.
+  \item **\texttt{NetworkObject}**: identifica univocamente un GameObject sulla rete (obbligatorio su ogni oggetto sincronizzato).
+  \item **\texttt{NetworkBehaviour}**: classe base per script di rete (espone \texttt{IsServer}, \texttt{IsClient}, \texttt{IsHost}, \texttt{IsOwner}, \texttt{OnNetworkSpawn()}, \texttt{OnNetworkDespawn()}).
+  \item **\texttt{NetworkVariable<T>}\textbf{: sincronizza automaticamente lo stato dal }Server (o Owner)*\textit{ ai Client (anche per }Late Joiners*!). Supporta solo tipi unmanaged/serializzabili (\texttt{INetworkSerializable}).
+  \item **RPCs (\texttt{[Rpc(SendTo.Server)]}, \texttt{[Rpc(SendTo.ClientsAndHost)]} in NGO 1.8+/2.0; o legacy \texttt{[ServerRpc]} / \texttt{[ClientRpc]})**: invocano metodi remoti per eventi istantanei (sparo, suono, animazione).
+\end{itemize}
+
+\begin{lstlisting}
+using Unity.Netcode;
+using UnityEngine;
+
+public class NetworkedPlayerHealth : NetworkBehaviour
+{
+    // Solo il Server puo' scrivere; tutti possono leggere
+    public NetworkVariable<int> CurrentHealth = new NetworkVariable<int>(
+        100,
+        NetworkVariableReadPermission.Everyone,
+        NetworkVariableWritePermission.Server
+    );
+
+    public override void OnNetworkSpawn()
+    {
+        CurrentHealth.OnValueChanged += OnHealthChanged;
+    }
+
+    public override void OnNetworkDespawn()
+    {
+        CurrentHealth.OnValueChanged -= OnHealthChanged;
+    }
+
+    private void OnHealthChanged(int previousValue, int newValue)
+    {
+        Debug.Log($"[Client {NetworkManager.Singleton.LocalClientId}] HP: {previousValue} -> {newValue...
+    }
+
+    // Il Client richiede al Server di applicare un danno (Server-Authoritative!)
+    [Rpc(SendTo.Server)]
+    public void RequestTakeDamageRpc(int amount)
+    {
+        if (amount <= 0) return;
+        CurrentHealth.Value = Mathf.Max(0, CurrentHealth.Value - amount);
+    }
+}
+\end{lstlisting}
+
+\begin{profbox}{Nota Accademica}
+\textbf{Trappola d'esame (NGO Lifecycle)}: In un \texttt{NetworkBehaviour}, **non inizializzare la logica di rete in \texttt{Awake()} o \texttt{Start()}** (i flag \texttt{IsOwner} e \texttt{IsServer} potrebbero non essere ancora validi!). Usa sempre \texttt{public override void OnNetworkSpawn()} e pulisci in \texttt{OnNetworkDespawn()}.
+\end{profbox}
+
+\section{7. Riepilogo Trappole d'Esame (Capitolo 05)}
+
+\par\vspace{4pt}
+{\footnotesize
+\begin{tabularx}{\textwidth}{>{\raggedright\arraybackslash}p{0.24\textwidth} >{\raggedright\arraybackslash}p{0.28\textwidth} >{\raggedright\arraybackslash}X}
+\toprule
+\textbf{Trappola} & \textbf{Comportamento Reale} & \textbf{Soluzione Corretta} \\
+\midrule
+Usare \texttt{Resources.Load()} in produzione & Gonfia la build, rallenta lo startup, nessun controllo granulare RAM & Usare \textbf{Addressables} con \texttt{AssetReference} e \texttt{Release()} \\
+Dimenticare \texttt{.Dispose()} su \texttt{NativeArray<T>} & Memory leak in memoria nativa C++ (il GC non lo gestisce) & Chiamare sempre \texttt{.Dispose()} o usare \texttt{using var arr = new NativeArray<...>} \\
+Dimenticare di resettare velocità/stato in \texttt{ObjectPool} & Il proiettile riutilizzato eredita la velocità o i trail del lancio precedente & Resettare \texttt{linearVelocity}/\texttt{angularVelocity} e stato in \texttt{actionOnGet} \\
+Usare \texttt{IsOwner} in \texttt{Start()} di un \texttt{NetworkBehaviour} & Può restituire \texttt{false} prima dello spawn di rete & Usare \texttt{OnNetworkSpawn()} \\
+Modificare \texttt{NetworkVariable<T>} lato Client con \texttt{WritePermission.Server} & Lancia \texttt{InvalidOperationException} & Inviare un \texttt{[Rpc(SendTo.Server)]} affinché il Server aggiorni la variabile \\
+\bottomrule
+\end{tabularx}}
+\par\vspace{4pt}
+
+\end{document}

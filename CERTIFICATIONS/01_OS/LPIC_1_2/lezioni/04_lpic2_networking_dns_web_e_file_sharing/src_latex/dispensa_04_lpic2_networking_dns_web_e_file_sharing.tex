@@ -1,0 +1,444 @@
+\documentclass[11pt,a4paper]{article}
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage[italian]{babel}
+\usepackage{lmodern}
+\usepackage[margin=2.0cm, headheight=15pt]{geometry}
+\usepackage{xcolor}
+\usepackage[most]{tcolorbox}
+\usepackage{listings}
+\usepackage{fancyhdr}
+\usepackage{hyperref}
+\usepackage{booktabs}
+\usepackage{tabularx}
+\usepackage{array}
+\usepackage{enumitem}
+
+\definecolor{navy}{HTML}{0F172A}
+\definecolor{academicblue}{HTML}{1D4ED8}
+\definecolor{tealaccent}{HTML}{0F766E}
+\definecolor{warmorange}{HTML}{C2410C}
+\definecolor{dangerred}{HTML}{B91C1C}
+\definecolor{slate}{HTML}{334155}
+\definecolor{codebg}{HTML}{F8FAFC}
+\definecolor{bluebg}{HTML}{EFF6FF}
+\definecolor{tealbg}{HTML}{F0FDFA}
+\definecolor{warnbg}{HTML}{FFF7ED}
+\definecolor{redbg}{HTML}{FEF2F2}
+
+\hypersetup{colorlinks=true, linkcolor=academicblue, urlcolor=tealaccent}
+\lstset{
+    basicstyle=\ttfamily\footnotesize,
+    backgroundcolor=\color{codebg},
+    frame=single,
+    rulecolor=\color{slate!30},
+    breaklines=true,
+    columns=fullflexible,
+    keepspaces=true,
+    xleftmargin=4pt,
+    xrightmargin=4pt
+}
+
+\pagestyle{fancy}\fancyhf{}
+\fancyhead[L]{\textcolor{slate}{\small\textbf{LPIC 1 2 --- Lezione 04}}}
+\fancyhead[R]{\textcolor{slate}{\small 04 --- LPIC-2 (201/202-450): Networking Avanzato, DNS (BI...}}
+\fancyfoot[C]{\textcolor{slate}{\small Accademia LEARN --- Pagina \thepage}}
+\renewcommand{\headrulewidth}{0.4pt}
+
+\newtcolorbox{defbox}[1]{colback=bluebg, colframe=academicblue, fonttitle=\bfseries, title={#1}, arc=3pt, boxrule=0.8pt, breakable}
+\newtcolorbox{profbox}[1]{colback=tealbg, colframe=tealaccent, fonttitle=\bfseries, title={#1}, arc=3pt, boxrule=0.8pt, breakable}
+\newtcolorbox{trapbox}[1]{colback=redbg, colframe=dangerred, fonttitle=\bfseries, title={#1}, arc=3pt, boxrule=0.8pt, breakable}
+
+\setlength{\parskip}{0.5em}
+\setlength{\parindent}{0pt}
+\setlist[itemize]{leftmargin=1.4em, itemsep=2pt, topsep=3pt}
+\setlist[enumerate]{leftmargin=1.6em, itemsep=2pt, topsep=3pt}
+
+\begin{document}
+
+\begin{tcolorbox}[colback=navy, colframe=navy, coltext=white, arc=4pt, boxrule=0pt, top=11pt, bottom=11pt, left=14pt, right=14pt]
+    {\small\texttt{ACCADEMIA LEARN --- CORSO UNIVERSITARIO: LPIC 1 2}}\\[0.25cm]
+    {\LARGE\bfseries Lezione 04: 04 --- LPIC-2 (201/202-450): Networking Avanzato, DNS (BIND 9), Web Services e File Sharing}\\[0.25cm]
+    {\small\textcolor{cyan!70!white}{Dispensa Accademica \LaTeX/PDF $\bullet$ Sorgente: \texttt{docs/04\_lpic2\_networking\_dns\_web\_e\_file\_sharing.md}}}
+\end{tcolorbox}
+
+\tableofcontents
+\vspace{0.35cm}
+
+Questo capitolo copre integralmente il \textbf{Topic 205} (esame 201-450) e i \textbf{Topic 207, 208 e 209} (esame 202-450): networking Linux avanzato, server DNS autorevole e caching con BIND 9, Apache HTTP Server, Nginx reverse proxy/load balancer, Squid proxy, Samba 4 e NFSv3/NFSv4.
+
+\section{1. Networking Avanzato e Troubleshooting (Topic 205 --- Peso 11)}
+
+\subsection{1.1 Suite \texttt{iproute2}, VLAN (802.1Q), Bonding e Wireless}
+
+\begin{itemize}
+  \item \textbf{Indirizzi, Link, Routing e ARP/NDP}:
+\end{itemize}
+
+\begin{lstlisting}
+  ip -4 addr show dev eth0
+  ip -6 addr add 2001:db8:1::10/64 dev eth0
+  ip route add 10.20.0.0/16 via 192.168.1.254 dev eth0
+  ip route get 8.8.8.8                  # Mostra rotta esatta, interfaccia e IP sorgente scelti
+  ip neigh show                         # Tabella ARP (IPv4) e NDP (IPv6) -- sostituisce arp -n
+  ip neigh flush all
+\end{lstlisting}
+
+\begin{itemize}
+  \item \textbf{VLAN 802.1Q} (modulo kernel \texttt{8021q}):
+\end{itemize}
+
+\begin{lstlisting}
+  ip link add link eth0 name eth0.100 type vlan id 100
+  ip addr add 10.100.0.10/24 dev eth0.100
+  ip link set dev eth0.100 up
+\end{lstlisting}
+
+\begin{itemize}
+  \item \textbf{NIC Bonding / Teaming}: aggregazione di più interfacce fisiche (\texttt{bond0}) per ridondanza/throughput (modulo \texttt{bonding}; modalità comuni: \texttt{mode=0} balance-rr, \texttt{mode=1} active-backup, \texttt{mode=4} 802.3ad LACP).
+  \item \textbf{Wireless}: \texttt{iw dev}, \texttt{iw dev wlan0 scan}, \texttt{iwconfig} (legacy), **\texttt{wpa\_supplicant}** (\texttt{/etc/wpa\_supplicant/wpa\_supplicant.conf} per WPA2/WPA3).
+\end{itemize}
+
+\subsection{1.2 Analisi Pacchetti e Diagnostica (\texttt{tcpdump}, \texttt{nmap}, \texttt{nc}, \texttt{ss})}
+
+\begin{itemize}
+  \item **\texttt{tcpdump}*\textit{ (cattura pacchetti con filtri BPF --- }Berkeley Packet Filter*):
+\end{itemize}
+
+\begin{lstlisting}
+  # Cattura traffico DNS o HTTPS sull'interfaccia eth0 senza risolvere nomi (-n) e salva su file (-w)
+  tcpdump -i eth0 -nn -w capture.pcap 'port 53 or (tcp and port 443 and host 192.168.1.50)'
+  # Lettura file pcap con contenuto ASCII (-A) o hex+ASCII (-X)
+  tcpdump -r capture.pcap -nn -A
+\end{lstlisting}
+
+\begin{itemize}
+  \item **\texttt{nmap}**:
+  \item \texttt{nmap -sS 192.168.1.0/24} (TCP SYN stealth scan --- richiede root).
+  \item \texttt{nmap -sT} (TCP connect scan), \texttt{-sU} (UDP scan), \texttt{-sV} (service/version detection), \texttt{-O} (OS fingerprinting), \texttt{-sn} (ping sweep senza port scan).
+  \item \textbf{Routing di pacchetti (IP Forwarding)}: per abilitare il forwarding tra interfacce Linux occorre impostare \texttt{net.ipv4.ip\_forward = 1} (e \texttt{net.ipv6.conf.all.forwarding = 1} per IPv6) in \texttt{/etc/sysctl.d/99-forward.conf}.
+\end{itemize}
+
+\section{2. Domain Name Server: BIND 9 (Topic 207 --- Peso 8)}
+
+\subsection{2.1 Architettura DNS e Tipi di Server BIND 9}
+
+\begin{itemize}
+  \item \textbf{Path di configurazione}:
+  \item Debian/Ubuntu: \texttt{/etc/bind/named.conf} (include \texttt{named.conf.options}, \texttt{named.conf.local}, \texttt{named.conf.default-zones}).
+  \item RHEL/CentOS/Fedora: \texttt{/etc/named.conf}, file di zona in \texttt{/var/named/}.
+\end{itemize}
+
+\subsection{2.2 Configurazione Completa di \texttt{named.conf}}
+
+\begin{lstlisting}
+// /etc/bind/named.conf.options (estratto)
+acl "trusted" {
+    127.0.0.0/8;
+    192.168.10.0/24;
+};
+
+options {
+    directory "/var/cache/bind";
+    listen-on port 53 { 127.0.0.1; 192.168.10.10; };
+    listen-on-v6 { ::1; };
+
+    allow-query { any; };
+    allow-recursion { trusted; };       // Mai aprire la ricorsione a "any" (attacchi DNS amplification!)
+    allow-transfer { none; };           // Disabilita trasferimenti globali, consenti solo per zona
+
+    forwarders { 1.1.1.1; 9.9.9.9; };
+    forward first;                      // "first" prova i forwarder poi i root; "only" usa solo i for...
+    dnssec-validation auto;
+    version "not disclosed";            // Nasconde la versione di BIND (security through obscurity)
+};
+\end{lstlisting}
+
+\begin{lstlisting}
+// /etc/bind/named.conf.local
+zone "esempio.lab" IN {
+    type master;                        // "primary" nelle versioni piu recenti
+    file "/etc/bind/zones/db.esempio.lab";
+    allow-transfer { 192.168.10.11; key "tsig-xfer-key"; };
+    also-notify { 192.168.10.11; };
+};
+
+// Zona inversa per 192.168.10.0/24 (ottetti invertiti + .in-addr.arpa)
+zone "10.168.192.in-addr.arpa" IN {
+    type master;
+    file "/etc/bind/zones/db.192.168.10";
+    allow-transfer { 192.168.10.11; };
+};
+\end{lstlisting}
+
+\begin{profbox}{Nota Accademica}
+Per un server \textbf{Slave} (\texttt{type slave;}), si specifica \texttt{masters \{ 192.168.10.10; \};} e un percorso scrivibile dall'utente \texttt{bind}/\texttt{named} (es. \texttt{/var/cache/bind/db.esempio.lab}).
+\end{profbox}
+
+\subsection{2.3 File di Zona Diretta e Inversa (Record SOA, NS, A, AAAA, MX, CNAME, PTR, TXT)}
+
+\begin{lstlisting}
+; /etc/bind/zones/db.esempio.lab
+$TTL 86400
+@       IN  SOA  ns1.esempio.lab. hostmaster.esempio.lab. (
+                    2026113001 ; Serial (YYYYMMDDNN -- DEVE crescere a ogni modifica!)
+                    3600       ; Refresh (1h -- frequenza controllo slave)
+                    900        ; Retry (15m -- ritentativo se master irraggiungibile)
+                    1209600    ; Expire (14g -- scadenza zona sullo slave)
+                    3600 )     ; Negative Cache TTL (1h -- cache NXDOMAIN)
+
+; Name Servers
+@       IN  NS      ns1.esempio.lab.
+@       IN  NS      ns2.esempio.lab.
+
+; Mail Exchanger (priorita piu bassa = preferito!)
+@       IN  MX  10  mail.esempio.lab.
+@       IN  MX  20  mail2.esempio.lab.
+
+; Record A / AAAA
+ns1     IN  A       192.168.10.10
+ns2     IN  A       192.168.10.11
+mail    IN  A       192.168.10.20
+web     IN  A       192.168.10.30
+web     IN  AAAA    2001:db8:10::30
+
+; CNAME (Alias -- NON puo coesistere con altri record sullo stesso nome!)
+www     IN  CNAME   web.esempio.lab.
+
+; TXT (SPF, DMARC, verifiche)
+@       IN  TXT     "v=spf1 mx ip4:192.168.10.20 -all"
+\end{lstlisting}
+
+\begin{lstlisting}
+; /etc/bind/zones/db.192.168.10 (Zona inversa -- record PTR)
+$TTL 86400
+@       IN  SOA  ns1.esempio.lab. hostmaster.esempio.lab. (
+                    2026113001 3600 900 1209600 3600 )
+@       IN  NS   ns1.esempio.lab.
+10      IN  PTR  ns1.esempio.lab.
+20      IN  PTR  mail.esempio.lab.
+30      IN  PTR  web.esempio.lab.
+\end{lstlisting}
+
+\begin{profbox}{Nota Accademica}
+**Nota fondamentale sul punto finale (\texttt{.})**: nei file di zona BIND, un FQDN senza punto finale viene concatenato automaticamente al \texttt{\$ORIGIN} (es. \texttt{ns1.esempio.lab} diventerebbe \texttt{ns1.esempio.lab.esempio.lab.}). Inoltre nell'email SOA la \texttt{@} è sostituita da un punto (\texttt{hostmaster.esempio.lab.}).
+\end{profbox}
+
+\subsection{2.4 Sicurezza DNS: TSIG, DNSSEC, Split-Horizon e Comandi \texttt{rndc}/\texttt{dig}}
+
+\begin{itemize}
+  \item \textbf{AXFR vs IXFR}: AXFR è il trasferimento completo di zona (TCP 53); IXFR è il trasferimento incrementale basato sul Serial.
+  \item \textbf{TSIG} (\textit{Transaction Signature}): autentica i trasferimenti di zona e gli aggiornamenti dinamici con chiave simmetrica HMAC generata da **\texttt{tsig-keygen}** (o \texttt{dnssec-keygen}).
+  \item \textbf{DNSSEC}: garantisce autenticità e integrità delle risposte DNS tramite crittografia asimmetrica:
+  \item \textbf{ZSK} (\textit{Zone Signing Key}): firma i record di zona (crea record **\texttt{RRSIG}\textbf{ e }\texttt{NSEC}/\texttt{NSEC3}**).
+  \item \textbf{KSK} (\textit{Key Signing Key}): firma il DNSKEY RRset; il suo hash (**\texttt{DS}** record) viene pubblicato nella zona padre (TLD).
+  \item Tool: \texttt{dnssec-keygen}, \texttt{dnssec-signzone}, \texttt{dnssec-dsfromkey}.
+  \item \textbf{Validazione e controllo}:
+\end{itemize}
+
+\begin{lstlisting}
+  named-checkconf                              # Verifica sintassi named.conf
+  named-checkzone esempio.lab /etc/bind/zones/db.esempio.lab
+  rndc reload                                  # Ricarica configurazione e zone senza riavviare named
+  rndc flush                                   # Svuota la cache del resolver
+  dig @192.168.10.10 www.esempio.lab A +short
+  dig @192.168.10.10 -x 192.168.10.30          # Query inversa (PTR)
+  dig @192.168.10.10 esempio.lab AXFR          # Test trasferimento zona
+  dig +dnssec +multiline esempio.lab DNSKEY
+\end{lstlisting}
+
+\section{3. Web Services: Apache, Nginx e Squid (Topic 208 --- Peso 11)}
+
+\subsection{3.1 Apache HTTP Server (\texttt{httpd} / \texttt{apache2})}
+
+\begin{itemize}
+  \item \textbf{Path principali}:
+  \item Debian/Ubuntu: \texttt{/etc/apache2/apache2.conf}, \texttt{sites-available/} + \texttt{sites-enabled/} (\texttt{a2ensite}, \texttt{a2dissite}, \texttt{a2enmod}, \texttt{a2dismod}).
+  \item RHEL/CentOS: \texttt{/etc/httpd/conf/httpd.conf}, \texttt{/etc/httpd/conf.d/*.conf}.
+  \item \textbf{MPM (Multi-Processing Modules)}:
+  \item \texttt{prefork}: un processo per connessione, non thread-safe (legacy per vecchio \texttt{mod\_php}).
+  \item \texttt{worker}: multi-processo + multi-thread.
+  \item \texttt{event} (default moderno): come \texttt{worker}, ma con gestione dedicata delle connessioni keep-alive (alte prestazioni).
+  \item **VirtualHost HTTPS con \texttt{mod\_ssl} e Redirect HTTP$\rightarrow$HTTPS**:
+\end{itemize}
+
+\begin{lstlisting}
+  <VirtualHost *:80>
+      ServerName app.esempio.lab
+      Redirect permanent / https://app.esempio.lab/
+  </VirtualHost>
+
+  <VirtualHost *:443>
+      ServerName app.esempio.lab
+      DocumentRoot /var/www/app
+
+      SSLEngine on
+      SSLCertificateFile      /etc/ssl/certs/app.crt
+      SSLCertificateKeyFile   /etc/ssl/private/app.key
+      SSLProtocol             all -SSLv3 -TLSv1 -TLSv1.1
+
+      <Directory /var/www/app>
+          AllowOverride None
+          Require all granted
+      </Directory>
+
+      ErrorLog  ${APACHE_LOG_DIR}/app_error.log
+      CustomLog ${APACHE_LOG_DIR}/app_access.log combined
+  </VirtualHost>
+\end{lstlisting}
+
+\begin{itemize}
+  \item \textbf{Verifica sintassi}: \texttt{apachectl configtest} (o \texttt{apache2ctl -t} / \texttt{httpd -t}), \texttt{apachectl -S} (mostra tutti i VirtualHost caricati).
+  \item \textbf{Autenticazione HTTP Basic}: \texttt{htpasswd -c /etc/apache2/.htpasswd utente} con \texttt{AuthType Basic}, \texttt{AuthUserFile}, \texttt{Require valid-user}.
+\end{itemize}
+
+\subsection{3.2 Nginx: Web Server, Reverse Proxy e Load Balancer (Topic 208.4)}
+
+Nginx usa un'architettura \textbf{event-driven asincrona non bloccante} (pochi worker process che gestiscono migliaia di connessioni simultanee). Configurazione: \texttt{/etc/nginx/nginx.conf}, \texttt{/etc/nginx/sites-available/} o \texttt{/etc/nginx/conf.d/*.conf}.
+
+\begin{lstlisting}
+upstream backend_pool {
+    least_conn;                          # Algoritmi: round-robin (default), least_conn, ip_hash
+    server 10.0.1.11:8080 weight=3;
+    server 10.0.1.12:8080 max_fails=3 fail_timeout=30s;
+    server 10.0.1.13:8080 backup;
+}
+
+server {
+    listen 443 ssl http2;
+    server_name api.esempio.lab;
+
+    ssl_certificate     /etc/ssl/certs/api.crt;
+    ssl_certificate_key /etc/ssl/private/api.key;
+    ssl_protocols       TLSv1.2 TLSv1.3;
+
+    location / {
+        proxy_pass http://backend_pool;
+        proxy_set_header Host              $host;
+        proxy_set_header X-Real-IP         $remote_addr;
+        proxy_set_header X-Forwarded-For   $proxy_add_x_forwarded_for;
+        proxy_set_header X-Forwarded-Proto $scheme;
+    }
+}
+\end{lstlisting}
+
+\begin{itemize}
+  \item Verifica e reload: **\texttt{nginx -t}\textbf{ e }\texttt{nginx -s reload}** (o \texttt{systemctl reload nginx}).
+\end{itemize}
+
+\subsection{3.3 Proxy Server con Squid (Topic 208.3)}
+
+Squid è un forward/caching proxy HTTP/HTTPS (porta default \textbf{TCP 3128}, file **\texttt{/etc/squid/squid.conf}\textbf{). Le }ACL** definiscono condizioni; \texttt{http\_access allow|deny} le applica in ordine top-down (la prima regola che matcha vince):
+
+\begin{lstlisting}
+http_port 3128
+cache_dir ufs /var/spool/squid 2048 16 256
+
+acl lan_ufficio src 192.168.10.0/24
+acl orario_lavoro time MTWHF 08:30-18:30
+acl siti_bloccati dstdomain .social.example .games.example
+
+http_access deny siti_bloccati
+http_access allow lan_ufficio orario_lavoro
+http_access deny all
+\end{lstlisting}
+
+\begin{itemize}
+  \item Verifica configurazione: \texttt{squid -k parse}; inizializzazione directory cache: \texttt{squid -z}; reload: \texttt{squid -k reconfigure}.
+\end{itemize}
+
+\section{4. File Sharing: Samba 4 e NFS (Topic 209 --- Peso 8)}
+
+\subsection{4.1 Samba 4 (SMB/CIFS --- Peso 5!)}
+
+Samba implementa i protocolli SMB/CIFS (porte \textbf{TCP 445} e legacy NetBIOS 137-139) per la condivisione file/stampanti con client Windows e l'integrazione Active Directory.
+
+\begin{itemize}
+  \item Demoni principali: **\texttt{smbd}\textbf{ (file/print sharing e auth), }\texttt{nmbd}\textbf{ (risoluzione nomi NetBIOS), }\texttt{winbindd}** (mappatura utenti/gruppi AD su Linux).
+  \item Configurazione: **\texttt{/etc/samba/smb.conf}**.
+\end{itemize}
+
+\begin{lstlisting}
+[global]
+    workgroup = CORP
+    server string = Samba File Server
+    security = user                     # Modalita standalone (o "ads" per membro Active Directory)
+    map to guest = Bad User
+    server min protocol = SMB2
+
+[progetti]
+    path = /srv/samba/progetti
+    browseable = yes
+    writable = yes
+    valid users = @sviluppo
+    create mask = 0660
+    directory mask = 2770
+    force group = sviluppo
+\end{lstlisting}
+
+\begin{itemize}
+  \item \textbf{Comandi Samba essenziali all'esame}:
+\end{itemize}
+
+\begin{lstlisting}
+  testparm                                     # Valida sintassi /etc/samba/smb.conf!
+  smbpasswd -a mario                           # Aggiunge utente Linux al database password Samba
+  pdbedit -L -v                                # Elenca account nel database Samba (tdbsam)
+  smbclient -L //192.168.10.40 -U mario        # Elenca le share esposte dal server
+  smbclient //192.168.10.40/progetti -U mario  # Client interattivo stile FTP
+  smbstatus                                    # Mostra connessioni attive e file lock
+  mount -t cifs //192.168.10.40/progetti /mnt/smb -o username=mario,uid=1000
+\end{lstlisting}
+
+\subsection{4.2 NFS (Network File System --- NFSv3 vs NFSv4)}
+
+\begin{itemize}
+  \item \textbf{NFSv3}: richiede **\texttt{rpcbind}** (porta 111) + \texttt{mountd}, \texttt{statd}, \texttt{lockd} su porte dinamiche (ostico per i firewall).
+  \item \textbf{NFSv4}: usa una \textbf{singola porta TCP 2049} (niente \texttt{rpcbind} obbligatorio), supporta stateful locking, Kerberos (\texttt{sec=krb5p}) e una \textbf{pseudo-root} (\texttt{fsid=0}).
+  \item Configurazione server: **\texttt{/etc/exports}** (ATTENZIONE: nessuno spazio tra client e parentesi \texttt{(}!):
+\end{itemize}
+
+\begin{lstlisting}
+# /etc/exports
+/srv/nfs/condivisa   192.168.10.0/24(rw,sync,no_subtree_check,root_squash)
+/srv/nfs/backup      192.168.10.50(rw,sync,no_root_squash)
+\end{lstlisting}
+
+\par\vspace{4pt}
+{\footnotesize
+\begin{tabularx}{\textwidth}{>{\raggedright\arraybackslash}p{0.32\textwidth} >{\raggedright\arraybackslash}X}
+\toprule
+\textbf{Opzione \texttt{/etc/exports}} & \textbf{Significato} \\
+\midrule
+\texttt{ro} / \texttt{rw} & Sola lettura / lettura-scrittura \\
+\texttt{sync} / \texttt{async} & \texttt{sync} risponde al client solo dopo scrittura su disco (sicuro, default); \texttt{async} prima (veloce ma rischioso) \\
+\texttt{root\_squash} (default) & Mappa UID 0 remoto (\texttt{root}) sull'utente anonimo (\texttt{nobody}/\texttt{nfsnobody}) per sicurezza \\
+\texttt{no\_root\_squash} & Mantiene i privilegi di \texttt{root} remoto (pericoloso, usare solo su IP fidati) \\
+\texttt{all\_squash} & Mappa tutti gli utenti remoti su \texttt{nobody} (\texttt{anonuid}, \texttt{anongid}) \\
+\texttt{no\_subtree\_check} & Disabilita la verifica dell'albero parent (migliora affidabilità e prestazioni) \\
+\bottomrule
+\end{tabularx}}
+\par\vspace{4pt}
+\begin{lstlisting}
+exportfs -ra                # Rilegge ed esporta tutte le voci in /etc/exports
+exportfs -v                 # Mostra le esportazioni attive con tutte le opzioni
+showmount -e 192.168.10.40  # Interroga le share esportate (NFSv3)
+nfsstat -s / -c             # Statistiche RPC/NFS server e client
+mount -t nfs4 192.168.10.40:/srv/nfs/condivisa /mnt/nfs
+\end{lstlisting}
+
+\section{5. Trappole d'Esame LPI (205 \& 207--209)}
+
+\begin{enumerate}
+  \item **Spazio prima delle parentesi in \texttt{/etc/exports}**: scrivere \texttt{/srv/data 192.168.1.0/24 (rw)} con uno spazio esporta \texttt{/srv/data} in **\texttt{ro} a \texttt{192.168.1.0/24}\textbf{ E in }\texttt{rw} a TUTTO IL MONDO (\texttt{*})**! Nessuno spazio tra rete e \texttt{(}!
+  \item \textbf{Punto finale nei file di zona BIND}: dimenticare il \texttt{.} finale in un \texttt{CNAME}, \texttt{NS}, \texttt{MX} o \texttt{PTR} causa la duplicazione del nome dominio (\texttt{www.esempio.lab.esempio.lab.}).
+  \item \textbf{Serial SOA non incrementato}: dopo aver modificato una zona BIND master, se non incrementi il \textbf{Serial} nel record SOA, gli server \textbf{slave} non scaricheranno mai l'aggiornamento!
+  \item \textbf{CNAME e altri record}: un record \texttt{CNAME} non può mai essere creato sull'apex della zona (\texttt{@}) né coesistere con altri record (\texttt{A}, \texttt{MX}, \texttt{TXT}) sullo stesso nome host.
+  \item \textbf{Ordine delle ACL in Squid}: mettere \texttt{http\_access allow all} prima di una \texttt{deny} rende inefficaci tutte le regole successive; la prima regola che matcha termina la valutazione.
+  \item \textbf{Samba e utenti Linux}: un utente Samba (\texttt{smbpasswd -a mario}) \textbf{deve esistere anche come utente Linux} in \texttt{/etc/passwd} (anche con shell \texttt{/sbin/nologin}), e i permessi effettivi sono l'\textbf{intersezione più restrittiva} tra i permessi di \texttt{smb.conf} e i permessi del filesystem POSIX.
+  \item **Apache \texttt{Require} (2.4) vs \texttt{Order/Allow} (2.2)**: in Apache 2.4 la sintassi corretta è \texttt{Require all granted} / \texttt{Require ip 192.168.1.0/24} (non più \texttt{Order allow,deny}).
+  \item \textbf{Priorità MX}: nei record \texttt{MX}, il numero \textbf{più basso} indica la priorità \textbf{più alta} (\texttt{MX 10} viene provato prima di \texttt{MX 20}).
+\end{enumerate}
+
+
+\end{document}

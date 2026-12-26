@@ -1,0 +1,182 @@
+\documentclass[aspectratio=169,10pt]{beamer}
+\usetheme{Madrid}
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage[italian]{babel}
+\usepackage{lmodern}
+\usepackage{booktabs}
+\usepackage{tabularx}
+\usepackage{array}
+\usepackage{xcolor}
+\usepackage{listings}
+
+\definecolor{navy}{HTML}{0F172A}
+\definecolor{academicblue}{HTML}{1D4ED8}
+\definecolor{tealaccent}{HTML}{0F766E}
+\definecolor{warmorange}{HTML}{C2410C}
+\definecolor{softbg}{HTML}{F1F5F9}
+
+\setbeamercolor{palette primary}{bg=navy,fg=white}
+\setbeamercolor{palette secondary}{bg=academicblue,fg=white}
+\setbeamercolor{palette tertiary}{bg=tealaccent,fg=white}
+\setbeamercolor{structure}{fg=academicblue}
+\setbeamercolor{frametitle}{bg=navy,fg=white}
+\setbeamercolor{title}{bg=navy,fg=white}
+\setbeamercolor{block title}{bg=academicblue,fg=white}
+\setbeamercolor{block body}{bg=softbg,fg=black}
+\setbeamercolor{block title example}{bg=tealaccent,fg=white}
+\setbeamercolor{block title alerted}{bg=warmorange,fg=white}
+\setbeamertemplate{navigation symbols}{}
+
+\lstset{
+    basicstyle=\ttfamily\scriptsize,
+    backgroundcolor=\color{softbg},
+    frame=single,
+    rulecolor=\color{navy!25},
+    breaklines=true,
+    columns=fullflexible
+}
+
+\title[UNITY CERTIFIED PROGRAMMER --- Lez. 04]{Lezione 04: 04 --- Rendering URP/HDRP, Lighting \& Shader Graph}
+\subtitle{Corso Universitario --- UNITY CERTIFIED PROGRAMMER}
+\author[Accademia LEARN]{Accademia LEARN}
+\institute[LEARN]{Materiale Didattico Ufficiale}
+\date{A.A. 2026/2027}
+
+\begin{document}
+
+\begin{frame}
+    \titlepage
+\end{frame}
+
+\begin{frame}{Agenda della Lezione 04}
+    \begin{enumerate}
+        \item 1. Scriptable Render Pipeline (SRP): Built-in vs URP vs HDRP
+        \item 2. Ottimizzazione Draw Calls: SRP Batcher vs GPU Instancing vs Batching
+        \item 3. Custom Rendering in URP: \texttt{ScriptableRendererFeature} e \texttt{ScriptableRenderPass}
+        \item 4. Shader Graph e Fondamenti HLSL
+        \item 5. Lighting, Global Illumination (GI) e Volume Post-Processing
+        \item 6. Riepilogo Trappole d'Esame (Capitolo 04)
+    \end{enumerate}
+\end{frame}
+
+\begin{frame}[fragile,allowframebreaks]{1. Scriptable Render Pipeline (SRP): Built-in vs URP vs HDRP}
+La \textbf{Scriptable Render Pipeline (SRP)} sostituisce la vecchia \textit{Built-in Render Pipeline} (codice C++ monolitico non modificabile) con un'architettura modulare controllata da C\# (\texttt{RenderPipelineAsset} e \texttt{RenderPipeline}).\par\smallskip
+\par\vspace{4pt}
+{\scriptsize
+\begin{tabularx}{\textwidth}{>{\raggedright\arraybackslash}p{0.20\textwidth} >{\raggedright\arraybackslash}p{0.22\textwidth} >{\raggedright\arraybackslash}p{0.24\textwidth} >{\raggedright\arraybackslash}X}
+\toprule
+\textbf{Caratteristica} & \textbf{Built-in (Legacy)} & \textbf{URP (Universal Render Pipeline)} & \textbf{HDRP (High Definition Render Pipeline)} \\
+\midrule
+\textbf{Target Piattaforme} & Legacy (in deprecazione) & Tutte: Mobile, Web, VR/XR, Switch, PC, Console & Solo High-End PC, PS5, Xbox Series X/S \\
+\textbf{Rendering Paths} & Forward, Deferred & Forward, \textbf{Forward+}, Deferred & Deferred (default), Forward (es. Hair/Transparent) \\
+\textbf{SRP Batcher} & Non supportato & Supportato (enorme risparmio CPU) & Supportato \\
+\textbf{Shader Graph} & Supporto limitato & Completo & Completo + Materiali avanzati (Subsurface, Decal, Volumetrics) \\
+\textbf{Ray Tracing / Volumetric Clouds} & No & No (solo Screen Space / soluzioni custom) & Nativo (DXR / Vulkan RT) \\
+\textbf{Post-Processing} & Post-Processing Stack v2 (package separato) & Volume Framework integrato & Volume Framework integrato avanzato \\
+\bottomrule
+\end{tabularx}}
+\par\vspace{4pt}
+\medskip\textbf{\textcolor{academicblue}{Forward vs Forward+ vs Deferred Rendering}}\par\smallskip
+\begin{itemize}
+  \item \textbf{Forward Rendering}: calcola l'illuminazione per ogni oggetto durante il pass di geometria. Ogni luce aggiuntiva aumenta il costo per oggetto (in URP limite di \textasciitilde{}8 luci per oggetto). Ottimo per MSAA e mobile.
+  \item \textbf{Forward+ (URP 14+ / Unity 6)}: suddivide lo schermo in cluster/tile 3D per assegnare le luci (Clustered Lighting), eliminando il limite di luci per oggetto mantenendo i vantaggi di Forward (MSAA, materiali trasparenti coerenti).
+  \item \textbf{Deferred Rendering}: separa la geometria dall'illuminazione tramite il \textbf{G-Buffer} (Albedo, Normals, Smoothness, Depth). Permette \textbf{centinaia di luci dinamiche} a costo quasi indipendente dalla complessità geometrica, ma non supporta MSAA hardware e ha banda memoria elevata (sconsigliato su mobile). Gli oggetti trasparenti vengono comunque renderizzati in un pass Forward successivo.
+\end{itemize}
+\end{frame}
+
+\begin{frame}[fragile,allowframebreaks]{2. Ottimizzazione Draw Calls: SRP Batcher vs GPU Instancing vs Batching}
+Ridurre l'overhead CPU nell'invio di comandi alla GPU (\textit{SetPass Calls} e \textit{Draw Calls}) è critico per mantenere 60/120 FPS.\par\smallskip
+\medskip\textbf{\textcolor{academicblue}{Regole d'Esame sul Batching}}\par\smallskip
+\begin{enumerate}
+  \item \textbf{SRP Batcher} (attivo di default in URP/HDRP): \textbf{non riduce il numero di Draw Calls}, ma riduce drasticamente il costo CPU tra un draw call e l'altro mantenendo i \texttt{UnityPerMaterial} CBUFFER persistenti in memoria GPU. Funziona tra materiali diversi purché usino \textbf{lo stesso Shader compatibile SRP} (tutti gli shader di Shader Graph lo sono).
+  \item \textbf{GPU Instancing}: disegna molte copie della \textbf{stessa Mesh + stesso Materiale} in una sola draw call (es. foreste, detriti). \textbf{Attenzione}: l'SRP Batcher ha priorità su GPU Instancing; per forzare GPU Instancing su uno shader SRP si usa \texttt{Graphics.DrawMeshInstanced} o \texttt{MaterialPropertyBlock} (che disabilita l'SRP Batcher su quel renderer).
+  \item \textbf{Static Batching}: combina mesh statiche con lo stesso materiale in un unico grande Vertex Buffer. \textbf{Trade-off}: aumenta significativamente l'uso di memoria RAM/VRAM.
+  \item \textbf{Dynamic Batching}: combina mesh piccole (<300 vertici) a runtime sulla CPU. Spesso ha più overhead CPU che benefici sui dispositivi moderni; in URP è generalmente disabilitato in favore dell'SRP Batcher.
+\end{enumerate}
+\end{frame}
+
+\begin{frame}[fragile,allowframebreaks]{3. Custom Rendering in URP: \texttt{ScriptableRendererFeature} e \texttt{ScriptableRenderPass}}
+In URP, per iniettare effetti custom (es. outline, X-Ray dietro i muri, blit fullscreen) si estende \texttt{ScriptableRendererFeature} e \texttt{ScriptableRenderPass} (in Unity 6 tramite \textbf{Render Graph API}).\par\smallskip
+\begin{lstlisting}
+using UnityEngine;
+using UnityEngine.Rendering;
+using UnityEngine.Rendering.Universal;
+
+public class CustomOverlayFeature : ScriptableRendererFeature
+{
+    [SerializeField] private RenderPassEvent injectionPoint = RenderPassEvent.AfterRenderingOpaques;
+    [SerializeField] private Material overlayMaterial;
+
+    private CustomOverlayPass _pass;
+
+    public override void Create()
+    {
+        _pass = new CustomOverlayPass(overlayMaterial)
+        {
+            renderPassEvent = injectionPoint
+# ...
+\end{lstlisting}
+\end{frame}
+
+\begin{frame}[fragile,allowframebreaks]{4. Shader Graph e Fondamenti HLSL}
+\textbf{Shader Graph} permette di costruire shader visualmente compilando codice HLSL compatibile con URP e HDRP.\par\smallskip
+\medskip\textbf{\textcolor{academicblue}{Struttura di un Shader Graph}}\par\smallskip
+\begin{itemize}
+  \item \textbf{Blackboard}: dichiara le proprietà esposte al Material Inspector (es. \texttt{\_BaseColor}, \texttt{\_MainTex}, \texttt{\_DissolveAmount}).
+  \item \textbf{Vertex Stage}: eseguito per ogni vertice. Qui si modifica \texttt{Position} (es. vento sulle foglie, onde dell'acqua), \texttt{Normal} e \texttt{Tangent}. Molto più economico del Fragment Stage quando la mesh ha pochi vertici.
+  \item \textbf{Fragment Stage}: eseguito per ogni pixel/frammento coperto dal triangolo. Qui si calcolano \texttt{Base Color}, \texttt{Metallic}, \texttt{Smoothness}, \texttt{Normal (Tangent Space)}, \texttt{Emission}, \texttt{Alpha} e \texttt{Alpha Clip Threshold}.
+  \item \textbf{SubGraphs}: funzioni riutilizzabili condivise tra più Shader Graph.
+  \item \textbf{Custom Function Node}: consente di scrivere codice \textbf{HLSL} inline o in file \texttt{.hlsl} esterni (es. per accedere alle informazioni della Main Light in URP).
+\end{itemize}
+\medskip\textbf{\textcolor{academicblue}{Performance Shader}}\par\smallskip
+\begin{itemize}
+  \item Evita \texttt{Alpha Clipping} (\texttt{discard}) su GPU mobile (Tile-Based Deferred Rendering come PowerVR/Adreno/Mali), perché rompe l'\textit{Early-Z Rejection}.
+  \item Preferisci precisione \texttt{half} (16-bit floating point) rispetto a \texttt{float} (32-bit) per colori, normali e UV su mobile.
+  \item Riduci l'\textbf{Overdraw} (più strati di oggetti trasparenti sovrapposti, es. particelle fumo/fuoco), poiché ogni pixel viene calcolato più volte senza depth-rejection.
+\end{itemize}
+\end{frame}
+
+\begin{frame}[fragile,allowframebreaks]{5. Lighting, Global Illumination (GI) e Volume Post-Processing}
+\medskip\textbf{\textcolor{academicblue}{Modalità di Illuminazione (\texttt{Light Mode})}}\par\smallskip
+\begin{enumerate}
+  \item \textbf{Realtime}: luci dirette e ombre calcolate ogni frame. Nessuna Global Illumination indiretta (rimbalzi di luce). Costo runtime alto.
+  \item \textbf{Baked}: luci dirette e rimbalzi indiretti precalcolati in \textbf{Lightmap} (texture statiche). Costo runtime quasi zero, ma non illumina oggetti dinamici senza \textbf{Light Probes}.
+  \item \textbf{Mixed}: illuminazione diretta in tempo reale + illuminazione indiretta baked. Sottomodalità: - \textit{Baked Indirect}: ombre realtime entro Shadow Distance, GI baked. - \textit{Shadowmask}: ombre distanti salvate in una texture maschera (ottimo equilibrio qualità/performance per open world). - \textit{Subtractive}: la più economica per mobile low-end (una sola luce direzionale realtime per ombre su dinamici).
+\end{enumerate}
+\medskip\textbf{\textcolor{academicblue}{Probes e Volumi}}\par\smallskip
+\begin{itemize}
+  \item \textbf{Light Probes}: campionano l'illuminazione baked nello spazio 3D (tramite Spherical Harmonics) per illuminare in modo realistico i \textbf{personaggi/oggetti dinamici} che si muovono in una scena baked.
+  \item \textbf{Reflection Probes}: catturano cubemap dell'ambiente per riflessi realistici su superfici metalliche/lucide.
+  \item \textbf{Volume Framework (Post-Processing)}: usa componenti \texttt{Volume} in modalità \textbf{Global} (tutta la scena) o \textbf{Local} (con un Collider e \texttt{Blend Distance}, es. quando il player entra in una grotta o sott'acqua) per applicare Bloom, Tone Mapping (ACES), Color Grading, Vignette, Depth of Field.
+\end{itemize}
+\end{frame}
+
+\begin{frame}[fragile,allowframebreaks]{6. Riepilogo Trappole d'Esame (Capitolo 04)}
+\par\vspace{4pt}
+{\scriptsize
+\begin{tabularx}{\textwidth}{>{\raggedright\arraybackslash}p{0.24\textwidth} >{\raggedright\arraybackslash}p{0.28\textwidth} >{\raggedright\arraybackslash}X}
+\toprule
+\textbf{Trappola} & \textbf{Comportamento Reale} & \textbf{Soluzione Corretta} \\
+\midrule
+"SRP Batcher riduce il numero di Draw Calls" & \textbf{Falso!} Riduce il costo CPU del \textit{SetPass} e dei binding materiale, non il conteggio draw call & Usare GPU Instancing o Static Batching per ridurre le Draw Calls \\
+Oggetti dinamici completamente bui in una scena con sole luci Baked & Le Lightmap si applicano solo a oggetti marcati \texttt{Contribute GI} (statici) & Posizionare \textbf{Light Probes} nella scena per illuminare gli oggetti dinamici \\
+Usare \texttt{MaterialPropertyBlock} aspettandosi che funzioni con SRP Batcher & \texttt{MaterialPropertyBlock} \textbf{rompe} la compatibilità con SRP Batcher & In URP/HDRP istanziare materiali o usare \texttt{Shader.SetGlobal*} / GPU Instancing dedicato \\
+Usare \texttt{renderer.material} in \texttt{Update} & Crea una \textbf{nuova istanza} del Material in memoria (leak!) e rompe il batching & Usare \texttt{renderer.sharedMaterial} se la modifica è globale, oppure fare caching del \texttt{material} una sola volta in \texttt{Awake()} \\
+Scegliere HDRP per un gioco mobile iOS/Android & HDRP non supporta mobile (richiede Compute Shaders/DX12/Vulkan desktop) & Scegliere \textbf{URP} \\
+\bottomrule
+\end{tabularx}}
+\par\vspace{4pt}
+\end{frame}
+
+\begin{frame}{Riepilogo e Prossimi Passi}
+    \begin{exampleblock}{Metodo di Studio Universitario}
+        \begin{enumerate}
+            \item Rileggi la \textbf{Dispensa PDF} completa e gli appunti Markdown del capitolo.
+            \item Esegui i laboratori pratici nella cartella \texttt{labs/} del corso.
+            \item Mettiti alla prova con i quesiti in \texttt{exam\_prep/} (se presenti) e consulta i testi in \texttt{BOOKS\_FREE\_PDF/}.
+        \end{enumerate}
+    \end{exampleblock}
+\end{frame}
+
+\end{document}

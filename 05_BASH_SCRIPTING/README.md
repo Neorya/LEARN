@@ -46,3 +46,19 @@ flowchart LR
 | **Lab 00: Script Difensivo, Quoting, `getopts` e `trap`** | [`labs/lab00-quoting-pipes-e-strict-mode/README.md`](./labs/lab00-quoting-pipes-e-strict-mode/README.md) | Scrivere una CLI Bash robusta con `set -euo pipefail`, parsing di argomenti (`-d`, `-v`, `-h`), gestione sicura di nomi file con spazi e pulizia garantita con `trap EXIT`. |
 | **Lab 01: Log Analyzer ad Alte Prestazioni (`awk`, `sed`, `jq`)** | [`labs/lab01-log-analyzer-awk-sed-jq/README.md`](./labs/lab01-log-analyzer-awk-sed-jq/README.md) | Generare un log HTTP + JSON realistico e costruire uno script che calcola Top IP, distribuzione status code (`2xx`/`4xx`/`5xx`) e latenza media usando `awk` e `jq`. |
 | **Lab 02: Backup Engine Enterprise con `flock` e Checksum** | [`labs/lab02-backup-engine-flock-e-cron/README.md`](./labs/lab02-backup-engine-flock-e-cron/README.md) | Progettare uno script di backup con archivio `.tar.gz`, verifica `sha256sum`, rotazione automatica degli ultimi $N$ backup e protezione contro esecuzioni parallele tramite **`flock`**. |
+
+---
+
+<!-- UNIVERSITY_LECTURES_START -->
+## 🎓 Lezioni Universitarie (Dispense LaTeX→PDF & Slide Beamer 16:9)
+
+Ogni capitolo del corso dispone di **Dispensa Universitaria PDF** e **Slide Beamer 16:9 PDF** (con sorgenti `.tex` in `lezioni/<capitolo>/src_latex/`):
+
+| Lez. | Argomento | Appunti MD | Dispensa PDF | Slide Beamer 16:9 |
+| :---: | :--- | :---: | :---: | :---: |
+| **01** | Modulo 00: Fondamenti della Shell, Quoting, Parameter Expansion e Array | [MD](./docs/00_Fondamenti_Shell_Variabili_e_Quoting.md) | [Dispensa PDF](./lezioni/00_Fondamenti_Shell_Variabili_e_Quoting/dispensa_00_Fondamenti_Shell_Variabili_e_Quoting.pdf) | [Slide PDF](./lezioni/00_Fondamenti_Shell_Variabili_e_Quoting/slide_00_Fondamenti_Shell_Variabili_e_Quoting.pdf) |
+| **02** | Modulo 01: File Descriptors, Redirection, Pipes, Process Substitution e Subshells | [MD](./docs/01_Redirection_Pipes_FileDescriptors_e_Subshells.md) | [Dispensa PDF](./lezioni/01_Redirection_Pipes_FileDescriptors_e_Subshells/dispensa_01_Redirection_Pipes_FileDescriptors_e_Subshells.pdf) | [Slide PDF](./lezioni/01_Redirection_Pipes_FileDescriptors_e_Subshells/slide_01_Redirection_Pipes_FileDescriptors_e_Subshells.pdf) |
+| **03** | Modulo 02: Controllo del Flusso, Funzioni, `getopts`, Strict Mode e `trap` | [MD](./docs/02_Controllo_Flusso_Funzioni_e_Strict_Mode.md) | [Dispensa PDF](./lezioni/02_Controllo_Flusso_Funzioni_e_Strict_Mode/dispensa_02_Controllo_Flusso_Funzioni_e_Strict_Mode.pdf) | [Slide PDF](./lezioni/02_Controllo_Flusso_Funzioni_e_Strict_Mode/slide_02_Controllo_Flusso_Funzioni_e_Strict_Mode.pdf) |
+| **04** | Modulo 03: Text Processing ad Alte Prestazioni — `grep`, `sed`, `awk`, `jq` e `xargs -P` | [MD](./docs/03_Text_Processing_Grep_Sed_Awk_e_Jq.md) | [Dispensa PDF](./lezioni/03_Text_Processing_Grep_Sed_Awk_e_Jq/dispensa_03_Text_Processing_Grep_Sed_Awk_e_Jq.pdf) | [Slide PDF](./lezioni/03_Text_Processing_Grep_Sed_Awk_e_Jq/slide_03_Text_Processing_Grep_Sed_Awk_e_Jq.pdf) |
+| **05** | Modulo 04: Pattern di Produzione — Locking (`flock`), Sicurezza, `cron` e `ShellCheck` | [MD](./docs/04_Pattern_Produzione_Locking_Logging_e_Cron.md) | [Dispensa PDF](./lezioni/04_Pattern_Produzione_Locking_Logging_e_Cron/dispensa_04_Pattern_Produzione_Locking_Logging_e_Cron.pdf) | [Slide PDF](./lezioni/04_Pattern_Produzione_Locking_Logging_e_Cron/slide_04_Pattern_Produzione_Locking_Logging_e_Cron.pdf) |
+<!-- UNIVERSITY_LECTURES_END -->

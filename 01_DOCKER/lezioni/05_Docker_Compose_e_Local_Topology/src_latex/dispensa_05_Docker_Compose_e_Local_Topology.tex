@@ -1,0 +1,201 @@
+\documentclass[11pt,a4paper]{article}
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage[italian]{babel}
+\usepackage{lmodern}
+\usepackage[margin=2.0cm, headheight=15pt]{geometry}
+\usepackage{xcolor}
+\usepackage[most]{tcolorbox}
+\usepackage{listings}
+\usepackage{fancyhdr}
+\usepackage{hyperref}
+\usepackage{booktabs}
+\usepackage{tabularx}
+\usepackage{array}
+\usepackage{enumitem}
+
+\definecolor{navy}{HTML}{0F172A}
+\definecolor{academicblue}{HTML}{1D4ED8}
+\definecolor{tealaccent}{HTML}{0F766E}
+\definecolor{warmorange}{HTML}{C2410C}
+\definecolor{dangerred}{HTML}{B91C1C}
+\definecolor{slate}{HTML}{334155}
+\definecolor{codebg}{HTML}{F8FAFC}
+\definecolor{bluebg}{HTML}{EFF6FF}
+\definecolor{tealbg}{HTML}{F0FDFA}
+\definecolor{warnbg}{HTML}{FFF7ED}
+\definecolor{redbg}{HTML}{FEF2F2}
+
+\hypersetup{colorlinks=true, linkcolor=academicblue, urlcolor=tealaccent}
+\lstset{
+    basicstyle=\ttfamily\footnotesize,
+    backgroundcolor=\color{codebg},
+    frame=single,
+    rulecolor=\color{slate!30},
+    breaklines=true,
+    columns=fullflexible,
+    keepspaces=true,
+    xleftmargin=4pt,
+    xrightmargin=4pt
+}
+
+\pagestyle{fancy}\fancyhf{}
+\fancyhead[L]{\textcolor{slate}{\small\textbf{01 DOCKER --- Lezione 06}}}
+\fancyhead[R]{\textcolor{slate}{\small Modulo 05: Docker Compose, Grafo delle Dipendenze e Top...}}
+\fancyfoot[C]{\textcolor{slate}{\small Accademia LEARN --- Pagina \thepage}}
+\renewcommand{\headrulewidth}{0.4pt}
+
+\newtcolorbox{defbox}[1]{colback=bluebg, colframe=academicblue, fonttitle=\bfseries, title={#1}, arc=3pt, boxrule=0.8pt, breakable}
+\newtcolorbox{profbox}[1]{colback=tealbg, colframe=tealaccent, fonttitle=\bfseries, title={#1}, arc=3pt, boxrule=0.8pt, breakable}
+\newtcolorbox{trapbox}[1]{colback=redbg, colframe=dangerred, fonttitle=\bfseries, title={#1}, arc=3pt, boxrule=0.8pt, breakable}
+
+\setlength{\parskip}{0.5em}
+\setlength{\parindent}{0pt}
+\setlist[itemize]{leftmargin=1.4em, itemsep=2pt, topsep=3pt}
+\setlist[enumerate]{leftmargin=1.6em, itemsep=2pt, topsep=3pt}
+
+\begin{document}
+
+\begin{tcolorbox}[colback=navy, colframe=navy, coltext=white, arc=4pt, boxrule=0pt, top=11pt, bottom=11pt, left=14pt, right=14pt]
+    {\small\texttt{ACCADEMIA LEARN --- CORSO UNIVERSITARIO: 01 DOCKER}}\\[0.25cm]
+    {\LARGE\bfseries Lezione 06: Modulo 05: Docker Compose, Grafo delle Dipendenze e Topologie Multi-Container}\\[0.25cm]
+    {\small\textcolor{cyan!70!white}{Dispensa Accademica \LaTeX/PDF $\bullet$ Sorgente: \texttt{docs/05\_Docker\_Compose\_e\_Local\_Topology.md}}}
+\end{tcolorbox}
+
+\tableofcontents
+\vspace{0.35cm}
+
+\begin{profbox}{Nota Accademica}
+\textbf{Obiettivo per il System Designer}: \texttt{docker compose} (la specifica \textbf{Compose Specification} moderna) non è solo una scorciatoia per evitare lunghi comandi \texttt{docker run}. È un \textbf{linguaggio dichiarativo di modellazione topologica} (Infrastructure-as-Code su singolo nodo): ti permette di definire il grafo di avvio basato sullo stato di salute reale dei servizi (\textit{Readiness}), iniettare segreti senza esporli nelle variabili d'ambiente, applicare quote di risorse (\texttt{cgroups}) e attivare sottosistemi opzionali tramite \texttt{profiles}.
+\end{profbox}
+
+\section{1. Il Problema dell'Ordine di Avvio: \textit{Process Started} \$\textbackslash{}neq\$ \textit{Service Ready}}
+
+Uno degli errori più comuni nei sistemi distribuiti containerizzati è confondere l'\textbf{avvio del container} con la \textbf{prontezza del servizio (Readiness)}.
+
+Se nel tuo \texttt{compose.yaml} scrivi semplicemente:
+
+\begin{lstlisting}
+services:
+  api:
+    depends_on:
+      - db
+\end{lstlisting}
+
+Cosa fa Docker? Avvia il processo del container \texttt{db} (es. \texttt{postgres}) e \textbf{un millisecondo dopo} avvia \texttt{api}. Ma PostgreSQL impiega 1--4 secondi per inizializzare la memoria condivisa, controllare il WAL e aprire il socket TCP sulla porta \texttt{5432}. Di conseguenza, \texttt{api} tenta di connettersi a \texttt{db:5432}, riceve \texttt{ECONNREFUSED} e \textbf{va in crash all'avvio}!
+
+\subsection{Il Pattern Architetturale del Grafo delle Dipendenze DAG (Directed Acyclic Graph)}
+
+Un System Designer risolve questo problema combinando \textbf{tre livelli di difesa}:
+
+\begin{enumerate}
+  \item **\texttt{healthcheck}** su ogni servizio stateful o infrastrutturale (\texttt{postgres}, \texttt{redis}, \texttt{rabbitmq}).
+  \item **\texttt{depends\_on} con condizioni esplicite*\textit{: } \texttt{condition: service\_healthy}: attendi che l'healthcheck del database passi davvero. * \texttt{condition: service\_completed\_successfully}: attendi che un job one-shot (es. \textbf{Database Migrations} o \textbf{Init Permissions}) abbia terminato con \texttt{exit code 0}!
+  \item \textbf{Retry con Exponential Backoff + Jitter nel codice applicativo}: perché anche se il DB era \texttt{healthy} all'avvio, in produzione può riavviarsi 3 settimane dopo per manutenzione o failover!
+\end{enumerate}
+
+\section{2. Anatomia di un \texttt{compose.yaml} Enterprise-Grade}
+
+Analizziamo un manifesto \texttt{compose.yaml} progettato secondo le best practice di System Design (usando **YAML Anchors \texttt{x-*}** per evitare duplicazioni DRY, healthcheck realistici, reti segmentate, segreti e quote risorse):
+
+\begin{lstlisting}
+name: ecommerce-platform
+
+# ------------------------------------------------------------------------------
+# Extension Fields (YAML Anchors): Configurazione comune riutilizzabile (DRY)
+# ------------------------------------------------------------------------------
+x-common-hardening: &common-hardening
+  restart: unless-stopped
+  init: true                        # Inietta tini come PID 1 (evita zombie, gestisce segnali)
+  security_opt:
+    - no-new-privileges:true        # Impedisce privilege escalation via setuid
+  cap_drop:
+    - ALL                           # Rimuove tutte le Linux capabilities superflue
+  logging:
+    driver: "json-file"
+    options:
+      max-size: "10m"               # Evita che i log riempiano il disco dell'host!
+      max-file: "3"
+
+services:
+  # ----------------------------------------------------------------------------
+  # 1. Database Relazionale (Stateful, Rete Interna Isolata)
+  # ----------------------------------------------------------------------------
+  postgres:
+    <<: *common-hardening
+    image: postgres:16.4-alpine
+    shm_size: 256mb                 # Critico per query parallele di Postgres!
+    environment:
+      POSTGRES_USER: app_user
+      POSTGRES_DB: core_db
+      POSTGRES_PASSWORD_FILE: /run/secrets/db_password  # Legge da file tmpfs, non da ENV!
+    secrets:
+      - db_password
+    volumes:
+      - pg_data:/var/lib/postgresql/data
+    networks:
+      - backend_internal
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U app_user -d core_db -h 127.0.0.1"]
+      interval: 5s
+      timeout: 3s
+      retries: 5
+      start_period: 10s
+    deploy:
+      resources:
+        limits:
+# ... (vedi file .md completo per il resto)
+\end{lstlisting}
+
+\section{3. Cinque Dettagli Architetturali del \texttt{compose.yaml} che Fanno la Differenza}
+
+\subsection{3.1 \texttt{secrets} vs \texttt{environment} (Perché le variabili d'ambiente sono pericolose per i segreti)}
+
+Passare password e chiavi API in \texttt{environment: DB\_PASSWORD=supersecret} presenta tre rischi di sicurezza:
+
+\begin{enumerate}
+  \item Qualsiasi comando \texttt{docker inspect <container>} mostra tutte le variabili d'ambiente in chiaro.
+  \item Molti framework web e crash reporter (es. Sentry, pagine d'errore di debug, dump di stato) stampano l'intero dizionario \texttt{os.environ} / \texttt{process.env} nei log quando si verifica un'eccezione!
+  \item Tutte le variabili d'ambiente vengono ereditate automaticamente da qualsiasi sottoprocesso invocato dall'applicazione.
+\end{enumerate}
+
+**La soluzione \texttt{secrets:}**: Docker monta il segreto come un file in memoria (\texttt{tmpfs}) dentro \texttt{/run/secrets/<secret\_name>} con permessi ristretti (\texttt{0400}). Le immagini ufficiali (\texttt{postgres}, \texttt{mysql}, \texttt{redis}, \texttt{wordpress}) supportano nativamente la convenzione \texttt{*\_FILE} (es. \texttt{POSTGRES\_PASSWORD\_FILE=/run/secrets/db\_password}), leggendo la password direttamente dal file in RAM senza mai metterla nelle variabili d'ambiente!
+
+\subsection{3.2 La Trappola della Log Rotation (\texttt{logging.options.max-size})}
+
+Di default, Docker usa il driver \texttt{json-file} e salva ogni riga scritta su \texttt{stdout}/\texttt{stderr} in \texttt{/var/lib/docker/containers/<id>/<id>-json.log} \textbf{senza alcun limite massimo di dimensione}! In produzione, un servizio ad alto traffico può generare un file \texttt{.log} da \textbf{50+ GB in pochi giorni}, saturando al 100\% il disco dell'host e causando il crash del database e del Docker daemon.
+
+\begin{itemize}
+  \item \textbf{Regola obbligatoria}: Configura sempre \texttt{max-size: "10m"} e \texttt{max-file: "3"} nel blocco \texttt{logging:} (o globalmente in \texttt{/etc/docker/daemon.json}).
+\end{itemize}
+
+\subsection{3.3 Progettare un \texttt{healthcheck} Intelligente (Liveness vs Readiness)}
+
+Un healthcheck deve verificare che il processo sia vivo e in grado di rispondere, ma \textbf{attenzione alle cascate di fallimento (Cascading Failures)}:
+
+\begin{itemize}
+  \item \textbf{Errore}: Configurare l'healthcheck di \texttt{api} in modo che a ogni check (ogni 5 secondi) esegua una query pesante sul database o chiami un servizio esterno (es. Stripe API). Se il servizio esterno rallenta per 15 secondi, tutti i tuoi container \texttt{api} diventano \texttt{unhealthy} contemporaneamente e l'orchestratore li uccide o li rimuove tutti dal load balancer (\textbf{Total Blackout autoinflitto}!).
+  \item \textbf{Best Practice}: L'healthcheck locale del container (\textbf{Liveness}) deve essere leggerissimo (<10ms) e testare che l'event-loop / web server interno del container risponda (es. \texttt{/health/live}), mentre la verifica delle dipendenze (\textbf{Readiness}, \texttt{/health/ready}) serve al Load Balancer per decidere se inviare nuovo traffico senza uccidere il processo.
+\end{itemize}
+
+\subsection{3.4 Multi-Environment Architecture: Override \& Profiles}
+
+Come gestire \textbf{Sviluppo Locale}, \textbf{Test CI} e \textbf{Staging/Produzione} senza duplicare il file \texttt{compose.yaml}?
+
+\begin{enumerate}
+  \item **Compose Profiles (\texttt{profiles: ["debug"]})**: I servizi con un profilo non partono con \texttt{docker compose up}, ma solo quando richiesti esplicitamente: \texttt{docker compose --profile debug up -d} (perfetto per \texttt{pgadmin}, \texttt{redis-insight}, \texttt{mailhog}, \texttt{prometheus}).
+  \item **Layered Compose Files (\texttt{compose.yaml} + \texttt{compose.override.yaml} + \texttt{compose.prod.yaml})*\textit{: } \texttt{compose.yaml}: contiene la topologia base comune a tutti gli ambienti (servizi, reti, volumi). * \texttt{compose.override.yaml} (letto automaticamente in locale): aggiunge i bind mounts del codice sorgente (\texttt{./src:/app/src}), il comando di live-reload (\texttt{--reload}) e le porte di debug su \texttt{127.0.0.1}. * \texttt{compose.prod.yaml} (usato con \texttt{docker compose -f compose.yaml -f compose.prod.yaml up -d}): rimuove i bind mounts, imposta \texttt{read\_only: true}, le policy di restart e i limiti rigorosi di risorse.
+\end{enumerate}
+
+\subsection{3.5 \texttt{docker compose watch} per Sviluppo Moderno}
+
+Invece di montare l'intera directory del progetto come bind mount (che su macOS/Windows può essere lento su migliaia di piccoli file come \texttt{node\_modules} e può sovrascrivere file compilati nell'immagine), la Compose Specification moderna offre la sezione \texttt{develop.watch}:
+
+\begin{itemize}
+  \item **\texttt{action: sync}**: sincronizza istantaneamente solo i file sorgente modificati dentro il container in esecuzione.
+  \item **\texttt{action: sync+restart}**: sincronizza un file di configurazione e riavvia il servizio.
+  \item **\texttt{action: rebuild}**: se viene modificato \texttt{package.json} o \texttt{pyproject.toml}, ricompila automaticamente l'immagine e sostituisce il container!
+\end{itemize}
+
+
+\end{document}

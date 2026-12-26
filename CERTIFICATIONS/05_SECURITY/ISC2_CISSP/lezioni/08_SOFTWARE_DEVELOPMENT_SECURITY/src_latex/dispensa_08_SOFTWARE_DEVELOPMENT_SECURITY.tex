@@ -1,0 +1,155 @@
+\documentclass[11pt,a4paper]{article}
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage[italian]{babel}
+\usepackage{lmodern}
+\usepackage[margin=2.0cm, headheight=15pt]{geometry}
+\usepackage{xcolor}
+\usepackage[most]{tcolorbox}
+\usepackage{listings}
+\usepackage{fancyhdr}
+\usepackage{hyperref}
+\usepackage{booktabs}
+\usepackage{tabularx}
+\usepackage{array}
+\usepackage{enumitem}
+
+\definecolor{navy}{HTML}{0F172A}
+\definecolor{academicblue}{HTML}{1D4ED8}
+\definecolor{tealaccent}{HTML}{0F766E}
+\definecolor{warmorange}{HTML}{C2410C}
+\definecolor{dangerred}{HTML}{B91C1C}
+\definecolor{slate}{HTML}{334155}
+\definecolor{codebg}{HTML}{F8FAFC}
+\definecolor{bluebg}{HTML}{EFF6FF}
+\definecolor{tealbg}{HTML}{F0FDFA}
+\definecolor{warnbg}{HTML}{FFF7ED}
+\definecolor{redbg}{HTML}{FEF2F2}
+
+\hypersetup{colorlinks=true, linkcolor=academicblue, urlcolor=tealaccent}
+\lstset{
+    basicstyle=\ttfamily\footnotesize,
+    backgroundcolor=\color{codebg},
+    frame=single,
+    rulecolor=\color{slate!30},
+    breaklines=true,
+    columns=fullflexible,
+    keepspaces=true,
+    xleftmargin=4pt,
+    xrightmargin=4pt
+}
+
+\pagestyle{fancy}\fancyhf{}
+\fancyhead[L]{\textcolor{slate}{\small\textbf{ISC2 CISSP --- Lezione 08}}}
+\fancyhead[R]{\textcolor{slate}{\small Dominio 8 --- Software Development Security (10\%)}}
+\fancyfoot[C]{\textcolor{slate}{\small Accademia LEARN --- Pagina \thepage}}
+\renewcommand{\headrulewidth}{0.4pt}
+
+\newtcolorbox{defbox}[1]{colback=bluebg, colframe=academicblue, fonttitle=\bfseries, title={#1}, arc=3pt, boxrule=0.8pt, breakable}
+\newtcolorbox{profbox}[1]{colback=tealbg, colframe=tealaccent, fonttitle=\bfseries, title={#1}, arc=3pt, boxrule=0.8pt, breakable}
+\newtcolorbox{trapbox}[1]{colback=redbg, colframe=dangerred, fonttitle=\bfseries, title={#1}, arc=3pt, boxrule=0.8pt, breakable}
+
+\setlength{\parskip}{0.5em}
+\setlength{\parindent}{0pt}
+\setlist[itemize]{leftmargin=1.4em, itemsep=2pt, topsep=3pt}
+\setlist[enumerate]{leftmargin=1.6em, itemsep=2pt, topsep=3pt}
+
+\begin{document}
+
+\begin{tcolorbox}[colback=navy, colframe=navy, coltext=white, arc=4pt, boxrule=0pt, top=11pt, bottom=11pt, left=14pt, right=14pt]
+    {\small\texttt{ACCADEMIA LEARN --- CORSO UNIVERSITARIO: ISC2 CISSP}}\\[0.25cm]
+    {\LARGE\bfseries Lezione 08: Dominio 8 --- Software Development Security (10\%)}\\[0.25cm]
+    {\small\textcolor{cyan!70!white}{Dispensa Accademica \LaTeX/PDF $\bullet$ Sorgente: \texttt{docs/08\_SOFTWARE\_DEVELOPMENT\_SECURITY.md}}}
+\end{tcolorbox}
+
+\tableofcontents
+\vspace{0.35cm}
+
+Il Dominio 8 integra la sicurezza nell'intero ciclo di vita dello sviluppo software (SDLC/DevSecOps), copre i modelli di maturità, la sicurezza dei database, le vulnerabilità applicative (OWASP), il Threat Modeling e la valutazione del software acquisito da terze parti.
+
+\section{8.1 Sicurezza nell'SDLC e Modelli di Sviluppo}
+
+\subsection{Modelli SDLC}
+
+\begin{itemize}
+  \item \textbf{Waterfall}: fasi sequenziali rigide; difficile gestire requisiti che cambiano, sicurezza spesso relegata alla fine (molto costoso correggere bug tardivi!).
+  \item \textbf{Agile / Scrum}: iterazioni brevi (\textit{sprint}), collaborazione continua; la sicurezza deve essere integrata come \textit{Security User Stories} e \textit{Definition of Done}.
+  \item \textbf{DevSecOps ("Shift Left")}: automazione continua della sicurezza nella pipeline \textbf{CI/CD} (SAST, SCA, secrets scanning, container scanning, IaC scanning, DAST automatizzato).
+\end{itemize}
+
+\subsection{Modelli di Maturità del Software}
+
+\begin{itemize}
+  \item \textbf{CMMI (Capability Maturity Model Integration)} --- 5 livelli: 1. \textit{Initial} (ad hoc, caotico) 2. \textit{Managed} (processi pianificati a livello di progetto) 3. \textit{Defined} (processi standardizzati a livello aziendale) 4. \textit{Quantitatively Managed} (controllo tramite metriche statistiche) 5. \textit{Optimizing} (miglioramento continuo e innovazione)
+  \item \textbf{OWASP SAMM} (\textit{Software Assurance Maturity Model}) e \textbf{BSIMM} (\textit{Building Security In Maturity Model}): framework specifici per misurare la maturità della sicurezza applicativa.
+\end{itemize}
+
+\subsection{Separazione degli Ambienti e Gestione Configurazioni}
+
+\begin{itemize}
+  \item Separazione rigorosa tra \textbf{Development}, \textbf{Testing/QA}, \textbf{Staging} e \textbf{Production} (con \textbf{Separation of Duties}: gli sviluppatori non devono avere accesso diretto in scrittura alla produzione!).
+  \item \textbf{Change \& Version Control (Git)}: branch protetti, peer code review obbligatoria, firma dei commit, gestione centralizzata dei segreti (\textbf{Secret Vault}, mai password o API key nel codice sorgente!).
+\end{itemize}
+
+\section{8.2 Sicurezza dei Database (Classico CISSP!)}
+
+\subsection{Proprietà ACID delle Transazioni}
+
+\begin{itemize}
+  \item \textbf{Atomicity}: "tutto o niente" (se una parte fallisce, l'intera transazione fa rollback).
+  \item \textbf{Consistency}: la transazione porta il DB da uno stato valido a un altro stato valido rispettando tutti i vincoli (\textit{referential integrity}).
+  \item \textbf{Isolation}: transazioni concorrenti non interferiscono tra loro.
+  \item \textbf{Durability}: una volta confermata (\textit{commit}), la transazione persiste anche in caso di crash.
+\end{itemize}
+
+\subsection{Minacce Specifiche ai Database e Contromisure}
+
+\begin{itemize}
+  \item \textbf{Aggregation}: combinare più dati di classificazione bassa (ciascuno lecito) per ottenere un'informazione complessiva di classificazione superiore (es. elenco di tutti i contratti militari).
+  \item \textbf{Inference}: dedurre informazioni riservate in modo indiretto analizzando dati non riservati (es. dedurre lo stipendio del direttore sottraendo tutti gli altri stipendi dalla media di reparto).
+  \item \textit{Contromisure contro Aggregation e Inference}: \textbf{Polyinstantiation}, limitazione delle query, aggiunta di rumore statistico (\textit{perturbation}), cell suppression, Views dedicate.
+  \item \textbf{Polyinstantiation}: permette l'esistenza simultanea di due righe con la stessa chiave primaria ma con livelli di classificazione diversi (es. un utente \textit{Secret} vede il vero destino di una nave militare, mentre un utente \textit{Unclassified} vede una destinazione fittizia, impedendo così di dedurre l'esistenza della riga segreta!).
+  \item \textbf{Integrità Referenziale}: garantisce che ogni \textit{Foreign Key} punti a una \textit{Primary Key} valida.
+\end{itemize}
+
+\section{8.3 Vulnerabilità Applicative (OWASP Top 10) e Threat Modeling}
+
+\subsection{OWASP Top 10 \& API Security --- Difese Architetturali}
+
+\begin{itemize}
+  \item \textbf{Injection (SQLi, NoSQLi, OS Command Injection, LDAPi)}: \textbf{Parameterized Queries / Prepared Statements}, ORM sicuri, validazione rigorosa lato server tramite \textbf{Allow List} (mai affidarsi solo alla validazione lato client o a Deny List!).
+  \item \textbf{Broken Access Control (IDOR / BOLA --- Broken Object Level Authorization)}: verificare l'autorizzazione per \textit{ogni singolo oggetto} lato server ad ogni chiamata API.
+  \item \textbf{XSS (Stored, Reflected, DOM)}: \textbf{Context-Aware Output Encoding}, \textbf{Content Security Policy (CSP)}, cookie \texttt{HttpOnly} e \texttt{Secure}.
+  \item \textbf{CSRF}: Anti-CSRF token crittografico + cookie \texttt{SameSite=Strict/Lax}.
+  \item \textbf{SSRF (Server-Side Request Forgery)}: allow list di domini/IP consentiti lato server e blocco degli indirizzi interni/metadata cloud.
+  \item \textbf{Race Conditions (TOC/TOU)}: mutua esclusione (mutex/lock), transazioni atomiche DB.
+  \item \textbf{Memory Safety (Buffer Overflow, Use-After-Free)}: linguaggi memory-safe (Rust, Go, Java), ASLR, DEP/NX, stack canaries, bounds checking.
+  \item \textbf{Improper Error Handling}: messaggi generici all'utente finale, dettagli completi solo nei log protetti lato server (\textit{Fail Secure}).
+\end{itemize}
+
+\subsection{Threat Modeling nell'SDLC (STRIDE)}
+
+Applicato sui \textbf{Data Flow Diagram (DFD)} prima di scrivere codice:
+
+\begin{itemize}
+  \item \textbf{S}poofing \$\textbackslash{}rightarrow\$ Autenticazione forte (MFA, mTLS, OIDC)
+  \item \textbf{T}ampering \$\textbackslash{}rightarrow\$ Integrità (TLS, firme digitali, HMAC, validazione input)
+  \item \textbf{R}epudiation \$\textbackslash{}rightarrow\$ Non-Ripudio (audit log immutabili, firme digitali)
+  \item \textbf{I}nformation Disclosure \$\textbackslash{}rightarrow\$ Confidenzialità (AES-256-GCM, TLS 1.3, Least Privilege)
+  \item \textbf{D}enial of Service \$\textbackslash{}rightarrow\$ Disponibilità (rate limiting, autoscaling, CDN, timeout)
+  \item \textbf{E}levation of Privilege \$\textbackslash{}rightarrow\$ Autorizzazione (RBAC/ABAC, input validation, sandboxing)
+\end{itemize}
+
+\section{8.4 Sicurezza del Software Acquisito e Supply Chain}
+
+Quando l'organizzazione acquista software commerciale (\textbf{COTS}), SaaS o integra librerie open-source:
+
+\begin{itemize}
+  \item \textbf{SBOM (Software Bill of Materials)}: inventario standardizzato (SPDX / CycloneDX) di tutti i componenti e librerie di terze parti inclusi nel software.
+  \item \textbf{SCA (Software Composition Analysis)}: monitoraggio continuo delle CVE nelle dipendenze.
+  \item \textbf{Code Signing}: verifica crittografica dell'origine e dell'integrità di binari, container e aggiornamenti.
+  \item \textbf{Valutazione Vendor}: richiedere report di pentest indipendenti, certificazioni (\textbf{SOC 2 Type 2}, ISO 27001), \textbf{SLA} per tempi massimi di rilascio patch critiche e clausole di \textbf{Software Escrow} (deposito del codice sorgente presso terzi nel caso il fornitore fallisca).
+\end{itemize}
+
+
+\end{document}

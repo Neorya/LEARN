@@ -1,0 +1,184 @@
+\documentclass[aspectratio=169,10pt]{beamer}
+\usetheme{Madrid}
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage[italian]{babel}
+\usepackage{lmodern}
+\usepackage{booktabs}
+\usepackage{tabularx}
+\usepackage{array}
+\usepackage{xcolor}
+\usepackage{listings}
+
+\definecolor{navy}{HTML}{0F172A}
+\definecolor{academicblue}{HTML}{1D4ED8}
+\definecolor{tealaccent}{HTML}{0F766E}
+\definecolor{warmorange}{HTML}{C2410C}
+\definecolor{softbg}{HTML}{F1F5F9}
+
+\setbeamercolor{palette primary}{bg=navy,fg=white}
+\setbeamercolor{palette secondary}{bg=academicblue,fg=white}
+\setbeamercolor{palette tertiary}{bg=tealaccent,fg=white}
+\setbeamercolor{structure}{fg=academicblue}
+\setbeamercolor{frametitle}{bg=navy,fg=white}
+\setbeamercolor{title}{bg=navy,fg=white}
+\setbeamercolor{block title}{bg=academicblue,fg=white}
+\setbeamercolor{block body}{bg=softbg,fg=black}
+\setbeamercolor{block title example}{bg=tealaccent,fg=white}
+\setbeamercolor{block title alerted}{bg=warmorange,fg=white}
+\setbeamertemplate{navigation symbols}{}
+
+\lstset{
+    basicstyle=\ttfamily\scriptsize,
+    backgroundcolor=\color{softbg},
+    frame=single,
+    rulecolor=\color{navy!25},
+    breaklines=true,
+    columns=fullflexible
+}
+
+\title[CISCO CYBEROPS IOT --- Lez. 04]{Lezione 04: Modulo 04 --- Security Policies, Procedures \& Incident Response (10\% CBROPS)}
+\subtitle{Corso Universitario --- CISCO CYBEROPS IOT}
+\author[Accademia LEARN]{Accademia LEARN}
+\institute[LEARN]{Materiale Didattico Ufficiale}
+\date{A.A. 2026/2027}
+
+\begin{document}
+
+\begin{frame}
+    \titlepage
+\end{frame}
+
+\begin{frame}{Agenda della Lezione 04}
+    \begin{enumerate}
+        \item 1. Incident Response Lifecycle --- NIST SP 800-61r2
+        \item 2. Digital Forensics --- NIST SP 800-86 \& RFC 3227
+        \item 3. Schema VERIS (Vocabulary for Event Recording and Incident Sharing)
+        \item 4. Organizzazione SOC, Playbook \& Metriche
+        \item 5. CVSS v3.1, Asset Management \& Compliance
+    \end{enumerate}
+\end{frame}
+
+\begin{frame}[fragile,allowframebreaks]{Inquadramento e Obiettivi}
+Questo modulo copre il dominio \textbf{Security Policies and Procedures (10\%)} dell'esame \texttt{200-201 CBROPS}. Anche se vale il 10\% del punteggio, le domande sono molto dirette e basate su standard precisi: \textbf{NIST SP 800-61r2}, \textbf{NIST SP 800-86}, \textbf{RFC 3227}, \textbf{VERIS}, \textbf{CVSS v3.1}, struttura del \textbf{SOC} e gestione legale delle evidenze.\par\smallskip
+\end{frame}
+
+\begin{frame}[fragile,allowframebreaks]{1. Incident Response Lifecycle --- NIST SP 800-61r2}
+Il framework di riferimento assoluto per Cisco CyberOps è \textbf{NIST SP 800-61 Rev. 2}, articolato in \textbf{4 fasi cicliche}:\par\smallskip
+\begin{lstlisting}
++---------------+     +-------------------------+     +---------------------------------+     +-------...
+| 1. Preparation| --> | 2. Detection & Analysis | --> | 3. Containment, Eradication     | --> | 4. Pos...
+|               |     |                         |     |    & Recovery                   |     |    Act...
++---------------+     +-------------------------+     +---------------------------------+     +-------...
+        ^                                                          |                                  ...
+        |                                                          +--- (Loop se emergono nuovi IoC) -...
+        +--------------------------------------- (Lessons Learned aggiorna policy/controlli) ---------...
+\end{lstlisting}
+\begin{enumerate}
+  \item \textbf{Preparation}: creazione CSIRT, playbook, jump kit forense, configurazione SIEM/EDR/logging, formazione, backup offline testati.
+  \item \textbf{Detection \& Analysis}: identificazione di \textit{precursori} (segnali prima dell'attacco, es. port scan) e \textit{indicatori} (segnali durante/dopo, es. alert IDS), triage, scoping, prioritizzazione (impatto funzionale, informativo e recuperabilità) e documentazione.
+  \item \textbf{Containment, Eradication \& Recovery}: - \textbf{Containment}: arresta la diffusione (breve termine: isolamento host su EDR/VLAN quarantena; lungo termine: patching temporaneo, blocco C2 su firewall). \textit{Attenzione}: non spegnere brutalmente l'host se serve preservare la RAM! - \textbf{Eradication}: rimozione definitiva della root cause (eliminazione malware, rimozione account backdoor, reset credenziali compromesse, chiusura vulnerabilità). - \textbf{Recovery}: ripristino sistemi da immagini/backup puliti, validazione integrità e monitoraggio intensificato post-ripristino.
+  \item \textbf{Post-Incident Activity (Lessons Learned)}: riunione entro pochi giorni dalla chiusura, aggiornamento playbook/firme IDS/regole firewall, conservazione evidenze secondo retention policy.
+\end{enumerate}
+\begin{exampleblock}{Nota Accademica}
+\textbf{Trappola d'esame}: Nel modello \textbf{NIST SP 800-61r2}, Containment, Eradication e Recovery formano \textbf{una singola fase} (la 3 di 4). Non confonderlo con il modello SANS PICERL che le separa in 6 fasi!
+\end{exampleblock}
+\end{frame}
+
+\begin{frame}[fragile,allowframebreaks]{2. Digital Forensics --- NIST SP 800-86 \& RFC 3227}
+\medskip\textbf{\textcolor{academicblue}{2.1 Processo Forense NIST SP 800-86 (4 Fasi)}}\par\smallskip
+\begin{enumerate}
+  \item \textbf{Collection}: identificazione, etichettatura, registrazione e acquisizione dei dati preservandone l'integrità (usare \textit{write blocker} hardware per i dischi e creare copie bit-stream \texttt{dd}/\texttt{dcfldd} con hash \texttt{SHA-256}).
+  \item \textbf{Examination}: estrazione e filtraggio dei dati rilevanti dalle copie forensi (mai lavorare sull'originale!).
+  \item \textbf{Analysis}: correlazione delle evidenze estratte per rispondere a \textit{chi, cosa, quando, dove, come}.
+  \item \textbf{Reporting}: presentazione oggettiva dei risultati, metodologia usata e raccomandazioni.
+\end{enumerate}
+\medskip\textbf{\textcolor{academicblue}{2.2 Order of Volatility (RFC 3227) --- Dal Più Volatile al Meno Volatile}}\par\smallskip
+Quando si acquisiscono evidenze da un sistema live, occorre procedere rigorosamente in ordine di volatilità:\par\smallskip
+\begin{enumerate}
+  \item \textbf{Registri CPU e Cache} (nanosecondi)
+  \item \textbf{Memoria RAM, tabelle di routing, cache ARP, tabella processi, socket aperti} (si perdono allo spegnimento!)
+  \item **File system temporanei (\texttt{/tmp}), file di swap/pagefile**
+  \item \textbf{Dischi rigidi locali / SSD} (dati persistenti)
+  \item \textbf{Log remoti e dati di monitoraggio (SIEM, NetFlow)}
+  \item \textbf{Configurazione fisica, topologia di rete}
+  \item \textbf{Media di archiviazione / backup offline (nastri, dischi esterni)}
+\end{enumerate}
+\medskip\textbf{\textcolor{academicblue}{2.3 Chain of Custody \& Tipi di Evidenza}}\par\smallskip
+\begin{itemize}
+  \item \textbf{Chain of Custody (Catena di Custodia)}: documento cronologico che traccia \textbf{chi} ha raccolto, manipolato, trasferito o archiviato l'evidenza, \textbf{quando} (data/ora UTC), \textbf{dove} e \textbf{perché}, accompagnato dagli \textbf{hash crittografici} (SHA-256) per dimostrare che l'evidenza non è stata alterata.
+  \item \textbf{Best Evidence}: la prova originale (o una copia forense bit-for-bit verificata tramite hash).
+  \item \textbf{Direct Evidence}: prova direttamente un fatto senza deduzioni (es. video sorveglianza o log diretto dell'azione).
+  \item \textbf{Indirect / Circumstantial Evidence}: richiede inferenza (es. trovare un tool di hacking sul PC del sospettato).
+  \item \textbf{Corroborating Evidence}: evidenza secondaria che rafforza un'altra evidenza (es. log firewall + log EDR concordanti sullo stesso timestamp).
+\end{itemize}
+\end{frame}
+
+\begin{frame}[fragile,allowframebreaks]{3. Schema VERIS (Vocabulary for Event Recording and Incident Sharing)}
+\textbf{VERIS} è un framework JSON standardizzato per classificare gli incidenti di sicurezza e condividerli (usato nel Verizon DBIR). Si basa sulle \textbf{4 A's} (più 5 sezioni totali: Incident Tracking, Victim Demographics, Incident Description, Discovery \& Response, Impact Assessment):\par\smallskip
+\par\vspace{4pt}
+{\scriptsize
+\begin{tabularx}{\textwidth}{>{\raggedright\arraybackslash}p{0.24\textwidth} >{\raggedright\arraybackslash}p{0.28\textwidth} >{\raggedright\arraybackslash}X}
+\toprule
+\textbf{Le 4 A's di VERIS} & \textbf{Domanda a cui Risponde} & \textbf{Categorie Ufficiali} \\
+\midrule
+\textbf{Actor} & \textit{Chi} ha causato l'incidente? & \textbf{External} (crimeware, nation-state), \textbf{Internal} (insider malevolo/errore), \textbf{Partner} (fornitore/terza parte) \\
+\textbf{Action} & \textit{Cosa} ha fatto l'attore? & \textbf{Malware}, \textbf{Hacking}, \textbf{Social} (phishing), \textbf{Misuse}, \textbf{Physical}, \textbf{Error}, \textbf{Environmental} \\
+\textbf{Asset} & \textit{Quale risorsa} è stata colpita? & \textbf{Server}, \textbf{Network}, \textbf{User Device}, \textbf{Media}, \textbf{People}, \textbf{Kiosk/Terminal} \\
+\textbf{Attribute} & \textit{Quale proprietà} è stata compromessa? & \textbf{Confidentiality}, \textbf{Integrity}, \textbf{Availability} (triade CIA!) \\
+\bottomrule
+\end{tabularx}}
+\par\vspace{4pt}
+\begin{exampleblock}{Nota Accademica}
+\textbf{Trappola d'esame}: Le 4 A's di VERIS sono \textbf{Actor, Action, Asset, Attribute}. Se una domanda chiede in quale categoria VERIS rientra un \textit{attacco phishing}, la risposta è \textbf{Action -> Social}. Se chiede di un dipendente che invia per sbaglio un file riservato, è \textbf{Actor -> Internal}, \textbf{Action -> Error}, \textbf{Attribute -> Confidentiality}.
+\end{exampleblock}
+\end{frame}
+
+\begin{frame}[fragile,allowframebreaks]{4. Organizzazione SOC, Playbook \& Metriche}
+\medskip\textbf{\textcolor{academicblue}{4.1 Struttura a Livelli del SOC (Tiered Model)}}\par\smallskip
+\begin{itemize}
+  \item \textbf{Tier 1 (Alert Analyst / Triage)}: monitora la coda SIEM/IDS in tempo reale, filtra i False Positive, esegue arricchimento base (reputation IP/hash), apre ticket ed escala gli incidenti reali al Tier 2.
+  \item \textbf{Tier 2 (Incident Responder)}: esegue investigazione approfondita (PCAP, host forensics, correlation), applica containment/eradication/recovery seguendo i playbook.
+  \item \textbf{Tier 3 (Threat Hunter / SME)}: esegue \textit{proactive threat hunting} (senza attendere alert), reverse engineering malware avanzato, sviluppa nuove regole SIEM/Snort/YARA.
+  \item \textbf{SOC Manager}: gestione SLA, KPI, escalation executive, conformità legale e coordinamento CSIRT.
+\end{itemize}
+\medskip\textbf{\textcolor{academicblue}{4.2 Metriche Chiave SOC}}\par\smallskip
+\begin{itemize}
+  \item \textbf{MTTD (Mean Time to Detect)}: tempo medio tra la compromissione iniziale (\textit{Dwell Time}) e il rilevamento.
+  \item \textbf{MTTR (Mean Time to Respond / Remediate)}: tempo medio dal rilevamento al contenimento/bonifica completa.
+  \item \textbf{MTTC (Mean Time to Contain)}: tempo medio per isolare la minaccia.
+  \item \textbf{Playbook vs Runbook}: il \textbf{Playbook} definisce le procedure strategiche/operative passo-passo per gestire una specifica tipologia di incidente (es. \textit{Playbook Phishing}, \textit{Playbook Ransomware}); il \textbf{Runbook} è spesso automatizzato (SOAR) e contiene i comandi tecnici ripetitivi per un singolo task.
+\end{itemize}
+\end{frame}
+
+\begin{frame}[fragile,allowframebreaks]{5. CVSS v3.1, Asset Management \& Compliance}
+\medskip\textbf{\textcolor{academicblue}{5.1 CVSS v3.1 (Common Vulnerability Scoring System)}}\par\smallskip
+Valuta la gravità delle vulnerabilità su scala \textbf{0.0 -- 10.0} (\texttt{0.1-3.9 Low}, \texttt{4.0-6.9 Medium}, \texttt{7.0-8.9 High}, \texttt{9.0-10.0 Critical}) tramite \textbf{3 Metric Groups}:\par\smallskip
+\begin{enumerate}
+  \item \textbf{Base Metric Group} \textit{(intrinseco e costante nel tempo)}: - \textit{Exploitability}: Attack Vector (\texttt{AV:N/A/L/P}), Attack Complexity (\texttt{AC:L/H}), Privileges Required (\texttt{PR:N/L/H}), User Interaction (\texttt{UI:N/R}), Scope (\texttt{S:U/C}). - \textit{Impact}: Confidentiality (\texttt{C}), Integrity (\texttt{I}), Availability (\texttt{A}) --- valori \texttt{None/Low/High}.
+  \item \textbf{Temporal Metric Group} \textit{(cambia nel tempo)}: Exploit Code Maturity, Remediation Level (patch ufficiale disponibile?), Report Confidence.
+  \item \textbf{Environmental Metric Group} \textit{(specifico per l'organizzazione)}: requisiti CIA locali dell'asset e metriche base modificate.
+\end{enumerate}
+\medskip\textbf{\textcolor{academicblue}{5.2 Governance, Data Classification \& Normative}}\par\smallskip
+\begin{itemize}
+  \item \textbf{Principi chiave}: \textit{Least Privilege} (privilegio minimo), \textit{Need-to-Know}, \textit{Separation of Duties} (nessun singolo utente controlla un intero processo critico), \textit{Job Rotation}.
+  \item \textbf{Data Classification}: es. \textit{Public}, \textit{Internal}, \textit{Confidential}, \textit{Restricted/Top Secret} (definisce crittografia, accesso e retention).
+  \item \textbf{Normative citate in CBROPS}:
+  \item \textbf{PCI-DSS}: protezione dati carte di pagamento (titolari di carta, CHD).
+  \item \textbf{HIPAA}: protezione dati sanitari (PHI) negli USA.
+  \item \textbf{SOX (Sarbanes-Oxley)}: integrità dei dati finanziari per società quotate USA.
+  \item \textbf{GDPR}: protezione dati personali dei cittadini UE (notifica data breach all'autorità entro \textbf{72 ore}).
+\end{itemize}
+\end{frame}
+
+\begin{frame}{Riepilogo e Prossimi Passi}
+    \begin{exampleblock}{Metodo di Studio Universitario}
+        \begin{enumerate}
+            \item Rileggi la \textbf{Dispensa PDF} completa e gli appunti Markdown del capitolo.
+            \item Esegui i laboratori pratici nella cartella \texttt{labs/} del corso.
+            \item Mettiti alla prova con i quesiti in \texttt{exam\_prep/} (se presenti) e consulta i testi in \texttt{BOOKS\_FREE\_PDF/}.
+        \end{enumerate}
+    \end{exampleblock}
+\end{frame}
+
+\end{document}

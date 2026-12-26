@@ -1,0 +1,503 @@
+\documentclass[11pt,a4paper]{article}
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage[italian]{babel}
+\usepackage{lmodern}
+\usepackage[margin=2.0cm, headheight=15pt]{geometry}
+\usepackage{xcolor}
+\usepackage[most]{tcolorbox}
+\usepackage{listings}
+\usepackage{fancyhdr}
+\usepackage{hyperref}
+\usepackage{booktabs}
+\usepackage{tabularx}
+\usepackage{array}
+\usepackage{enumitem}
+
+\definecolor{navy}{HTML}{0F172A}
+\definecolor{academicblue}{HTML}{1D4ED8}
+\definecolor{tealaccent}{HTML}{0F766E}
+\definecolor{warmorange}{HTML}{C2410C}
+\definecolor{dangerred}{HTML}{B91C1C}
+\definecolor{slate}{HTML}{334155}
+\definecolor{codebg}{HTML}{F8FAFC}
+\definecolor{bluebg}{HTML}{EFF6FF}
+\definecolor{tealbg}{HTML}{F0FDFA}
+\definecolor{warnbg}{HTML}{FFF7ED}
+\definecolor{redbg}{HTML}{FEF2F2}
+
+\hypersetup{colorlinks=true, linkcolor=academicblue, urlcolor=tealaccent}
+\lstset{
+    basicstyle=\ttfamily\footnotesize,
+    backgroundcolor=\color{codebg},
+    frame=single,
+    rulecolor=\color{slate!30},
+    breaklines=true,
+    columns=fullflexible,
+    keepspaces=true,
+    xleftmargin=4pt,
+    xrightmargin=4pt
+}
+
+\pagestyle{fancy}\fancyhf{}
+\fancyhead[L]{\textcolor{slate}{\small\textbf{COMPTIA SECURITY PLUS SY0 701 --- Lezione 06}}}
+\fancyhead[R]{\textcolor{slate}{\small Deep Dive Tecnico, Configurazioni Reali, Matrici Decisi...}}
+\fancyfoot[C]{\textcolor{slate}{\small Accademia LEARN --- Pagina \thepage}}
+\renewcommand{\headrulewidth}{0.4pt}
+
+\newtcolorbox{defbox}[1]{colback=bluebg, colframe=academicblue, fonttitle=\bfseries, title={#1}, arc=3pt, boxrule=0.8pt, breakable}
+\newtcolorbox{profbox}[1]{colback=tealbg, colframe=tealaccent, fonttitle=\bfseries, title={#1}, arc=3pt, boxrule=0.8pt, breakable}
+\newtcolorbox{trapbox}[1]{colback=redbg, colframe=dangerred, fonttitle=\bfseries, title={#1}, arc=3pt, boxrule=0.8pt, breakable}
+
+\setlength{\parskip}{0.5em}
+\setlength{\parindent}{0pt}
+\setlist[itemize]{leftmargin=1.4em, itemsep=2pt, topsep=3pt}
+\setlist[enumerate]{leftmargin=1.6em, itemsep=2pt, topsep=3pt}
+
+\begin{document}
+
+\begin{tcolorbox}[colback=navy, colframe=navy, coltext=white, arc=4pt, boxrule=0pt, top=11pt, bottom=11pt, left=14pt, right=14pt]
+    {\small\texttt{ACCADEMIA LEARN --- CORSO UNIVERSITARIO: COMPTIA SECURITY PLUS SY0 701}}\\[0.25cm]
+    {\LARGE\bfseries Lezione 06: Deep Dive Tecnico, Configurazioni Reali, Matrici Decisionali e Scenari d'Esame --- CompTIA Security+ (SY0-701)}\\[0.25cm]
+    {\small\textcolor{cyan!70!white}{Dispensa Accademica \LaTeX/PDF $\bullet$ Sorgente: \texttt{docs/99\_DEEP\_DIVE\_TECNICO\_E\_SCENARI\_ESAME.md}}}
+\end{tcolorbox}
+
+\tableofcontents
+\vspace{0.35cm}
+
+Questo documento integra i 5 capitoli del manuale con riferimenti operativi ad alta densità tecnica pensati specificamente per superare le domande situazionali e le *\textit{PBQ (}Performance-Based Questions\textit{)}\textit{ dell'esame }\textit{SY0-701}*: sintassi CLI reale con flag verificati, file di configurazione completi, internals dei protocolli con diagrammi ASCII, matrici decisionali, trappole d'esame ricorrenti e playbook di troubleshooting passo-passo.
+
+\section{1. Sintassi CLI Essenziale per Audit, Diagnostica e Triage (SY0-701)}
+
+All'esame CompTIA Security+ (SY0-701) compaiono frequentemente output di terminale da interpretare in domande a scelta multipla e PBQ. Di seguito i comandi reali più rilevanti con i flag esatti.
+
+\subsection{1.1 OpenSSL --- Verifica PKI, TLS, Catene di Certificati e Integrità}
+
+\begin{lstlisting}
+# Ispezionare protocollo negoziato, cipher suite, catena certificati e stato OCSP stapling
+openssl s_client -connect app.esempio.it:443 -servername app.esempio.it -status -showcerts </dev/null
+
+# Forzare la verifica del supporto TLS 1.3 (fallisce se il server non lo supporta)
+openssl s_client -connect app.esempio.it:443 -servername app.esempio.it -tls1_3 </dev/null
+
+# Verificare se un server accetta ancora protocolli deprecati (es. TLS 1.1)
+openssl s_client -connect app.esempio.it:443 -tls1_1 </dev/null
+
+# Estrarre Subject, Issuer, date di validita, numero di serie e SAN da un certificato PEM
+openssl x509 -in server.crt -noout -subject -issuer -dates -serial -ext subjectAltName
+
+# Verificare la catena di fiducia (Root + Intermediate -> Leaf)
+openssl verify -CAfile root_ca.crt -untrusted intermediate_ca.crt server.crt
+
+# Controllare che chiave privata e certificato abbiano lo stesso modulo/chiave pubblica
+openssl x509 -in server.crt -pubkey -noout | openssl sha256
+openssl pkey -in server.key -pubout | openssl sha256
+
+# Calcolare un HMAC-SHA256 (Integrita + Autenticita con chiave condivisa)
+openssl dgst -sha256 -hmac "ChiaveSegretaCondivisa" documento.pdf
+\end{lstlisting}
+
+\subsection{1.2 DNS \& Email Authentication (\texttt{dig})}
+
+\begin{lstlisting}
+# Verificare record SPF (TXT sul dominio radice)
+dig +short TXT esempio.it | grep "v=spf1"
+
+# Verificare chiave pubblica DKIM (sostituire <selector> con il selettore nell'header DKIM-Signature)
+dig +short TXT selector1._domainkey.esempio.it
+
+# Verificare policy DMARC
+dig +short TXT _dmarc.esempio.it
+
+# Verificare presenza di record DNSSEC (DS, DNSKEY, RRSIG) e flag 'ad' (Authenticated Data)
+dig +dnssec +multi esempio.it A
+\end{lstlisting}
+
+\subsection{1.3 Rete, Socket, Packet Capture e Firewall Linux}
+
+\begin{lstlisting}
+# Elencare tutti i socket TCP/UDP in ascolto con PID e processo proprietario (triage live)
+ss -tulnp
+
+# Catturare traffico DNS (porta 53) e salvarlo in formato PCAP per analisi Wireshark
+tcpdump -i eth0 -nn -s 0 -w /tmp/dns_capture.pcap port 53
+
+# Catturare pacchetti SYN puri (utile per identificare anomalie di connessione o SYN flood)
+tcpdump -i eth0 -nn 'tcp[tcpflags] & (tcp-syn|tcp-ack) == tcp-syn'
+
+# Ispezionare le regole attive di nftables con handle numerici
+nft -a list ruleset
+
+# Ispezionare le regole iptables con contatori pacchetti/byte e numeri di riga
+iptables -L -n -v --line-numbers
+\end{lstlisting}
+
+\subsection{1.4 Logging, FIM, Forensics e Vulnerability Discovery}
+
+\begin{lstlisting}
+# Consultare log systemd filtrati per servizio SSH nelle ultime 2 ore
+journalctl -u sshd --since "2 hours ago" --no-pager
+
+# Cercare eventi di audit Linux (auditd) relativi a modifiche su /etc/passwd o /etc/shadow
+ausearch -k identity_changes -i
+
+# Creare una baseline crittografica (FIM manuale) e verificarla successivamente
+sha256sum /etc/passwd /etc/shadow /etc/ssh/sshd_config > /root/fim_baseline.sha256
+sha256sum -c /root/fim_baseline.sha256
+
+# Acquisizione forense bit-a-bit di una partizione (su supporto write-blocked) con calcolo hash
+dd if=/dev/sdb1 of=/mnt/forensics/disk_image.raw bs=4M conv=noerror,sync status=progress
+sha256sum /mnt/forensics/disk_image.raw > /mnt/forensics/disk_image.sha256
+
+# Discovery autorizzata di porte e versioni servizi durante un audit interno (Asset Inventory)
+nmap -sV -sC -p 22,80,443,445,3389 -oA audit_subnet 10.10.20.0/24
+\end{lstlisting}
+
+\section{2. File di Configurazione Completi (Hardening \& Architettura)}
+
+\subsection{2.1 Nginx Reverse Proxy Hardened (TLS 1.3, OCSP Stapling, HSTS, CSP)}
+
+\begin{lstlisting}
+# /etc/nginx/conf.d/app_hardened.conf
+server {
+    listen 80;
+    server_name app.azienda.it;
+    # Redirect permanente HTTP -> HTTPS
+    return 301 https://$host$request_uri;
+}
+
+server {
+    listen 443 ssl http2;
+    server_name app.azienda.it;
+
+    # Certificato leaf + catena intermedia (fullchain) e chiave privata protetta (chmod 600)
+    ssl_certificate     /etc/ssl/certs/app.azienda.it.fullchain.pem;
+    ssl_certificate_key /etc/ssl/private/app.azienda.it.key;
+
+    # Solo protocolli moderni (disabilitati SSLv3, TLS 1.0, TLS 1.1)
+    ssl_protocols TLSv1.2 TLSv1.3;
+    ssl_prefer_server_ciphers on;
+    ssl_ciphers 'ECDHE-ECDSA-AES256-GCM-SHA384:ECDHE-RSA-AES256-GCM-SHA384:ECDHE-ECDSA-CHACHA20-POLY13...
+
+    # OCSP Stapling (riduce latenza e tutela la privacy dei client)
+    ssl_stapling on;
+    ssl_stapling_verify on;
+    ssl_trusted_certificate /etc/ssl/certs/ca_chain.pem;
+    resolver 9.9.9.9 1.1.1.1 valid=300s;
+    resolver_timeout 5s;
+
+    # Nascondere versione server (riduzione information disclosure)
+    server_tokens off;
+
+    # HTTP Security Headers (mitigazione XSS, Clickjacking, Downgrade, MIME Sniffing)
+    add_header Strict-Transport-Security "max-age=63072000; includeSubDomains; preload" always;
+    add_header Content-Security-Policy "default-src 'self'; script-src 'self'; object-src 'none'; fram...
+    add_header X-Content-Type-Options "nosniff" always;
+    add_header X-Frame-Options "DENY" always;
+    add_header Referrer-Policy "strict-origin-when-cross-origin" always;
+
+    location / {
+        proxy_pass http://10.20.30.15:8080;
+        proxy_set_header Host $host;
+        proxy_set_header X-Real-IP $remote_addr;
+        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+        proxy_set_header X-Forwarded-Proto https;
+        # Forza flag sicuri sui cookie applicativi
+# ... (vedi file .md completo per il resto)
+\end{lstlisting}
+
+\subsection{2.2 Record DNS Completi per Email Security (SPF, DKIM, DMARC)}
+
+\begin{lstlisting}
+; 1. SPF: autorizza solo gli IP del mail gateway aziendale e Google Workspace; rifiuta tutto il resto ...
+azienda.it.                  3600 IN TXT "v=spf1 ip4:198.51.100.10/32 include:_spf.google.com -all"
+
+; 2. DKIM: chiave pubblica RSA 2048-bit associata al selettore 's2026'
+s2026._domainkey.azienda.it. 3600 IN TXT "v=DKIM1; k=rsa; p=MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQ...
+
+; 3. DMARC: policy rigida 'reject' al 100%, allineamento stretto su DKIM (adkim=s) e SPF (aspf=s),
+;           report aggregati (rua) e forensi (ruf) inviati al team SOC
+_dmarc.azienda.it.           3600 IN TXT "v=DMARC1; p=reject; sp=reject; adkim=s; aspf=s; pct=100; rua...
+\end{lstlisting}
+
+\begin{profbox}{Nota Accademica}
+\textbf{Dettaglio d'esame DMARC}: \texttt{p=} controlla il dominio principale, \texttt{sp=} controlla i sottodomini, \texttt{pct=} indica la percentuale di email a cui applicare la policy (utile durante il rollout graduale da \texttt{p=none} -> \texttt{p=quarantine} -> \texttt{p=reject}).
+\end{profbox}
+
+\subsection{2.3 Regole Firewall Stateful (\texttt{nftables}) per Segmentazione DMZ \& Implicit Deny}
+
+\begin{lstlisting}
+#!/usr/sbin/nft -f
+# Policy Default-Deny (Implicit Deny) su traffico in ingresso e in transito
+
+table inet filter {
+    chain input {
+        type filter hook input priority 0; policy drop;
+        iifname "lo" accept
+        ct state established,related accept
+        ct state invalid drop
+        # SSH consentito solo dalla subnet Management / Bastion Host (VLAN 30)
+        iifname "eth_mgmt" ip saddr 10.30.0.10/32 tcp dport 22 ct state new accept
+        # Logging controllato prima del drop implicito
+        limit rate 5/minute log prefix "NFT-INPUT-DROP: " flags all
+    }
+
+    chain forward {
+        type filter hook forward priority 0; policy drop;
+        ct state established,related accept
+        ct state invalid drop
+        # Internet -> DMZ Web Server (solo HTTPS 443)
+        iifname "eth_wan" oifname "eth_dmz" ip daddr 172.16.10.20 tcp dport 443 ct state new accept
+        # DMZ Web Server -> Internal DB (solo PostgreSQL 5432 verso singolo IP DB)
+        iifname "eth_dmz" oifname "eth_lan" ip saddr 172.16.10.20 ip daddr 10.20.30.50 tcp dport 5432 ...
+        # Divieto esplicito di traffico diretto WAN -> LAN DB (coperto comunque da policy drop)
+        limit rate 5/minute log prefix "NFT-FWD-DROP: " flags all
+    }
+}
+\end{lstlisting}
+
+\subsection{2.4 Forwarding Sicuro Log verso SIEM (\texttt{rsyslog} su TLS porta 6514)}
+
+\begin{lstlisting}
+# /etc/rsyslog.d/90-siem-tls.conf
+global(
+    DefaultNetstreamDriver="gtls"
+    DefaultNetstreamDriverCAFile="/etc/ssl/certs/corp_ca.crt"
+    DefaultNetstreamDriverCertFile="/etc/ssl/certs/host_client.crt"
+    DefaultNetstreamDriverKeyFile="/etc/ssl/private/host_client.key"
+)
+
+# Inoltro affidabile TCP+TLS (porta 6514) con coda locale su disco in caso di down del SIEM
+*.* action(
+    type="omfwd"
+    target="siem.azienda.local"
+    port="6514"
+    protocol="tcp"
+    StreamDriver="gtls"
+    StreamDriverMode="1"
+    StreamDriverAuthMode="x509/name"
+    StreamDriverPermittedPeers="siem.azienda.local"
+    queue.type="LinkedList"
+    queue.filename="siem_fwd_queue"
+    queue.saveOnShutdown="on"
+)
+\end{lstlisting}
+
+\section{3. Internals, Protocolli e Architetture (Diagrammi ASCII)}
+
+\subsection{3.1 Handshake TLS 1.3 (1-RTT) e Perfect Forward Secrecy (PFS)}
+
+TLS 1.3 rimuove gli algoritmi obsoleti (RSA key transport, CBC, SHA-1, RC4) e impone sempre lo scambio chiavi effimero (\textbf{ECDHE}), garantendo \textbf{Perfect Forward Secrecy} (la compromissione futura della chiave privata del server non consente di decifrare sessioni registrate in passato) e riducendo la latenza a \textbf{1 solo Round-Trip Time (1-RTT)}.
+
+\begin{lstlisting}
+Client                                                              Server
+  |                                                                   |
+  | 1. ClientHello                                                    |
+  |    (TLS 1.3, Cipher Suites AEAD, Key Share ECDHE pub_C, SNI)      |
+  | ----------------------------------------------------------------> |
+  |                                                                   |
+  |                                       [Genera Key Share pub_S,    |
+  |                                        deriva Handshake Keys]     |
+  |                                                                   |
+  | 2. ServerHello (Key Share pub_S, Cipher scelta)                   |
+  |    {EncryptedExtensions}                                          |
+  |    {Certificate + OCSP Stapling}                                  |
+  |    {CertificateVerify (firma con priv_S)}                         |
+  |    {Finished (HMAC handshake)}                                    |
+  | <---------------------------------------------------------------- |
+  |                                                                   |
+  | [Verifica catena X.509, SAN, OCSP, firma;                         |
+  |  deriva Application Traffic Keys AES-256-GCM]                     |
+  |                                                                   |
+  | 3. {Finished} + [Application Data cifrati]                        |
+  | ----------------------------------------------------------------> |
+  |                                                                   |
+  | <================= Traffico Bidirezionale AEAD =================> |
+\end{lstlisting}
+
+\subsection{3.2 Federazione: SAML 2.0 (SP-Initiated) vs OIDC su OAuth 2.0}
+
+\begin{lstlisting}
+=== SAML 2.0 (XML, Enterprise Web SSO) ===
+[User Browser] --(1) GET /app--> [Service Provider (SP)]
+[User Browser] <-(2) 302 Redirect con SAMLRequest-- [SP]
+[User Browser] --(3) Login + MFA--> [Identity Provider (IdP)]
+[User Browser] <-(4) HTML Form con SAMLResponse (XML firmato)-- [IdP]
+[User Browser] --(5) POST SAMLResponse (Assertion)--> [SP]
+[SP] verifica firma digitale IdP con certificato pubblico -> apre sessione!
+
+=== OpenID Connect (OIDC) su OAuth 2.0 (JSON/JWT, Mobile/API/Web) ===
+[Client App] --(1) Auth Request (scope=openid profile, PKCE challenge)--> [Authorization Server]
+[User]       --(2) Autenticazione + Consenso---------------------------> [Authorization Server]
+[Client App] <-(3) Authorization Code----------------------------------- [Authorization Server]
+[Client App] --(4) Code + PKCE verifier (back-channel TLS)-------------> [Token Endpoint]
+[Client App] <-(5) ID Token (JWT: chi e l'utente) + Access Token-------- [Token Endpoint]
+[Client App] --(6) Bearer Access Token---------------------------------> [Resource Server / API]
+\end{lstlisting}
+
+\subsection{3.3 Kerberos 5 (Active Directory --- Porta TCP/UDP 88)}
+
+\begin{lstlisting}
+[Client]                                            [KDC: Key Distribution Center]
+   |                                                (AS = Auth Service | TGS = Ticket Granting)
+   | 1. AS-REQ (User ID + Timestamp cifrato con hash password)
+   | ------------------------------------------------------> [AS]
+   | 2. AS-REP (TGT cifrato con chiave krbtgt + Session Key TGS)
+   | <------------------------------------------------------ [AS]
+   |
+   | 3. TGS-REQ (TGT + Authenticator + SPN del servizio richiesto)
+   | ------------------------------------------------------> [TGS]
+   | 4. TGS-REP (Service Ticket cifrato con chiave del Server)
+   | <------------------------------------------------------ [TGS]
+   |
+   | 5. AP-REQ (Service Ticket + Authenticator) ----------> [Application / File Server]
+   | 6. AP-REP (Accesso concesso; no contatto col KDC!) <--- [Application / File Server]
+\end{lstlisting}
+
+\begin{profbox}{Nota Accademica}
+\textbf{Nota SY0-701}: Kerberos richiede sincronizzazione oraria rigorosa (\textbf{NTP}, tolleranza di default \textbf{5 minuti}) per prevenire \textbf{Replay Attack} tramite timestamp.
+\end{profbox}
+
+\subsection{3.4 IPsec (Tunnel vs Transport) e 802.1X NAC}
+
+\begin{lstlisting}
+=== IPsec Modes ===
+Transport Mode (Host-to-Host):  [IP Header Orig] [ESP Header] [Payload TCP/UDP cifrato] [ESP Auth]
+Tunnel Mode (Site-to-Site VPN): [Nuovo IP Header] [ESP Header] [IP Header Orig + Payload cifrati] [ESP...
+  * AH  (Protocol 51): solo Integrita e Autenticita (NO cifratura; incompatibile con NAT).
+  * ESP (Protocol 50): Confidenzialita + Integrita + Autenticita (standard per VPN IPsec).
+  * IKEv2 (UDP 500 / 4500 NAT-T): negozia le Security Associations (SA).
+
+=== 802.1X Network Access Control (NAC) ===
+[Supplicant] <--- EAPoL (L2) ---> [Authenticator] <--- RADIUS / EAP-TLS ---> [Authentication Server]
+ (Endpoint)                        (Switch / AP)                               (RADIUS / ISE / NPS)
+  * Finche l'autenticazione non riesce, la porta resta bloccata (o instradata in VLAN di quarantena).
+\end{lstlisting}
+
+\section{4. Matrici Decisionali ("Quando usare X vs Y")}
+
+\subsection{4.1 Autenticazione, Federazione e AAA}
+
+\par\vspace{4pt}
+{\footnotesize
+\begin{tabularx}{\textwidth}{>{\raggedright\arraybackslash}p{0.20\textwidth} >{\raggedright\arraybackslash}p{0.22\textwidth} >{\raggedright\arraybackslash}p{0.24\textwidth} >{\raggedright\arraybackslash}X}
+\toprule
+\textbf{Protocollo} & \textbf{Formato / Trasporto} & \textbf{Caso d'Uso Ideale (Parole Chiave d'Esame)} & \textbf{Differenza Chiave} \\
+\midrule
+\textbf{SAML 2.0} & XML su HTTPS & SSO Enterprise browser-based tra aziende/SaaS & Usa Assertion XML tra IdP e SP \\
+\textbf{OAuth 2.0} & JSON / REST & \textbf{Autorizzazione delegata} ad API senza condividere password & Rilascia \textit{Access Token}; \textbf{non} fa autenticazione da solo \\
+\textbf{OIDC} & JSON / \textbf{JWT} & \textbf{Autenticazione} moderna per app mobile, SPA e cloud & Costruito sopra OAuth 2.0; aggiunge \textbf{ID Token (JWT)} \\
+\textbf{Kerberos} & Ticket (TCP/UDP 88) & SSO interno in ambienti Windows Active Directory & Basato su KDC (TGT + Service Ticket) e NTP \\
+\textbf{RADIUS} & UDP 1812 / 1813 & Accesso rete: Wi-Fi 802.1X, VPN, NAC & Cifra \textbf{solo la password}; combina Authentication+Authorization \\
+\textbf{TACACS+} & TCP 49 & Amministrazione apparati di rete (router/switch Cisco) & Cifra l'\textbf{intero pacchetto}; separa \textbf{A-A-A} (controllo per comando) \\
+\bottomrule
+\end{tabularx}}
+\par\vspace{4pt}
+\subsection{4.2 Dispositivi di Sicurezza di Rete}
+
+\par\vspace{4pt}
+{\footnotesize
+\begin{tabularx}{\textwidth}{>{\raggedright\arraybackslash}p{0.24\textwidth} >{\raggedright\arraybackslash}p{0.28\textwidth} >{\raggedright\arraybackslash}X}
+\toprule
+\textbf{Dispositivo} & \textbf{Direzione / Livello} & \textbf{Quando sceglierlo all'esame} \\
+\midrule
+\textbf{IDS} & Out-of-band (SPAN/TAP) & Serve visibilità e alert \textbf{senza} rischio di latenza o blocco traffico critico (es. OT/SCADA) \\
+\textbf{IPS} & Inline (L3--L7) & Serve \textbf{bloccare attivamente} exploit e traffico malevolo in tempo reale \\
+\textbf{WAF} & Inline (L7 HTTP/S) & Proteggere web app/API da \textbf{SQLi, XSS, CSRF, bot} e applicare \textit{virtual patching} \\
+\textbf{Forward Proxy / SWG} & Uscita (Client -> Internet) & Filtraggio URL dipendenti, blocco download malevoli, \textbf{TLS inspection in uscita} \\
+\textbf{Reverse Proxy} & Ingresso (Internet -> Server) & Proteggere/nascondere server interni, \textbf{TLS offloading}, load balancing \\
+\textbf{CASB} & Cloud / SaaS & Scoprire \textbf{Shadow IT}, applicare DLP e policy su applicazioni SaaS (M365, Box, Salesforce) \\
+\textbf{Jump Server / Bastion} & Management & Unico punto hardened e auditable per amministrare server in DMZ o subnet isolate \\
+\bottomrule
+\end{tabularx}}
+\par\vspace{4pt}
+\subsection{4.3 Controllo Accessi (Access Control Models)}
+
+\par\vspace{4pt}
+{\footnotesize
+\begin{tabularx}{\textwidth}{>{\raggedright\arraybackslash}p{0.24\textwidth} >{\raggedright\arraybackslash}p{0.28\textwidth} >{\raggedright\arraybackslash}X}
+\toprule
+\textbf{Modello} & \textbf{Chi decide i permessi?} & \textbf{Scenario Tipico d'Esame} \\
+\midrule
+\textbf{MAC} & Sistema / Policy centrale (etichette: Secret, Top Secret) & Militare, governativo, \textbf{SELinux}; nemmeno il proprietario può cambiare la classificazione \\
+\textbf{DAC} & Proprietario dell'oggetto (\textit{Owner}) & File system NTFS / Unix standard (\texttt{chmod}/\texttt{chown}) \\
+\textbf{RBAC} & Ruolo lavorativo (\textit{Job Function}) & Azienda con alto turnover: "assegna permessi al ruolo \textit{Contabile}" \\
+\textbf{ABAC} & Regole dinamiche multi-attributo & "Accesso consentito solo se \texttt{Reparto=Finance} AND \texttt{Orario=08-18} AND \texttt{Device=Managed}" \\
+\textbf{Rule-Based} & Lista fissa di regole condizionali & ACL su router/firewall (\texttt{permit tcp ...}, \texttt{deny ip any any}) \\
+\bottomrule
+\end{tabularx}}
+\par\vspace{4pt}
+\subsection{4.4 Sanitizzazione Supporti (NIST SP 800-88)}
+
+\par\vspace{4pt}
+{\footnotesize
+\begin{tabularx}{\textwidth}{>{\raggedright\arraybackslash}p{0.20\textwidth} >{\raggedright\arraybackslash}p{0.22\textwidth} >{\raggedright\arraybackslash}p{0.24\textwidth} >{\raggedright\arraybackslash}X}
+\toprule
+\textbf{Metodo} & \textbf{Tecnica} & \textbf{Supporto Target} & \textbf{Riutilizzabile?} \\
+\midrule
+\textbf{Clear} & Sovrascrittura logica (es. \texttt{shred}, \texttt{dd} con zeri) & HDD riutilizzati internamente & Sì \\
+\textbf{Purge} & \textbf{Degaussing} (solo magnetici!) / \textbf{Cryptographic Erasure (Crypto-Shredding)} & HDD magnetici (degauss) / \textbf{SSD e Cloud} (crypto-shredding) & Dipende (degauss distrugge HDD) \\
+\textbf{Destroy} & Triturazione (\textit{shredding}), incenerimento, polverizzazione & Supporti dismessi con dati altamente classificati + \textit{Certificate of Destruction} & No \\
+\bottomrule
+\end{tabularx}}
+\par\vspace{4pt}
+\section{5. Edge-Case e Trappole d'Esame SY0-701 (High-Frequency Traps)}
+
+\begin{enumerate}
+  \item \textbf{Degaussing sugli SSD}: Il \textit{degaussing} usa un campo magnetico e \textbf{NON funziona sugli SSD} (che usano memoria flash NAND). Per gli SSD usare \textbf{Cryptographic Erasure (Crypto-Shredding)} o distruzione fisica (\textit{shredding/pulverizing}).
+  \item \textbf{RAID non è un Backup}: RAID (1, 5, 6, 10) protegge dalla \textbf{rottura hardware del disco} (Availability), \textbf{NON} protegge da ransomware, cancellazione accidentale o corruzione logica.
+  \item \textbf{OAuth 2.0 vs OIDC}: Se la domanda chiede \textbf{autenticazione} (identità utente, \texttt{ID Token} JWT), la risposta è \textbf{OIDC} (o OIDC su OAuth 2.0). Se chiede solo \textbf{autorizzazione delegata} ad API, la risposta è \textbf{OAuth 2.0}.
+  \item \textbf{Encrypting with Private vs Public Key}: - \textbf{Confidenzialità}: si cifra con la \textbf{chiave pubblica del destinatario} (solo il destinatario decifra con la propria privata). - \textbf{Firma Digitale (Integrità + Autenticità + Non-Ripudio)}: si firma l'hash con la \textbf{chiave privata del mittente} (chiunque verifica con la pubblica del mittente).
+  \item \textbf{Password Spraying vs Credential Stuffing}: - \textit{Password Spraying}: 1--2 password comuni provate su \textbf{molti account} per evitare il lockout. - \textit{Credential Stuffing}: coppie \texttt{email:password} rubate da \textbf{un altro data breach} e riutilizzate automaticamente.
+  \item \textbf{Containment prima di Eradication/Reimage}: Se una workstation è infetta e comunica con un C2, \textbf{non formattarla subito} e \textbf{non spegnerla} se servono prove forensi: prima \textbf{isola dalla rete (Containment)} e acquisisci i dati volatili (RAM, processi, connessioni).
+  \item \textbf{Full + Differential vs Full + Incremental}: - Ripristino più veloce tra i due: \textbf{Differential} (serve solo l'ultimo Full + l'ultimo Differential). - Backup quotidiano più veloce/leggero: \textbf{Incremental} (ma il ripristino richiede l'ultimo Full + \textit{tutti} gli incrementali in sequenza).
+  \item \textbf{Salting vs Hashing vs Key Stretching}: - L'hash puro garantisce integrità, ma \textbf{SHA-256 non basta per le password} (è troppo veloce). Servono \textbf{Salting} (anti-rainbow table) + \textbf{Key Stretching} (\texttt{Argon2}, \texttt{bcrypt}, \texttt{scrypt}).
+  \item \textbf{Forward Proxy vs Reverse Proxy}: - Client interni -> Internet = \textbf{Forward Proxy} (o SWG). - Utenti Internet -> Web Server aziendali = \textbf{Reverse Proxy}.
+  \item \textbf{RTO vs RPO vs MTD}: - \textbf{RPO} guarda \textbf{indietro nel tempo} (quanti dati puoi permetterti di perdere -> frequenza backup). - \textbf{RTO} guarda \textbf{avanti nel tempo} (in quanto tempo devi tornare online; deve sempre essere \$\textbackslash{}text\{RTO\} \textbackslash{}le \textbackslash{}text\{MTD\}\$).
+  \item \textbf{Data Owner vs Data Custodian}: - \textit{Data Owner}: manager di business che classifica i dati e decide \textbf{chi} ha diritto di accesso. - \textit{Data Custodian}: sistemista/DBA che implementa tecnicamente permessi, cifratura e backup.
+  \item \textbf{Risk Transfer $\neq$ Eliminazione Responsabilità}: Stipulare una \textit{Cyber Insurance} trasferisce l'impatto \textbf{economico}, ma l'organizzazione resta comunque legalmente e reputazionalmente responsabile (es. sanzioni GDPR).
+\end{enumerate}
+
+\section{6. Playbook Operativi di Troubleshooting e Incident Response}
+
+\subsection{Playbook 1 --- Troubleshooting Errore Certificato TLS / Handshake Fallito}
+
+\begin{enumerate}
+  \item \textbf{Identificare l'errore esatto} tramite \texttt{openssl s\_client -connect host:443 -servername host -showcerts}.
+  \item **Controllare \texttt{Verify return code}**: - \texttt{10 (certificate has expired)}: certificato scaduto -> rinnovare via CSR/ACME e verificare automazione. - \texttt{20 (unable to get local issuer certificate)} o \texttt{21}: manca il certificato \textbf{Intermediate CA} nella catena inviata dal server -> configurare il file \texttt{fullchain.pem}. - \texttt{18 (self-signed certificate)}: certificato autofirmato in produzione -> sostituire con certificato emesso da CA fidata. - Errore \textit{Hostname Mismatch} sul browser: il dominio richiesto non è presente nell'estensione **SAN (\texttt{subjectAltName})** -> riemettere il certificato includendo tutti i FQDN nel SAN.
+  \item \textbf{Verificare protocollo e cipher}: se il client fallisce l'handshake, controllare che non stia richiedendo TLS 1.0/1.1 disabilitati o che il server non offra solo cipher deprecate.
+  \item \textbf{Verificare stato revoca}: controllare \texttt{-status} (OCSP Stapling) e sincronizzazione oraria NTP del server (un orologio sfasato fa apparire certificati validi come "not yet valid" o scaduti).
+\end{enumerate}
+
+\subsection{Playbook 2 --- Troubleshooting Email Spoofing \& Allineamento DMARC}
+
+\begin{enumerate}
+  \item \textbf{Acquisire gli header completi dell'email sospetta} (\texttt{Authentication-Results}, \texttt{Received-SPF}, \texttt{DKIM-Signature}, \texttt{Return-Path}, \texttt{From}).
+  \item \textbf{Controllare SPF}: l'IP dell'ultimo server mittente (\texttt{Received:}) è incluso nel record TXT \texttt{v=spf1} del dominio indicato in \texttt{Return-Path} (Envelope From)? Verificare che non superi il limite di \textbf{10 DNS lookup} SPF (altrimenti \texttt{permerror}).
+  \item \textbf{Controllare DKIM}: la firma nell'header \texttt{DKIM-Signature} (\texttt{d=} dominio, \texttt{s=} selettore) supera la verifica con la chiave pubblica in \texttt{s.\_domainkey.d}?
+  \item \textbf{Controllare Allineamento DMARC}: affinché DMARC passi, almeno \textbf{uno} tra SPF o DKIM deve non solo superare la verifica tecnica, ma anche essere \textbf{allineato} con il dominio visibile nell'header \texttt{From:}.
+  \item \textbf{Rimedio progressivo}: partire con \texttt{p=none} per raccogliere report \texttt{rua} e identificare mittenti legittimi mancanti (es. CRM/newsletter), passare a \texttt{p=quarantine}, infine consolidare su \texttt{p=reject}.
+\end{enumerate}
+
+\subsection{Playbook 3 --- Triage \& Containment di un Sospetto Ransomware (PICERL)}
+
+\begin{enumerate}
+  \item \textbf{Detection \& Validation}: confermare gli IoC (alert EDR su cifratura massiva file, eliminazione Volume Shadow Copies \texttt{vssadmin}, note di riscatto, connessioni anomale verso IP esterni).
+  \item \textbf{Containment Immediato (Senza Spegnere!)}: - Isolare l'host dalla rete tramite \textbf{EDR Network Isolation} o disabilitazione porta switch/VLAN. - Revocare i token di sessione e disabilitare gli account coinvolti (inclusi eventuali account privilegiati compromessi). - Bloccare gli IoC di rete (IP/domini/hash) su NGFW, DNS resolver e EDR per prevenire la propagazione laterale (SMB 445, RDP 3389, WinRM 5985/5986).
+  \item \textbf{Acquisizione Forense (Order of Volatility)}: - Catturare memoria RAM, processi attivi, connessioni di rete e log di sicurezza; generare hash SHA-256 e compilare la \textbf{Chain of Custody}.
+  \item \textbf{Eradication}: - Identificare il vettore di accesso iniziale (es. VPN senza MFA, allegato phishing, server esposto non patchato) e chiuderlo. - Non fidarsi di una semplice "pulizia" antivirus su sistemi compromessi a livello amministratore: \textbf{reimage completo} da immagine golden verificata.
+  \item \textbf{Recovery \& Lessons Learned}: - Ripristinare i dati da \textbf{backup offline/immutabili} verificati (precedenti al \textit{dwell time} dell'attaccante), riattivare gradualmente con monitoraggio intensivo SIEM/EDR e svolgere il post-mortem.
+\end{enumerate}
+
+\subsection{Playbook 4 --- Triage Alert SIEM: \textit{Impossible Travel} \& Compromissione Cloud/IAM}
+
+\begin{enumerate}
+  \item \textbf{Correlare gli eventi}: verificare IP sorgente, geolocalizzazione, ASN, User-Agent, stato MFA e applicazioni accedute (es. login da Milano alle 10:00 e da un VPS estero alle 10:12).
+  \item \textbf{Escludere falsi positivi}: verificare se l'utente usa VPN aziendale, proxy ZTNA/SASE, iCloud Private Relay o roaming mobile.
+  \item \textbf{Verificare segnali di abuso}: controllare log di \textbf{MFA Fatigue} (decine di push rifiutate seguite da una accettata), registrazione di nuovi dispositivi MFA, creazione di regole di inoltro email nascoste o consenso ad app \textbf{OAuth malevole}.
+  \item \textbf{Containment IAM}: - Revocare \textbf{tutti i Refresh Token e le sessioni attive} nell'IdP (cambiare solo la password spesso non chiude le sessioni già autenticate!). - Forzare reset password, rimuovere metodi MFA e app OAuth non autorizzate, verificare regole di inbox forwarding.
+  \item \textbf{Hardening Preventivo}: migrare da MFA push/SMS a \textbf{MFA phishing-resistant (FIDO2 / WebAuthn / Passkey)} e abilitare policy \textbf{Conditional Access} (blocco geolocalizzazioni anomale e dispositivi non conformi).
+\end{enumerate}
+
+
+\end{document}

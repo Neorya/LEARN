@@ -58,3 +58,22 @@ Benvenuto nel percorso di preparazione **completo, approfondito e autosufficient
 ## Mentalità d'Esame SSCP vs CISSP
 
 Mentre il **CISSP** richiede la mentalità strategica del *Manager / Risk Advisor*, lo **SSCP** valuta la competenza del **Security Practitioner operativo**: colui che sa **implementare, configurare, monitorare e mantenere** correttamente controlli di accesso, crittografia, reti, sistemi e procedure di risposta agli incidenti nel rispetto delle policy aziendali e dell'ISC2 Code of Ethics.
+
+---
+
+<!-- UNIVERSITY_LECTURES_START -->
+## 🎓 Lezioni Universitarie (Dispense LaTeX→PDF & Slide Beamer 16:9)
+
+Ogni capitolo del corso dispone di **Dispensa Universitaria PDF** e **Slide Beamer 16:9 PDF** (con sorgenti `.tex` in `lezioni/<capitolo>/src_latex/`):
+
+| Lez. | Argomento | Appunti MD | Dispensa PDF | Slide Beamer 16:9 |
+| :---: | :--- | :---: | :---: | :---: |
+| **01** | Dominio 1 — Security Concepts and Practices (16%) | [MD](./docs/01_SECURITY_CONCEPTS_AND_PRACTICES.md) | [Dispensa PDF](./lezioni/01_SECURITY_CONCEPTS_AND_PRACTICES/dispensa_01_SECURITY_CONCEPTS_AND_PRACTICES.pdf) | [Slide PDF](./lezioni/01_SECURITY_CONCEPTS_AND_PRACTICES/slide_01_SECURITY_CONCEPTS_AND_PRACTICES.pdf) |
+| **02** | Dominio 2 — Access Controls (15%) | [MD](./docs/02_ACCESS_CONTROLS.md) | [Dispensa PDF](./lezioni/02_ACCESS_CONTROLS/dispensa_02_ACCESS_CONTROLS.pdf) | [Slide PDF](./lezioni/02_ACCESS_CONTROLS/slide_02_ACCESS_CONTROLS.pdf) |
+| **03** | Dominio 3 — Risk Identification, Monitoring, and Analysis (15%) | [MD](./docs/03_RISK_IDENTIFICATION_MONITORING_ANALYSIS.md) | [Dispensa PDF](./lezioni/03_RISK_IDENTIFICATION_MONITORING_ANALYSIS/dispensa_03_RISK_IDENTIFICATION_MONITORING_ANALYSIS.pdf) | [Slide PDF](./lezioni/03_RISK_IDENTIFICATION_MONITORING_ANALYSIS/slide_03_RISK_IDENTIFICATION_MONITORING_ANALYSIS.pdf) |
+| **04** | Dominio 4 — Incident Response and Recovery (14%) | [MD](./docs/04_INCIDENT_RESPONSE_AND_RECOVERY.md) | [Dispensa PDF](./lezioni/04_INCIDENT_RESPONSE_AND_RECOVERY/dispensa_04_INCIDENT_RESPONSE_AND_RECOVERY.pdf) | [Slide PDF](./lezioni/04_INCIDENT_RESPONSE_AND_RECOVERY/slide_04_INCIDENT_RESPONSE_AND_RECOVERY.pdf) |
+| **05** | Dominio 5 — Cryptography (9%) | [MD](./docs/05_CRYPTOGRAPHY.md) | [Dispensa PDF](./lezioni/05_CRYPTOGRAPHY/dispensa_05_CRYPTOGRAPHY.pdf) | [Slide PDF](./lezioni/05_CRYPTOGRAPHY/slide_05_CRYPTOGRAPHY.pdf) |
+| **06** | Dominio 6 — Network and Communications Security (16%) | [MD](./docs/06_NETWORK_AND_COMMUNICATIONS_SECURITY.md) | [Dispensa PDF](./lezioni/06_NETWORK_AND_COMMUNICATIONS_SECURITY/dispensa_06_NETWORK_AND_COMMUNICATIONS_SECURITY.pdf) | [Slide PDF](./lezioni/06_NETWORK_AND_COMMUNICATIONS_SECURITY/slide_06_NETWORK_AND_COMMUNICATIONS_SECURITY.pdf) |
+| **07** | Dominio 7 — Systems and Application Security (15%) | [MD](./docs/07_SYSTEMS_AND_APPLICATION_SECURITY.md) | [Dispensa PDF](./lezioni/07_SYSTEMS_AND_APPLICATION_SECURITY/dispensa_07_SYSTEMS_AND_APPLICATION_SECURITY.pdf) | [Slide PDF](./lezioni/07_SYSTEMS_AND_APPLICATION_SECURITY/slide_07_SYSTEMS_AND_APPLICATION_SECURITY.pdf) |
+| **08** | Deep Dive Tecnico, Configurazioni Reali, Matrici Decisionali e Trappole d'Esame (ISC2 SSCP) | [MD](./docs/99_DEEP_DIVE_TECNICO_E_SCENARI_ESAME.md) | [Dispensa PDF](./lezioni/99_DEEP_DIVE_TECNICO_E_SCENARI_ESAME/dispensa_99_DEEP_DIVE_TECNICO_E_SCENARI_ESAME.pdf) | [Slide PDF](./lezioni/99_DEEP_DIVE_TECNICO_E_SCENARI_ESAME/slide_99_DEEP_DIVE_TECNICO_E_SCENARI_ESAME.pdf) |
+<!-- UNIVERSITY_LECTURES_END -->

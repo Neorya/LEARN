@@ -1,0 +1,157 @@
+\documentclass[11pt,a4paper]{article}
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage[italian]{babel}
+\usepackage{lmodern}
+\usepackage[margin=2.0cm, headheight=15pt]{geometry}
+\usepackage{xcolor}
+\usepackage[most]{tcolorbox}
+\usepackage{listings}
+\usepackage{fancyhdr}
+\usepackage{hyperref}
+\usepackage{booktabs}
+\usepackage{tabularx}
+\usepackage{array}
+\usepackage{enumitem}
+
+\definecolor{navy}{HTML}{0F172A}
+\definecolor{academicblue}{HTML}{1D4ED8}
+\definecolor{tealaccent}{HTML}{0F766E}
+\definecolor{warmorange}{HTML}{C2410C}
+\definecolor{dangerred}{HTML}{B91C1C}
+\definecolor{slate}{HTML}{334155}
+\definecolor{codebg}{HTML}{F8FAFC}
+\definecolor{bluebg}{HTML}{EFF6FF}
+\definecolor{tealbg}{HTML}{F0FDFA}
+\definecolor{warnbg}{HTML}{FFF7ED}
+\definecolor{redbg}{HTML}{FEF2F2}
+
+\hypersetup{colorlinks=true, linkcolor=academicblue, urlcolor=tealaccent}
+\lstset{
+    basicstyle=\ttfamily\footnotesize,
+    backgroundcolor=\color{codebg},
+    frame=single,
+    rulecolor=\color{slate!30},
+    breaklines=true,
+    columns=fullflexible,
+    keepspaces=true,
+    xleftmargin=4pt,
+    xrightmargin=4pt
+}
+
+\pagestyle{fancy}\fancyhf{}
+\fancyhead[L]{\textcolor{slate}{\small\textbf{03 VAGRANT --- Lezione 05}}}
+\fancyhead[R]{\textcolor{slate}{\small Modulo 04: Provisioning Idempotente --- Automatizzare la ...}}
+\fancyfoot[C]{\textcolor{slate}{\small Accademia LEARN --- Pagina \thepage}}
+\renewcommand{\headrulewidth}{0.4pt}
+
+\newtcolorbox{defbox}[1]{colback=bluebg, colframe=academicblue, fonttitle=\bfseries, title={#1}, arc=3pt, boxrule=0.8pt, breakable}
+\newtcolorbox{profbox}[1]{colback=tealbg, colframe=tealaccent, fonttitle=\bfseries, title={#1}, arc=3pt, boxrule=0.8pt, breakable}
+\newtcolorbox{trapbox}[1]{colback=redbg, colframe=dangerred, fonttitle=\bfseries, title={#1}, arc=3pt, boxrule=0.8pt, breakable}
+
+\setlength{\parskip}{0.5em}
+\setlength{\parindent}{0pt}
+\setlist[itemize]{leftmargin=1.4em, itemsep=2pt, topsep=3pt}
+\setlist[enumerate]{leftmargin=1.6em, itemsep=2pt, topsep=3pt}
+
+\begin{document}
+
+\begin{tcolorbox}[colback=navy, colframe=navy, coltext=white, arc=4pt, boxrule=0pt, top=11pt, bottom=11pt, left=14pt, right=14pt]
+    {\small\texttt{ACCADEMIA LEARN --- CORSO UNIVERSITARIO: 03 VAGRANT}}\\[0.25cm]
+    {\LARGE\bfseries Lezione 05: Modulo 04: Provisioning Idempotente --- Automatizzare la Configurazione con Shell, Ansible e Docker}\\[0.25cm]
+    {\small\textcolor{cyan!70!white}{Dispensa Accademica \LaTeX/PDF $\bullet$ Sorgente: \texttt{docs/04\_Provisioning\_Idempotente\_Ansible\_e\_Docker.md}}}
+\end{tcolorbox}
+
+\tableofcontents
+\vspace{0.35cm}
+
+\begin{profbox}{Nota Accademica}
+\textbf{Obiettivo per il System Designer}: Una Macchina Virtuale appena accesa da una Box base è un sistema operativo vuoto. Il \textbf{Provisioning} è il processo automatico che trasforma quella VM generica in un Load Balancer, un nodo Kubernetes o un server PostgreSQL configurato e pronto all'uso. Il principio ingegneristico più importante del provisioning è l'\textbf{Idempotenza}: poter eseguire \texttt{vagrant provision} 1, 5 o 50 volte ottenendo sempre lo stesso stato finale pulito senza errori o righe duplicate!
+\end{profbox}
+
+\section{1. Che Cos'è l'Idempotenza (e Perché gli Script Bash Ingenui Falliscono)?}
+
+In matematica e in System Design, un'operazione \$f\$ è \textbf{idempotente} se applicarla più volte produce lo stesso risultato dell'applicarla una sola volta: \$\$f(f(x)) = f(x)\$\$
+
+\subsection{ Esempio di Script di Provisioning NON Idempotente (Pericoloso!)}
+
+\begin{lstlisting}
+# Se esegui "vagrant provision" 3 volte, questo script:
+# 1) Aggiunge 3 volte la stessa riga a /etc/hosts!
+echo "192.168.56.20 db-primary" >> /etc/hosts
+
+# 2) Fallisce con "mkdir: cannot create directory '/var/data': File exists"!
+mkdir /var/data
+\end{lstlisting}
+
+\subsection{ Come Scrivere uno Script Shell 100\% Idempotente e Robusto}
+
+\begin{lstlisting}
+#!/usr/bin/env bash
+# Fail-fast: ferma subito lo script se un comando fallisce (-e),
+# se una variabile non e definita (-u) o se fallisce una pipe (-o pipefail)
+set -euo pipefail
+export DEBIAN_FRONTEND=noninteractive
+
+# 1. mkdir con -p e idempotente (non fallisce se la cartella esiste gia!)
+mkdir -p /var/data
+
+# 2. Controlla con grep prima di aggiungere una riga a un file di configurazione!
+grep -qF "192.168.56.20 db-primary" /etc/hosts || echo "192.168.56.20 db-primary" >> /etc/hosts
+
+# 3. Installa i pacchetti solo se non sono gia installati
+if ! command -v nginx >/dev/null 2>&1; then
+    apt-get update -y
+    apt-get install -y nginx
+fi
+
+systemctl enable --now nginx
+\end{lstlisting}
+
+\section{2. Quando Vengono Eseguiti i Provisioner? (\texttt{run: "once"} vs \texttt{run: "always"})}
+
+Di default, Vagrant esegue i blocchi \texttt{config.vm.provision} **solo la prima volta che la VM viene creata con \texttt{vagrant up}** (o quando chiedi esplicitamente \texttt{vagrant provision} / \texttt{vagrant reload --provision}). Puoi però controllare la frequenza con l'opzione \texttt{run}:
+
+\begin{itemize}
+  \item **Default (\texttt{run: "once"})**: Eseguito solo al primo \texttt{vagrant up} (ideale per installare pacchetti pesanti come Docker, Postgres, Nginx).
+  \item **\texttt{run: "always"}\textbf{: Eseguito }a ogni singolo avvio o \texttt{vagrant reload}** della VM (utilissimo per script leggeri di verifica stato, montaggio dischi temporanei o stampa dell'indirizzo IP a fine boot!).
+  \item **\texttt{run: "never"}**: Non viene eseguito automaticamente a \texttt{vagrant up}, ma solo quando lo chiami per nome con \texttt{vagrant provision --provision-with <nome>} (perfetto per job di backup o reset del database su richiesta!).
+\end{itemize}
+
+\section{3. I 3 Provisioner Principali in Vagrant: Matrice Decisionale}
+
+\par\vspace{4pt}
+{\footnotesize
+\begin{tabularx}{\textwidth}{>{\raggedright\arraybackslash}p{0.24\textwidth} >{\raggedright\arraybackslash}p{0.28\textwidth} >{\raggedright\arraybackslash}X}
+\toprule
+\textbf{Provisioner} & \textbf{Come funziona} & \textbf{Quando sceglierlo nel System Design} \\
+\midrule
+**1. \texttt{shell}**<br>(Inline o script \texttt{.sh} esterno) & Copia lo script nella VM in \texttt{/tmp/vagrant-shell} e lo esegue via SSH con \texttt{sudo} (\texttt{privileged: true} di default). & Bootstrap rapido, installazione di pacchetti base, tuning del kernel (\texttt{sysctl}, \texttt{swapoff}), o per installare Docker/K3s in poche righe. \\
+**2. \texttt{ansible} vs \texttt{ansible\_local}** & Applica un \textbf{Playbook YAML dichiarativo di Ansible} (nativamente idempotente tramite moduli come \texttt{apt}, \texttt{template}, \texttt{systemd}, \texttt{lineinfile}). & \textbf{Standard enterprise per configurazioni complesse multi-macchina}. Usa **\texttt{ansible\_local}*\textit{ se non vuoi dover installare Ansible sul tuo PC Host (Vagrant installa ed esegue Ansible }dentro* la VM stessa!). \\
+**3. \texttt{docker} \& \texttt{docker\_compose}** & Installa automaticamente il Docker Engine dentro la VM Linux, fa il pull delle immagini e avvia i container dichiarati nel \texttt{Vagrantfile}! & \textbf{Architettura Ibrida VM + Container}: usi Vagrant per creare una VM Linux con kernel isolato e quote RAM/CPU fisse, e usi il provisioner \texttt{docker} per farci girare dentro i tuoi microservizi containerizzati! \\
+\bottomrule
+\end{tabularx}}
+\par\vspace{4pt}
+\subsection{Esempio del Provisioner \texttt{ansible\_local} e \texttt{docker} nel \texttt{Vagrantfile}}
+
+\begin{lstlisting}
+Vagrant.configure("2") do |config|
+  config.vm.box = "debian/bookworm64"
+
+  # A) Provisioner Docker: installa Docker nella VM e avvia Redis + Nginx!
+  config.vm.provision "docker" do |d|
+    d.pull_images "redis:7.2-alpine"
+    d.run "redis-cache",
+      image: "redis:7.2-alpine",
+      args: "-p 6379:6379 --read-only"
+  end
+
+  # B) Provisioner Ansible Local: esegue playbook.yml direttamente dentro la VM!
+  config.vm.provision "ansible_local" do |ansible|
+    ansible.playbook = "provisioning/playbook.yml"
+  end
+end
+\end{lstlisting}
+
+
+\end{document}

@@ -1,0 +1,250 @@
+\documentclass[aspectratio=169,10pt]{beamer}
+\usetheme{Madrid}
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage[italian]{babel}
+\usepackage{lmodern}
+\usepackage{booktabs}
+\usepackage{tabularx}
+\usepackage{array}
+\usepackage{xcolor}
+\usepackage{listings}
+
+\definecolor{navy}{HTML}{0F172A}
+\definecolor{academicblue}{HTML}{1D4ED8}
+\definecolor{tealaccent}{HTML}{0F766E}
+\definecolor{warmorange}{HTML}{C2410C}
+\definecolor{softbg}{HTML}{F1F5F9}
+
+\setbeamercolor{palette primary}{bg=navy,fg=white}
+\setbeamercolor{palette secondary}{bg=academicblue,fg=white}
+\setbeamercolor{palette tertiary}{bg=tealaccent,fg=white}
+\setbeamercolor{structure}{fg=academicblue}
+\setbeamercolor{frametitle}{bg=navy,fg=white}
+\setbeamercolor{title}{bg=navy,fg=white}
+\setbeamercolor{block title}{bg=academicblue,fg=white}
+\setbeamercolor{block body}{bg=softbg,fg=black}
+\setbeamercolor{block title example}{bg=tealaccent,fg=white}
+\setbeamercolor{block title alerted}{bg=warmorange,fg=white}
+\setbeamertemplate{navigation symbols}{}
+
+\lstset{
+    basicstyle=\ttfamily\scriptsize,
+    backgroundcolor=\color{softbg},
+    frame=single,
+    rulecolor=\color{navy!25},
+    breaklines=true,
+    columns=fullflexible
+}
+
+\title[CISCO CYBEROPS IOT --- Lez. 03]{Lezione 03: Modulo 03 --- Network Intrusion Analysis (25\% CBROPS)}
+\subtitle{Corso Universitario --- CISCO CYBEROPS IOT}
+\author[Accademia LEARN]{Accademia LEARN}
+\institute[LEARN]{Materiale Didattico Ufficiale}
+\date{A.A. 2026/2027}
+
+\begin{document}
+
+\begin{frame}
+    \titlepage
+\end{frame}
+
+\begin{frame}{Agenda della Lezione 03}
+    \begin{enumerate}
+        \item 1. Anatomia delle Regole Snort \& Suricata
+        \item 2. Regular Expressions (PCRE) per Analisti SOC
+        \item 3. Estrazione Artefatti da PCAP \& Analisi Multi-Protocollo
+        \item 4. Modelli di Analisi delle Intrusioni
+        \item 5. Classificazione degli Alert (Confusion Matrix)
+    \end{enumerate}
+\end{frame}
+
+\begin{frame}[fragile,allowframebreaks]{Inquadramento e Obiettivi}
+Questo modulo copre il dominio \textbf{Network Intrusion Analysis (25\%)} dell'esame \texttt{200-201 CBROPS}. È uno dei moduli più pratici dell'esame: richiede di leggere e scrivere regole \textbf{Snort/Suricata}, applicare \textbf{Regular Expressions (PCRE)}, estrarre artefatti da \textbf{PCAP}, mappare intrusioni con \textbf{Cyber Kill Chain} e \textbf{Diamond Model}, e valutare l'affidabilità degli alert (TP/FP/TN/FN).\par\smallskip
+\end{frame}
+
+\begin{frame}[fragile,allowframebreaks]{1. Anatomia delle Regole Snort \& Suricata}
+Snort (motore IDS/IPS di Cisco Secure Firewall / Firepower) e Suricata condividono una sintassi di base quasi identica composta da \textbf{Rule Header} e \textbf{Rule Options}:\par\smallskip
+\begin{lstlisting}
+[Action] [Protocol] [Src IP] [Src Port] [Dir] [Dst IP] [Dst Port] ( [Rule Options] )
+\end{lstlisting}
+Esempio reale di regola Snort 2/3 per rilevare un download sospetto su HTTP:\par\smallskip
+\begin{lstlisting}
+alert tcp $HOME_NET any -> $EXTERNAL_NET $HTTP_PORTS ( \
+    msg:"MALWARE-CNC Suspicious User-Agent and Binary Download"; \
+    flow:to_server,established; \
+    content:"GET "; depth:4; \
+    content:"/gate.php"; http_uri; nocase; \
+    pcre:"/User-Agent\x3a\s+Mozilla\/4\.0\s+\(compatible;\s+MSIE\s+6\.0\)/iH"; \
+    classtype:trojan-activity; \
+    sid:1000042; rev:2; \
+)
+\end{lstlisting}
+\medskip\textbf{\textcolor{academicblue}{1.1 Rule Header --- Componenti Principali}}\par\smallskip
+\begin{itemize}
+  \item \textbf{Action}:
+  \item \texttt{alert}: genera alert e logga il pacchetto (modalità IDS).
+  \item \texttt{log}: logga il pacchetto senza generare alert.
+  \item \texttt{pass}: ignora il pacchetto.
+  \item \texttt{drop} / \texttt{reject} / \texttt{sdrop}: modalità \textbf{IPS inline} (\texttt{drop} scarta silenziosamente; \texttt{reject} scarta e invia TCP RST o ICMP Unreachable; \texttt{sdrop} scarta senza loggare).
+  \item \textbf{Protocol}: \texttt{tcp}, \texttt{udp}, \texttt{icmp}, \texttt{ip} (in Snort 3 / Suricata anche protocolli applicativi: \texttt{http}, \texttt{dns}, \texttt{tls}, \texttt{smb}).
+  \item \textbf{IP \& Porte}: supportano variabili (\texttt{\$HOME\_NET}, \texttt{\$EXTERNAL\_NET}, \texttt{\$HTTP\_PORTS}), CIDR (\texttt{10.0.0.0/8}), negazione (\texttt{!10.0.0.1}), liste (\texttt{[80,443,8080]}), intervalli (\texttt{1024:65535}).
+  \item \textbf{Direction}: \texttt{->} (unidirezionale, la più comune) oppure \texttt{<>} (bidirezionale). **Non esiste \texttt{<-}!**
+\end{itemize}
+\medskip\textbf{\textcolor{academicblue}{1.2 Rule Options \& Modificatori di Payload Critici}}\par\smallskip
+\par\vspace{4pt}
+{\scriptsize
+\begin{tabularx}{\textwidth}{>{\raggedright\arraybackslash}p{0.32\textwidth} >{\raggedright\arraybackslash}X}
+\toprule
+\textbf{Opzione} & \textbf{Funzione Esatta} \\
+\midrule
+\texttt{msg:"..."} & Descrizione leggibile che appare nell'alert SIEM/IDS \\
+\texttt{flow:to\_server,established} & Verifica che la sessione TCP abbia completato il 3-way handshake e sia diretta al server (riduce drasticamente i False Positive) \\
+\texttt{content:"..."} & Cerca una stringa ASCII o byte esadecimali tra pipe (`\textbackslash{} \\
+\texttt{nocase} & Rende il precedente \texttt{content} case-insensitive \\
+\texttt{offset:N} & Inizia a cercare \texttt{content} saltando i primi \texttt{N} byte dall'inizio del payload \\
+\texttt{depth:N} & Cerca \texttt{content} solo entro i primi \texttt{N} byte a partire da \texttt{offset} \\
+\texttt{distance:N} & Relativo al \textbf{precedente} \texttt{content}: salta \texttt{N} byte dalla fine del match precedente \\
+\texttt{within:N} & Relativo al \textbf{precedente} \texttt{content}: il match deve terminare entro \texttt{N} byte dopo \texttt{distance} \\
+\texttt{fast\_pattern} & Indica al motore multi-pattern (Aho-Corasick) quale \texttt{content} usare per il pre-filtraggio veloce \\
+\texttt{pcre:"/regex/flags"} & Perl Compatible Regular Expression (eseguita solo se i \texttt{content} precedenti fanno match) \\
+\bottomrule
+\end{tabularx}}
+\par\vspace{4pt}
+\begin{exampleblock}{Nota Accademica}
+\textbf{Trappola d'esame}: \texttt{offset}/\texttt{depth} sono \textbf{assoluti} (rispetto all'inizio del payload o del buffer), mentre \texttt{distance}/\texttt{within} sono \textbf{relativi} (rispetto alla fine del \texttt{content} precedente). Inoltre, i byte hex in Snort vanno racchiusi tra pipe \texttt{|4d 5a|} (header \texttt{MZ} di un eseguibile Windows PE).
+\end{exampleblock}
+\end{frame}
+
+\begin{frame}[fragile,allowframebreaks]{2. Regular Expressions (PCRE) per Analisti SOC}
+Le regex sono essenziali sia per le regole Snort/Suricata che per \texttt{grep -E} e query SIEM:\par\smallskip
+\par\vspace{4pt}
+{\scriptsize
+\begin{tabularx}{\textwidth}{>{\raggedright\arraybackslash}p{0.24\textwidth} >{\raggedright\arraybackslash}p{0.28\textwidth} >{\raggedright\arraybackslash}X}
+\toprule
+\textbf{Metacarattere} & \textbf{Significato} & \textbf{Esempio} \\
+\midrule
+\texttt{.} & Qualsiasi carattere tranne newline & \texttt{c.t} -> \texttt{cat}, \texttt{cut}, \texttt{c9t} \\
+\texttt{\^{}} / \texttt{\$} & Inizio / Fine riga (o stringa) & \texttt{\^{}GET } -> inizia con \texttt{GET } \\
+\texttt{*} / \texttt{+} / \texttt{?} & 0 o più / 1 o più / 0 o 1 occorrenza & \texttt{a+} -> \texttt{a}, \texttt{aaa} \\
+\texttt{\{n,m\}} & Da \texttt{n} a \texttt{m} ripetizioni & \texttt{[0-9]\{1,3\}} -> ottetto numerico \\
+\texttt{\textbackslash{}d} / \texttt{\textbackslash{}w} / \texttt{\textbackslash{}s} & Cifra (\texttt{[0-9]}) / Alfanumerico+\texttt{\_} / Spazio & \texttt{\textbackslash{}d\{4\}-\textbackslash{}d\{2\}-\textbackslash{}d\{2\}} -> data ISO \\
+\texttt{[a-f0-9]} / \texttt{[\^{}0-9]} & Classe di caratteri / Classe negata & \texttt{[0-9a-f]\{64\}} -> hash SHA-256 \\
+`(a\textbackslash{} & b)` & Alternanza con gruppo \\
+\texttt{\textbackslash{}} & Escape di caratteri speciali (\texttt{.}, \texttt{?}, \texttt{/}, \texttt{\textbackslash{}}) & \texttt{\textbackslash{}.exe\$} -> termina esattamente con \texttt{.exe} \\
+\bottomrule
+\end{tabularx}}
+\par\vspace{4pt}
+Flag PCRE in Snort: \texttt{/i} (case-insensitive), \texttt{/m} (multiline), \texttt{/s} (dotall, \texttt{.} include \texttt{\textbackslash{}n}), \texttt{/U} (cerca nel buffer \texttt{uri} decodificato in Snort 2).\par\smallskip
+\end{frame}
+
+\begin{frame}[fragile,allowframebreaks]{3. Estrazione Artefatti da PCAP \& Analisi Multi-Protocollo}
+Quando un alert IDS scatta, l'analista deve pivotare sul \textbf{PCAP} per ricostruire l'intera transazione ed estrarre eventuali file trasferiti (eseguibili, documenti, script).\par\smallskip
+\medskip\textbf{\textcolor{academicblue}{3.1 Comandi Reali con \texttt{tshark}, \texttt{tcpdump} e \texttt{Zeek}}}\par\smallskip
+\begin{lstlisting}
+# 1. Estrarre tutti gli oggetti HTTP (es. eseguibili, ZIP, PDF) da un PCAP in una cartella
+tshark -r incident.pcap --export-objects http,/tmp/extracted_http -q
+
+# 2. Estrarre oggetti SMB (movimento laterale / ransomware su porta 445)
+tshark -r incident.pcap --export-objects smb,/tmp/extracted_smb -q
+
+# 3. Ricostruire lo stream TCP #0 in formato ASCII (equivalente a "Follow TCP Stream" di Wireshark)
+tshark -r incident.pcap -q -z follow,tcp,ascii,0
+
+# 4. Verificare i magic bytes e l'hash SHA-256 dei file estratti
+file /tmp/extracted_http/*
+sha256sum /tmp/extracted_http/*
+
+# 5. Elaborare un PCAP con Zeek per generare log strutturati (conn.log, dns.log, http.log, files.log)
+zeek -r incident.pcap
+# Filtrare colonne da conn.log con zeek-cut
+# ...
+\end{lstlisting}
+\medskip\textbf{\textcolor{academicblue}{3.2 Indicatori di Compromissione (IoC) nei Protocolli Comuni}}\par\smallskip
+\begin{itemize}
+  \item \textbf{HTTP}: richieste \texttt{POST} periodiche verso IP raw (senza dominio), User-Agent obsoleti o vuoti, risposte \texttt{200 OK} con magic bytes \texttt{MZ} (\texttt{4D 5A}) o \texttt{PK} (\texttt{50 4B 03 04}) camuffate con estensione \texttt{.jpg}/\texttt{.css} o MIME \texttt{text/plain}.
+  \item \textbf{DNS}: alto volume di query \texttt{NXDOMAIN} (indicatore di \textbf{DGA} --- Domain Generation Algorithm), sottodomini molto lunghi codificati in Base32/Hex (DNS Tunneling), record \texttt{TXT} di grandi dimensioni.
+  \item \textbf{SMB (TCP 445)}: accesso a share amministrative (\texttt{ADMIN\$}, \texttt{C\$}, \texttt{IPC\$}), scrittura di eseguibili remoti + creazione servizi tramite DCE/RPC (\texttt{SVCCTL}).
+  \item \textbf{ICMP}: payload anomalo (dimensione > 64 byte o testo/comandi in chiaro dentro Echo Request/Reply = \textbf{ICMP Tunneling}).
+\end{itemize}
+\end{frame}
+
+\begin{frame}[fragile,allowframebreaks]{4. Modelli di Analisi delle Intrusioni}
+\medskip\textbf{\textcolor{academicblue}{4.1 Lockheed Martin Cyber Kill Chain (7 Fasi)}}\par\smallskip
+\begin{lstlisting}
+1. Reconnaissance  -> Raccolta info (OSINT, port scan, phishing target)
+2. Weaponization   -> Creazione payload (exploit + backdoor in PDF/Office)
+3. Delivery        -> Invio alla vittima (email phishing, USB, drive-by web)
+4. Exploitation    -> Esecuzione codice sfruttando vulnerabilita/macro
+5. Installation    -> Persistenza sull'host (Run key, servizio, web shell)
+6. Command & Control (C2) -> Canale bidirezionale verso server attaccante
+7. Actions on Objectives  -> Esfiltrazione dati, ransomware, sabotaggio OT
+\end{lstlisting}
+\textit{Principio difensivo}: interrompere la catena in una qualsiasi fase impedisce il raggiungimento dell'obiettivo finale (es. bloccare il C2 via DNS/Proxy ferma l'esfiltrazione anche se l'host è stato infettato).\par\smallskip
+\medskip\textbf{\textcolor{academicblue}{4.2 Diamond Model of Intrusion Analysis}}\par\smallskip
+Rappresenta ogni evento di intrusione come un diamante con \textbf{4 vertici core} collegati tra loro:\par\smallskip
+\begin{lstlisting}
+                  [ Adversary ]
+                   /    |    \
+                  /     |     \
+   [ Capability ] ------+------ [ Infrastructure ]
+                  \     |     /
+                   \    |    /
+                   [ Victim ]
+\end{lstlisting}
+\begin{itemize}
+  \item \textbf{Adversary}: l'attore/operatore (spesso inizialmente sconosciuto, collegato tramite clustering di campagne).
+  \item \textbf{Capability}: strumenti, tecniche, exploit, malware utilizzati dall'avversario.
+  \item \textbf{Infrastructure}: risorse fisiche/logiche usate per consegnare la capability (IP C2, domini, email server, botnet).
+  \item \textbf{Victim}: il target (organizzazione, persona, indirizzo IP, PLC industriale).
+  \item \textbf{Meta-Features} (attributi di contorno): Timestamp, Phase (Kill Chain), Result, Direction, Methodology, Resources.
+  \item \textbf{Pivoting}: il valore operativo del Diamond Model è usare un vertice noto (es. hash malware = \textit{Capability}) per scoprire un altro vertice (es. IP C2 = \textit{Infrastructure}) e trovare altre vittime.
+\end{itemize}
+\medskip\textbf{\textcolor{academicblue}{4.3 MITRE ATT\&CK vs Cyber Kill Chain}}\par\smallskip
+\par\vspace{4pt}
+{\scriptsize
+\begin{tabularx}{\textwidth}{>{\raggedright\arraybackslash}p{0.20\textwidth} >{\raggedright\arraybackslash}p{0.22\textwidth} >{\raggedright\arraybackslash}p{0.24\textwidth} >{\raggedright\arraybackslash}X}
+\toprule
+\textbf{Modello} & \textbf{Focus Principale} & \textbf{Granularità} & \textbf{Quando Usarlo} \\
+\midrule
+\textbf{Cyber Kill Chain} & Sequenza lineare esterna -> interna & 7 macro-fasi & Comunicazione executive, mappatura difese perimetrali \\
+\textbf{Diamond Model} & Relazioni tra entità di un singolo evento & 4 vertici + meta-features & Threat Intelligence, pivoting investigativo, clustering campagne \\
+\textbf{MITRE ATT\&CK} & Tattiche (perché) e Tecniche (come) post-compromissione & Matrice dettagliata (Enterprise, Mobile, \textbf{ICS}) & Detection engineering, gap analysis SOC, mappatura comportamenti reali \\
+\bottomrule
+\end{tabularx}}
+\par\vspace{4pt}
+\end{frame}
+
+\begin{frame}[fragile,allowframebreaks]{5. Classificazione degli Alert (Confusion Matrix)}
+\par\vspace{4pt}
+{\scriptsize
+\begin{tabularx}{\textwidth}{>{\raggedright\arraybackslash}p{0.24\textwidth} >{\raggedright\arraybackslash}p{0.28\textwidth} >{\raggedright\arraybackslash}X}
+\toprule
+\textbf{Realtà \textbackslash{} Alert IDS} & \textbf{\textbf{Alert Generato (Positive)}} & \textbf{\textbf{Nessun Alert (Negative)}} \\
+\midrule
+\textbf{Traffico Malevolo (Attack)} & \textbf{True Positive (TP)} --- Rilevamento corretto & \textbf{False Negative (FN)} --- \textbf{PEGGIORE!} Attacco non rilevato \\
+\textbf{Traffico Benigno (Normal)} & \textbf{False Positive (FP)} --- Falso allarme (causa \textit{alert fatigue}) & \textbf{True Negative (TN)} --- Normale operatività \\
+\bottomrule
+\end{tabularx}}
+\par\vspace{4pt}
+\begin{exampleblock}{Nota Accademica}
+\textbf{Trappola d'esame}: Tra tutti i 4 esiti, il \textbf{False Negative (FN)} è il più pericoloso per la sicurezza perché un attacco reale passa inosservato. Tuttavia, un eccesso di \textbf{False Positive (FP)} porta all'\textit{alert fatigue}, facendo ignorare agli analisti anche i True Positive.
+\end{exampleblock}
+\medskip\textbf{\textcolor{academicblue}{5.1 Deterministic vs Probabilistic Analysis}}\par\smallskip
+\begin{itemize}
+  \item \textbf{Deterministic Analysis}: ogni passo è certo e riproducibile; un singolo evento soddisfa esattamente una condizione nota (es. firma Snort su exploit noto, hash SHA-256 identico a malware noto).
+  \item \textbf{Probabilistic Analysis}: si basa su modelli statistici e baseline comportamentali per stimare la probabilità di un attacco (es. anomaly detection, machine learning su traffico cifrato ETA, rilevamento esfiltrazione anomala).
+\end{itemize}
+\end{frame}
+
+\begin{frame}{Riepilogo e Prossimi Passi}
+    \begin{exampleblock}{Metodo di Studio Universitario}
+        \begin{enumerate}
+            \item Rileggi la \textbf{Dispensa PDF} completa e gli appunti Markdown del capitolo.
+            \item Esegui i laboratori pratici nella cartella \texttt{labs/} del corso.
+            \item Mettiti alla prova con i quesiti in \texttt{exam\_prep/} (se presenti) e consulta i testi in \texttt{BOOKS\_FREE\_PDF/}.
+        \end{enumerate}
+    \end{exampleblock}
+\end{frame}
+
+\end{document}

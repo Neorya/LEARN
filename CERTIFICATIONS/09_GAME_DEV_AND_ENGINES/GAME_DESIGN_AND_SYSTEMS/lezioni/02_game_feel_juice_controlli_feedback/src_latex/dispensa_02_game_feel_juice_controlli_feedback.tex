@@ -1,0 +1,234 @@
+\documentclass[11pt,a4paper]{article}
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage[italian]{babel}
+\usepackage{lmodern}
+\usepackage[margin=2.0cm, headheight=15pt]{geometry}
+\usepackage{xcolor}
+\usepackage[most]{tcolorbox}
+\usepackage{listings}
+\usepackage{fancyhdr}
+\usepackage{hyperref}
+\usepackage{booktabs}
+\usepackage{tabularx}
+\usepackage{array}
+\usepackage{enumitem}
+
+\definecolor{navy}{HTML}{0F172A}
+\definecolor{academicblue}{HTML}{1D4ED8}
+\definecolor{tealaccent}{HTML}{0F766E}
+\definecolor{warmorange}{HTML}{C2410C}
+\definecolor{dangerred}{HTML}{B91C1C}
+\definecolor{slate}{HTML}{334155}
+\definecolor{codebg}{HTML}{F8FAFC}
+\definecolor{bluebg}{HTML}{EFF6FF}
+\definecolor{tealbg}{HTML}{F0FDFA}
+\definecolor{warnbg}{HTML}{FFF7ED}
+\definecolor{redbg}{HTML}{FEF2F2}
+
+\hypersetup{colorlinks=true, linkcolor=academicblue, urlcolor=tealaccent}
+\lstset{
+    basicstyle=\ttfamily\footnotesize,
+    backgroundcolor=\color{codebg},
+    frame=single,
+    rulecolor=\color{slate!30},
+    breaklines=true,
+    columns=fullflexible,
+    keepspaces=true,
+    xleftmargin=4pt,
+    xrightmargin=4pt
+}
+
+\pagestyle{fancy}\fancyhf{}
+\fancyhead[L]{\textcolor{slate}{\small\textbf{GAME DESIGN AND SYSTEMS --- Lezione 02}}}
+\fancyhead[R]{\textcolor{slate}{\small Capitolo 02: Game Feel, Juice, Controlli e Feedback}}
+\fancyfoot[C]{\textcolor{slate}{\small Accademia LEARN --- Pagina \thepage}}
+\renewcommand{\headrulewidth}{0.4pt}
+
+\newtcolorbox{defbox}[1]{colback=bluebg, colframe=academicblue, fonttitle=\bfseries, title={#1}, arc=3pt, boxrule=0.8pt, breakable}
+\newtcolorbox{profbox}[1]{colback=tealbg, colframe=tealaccent, fonttitle=\bfseries, title={#1}, arc=3pt, boxrule=0.8pt, breakable}
+\newtcolorbox{trapbox}[1]{colback=redbg, colframe=dangerred, fonttitle=\bfseries, title={#1}, arc=3pt, boxrule=0.8pt, breakable}
+
+\setlength{\parskip}{0.5em}
+\setlength{\parindent}{0pt}
+\setlist[itemize]{leftmargin=1.4em, itemsep=2pt, topsep=3pt}
+\setlist[enumerate]{leftmargin=1.6em, itemsep=2pt, topsep=3pt}
+
+\begin{document}
+
+\begin{tcolorbox}[colback=navy, colframe=navy, coltext=white, arc=4pt, boxrule=0pt, top=11pt, bottom=11pt, left=14pt, right=14pt]
+    {\small\texttt{ACCADEMIA LEARN --- CORSO UNIVERSITARIO: GAME DESIGN AND SYSTEMS}}\\[0.25cm]
+    {\LARGE\bfseries Lezione 02: Capitolo 02: Game Feel, Juice, Controlli e Feedback}\\[0.25cm]
+    {\small\textcolor{cyan!70!white}{Dispensa Accademica \LaTeX/PDF $\bullet$ Sorgente: \texttt{docs/02\_game\_feel\_juice\_controlli\_feedback.md}}}
+\end{tcolorbox}
+
+\tableofcontents
+\vspace{0.35cm}
+
+\section{1. Che cos'è il Game Feel?}
+
+Definito in modo rigoroso da Steve Swink (\textit{Game Feel: A Game Designer's Guide to Virtual Sensation}, 2008), il \textbf{Game Feel} è la sensazione cinestetica tattile che si prova manipolando un oggetto digitale in tempo reale. È il motivo per cui far saltare Mario in \textit{Super Mario 64} o dashare in \textit{Celeste} è divertente persino in una stanza vuota senza nemici né obiettivi.
+
+Swink identifica \textbf{tre pilastri} che, intersecandosi, creano il Game Feel:
+
+Se manca il controllo in tempo reale (es. gioco a turni), si parla di \textit{Juice} e \textit{UI Feel}, non di Game Feel cinestetico puro. Se manca lo spazio simulato (es. cursore del mouse sul desktop), manca la percezione di peso e materia.
+
+\section{2. Latenza, Frame Data e Psicologia della Risposta}
+
+L'essere umano percepisce la causalità immediata entro una finestra strettissima:
+
+\begin{itemize}
+  \item \textbf{< 50 ms (1--3 frame a 60 FPS):} Percezione di risposta istantanea e "croccante" (\textit{snappy}).
+  \item \textbf{50--100 ms (3--6 frame a 60 FPS):} Accettabile per giochi con inerzia pesante (es. \textit{Red Dead Redemption 2}, \textit{Dark Souls}), ma già percepibile come "pesante" in un platformer o fighting game.
+  \item \textbf{> 120 ms (> 7 frame a 60 FPS):} Il sistema viene percepito come rotto, "gommoso" o \textit{sluggish}.
+\end{itemize}
+
+\subsection{2.1 Anatomia del Frame Data (Azioni e Combattimento)}
+
+Ogni azione discreta (un pugno, una spadata, una schivata) si divide in \textbf{tre fasi temporali} misurate in frame (tipicamente a 60 FPS, dove \$1 \textbackslash{}text\{ frame\} \textbackslash{}approx 16.67\textbackslash{}text\{ ms\}\$):
+
+\par\vspace{4pt}
+{\footnotesize
+\begin{tabularx}{\textwidth}{>{\raggedright\arraybackslash}p{0.24\textwidth} >{\raggedright\arraybackslash}p{0.28\textwidth} >{\raggedright\arraybackslash}X}
+\toprule
+\textbf{Fase} & \textbf{Significato} & \textbf{Ruolo nel Game Feel} \\
+\midrule
+\textbf{Startup (Anticipation)} & Frame tra la pressione del tasto e il momento in cui l'azione diventa efficace. & Comunica il \textbf{peso} dell'arma e offre \textbf{telegraphing} leggibile (sia al giocatore che all'avversario). \\
+\textbf{Active} & Frame in cui la hitbox è attiva o l'invulnerabilità (i-frames) è in corso. & Determina la finestra di impatto effettivo. \\
+\textbf{Recovery (Follow-through)} & Frame dopo la fine dell'effetto prima di poter agire di nuovo. & Introduce \textbf{impegno e rischio} (\textit{commitment}). Un attacco pesante ha recovery lunga, rendendolo punibile se va a vuoto. \\
+\bottomrule
+\end{tabularx}}
+\par\vspace{4pt}
+\begin{profbox}{Nota Accademica}
+\textbf{Cancel Windows:} Nei giochi d'azione reattivi (\textit{Devil May Cry}, \textit{Hades}, \textit{Hollow Knight}), i frame finali di Recovery possono spesso essere \textbf{cancellati} (\textit{animation cancel}) tramite una schivata o un salto, restituendo controllo immediato senza sacrificare la sensazione di peso.
+\end{profbox}
+
+\section{3. Tecniche di "Perdono" dell'Input (Player Forgiveness)}
+
+I giocatori umani non sono precisi al singolo millisecondo. I migliori giochi applicano micro-aiuti invisibili che fanno sentire il giocatore più abile e i controlli "giusti" anziché letterali.
+
+\subsection{3.1 Coyote Time (Grace Period)}
+
+Permette al giocatore di eseguire un salto per un brevissimo intervallo (\textbf{80--120 ms}, ovvero 5--7 frame a 60 FPS) \textit{dopo} aver camminato oltre il bordo di una piattaforma. Senza Coyote Time, premere salto 2 frame dopo aver lasciato il bordo fa cadere il personaggio nel vuoto, generando frustrazione percepita come "il tasto non ha funzionato".
+
+\subsection{3.2 Input Buffering}
+
+Registra la pressione di un tasto (es. Salto o Attacco) per \textbf{100--150 ms} prima che il personaggio possa effettivamente eseguire l'azione (es. mentre sta ancora atterrando o finendo un'animazione). Non appena la condizione diventa valida (tocca terra), l'azione parte al frame esatto 0.
+
+\subsection{3.3 Corner Correction \& Ledge Forgiveness}
+
+\begin{itemize}
+  \item \textbf{Corner Correction (Head Bonk):} Se la testa del personaggio sfiora per pochi pixel l'angolo di una piattaforma durante un salto verticale, il motore sposta dolcemente il personaggio di lato anziché bloccarne lo slancio (\textit{Celeste}, \textit{Super Mario Bros.}).
+  \item \textbf{Hitbox / Hurtbox Asimmetriche:} Nei giochi single-player action/bullet-hell, la \textit{hurtbox} del giocatore è spesso \textbf{più piccola} dello sprite visibile (per evitare colpi percepiti come ingiusti), mentre la \textit{hitbox} degli attacchi del giocatore è leggermente \textbf{più generosa}.
+\end{itemize}
+
+\section{4. Fisica del Salto e Curve di Movimento}
+
+Una fisica realistica newtoniana (\$g = 9.81\textbackslash{}text\{ m/s\}\^{}2\$, parabola simmetrica) produce salti \textbf{galleggianti} (\textit{floaty}) e poco reattivi nei videogiochi. I platformer di riferimento (\textit{Mario}, \textit{Celeste}, \textit{Hollow Knight}) usano una fisica \textbf{intenzionalmente non realistica}.
+
+\subsection{4.1 Formula Parametrica del Salto (Design-Driven Physics)}
+
+Anziché calibrare a tentativi velocità iniziale \$v\_0\$ e gravità \$g\$, il designer definisce direttamente \textbf{altezza massima del salto} \$h\$ (in metri o tile) e \textbf{tempo per raggiungere l'apice} \$t\_\{\textbackslash{}text\{apex\}\}\$ (in secondi). Da questi due parametri si derivano matematicamente \$g\$ e \$v\_0\$:
+
+\$\$g = \textbackslash{}frac\{2h\}\{t\_\{\textbackslash{}text\{apex\}\}\^{}2\} \textbackslash{}qquad \textbackslash{}text\{e\} \textbackslash{}qquad v\_0 = \textbackslash{}frac\{2h\}\{t\_\{\textbackslash{}text\{apex\}\}\}\$\$
+
+\textbf{Esempio concreto:} Vogliamo un salto alto \$h = 4\textbackslash{}text\{ tile\}\$ (\$4\textbackslash{}text\{ m\}\$) che raggiunga l'apice in \$t\_\{\textbackslash{}text\{apex\}\} = 0.35\textbackslash{}text\{ s\}\$:
+
+\begin{itemize}
+  \item \$g = \textbackslash{}frac\{2 \textbackslash{}times 4\}\{0.35\^{}2\} = \textbackslash{}frac\{8\}\{0.1225\} \textbackslash{}approx 65.3\textbackslash{}text\{ m/s\}\^{}2\$ (oltre 6 volte la gravità terrestre!)
+  \item \$v\_0 = \textbackslash{}frac\{2 \textbackslash{}times 4\}\{0.35\} \textbackslash{}approx 22.86\textbackslash{}text\{ m/s\}\$
+\end{itemize}
+
+\subsection{4.2 Quattro Modificatori Essenziali del Salto}
+
+\begin{enumerate}
+  \item \textbf{Gravità Asimmetrica (Fall Multiplier):} Durante la discesa (\$v\_y < 0\$), si moltiplica la gravità per \texttt{1.5x--2.2x}. La caduta è più rapida della salita, eliminando l'effetto "luna" e dando peso all'atterraggio.
+  \item \textbf{Variable Jump Height (Jump Cut):} Se il giocatore rilascia il tasto Salto prima dell'apice, la velocità verticale viene moltiplicata per \texttt{0.4--0.5} (o la gravità viene aumentata di \texttt{2.5x}), consentendo salti bassi e precisi.
+  \item \textbf{Apex Hang Time (Anti-Gravity Apex):} Quando \$|v\_y| < \textbackslash{}text\{threshold\}\$ vicino all'apice, la gravità si riduce temporaneamente (es. \texttt{0.5x}) e l'accelerazione orizzontale aumenta leggermente, regalando una frazione di secondo extra per correggere l'atterraggio.
+  \item \textbf{Terminal Velocity (Clamp Caduta):} Si impone una velocità massima di caduta per garantire che il giocatore abbia sempre tempo di reagire e per evitare tunneling delle collisioni.
+\end{enumerate}
+
+\section{5. Juice: Amplificare il Feedback Sensoriale}
+
+Il termine \textbf{Juice} (reso celebre dal talk \textit{"Juice It or Lose It"} di Martin Jonasson e Petri Purho) indica l'insieme di micro-reazioni visive, sonore e cinematiche non strettamente necessarie alle regole del gioco, ma fondamentali per renderlo vivo, tangibile e gratificante.
+
+\subsection{5.1 Gli Strumenti Principali del Juice}
+
+\par\vspace{4pt}
+{\footnotesize
+\begin{tabularx}{\textwidth}{>{\raggedright\arraybackslash}p{0.24\textwidth} >{\raggedright\arraybackslash}p{0.28\textwidth} >{\raggedright\arraybackslash}X}
+\toprule
+\textbf{Tecnica} & \textbf{Come Funziona} & \textbf{Impatto Percettivo} \\
+\midrule
+\textbf{Hitstop (Freeze Frames)} & Congela animazioni/fisica per \textbf{30--100 ms} (2--6 frame) al momento di un impatto pesante. & Comunica forza bruta e "massa" dell'impatto (\textit{Street Fighter}, \textit{Zelda: Wind Waker}, \textit{Hollow Knight}). \\
+\textbf{Screen Shake (Trauma-Based)} & Scuote la camera usando un valore \texttt{trauma} in \$[0, 1]\$ che decade linearmente nel tempo, applicando offset proporzionale a \texttt{trauma\^{}2} o \texttt{trauma\^{}3} con rumore Perlin. & Rende le esplosioni e i colpi fisicamente potenti. La curva quadratica/cubica rende i piccoli scossoni delicati e i grandi drammatici. \\
+\textbf{Squash \& Stretch} & Deformazione temporanea della scala (es. \texttt{(1.25, 0.75)} all'atterraggio, \texttt{(0.8, 1.25)} al decollo) con ritorno elastico tramite \textit{lerp} o \textit{spring}. & Principio classico dell'animazione Disney; rende i personaggi organici e reattivi. \\
+\textbf{Hit Flash \& Knockback} & Flash bianco puro (1--3 frame) sullo sprite/materiale del nemico colpito + spinta direzionale. & Conferma istantaneamente che il colpo è andato a segno anche nel caos visivo. \\
+\textbf{Particelle Contestuali} & Sbuffi di polvere al salto/atterraggio/frenata, scintille su metallo, detriti persistenti. & Ancora il personaggio al mondo fisico (\textit{grounding}). \\
+\textbf{Audio Reattivo (Pitch/Layering)} & Variazione casuale del pitch (\$\textbackslash{}pm 5\textbackslash{}\%--10\textbackslash{}\%\$) per suoni ripetuti (passi, spari) + layering (impatto basso + croccantezza alta + coda). & Evita l'effetto "mitragliatrice robotica" e rinforza il peso percepito. \\
+\textbf{Rumble / Haptics} & Vibrazione differenziata su motore a bassa frequenza (urti pesanti) e alta frequenza (attrito, scivolate). & Coinvolge direttamente il senso tattile. \\
+\bottomrule
+\end{tabularx}}
+\par\vspace{4pt}
+\subsection{5.2 Implementazione Concettuale dello Screen Shake Basato su Trauma}
+
+\begin{lstlisting}
+# Pseudocodice agnostico per Screen Shake (modello Squirrel Eiserloh - GDC 2016)
+class CameraShake:
+    trauma = 0.0          # [0.0, 1.0]
+    trauma_decay = 1.8    # Decadimento al secondo
+    max_offset = 18.0     # Pixel massimi di spostamento
+    max_roll = 0.05       # Radianti massimi di rotazione
+
+    def add_trauma(self, amount):
+        self.trauma = min(1.0, self.trauma + amount)
+
+    def update(self, dt, time):
+        if self.trauma > 0.0:
+            self.trauma = max(0.0, self.trauma - self.trauma_decay * dt)
+            shake = self.trauma ** 2  # Curva non lineare!
+            offset_x = self.max_offset * shake * perlin_noise(seed=1, t=time * 25.0)
+            offset_y = self.max_offset * shake * perlin_noise(seed=2, t=time * 25.0)
+            rotation = self.max_roll * shake * perlin_noise(seed=3, t=time * 25.0)
+            apply_camera_transform(offset_x, offset_y, rotation)
+\end{lstlisting}
+
+\section{6. Camera Design}
+
+La camera è gli occhi del giocatore: una camera rigida incollata al centro del personaggio causa motion sickness, nasconde ciò che c'è davanti e genera movimenti verticali fastidiosi ad ogni salto.
+
+\subsection{Tecniche Fondamentali di Camera 2D/3D}
+
+\begin{enumerate}
+  \item \textbf{Deadzone (Camera Window):} Un rettangolo centrale dentro cui il personaggio può muoversi liberamente senza spostare la camera; la camera si muove solo quando il personaggio spinge i bordi della deadzone.
+  \item \textbf{Lookahead (Anticipazione):} Sposta il punto focale leggermente davanti alla direzione in cui il personaggio guarda o corre, offrendo al giocatore più spazio visivo per reagire agli ostacoli in arrivo.
+  \item \textbf{Platform Snapping (Vertical Lock):} Nei platformer, la camera non segue ogni singolo salto verso l'alto, ma aggiorna la sua coordinata Y in modo morbido solo quando il personaggio \textbf{atterra} su una nuova quota o esce dalla deadzone verticale.
+  \item \textbf{Damping Esponenziale Frame-Rate Independent:} Per interpolare la camera verso il target senza dipendere dal frame rate, usare: \$\$\textbackslash{}text\{pos\} = \textbackslash{}text\{lerp\}\textbackslash{}left(\textbackslash{}text\{pos\}, \textbackslash{}text\{target\}, 1 - e\^{}\{-\textbackslash{}lambda \textbackslash{}cdot \textbackslash{}Delta t\}\textbackslash{}right)\$\$ (usare \texttt{lerp(pos, target, 0.1)} direttamente varia al variare degli FPS!).
+\end{enumerate}
+
+\section{7. Anti-Pattern Comuni nel Game Feel e Juice}
+
+\par\vspace{4pt}
+{\footnotesize
+\begin{tabularx}{\textwidth}{>{\raggedright\arraybackslash}p{0.24\textwidth} >{\raggedright\arraybackslash}p{0.28\textwidth} >{\raggedright\arraybackslash}X}
+\toprule
+\textbf{Anti-Pattern} & \textbf{Descrizione del Problema} & \textbf{Soluzione Corretta} \\
+\midrule
+\textbf{Over-Juicing (Rumore Visivo)} & Screen shake eccessivo, flash continui e troppe particelle che oscurano hitbox e proiettili nemici. & Gerarchia visiva rigorosa: il gameplay (proiettili, nemici) ha sempre priorità sul juice. Fornire opzioni di accessibilità per ridurre/disattivare lo screen shake. \\
+\textbf{Juice come Cerotto} & Aggiungere particelle e suoni sopra controlli lenti e fisica scadente sperando che "sembri divertente". & Validare il Game Feel in \textbf{greybox muto} prima di aggiungere qualsiasi elemento di juice. \\
+\textbf{Input Non Reattivo per Estetica} & Prioritizzare animazioni realistiche lunghe (es. girarsi in 20 frame) rispetto alla risposta immediata dei controlli in un gioco action. & Compromesso controllato: avviare subito il movimento logico e raccordare l'animazione tramite blending rapido o cancel windows. \\
+\textbf{Hitstop Applicato all'Input} & Ignorare gli input del giocatore durante i freeze frames di hitstop, causando "tasti mangiati". & Congelare animazione/fisica ma \textbf{continuare a bufferizzare gli input} durante l'hitstop. \\
+\bottomrule
+\end{tabularx}}
+\par\vspace{4pt}
+\section{8. Checklist di Revisione del Capitolo}
+
+\begin{itemize}
+  \item [ ] Sai calcolare \$g\$ e \$v\_0\$ a partire da altezza desiderata \$h\$ e tempo all'apice \$t\_\{\textbackslash{}text\{apex\}\}\$?
+  \item [ ] Sai spiegare la differenza tra \textit{Coyote Time} e \textit{Input Buffering} e perché entrambi sono essenziali?
+  \item [ ] Perché lo Screen Shake usa \texttt{trauma\^{}2} o \texttt{trauma\^{}3} anziché \texttt{trauma} lineare?
+  \item [ ] Perché \texttt{lerp(a, b, 1 - exp(-lambda * dt))} è preferibile a \texttt{lerp(a, b, 0.1)}?
+\end{itemize}
+
+
+\end{document}

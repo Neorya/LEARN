@@ -1,0 +1,236 @@
+\documentclass[11pt,a4paper]{article}
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage[italian]{babel}
+\usepackage{lmodern}
+\usepackage[margin=2.0cm, headheight=15pt]{geometry}
+\usepackage{xcolor}
+\usepackage[most]{tcolorbox}
+\usepackage{listings}
+\usepackage{fancyhdr}
+\usepackage{hyperref}
+\usepackage{booktabs}
+\usepackage{tabularx}
+\usepackage{array}
+\usepackage{enumitem}
+
+\definecolor{navy}{HTML}{0F172A}
+\definecolor{academicblue}{HTML}{1D4ED8}
+\definecolor{tealaccent}{HTML}{0F766E}
+\definecolor{warmorange}{HTML}{C2410C}
+\definecolor{dangerred}{HTML}{B91C1C}
+\definecolor{slate}{HTML}{334155}
+\definecolor{codebg}{HTML}{F8FAFC}
+\definecolor{bluebg}{HTML}{EFF6FF}
+\definecolor{tealbg}{HTML}{F0FDFA}
+\definecolor{warnbg}{HTML}{FFF7ED}
+\definecolor{redbg}{HTML}{FEF2F2}
+
+\hypersetup{colorlinks=true, linkcolor=academicblue, urlcolor=tealaccent}
+\lstset{
+    basicstyle=\ttfamily\footnotesize,
+    backgroundcolor=\color{codebg},
+    frame=single,
+    rulecolor=\color{slate!30},
+    breaklines=true,
+    columns=fullflexible,
+    keepspaces=true,
+    xleftmargin=4pt,
+    xrightmargin=4pt
+}
+
+\pagestyle{fancy}\fancyhf{}
+\fancyhead[L]{\textcolor{slate}{\small\textbf{ISFCE CCE --- Lezione 04}}}
+\fancyhead[R]{\textcolor{slate}{\small 04 --- File Recovery, Carving, Artifacts \& Decryption}}
+\fancyfoot[C]{\textcolor{slate}{\small Accademia LEARN --- Pagina \thepage}}
+\renewcommand{\headrulewidth}{0.4pt}
+
+\newtcolorbox{defbox}[1]{colback=bluebg, colframe=academicblue, fonttitle=\bfseries, title={#1}, arc=3pt, boxrule=0.8pt, breakable}
+\newtcolorbox{profbox}[1]{colback=tealbg, colframe=tealaccent, fonttitle=\bfseries, title={#1}, arc=3pt, boxrule=0.8pt, breakable}
+\newtcolorbox{trapbox}[1]{colback=redbg, colframe=dangerred, fonttitle=\bfseries, title={#1}, arc=3pt, boxrule=0.8pt, breakable}
+
+\setlength{\parskip}{0.5em}
+\setlength{\parindent}{0pt}
+\setlist[itemize]{leftmargin=1.4em, itemsep=2pt, topsep=3pt}
+\setlist[enumerate]{leftmargin=1.6em, itemsep=2pt, topsep=3pt}
+
+\begin{document}
+
+\begin{tcolorbox}[colback=navy, colframe=navy, coltext=white, arc=4pt, boxrule=0pt, top=11pt, bottom=11pt, left=14pt, right=14pt]
+    {\small\texttt{ACCADEMIA LEARN --- CORSO UNIVERSITARIO: ISFCE CCE}}\\[0.25cm]
+    {\LARGE\bfseries Lezione 04: 04 --- File Recovery, Carving, Artifacts \& Decryption}\\[0.25cm]
+    {\small\textcolor{cyan!70!white}{Dispensa Accademica \LaTeX/PDF $\bullet$ Sorgente: \texttt{docs/04\_file\_recovery\_carving\_artifacts\_decryption.md}}}
+\end{tcolorbox}
+
+\tableofcontents
+\vspace{0.35cm}
+
+\begin{profbox}{Nota Accademica}
+\textbf{Peso indicativo d'esame}: \textasciitilde{}25\% (scritto + parte centrale dell'analisi nei 3 Practical Test Media CCE).
+
+\textbf{Obiettivo}: Recuperare file eliminati o rinominati tramite firme binarie e data carving, analizzare gli artefatti forensi Windows critici (Registry, LNK, Shellbags, Prefetch, Recycle Bin, Browser, EVTX), estrarre metadati EXIF/Office/PDF e gestire file cifrati/protetti da password.
+\end{profbox}
+
+\section{1. File Signatures (Magic Bytes) e Signature Analysis}
+
+Un errore classico del principiante è fidarsi dell'estensione del file (es. \texttt{.txt}, \texttt{.jpg}, \texttt{.dll}). Nei test pratici CCE i sospettati \textbf{rinominano sistematicamente i file} (es. un archivio ZIP rinominato in \texttt{.jpg} o un PDF rinominato in \texttt{.dat}).
+
+\subsection{Tabella dei Magic Bytes Fondamentali per l'Esame CCE}
+
+\par\vspace{4pt}
+{\footnotesize
+\begin{tabularx}{\textwidth}{>{\raggedright\arraybackslash}p{0.16\textwidth} >{\raggedright\arraybackslash}X >{\raggedright\arraybackslash}X >{\raggedright\arraybackslash}X >{\raggedright\arraybackslash}X}
+\toprule
+\textbf{Tipo File} & \textbf{Estensione} & \textbf{Header (Magic Bytes Hex)} & \textbf{ASCII} & \textbf{Footer (Trailer Hex)} \\
+\midrule
+\textbf{JPEG} & \texttt{.jpg}, \texttt{.jpeg} & \texttt{FF D8 FF E0} / \texttt{FF D8 FF E1} (EXIF) & \texttt{à} / \texttt{á} & **\texttt{FF D9}** \\
+\textbf{PNG} & \texttt{.png} & \texttt{89 50 4E 47 0D 0A 1A 0A} & \texttt{.PNG....} & \texttt{49 45 4E 44 AE 42 60 82} (\texttt{IEND}) \\
+\textbf{GIF} & \texttt{.gif} & \texttt{47 49 46 38 37 61} / \texttt{47 49 46 38 39 61} & \texttt{GIF87a} / \texttt{GIF89a} & \texttt{00 3B} \\
+\textbf{PDF} & \texttt{.pdf} & \texttt{25 50 44 46 2D} & \texttt{\%PDF-} & \texttt{25 25 45 4F 46} (\texttt{\%\%EOF}) \\
+\textbf{ZIP / OOXML} & \texttt{.zip}, \texttt{.docx}, \texttt{.xlsx}, \texttt{.pptx} & **\texttt{50 4B 03 04}** & \texttt{PK..} & \texttt{50 4B 05 06} (+18B EOCD) \\
+\textbf{OLE2 (Legacy Office)} & \texttt{.doc}, \texttt{.xls}, \texttt{.ppt}, \texttt{.msg} & **\texttt{D0 CF 11 E0 A1 B1 1A E1}** & (DOCFILE) & Nessuno fisso (FAT interna) \\
+\textbf{Windows PE (EXE/DLL)} & \texttt{.exe}, \texttt{.dll} & \texttt{4D 5A} (+ \texttt{50 45 00 00} a PE offset) & \texttt{MZ} ... \texttt{PE..} & Nessuno fisso \\
+\textbf{Windows Shortcut} & \texttt{.lnk} & \texttt{4C 00 00 00 01 14 02 00} & \texttt{L.......} & Nessuno fisso \\
+\textbf{SQLite 3 DB} & \texttt{.sqlite}, \texttt{.db} & \texttt{53 51 4C 69 74 65 20 66 6F 72 6D 61 74 20 33 00} & \texttt{SQLite format 3.} & Nessuno fisso \\
+\textbf{Windows Registry Hive} & \texttt{SAM}, \texttt{SYSTEM}, \texttt{NTUSER.DAT} & \texttt{72 65 67 66} & \texttt{regf} & Nessuno fisso \\
+\textbf{Windows EVTX Log} & \texttt{.evtx} & \texttt{45 6C 66 46 69 6C 65 00} & \texttt{ElfFile.} & Nessuno fisso \\
+\textbf{RAR v4 / v5} & \texttt{.rar} & \texttt{52 61 72 21 1A 07 00} / \texttt{...01 00} & \texttt{Rar!...} & Variabile \\
+\textbf{7-Zip} & \texttt{.7z} & \texttt{37 7A BC AF 27 1C} & \texttt{7z'.} & Nessuno fisso \\
+\bottomrule
+\end{tabularx}}
+\par\vspace{4pt}
+\begin{profbox}{Nota Accademica}
+\textbf{Trappola d'esame}: Un file \texttt{.docx}, \texttt{.xlsx} o \texttt{.pptx} ha lo **stesso magic byte \texttt{50 4B 03 04} (\texttt{PK..}) di un normale file \texttt{.zip}** perché Office Open XML (OOXML) è fisicamente un archivio ZIP contenente file XML (\texttt{[Content\_Types].xml}, \texttt{word/document.xml}, \texttt{docProps/core.xml}). Inoltre, un JPEG può contenere un'anteprima EXIF con un proprio footer \texttt{FF D9} \textbf{interno}: fermare il carving al primo \texttt{FF D9} troncherebbe l'immagine reale!
+\end{profbox}
+
+\section{2. File Recovery vs File Carving}
+
+\par\vspace{4pt}
+{\footnotesize
+\begin{tabularx}{\textwidth}{>{\raggedright\arraybackslash}p{0.20\textwidth} >{\raggedright\arraybackslash}p{0.22\textwidth} >{\raggedright\arraybackslash}p{0.24\textwidth} >{\raggedright\arraybackslash}X}
+\toprule
+\textbf{Tecnica} & \textbf{Quando Funziona} & \textbf{Come Opera} & \textbf{Limiti} \\
+\midrule
+\textbf{File System Recovery (Metadata-based)} & Il record MFT (NTFS) o la Directory Entry (FAT) del file eliminato esiste ancora e i cluster non sono stati sovrascritti. & Ricostruisce il file seguendo i Data Runs (NTFS) o i cluster contigui (FAT), preservando \textbf{nome originale, percorso e timestamp}. & Fallisce se il record MFT è stato riutilizzato o sovrascritto, o se il file system è stato riformattato. \\
+\textbf{File Carving (Content-based)} & Metadati del file system assenti, corrotti o sovrascritti (es. unallocated space, disk formattato). & Scansiona i byte grezzi cercando \textbf{Header/Footer} o \textbf{Header/MaxSize} (o analisi strutturale interna). & \textbf{Perde nome file originale e timestamp} del file system; i file \textbf{frammentati} su più cluster non contigui risultano corrotti con carving base. \\
+\bottomrule
+\end{tabularx}}
+\par\vspace{4pt}
+\subsection{Strategie di Carving e Comandi CLI}
+
+\begin{enumerate}
+  \item \textbf{Header-Footer Carving}: cerca header (es. \texttt{FF D8 FF}) fino al footer (\texttt{FF D9}).
+  \item \textbf{Header-Maximum Size Carving}: per formati senza footer univoco (es. OLE2, SQLite), estrae fino a una dimensione massima predefinita.
+  \item \textbf{File Structure-Based Carving}: interpreta i campi interni (es. chunk \texttt{IEND} PNG, \textit{End of Central Directory} ZIP, tabella \texttt{xref} PDF).
+\end{enumerate}
+
+\begin{lstlisting}
+# Identificazione rapida signature mismatch su tutti i file estratti
+file /mnt/extracted/*
+
+# Carving con Scalpel (configurazione esplicita in /etc/scalpel/scalpel.conf)
+scalpel -c /tmp/scalpel_custom.conf -o /tmp/carved_out /tmp/unallocated.bin
+
+# Carving con Foremost
+foremost -t jpg,pdf,zip,png -i /tmp/unallocated.bin -o /tmp/foremost_out
+
+# Carving manuale di un file conoscendo offset iniziale e dimensione (es. offset 40960, size 12480 byte)
+dd if=/tmp/evidence.raw bs=1 skip=40960 count=12480 of=/tmp/carved_manual.jpg
+\end{lstlisting}
+
+\section{3. Windows Forensic Artifacts (Essenziali per il CCE)}
+
+I 3 Practical Test Media del CCE riguardano frequentemente immagini Windows (o volumi FAT/NTFS con artefatti utente). Ecco la mappa degli artefatti ad altissimo valore probatorio:
+
+\subsection{A. Windows Registry Hives}
+
+Percorso principale: \texttt{C:\textbackslash{}Windows\textbackslash{}System32\textbackslash{}config\textbackslash{}} (hive di sistema) e \texttt{C:\textbackslash{}Users\textbackslash{}<user>\textbackslash{}} (hive utente).
+
+\par\vspace{4pt}
+{\footnotesize
+\begin{tabularx}{\textwidth}{>{\raggedright\arraybackslash}p{0.24\textwidth} >{\raggedright\arraybackslash}p{0.28\textwidth} >{\raggedright\arraybackslash}X}
+\toprule
+\textbf{Hive} & \textbf{Percorso Chiave} & \textbf{Informazioni Forensi Critiche} \\
+\midrule
+**\texttt{SYSTEM}** & \texttt{ControlSet001\textbackslash{}Control\textbackslash{}ComputerName\textbackslash{}ComputerName} & Hostname della macchina. \\
+**\texttt{SYSTEM}** & \texttt{ControlSet001\textbackslash{}Control\textbackslash{}TimeZoneInformation} & \textbf{Fuso orario del sistema} (obbligatorio per interpretare i timestamp FAT/locali!). \\
+**\texttt{SYSTEM}** & \texttt{ControlSet001\textbackslash{}Enum\textbackslash{}USBSTOR} \& \texttt{MountedDevices} & \textbf{Dispositivi USB collegati}: produttore, modello, \textbf{Serial Number}, lettera di unità assegnata, prima/ultima connessione. \\
+**\texttt{SOFTWARE}** & \texttt{Microsoft\textbackslash{}Windows NT\textbackslash{}CurrentVersion} & Versione OS, Build, \texttt{InstallDate} (Unix epoch), \texttt{RegisteredOwner}. \\
+**\texttt{SAM}** & \texttt{SAM\textbackslash{}Domains\textbackslash{}Account\textbackslash{}Users} & Account locali, RID, ultimo login, numero di login, password reset, account disabilitati. \\
+**\texttt{NTUSER.DAT}** & \texttt{Software\textbackslash{}Microsoft\textbackslash{}Windows\textbackslash{}CurrentVersion\textbackslash{}Explorer\textbackslash{}RecentDocs} & File aperti recentemente dall'utente (ordinati per MRU --- Most Recently Used). \\
+**\texttt{NTUSER.DAT}** & \texttt{...\textbackslash{}Explorer\textbackslash{}UserAssist} & Programmi GUI eseguiti dall'utente (nomi codificati in \textbf{ROT-13}!), conteggio esecuzioni e ultimo timestamp. \\
+**\texttt{NTUSER.DAT}** & \texttt{...\textbackslash{}Explorer\textbackslash{}TypedPaths} \& \texttt{RunMRU} & Percorsi digitati in Esplora Risorse e comandi digitati in \textit{Esegui} (\texttt{Win+R}). \\
+**\texttt{UsrClass.dat}** & \texttt{Local Settings\textbackslash{}Software\textbackslash{}Microsoft\textbackslash{}Windows\textbackslash{}Shell\textbackslash{}BagMRU} & \textbf{Shellbags}: prova che l'utente ha navigato una cartella (anche se la cartella era su chiavetta USB o è stata \textbf{eliminata}!). \\
+\bottomrule
+\end{tabularx}}
+\par\vspace{4pt}
+\subsection{B. Artefatti di Esecuzione, Accesso File e Cancellazione}
+
+\begin{itemize}
+  \item \textbf{LNK Files (Shortcut)} (\texttt{\%APPDATA\%\textbackslash{}Microsoft\textbackslash{}Windows\textbackslash{}Recent\textbackslash{}*.lnk}): creati automaticamente da Windows quando un utente apre un file locale o remoto. Contengono: percorso completo del target, MACB timestamps del file target, Volume Serial Number, NetBIOS name e MAC address (nel blocco \textit{TrackerDataBlock}).
+  \item \textbf{Jump Lists} (\texttt{...\textbackslash{}Recent\textbackslash{}AutomaticDestinations\textbackslash{}} e \texttt{CustomDestinations\textbackslash{}}): file OLE2 che raggruppano gli LNK per applicazione (AppID), provando quali file sono stati aperti con Word, Excel, Notepad, VLC, ecc.
+  \item \textbf{Prefetch} (\texttt{C:\textbackslash{}Windows\textbackslash{}Prefetch\textbackslash{}<EXE>-<HASH>.pf}): prova l'\textbf{esecuzione di un programma} (fino a 8 timestamp di esecuzione in Win10/11, run count, file/DLL caricati nei primi 10 secondi).
+  \item **Recycle Bin (\texttt{\$Recycle.Bin\textbackslash{}<SID>\textbackslash{}})\textbf{: su Windows Vista/7/10/11 ogni file cestinato genera }due file**:
+  \item **\texttt{\$I<random>.<ext>}\textbf{ (metadata): contiene dimensione originale, }timestamp esatto di cancellazione\textbf{ (FILETIME UTC) e }percorso originale completo** del file!
+  \item **\texttt{\$R<random>.<ext>}\textbf{ (data): contiene il }contenuto reale** del file eliminato.
+  \item **Event Logs (\texttt{.evtx})** (\texttt{C:\textbackslash{}Windows\textbackslash{}System32\textbackslash{}winevt\textbackslash{}Logs\textbackslash{}}):
+  \item \texttt{Security.evtx}: Event ID \textbf{4624} (Logon riuscito), \textbf{4625} (Logon fallito), \textbf{4672} (Special Privileges), \textbf{1102} (Audit log cleared --- anti-forensics!).
+  \item \texttt{System.evtx}: Event ID \textbf{7045} (Nuovo servizio installato), \textbf{6005/6006} (Avvio/Arresto Event Log).
+  \item \textbf{Browser Artifacts}: SQLite database in \texttt{Chrome/Edge} (\texttt{History}, \texttt{Login Data}, \texttt{Cookies}, \texttt{Web Data} --- timestamp in WebKit/Chrome epoch: microsecondi dal 1601-01-01) e \texttt{Firefox} (\texttt{places.sqlite}).
+\end{itemize}
+
+\section{4. Analisi dei Metadati (EXIF, Office, PDF) e Dati Nascosti}
+
+Spesso nei casi CCE la "pistola fumante" non è visibile aprendo il file, ma si trova nei metadati interni o in dati appesi dopo il footer (\textit{trailing data}):
+
+\begin{lstlisting}
+# Estrazione completa metadati con exiftool (JPEG, PNG, PDF, DOCX, XLSX, MP4...)
+exiftool -a -u -g1 /tmp/extracted/foto_sospetta.jpg
+
+# Ispezione manuale struttura interna di un DOCX (che e uno ZIP)
+unzip -l /tmp/extracted/contratto.docx
+unzip -p /tmp/extracted/contratto.docx docProps/core.xml
+\end{lstlisting}
+
+\subsection{Cosa Cercare nei Metadati}
+
+\begin{itemize}
+  \item \textbf{EXIF (Immagini JPEG/TIFF)}: Modello fotocamera/smartphone, \texttt{DateTimeOriginal}, \textbf{coordinate GPS} (\texttt{GPSLatitude}, \texttt{GPSLongitude}), software di editing (es. Photoshop), campo \texttt{Comment} / \texttt{UserComment}, \textbf{EXIF Thumbnail} (può mostrare l'immagine \textit{prima} che venisse ritagliata o censurata!).
+  \item \textbf{Office (OLE2 / OOXML)}: \texttt{Author}, \texttt{LastModifiedBy}, \texttt{Created}, \texttt{Modified}, \texttt{Revision}, \texttt{TotalEditingTime}, commenti eliminati o revisioni tracciate (\textit{Track Changes}), immagini incorporate non visibili.
+  \item \textbf{PDF}: \texttt{Author}, \texttt{Creator}, \texttt{Producer}, \texttt{CreationDate}, \texttt{ModDate}, oggetti incrementali (versioni precedenti salvate prima di una modifica nel PDF).
+  \item \textbf{Steganografia \& Trailing Data}:
+  \item Testo o archivi ZIP concatenati dopo il footer \texttt{FF D9} di un JPEG (\texttt{cat image.jpg secret.zip > innocua.jpg}). Rilevabile con \texttt{binwalk} o ispezionando i byte dopo \texttt{FF D9} in Hex!
+  \item LSB Steganography (Least Significant Bit) in PNG/BMP/WAV o tool classici (\texttt{steghide}, \texttt{OpenStego}).
+\end{itemize}
+
+\section{5. Decryption, Password Cracking e File Protetti}
+
+Nei test pratici CCE possono comparire archivi ZIP/RAR/7z o documenti Office/PDF protetti da password, oppure volumi cifrati (VeraCrypt/TrueCrypt, BitLocker).
+
+\subsection{Metodologia Forense per File Protetti}
+
+\begin{enumerate}
+  \item \textbf{Ricerca della password nell'evidenza stessa} (spesso presente in file di testo eliminati, sticky notes, cronologia browser, email, slack space o dizionario costruito dalle parole presenti sul disco!).
+  \item \textbf{Estrazione dell'hash e cracking offline} con \texttt{John the Ripper} o \texttt{Hashcat}:
+\end{enumerate}
+
+\begin{lstlisting}
+# Generare una wordlist mirata dalle stringhe presenti nell'immagine disco
+strings -n 6 /tmp/evidence.raw | sort -u > /tmp/case_wordlist.txt
+
+# Estrarre hash da ZIP / Office / PDF e craccare con John the Ripper
+zip2john /tmp/extracted/secret.zip > /tmp/secret.hash
+john --wordlist=/tmp/case_wordlist.txt /tmp/secret.hash
+john --show /tmp/secret.hash
+
+# Esempio per file Office (DOCX/XLSX) e PDF
+office2john /tmp/extracted/bilancio.xlsx > /tmp/office.hash
+pdf2john /tmp/extracted/report.pdf > /tmp/pdf.hash
+\end{lstlisting}
+
+\begin{enumerate}
+  \item \textbf{Full Disk Encryption (BitLocker / VeraCrypt)}: - Se il sistema è acceso: acquisire \textbf{RAM} (es. con \texttt{WinPmem} / \texttt{DumpIt} / \texttt{FTK Imager}) per estrarre le chiavi di cifratura (FVEK/VMK) in memoria e acquisire il volume \textbf{logico decifrato} prima dello spegnimento. - Se il sistema è spento: cercare \textbf{BitLocker Recovery Key} (48 cifre) in Active Directory, account Microsoft, file \texttt{.BEK} su chiavette USB o stampati sulla scena.
+\end{enumerate}
+
+
+\end{document}

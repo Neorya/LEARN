@@ -1,0 +1,376 @@
+\documentclass[aspectratio=169,10pt]{beamer}
+\usetheme{Madrid}
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage[italian]{babel}
+\usepackage{lmodern}
+\usepackage{booktabs}
+\usepackage{tabularx}
+\usepackage{array}
+\usepackage{xcolor}
+\usepackage{listings}
+
+\definecolor{navy}{HTML}{0F172A}
+\definecolor{academicblue}{HTML}{1D4ED8}
+\definecolor{tealaccent}{HTML}{0F766E}
+\definecolor{warmorange}{HTML}{C2410C}
+\definecolor{softbg}{HTML}{F1F5F9}
+
+\setbeamercolor{palette primary}{bg=navy,fg=white}
+\setbeamercolor{palette secondary}{bg=academicblue,fg=white}
+\setbeamercolor{palette tertiary}{bg=tealaccent,fg=white}
+\setbeamercolor{structure}{fg=academicblue}
+\setbeamercolor{frametitle}{bg=navy,fg=white}
+\setbeamercolor{title}{bg=navy,fg=white}
+\setbeamercolor{block title}{bg=academicblue,fg=white}
+\setbeamercolor{block body}{bg=softbg,fg=black}
+\setbeamercolor{block title example}{bg=tealaccent,fg=white}
+\setbeamercolor{block title alerted}{bg=warmorange,fg=white}
+\setbeamertemplate{navigation symbols}{}
+
+\lstset{
+    basicstyle=\ttfamily\scriptsize,
+    backgroundcolor=\color{softbg},
+    frame=single,
+    rulecolor=\color{navy!25},
+    breaklines=true,
+    columns=fullflexible
+}
+
+\title[COMPTIA NETWORK PLUS N10 0 --- Lez. 06]{Lezione 06: Deep Dive Tecnico \& Scenari d'Esame --- CompTIA Network+ (N10-009)}
+\subtitle{Corso Universitario --- COMPTIA NETWORK PLUS N10 009}
+\author[Accademia LEARN]{Accademia LEARN}
+\institute[LEARN]{Materiale Didattico Ufficiale}
+\date{A.A. 2026/2027}
+
+\begin{document}
+
+\begin{frame}
+    \titlepage
+\end{frame}
+
+\begin{frame}{Agenda della Lezione 06}
+    \begin{enumerate}
+        \item 1. Internals dei Protocolli e Architetture (Diagrammi ASCII)
+        \item 2. Sintassi CLI Esatta con Flag Reali
+        \item 3. File di Configurazione Completi (Riferimento di Produzione)
+        \item 4. Matrici Decisionali ("Quando usare X vs Y")
+        \item 5. Edge-Case e Top 15 Trappole d'Esame (N10-009)
+        \item 6. Playbook di Troubleshooting Passo-Passo (Runbook Operativi)
+    \end{enumerate}
+\end{frame}
+
+\begin{frame}[fragile,allowframebreaks]{Inquadramento e Obiettivi}
+Questo documento integra i 5 moduli ufficiali con \textbf{internals di protocollo}, \textbf{sintassi CLI reale con flag completi}, \textbf{file di configurazione di produzione}, \textbf{matrici decisionali}, \textbf{trappole d'esame N10-009} e \textbf{playbook operativi di troubleshooting} pensati specificamente per le domande situazionali e le \textbf{PBQ (Performance-Based Questions)}.\par\smallskip
+\end{frame}
+
+\begin{frame}[fragile,allowframebreaks]{1. Internals dei Protocolli e Architetture (Diagrammi ASCII)}
+\medskip\textbf{\textcolor{academicblue}{1.1 Incapsulamento L2--L4 e Tag IEEE 802.1Q (Byte-Level)}}\par\smallskip
+Comprendere dove si trovano gli header e perché l'MTU è \texttt{1500} byte evita errori critici su trunking, VPN e PMTUD.\par\smallskip
+\begin{lstlisting}
++------------------+------------------+----------+------+------------------+------------------+---------+
+| Preamble + SFD   | Dest MAC (6 B)   | Src MAC  | 802.1Q| EtherType (2 B) | IPv4 Packet      | FCS     |
+| (8 B, Layer 1)   |                  | (6 B)    | (4 B) | 0x0800=IPv4     | (MTU = 1500 B)   | (4 B)   |
++------------------+------------------+----------+------+------------------+------------------+---------+
+                                                   |
+                   +-------------------------------+-------------------------------+
+                   | TPID = 0x8100 (2 B) | PCP (3b QoS) | DEI (1b) | VID (12b VLAN)|
+                   +-------------------------------+-------------------------------+
+                     * 12 bit VID = 4096 valori: 0 e 4095 riservati; 1..4094 utilizzabili.
+                     * Frame Ethernet standard: 1518 B (untagged) -> 1522 B (con tag 802.1Q).
+\end{lstlisting}
+\medskip\textbf{\textcolor{academicblue}{Header IPv4 (20 B) + TCP (20 B) e Overhead Tunnel}}\par\smallskip
+\begin{itemize}
+  \item \textbf{IPv4 Header minimo:} \texttt{20 byte} (TTL, Protocol \texttt{6}=TCP / \texttt{17}=UDP / \texttt{1}=ICMP, Flag \texttt{DF} Don't Fragment, Source/Dest IP).
+  \item \textbf{TCP Header minimo:} \texttt{20 byte} $\rightarrow$ \textbf{MSS (Maximum Segment Size)} su Ethernet standard = \texttt{1500 - 20 (IP) - 20 (TCP) = 1460 byte}.
+  \item \textbf{ICMP Ping Payload massimo senza frammentazione su MTU 1500:} \texttt{1500 - 20 (IP) - 8 (ICMP) = 1472 byte}.
+  \item \textbf{Overhead VPN (IPsec ESP / GRE / WireGuard / VXLAN):} Aggiunge da \texttt{36} a \texttt{80} byte di header esterni $\rightarrow$ l'MTU effettiva del tunnel scende tipicamente a \texttt{1400--1420} byte. Se un firewall blocca \textbf{ICMP Type 3 Code 4 (Fragmentation Needed)}, si verifica un \textbf{PMTUD Blackhole}.
+\end{itemize}
+\medskip\textbf{\textcolor{academicblue}{1.2 Architettura Data Center Spine-Leaf (East-West vs North-South)}}\par\smallskip
+\begin{lstlisting}
+                 [ Core / WAN Edge / Firewall ]   <-- Traffico North-South (verso Internet/Utenti)
+                        /              \
+               +----------+          +----------+
+               |  SPINE 1 |          |  SPINE 2 |   (L3 Routing ECMP - Nessun link Spine-Spine!)
+               +----------+          +----------+
+                /   |    \            /   |    \
+               /    |     \          /    |     \   <-- Full-Mesh Spine <-> Leaf (Latenza uniforme: 2 ...
+              /     |      \        /     |      \
+         +------+ +------+ +------+
+         |LEAF 1| |LEAF 2| |LEAF 3|                 (Top-of-Rack Switch - Nessun link Leaf-Leaf!)
+         +------+ +------+ +------+
+            |        |        |
+         [Srv A]  [Srv B]  [Srv C]                  <-- Traffico East-West (Server-to-Server / VM / St...
+\end{lstlisting}
+\begin{itemize}
+  \item \textbf{Perché Spine-Leaf sostituisce il 3-Tier (Core/Distribution/Access) nei Data Center moderni:}
+  \item Elimina i link bloccati da \textbf{STP} usando routing Layer 3 \textbf{ECMP (Equal-Cost Multi-Path)} su tutti gli uplink.
+  \item Garantisce latenza deterministica (sempre esattamente 2 hop tra qualsiasi coppia di server su Leaf diversi).
+  \item Scala orizzontalmente: aggiungere banda = aggiungere uno Spine; aggiungere porte server = aggiungere un Leaf.
+\end{itemize}
+\medskip\textbf{\textcolor{academicblue}{1.3 Flusso IEEE 802.1X + RADIUS + NAC (Posture Assessment)}}\par\smallskip
+\begin{lstlisting}
+[ Supplicant ]            [ Authenticator ]              [ Authentication Server ]
+ (PC / Laptop)            (Switch / Wi-Fi AP)             (RADIUS / ISE / NPS)
+      |                           |                                |
+      |--- 1. EAPoL-Start ------->| (Porta in stato UNAUTHORIZED:  |
+      |<-- 2. EAP-Request/ID -----|  passa SOLO traffico EAPoL!)   |
+      |--- 3. EAP-Response/ID --->|--- 4. RADIUS Access-Request -->| (UDP 1812)
+      |                           |<-- 5. RADIUS Access-Challenge -| (Certificato TLS / Credenziali)
+      |<== 6. Scambio EAP-TLS ===>|=== 6. Scambio EAP-TLS ========>|
+      |                           |<-- 7. RADIUS Access-Accept ----| + Attributi: VLAN ID / ACL
+      |                           |    (o Quarantine VLAN se       |
+      |   [Porta AUTHORIZED]      |     Posture NAC non conforme)  |
+      |<======= Traffico Dati ===>|                                |
+\end{lstlisting}
+\medskip\textbf{\textcolor{academicblue}{1.4 IPsec VPN: AH vs ESP e Tunnel Mode vs Transport Mode}}\par\smallskip
+\par\vspace{4pt}
+{\scriptsize
+\begin{tabularx}{\textwidth}{>{\raggedright\arraybackslash}p{0.16\textwidth} >{\raggedright\arraybackslash}X >{\raggedright\arraybackslash}X >{\raggedright\arraybackslash}X >{\raggedright\arraybackslash}X}
+\toprule
+\textbf{Modalità / Protocollo} & \textbf{Cifratura Payload} & \textbf{Integrità \& Autenticazione} & \textbf{Funziona con NAT (NAT-T UDP 4500)?} & \textbf{Caso d'Uso Principale} \\
+\midrule
+\textbf{AH (IP Proto 51)} & No & Sì (include IP header esterno) & \textbf{No} (NAT modifica l'IP e invalida l'hash!) & Solo autenticità/integrità senza NAT \\
+\textbf{ESP (IP Proto 50)} & \textbf{Sì (AES-GCM)} & \textbf{Sì (HMAC-SHA2)} & \textbf{Sì} (con NAT-T UDP 4500) & \textbf{Standard di produzione per VPN IPsec} \\
+\textbf{Tunnel Mode} & Cifra l'intero pacchetto IP originale + nuovo header IP esterno & Sì & Sì & \textbf{Site-to-Site VPN} tra gateway/firewall \\
+\textbf{Transport Mode} & Cifra solo il payload L4+, mantiene l'header IP originale & Sì & Sì & Comunicazione \textbf{Host-to-Host} end-to-end \\
+\bottomrule
+\end{tabularx}}
+\par\vspace{4pt}
+\begin{itemize}
+  \item \textbf{IKE (Internet Key Exchange --- UDP 500, NAT-T UDP 4500):} Negozia le \textbf{SA (Security Associations)} e le chiavi simmetriche tramite Diffie-Hellman (Fase 1 = tunnel di gestione IKE SA; Fase 2 = tunnel dati IPsec SA). Preferire sempre \textbf{IKEv2}.
+\end{itemize}
+\medskip\textbf{\textcolor{academicblue}{1.5 OSPF vs BGP Internals (Livello Esame N10-009)}}\par\smallskip
+\begin{itemize}
+  \item **OSPF (IP Proto 89, Multicast \texttt{224.0.0.5} / \texttt{224.0.0.6}):**
+  \item \textbf{Stati di adiacenza:} \texttt{Down} $\rightarrow$ \texttt{Init} $\rightarrow$ \texttt{2-Way} (elezione DR/BDR su reti broadcast) $\rightarrow$ \texttt{ExStart} $\rightarrow$ \texttt{Exchange} $\rightarrow$ \texttt{Loading} $\rightarrow$ **\texttt{Full}**.
+  \item \textbf{Requisiti per formare adiacenza (cause classiche di mancato neighbor):} Stessa \textbf{Area ID}, stessi \textbf{Hello/Dead Timer} (default 10s/40s su Ethernet), stessa \textbf{Subnet Mask}, stessa \textbf{Autenticazione}, stessa \textbf{MTU} (altrimenti resta bloccato in \texttt{ExStart/Exchange}!).
+  \item \textbf{Metrica (Costo):} \$\textbackslash{}text\{Cost\} = \textbackslash{}frac\{\textbackslash{}text\{Reference Bandwidth\}\}\{\textbackslash{}text\{Interface Bandwidth\}\}\$.
+  \item \textbf{BGP (TCP 179):}
+  \item \textbf{eBGP} (tra Autonomous Systems diversi, AD = \texttt{20}, TTL = \texttt{1}) vs \textbf{iBGP} (dentro lo stesso AS, AD = \texttt{200}).
+  \item \textbf{Attributi principali:} \texttt{Local Preference} (sceglie il punto di \textbf{uscita} dall'AS, più alto = preferito), \texttt{AS\_PATH} (percorso con meno AS hop = preferito; anti-loop), \texttt{MED} (suggerisce il punto di \textbf{ingresso} a un AS vicino, più basso = preferito).
+\end{itemize}
+\end{frame}
+
+\begin{frame}[fragile,allowframebreaks]{2. Sintassi CLI Esatta con Flag Reali}
+\medskip\textbf{\textcolor{academicblue}{2.1 \texttt{tcpdump} --- Analisi Pacchetti e Filtri BPF Avanzati}}\par\smallskip
+\begin{lstlisting}
+# Cattura completa con indirizzi MAC (-e), senza risoluzione DNS/porte (-nn), verbose (-vvv):
+sudo tcpdump -i eth0 -nn -e -vvv
+
+# Solo pacchetti con tag 802.1Q VLAN 20:
+sudo tcpdump -i eth0 -nn -e 'vlan 20'
+
+# Solo handshake TCP (SYN o RST) per diagnosticare firewall/port scanning:
+sudo tcpdump -i eth0 -nn 'tcp[tcpflags] & (tcp-syn|tcp-rst) != 0'
+
+# Solo messaggi ICMP Fragmentation Needed (PMTUD) o Destination Unreachable:
+sudo tcpdump -i eth0 -nn 'icmp[icmptype] == icmp-unreach'
+
+# Cattura traffico ARP per rilevare ARP Spoofing (risposte duplicate per lo stesso IP):
+sudo tcpdump -i eth0 -nn -e 'arp'
+
+# Salva cattura su file PCAP (max 500 pacchetti) per apertura in Wireshark, poi rileggi:
+# ...
+\end{lstlisting}
+\medskip\textbf{\textcolor{academicblue}{2.2 \texttt{dig} --- Diagnostica DNS Professionale}}\par\smallskip
+\begin{lstlisting}
+# Output pulito solo con la sezione Answer:
+dig @8.8.8.8 example.com A +noall +answer
+
+# Verifica DNSSEC (flag 'ad' = Authenticated Data nell'header risposta):
+dig @1.1.1.1 cloudflare.com A +dnssec +multiline
+
+# Record SRV (es. Active Directory Kerberos / LDAP o SIP):
+dig _ldap._tcp.dc._msdcs.azienda.local SRV +short
+
+# Verifica record SPF/DKIM/DMARC (TXT) e Reverse DNS (PTR):
+dig azienda.it TXT +short
+dig _dmarc.azienda.it TXT +short
+dig -x 203.0.113.25 +short
+
+# Forza trasporto TCP (utile per testare DNSSEC / risposte > 512B o firewall TCP 53):
+dig +tcp @10.0.0.53 azienda.local ANY
+# ...
+\end{lstlisting}
+\medskip\textbf{\textcolor{academicblue}{2.3 Diagnostica Rete Linux \& Windows (Flag Essenziali d'Esame)}}\par\smallskip
+\begin{lstlisting}
+# Linux: statistiche errori RX/TX dettagliate per interfaccia (CRC, dropped, collisions):
+ip -s -s link show dev eth0
+
+# Linux: verifica velocita, duplex, auto-negotiation e stato link fisico (L1):
+ethtool eth0
+
+# Linux: verifica quale rotta esatta e quale IP sorgente vengono usati per una destinazione:
+ip route get 198.51.100.42
+
+# Linux: test Path MTU Discovery (Don't Fragment -M do, payload 1472B -> IP 1500B):
+ping -M do -s 1472 -c 3 10.50.0.1
+
+# Linux: MTR (traceroute + ping continuo per individuare packet loss per singolo hop):
+mtr -n -r -c 20 8.8.8.8
+
+# Linux: verificare certificato TLS, scadenza e catena CA su porta 443 o 636 (LDAPS):
+# ...
+\end{lstlisting}
+\end{frame}
+
+\begin{frame}[fragile,allowframebreaks]{3. File di Configurazione Completi (Riferimento di Produzione)}
+\medskip\textbf{\textcolor{academicblue}{3.1 Server DHCP (\texttt{isc-dhcp-server} --- \texttt{/etc/dhcp/dhcpd.conf})}}\par\smallskip
+\begin{lstlisting}
+# Impostazioni globali
+authoritative;
+default-lease-time 28800;   # 8 ore
+max-lease-time 86400;       # 24 ore
+option domain-name "corp.local";
+option domain-name-servers 10.10.10.53, 10.10.10.54;
+
+# Scope VLAN 20 (Uffici) - Exclusion implicita: .1-.50 esclusi dal range!
+subnet 10.10.20.0 netmask 255.255.255.0 {
+    range 10.10.20.51 10.10.20.240;
+    option routers 10.10.20.1;
+    option broadcast-address 10.10.20.255;
+    option ntp-servers 10.10.10.123;
+}
+
+# Reservation statica legata al MAC address (fuori dal pool dinamico!)
+# ...
+\end{lstlisting}
+\medskip\textbf{\textcolor{academicblue}{3.2 Syslog Centralizzato Sicuro (\texttt{/etc/rsyslog.d/50-network-central.conf})}}\par\smallskip
+\begin{lstlisting}
+# Abilita ricezione UDP 514 (legacy) e TCP 514
+module(load="imudp")
+input(type="imudp" port="514")
+
+module(load="imtcp")
+input(type="imtcp" port="514")
+
+# Template per salvare i log per hostname e giorno
+template(name="RemoteLogs" type="string" string="/var/log/network/%HOSTNAME%/%$YEAR%-%$MONTH%-%$DAY%.l...
+
+# Salva solo messaggi da Warning (4) in su (0=Emerg .. 4=Warning) dai dispositivi di rete
+if ($fromhost-ip startswith '10.10.99.') and ($syslogseverity <= 4) then {
+    action(type="omfile" dynaFile="RemoteLogs")
+    stop
+}
+\end{lstlisting}
+\medskip\textbf{\textcolor{academicblue}{3.3 Client NTP con Sicurezza NTS (\texttt{/etc/chrony/chrony.conf})}}\par\smallskip
+\begin{lstlisting}
+# Server NTP esterni con autenticazione crittografica NTS (Network Time Security)
+server time.cloudflare.com iburst nts
+server nts.netnod.se iburst nts
+
+# Consenti ai dispositivi nella Management VLAN di sincronizzarsi da questo server Stratum 2
+allow 10.10.99.0/24
+driftfile /var/lib/chrony/chrony.drift
+makestep 1.0 3
+\end{lstlisting}
+\medskip\textbf{\textcolor{academicblue}{3.4 Hardening Switch Layer 2 (Modello Logico Vendor-Neutral / Stile IOS Standard)}}\par\smallskip
+\begin{lstlisting}
+! 1. Creazione VLAN dedicate (mai lasciare utenti o Native VLAN sulla VLAN 1!)
+vlan 20  name USERS
+vlan 99  name NATIVE_BLACKHOLE
+vlan 100 name MANAGEMENT
+
+! 2. Access Port con difesa completa Layer 2 (PortFast, BPDU Guard, Port Security, 802.1X)
+interface GigabitEthernet0/1
+  switchport mode access
+  switchport access vlan 20
+  spanning-tree portfast
+  spanning-tree bpduguard enable
+  switchport port-security
+  switchport port-security maximum 2
+  switchport port-security violation restrict
+
+! 3. Trunk Uplink verso Core Switch con LACP + lista VLAN esplicita + Native VLAN sicura
+# ...
+\end{lstlisting}
+\end{frame}
+
+\begin{frame}[fragile,allowframebreaks]{4. Matrici Decisionali ("Quando usare X vs Y")}
+\medskip\textbf{\textcolor{academicblue}{4.1 Mezzi Trasmissivi (Rame vs Fibra vs DAC)}}\par\smallskip
+\par\vspace{4pt}
+{\scriptsize
+\begin{tabularx}{\textwidth}{>{\raggedright\arraybackslash}p{0.24\textwidth} >{\raggedright\arraybackslash}p{0.28\textwidth} >{\raggedright\arraybackslash}X}
+\toprule
+\textbf{Requisito di Scenario} & \textbf{Soluzione Migliore} & \textbf{Perché scartare le alternative} \\
+\midrule
+\texttt{10 Gbps} in rame su \textbf{80 metri} in controsoffitto aerazione & \textbf{Cat 6A Plenum (CMP)} & Cat 6 fa 10G solo fino a 55 m; Cat 8 solo 30 m; PVC/Riser vietato nei plenum \\
+\texttt{10/25/100 Gbps} tra server e Top-of-Rack dentro lo stesso rack (\texttt{3 m}) & \textbf{DAC Twinax (SFP+/QSFP28)} & Più economico, latenza inferiore e consumo minore rispetto a transceiver ottici + fibra \\
+\texttt{10 Gbps} tra MDF e IDF nello stesso edificio (\texttt{220 m}) & **MMF OM3/OM4 (guaina acqua) + \texttt{10GBASE-SR}** & Economica rispetto a SMF; OM3 copre 300 m, OM4 fino a 400--550 m \\
+\texttt{10 Gbps} tra due campus distanti \textbf{4 km} & **SMF OS2 (guaina gialla) + \texttt{10GBASE-LR}** & MMF limitata a \textasciitilde{}550 m per dispersione modale; LR copre fino a 10 km \\
+Ambiente industriale con motori elettrici / forte EMI & \textbf{Fibra Ottica} (o STP con messa a terra se rame breve) & La fibra è totalmente immune a EMI/RFI e ground loop \\
+Collegamento fibra ma è disponibile \textbf{un solo filamento} & \textbf{Transceiver BiDi (WDM)} & Trasmette e riceve su 1 fibra usando 2 lunghezze d'onda diverse \\
+\bottomrule
+\end{tabularx}}
+\par\vspace{4pt}
+\medskip\textbf{\textcolor{academicblue}{4.2 Sicurezza, Controllo Accessi e Monitoraggio}}\par\smallskip
+\par\vspace{4pt}
+{\scriptsize
+\begin{tabularx}{\textwidth}{>{\raggedright\arraybackslash}p{0.20\textwidth} >{\raggedright\arraybackslash}p{0.22\textwidth} >{\raggedright\arraybackslash}p{0.24\textwidth} >{\raggedright\arraybackslash}X}
+\toprule
+\textbf{Scelta} & \textbf{Opzione A} & \textbf{Opzione B} & \textbf{Regola Decisionale d'Esame} \\
+\midrule
+\textbf{AAA} & \textbf{RADIUS} (UDP 1812/1813) & \textbf{TACACS+} (TCP 49) & \textbf{RADIUS} per accesso utente (802.1X, Wi-Fi, VPN); \textbf{TACACS+} per amministrazione CLI dispositivi di rete (cifra tutto + autorizza singoli comandi) \\
+\textbf{Intrusion} & \textbf{IDS} (Passivo via SPAN/TAP) & \textbf{IPS} (Inline) & \textbf{IDS} se vuoi solo visibilità/alert senza rischiare blocchi falsi positivi; \textbf{IPS} se devi \textbf{bloccare} attivamente il traffico malevolo \\
+\textbf{Proxy} & \textbf{Forward Proxy} & \textbf{Reverse Proxy} & \textbf{Forward} protegge/filtra i \textbf{client interni} verso Internet; \textbf{Reverse} protegge/bilancia i \textbf{server interni} esposti a Internet \\
+\textbf{VPN} & \textbf{Full Tunnel} & \textbf{Split Tunnel} & \textbf{Full Tunnel} per massima sicurezza/ispezione di tutto il traffico; \textbf{Split Tunnel} per ridurre la saturazione della banda WAN aziendale \\
+\textbf{Visibilità} & \textbf{NetFlow / sFlow / IPFIX} & \textbf{PCAP (SPAN / Network TAP)} & \textbf{NetFlow/IPFIX} per \textit{top talkers} e volumi (solo metadati); \textbf{PCAP} quando serve ispezionare il \textbf{payload} / header esatti dei pacchetti \\
+\textbf{Cavo guasto} & \textbf{TDR} / \textbf{Cable Tester} & \textbf{OTDR} / \textbf{Certifier} & \textbf{TDR} misura distanza guasto su \textbf{rame}; \textbf{OTDR} su \textbf{fibra}; \textbf{Certifier} certifica conformità standard (NEXT, attenuazione, MHz) \\
+\textbf{Sito DR} & \textbf{Cold / Warm Site} & \textbf{Hot Site} & \textbf{RTO in minuti + RPO quasi zero} $\rightarrow$ \textbf{Hot Site}; RTO ore/1-2 giorni $\rightarrow$ \textbf{Warm Site}; RTO settimane/budget minimo $\rightarrow$ \textbf{Cold Site} \\
+\bottomrule
+\end{tabularx}}
+\par\vspace{4pt}
+\end{frame}
+
+\begin{frame}[fragile,allowframebreaks]{5. Edge-Case e Top 15 Trappole d'Esame (N10-009)}
+\begin{enumerate}
+  \item \textbf{Longest Prefix Match vince SEMPRE su Administrative Distance e Metrica:} Un router ha una rotta statica \texttt{10.10.0.0/16} (AD \texttt{1}) e una rotta OSPF \texttt{10.10.20.0/24} (AD \texttt{110}). Per il pacchetto destinato a \texttt{10.10.20.5}, il router sceglie **OSPF (\texttt{/24})** perché \texttt{/24} è più specifico di \texttt{/16}! L'AD si confronta \textbf{solo} a parità di prefisso esatto.
+  \item \textbf{Syslog Severity Levels --- Ordine Inverso!} \texttt{0} (\textbf{Emergency}) è la più grave, \texttt{7} (\textbf{Debug}) è la meno grave. Memorizza il mnemonico: \textit{"Every Awesome Cisco Engineer Will Need Icecream Daily"} (\texttt{0} Emerg, \texttt{1} Alert, \texttt{2} Crit, \texttt{3} Err, \texttt{4} Warn, \texttt{5} Notice, \texttt{6} Info, \texttt{7} Debug).
+  \item \textbf{DNSSEC NON cifra il traffico DNS:} DNSSEC garantisce \textbf{integrità e autenticità} (firme crittografiche anti-DNS Poisoning), ma le query restano leggibili. Per la \textbf{riservatezza (cifratura)} servono \textbf{DoH (TCP 443)} o \textbf{DoT (TCP 853)}.
+  \item \textbf{RPO vs RTO invertiti:} \textbf{RPO} = \textit{Point in time} = quanti \textbf{dati} puoi perdere (determina la frequenza dei backup). \textbf{RTO} = \textit{Time to recover} = quanto \textbf{tempo} puoi stare offline (determina Cold/Warm/Hot site).
+  \item \textbf{MTBF vs MTTR:} Un valore alto di \textbf{MTBF} è \textbf{positivo} (si rompe raramente); un valore alto di \textbf{MTTR} è \textbf{negativo} (ci metti troppo a ripararlo).
+  \item \textbf{Cat 6 a 10 Gbps:} Supporta \texttt{10GBASE-T} solo fino a \textbf{55 metri}, NON 100 metri! Sopra i 55 m serve \textbf{Cat 6A}.
+  \item \textbf{Fibra UPC (Blu) vs APC (Verde):} Mai collegare un connettore UPC (piatto) in un adattatore APC (inclinato 8\textdegree{}): causa elevata attenuazione/riflessione e può danneggiare la ferula.
+  \item \textbf{PoE Budget Totale vs Singola Porta:} Uno switch può avere 24 porte \texttt{802.3at} (30W ciascuna), ma un alimentatore con \textbf{PoE Budget totale di 370W}: se colleghi 20 dispositivi da 25W (\texttt{500W}), gli ultimi non si accenderanno!
+  \item **\texttt{traceroute} con \texttt{* * *} intermedio:** Se gli hop successivi rispondono e la destinazione è raggiunta, l'hop con \texttt{* * *} \textbf{non è guasto}: sta solo bloccando/limitando ICMP Time Exceeded.
+  \item **APIPA (\texttt{169.254.0.0/16}) $\neq$ Cavo Scollegato:** APIPA appare quando l'interfaccia è UP (Layer 1 OK) ma il client non riceve \texttt{DHCP Offer} (manca DHCP Relay, pool esaurito, porta sulla VLAN sbagliata, DHCP Snooping mal configurato).
+  \item \textbf{Metodologia 7 Passi --- Passo 3 Fallito:} Se il test della teoria \textbf{fallisce}, NON si implementa un workaround e NON si chiude il ticket: si torna al \textbf{Passo 2 (Nuova Teoria)} oppure si \textbf{escala}. Inoltre il \textbf{Rollback Plan} si definisce al \textbf{Passo 4} (prima dell'implementazione al Passo 5).
+  \item \textbf{Jumbo Frames (MTU 9000):} Funzionano solo se abilitati su \textbf{ogni singolo hop} (NIC server, porte switch, router/SVI). Un solo switch lasciato a \texttt{1500} scarterà silenziosamente i frame giganti (\textit{Giants}).
+\end{enumerate}
+\end{frame}
+
+\begin{frame}[fragile,allowframebreaks]{6. Playbook di Troubleshooting Passo-Passo (Runbook Operativi)}
+\medskip\textbf{\textcolor{academicblue}{Playbook A --- "L'utente non accede a un'applicazione/sito web" (Divide-and-Conquer)}}\par\smallskip
+\begin{enumerate}
+  \item **Verifica stato link \& IP (\texttt{ip a} / \texttt{ipconfig /all}):** - Link \texttt{DOWN} $\rightarrow$ Problema L1 (cavo, porta switch \texttt{shutdown}/\texttt{err-disabled}, SFP). - IP \texttt{169.254.x.x} $\rightarrow$ Problema \textbf{DHCP} (VLAN, DHCP Relay, scope esaurito).
+  \item **Test Gateway (\texttt{ping <default\_gateway>}):** - Fallisce $\rightarrow$ Controlla Subnet Mask, VLAN porta switch, ARP (\texttt{ip neigh} / \texttt{arp -a}), ACL locale.
+  \item **Test IP esterno (\texttt{ping 8.8.8.8}):** - Gateway OK, \texttt{8.8.8.8} KO $\rightarrow$ Controlla tabella di routing (\texttt{ip route}), NAT/PAT sul router, firewall in uscita, uplink WAN.
+  \item **Test DNS (\texttt{dig @<dns> <dominio>} / \texttt{nslookup}):** - \texttt{8.8.8.8} OK, nome dominio KO $\rightarrow$ Problema \textbf{DNS} (server DNS errato/down, UDP/TCP 53 bloccato, record A/CNAME errato).
+  \item **Test Porta Applicativa (\texttt{nc -zv <host> 443} / \texttt{Test-NetConnection} / \texttt{ss -tulnp}):** - DNS OK, browser KO $\rightarrow$ Firewall applicativo/porta chiusa, certificato TLS scaduto, servizio in ascolto solo su \texttt{127.0.0.1}, oppure \textbf{MTU/PMTUD} (\texttt{ping -M do -s 1472}).
+\end{enumerate}
+\medskip\textbf{\textcolor{academicblue}{Playbook B --- "Rete Lenta / VoIP a Scatti / Packet Loss"}}\par\smallskip
+\begin{enumerate}
+  \item **Controlla Contatori Interfaccia (\texttt{ip -s -s link} / \texttt{ethtool} / \texttt{show interface}):** - \texttt{CRC Errors} + \texttt{Late Collisions} $\rightarrow$ \textbf{Duplex Mismatch} (forza auto-negotiation su entrambi i lati) o cavo danneggiato/EMI. - \texttt{TX/RX Drops} / \texttt{Overruns} $\rightarrow$ Congestione banda o buffer saturo (verifica \textbf{QoS/DSCP} per VoIP e \textit{top talkers} via \textbf{NetFlow}).
+  \item **Esegui \texttt{mtr -n -r -c 30 <dest>}:** Identifica l'esatto hop in cui inizia il packet loss o il picco di latenza (ricorda: loss su un solo hop intermedio che non prosegue agli hop finali = rate-limiting ICMP, non guasto reale).
+  \item **Esegui \texttt{iperf3 -c <server> -u -b 50M -t 10}:\textbf{ Verifica }Jitter** (per VoIP ideale \texttt{< 30 ms}) e \textbf{Packet Loss} (\texttt{< 1\%}).
+\end{enumerate}
+\medskip\textbf{\textcolor{academicblue}{Playbook C --- "Wi-Fi Degradato in Ufficio Affollato"}}\par\smallskip
+\begin{enumerate}
+  \item \textbf{Misura RSSI e SNR:} - RSSI \texttt{-55 dBm} ma SNR \texttt{< 15 dB} $\rightarrow$ Il segnale è forte, ma il \textbf{Noise Floor} è altissimo (interferenza non-Wi-Fi: microonde, radar, dispositivi BT $\rightarrow$ usa \textbf{Spectrum Analyzer}). - RSSI \texttt{< -78 dBm} $\rightarrow$ Zona morta / copertura insufficiente / ostacolo metallico o cemento armato.
+  \item \textbf{Controlla Mappa Canali:} - Su 2.4 GHz usa SOLO \texttt{1, 6, 11} a \texttt{20 MHz} (mai channel bonding \texttt{40 MHz} su 2.4 GHz!). - Su 5 GHz verifica eventi \textbf{DFS Radar} che costringono gli AP a cambiare canale improvvisamente.
+  \item \textbf{Sticky Clients:} Se i client restano attaccati a un AP lontano, \textbf{riduci} la potenza TX degli AP (invece di aumentarla!) e abilita \textbf{802.11k/v/r}.
+\end{enumerate}
+\end{frame}
+
+\begin{frame}{Riepilogo e Prossimi Passi}
+    \begin{exampleblock}{Metodo di Studio Universitario}
+        \begin{enumerate}
+            \item Rileggi la \textbf{Dispensa PDF} completa e gli appunti Markdown del capitolo.
+            \item Esegui i laboratori pratici nella cartella \texttt{labs/} del corso.
+            \item Mettiti alla prova con i quesiti in \texttt{exam\_prep/} (se presenti) e consulta i testi in \texttt{BOOKS\_FREE\_PDF/}.
+        \end{enumerate}
+    \end{exampleblock}
+\end{frame}
+
+\end{document}

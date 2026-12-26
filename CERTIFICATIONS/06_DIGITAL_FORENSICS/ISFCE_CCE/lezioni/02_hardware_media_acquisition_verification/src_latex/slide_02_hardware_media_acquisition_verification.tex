@@ -1,0 +1,266 @@
+\documentclass[aspectratio=169,10pt]{beamer}
+\usetheme{Madrid}
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage[italian]{babel}
+\usepackage{lmodern}
+\usepackage{booktabs}
+\usepackage{tabularx}
+\usepackage{array}
+\usepackage{xcolor}
+\usepackage{listings}
+
+\definecolor{navy}{HTML}{0F172A}
+\definecolor{academicblue}{HTML}{1D4ED8}
+\definecolor{tealaccent}{HTML}{0F766E}
+\definecolor{warmorange}{HTML}{C2410C}
+\definecolor{softbg}{HTML}{F1F5F9}
+
+\setbeamercolor{palette primary}{bg=navy,fg=white}
+\setbeamercolor{palette secondary}{bg=academicblue,fg=white}
+\setbeamercolor{palette tertiary}{bg=tealaccent,fg=white}
+\setbeamercolor{structure}{fg=academicblue}
+\setbeamercolor{frametitle}{bg=navy,fg=white}
+\setbeamercolor{title}{bg=navy,fg=white}
+\setbeamercolor{block title}{bg=academicblue,fg=white}
+\setbeamercolor{block body}{bg=softbg,fg=black}
+\setbeamercolor{block title example}{bg=tealaccent,fg=white}
+\setbeamercolor{block title alerted}{bg=warmorange,fg=white}
+\setbeamertemplate{navigation symbols}{}
+
+\lstset{
+    basicstyle=\ttfamily\scriptsize,
+    backgroundcolor=\color{softbg},
+    frame=single,
+    rulecolor=\color{navy!25},
+    breaklines=true,
+    columns=fullflexible
+}
+
+\title[ISFCE CCE --- Lez. 02]{Lezione 02: 02 --- Hardware, Media Acquisition \& Verification}
+\subtitle{Corso Universitario --- ISFCE CCE}
+\author[Accademia LEARN]{Accademia LEARN}
+\institute[LEARN]{Materiale Didattico Ufficiale}
+\date{A.A. 2026/2027}
+
+\begin{document}
+
+\begin{frame}
+    \titlepage
+\end{frame}
+
+\begin{frame}{Agenda della Lezione 02}
+    \begin{enumerate}
+        \item 1. Architettura dei Supporti di Memorizzazione: HDD vs SSD/NVMe
+        \item 2. Write Blockers: Hardware vs Software
+        \item 3. Tipologie di Acquisizione e Formati di Immagine Forense
+        \item 4. Comandi CLI Reali di Acquisizione Forense
+        \item 5. Verifica Crittografica (Hashing): MD5, SHA-1, SHA-256
+        \item 6. Aree Nascoste del Disco: HPA e DCO
+    \end{enumerate}
+\end{frame}
+
+\begin{frame}[fragile,allowframebreaks]{Inquadramento e Obiettivi}
+\begin{exampleblock}{Nota Accademica}
+\textbf{Peso indicativo d'esame}: \textasciitilde{}20\% (scritto + fase iniziale obbligatoria nei Practical Test Media).\\ \textbf{Obiettivo}: Comprendere le differenze critiche tra HDD, SSD e NVMe in ambito forense (incluso TRIM), utilizzare correttamente write blocker hardware e software, acquisire immagini bitstream (RAW/E01/AFF4), verificare l'integrità crittografica e individuare aree nascoste del disco (HPA/DCO).
+\end{exampleblock}
+\end{frame}
+
+\begin{frame}[fragile,allowframebreaks]{1. Architettura dei Supporti di Memorizzazione: HDD vs SSD/NVMe}
+Comprendere come i dati vengono scritti fisicamente è fondamentale per spiegare perché un dato può essere recuperato (o andato perso definitivamente).\par\smallskip
+\par\vspace{4pt}
+{\scriptsize
+\begin{tabularx}{\textwidth}{>{\raggedright\arraybackslash}p{0.24\textwidth} >{\raggedright\arraybackslash}p{0.28\textwidth} >{\raggedright\arraybackslash}X}
+\toprule
+\textbf{Caratteristica} & \textbf{\textbf{HDD (Hard Disk Drive)}} & \textbf{\textbf{SSD / NVMe (Flash NAND)}} \\
+\midrule
+\textbf{Tecnologia} & Piatti magnetici rotanti, testine R/W, geometria CHS/LBA. & Celle NAND Flash (SLC/MLC/TLC/QLC) gestite da controller \textbf{FTL} (\textit{Flash Translation Layer}). \\
+\textbf{Eliminazione file} & Vengono rimossi solo i puntatori nel file system; i dati restano in \textit{unallocated space} finché sovrascritti. & Il SO invia il comando \textbf{TRIM} (SATA) / \textbf{UNMAP} (SCSI) / \textbf{Deallocate} (NVMe); il controller può azzerare le pagine via \textbf{Garbage Collection (GC)} autonomamente. \\
+\textbf{Wear Leveling} & Non presente. & Il controller sposta blocchi fisici per uniformare l'usura delle celle, alterando la corrispondenza LBA <-> blocco fisico. \\
+\textbf{Rischio di alterazione a disco alimentato} & Basso se collegato a write blocker (nessuna riscrittura autonoma). & \textbf{Alto}: anche con un write blocker collegato, se l'SSD riceve alimentazione può eseguire \textbf{Background Garbage Collection} e distruggere blocchi già marcati da TRIM! \\
+\textbf{Over-Provisioning} & Non presente (solo settori di riserva per riallocazione). & 7\%--28\% di spazio NAND non esposto via LBA, contenente residui non acquisibili con imaging logico/LBA standard. \\
+\bottomrule
+\end{tabularx}}
+\par\vspace{4pt}
+\begin{exampleblock}{Nota Accademica}
+\textbf{Trappola d'esame}: Un \textbf{Hardware Write Blocker} blocca i comandi di scrittura provenienti dal sistema host verso l'SSD, ma \textbf{NON impedisce} al firmware interno dell'SSD di eseguire \textit{Garbage Collection} autonoma su blocchi già marcati con TRIM una volta alimentato. Per questo gli SSD vanno acquisiti il più rapidamente possibile e, in caso di evidenze critiche su TRIM, documentati con estrema attenzione.
+\end{exampleblock}
+\medskip\textbf{\textcolor{academicblue}{Geometria del Disco: CHS vs LBA e Settori 512B vs 4Kn}}\par\smallskip
+\begin{itemize}
+  \item \textbf{CHS (Cylinder-Head-Sector)}: indirizzamento storico (limite \textasciitilde{}8.4 GB su BIOS legacy).
+  \item \textbf{LBA (Logical Block Addressing)}: indirizzamento lineare da settore \texttt{0} a \texttt{N-1}.
+  \item \textbf{Dimensione settore}: storicamente \textbf{512 byte}; i dischi moderni \textbf{Advanced Format (AF)} usano settori fisici da \textbf{4096 byte (4 KiB)}:
+  \item \textbf{512e (512-byte emulation)}: 4096B fisici, emulati come 512B logici verso il SO.
+  \item \textbf{4Kn (4K native)}: 4096B sia fisici che logici.
+\end{itemize}
+\end{frame}
+
+\begin{frame}[fragile,allowframebreaks]{2. Write Blockers: Hardware vs Software}
+Il \textbf{Write Blocker} è il dispositivo (o driver) che intercetta e blocca qualsiasi comando di scrittura (\texttt{WRITE}, \texttt{FORMAT}, \texttt{TRIM}, ecc.) inviato al supporto di evidenza, lasciando passare solo i comandi di lettura (\texttt{READ}, \texttt{IDENTIFY}).\par\smallskip
+\begin{lstlisting}
+[Evidence Drive] ===(SATA/NVMe/USB)===> [HARDWARE WRITE BLOCKER] ===(USB3/PCIe)===> [Forensic Workstat...
+                                         (Blocca WRITE/TRIM/FORMAT)                  (dc3dd / FTK Imager)
+\end{lstlisting}
+\medskip\textbf{\textcolor{academicblue}{Confronto: Hardware vs Software Write Blocker}}\par\smallskip
+\par\vspace{4pt}
+{\scriptsize
+\begin{tabularx}{\textwidth}{>{\raggedright\arraybackslash}p{0.24\textwidth} >{\raggedright\arraybackslash}p{0.28\textwidth} >{\raggedright\arraybackslash}X}
+\toprule
+\textbf{Aspetto} & \textbf{\textbf{Hardware Write Blocker} (es. Tableau T8u/T35u, WiebeTech)} & \textbf{\textbf{Software Write Blocker} (es. Linux \texttt{blockdev --setro}, Registry \texttt{WriteProtect})} \\
+\midrule
+\textbf{Livello di protezione} & Fisico/Firmware sul bus (SATA, SAS, NVMe, USB, FireWire). & Livello OS / Kernel / Driver. \\
+\textbf{Affidabilità forense} & \textbf{Gold Standard} (raccomandato ISFCE/SWGDE per ogni acquisizione dead-box). & Secondaria; utilizzabile solo se hardware non disponibile o in ambienti controllati (es. live boot Linux forense come CAINE/PALADIN). \\
+\textbf{Protezione al boot} & Protegge anche durante il POST/BIOS/UEFI. & Non protegge prima del caricamento del driver OS. \\
+\textbf{Validazione} & Testato regolarmente secondo specifiche \textbf{NIST CFTT}. & Dipende dalla configurazione del kernel e dai mount options (\texttt{ro,noexec,noload}). \\
+\bottomrule
+\end{tabularx}}
+\par\vspace{4pt}
+\begin{lstlisting}
+# Esempio: Software write-blocking su Linux (prima di accedere al device)
+sudo blockdev --setro /dev/sdb
+sudo blockdev --getro /dev/sdb    # Deve restituire 1 (read-only)
+
+# Mount forense rigoroso (sola lettura, evita replay del journal ext4/NTFS!)
+sudo mount -o ro,noexec,noload,show_sys_files /dev/sdb1 /mnt/evidence
+\end{lstlisting}
+\begin{exampleblock}{Nota Accademica}
+\textbf{Trappola d'esame}: Montare una partizione ext4 o NTFS in modalità \texttt{-o ro} \textbf{senza} \texttt{noload} (su ext3/4) o \texttt{norecovery} (su XFS) può comunque causare il \textbf{replay del journal} da parte del kernel Linux, modificando l'evidenza originale!
+\end{exampleblock}
+\end{frame}
+
+\begin{frame}[fragile,allowframebreaks]{3. Tipologie di Acquisizione e Formati di Immagine Forense}
+\medskip\textbf{\textcolor{academicblue}{Tipi di Acquisizione}}\par\smallskip
+\begin{enumerate}
+  \item \textbf{Physical (Bitstream / Bit-for-Bit) Acquisition}: copia ogni singolo settore indirizzabile del disco fisico (da LBA 0 fino all'ultimo settore), includendo MBR/GPT, tabelle partizioni, spazio non allocato (\textit{unallocated}), slack space e partizioni eliminate. \textbf{È lo standard richiesto dal CCE}.
+  \item \textbf{Logical Acquisition}: copia solo file e cartelle visibili a livello di file system montato (es. AD1, L01). Non cattura unallocated space né file eliminati; usata solo in casi particolari (es. cloud, server enterprise non spegnibili, dispositivi cifrati live).
+  \item \textbf{Sparse / Targeted Acquisition}: copia solo un sottoinsieme mirato di artefatti/file (es. triage con KAPE).
+  \item \textbf{Live Acquisition (RAM + Disk)}: eseguita a sistema acceso quando è presente \textbf{Full Disk Encryption (BitLocker, FileVault, LUKS)} o per catturare evidenze volatili (RAM, processi, connessioni di rete) secondo l'\textbf{Order of Volatility (RFC 3227)}.
+\end{enumerate}
+\medskip\textbf{\textcolor{academicblue}{Order of Volatility (RFC 3227) --- dal più volatile al meno volatile}}\par\smallskip
+\begin{enumerate}
+  \item Registri CPU e Cache
+  \item Memoria RAM, routing table, ARP cache, tabella processi, statistiche kernel
+  \item File system temporanei (\texttt{/tmp}, swap/pagefile)
+  \item Dati su disco fisso (HDD/SSD)
+  \item Log remoti e dati di monitoraggio
+  \item Configurazione fisica e topologia di rete
+  \item Media di archiviazione / backup offline (nastri, dischi esterni, CD/DVD)
+\end{enumerate}
+\medskip\textbf{\textcolor{academicblue}{Confronto Formati di Immagine Forense}}\par\smallskip
+\par\vspace{4pt}
+{\scriptsize
+\begin{tabularx}{\textwidth}{>{\raggedright\arraybackslash}p{0.16\textwidth} >{\raggedright\arraybackslash}X >{\raggedright\arraybackslash}X >{\raggedright\arraybackslash}X >{\raggedright\arraybackslash}X}
+\toprule
+\textbf{Formato} & \textbf{Estensione} & \textbf{Metadati Integrati} & \textbf{Compressione} & \textbf{Hash Integrato} \\
+\midrule
+\textbf{RAW / dd} & \texttt{.dd}, \texttt{.raw}, \texttt{.img}, \texttt{.001} & No (file log separato) & No & No (file \texttt{.md5}/\texttt{.sha256} esterno) \\
+\textbf{E01 (EnCase / EWF)} & \texttt{.E01}, \texttt{.E02}... & \textbf{Sì} (Case \#, Examiner, Notes, Date) & Sì (zlib) & \textbf{Sì} (MD5/SHA-1 + CRC per chunk) \\
+\textbf{Ex01 (EWF2)} & \texttt{.Ex01} & Sì (estesi) & Sì (migliorata) & Sì (MD5/SHA-1/SHA-256 + encryption) \\
+\textbf{AFF4} & \texttt{.aff4} & Sì (RDF/Turtle) & Sì (Snappy/LZ4) & Sì (SHA-256/SHA-512) \\
+\bottomrule
+\end{tabularx}}
+\par\vspace{4pt}
+\end{frame}
+
+\begin{frame}[fragile,allowframebreaks]{4. Comandi CLI Reali di Acquisizione Forense}
+\medskip\textbf{\textcolor{academicblue}{\texttt{dc3dd} (Enhanced \texttt{dd} sviluppato dal DoD Cyber Crime Center)}}\par\smallskip
+Preferito al \texttt{dd} classico perché integra hashing on-the-fly, logging strutturato, gestione errori e splitting:\par\smallskip
+\begin{lstlisting}
+sudo dc3dd if=/dev/sdb of=/mnt/case01/evidence_01.raw \
+  hash=md5 hash=sha256 \
+  log=/mnt/case01/acquisition_dc3dd.log \
+  hlog=/mnt/case01/hashes.log \
+  rec=on conv=noerror,sync bs=512
+\end{lstlisting}
+\begin{itemize}
+  \item \texttt{hash=md5 hash=sha256}: calcola entrambi gli hash durante la lettura in un unico passaggio.
+  \item \texttt{rec=on} (o \texttt{conv=noerror,sync}): in caso di \textbf{bad sector}, non interrompe l'imaging ma riempie il settore illeggibile con zeri (\texttt{0x00}) preservando l'allineamento esatto degli LBA successivi.
+  \item \texttt{ofs=/mnt/case01/evidence\_01.000 ofsz=2G}: divide l'immagine RAW in segmenti da 2 GiB.
+\end{itemize}
+\medskip\textbf{\textcolor{academicblue}{\texttt{ewfacquire} (Acquisizione in formato E01 --- \texttt{libewf})}}\par\smallskip
+\begin{lstlisting}
+sudo ewfacquire -t /mnt/case01/evidence_01 \
+  -C "CASE-2026-042" \
+  -D "Seagate 500GB SATA SN:Z3T12345" \
+  -E "ITEM-01" \
+  -e "Mario Rossi, CCE" \
+  -N "Acquisito via Tableau T8u Write Blocker" \
+  -f encase6 -c fast -S 2GiB -d sha256 -u /dev/sdb
+\end{lstlisting}
+\begin{itemize}
+  \item \texttt{-t}: prefisso file target (genererà \texttt{evidence\_01.E01}, \texttt{.E02}...).
+  \item \texttt{-f encase6}: formato E01 compatibile con tutti i principali tool forensi.
+  \item \texttt{-c fast}: compressione veloce senza perdita (\textit{lossless}).
+  \item \texttt{-d sha256}: aggiunge digest SHA-256 oltre all'MD5 standard EWF.
+\end{itemize}
+\medskip\textbf{\textcolor{academicblue}{Verifica di un'Immagine E01 (\texttt{ewfverify} / \texttt{ewfinfo})}}\par\smallskip
+\begin{lstlisting}
+ewfinfo /mnt/case01/evidence_01.E01
+ewfverify /mnt/case01/evidence_01.E01
+\end{lstlisting}
+\end{frame}
+
+\begin{frame}[fragile,allowframebreaks]{5. Verifica Crittografica (Hashing): MD5, SHA-1, SHA-256}
+L'hashing crittografico funge da \textbf{"impronta digitale matematica"} (\textit{digital fingerprint}) dell'evidenza. Anche il cambiamento di un singolo bit provoca un output completamente diverso (\textit{avalanche effect}).\par\smallskip
+\par\vspace{4pt}
+{\scriptsize
+\begin{tabularx}{\textwidth}{>{\raggedright\arraybackslash}p{0.24\textwidth} >{\raggedright\arraybackslash}p{0.28\textwidth} >{\raggedright\arraybackslash}X}
+\toprule
+\textbf{Algoritmo} & \textbf{Lunghezza Digest} & \textbf{Stato Forense Attuale} \\
+\midrule
+\textbf{MD5} & 128 bit (32 hex char) & Vulnerabile a collisioni intenzionali (\textit{chosen-prefix}), ma ancora ampiamente usato come \textbf{hash di controllo secondario} e per legacy lookup (es. NSRL RDS). \\
+\textbf{SHA-1} & 160 bit (40 hex char) & Deprecato crittograficamente (collisioni SHAttered), usato come legacy nei formati E01. \\
+\textbf{SHA-256} & 256 bit (64 hex char) & \textbf{Standard forense primario raccomandato} (collision-resistant, richiesto per integrità legale moderna). \\
+\bottomrule
+\end{tabularx}}
+\par\vspace{4pt}
+\medskip\textbf{\textcolor{academicblue}{Best Practice di Verifica Hash (CCE)}}\par\smallskip
+\begin{itemize}
+  \item Calcolare \textbf{almeno due algoritmi} (es. \textbf{MD5 + SHA-256}): la probabilità di una collisione simultanea su entrambi è computazionalmente nulla.
+  \item Verificare l'hash in \textbf{3 momenti distinti}: 1. \textbf{Acquisition Hash}: calcolato durante la lettura del supporto sorgente. 2. \textbf{Verification Hash}: ricalcolato leggendo l'immagine appena creata (deve combaciare al 100\%). 3. \textbf{Pre-Analysis / Working Copy Hash}: verificato prima di iniziare l'analisi sulla copia di lavoro (\textit{Working Copy}), mantenendo la \textit{Master Copy} sigillata in archivio.
+\end{itemize}
+\end{frame}
+
+\begin{frame}[fragile,allowframebreaks]{6. Aree Nascoste del Disco: HPA e DCO}
+I dischi ATA/SATA possono nascondere interi intervalli di settori al sistema operativo e al BIOS tramite funzionalità firmware standard:\par\smallskip
+\par\vspace{4pt}
+{\scriptsize
+\begin{tabularx}{\textwidth}{>{\raggedright\arraybackslash}p{0.20\textwidth} >{\raggedright\arraybackslash}p{0.22\textwidth} >{\raggedright\arraybackslash}p{0.24\textwidth} >{\raggedright\arraybackslash}X}
+\toprule
+\textbf{Area Nascosta} & \textbf{Nome Completo} & \textbf{Scopo Originario} & \textbf{Rilevamento e Impatto Forense} \\
+\midrule
+\textbf{HPA} & \textit{Host Protected Area} (ATA-4) & Partizioni di recovery OEM, utility diagnostiche del produttore. & Modifica il valore \texttt{MAX LBA} riportato dal comando \texttt{IDENTIFY DEVICE}. Se non rimossa temporaneamente, un imaging standard \textbf{salta} l'HPA! \\
+\textbf{DCO} & \textit{Device Configuration Overlay} (ATA-6) & Permette ai produttori di limitare artificialmente capacità e feature (es. nascondere la presenza stessa di HPA o SMART). & Opera a livello più profondo dell'HPA: può ridurre la capacità apparente e \textbf{nascondere l'esistenza dell'HPA}. \\
+\textbf{AMAX} & \textit{Accessible Max Address} (ACS-3) & Sostituisce HPA/DCO nei dischi SATA moderni. & Gestito tramite comandi \texttt{SET ACCESSIBLE MAX ADDRESS}. \\
+\bottomrule
+\end{tabularx}}
+\par\vspace{4pt}
+\medskip\textbf{\textcolor{academicblue}{Rilevamento HPA/DCO su Linux (\texttt{hdparm} e \texttt{disk\_stat})}}\par\smallskip
+\begin{lstlisting}
+# Verifica presenza HPA (confrontare i due valori: se differiscono, esiste un'HPA!)
+sudo hdparm -N /dev/sdb
+# Esempio output con HPA attiva:
+# max sectors = 976771055/976773168, HPA is enabled
+
+# Verifica presenza DCO
+sudo hdparm --dco-identify /dev/sdb
+
+# Strumento The Sleuth Kit dedicato
+disk_stat /dev/sdb
+\end{lstlisting}
+\begin{exampleblock}{Nota Accademica}
+\textbf{Trappola d'esame}: Un \textbf{Hardware Write Blocker} normalmente blocca il comando ATA necessario per disabilitare temporaneamente l'HPA (\texttt{SET MAX ADDRESS}). Alcuni write blocker forensi avanzati (es. Tableau) offrono un'opzione specifica \textit{"HPA/DCO Read-Only Access"} o una procedura dedicata documentata per leggere l'HPA senza alterare permanentemente il disco (impostando il bit \texttt{volatile} su \texttt{SET MAX ADDRESS}, che ripristina l'HPA al successivo power-cycle).
+\end{exampleblock}
+\end{frame}
+
+\begin{frame}{Riepilogo e Prossimi Passi}
+    \begin{exampleblock}{Metodo di Studio Universitario}
+        \begin{enumerate}
+            \item Rileggi la \textbf{Dispensa PDF} completa e gli appunti Markdown del capitolo.
+            \item Esegui i laboratori pratici nella cartella \texttt{labs/} del corso.
+            \item Mettiti alla prova con i quesiti in \texttt{exam\_prep/} (se presenti) e consulta i testi in \texttt{BOOKS\_FREE\_PDF/}.
+        \end{enumerate}
+    \end{exampleblock}
+\end{frame}
+
+\end{document}

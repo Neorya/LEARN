@@ -1,0 +1,365 @@
+\documentclass[aspectratio=169,10pt]{beamer}
+\usetheme{Madrid}
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage[italian]{babel}
+\usepackage{lmodern}
+\usepackage{booktabs}
+\usepackage{tabularx}
+\usepackage{array}
+\usepackage{xcolor}
+\usepackage{listings}
+
+\definecolor{navy}{HTML}{0F172A}
+\definecolor{academicblue}{HTML}{1D4ED8}
+\definecolor{tealaccent}{HTML}{0F766E}
+\definecolor{warmorange}{HTML}{C2410C}
+\definecolor{softbg}{HTML}{F1F5F9}
+
+\setbeamercolor{palette primary}{bg=navy,fg=white}
+\setbeamercolor{palette secondary}{bg=academicblue,fg=white}
+\setbeamercolor{palette tertiary}{bg=tealaccent,fg=white}
+\setbeamercolor{structure}{fg=academicblue}
+\setbeamercolor{frametitle}{bg=navy,fg=white}
+\setbeamercolor{title}{bg=navy,fg=white}
+\setbeamercolor{block title}{bg=academicblue,fg=white}
+\setbeamercolor{block body}{bg=softbg,fg=black}
+\setbeamercolor{block title example}{bg=tealaccent,fg=white}
+\setbeamercolor{block title alerted}{bg=warmorange,fg=white}
+\setbeamertemplate{navigation symbols}{}
+
+\lstset{
+    basicstyle=\ttfamily\scriptsize,
+    backgroundcolor=\color{softbg},
+    frame=single,
+    rulecolor=\color{navy!25},
+    breaklines=true,
+    columns=fullflexible
+}
+
+\title[CKA KUBERNETES --- Lez. 02]{Lezione 02: Capitolo 02 --- Workloads, Scheduling Avanzato, Configurazione \& Autoscaling}
+\subtitle{Corso Universitario --- CKA KUBERNETES}
+\author[Accademia LEARN]{Accademia LEARN}
+\institute[LEARN]{Materiale Didattico Ufficiale}
+\date{A.A. 2026/2027}
+
+\begin{document}
+
+\begin{frame}
+    \titlepage
+\end{frame}
+
+\begin{frame}{Agenda della Lezione 02}
+    \begin{enumerate}
+        \item 1. Pod e Pattern Multi-Container
+        \item 2. Controller di Workload: Deployment, DaemonSet, StatefulSet, Job \& CronJob
+        \item 3. Scheduling Avanzato
+        \item 4. ConfigMap e Secret
+        \item 5. Risorse, QoS Classes, \texttt{LimitRange} e \texttt{ResourceQuota}
+        \item 6. Autoscaling (HPA, VPA, KEDA) \& CRD / Operator Pattern
+        \item 7. Trappole d'Esame (Dominio 2)
+    \end{enumerate}
+\end{frame}
+
+\begin{frame}[fragile,allowframebreaks]{Inquadramento e Obiettivi}
+\begin{exampleblock}{Nota Accademica}
+\textbf{Peso Ufficiale d'Esame (Dominio 2 --- Workloads \& Scheduling): 15\%}
+\end{exampleblock}
+\end{frame}
+
+\begin{frame}[fragile,allowframebreaks]{1. Pod e Pattern Multi-Container}
+Il \textbf{Pod} è l'unità minima schedulabile in Kubernetes. Tutti i container all'interno dello stesso Pod condividono:\par\smallskip
+\begin{itemize}
+  \item lo stesso \textbf{Network Namespace} (stesso IP, comunicano tra loro su \texttt{localhost}, non possono fare bind sulla stessa porta);
+  \item gli stessi \textbf{Volumi} (\texttt{spec.volumes} montati nei singoli \texttt{volumeMounts});
+  \item opzionalmente lo stesso IPC e PID namespace (\texttt{shareProcessNamespace: true}).
+\end{itemize}
+\medskip\textbf{\textcolor{academicblue}{1.1 Pattern Multi-Container Principali}}\par\smallskip
+\par\vspace{4pt}
+{\scriptsize
+\begin{tabularx}{\textwidth}{>{\raggedright\arraybackslash}p{0.24\textwidth} >{\raggedright\arraybackslash}p{0.28\textwidth} >{\raggedright\arraybackslash}X}
+\toprule
+\textbf{Pattern} & \textbf{Descrizione} & \textbf{Caso d'Uso Tipico} \\
+\midrule
+\textbf{InitContainer} & Eseguito \textbf{prima} dei container principali, in sequenza, fino al completamento (\texttt{exit 0}). & Attendere un DB, scaricare config, impostare permessi su un volume condiviso. \\
+\textbf{Sidecar} & Container ausiliario che gira in parallelo al container principale condividendo un volume. & Log shipper (\texttt{busybox} / Fluentd che legge \texttt{/var/log} da un \texttt{emptyDir}), proxy Envoy/Istio. \\
+\textbf{Native Sidecar (K8s 1.29+)} & Definito in \texttt{initContainers} con **\texttt{restartPolicy: Always}**. Si avvia prima del main container, resta attivo per tutta la vita del Pod e termina per ultimo (risolve il problema dei Job bloccati dai sidecar!). & Proxy di rete o log agent in un \texttt{Job} o \texttt{Deployment}. \\
+\textbf{Adapter} & Trasforma/normalizza l'output del container principale. & Esporta metriche proprietarie in formato Prometheus. \\
+\textbf{Ambassador} & Fa da proxy per connessioni in uscita verso servizi esterni. & Instrada chiamate su \texttt{localhost:6379} verso un cluster Redis sharded. \\
+\bottomrule
+\end{tabularx}}
+\par\vspace{4pt}
+\medskip\textbf{\textcolor{academicblue}{1.2 Manifest Esempio: InitContainer + Native Sidecar + Main Container}}\par\smallskip
+\begin{lstlisting}
+apiVersion: v1
+kind: Pod
+metadata:
+  name: webapp-with-sidecar
+  labels:
+    app: webapp
+spec:
+  volumes:
+  - name: shared-logs
+    emptyDir: {}
+  initContainers:
+  # InitContainer classico: esegue e termina
+  - name: init-setup
+    image: busybox:1.36
+    command: ["sh", "-c", "echo 'App initialized' > /var/log/app/init.log"]
+    volumeMounts:
+# ...
+\end{lstlisting}
+\end{frame}
+
+\begin{frame}[fragile,allowframebreaks]{2. Controller di Workload: Deployment, DaemonSet, StatefulSet, Job \& CronJob}
+\medskip\textbf{\textcolor{academicblue}{2.1 Deployment e Gestione Rollout}}\par\smallskip
+Il \texttt{Deployment} gestisce \texttt{ReplicaSet} per garantire aggiornamenti dichiarativi senza downtime. Parametri chiave della strategia \texttt{RollingUpdate}:\par\smallskip
+\begin{itemize}
+  \item \texttt{maxSurge}: numero (o \%) massimo di Pod extra creabili temporaneamente oltre \texttt{replicas} (default \texttt{25\%}).
+  \item \texttt{maxUnavailable}: numero (o \%) massimo di Pod che possono essere non disponibili durante l'aggiornamento (default \texttt{25\%}).
+\end{itemize}
+\begin{lstlisting}
+# Creazione imperativa veloce
+kubectl create deployment web --image=nginx:1.26 --replicas=4 $do > deploy.yaml
+
+# Aggiornamento immagine con registrazione della causa
+kubectl set image deployment/web nginx=nginx:1.27 --record
+# oppure: kubectl annotate deployment/web kubernetes.io/change-cause="Upgrade to nginx 1.27"
+
+# Controllo stato, cronologia e rollback
+kubectl rollout status deployment/web
+kubectl rollout history deployment/web
+kubectl rollout history deployment/web --revision=2
+kubectl rollout undo deployment/web                    # torna alla revisione precedente
+kubectl rollout undo deployment/web --to-revision=1    # torna a una revisione specifica
+kubectl rollout restart deployment/web                 # riavvio controllato (es. dopo cambio ConfigMap)
+kubectl scale deployment/web --replicas=6
+\end{lstlisting}
+\medskip\textbf{\textcolor{academicblue}{2.2 DaemonSet}}\par\smallskip
+Assicura che \textbf{una copia di un Pod} giri su tutti i nodi (o su un sottoinsieme selezionato da \texttt{nodeSelector}/\texttt{nodeAffinity}). Non ha campo \texttt{replicas}. Usato per: log collector (\texttt{fluent-bit}), monitoring (\texttt{node-exporter}), CNI (\texttt{calico-node}), \texttt{kube-proxy}. *(Suggerimento esame: per creare un DaemonSet velocemente, genera un Deployment con \texttt{\$do}, cambia \texttt{kind: DaemonSet}, rimuovi \texttt{replicas} e \texttt{strategy}!)*\par\smallskip
+\medskip\textbf{\textcolor{academicblue}{2.3 StatefulSet}}\par\smallskip
+Progettato per applicazioni stateful (database, Kafka, ZooKeeper). Garantisce:\par\smallskip
+\begin{itemize}
+  \item \textbf{Identità di rete stabile}: nomi ordinati \texttt{app-0}, \texttt{app-1}, \texttt{app-2} + record DNS stabili tramite un \textbf{Headless Service} (\texttt{clusterIP: None}): \texttt{app-0.<svc>.<ns>.svc.cluster.local}.
+  \item \textbf{Storage persistente dedicato}: ogni replica ottiene il proprio PVC tramite \texttt{volumeClaimTemplates}.
+  \item \textbf{Scaling e rollout ordinati}: crea \texttt{0 $\rightarrow$ 1 $\rightarrow$ 2} e termina \texttt{2 $\rightarrow$ 1 $\rightarrow$ 0}.
+\end{itemize}
+\medskip\textbf{\textcolor{academicblue}{2.4 Job e CronJob}}\par\smallskip
+\begin{lstlisting}
+# Creazione imperativa Job
+kubectl create job pi-calc --image=perl:5.34 -- perl -Mbignum=bpi -wle 'print bpi(100)'
+
+# Creazione imperativa CronJob (ogni 5 minuti)
+kubectl create cronjob db-backup --image=busybox:1.36 --schedule="*/5 * * * *" -- sh -c "echo backup ok"
+\end{lstlisting}
+Campi d'esame fondamentali per \textbf{Job}:\par\smallskip
+\begin{itemize}
+  \item \texttt{completions}: quanti Pod devono completare con successo (default \texttt{1}).
+  \item \texttt{parallelism}: quanti Pod possono girare contemporaneamente.
+  \item \texttt{backoffLimit}: numero massimo di retry prima di marcare il Job come \texttt{Failed} (default \texttt{6}).
+  \item \texttt{activeDeadlineSeconds}: timeout globale del Job.
+  \item \texttt{ttlSecondsAfterFinished}: pulizia automatica del Job terminato.
+  \item \texttt{restartPolicy} del PodSpec: deve essere **\texttt{Never}\textbf{ o }\texttt{OnFailure}** (mai \texttt{Always}).
+\end{itemize}
+Campi chiave per \textbf{CronJob}: \texttt{concurrencyPolicy} (\texttt{Allow}, \texttt{Forbid}, \texttt{Replace}), \texttt{successfulJobsHistoryLimit} (default 3), \texttt{failedJobsHistoryLimit} (default 1), \texttt{startingDeadlineSeconds}.\par\smallskip
+\end{frame}
+
+\begin{frame}[fragile,allowframebreaks]{3. Scheduling Avanzato}
+\medskip\textbf{\textcolor{academicblue}{3.1 \texttt{nodeName} e \texttt{nodeSelector}}}\par\smallskip
+\begin{itemize}
+  \item **\texttt{spec.nodeName}**: bypassa completamente \texttt{kube-scheduler} e forza il Pod su quel nodo (anche se il nodo ha Taints, purché \texttt{kubelet} sia attivo).
+  \item **\texttt{spec.nodeSelector}**: matching esatto (AND) su label del nodo (\texttt{kubectl label nodes worker01 disktype=ssd}).
+\end{itemize}
+\medskip\textbf{\textcolor{academicblue}{3.2 Taints e Tolerations}}\par\smallskip
+I \textbf{Taints} si applicano ai \textbf{Nodi} per \textit{respingere} i Pod; le \textbf{Tolerations} si applicano ai \textbf{Pod} per \textit{tollerare} i taint.\par\smallskip
+\begin{exampleblock}{Nota Accademica}
+\textbf{Attenzione}: Una Toleration \textbf{NON garantisce} che il Pod venga schedulato su quel nodo, ma solo che \textit{può} finirci! Per forzare il Pod su un nodo specifico, combina Taint/Toleration + \texttt{nodeAffinity} (o \texttt{nodeSelector}).
+\end{exampleblock}
+Tre effetti possibili:\par\smallskip
+\begin{enumerate}
+  \item **\texttt{NoSchedule}**: nessun nuovo Pod senza toleration verrà schedulato (i Pod già presenti restano).
+  \item **\texttt{PreferNoSchedule}**: soft constraint; lo scheduler evita il nodo se possibile.
+  \item **\texttt{NoExecute}\textbf{: nessun nuovo Pod viene schedulato }E\textbf{ i Pod già in esecuzione senza toleration vengono }evictati** immediatamente (o dopo \texttt{tolerationSeconds}).
+\end{enumerate}
+\begin{lstlisting}
+# Applicare un taint a un nodo
+kubectl taint nodes worker01 env=prod:NoSchedule
+
+# Rimuovere un taint (aggiungi il segno meno "-" alla fine!)
+kubectl taint nodes worker01 env=prod:NoSchedule-
+\end{lstlisting}
+\begin{lstlisting}
+tolerations:
+- key: "env"
+  operator: "Equal"       # "Equal" (richiede value) oppure "Exists" (ignora value)
+  value: "prod"
+  effect: "NoSchedule"
+\end{lstlisting}
+\medskip\textbf{\textcolor{academicblue}{3.3 Node Affinity, Pod Affinity e Pod Anti-Affinity}}\par\smallskip
+\par\vspace{4pt}
+{\scriptsize
+\begin{tabularx}{\textwidth}{>{\raggedright\arraybackslash}p{0.24\textwidth} >{\raggedright\arraybackslash}p{0.28\textwidth} >{\raggedright\arraybackslash}X}
+\toprule
+\textbf{Tipo} & \textbf{Regola Hard (obbligatoria)} & \textbf{Regola Soft (preferita con peso 1--100)} \\
+\midrule
+\textbf{Node Affinity} & \texttt{requiredDuringSchedulingIgnoredDuringExecution} & \texttt{preferredDuringSchedulingIgnoredDuringExecution} \\
+\textbf{Pod Affinity / Anti-Affinity} & \texttt{requiredDuringSchedulingIgnoredDuringExecution} & \texttt{preferredDuringSchedulingIgnoredDuringExecution} \\
+\bottomrule
+\end{tabularx}}
+\par\vspace{4pt}
+Operatori supportati in \texttt{matchExpressions}: \texttt{In}, \texttt{NotIn}, \texttt{Exists}, \texttt{DoesNotExist}, \texttt{Gt}, \texttt{Lt} (gli ultimi due solo per Node Affinity).\par\smallskip
+\begin{lstlisting}
+spec:
+  affinity:
+    nodeAffinity:
+      requiredDuringSchedulingIgnoredDuringExecution:
+        nodeSelectorTerms:
+        - matchExpressions:
+          - key: topology.kubernetes.io/zone
+            operator: In
+            values: ["eu-west-1a", "eu-west-1b"]
+    podAntiAffinity:
+      requiredDuringSchedulingIgnoredDuringExecution:
+      - labelSelector:
+          matchLabels:
+            app: redis-cache
+        topologyKey: kubernetes.io/hostname   # Max 1 replica per nodo
+\end{lstlisting}
+\medskip\textbf{\textcolor{academicblue}{3.4 \texttt{TopologySpreadConstraints}}}\par\smallskip
+Distribuisce uniformemente i Pod attraverso domini di guasto (zone, nodi) controllando lo sbilanciamento massimo (\texttt{maxSkew}):\par\smallskip
+\begin{lstlisting}
+topologySpreadConstraints:
+- maxSkew: 1
+  topologyKey: topology.kubernetes.io/zone
+  whenUnsatisfiable: DoNotSchedule   # oppure ScheduleAnyway
+  labelSelector:
+    matchLabels:
+      app: web
+\end{lstlisting}
+\medskip\textbf{\textcolor{academicblue}{3.5 Static Pods e \texttt{PriorityClass}}}\par\smallskip
+\begin{itemize}
+  \item \textbf{Static Pods}: gestiti direttamente da \texttt{kubelet} (non dal control plane) leggendo i file YAML nella cartella configurata da \texttt{staticPodPath} in \texttt{/var/lib/kubelet/config.yaml} (default \texttt{/etc/kubernetes/manifests}). Il loro nome ha il suffisso \texttt{-<nodename>}. Per eliminarli bisogna rimuovere il file YAML dal nodo, non fare \texttt{kubectl delete pod} (che viene ricreato come mirror pod!).
+  \item **\texttt{PriorityClass}**: definisce la priorità di scheduling e preemption (es. \texttt{system-cluster-critical}). Valori più alti = priorità maggiore.
+\end{itemize}
+\begin{lstlisting}
+apiVersion: scheduling.k8s.io/v1
+kind: PriorityClass
+metadata:
+  name: high-priority
+value: 1000000
+globalDefault: false
+preemptionPolicy: PreemptLowerPriority
+description: "Priorita alta per servizi critici"
+\end{lstlisting}
+\end{frame}
+
+\begin{frame}[fragile,allowframebreaks]{4. ConfigMap e Secret}
+\begin{lstlisting}
+# Creazione imperativa ConfigMap
+kubectl create configmap app-cfg --from-literal=ENV=prod --from-literal=LOG_LEVEL=info
+kubectl create configmap nginx-conf --from-file=default.conf=./nginx.conf
+
+# Creazione imperativa Secret
+kubectl create secret generic db-creds --from-literal=user=admin --from-literal=pass='S3cr3t!'
+kubectl create secret tls web-tls --cert=tls.crt --key=tls.key
+kubectl create secret docker-registry regcred --docker-server=... --docker-username=... --docker-passw...
+\end{lstlisting}
+Modalità di consumo in un Pod:\par\smallskip
+\begin{enumerate}
+  \item \textbf{Singola variabile d'ambiente}: \texttt{env[].valueFrom.configMapKeyRef} / \texttt{secretKeyRef}.
+  \item \textbf{Tutte le chiavi come variabili d'ambiente}: \texttt{envFrom[].configMapRef} / \texttt{secretRef}.
+  \item \textbf{Volume Mount}: monta ogni chiave come file nella directory \texttt{mountPath} (aggiornato automaticamente da \texttt{kubelet} entro \textasciitilde{}1 minuto, tranne se si usa \texttt{subPath}!).
+\end{enumerate}
+\end{frame}
+
+\begin{frame}[fragile,allowframebreaks]{5. Risorse, QoS Classes, \texttt{LimitRange} e \texttt{ResourceQuota}}
+\medskip\textbf{\textcolor{academicblue}{5.1 Requests, Limits e Comportamento Kernel}}\par\smallskip
+\begin{itemize}
+  \item \textbf{CPU} (risorsa comprimibile, misurata in millicores: \texttt{1000m = 1 vCPU}): se un container supera il \texttt{limit}, viene \textbf{throttled} (rallentato), ma NON ucciso.
+  \item \textbf{Memory} (risorsa non comprimibile, \texttt{Mi}/\texttt{Gi}): se un container supera il \texttt{limit}, il kernel Linux invoca l'\textbf{OOM Killer} $\rightarrow$ stato **\texttt{OOMKilled}** (\texttt{Exit Code 137}).
+\end{itemize}
+\medskip\textbf{\textcolor{academicblue}{5.2 Quality of Service (QoS) Classes}}\par\smallskip
+\par\vspace{4pt}
+{\scriptsize
+\begin{tabularx}{\textwidth}{>{\raggedright\arraybackslash}p{0.24\textwidth} >{\raggedright\arraybackslash}p{0.28\textwidth} >{\raggedright\arraybackslash}X}
+\toprule
+\textbf{QoS Class} & \textbf{Condizione} & \textbf{Ordine di Eviction (Memory Pressure)} \\
+\midrule
+**\texttt{Guaranteed}** & Ogni container ha \texttt{requests == limits} sia per CPU che per Memory. & Ultimi a essere evictati. \\
+**\texttt{Burstable}** & Almeno un container ha \texttt{request} o \texttt{limit} (non soddisfa \texttt{Guaranteed}). & Evictati dopo i \texttt{BestEffort}. \\
+**\texttt{BestEffort}** & Nessun container specifica \texttt{requests} o \texttt{limits}. & \textbf{Primi a essere evictati}. \\
+\bottomrule
+\end{tabularx}}
+\par\vspace{4pt}
+\medskip\textbf{\textcolor{academicblue}{5.3 \texttt{LimitRange} vs \texttt{ResourceQuota}}}\par\smallskip
+\begin{itemize}
+  \item **\texttt{LimitRange}\textbf{ (namespace-scoped): imposta valori }default** (\texttt{default} = limits, \texttt{defaultRequest} = requests) e vincoli \texttt{min}/\texttt{max} per \textbf{singolo container/Pod} nel namespace.
+  \item **\texttt{ResourceQuota}\textbf{ (namespace-scoped): imposta un tetto }aggregato totale** per tutte le risorse del namespace (es. \texttt{requests.cpu: "4"}, \texttt{limits.memory: 8Gi}, \texttt{pods: "20"}). Se presente una \texttt{ResourceQuota} su CPU/RAM, ogni Pod creato nel namespace \textbf{deve} specificare requests/limits (o avere un \texttt{LimitRange} che li inietta).
+\end{itemize}
+\end{frame}
+
+\begin{frame}[fragile,allowframebreaks]{6. Autoscaling (HPA, VPA, KEDA) \& CRD / Operator Pattern}
+\medskip\textbf{\textcolor{academicblue}{6.1 HorizontalPodAutoscaler (\texttt{autoscaling/v2})}}\par\smallskip
+Scala orizzontalmente il numero di repliche di un Deployment/StatefulSet basandosi su metriche (richiede **\texttt{metrics-server}\textbf{ attivo e }\texttt{resources.requests}** definiti sui container!).\par\smallskip
+\begin{lstlisting}
+# Creazione imperativa veloce
+kubectl autoscale deployment web --cpu-percent=50 --min=2 --max=10
+\end{lstlisting}
+Manifest YAML completo \texttt{autoscaling/v2} (CPU + Memory + \texttt{behavior} per stabilizzazione):\par\smallskip
+\begin{lstlisting}
+apiVersion: autoscaling/v2
+kind: HorizontalPodAutoscaler
+metadata:
+  name: web-hpa
+  namespace: prod
+spec:
+  scaleTargetRef:
+    apiVersion: apps/v1
+    kind: Deployment
+    name: web
+  minReplicas: 2
+  maxReplicas: 10
+  metrics:
+  - type: Resource
+    resource:
+      name: cpu
+# ...
+\end{lstlisting}
+\medskip\textbf{\textcolor{academicblue}{6.2 VerticalPodAutoscaler (VPA) e KEDA (Curriculum 2025/2026)}}\par\smallskip
+\begin{itemize}
+  \item \textbf{VPA}: regola automaticamente \texttt{requests} e \texttt{limits} di CPU/RAM dei container (\texttt{updateMode}: \texttt{Off} per sole raccomandazioni, \texttt{Initial}, \texttt{Auto}/\texttt{Recreate}). \textit{Non combinare HPA e VPA sulla stessa metrica CPU/Memory!}
+  \item \textbf{KEDA (Kubernetes Event-Driven Autoscaling)}: estende Kubernetes tramite CRD (\texttt{ScaledObject}, \texttt{ScaledJob}) per scalare i workload in base a \textbf{eventi esterni} (code RabbitMQ/Kafka, messaggi SQS, query Prometheus, cron) supportando anche lo \textbf{scale-to-zero} (\texttt{minReplicaCount: 0}), cosa che HPA standard non fa.
+\end{itemize}
+\medskip\textbf{\textcolor{academicblue}{6.3 CustomResourceDefinitions (CRD) e Operator Pattern}}\par\smallskip
+\begin{itemize}
+  \item Una \textbf{CRD} (\texttt{apiextensions.k8s.io/v1}) estende l'API Server con nuovi tipi di risorse (es. \texttt{Certificate}, \texttt{ScaledObject}, \texttt{HTTPRoute}).
+  \item Un \textbf{Operator} = \textbf{CRD + Custom Controller} che incapsula la conoscenza operativa umana (backup, failover, upgrade) in un control loop automatico.
+  \item Comandi d'esame utili:
+\end{itemize}
+\begin{lstlisting}
+  kubectl get crd
+  kubectl explain <crd-resource>.spec --recursive
+\end{lstlisting}
+\end{frame}
+
+\begin{frame}[fragile,allowframebreaks]{7. Trappole d'Esame (Dominio 2)}
+\begin{enumerate}
+  \item **HPA mostra \texttt{<unknown>/50\%}**: quasi sempre manca \texttt{resources.requests.cpu} nel Deployment target, oppure \texttt{metrics-server} non è in esecuzione in \texttt{kube-system}.
+  \item **Volume Mount con \texttt{subPath}**: se monti una ConfigMap/Secret usando \texttt{subPath}, gli aggiornamenti alla ConfigMap \textbf{non vengono propagati} al container finché il Pod non viene ricreato.
+  \item **Static Pod non si cancella con \texttt{kubectl delete}**: se il nome del Pod finisce con \texttt{-<nome-nodo>}, controlla \texttt{/etc/kubernetes/manifests} su quel nodo (o verifica \texttt{staticPodPath} in \texttt{/var/lib/kubelet/config.yaml}).
+  \item **Job bloccato in stato \texttt{Running} con Sidecar**: un sidecar tradizionale in \texttt{spec.containers} non termina mai, impedendo al Job di diventare \texttt{Completed}. Usa un \textbf{Native Sidecar} (\texttt{initContainers} + \texttt{restartPolicy: Always}).
+  \item **Taint \texttt{NoSchedule} sul Control Plane**: \texttt{node-role.kubernetes.io/control-plane:NoSchedule}. Se un task chiede di schedulare un Pod sul control plane, aggiungi la toleration corrispondente (\texttt{operator: Exists} o \texttt{effect: NoSchedule}).
+\end{enumerate}
+\end{frame}
+
+\begin{frame}{Riepilogo e Prossimi Passi}
+    \begin{exampleblock}{Metodo di Studio Universitario}
+        \begin{enumerate}
+            \item Rileggi la \textbf{Dispensa PDF} completa e gli appunti Markdown del capitolo.
+            \item Esegui i laboratori pratici nella cartella \texttt{labs/} del corso.
+            \item Mettiti alla prova con i quesiti in \texttt{exam\_prep/} (se presenti) e consulta i testi in \texttt{BOOKS\_FREE\_PDF/}.
+        \end{enumerate}
+    \end{exampleblock}
+\end{frame}
+
+\end{document}

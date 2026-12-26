@@ -71,3 +71,19 @@ Tre laboratori riproducibili in ambiente Linux (`/tmp/...`) per applicare i conc
 1. **Costruisci un Indice Alfabetico (Pancake Method)**: con 115 domande in 180 minuti hai circa **93 secondi per domanda**. Non puoi sfogliare i libri a caso: un indice alfabetico per parola chiave (es. `IEC 62443 SL-3`, `Modbus FC 06`, `Purdue Level 3.5`, `DNP3 SAv5`) è il fattore decisivo.
 2. **Priorità Sicurezza Fisica (Safety First)**: in ogni scenario GICSP, la sicurezza delle persone (**Safety**) e la continuità deterministica del processo (**Availability / Integrity**) prevalgono sulla riservatezza (**Confidentiality**).
 3. **Attenzione alle azioni "IT-centriche" in OT**: non scegliere mai risposte che propongono scansioni attive aggressive (es. `nmap -sS -T4`) su PLC in produzione o patching automatico immediato senza finestra di manutenzione e test di regressione.
+
+---
+
+<!-- UNIVERSITY_LECTURES_START -->
+## 🎓 Lezioni Universitarie (Dispense LaTeX→PDF & Slide Beamer 16:9)
+
+Ogni capitolo del corso dispone di **Dispensa Universitaria PDF** e **Slide Beamer 16:9 PDF** (con sorgenti `.tex` in `lezioni/<capitolo>/src_latex/`):
+
+| Lez. | Argomento | Appunti MD | Dispensa PDF | Slide Beamer 16:9 |
+| :---: | :--- | :---: | :---: | :---: |
+| **01** | Modulo 01 — Fondamenti ICS/SCADA/DCS, Purdue Model & Standard | [MD](./docs/01_ICS_Fondamenti_Purdue_Standard.md) | [Dispensa PDF](./lezioni/01_ICS_Fondamenti_Purdue_Standard/dispensa_01_ICS_Fondamenti_Purdue_Standard.pdf) | [Slide PDF](./lezioni/01_ICS_Fondamenti_Purdue_Standard/slide_01_ICS_Fondamenti_Purdue_Standard.pdf) |
+| **02** | Modulo 02 — Architettura di Rete Industriale, Protocolli & Segmentazione | [MD](./docs/02_Reti_Industriali_Protocolli_Segmentazione.md) | [Dispensa PDF](./lezioni/02_Reti_Industriali_Protocolli_Segmentazione/dispensa_02_Reti_Industriali_Protocolli_Segmentazione.pdf) | [Slide PDF](./lezioni/02_Reti_Industriali_Protocolli_Segmentazione/slide_02_Reti_Industriali_Protocolli_Segmentazione.pdf) |
+| **03** | Modulo 03 — Hardening Sistemi Windows/Linux ICS & Controllori | [MD](./docs/03_Hardening_Sistemi_ICS_Controllori.md) | [Dispensa PDF](./lezioni/03_Hardening_Sistemi_ICS_Controllori/dispensa_03_Hardening_Sistemi_ICS_Controllori.pdf) | [Slide PDF](./lezioni/03_Hardening_Sistemi_ICS_Controllori/slide_03_Hardening_Sistemi_ICS_Controllori.pdf) |
+| **04** | Modulo 04 — Wireless Industriale, Remote Access & Sicurezza Fisica | [MD](./docs/04_Wireless_Remote_Access_Sicurezza_Fisica.md) | [Dispensa PDF](./lezioni/04_Wireless_Remote_Access_Sicurezza_Fisica/dispensa_04_Wireless_Remote_Access_Sicurezza_Fisica.pdf) | [Slide PDF](./lezioni/04_Wireless_Remote_Access_Sicurezza_Fisica/slide_04_Wireless_Remote_Access_Sicurezza_Fisica.pdf) |
+| **05** | Modulo 05 — Governance, Risk Assessment ICS & Incident Response Base | [MD](./docs/05_Governance_Risk_Assessment_IR_ICS.md) | [Dispensa PDF](./lezioni/05_Governance_Risk_Assessment_IR_ICS/dispensa_05_Governance_Risk_Assessment_IR_ICS.pdf) | [Slide PDF](./lezioni/05_Governance_Risk_Assessment_IR_ICS/slide_05_Governance_Risk_Assessment_IR_ICS.pdf) |
+<!-- UNIVERSITY_LECTURES_END -->

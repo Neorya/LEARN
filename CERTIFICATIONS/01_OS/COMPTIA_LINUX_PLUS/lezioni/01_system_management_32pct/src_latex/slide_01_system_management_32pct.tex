@@ -1,0 +1,554 @@
+\documentclass[aspectratio=169,10pt]{beamer}
+\usetheme{Madrid}
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage[italian]{babel}
+\usepackage{lmodern}
+\usepackage{booktabs}
+\usepackage{tabularx}
+\usepackage{array}
+\usepackage{xcolor}
+\usepackage{listings}
+
+\definecolor{navy}{HTML}{0F172A}
+\definecolor{academicblue}{HTML}{1D4ED8}
+\definecolor{tealaccent}{HTML}{0F766E}
+\definecolor{warmorange}{HTML}{C2410C}
+\definecolor{softbg}{HTML}{F1F5F9}
+
+\setbeamercolor{palette primary}{bg=navy,fg=white}
+\setbeamercolor{palette secondary}{bg=academicblue,fg=white}
+\setbeamercolor{palette tertiary}{bg=tealaccent,fg=white}
+\setbeamercolor{structure}{fg=academicblue}
+\setbeamercolor{frametitle}{bg=navy,fg=white}
+\setbeamercolor{title}{bg=navy,fg=white}
+\setbeamercolor{block title}{bg=academicblue,fg=white}
+\setbeamercolor{block body}{bg=softbg,fg=black}
+\setbeamercolor{block title example}{bg=tealaccent,fg=white}
+\setbeamercolor{block title alerted}{bg=warmorange,fg=white}
+\setbeamertemplate{navigation symbols}{}
+
+\lstset{
+    basicstyle=\ttfamily\scriptsize,
+    backgroundcolor=\color{softbg},
+    frame=single,
+    rulecolor=\color{navy!25},
+    breaklines=true,
+    columns=fullflexible
+}
+
+\title[COMPTIA LINUX PLUS --- Lez. 01]{Lezione 01: Dominio 1.0 --- System Management (32\% dell'Esame XK0-005)}
+\subtitle{Corso Universitario --- COMPTIA LINUX PLUS}
+\author[Accademia LEARN]{Accademia LEARN}
+\institute[LEARN]{Materiale Didattico Ufficiale}
+\date{A.A. 2026/2027}
+
+\begin{document}
+
+\begin{frame}
+    \titlepage
+\end{frame}
+
+\begin{frame}{Agenda della Lezione 01}
+    \begin{enumerate}
+        \item 1.1 Fondamenti Linux e Filesystem Hierarchy Standard (FHS)
+        \item 1.2 Processo di Avvio (Boot Process): BIOS/UEFI, GRUB2, Initramfs e Systemd
+        \item 1.3 Gestione File, Directory, Link, Ricerca e Archivi
+        \item 1.4 Gestione Storage: Partizionamento, LVM, RAID, Filesystem, Multipath e Storage di Rete
+        \item 1.5 Moduli del Kernel e Parametri \texttt{sysctl}
+        \item 1.6 Gestione della Rete (NetworkManager, Netplan, systemd-networkd, Bonding, VLAN, DNS)
+        \item 1.7 Gestione Pacchetti e Software
+        \item 1.8 Gestione Processi, Servizi Systemd e Pianificazione Task
+        \item 1.9 Trappole d'Esame XK0-005 (Dominio 1.0)
+    \end{enumerate}
+\end{frame}
+
+\begin{frame}[fragile,allowframebreaks]{Inquadramento e Obiettivi}
+Il Dominio 1.0 è il pilastro più pesante dell'esame CompTIA Linux+ XK0-005 (\textbf{32\%} del punteggio). Verifica la padronanza completa del ciclo di vita di un sistema Linux: dall'avvio hardware/firmware fino alla gestione dello storage avanzato, dei moduli del kernel, dello stack di rete su più distribuzioni, dei gestori di pacchetti, di \texttt{systemd} e delle strategie di backup.\par\smallskip
+\end{frame}
+
+\begin{frame}[fragile,allowframebreaks]{1.1 Fondamenti Linux e Filesystem Hierarchy Standard (FHS)}
+Su Linux \textbf{"tutto è un file"} (o meglio, quasi tutto è esposto tramite un file descriptor nel Virtual File System --- VFS): file regolari (\texttt{-}), directory (\texttt{d}), link simbolici (\texttt{l}), device a caratteri (\texttt{c}, es. \texttt{/dev/tty}, \texttt{/dev/null}), device a blocchi (\texttt{b}, es. \texttt{/dev/sda}, \texttt{/dev/nvme0n1}), named pipe/FIFO (\texttt{p}) e Unix domain socket (\texttt{s}).\par\smallskip
+\medskip\textbf{\textcolor{academicblue}{Filesystem Hierarchy Standard (FHS 3.0)}}\par\smallskip
+\par\vspace{4pt}
+{\scriptsize
+\begin{tabularx}{\textwidth}{>{\raggedright\arraybackslash}p{0.24\textwidth} >{\raggedright\arraybackslash}p{0.28\textwidth} >{\raggedright\arraybackslash}X}
+\toprule
+\textbf{Directory} & \textbf{Ruolo e Contenuto Critico} & \textbf{Note d'Esame / Architettura} \\
+\midrule
+\texttt{/} & Root filesystem; radice unica dell'albero & Deve contenere i file essenziali per montare gli altri filesystem \\
+\texttt{/boot} & Kernel (\texttt{vmlinuz-*}), \texttt{initramfs}/\texttt{initrd}, configurazione GRUB2 (\texttt{/boot/grub2} o \texttt{/boot/grub}) & Spesso partizione separata (non cifrata con LUKS) + \texttt{/boot/efi} (FAT32) per UEFI \\
+\texttt{/etc} & File di configurazione statici host-specific & Non contiene binari eseguibili. Es: \texttt{/etc/fstab}, \texttt{/etc/passwd}, \texttt{/etc/hosts} \\
+\texttt{/var} & Dati variabili persistenti: log (\texttt{/var/log}), spool (\texttt{/var/spool}), database, cache (\texttt{/var/cache}) & In produzione spesso su LV separato per evitare che log fuori controllo saturino \texttt{/} \\
+\texttt{/usr} & Risorse condivisibili e read-only: \texttt{/usr/bin}, \texttt{/usr/sbin}, \texttt{/usr/lib}, \texttt{/usr/share}, \texttt{/usr/local} & Nelle distro moderne (\texttt{UsrMerge}), \texttt{/bin}, \texttt{/sbin}, \texttt{/lib}, \texttt{/lib64} sono symlink verso \texttt{/usr/*} \\
+\texttt{/opt} & Pacchetti applicativi di terze parti auto-contenuti & Software non gestito dal package manager standard di sistema \\
+\texttt{/run} & Dati volatili di runtime in \texttt{tmpfs} (PID file, socket, lock) dall'ultimo boot & Sostituisce il vecchio \texttt{/var/run} (che oggi è un symlink a \texttt{/run}) \\
+\texttt{/tmp} & File temporanei accessibili a tutti (permessi \texttt{1777} con \textbf{sticky bit}) & Spesso montato in \texttt{tmpfs} o ripulito al reboot / da \texttt{systemd-tmpfiles} \\
+\texttt{/proc} & \textbf{Pseudo-filesystem} (in RAM, \texttt{procfs}) esposto dal kernel & Informazioni su processi (\texttt{/proc/<PID>/}), CPU (\texttt{/proc/cpuinfo}), memoria (\texttt{/proc/meminfo}), tuning kernel (\texttt{/proc/sys/}) \\
+\texttt{/sys} & \textbf{Pseudo-filesystem} (\texttt{sysfs}) per oggetti del kernel, bus, driver e dispositivi hardware & Usato da \texttt{udev} per popolare \texttt{/dev} dinamicamente \\
+\bottomrule
+\end{tabularx}}
+\par\vspace{4pt}
+\end{frame}
+
+\begin{frame}[fragile,allowframebreaks]{1.2 Processo di Avvio (Boot Process): BIOS/UEFI, GRUB2, Initramfs e Systemd}
+Comprendere la sequenza esatta del boot è fondamentale sia per il Dominio 1.0 che per il Troubleshooting (Dominio 4.0).\par\smallskip
+\medskip\textbf{\textcolor{academicblue}{Differenze Architetturali: Legacy BIOS vs UEFI}}\par\smallskip
+\begin{itemize}
+  \item \textbf{Legacy BIOS + MBR}: Il firmware esegue il POST, legge i primi 512 byte del disco (MBR: 446 byte bootloader, 64 byte partition table per max 4 partizioni primarie, 2 byte signature \texttt{0x55AA}). Limite disco: \textbf{2 TiB}.
+  \item \textbf{UEFI + GPT}: Il firmware legge la \textbf{EFI System Partition (ESP)} formattata in FAT32 e montata su \texttt{/boot/efi}, eseguendo direttamente binari \texttt{.efi} (es. \texttt{shimx64.efi} per Secure Boot -> \texttt{grubx64.efi}). Supporta dischi > 2 TiB (fino a 8 ZiB), fino a 128 partizioni standard senza partizioni estese, e copia di backup della tabella GPT in fondo al disco. Gestione voci UEFI da Linux: \texttt{efibootmgr -v}.
+\end{itemize}
+\medskip\textbf{\textcolor{academicblue}{Configurazione di GRUB2}}\par\smallskip
+Non si modifica MAI direttamente \texttt{grub.cfg}. Si edita \texttt{/etc/default/grub} e si rigenera la configurazione:\par\smallskip
+\begin{lstlisting}
+# /etc/default/grub (esempio)
+GRUB_TIMEOUT=5
+GRUB_DISTRIBUTOR="$(sed 's, release .*$,,g' /etc/system-release)"
+GRUB_DEFAULT=saved
+GRUB_DISABLE_SUBMENU=true
+GRUB_TERMINAL_OUTPUT="console"
+GRUB_CMDLINE_LINUX="crashkernel=1G-4G:192M resume=/dev/mapper/rl-swap rd.lvm.lv=rl/root quiet rhgb"
+\end{lstlisting}
+Comandi di rigenerazione (differenza chiave tra distro!):\par\smallskip
+\begin{itemize}
+  \item \textbf{Debian / Ubuntu}: \texttt{update-grub} (wrapper di \texttt{grub-mkconfig -o /boot/grub/grub.cfg})
+  \item \textbf{RHEL 8/9 / Rocky / Fedora}:
+  \item Su RHEL 9+ (unified GRUB): \texttt{grub2-mkconfig -o /boot/grub2/grub.cfg} (o con \texttt{--update-bls-cmdline} se si modificano parametri kernel BLS)
+  \item Su RHEL 8 UEFI legacy: \texttt{grub2-mkconfig -o /boot/efi/EFI/redhat/grub.cfg}
+  \item Gestione kernel di default con \textbf{BLS (Boot Loader Specification)} su RHEL: \texttt{grubby --default-kernel}, \texttt{grubby --info=ALL}, \texttt{grubby --set-default=/boot/vmlinuz-...}.
+\end{itemize}
+\medskip\textbf{\textcolor{academicblue}{Initramfs (\texttt{dracut} vs \texttt{update-initramfs})}}\par\smallskip
+L'\texttt{initramfs} (Initial RAM Filesystem) è un archivio \texttt{cpio} compresso contenente un micro-filesystem con i moduli kernel indispensabili per accedere al filesystem root reale (driver NVMe, RAID \texttt{mdadm}, LVM, \texttt{dm-crypt}/LUKS, NFS).\par\smallskip
+\begin{itemize}
+  \item \textbf{RHEL / Fedora / SUSE}: \texttt{dracut -f /boot/initramfs-\$(uname -r).img \$(uname -r)} (ispezione contenuto: \texttt{lsinitrd}).
+  \item \textbf{Debian / Ubuntu}: \texttt{update-initramfs -u -k all} (ispezione: \texttt{lsinitramfs}).
+\end{itemize}
+\medskip\textbf{\textcolor{academicblue}{Parametri Kernel a Runtime (GRUB2 Recovery)}}\par\smallskip
+Premendo \texttt{e} al menu GRUB2 è possibile aggiungere parametri alla riga \texttt{linux}:\par\smallskip
+\begin{itemize}
+  \item \texttt{systemd.unit=rescue.target}: modalità single-user con filesystem montati (richiede password root).
+  \item \texttt{systemd.unit=emergency.target}: shell minimale con \texttt{/} in read-only, nessun servizio avviato.
+  \item \texttt{rd.break} (su RHEL): interrompe l'esecuzione dentro l'initramfs prima dello \texttt{switch\_root}, montando la root reale su \texttt{/sysroot} in read-only (usato per reset password root con \texttt{mount -o remount,rw /sysroot}, \texttt{chroot /sysroot}, \texttt{passwd}, \texttt{touch /.autorelabel}).
+  \item \texttt{init=/bin/bash} (classico Debian/Ubuntu): avvia direttamente bash come PID 1.
+\end{itemize}
+\end{frame}
+
+\begin{frame}[fragile,allowframebreaks]{1.3 Gestione File, Directory, Link, Ricerca e Archivi}
+\medskip\textbf{\textcolor{academicblue}{Inode, Hard Link e Soft (Symbolic) Link}}\par\smallskip
+Ogni file su un filesystem POSIX (ext4, XFS) è descritto da un \textbf{inode} (struttura dati contenente metadati: UID, GID, permessi, timestamp \texttt{atime}/\texttt{mtime}/\texttt{ctime}, dimensione, link count, puntatori ai blocchi dati --- \textbf{MA NON il nome del file}, che risiede nella directory entry).\par\smallskip
+\par\vspace{4pt}
+{\scriptsize
+\begin{tabularx}{\textwidth}{>{\raggedright\arraybackslash}p{0.24\textwidth} >{\raggedright\arraybackslash}p{0.28\textwidth} >{\raggedright\arraybackslash}X}
+\toprule
+\textbf{Caratteristica} & \textbf{Hard Link (\texttt{ln src dst})} & \textbf{Symbolic / Soft Link (\texttt{ln -s src dst})} \\
+\midrule
+**Inode Number (\texttt{ls -i})** & Identico al file originale & Nuovo inode dedicato (tipo \texttt{l}) \\
+\textbf{Cross-Filesystem} & \textbf{NO} (solo sullo stesso filesystem) & \textbf{SÌ} (può puntare a qualsiasi percorso) \\
+\textbf{Collegamento a Directory} & \textbf{NO} (vietato per evitare cicli nel grafo) & \textbf{SÌ} \\
+\textbf{Cancellazione del file originale} & I dati restano accessibili finché \texttt{link count > 0} e nessun processo tiene aperto il FD & Il link diventa \textbf{dangling / broken} \\
+\bottomrule
+\end{tabularx}}
+\par\vspace{4pt}
+\medskip\textbf{\textcolor{academicblue}{Strumenti di Ricerca e Confronto}}\par\smallskip
+\begin{itemize}
+  \item \texttt{find}: ricerca live sul filesystem:
+\end{itemize}
+\begin{lstlisting}
+  # Trova file > 100M modificati negli ultimi 7 giorni in /var/log e comprimi
+  find /var/log -type f -size +100M -mtime -7 -exec gzip {} +
+  # Trova file con bit SUID impostato
+  find / -perm -4000 -type f 2>/dev/null
+  # Trova file senza proprietario valido (utenti rimossi)
+  find / -nouser -o -nogroup 2>/dev/null
+\end{lstlisting}
+\begin{itemize}
+  \item \texttt{locate} / \texttt{plocate}: ricerca istantanea su database indicizzato (\texttt{/var/lib/mlocate} o \texttt{/var/lib/plocate}), aggiornato da \texttt{updatedb}.
+  \item \texttt{which} / \texttt{type} / \texttt{whereis}: localizzano binari nel \texttt{\$PATH}, alias, builtin e pagine man.
+\end{itemize}
+\medskip\textbf{\textcolor{academicblue}{Archiviazione, Compressione e Backup (\texttt{tar}, \texttt{rsync}, \texttt{dd}, \texttt{cpio})}}\par\smallskip
+\begin{itemize}
+  \item **\texttt{tar}**: archivia preservando permessi, ownership e (con flag) ACL/SELinux.
+  \item Flag compressione: \texttt{-z} (\texttt{gzip}, veloce), \texttt{-j} (\texttt{bzip2}, migliore ratio, lento), \texttt{-J} (\texttt{xz}, altissimo ratio), \texttt{--zstd} (\texttt{zstd}, moderno: velocissimo + ottimo ratio).
+  \item Esempio completo preservando ACL e xattr/SELinux:
+\end{itemize}
+\begin{lstlisting}
+    tar --acls --xattrs --selinux -czpf /backup/etc_$(date +%F).tar.gz /etc
+    # Estrazione in una directory specifica senza sporcare cwd
+    tar -xzpf /backup/etc_2026-11-30.tar.gz -C /tmp/restore/
+    # Listare contenuto senza estrarre
+    tar -tzvf /backup/etc_2026-11-30.tar.gz
+\end{lstlisting}
+\begin{itemize}
+  \item **\texttt{rsync}**: sincronizzazione differenziale (delta-transfer) locale o su SSH.
+\end{itemize}
+\begin{lstlisting}
+  # -a (archive = -rlptgoD), -v (verbose), -z (compress), -H (hard links), -A (ACLs), -X (xattrs)
+  # ATTENZIONE allo slash finale sulla sorgente!
+  # /src/ copia il CONTENUTO di src in /dst; /src copia la DIRECTORY src dentro /dst/src
+  rsync -avzHAX --delete -e "ssh -p 2222" /var/www/ backup@10.0.0.50:/srv/backups/www/
+\end{lstlisting}
+\begin{itemize}
+  \item **\texttt{dd}**: copia raw a livello di blocchi (clonazione dischi, creazione immagini ISO/file di swap, backup MBR).
+\end{itemize}
+\begin{lstlisting}
+  # Backup dei primi 512 byte (MBR + partition table)
+  dd if=/dev/sda of=/backup/sda_mbr.bin bs=512 count=1 status=progress
+  # Creazione file da 2 GiB per swap
+  dd if=/dev/zero of=/swapfile bs=1M count=2048 status=progress
+\end{lstlisting}
+\end{frame}
+
+\begin{frame}[fragile,allowframebreaks]{1.4 Gestione Storage: Partizionamento, LVM, RAID, Filesystem, Multipath e Storage di Rete}
+\medskip\textbf{\textcolor{academicblue}{Partizionamento e Filesystem}}\par\smallskip
+\begin{itemize}
+  \item \textbf{Tool}: \texttt{fdisk} (MBR e GPT moderno), \texttt{gdisk} (specifico GPT), \texttt{parted} (scriptabile, MBR/GPT), \texttt{lsblk -f} (albero block devices + UUID + FSTYPE), \texttt{blkid} (UUID e LABEL), \texttt{partprobe} / \texttt{udevadm settle} (notifica al kernel la nuova tabella partizioni senza reboot).
+  \item \textbf{Confronto Filesystem Linux}:
+\end{itemize}
+\par\vspace{4pt}
+{\scriptsize
+\begin{tabularx}{\textwidth}{>{\raggedright\arraybackslash}p{0.20\textwidth} >{\raggedright\arraybackslash}p{0.22\textwidth} >{\raggedright\arraybackslash}p{0.24\textwidth} >{\raggedright\arraybackslash}X}
+\toprule
+\textbf{Filesystem} & \textbf{Max Volume} & \textbf{Ridimensionamento Online} & \textbf{Caratteristiche Chiave} \\
+\midrule
+\textbf{ext4} & 1 EiB & Grow online (\texttt{resize2fs}), Shrink \textbf{solo offline} & Default Debian/Ubuntu; journaling robusto, inode allocati staticamente a \texttt{mkfs.ext4} \\
+\textbf{XFS} & 8 EiB & Grow online (\texttt{xfs\_growfs <mountpoint>}), \textbf{NO Shrink} & Default RHEL/Rocky; allocazione dinamica degli inode, eccellente per I/O parallelo e file enormi \\
+\textbf{Btrfs} & 16 EiB & Grow \& Shrink online (\texttt{btrfs filesystem resize}) & Copy-on-Write (CoW), snapshot nativi, subvolume, checksum dati/metadati, RAID integrato \\
+\textbf{ZFS} & 256 ZiB & Gestione pool (\texttt{zpool}) & Volume manager + filesystem CoW (OpenZFS), deduplica, RAID-Z, snapshot \\
+\bottomrule
+\end{tabularx}}
+\par\vspace{4pt}
+\medskip\textbf{\textcolor{academicblue}{Logical Volume Manager (LVM2)}}\par\smallskip
+LVM disaccoppia i filesystem dai dischi fisici tramite tre livelli di astrazione:\par\smallskip
+\begin{enumerate}
+  \item \textbf{PV (Physical Volume)}: disco o partizione inizializzato con \texttt{pvcreate /dev/sdb /dev/sdc} (ispezione: \texttt{pvs}, \texttt{pvdisplay}).
+  \item \textbf{VG (Volume Group)}: pool aggregato di PV, diviso in \textit{Physical Extents} (default 4 MiB): \texttt{vgcreate vg\_data /dev/sdb /dev/sdc} (\texttt{vgs}, \texttt{vgdisplay}).
+  \item \textbf{LV (Logical Volume)}: volume virtuale presentato come \texttt{/dev/vg\_data/lv\_app} (o \texttt{/dev/mapper/vg\_data-lv\_app}): \texttt{lvcreate -L 20G -n lv\_app vg\_data} oppure \texttt{lvcreate -l 100\%FREE -n lv\_app vg\_data}.
+\end{enumerate}
+\textbf{Workflow critico d'esame --- Espansione a caldo di un LV + Filesystem}:\par\smallskip
+\begin{lstlisting}
+# 1. Aggiungere un nuovo disco al VG
+pvcreate /dev/sdd
+vgextend vg_data /dev/sdd
+# 2. Estendere il LV e ridimensionare automaticamente il filesystem (-r!)
+lvextend -r -L +10G /dev/vg_data/lv_app
+# Senza -r occorre eseguire manualmente: resize2fs /dev/vg_data/lv_app (ext4) oppure xfs_growfs /mnt/a...
+\end{lstlisting}
+\textbf{LVM Snapshot} (Copy-on-Write per backup consistenti):\par\smallskip
+\begin{lstlisting}
+lvcreate -L 2G -s -n lv_app_snap /dev/vg_data/lv_app
+# Ripristino (merge): lvconvert --merge /dev/vg_data/lv_app_snap
+\end{lstlisting}
+\medskip\textbf{\textcolor{academicblue}{Software RAID (\texttt{mdadm})}}\par\smallskip
+\par\vspace{4pt}
+{\scriptsize
+\begin{tabularx}{\textwidth}{>{\raggedright\arraybackslash}p{0.16\textwidth} >{\raggedright\arraybackslash}X >{\raggedright\arraybackslash}X >{\raggedright\arraybackslash}X >{\raggedright\arraybackslash}X}
+\toprule
+\textbf{Livello RAID} & \textbf{Min Dischi} & \textbf{Tolleranza Guasti} & \textbf{Capacità Utile} & \textbf{Prestazioni} \\
+\midrule
+\textbf{RAID 0} (Striping) & 2 & 0 dischi & \$N \textbackslash{}times S\$ & Lettura/Scrittura massime, nessuna ridondanza \\
+\textbf{RAID 1} (Mirroring) & 2 & \$N-1\$ dischi & \$S\$ & Lettura veloce, scrittura = 1 disco \\
+\textbf{RAID 5} (Striping + Parità distribuita) & 3 & 1 disco & \$(N-1) \textbackslash{}times S\$ & Buona lettura, penalità scrittura (calcolo parità) \\
+\textbf{RAID 6} (Doppia parità) & 4 & 2 dischi & \$(N-2) \textbackslash{}times S\$ & Alta affidabilità per dischi di grande taglio \\
+\textbf{RAID 10} (1+0) & 4 & 1 per mirror & \$(N/2) \textbackslash{}times S\$ & Miglior compromesso prestazioni/ridondanza (DB) \\
+\bottomrule
+\end{tabularx}}
+\par\vspace{4pt}
+Comandi \texttt{mdadm} essenziali:\par\smallskip
+\begin{lstlisting}
+# Creazione RAID 5 con 3 dischi + 1 hot spare
+mdadm --create /dev/md0 --level=5 --raid-devices=3 /dev/sdb /dev/sdc /dev/sdd --spare-devices=1 /dev/sde
+# Verifica stato e rebuild
+cat /proc/mdstat
+mdadm --detail /dev/md0
+# Persistenza della configurazione
+mdadm --detail --scan >> /etc/mdadm/mdadm.conf   # Debian/Ubuntu (/etc/mdadm.conf su RHEL)
+# Simulazione guasto, rimozione e sostituzione disco
+mdadm /dev/md0 --fail /dev/sdc --remove /dev/sdc
+mdadm /dev/md0 --add /dev/sdf
+\end{lstlisting}
+\medskip\textbf{\textcolor{academicblue}{\texttt{/etc/fstab} e Mount Persistenti}}\par\smallskip
+Struttura a 6 colonne di \texttt{/etc/fstab}:\par\smallskip
+\begin{lstlisting}
+# <device/UUID/LABEL>                        <mountpoint>  <fstype>  <options>                        ...
+UUID=8f3a1c2d-4b5e-4c6d-9e7f-1a2b3c4d5e6f    /data         xfs       defaults,noatime,nofail          ...
+10.0.10.20:/exports/shared                   /mnt/nfs      nfs4      defaults,_netdev,nofail          ...
+//10.0.10.30/finance                         /mnt/smb      cifs      credentials=/etc/smb.cred,_netdev...
+\end{lstlisting}
+\begin{itemize}
+  \item **Colonna 6 (\texttt{fsck\_pass})**: \texttt{1} per \texttt{/}, \texttt{2} per altri filesystem locali (ext4), \texttt{0} per disabilitare \texttt{fsck} al boot (swap, XFS, NFS, CIFS, pseudo-fs).
+  \item \textbf{Opzioni salvavita d'esame}:
+  \item \texttt{\_netdev}: attende l'inizializzazione della rete prima di tentare il mount (fondamentale per NFS/CIFS/iSCSI).
+  \item \texttt{nofail}: impedisce al sistema di cadere in \texttt{emergency.target} se il dispositivo è assente al boot.
+  \item \texttt{mount -a}: testa \textbf{sempre} \texttt{/etc/fstab} prima di riavviare! (Su systemd moderno eseguire prima \texttt{systemctl daemon-reload}).
+\end{itemize}
+\medskip\textbf{\textcolor{academicblue}{SAN, NAS, iSCSI, NFS, SMB e DM-Multipath}}\par\smallskip
+\begin{itemize}
+  \item \textbf{NAS (File-level)}:
+  \item \textbf{NFS (NFSv4 usa solo TCP porta 2049)}: lato server si configura \texttt{/etc/exports} (\texttt{/exports/shared 10.0.10.0/24(rw,sync,no\_root\_squash)}), si applica con \texttt{exportfs -rav}, si ispeziona dal client con \texttt{showmount -e <server>}.
+  \item \textbf{SMB/CIFS (TCP 445)}: pacchetto \texttt{cifs-utils}, credenziali in file con permessi \texttt{0600} (\texttt{username=...}, \texttt{password=...}).
+  \item \textbf{SAN (Block-level)}: Fibre Channel o \textbf{iSCSI} (\texttt{iscsiadm -m discovery -t st -p <target\_ip>}, \texttt{iscsiadm -m node --login}).
+  \item \textbf{DM-Multipath}: quando una LUN SAN è raggiungibile da più HBA/path di rete, il kernel vede più dispositivi (\texttt{/dev/sdb}, \texttt{/dev/sdc}) per la stessa LUN. Il demone \texttt{multipathd} (configurato in \texttt{/etc/multipath.conf}) li aggrega in un unico device resiliente \texttt{/dev/mapper/mpatha} (verifica: \texttt{multipath -ll}).
+\end{itemize}
+\end{frame}
+
+\begin{frame}[fragile,allowframebreaks]{1.5 Moduli del Kernel e Parametri \texttt{sysctl}}
+Il kernel Linux è \textbf{monolitico modulare}: driver e sottosistemi (\texttt{.ko} o \texttt{.ko.xz} in \texttt{/lib/modules/\$(uname -r)/}) vengono caricati/scaricati dinamicamente senza riavviare.\par\smallskip
+\par\vspace{4pt}
+{\scriptsize
+\begin{tabularx}{\textwidth}{>{\raggedright\arraybackslash}p{0.24\textwidth} >{\raggedright\arraybackslash}p{0.28\textwidth} >{\raggedright\arraybackslash}X}
+\toprule
+\textbf{Comando} & \textbf{Funzione} & \textbf{Note Critiche} \\
+\midrule
+\texttt{lsmod} & Elenca i moduli caricati e le dipendenze & Legge \texttt{/proc/modules} \\
+\texttt{modinfo <mod>} & Mostra descrizione, percorso, autore, parametri & Es. \texttt{modinfo bonding} \\
+\texttt{modprobe <mod>} & Carica un modulo \textbf{risolvendo le dipendenze} & Preferito rispetto a \texttt{insmod}! \texttt{-r} per rimuovere \\
+\texttt{insmod <path.ko>} & Carica un singolo file \texttt{.ko} senza dipendenze & Fallisce se mancano simboli dipendenti \\
+\texttt{rmmod <mod>} & Rimuove un modulo se non in uso (\texttt{refcount=0}) & Non rimuove automaticamente le dipendenze \\
+\texttt{depmod -a} & Rigenera il file delle dipendenze \texttt{modules.dep} & Necessario dopo installazione manuale moduli \\
+\bottomrule
+\end{tabularx}}
+\par\vspace{4pt}
+\begin{itemize}
+  \item \textbf{Caricamento persistente al boot}: creare \texttt{/etc/modules-load.d/<nome>.conf} con il nome del modulo.
+  \item \textbf{Blacklist di un modulo} (es. disabilitare driver \texttt{nouveau} o \texttt{usb-storage}):
+\end{itemize}
+\begin{lstlisting}
+  # /etc/modprobe.d/blacklist-usb.conf
+  blacklist usb-storage
+  install usb-storage /bin/true
+\end{lstlisting}
+*(La riga \texttt{install ... /bin/true} è cruciale: \texttt{blacklist} da sola impedisce il caricamento via alias/udev, ma un altro modulo potrebbe ancora caricarlo come dipendenza; \texttt{install /bin/true} lo blocca del tutto).*\par\smallskip
+\medskip\textbf{\textcolor{academicblue}{Tuning del Kernel con \texttt{sysctl}}}\par\smallskip
+I parametri runtime del kernel sono esposti sotto \texttt{/proc/sys/} (es. \texttt{/proc/sys/net/ipv4/ip\_forward} corrisponde a \texttt{net.ipv4.ip\_forward}).\par\smallskip
+\begin{itemize}
+  \item Lettura: \texttt{sysctl -a} o \texttt{sysctl net.ipv4.ip\_forward}.
+  \item Modifica temporanea (volata al reboot): \texttt{sysctl -w net.ipv4.ip\_forward=1}.
+  \item Modifica persistente: creare un file \texttt{/etc/sysctl.d/99-routing.conf} contenente \texttt{net.ipv4.ip\_forward = 1} e applicare subito con \texttt{sysctl --system} (o \texttt{sysctl -p /etc/sysctl.d/99-routing.conf}).
+\end{itemize}
+\end{frame}
+
+\begin{frame}[fragile,allowframebreaks]{1.6 Gestione della Rete (NetworkManager, Netplan, systemd-networkd, Bonding, VLAN, DNS)}
+CompTIA Linux+ XK0-005 richiede la conoscenza dei \textbf{tre stack di rete} principali e dei comandi \texttt{iproute2} (che sostituiscono i deprecati \texttt{ifconfig}, \texttt{route}, \texttt{arp}, \texttt{netstat}).\par\smallskip
+\medskip\textbf{\textcolor{academicblue}{Comandi \texttt{iproute2} (Runtime, non persistenti)}}\par\smallskip
+\begin{lstlisting}
+ip addr show                      # (ip a) Interfacce e indirizzi IP
+ip link set eth0 up               # Attiva interfaccia L2
+ip addr add 192.168.10.5/24 dev eth0
+ip route show                     # (ip r) Tabella di routing
+ip route add 10.20.0.0/16 via 192.168.10.1 dev eth0
+ip neigh show                     # Tabella ARP / NDP (sostituisce arp -n)
+ss -tulnp                         # Socket TCP/UDP in ascolto con PID/processo (sostituisce netstat)
+\end{lstlisting}
+\medskip\textbf{\textcolor{academicblue}{1. NetworkManager (\texttt{nmcli} --- RHEL/Rocky/Fedora e desktop)}}\par\smallskip
+\begin{lstlisting}
+nmcli device status
+nmcli connection show
+# Creare connessione statica persistente (salvata in /etc/NetworkManager/system-connections/)
+nmcli con add type ethernet con-name prod-eth0 ifname eth0 \
+  ipv4.method manual ipv4.addresses 192.168.10.50/24 \
+  ipv4.gateway 192.168.10.1 ipv4.dns "8.8.8.8 1.1.1.1"
+nmcli con up prod-eth0
+# Modificare un parametro e riapplicare
+nmcli con mod prod-eth0 +ipv4.dns 9.9.9.9
+nmcli con up prod-eth0
+\end{lstlisting}
+\medskip\textbf{\textcolor{academicblue}{2. Netplan (Ubuntu Server 18.04+)}}\par\smallskip
+Netplan utilizza file YAML in \texttt{/etc/netplan/*.yaml} (permessi \texttt{0600}) e genera configurazioni per il renderer (\texttt{networkd} o \texttt{NetworkManager}):\par\smallskip
+\begin{lstlisting}
+# /etc/netplan/01-netcfg.yaml
+network:
+  version: 2
+  renderer: networkd
+  ethernets:
+    ens192:
+      dhcp4: false
+      addresses:
+        - 192.168.10.50/24
+      routes:
+        - to: default
+          via: 192.168.10.1
+      nameservers:
+        addresses: [8.8.8.8, 1.1.1.1]
+        search: [corp.local]
+\end{lstlisting}
+Applicazione sicura: \texttt{netplan try} (rollback automatico dopo 120s se si perde SSH) oppure \texttt{netplan apply}.\par\smallskip
+\medskip\textbf{\textcolor{academicblue}{3. \texttt{systemd-networkd}}}\par\smallskip
+File \texttt{.network} in \texttt{/etc/systemd/network/10-static.network}:\par\smallskip
+\begin{lstlisting}
+[Match]
+Name=ens192
+
+[Network]
+Address=192.168.10.50/24
+Gateway=192.168.10.1
+DNS=8.8.8.8
+\end{lstlisting}
+Attivazione: \texttt{systemctl enable --now systemd-networkd}.\par\smallskip
+\medskip\textbf{\textcolor{academicblue}{Bonding (NIC Teaming) e VLAN (802.1Q)}}\par\smallskip
+\begin{itemize}
+  \item \textbf{Modalità Bonding chiave}:
+  \item \texttt{mode=0} (\texttt{balance-rr}): round-robin, load balancing + fault tolerance (richiede supporto switch).
+  \item \texttt{mode=1} (\texttt{active-backup}): una NIC attiva, una standby (nessuna configurazione speciale sullo switch).
+  \item \texttt{mode=4} (\texttt{802.3ad} / LACP): aggregazione dinamica IEEE 802.3ad (richiede LACP sullo switch).
+  \item Esempio creazione Bond LACP + VLAN 100 con \texttt{nmcli}:
+\end{itemize}
+\begin{lstlisting}
+  nmcli con add type bond con-name bond0 ifname bond0 bond.options "mode=802.3ad,miimon=100"
+  nmcli con add type ethernet slave-type bond con-name bond0-p1 ifname ens192 master bond0
+  nmcli con add type ethernet slave-type bond con-name bond0-p2 ifname ens224 master bond0
+  nmcli con add type vlan con-name vlan100 ifname bond0.100 dev bond0 id 100 \
+    ipv4.method manual ipv4.addresses 10.100.0.10/24
+\end{lstlisting}
+\medskip\textbf{\textcolor{academicblue}{Risoluzione DNS e Hostname}}\par\smallskip
+\begin{itemize}
+  \item Ordine di risoluzione controllato da \texttt{/etc/nsswitch.conf}: \texttt{hosts: files dns myhostname}.
+  \item \texttt{/etc/hosts}: mapping statico locale.
+  \item \texttt{/etc/resolv.conf}: server DNS (spesso symlink gestito da \texttt{systemd-resolved} -> \texttt{resolvectl status} o da NetworkManager).
+  \item Hostname persistente: \texttt{hostnamectl set-hostname srv-web01.corp.local} (scrive \texttt{/etc/hostname}).
+  \item Diagnostica DNS: \texttt{dig +short example.com MX}, \texttt{dig @8.8.8.8 example.com}, \texttt{host}, \texttt{nslookup}.
+\end{itemize}
+\end{frame}
+
+\begin{frame}[fragile,allowframebreaks]{1.7 Gestione Pacchetti e Software}
+\par\vspace{4pt}
+{\scriptsize
+\begin{tabularx}{\textwidth}{>{\raggedright\arraybackslash}p{0.20\textwidth} >{\raggedright\arraybackslash}p{0.22\textwidth} >{\raggedright\arraybackslash}p{0.24\textwidth} >{\raggedright\arraybackslash}X}
+\toprule
+\textbf{Operazione} & \textbf{Debian/Ubuntu (\texttt{apt} / \texttt{dpkg})} & \textbf{RHEL/Rocky/Fedora (\texttt{dnf} / \texttt{rpm})} & \textbf{SUSE (\texttt{zypper})} \\
+\midrule
+Aggiorna indice repo & \texttt{apt update} & \texttt{dnf check-update} / \texttt{dnf makecache} & \texttt{zypper refresh} \\
+Installa pacchetto & \texttt{apt install nginx} & \texttt{dnf install nginx} & \texttt{zypper install nginx} \\
+Rimuovi (con config) & \texttt{apt purge nginx} & \texttt{dnf remove nginx} & \texttt{zypper remove -u nginx} \\
+Cerca pacchetto & \texttt{apt search nginx} & \texttt{dnf search nginx} & \texttt{zypper search nginx} \\
+Quale pacchetto fornisce un file & \texttt{dpkg -S /usr/bin/dig} & \texttt{rpm -qf /usr/bin/dig} o \texttt{dnf provides */dig} & \texttt{rpm -qf /usr/bin/dig} \\
+Elenca file del pacchetto & \texttt{dpkg -L nginx} & \texttt{rpm -ql nginx} & \texttt{rpm -ql nginx} \\
+Installa file locale & \texttt{dpkg -i pkg.deb} (poi \texttt{apt -f install}) & \texttt{dnf localinstall pkg.rpm} o \texttt{rpm -ivh pkg.rpm} & \texttt{zypper in pkg.rpm} \\
+Verifica integrità file & \texttt{debsums -c} & \texttt{rpm -Va} (o \texttt{rpm -V <pkg>}) & \texttt{rpm -V <pkg>} \\
+Repository config & \texttt{/etc/apt/sources.list} e \texttt{/etc/apt/sources.list.d/} & \texttt{/etc/yum.repos.d/*.repo} & \texttt{/etc/zypp/repos.d/} \\
+\bottomrule
+\end{tabularx}}
+\par\vspace{4pt}
+\medskip\textbf{\textcolor{academicblue}{Formati Universali: Snap, Flatpak, AppImage}}\par\smallskip
+\begin{itemize}
+  \item \textbf{Snap} (Canonical): pacchetti containerizzati/isolati con dipendenze incluse, montati come loop filesystem SquashFS (\texttt{snap list}, \texttt{snap install}, \texttt{snap refresh}).
+  \item \textbf{Flatpak}: sandbox desktop-oriented, runtime condivisi per ridurre duplicazione (\texttt{flatpak install}, \texttt{flatpak run}).
+  \item \textbf{AppImage}: singolo file binario eseguibile portatile (\texttt{chmod +x app.AppImage \&\& ./app.AppImage}), nessuna installazione di sistema richiesta.
+\end{itemize}
+\end{frame}
+
+\begin{frame}[fragile,allowframebreaks]{1.8 Gestione Processi, Servizi Systemd e Pianificazione Task}
+\medskip\textbf{\textcolor{academicblue}{Processi, Segnali e Priorità}}\par\smallskip
+\begin{itemize}
+  \item Ispezione: \texttt{ps aux}, \texttt{ps -ef --forest}, \texttt{top}, \texttt{htop}, \texttt{pgrep -a nginx}.
+  \item **Segnali fondamentali (\texttt{kill}, \texttt{pkill}, \texttt{killall})**:
+  \item \texttt{1} (\texttt{SIGHUP}): ricarica la configurazione senza terminare il processo.
+  \item \texttt{2} (\texttt{SIGINT}): interruzione da tastiera (\texttt{Ctrl+C}).
+  \item \texttt{9} (\texttt{SIGKILL}): terminazione forzata dal kernel (non catturabile, non permette cleanup!).
+  \item \texttt{15} (\texttt{SIGTERM}): terminazione pulita (default di \texttt{kill <PID>}).
+  \item \texttt{18} (\texttt{SIGCONT}) / \texttt{19} (\texttt{SIGSTOP}): riprende / sospende un processo.
+  \item \textbf{Nice Value}: va da **\texttt{-20}\textbf{ (priorità più alta) a }\texttt{+19}** (priorità più bassa, default \texttt{0}).
+  \item Avvio: \texttt{nice -n 10 /usr/local/bin/backup.sh}.
+  \item Modifica a runtime: \texttt{renice -n -5 -p 1234} (valori negativi richiedono \texttt{root}).
+\end{itemize}
+\medskip\textbf{\textcolor{academicblue}{Architettura di \texttt{systemd}}}\par\smallskip
+\texttt{systemd} gestisce unità (\texttt{.service}, \texttt{.socket}, \texttt{.target}, \texttt{.timer}, \texttt{.mount}, \texttt{.path}) con priorità delle directory:\par\smallskip
+\begin{enumerate}
+  \item \texttt{/etc/systemd/system/} (priorità \textbf{massima} --- override dell'amministratore)
+  \item \texttt{/run/systemd/system/} (unità generate a runtime)
+  \item \texttt{/usr/lib/systemd/system/} (priorità minima --- unità installate dai pacchetti; \textbf{mai modificare qui!})
+\end{enumerate}
+Esempio completo di Custom Unit File (\texttt{/etc/systemd/system/myapp.service}):\par\smallskip
+\begin{lstlisting}
+[Unit]
+Description=Custom Python Web API
+Documentation=https://internal.corp/docs/myapp
+After=network-online.target postgresql.service
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=myapp
+Group=myapp
+WorkingDirectory=/opt/myapp
+EnvironmentFile=/etc/myapp/env
+ExecStart=/opt/myapp/venv/bin/gunicorn -b 127.0.0.1:8000 app:app
+ExecReload=/bin/kill -HUP $MAINPID
+Restart=on-failure
+RestartSec=5s
+# ...
+\end{lstlisting}
+Comandi \texttt{systemctl} essenziali:\par\smallskip
+\begin{itemize}
+  \item \texttt{systemctl daemon-reload}: obbligatorio dopo ogni modifica ai file unit.
+  \item \texttt{systemctl edit myapp.service}: crea un drop-in override in \texttt{/etc/systemd/system/myapp.service.d/override.conf} senza sovrascrivere il file originale.
+  \item \texttt{systemctl enable --now myapp.service}: abilita al boot (crea symlink in \texttt{multi-user.target.wants/}) e avvia subito.
+  \item \texttt{systemctl mask myapp.service}: crea un symlink verso \texttt{/dev/null} impedendo \textbf{qualsiasi} avvio (anche manuale o come dipendenza), più forte di \texttt{disable}.
+  \item \texttt{systemctl get-default} / \texttt{systemctl set-default multi-user.target}.
+\end{itemize}
+\medskip\textbf{\textcolor{academicblue}{Pianificazione Task: \texttt{cron}, \texttt{at} e \texttt{systemd.timer}}}\par\smallskip
+\begin{itemize}
+  \item \textbf{Cron} (\texttt{/etc/crontab}, \texttt{/etc/cron.d/}, \texttt{crontab -e}): 5 campi \texttt{MIN ORA DOM MON DOW comando}.
+  \item Es: \texttt{30 2 * * 1-5 /usr/local/bin/db\_backup.sh} (alle 02:30 dal lunedì al venerdì).
+  \item Controllo accessi: \texttt{/etc/cron.allow} (se esiste, solo gli utenti elencati possono usare cron) e \texttt{/etc/cron.deny}.
+  \item **\texttt{at}**: esecuzione singola una-tantum (\texttt{echo "/opt/script.sh" | at now + 2 hours}; \texttt{atq}, \texttt{atrm}).
+  \item **\texttt{systemd.timer}**: alternativa moderna a cron; supporta log integrati in \texttt{journald}, \texttt{Persistent=true} (recupera esecuzioni perse a macchina spenta), dipendenze e \texttt{RandomizedDelaySec=} per evitare picchi simultanei. Elenco timer attivi: \texttt{systemctl list-timers --all}; verifica espressioni calendario: \texttt{systemd-analyze calendar "Mon..Fri 02:30:00"}.
+\end{itemize}
+\begin{lstlisting}
+  # /etc/systemd/system/db-backup.timer
+  [Unit]
+  Description=Backup giornaliero DB alle 02:30
+
+  [Timer]
+  OnCalendar=*-*-* 02:30:00
+  RandomizedDelaySec=10m
+  Persistent=true
+
+  [Install]
+  WantedBy=timers.target
+\end{lstlisting}
+\begin{itemize}
+  \item **Rimozione sicura di un PV LVM (\texttt{pvmove}) e Riduzione (\texttt{lvreduce})**:
+\end{itemize}
+\begin{lstlisting}
+  # Migrare tutti gli extent da un disco da sostituire (/dev/sdb) verso altri PV del VG:
+  pvmove /dev/sdb && vgreduce vg_data /dev/sdb && pvremove /dev/sdb
+  # Ridurre un LV ext4 (MAI XFS!): -r esegue resize2fs PRIMA di lvreduce in sicurezza!
+  umount /mnt/app && e2fsck -f /dev/vg_data/lv_app && lvreduce -r -L 10G /dev/vg_data/lv_app
+\end{lstlisting}
+\begin{itemize}
+  \item **Sincronizzazione Oraria (\texttt{chronyd} / \texttt{timedatectl}) e \texttt{udev}**:
+  \item \texttt{timedatectl status}, \texttt{timedatectl set-timezone Europe/Rome}, \texttt{chronyc sources -v}, \texttt{chronyc makestep} (essenziale per evitare \texttt{Clock skew too great} in Kerberos/AD).
+  \item Regole device persistenti in \texttt{/etc/udev/rules.d/*.rules}, applicate a caldo con \texttt{udevadm control --reload-rules \&\& udevadm trigger}.
+  \item *(Per file completi di \texttt{journald.conf}, \texttt{logrotate}, \texttt{chrony.conf}, \texttt{udev} e matrici \texttt{Requires=} vs \texttt{After=}, vedi Deep Dive Tecnico).*
+\end{itemize}
+\end{frame}
+
+\begin{frame}[fragile,allowframebreaks]{1.9 Trappole d'Esame XK0-005 (Dominio 1.0)}
+\begin{alertblock}{Attenzione \& Trappola di Produzione}
+**Trappola 1 --- \texttt{xfs\_growfs} vs \texttt{resize2fs}**:\\ Su XFS, \texttt{xfs\_growfs} prende come argomento il \textbf{mount point} (es. \texttt{xfs\_growfs /data}), NON il device (\texttt{/dev/vg0/lv\_data}), e \textbf{XFS non può essere ridotto (shrink)}! Su ext4, \texttt{resize2fs} accetta il device (\texttt{/dev/vg0/lv\_data}) e lo shrink richiede prima \texttt{umount} ed \texttt{e2fsck -f}.
+\end{alertblock}
+\begin{alertblock}{Attenzione \& Trappola di Produzione}
+**Trappola 2 --- \texttt{systemctl disable} vs \texttt{systemctl mask}**:\\ Se una domanda chiede di impedire che un servizio venga avviato \textit{sia al boot sia manualmente o da altri servizi come dipendenza}, la risposta è **\texttt{systemctl mask}**, non \texttt{disable}.
+\end{alertblock}
+\begin{alertblock}{Attenzione \& Trappola di Produzione}
+**Trappola 3 --- Valori \texttt{nice} invertiti**:\\ Un numero \texttt{nice} \textbf{più basso} (es. \texttt{-10}) significa \textbf{priorità PIÙ ALTA}. Solo \texttt{root} può assegnare valori negativi o abbassare il nice di un processo esistente.
+\end{alertblock}
+\begin{alertblock}{Attenzione \& Trappola di Produzione}
+**Trappola 4 --- \texttt{rsync} trailing slash**:\\ \texttt{rsync -av /data/ /backup/} copia i file \textit{dentro} \texttt{/data} direttamente in \texttt{/backup/}. Senza lo slash (\texttt{rsync -av /data /backup/}), crea \texttt{/backup/data/...}.
+\end{alertblock}
+\begin{alertblock}{Attenzione \& Trappola di Produzione}
+**Trappola 5 --- \texttt{insmod} vs \texttt{modprobe}**:\\ Se un modulo del kernel non si carica per "Unknown symbol in module", significa che mancano le sue dipendenze: usare \texttt{modprobe}, mai \texttt{insmod}.
+\end{alertblock}
+\end{frame}
+
+\begin{frame}{Riepilogo e Prossimi Passi}
+    \begin{exampleblock}{Metodo di Studio Universitario}
+        \begin{enumerate}
+            \item Rileggi la \textbf{Dispensa PDF} completa e gli appunti Markdown del capitolo.
+            \item Esegui i laboratori pratici nella cartella \texttt{labs/} del corso.
+            \item Mettiti alla prova con i quesiti in \texttt{exam\_prep/} (se presenti) e consulta i testi in \texttt{BOOKS\_FREE\_PDF/}.
+        \end{enumerate}
+    \end{exampleblock}
+\end{frame}
+
+\end{document}

@@ -1,0 +1,420 @@
+\documentclass[aspectratio=169,10pt]{beamer}
+\usetheme{Madrid}
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage[italian]{babel}
+\usepackage{lmodern}
+\usepackage{booktabs}
+\usepackage{tabularx}
+\usepackage{array}
+\usepackage{xcolor}
+\usepackage{listings}
+
+\definecolor{navy}{HTML}{0F172A}
+\definecolor{academicblue}{HTML}{1D4ED8}
+\definecolor{tealaccent}{HTML}{0F766E}
+\definecolor{warmorange}{HTML}{C2410C}
+\definecolor{softbg}{HTML}{F1F5F9}
+
+\setbeamercolor{palette primary}{bg=navy,fg=white}
+\setbeamercolor{palette secondary}{bg=academicblue,fg=white}
+\setbeamercolor{palette tertiary}{bg=tealaccent,fg=white}
+\setbeamercolor{structure}{fg=academicblue}
+\setbeamercolor{frametitle}{bg=navy,fg=white}
+\setbeamercolor{title}{bg=navy,fg=white}
+\setbeamercolor{block title}{bg=academicblue,fg=white}
+\setbeamercolor{block body}{bg=softbg,fg=black}
+\setbeamercolor{block title example}{bg=tealaccent,fg=white}
+\setbeamercolor{block title alerted}{bg=warmorange,fg=white}
+\setbeamertemplate{navigation symbols}{}
+
+\lstset{
+    basicstyle=\ttfamily\scriptsize,
+    backgroundcolor=\color{softbg},
+    frame=single,
+    rulecolor=\color{navy!25},
+    breaklines=true,
+    columns=fullflexible
+}
+
+\title[RHCE EX294 ANSIBLE --- Lez. 01]{Lezione 01: Capitolo 01 --- Architettura Ansible, \texttt{ansible-navigator}, Configurazione e Inventory}
+\subtitle{Corso Universitario --- RHCE EX294 ANSIBLE}
+\author[Accademia LEARN]{Accademia LEARN}
+\institute[LEARN]{Materiale Didattico Ufficiale}
+\date{A.A. 2026/2027}
+
+\begin{document}
+
+\begin{frame}
+    \titlepage
+\end{frame}
+
+\begin{frame}{Agenda della Lezione 01}
+    \begin{enumerate}
+        \item 1. Architettura Agentless e Funzionamento Interno
+        \item 2. Ansible Automation Platform 2 vs Ansible Core
+        \item 3. Padroneggiare \texttt{ansible-navigator}
+        \item 4. Configurazione di \texttt{ansible.cfg} e Ordine di Precedenza
+        \item 5. Inventory Statici: INI, YAML, Gruppi Annidati e Variabili
+        \item 6. Comandi Ad-Hoc (\texttt{ansible})
+        \item 7. Gestione Chiavi SSH e \texttt{sudoers} sui Managed Nodes
+        \item 8. Trappole d'Esame EX294 (Capitolo 01)
+    \end{enumerate}
+\end{frame}
+
+\begin{frame}[fragile,allowframebreaks]{Inquadramento e Obiettivi}
+Questo capitolo copre le fondamenta architetturali di \textbf{Ansible Automation Platform 2 (AAP 2)} su \textbf{RHEL 9}, il funzionamento interno di \texttt{ansible-navigator} e degli \textbf{Execution Environments (EE)}, la precedenza di \texttt{ansible.cfg}, la costruzione di inventory statici (INI e YAML), \texttt{host\_vars}/\texttt{group\_vars}, i comandi ad-hoc e il bootstrap SSH/\texttt{sudoers} sui managed nodes.\par\smallskip
+\end{frame}
+
+\begin{frame}[fragile,allowframebreaks]{1. Architettura Agentless e Funzionamento Interno}
+Ansible è un motore di automazione \textbf{agentless} e \textbf{push-based} scritto in Python. Non richiede alcun demone o agente installato permanentemente sui nodi gestiti (\textit{managed nodes}).\par\smallskip
+\medskip\textbf{\textcolor{academicblue}{1.1 Flusso di esecuzione interno di un task}}\par\smallskip
+Quando esegui un comando ad-hoc o un playbook dal \textbf{Control Node}, Ansible esegue internamente questa sequenza:\par\smallskip
+\begin{enumerate}
+  \item \textbf{Parsing e compilazione}: legge \texttt{ansible.cfg}, carica l'inventory, risolve le variabili di gruppo/host, valida il YAML del playbook e compila l'elenco dei task per ogni host nel play.
+  \item \textbf{Connessione SSH (OpenSSH nativo)}: apre una connessione SSH verso ciascun managed node in parallelo (fino al limite di \texttt{forks}, default \texttt{5}), riutilizzando la socket grazie a \texttt{ControlMaster=auto} e \texttt{ControlPersist=60s} per minimizzare l'overhead di handshake.
+  \item **Trasferimento del modulo (\texttt{AnsiballZ})**: impacchetta il modulo Python richiesto insieme ai suoi parametri in uno script ZIP autoestraente in memoria/disco temporaneo (di default \texttt{\textasciitilde{}/.ansible/tmp/ansible-tmp-...} sul managed node) tramite SFTP o \texttt{piped}.
+  \item **Privilege Escalation (\texttt{become})**: se \texttt{become: true} è attivo, esegue lo script tramite \texttt{sudo} (o \texttt{su}, \texttt{pbrun}, ecc.) per conto di \texttt{become\_user} (default \texttt{root}).
+  \item \textbf{Esecuzione e output JSON}: il modulo gira sul managed node usando l'interprete Python locale (\texttt{/usr/bin/python3} su RHEL 9), applica lo stato desiderato in modo \textbf{idempotente} e restituisce un documento \textbf{JSON} su \texttt{stdout} contenente almeno \texttt{changed}, \texttt{failed}, e eventuali dati (\texttt{ansible\_facts}, \texttt{stdout}, \texttt{rc}).
+  \item \textbf{Pulizia}: il control node rimuove la directory temporanea sul managed node e aggiorna lo stato del task (\texttt{ok}, \texttt{changed}, \texttt{failed}, \texttt{skipped}, \texttt{unreachable}).
+\end{enumerate}
+\begin{exampleblock}{Nota Accademica}
+\textbf{Requisiti minimi sui Managed Nodes (RHEL 9)}:\\ - Demone \texttt{sshd} attivo e raggiungibile (porta 22/TCP).\\ - Interprete \textbf{Python 3} (su RHEL 9 \texttt{/usr/bin/python3} è installato di base; il pacchetto \texttt{platform-python} non esiste più come su RHEL 8, ora si usa direttamente \texttt{python3}).\\ - Un utente di servizio (es. \texttt{devops} o \texttt{automation}) con chiave SSH autorizzata e privilegi \texttt{sudo} (preferibilmente \texttt{NOPASSWD: ALL}).
+\end{exampleblock}
+\end{frame}
+
+\begin{frame}[fragile,allowframebreaks]{2. Ansible Automation Platform 2 vs Ansible Core}
+In passato (RHEL 8 / Ansible 2.9) tutto era racchiuso in un unico pacchetto monolitico \texttt{ansible} contenente migliaia di moduli. Con \textbf{RHEL 9 e Ansible Automation Platform 2}, Red Hat ha disaccoppiato il motore dai contenuti:\par\smallskip
+\par\vspace{4pt}
+{\scriptsize
+\begin{tabularx}{\textwidth}{>{\raggedright\arraybackslash}p{0.24\textwidth} >{\raggedright\arraybackslash}p{0.28\textwidth} >{\raggedright\arraybackslash}X}
+\toprule
+\textbf{Aspetto} & \textbf{Ansible 2.9 (Legacy)} & \textbf{Ansible Core + AAP 2 (RHEL 9 / EX294)} \\
+\midrule
+\textbf{Motore} & Monolitico \texttt{ansible} & \texttt{ansible-core} (solo motore + \texttt{ansible.builtin}, \textasciitilde{}70 moduli base) \\
+\textbf{Moduli extra} & Inclusi nel pacchetto & Distribuiti in \textbf{Ansible Collections} (\texttt{ansible.posix}, \texttt{community.general}, \texttt{redhat.rhel\_system\_roles}) \\
+\textbf{Ambiente di esecuzione} & Python del Control Node & \textbf{Execution Environments (EE)}: container OCI/Podman con \texttt{ansible-core}, Python, librerie e collections preinstallate \\
+\textbf{CLI principale} & \texttt{ansible-playbook}, \texttt{ansible-doc}, \texttt{ansible-inventory} & **\texttt{ansible-navigator}** (wrapper TUI/stdout che esegue tutto dentro un EE) + tool \texttt{ansible-core} nativi \\
+\textbf{Nomi dei moduli} & Short name (\texttt{yum}, \texttt{firewalld}) & \textbf{FQCN} (\textit{Fully Qualified Collection Name}: \texttt{ansible.builtin.dnf}, \texttt{ansible.posix.firewalld}) \\
+\bottomrule
+\end{tabularx}}
+\par\vspace{4pt}
+\medskip\textbf{\textcolor{academicblue}{Cos'è un Execution Environment (EE)?}}\par\smallskip
+Un \textbf{Execution Environment} è un'immagine container (gestita da \textbf{Podman} su RHEL 9) costruita tramite \texttt{ansible-builder} che contiene:\par\smallskip
+\begin{itemize}
+  \item Una base \textbf{UBI (Universal Base Image)} RHEL (es. UBI 8/9).
+  \item Una versione specifica di \texttt{ansible-core} e Python.
+  \item Un set curato di \textbf{Ansible Collections} (es. \texttt{ee-supported-rhel8} o \texttt{ee-minimal-rhel8}).
+  \item Tutte le dipendenze Python e binari di sistema (es. \texttt{python3-jmespath}, \texttt{python3-netaddr}, \texttt{sshpass}).
+\end{itemize}
+Quando esegui \texttt{ansible-navigator run playbook.yml}, \texttt{ansible-navigator} avvia un container Podman effimero dall'immagine EE, monta al suo interno la directory di lavoro corrente (inclusi \texttt{ansible.cfg}, \texttt{inventory}, playbook, ruoli e la chiave SSH tramite \texttt{ssh-agent} o mount), esegue \texttt{ansible-playbook} dentro il container e poi rimuove il container.\par\smallskip
+\end{frame}
+
+\begin{frame}[fragile,allowframebreaks]{3. Padroneggiare \texttt{ansible-navigator}}
+In esame EX294 su RHEL 9 puoi trovare sia \texttt{ansible-navigator} (con EE) sia \texttt{ansible-playbook} diretto. Conoscere \texttt{ansible-navigator} è \textbf{obbligatorio} perché il blueprint EX294 richiede la configurazione di \texttt{ansible-navigator.yml} e l'uso di \texttt{ansible-navigator} per eseguire playbook e consultare la documentazione offline.\par\smallskip
+\medskip\textbf{\textcolor{academicblue}{3.1 Modalità \texttt{interactive} (TUI) vs \texttt{stdout}}}\par\smallskip
+\begin{itemize}
+  \item **\texttt{interactive} (default)**: apre un'interfaccia testuale interattiva (\texttt{curses}). Puoi digitare il numero di riga (es. \texttt{0}, \texttt{1}) per entrare nei dettagli di un play o di un task, premere \texttt{Esc} per tornare indietro, \texttt{:help} per i comandi, \texttt{:q} per uscire.
+  \item **\texttt{stdout}**: stampa l'output classico di \texttt{ansible-playbook} direttamente sul terminale (molto più comodo in esame per leggere errori rapidi e per pipe/grep). Si attiva con \texttt{-m stdout} o impostando \texttt{mode: stdout} in \texttt{ansible-navigator.yml}.
+\end{itemize}
+\medskip\textbf{\textcolor{academicblue}{3.2 Comandi principali di \texttt{ansible-navigator}}}\par\smallskip
+\begin{lstlisting}
+# Eseguire un playbook in modalita stdout (output classico)
+ansible-navigator run site.yml -m stdout
+
+# Eseguire un playbook specificando un inventory e passando opzioni ad ansible-playbook
+ansible-navigator run site.yml -m stdout -i inventory --syntax-check
+ansible-navigator run site.yml -m stdout --check --diff
+ansible-navigator run site.yml -m stdout --vault-password-file=vault_pass.txt
+
+# Consultare la documentazione offline di un modulo (FONDAMENTALE IN ESAME!)
+ansible-navigator doc ansible.posix.firewalld -m stdout
+ansible-navigator doc ansible.builtin.user -m stdout -s   # solo snippet YAML di esempio
+ansible-navigator doc -l -m stdout                      # lista di tutti i moduli nell'EE
+
+# Ispezionare l'inventory (risoluzione gruppi e variabili)
+ansible-navigator inventory --list -m stdout
+ansible-navigator inventory --graph -m stdout
+# ...
+\end{lstlisting}
+\medskip\textbf{\textcolor{academicblue}{3.3 Configurazione di \texttt{ansible-navigator.yml}}}\par\smallskip
+\texttt{ansible-navigator} cerca il proprio file di configurazione in questo ordine di precedenza:\par\smallskip
+\begin{enumerate}
+  \item Variabile d'ambiente \texttt{ANSIBLE\_NAVIGATOR\_CONFIG}.
+  \item \texttt{./ansible-navigator.yml} (o \texttt{.yaml}/\texttt{.json}) nella directory corrente.
+  \item \texttt{\textasciitilde{}/.ansible-navigator.yml} nella home dell'utente.
+\end{enumerate}
+Esempio completo di \texttt{ansible-navigator.yml} tipico da esame EX294:\par\smallskip
+\begin{lstlisting}
+---
+ansible-navigator:
+  ansible:
+    config:
+      path: ./ansible.cfg
+    inventory:
+      entries:
+        - ./inventory
+  execution-environment:
+    enabled: true
+    image: utility.lab.example.com/ee-supported-rhel8:latest
+    pull:
+      policy: missing
+    volume-mounts:
+      - src: /etc/ansible/roles
+        dest: /etc/ansible/roles
+# ...
+\end{lstlisting}
+Spiegazione dei parametri chiave:\par\smallskip
+\begin{itemize}
+  \item \texttt{execution-environment.enabled}: \texttt{true} usa il container Podman EE; \texttt{false} esegue \texttt{ansible-core} installato localmente sull'host.
+  \item \texttt{pull.policy}:
+  \item \texttt{missing} (consigliato in esame): scarica l'immagine solo se non è già presente in locale.
+  \item \texttt{never}: non tenta mai di connettersi a un registry (utilissimo in ambiente offline!).
+  \item \texttt{always} / \texttt{tag} (default \texttt{tag} può fallire se il registry non è raggiungibile!).
+  \item \texttt{playbook-artifact.enable: false}: evita di riempire la directory di lavoro con file \texttt{*-artifact-*.json} ad ogni esecuzione di un playbook.
+  \item \texttt{volume-mounts}: utile se ruoli o collections risiedono fuori dalla directory corrente (es. \texttt{/usr/share/ansible/roles}), montandoli nel container con opzione SELinux \texttt{Z} o \texttt{ro}.
+\end{itemize}
+\end{frame}
+
+\begin{frame}[fragile,allowframebreaks]{4. Configurazione di \texttt{ansible.cfg} e Ordine di Precedenza}
+Ansible carica \textbf{un solo} file \texttt{ansible.cfg} (non fa merge tra file diversi!) seguendo rigorosamente questa precedenza dall'alto verso il basso:\par\smallskip
+\par\vspace{4pt}
+{\scriptsize
+\begin{tabularx}{\textwidth}{>{\raggedright\arraybackslash}p{0.24\textwidth} >{\raggedright\arraybackslash}p{0.28\textwidth} >{\raggedright\arraybackslash}X}
+\toprule
+\textbf{Priorità} & \textbf{Percorso / Sorgente} & \textbf{Note} \\
+\midrule
+\textbf{1 (Massima)} & Variabile d'ambiente \texttt{ANSIBLE\_CONFIG} & Sovrascrive tutto (es. \texttt{export ANSIBLE\_CONFIG=/opt/custom.cfg}) \\
+\textbf{2} & \texttt{./ansible.cfg} (directory corrente) & \textbf{Standard EX294} --- Attenzione: ignorato se la directory è \textit{world-writable} (\texttt{chmod o+w})! \\
+\textbf{3} & \texttt{\textasciitilde{}/.ansible.cfg} (home utente) & Configurazione personale dell'utente \\
+\textbf{4 (Minima)} & \texttt{/etc/ansible/ansible.cfg} & Configurazione di sistema (spesso assente o solo scheletro in RHEL 9) \\
+\bottomrule
+\end{tabularx}}
+\par\vspace{4pt}
+Puoi verificare in ogni momento quale file è in uso con:\par\smallskip
+\begin{lstlisting}
+ansible --version
+# Output atteso:
+#   config file = /home/devops/ansible/ansible.cfg
+\end{lstlisting}
+\medskip\textbf{\textcolor{academicblue}{4.1 Template completo di \texttt{ansible.cfg} per EX294}}\par\smallskip
+\begin{lstlisting}
+[defaults]
+inventory = ./inventory
+remote_user = devops
+roles_path = ./roles:/usr/share/ansible/roles:/etc/ansible/roles
+collections_path = ./collections:/usr/share/ansible/collections
+host_key_checking = False
+ask_pass = False
+forks = 10
+timeout = 30
+# vault_password_file = ./vault_pass.txt   # Decommentare se richiesto in esame
+
+[privilege_escalation]
+become = True
+become_method = sudo
+become_user = root
+become_ask_pass = False
+\end{lstlisting}
+Dettaglio delle direttive critiche:\par\smallskip
+\begin{itemize}
+  \item \texttt{inventory}: percorso del file o della directory di inventory.
+  \item \texttt{remote\_user}: utente SSH utilizzato per collegarsi ai managed nodes (se omesso, usa l'utente locale corrente).
+  \item \texttt{roles\_path}: lista separata da \texttt{:} dove Ansible cerca i ruoli. Includere \texttt{/usr/share/ansible/roles} permette di trovare automaticamente i \textbf{RHEL System Roles} installati via RPM!
+  \item \texttt{collections\_path}: lista separata da \texttt{:} dove Ansible cerca le collections.
+  \item \texttt{host\_key\_checking = False}: evita il prompt interattivo \texttt{Are you sure you want to continue connecting (yes/no)?} alla prima connessione SSH.
+  \item \texttt{[privilege\_escalation]}: attiva \texttt{sudo} automatico verso \texttt{root} senza richiesta password (\texttt{become\_ask\_pass = False}).
+\end{itemize}
+\begin{exampleblock}{Nota Accademica}
+**Generare un \texttt{ansible.cfg} di riferimento offline**:\\ ```bash\\ ansible-config init --disabled > ansible.cfg.example\\ \texttt{`}\\ Questo comando genera tutti i parametri supportati dalla versione di \texttt{ansible-core} installata, completamente commentati.
+\end{exampleblock}
+\end{frame}
+
+\begin{frame}[fragile,allowframebreaks]{5. Inventory Statici: INI, YAML, Gruppi Annidati e Variabili}
+L'inventory definisce gli host gestiti e il modo in cui sono organizzati in gruppi. Esistono sempre due gruppi impliciti:\par\smallskip
+\begin{itemize}
+  \item \texttt{all}: contiene tutti gli host dell'inventory.
+  \item \texttt{ungrouped}: contiene tutti gli host che non appartengono a nessun altro gruppo oltre ad \texttt{all}.
+\end{itemize}
+\medskip\textbf{\textcolor{academicblue}{5.1 Formato INI (più rapido da scrivere in esame)}}\par\smallskip
+\begin{lstlisting}
+# Host non raggruppati (opzionale)
+workstation.example.com
+
+[dev]
+node1.example.com
+
+[test]
+node2.example.com
+
+[prod]
+node3.example.com
+node4.example.com
+
+[balancers]
+node5.example.com
+
+# ...
+\end{lstlisting}
+\medskip\textbf{\textcolor{academicblue}{5.2 Formato YAML (più pulito per strutture complesse)}}\par\smallskip
+\begin{lstlisting}
+---
+all:
+  hosts:
+    workstation.example.com:
+  children:
+    dev:
+      hosts:
+        node1.example.com:
+    test:
+      hosts:
+        node2.example.com:
+    prod:
+      hosts:
+        node3.example.com:
+        node4.example.com:
+    balancers:
+# ...
+\end{lstlisting}
+\medskip\textbf{\textcolor{academicblue}{5.3 Variabili di connessione speciali nell'inventory}}\par\smallskip
+Talvolta un host ha un nome logico diverso dal suo IP/FQDN o usa una porta/utente diverso:\par\smallskip
+\begin{lstlisting}
+web01 ansible_host=192.168.56.101 ansible_port=2222 ansible_user=admin ansible_python_interpreter=/usr...
+\end{lstlisting}
+\medskip\textbf{\textcolor{academicblue}{5.4 Organizzazione professionale con \texttt{group\_vars/} e \texttt{host\_vars/}}}\par\smallskip
+Invece di intasare il file \texttt{inventory} con \texttt{:vars}, Ansible carica automaticamente file YAML posizionati in directory adiacenti all'inventory (o al playbook):\par\smallskip
+\begin{lstlisting}
+progetto_ansible/
+ ansible.cfg
+ inventory
+ group_vars/
+    all.yml              # Variabili per TUTTI gli host
+    webservers.yml       # Variabili per il gruppo webservers
+    prod/                # Directory! Ansible carica tutti i file al suo interno
+        vars.yml         # Variabili in chiaro
+        vault.yml        # Variabili cifrate con Ansible Vault
+ host_vars/
+    node1.example.com.yml # Variabili specifiche del singolo host
+ site.yml
+\end{lstlisting}
+\begin{exampleblock}{Nota Accademica}
+\textbf{Regola di naming}: il nome del file (senza estensione \texttt{.yml}/\texttt{.yaml}) o della sottodirectory dentro \texttt{group\_vars/} e \texttt{host\_vars/} \textbf{deve coincidere esattamente} con il nome del gruppo o dell'\texttt{inventory\_hostname} definito nell'inventory!
+\end{exampleblock}
+\medskip\textbf{\textcolor{academicblue}{5.5 Verifica dell'Inventory}}\par\smallskip
+\begin{lstlisting}
+# Visualizzare l'albero grafico dei gruppi e degli host
+ansible-inventory --graph
+ansible-inventory --graph --vars
+
+# Esportare l'intero inventory risolto in JSON
+ansible-inventory --list
+
+# Verificare quali host vengono selezionati da un pattern (Host Patterns)
+ansible 'dev:test' --list-hosts             # Unione (dev OR test)
+ansible 'prod:&webservers' --list-hosts     # Intersezione (prod AND webservers)
+ansible 'all:!balancers' --list-hosts       # Esclusione (all NOT balancers)
+ansible 'node*.example.com' --list-hosts    # Wildcard
+\end{lstlisting}
+\end{frame}
+
+\begin{frame}[fragile,allowframebreaks]{6. Comandi Ad-Hoc (\texttt{ansible})}
+I comandi ad-hoc eseguono un singolo modulo su un set di host senza scrivere un playbook. Sono indispensabili in esame per \textbf{test rapidi, bootstrap iniziale e verifica finale}.\par\smallskip
+Sintassi generale:\par\smallskip
+\begin{lstlisting}
+ansible <host-pattern> [-i inventory] -m <modulo> [-a "<argomenti>"] [-u user] [-b] [--become-user roo...
+\end{lstlisting}
+Opzioni principali:\par\smallskip
+\begin{itemize}
+  \item \texttt{-m <modulo>}: nome del modulo (default \texttt{command}).
+  \item \texttt{-a "<argomenti>"}: argomenti del modulo (stringa per \texttt{command}/\texttt{shell}, coppie \texttt{chiave=valore} per gli altri).
+  \item \texttt{-b} (\texttt{--become}): attiva privilege escalation.
+  \item \texttt{--become-user <utente>}: utente target per \texttt{become} (default \texttt{root}).
+  \item \texttt{-k} (\texttt{--ask-pass}): chiede la password SSH.
+  \item \texttt{-K} (\texttt{--ask-become-pass}): chiede la password di \texttt{sudo}.
+  \item \texttt{-f <N>}: numero di \texttt{forks} paralleli.
+\end{itemize}
+\medskip\textbf{\textcolor{academicblue}{Esempi pratici indispensabili in esame}}\par\smallskip
+\begin{lstlisting}
+# 1. Test connettivita SSH e funzionamento Python sui managed nodes
+ansible all -m ping
+
+# 2. Differenza critica: command vs shell
+# 'command' NON usa una shell: niente pipe (|), redirect (>), variabili ($HOME) -> piu sicuro
+ansible all -m command -a 'uptime'
+# 'shell' passa attraverso /bin/sh: supporta pipe, redirect e globbing
+ansible prod -m shell -a 'df -h | grep /dev/mapper' -b
+
+# 3. Verificare servizi, pacchetti, file e stato di sistema
+ansible webservers -m command -a 'systemctl is-active httpd' -b
+ansible all -m command -a 'lsblk -f' -b
+ansible all -m command -a 'firewall-cmd --list-all' -b
+
+# 4. Eseguire un'azione idempotente al volo (es. creare utente o copiare file)
+ansible all -m ansible.builtin.user -a 'name=audit state=present' -b
+# ...
+\end{lstlisting}
+\end{frame}
+
+\begin{frame}[fragile,allowframebreaks]{7. Gestione Chiavi SSH e \texttt{sudoers} sui Managed Nodes}
+Uno dei primissimi task (o prerequisito di laboratorio) è configurare l'accesso passwordless dal control node ai managed nodes.\par\smallskip
+\medskip\textbf{\textcolor{academicblue}{7.1 Generazione e distribuzione delle chiavi SSH}}\par\smallskip
+\begin{lstlisting}
+# Sul Control Node (come utente devops)
+ssh-keygen -t ed25519 -N "" -f ~/.ssh/id_ed25519
+
+# Distribuzione manuale con ssh-copy-id
+for host in node1 node2 node3 node4 node5; do
+  ssh-copy-id -i ~/.ssh/id_ed25519.pub devops@${host}.example.com
+done
+\end{lstlisting}
+In alternativa, se hai una password iniziale \texttt{root} e vuoi automatizzare tutto con un playbook di bootstrap (\texttt{bootstrap.yml}) usando \texttt{-k} (password SSH):\par\smallskip
+\begin{lstlisting}
+---
+- name: Bootstrap utente devops, chiave SSH e sudoers
+  hosts: all
+  remote_user: root
+  gather_facts: false
+  tasks:
+    - name: Creare utente devops
+      ansible.builtin.user:
+        name: devops
+        state: present
+        shell: /bin/bash
+
+    - name: Installare chiave pubblica SSH per devops
+      ansible.posix.authorized_key:
+        user: devops
+        state: present
+# ...
+\end{lstlisting}
+Esecuzione del bootstrap (richiede \texttt{sshpass} sul control node per \texttt{-k}):\par\smallskip
+\begin{lstlisting}
+ansible-playbook bootstrap.yml -k
+\end{lstlisting}
+\begin{exampleblock}{Nota Accademica}
+**Nota su \texttt{validate: /usr/sbin/visudo -cf \%s}**: il parametro \texttt{validate} testa il file temporaneo prima di spostarlo in \texttt{/etc/sudoers.d/devops}. Se c'è un errore di sintassi, Ansible abortisce il task invece di rompere \texttt{sudo} sul nodo!
+\end{exampleblock}
+\end{frame}
+
+\begin{frame}[fragile,allowframebreaks]{8. Trappole d'Esame EX294 (Capitolo 01)}
+\begin{enumerate}
+  \item **Directory corrente world-writable (\texttt{chmod 777})**: se la directory del progetto ha i permessi \texttt{o+w}, Ansible \textbf{ignora silenziosamente} \texttt{./ansible.cfg} per motivi di sicurezza! Controlla sempre \texttt{ansible --version} per confermare che \texttt{config file} punti al tuo \texttt{./ansible.cfg}.
+  \item **\texttt{pull: policy: tag} in \texttt{ansible-navigator.yml} offline**: se non imposti \texttt{pull: policy: missing} (o \texttt{never}), \texttt{ansible-navigator} potrebbe tentare di contattare il registry e fallire in ambiente isolato.
+  \item **Permessi errati su \texttt{/etc/sudoers.d/*}**: i file in \texttt{/etc/sudoers.d/} devono avere permessi \texttt{0440} e nessun punto (\texttt{.}) o tilde (\texttt{\textasciitilde{}}) nel nome del file, altrimenti \texttt{sudo} li ignora.
+  \item **Dimenticare \texttt{[privilege\_escalation]} in \texttt{ansible.cfg}**: molti moduli di sistema falliscono con \texttt{Permission denied} se \texttt{become = True} non è attivo né in \texttt{ansible.cfg} né nel play.
+  \item **Confondere \texttt{ansible.builtin.command} con \texttt{ansible.builtin.shell}**: \texttt{command} non espande \texttt{*}, \texttt{|}, \texttt{>}, \texttt{\&\&}, \texttt{\$VAR}. Se un ad-hoc o un task usa pipe o redirect, devi usare \texttt{shell}.
+  \item \textbf{Nomi dei gruppi/host nell'inventory}: un refuso in \texttt{balancers} vs \texttt{balancer} o \texttt{webservers} vs \texttt{webserver} fa saltare interi play senza errori (\texttt{skipping: no hosts matched}). Verifica sempre con \texttt{ansible-inventory --graph}!
+\end{enumerate}
+\end{frame}
+
+\begin{frame}{Riepilogo e Prossimi Passi}
+    \begin{exampleblock}{Metodo di Studio Universitario}
+        \begin{enumerate}
+            \item Rileggi la \textbf{Dispensa PDF} completa e gli appunti Markdown del capitolo.
+            \item Esegui i laboratori pratici nella cartella \texttt{labs/} del corso.
+            \item Mettiti alla prova con i quesiti in \texttt{exam\_prep/} (se presenti) e consulta i testi in \texttt{BOOKS\_FREE\_PDF/}.
+        \end{enumerate}
+    \end{exampleblock}
+\end{frame}
+
+\end{document}

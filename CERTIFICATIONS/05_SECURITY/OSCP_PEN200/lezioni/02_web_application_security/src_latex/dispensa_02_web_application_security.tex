@@ -1,0 +1,166 @@
+\documentclass[11pt,a4paper]{article}
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage[italian]{babel}
+\usepackage{lmodern}
+\usepackage[margin=2.0cm, headheight=15pt]{geometry}
+\usepackage{xcolor}
+\usepackage[most]{tcolorbox}
+\usepackage{listings}
+\usepackage{fancyhdr}
+\usepackage{hyperref}
+\usepackage{booktabs}
+\usepackage{tabularx}
+\usepackage{array}
+\usepackage{enumitem}
+
+\definecolor{navy}{HTML}{0F172A}
+\definecolor{academicblue}{HTML}{1D4ED8}
+\definecolor{tealaccent}{HTML}{0F766E}
+\definecolor{warmorange}{HTML}{C2410C}
+\definecolor{dangerred}{HTML}{B91C1C}
+\definecolor{slate}{HTML}{334155}
+\definecolor{codebg}{HTML}{F8FAFC}
+\definecolor{bluebg}{HTML}{EFF6FF}
+\definecolor{tealbg}{HTML}{F0FDFA}
+\definecolor{warnbg}{HTML}{FFF7ED}
+\definecolor{redbg}{HTML}{FEF2F2}
+
+\hypersetup{colorlinks=true, linkcolor=academicblue, urlcolor=tealaccent}
+\lstset{
+    basicstyle=\ttfamily\footnotesize,
+    backgroundcolor=\color{codebg},
+    frame=single,
+    rulecolor=\color{slate!30},
+    breaklines=true,
+    columns=fullflexible,
+    keepspaces=true,
+    xleftmargin=4pt,
+    xrightmargin=4pt
+}
+
+\pagestyle{fancy}\fancyhf{}
+\fancyhead[L]{\textcolor{slate}{\small\textbf{OSCP PEN200 --- Lezione 02}}}
+\fancyhead[R]{\textcolor{slate}{\small 02 --- Web Application Security}}
+\fancyfoot[C]{\textcolor{slate}{\small Accademia LEARN --- Pagina \thepage}}
+\renewcommand{\headrulewidth}{0.4pt}
+
+\newtcolorbox{defbox}[1]{colback=bluebg, colframe=academicblue, fonttitle=\bfseries, title={#1}, arc=3pt, boxrule=0.8pt, breakable}
+\newtcolorbox{profbox}[1]{colback=tealbg, colframe=tealaccent, fonttitle=\bfseries, title={#1}, arc=3pt, boxrule=0.8pt, breakable}
+\newtcolorbox{trapbox}[1]{colback=redbg, colframe=dangerred, fonttitle=\bfseries, title={#1}, arc=3pt, boxrule=0.8pt, breakable}
+
+\setlength{\parskip}{0.5em}
+\setlength{\parindent}{0pt}
+\setlist[itemize]{leftmargin=1.4em, itemsep=2pt, topsep=3pt}
+\setlist[enumerate]{leftmargin=1.6em, itemsep=2pt, topsep=3pt}
+
+\begin{document}
+
+\begin{tcolorbox}[colback=navy, colframe=navy, coltext=white, arc=4pt, boxrule=0pt, top=11pt, bottom=11pt, left=14pt, right=14pt]
+    {\small\texttt{ACCADEMIA LEARN --- CORSO UNIVERSITARIO: OSCP PEN200}}\\[0.25cm]
+    {\LARGE\bfseries Lezione 02: 02 --- Web Application Security}\\[0.25cm]
+    {\small\textcolor{cyan!70!white}{Dispensa Accademica \LaTeX/PDF $\bullet$ Sorgente: \texttt{docs/02\_web\_application\_security.md}}}
+\end{tcolorbox}
+
+\tableofcontents
+\vspace{0.35cm}
+
+\section{Obiettivi del Modulo}
+
+\begin{itemize}
+  \item Analizzare le principali classi di vulnerabilità web a livello architetturale.
+  \item Distinguere le cause radice legate a validazione dell'input, gestione dei file, motori di template e serializzazione.
+  \item Definire contromisure strutturali conformi alle best practice OWASP.
+\end{itemize}
+
+\section{1. Modello Architetturale delle Vulnerabilità Web}
+
+La maggior parte delle vulnerabilità web nasce dalla mancata separazione tra \textbf{dati forniti dall'utente} e \textbf{istruzioni interpretate dal backend} (database, filesystem, interprete OS, motore di template o deserializzatore).
+
+\begin{lstlisting}
+[Client / Browser]
+        |  HTTP Request (Parametri, Header, Cookie, Body)
+        v
+[Web Server / Reverse Proxy] --> Controlli TLS, Routing, Virtual Host
+        |
+        v
+[Application Layer] -----------> Parsing, Autenticazione, Autorizzazione
+   |       |        |
+   v       v        v
+ [DB]  [Template] [OS/FS] -----> Punti critici di interpretazione dati
+\end{lstlisting}
+
+\section{2. Classi Principali di Vulnerabilità e Mitigazioni}
+
+\par\vspace{4pt}
+{\footnotesize
+\begin{tabularx}{\textwidth}{>{\raggedright\arraybackslash}p{0.20\textwidth} >{\raggedright\arraybackslash}p{0.22\textwidth} >{\raggedright\arraybackslash}p{0.24\textwidth} >{\raggedright\arraybackslash}X}
+\toprule
+\textbf{Classe} & \textbf{Meccanismo Architetturale} & \textbf{Impatto Tipico} & \textbf{Contromisura Primaria} \\
+\midrule
+\textbf{SQL Injection (SQLi)} & Concatenazione diretta di input utente nelle query SQL & Accesso non autorizzato ai dati, bypass autenticazione & Prepared statements / query parametrizzate e ORM sicuri \\
+\textbf{LFI / RFI} & Inclusione dinamica di percorsi file controllati dall'utente & Lettura file di configurazione sensibili o esecuzione codice & Allowlist statica degli identificatori, disabilitare \texttt{allow\_url\_include} \\
+\textbf{SSTI} & Inserimento di input non filtrato nella struttura del template & Esecuzione di espressioni lato server & Separare dati e template, usare engine logic-less o sandbox \\
+\textbf{Insecure Deserialization} & Ricostruzione di oggetti da flussi binari/testuali non fidati & Manipolazione stato applicativo o esecuzione di gadget & Evitare deserializzazione nativa su input non fidati; usare JSON con schema \\
+\textbf{Command Injection} & Passaggio di input utente a shell di sistema (\texttt{sh -c}) & Esecuzione di comandi nel contesto del processo web & Usare API native senza shell (\texttt{execve} con array argomenti) e validazione stretta \\
+\bottomrule
+\end{tabularx}}
+\par\vspace{4pt}
+\section{3. Confronto Difensivo: Pattern Vulnerabile vs Pattern Sicuro}
+
+\subsection{Query SQL (Python / DB-API)}
+
+\begin{itemize}
+  \item \textbf{Pattern a rischio}: Costruzione di stringhe SQL tramite concatenazione o f-string con variabili provenienti dalla richiesta HTTP.
+  \item \textbf{Pattern sicuro}: Separazione netta tra struttura della query e parametri:
+\end{itemize}
+
+\begin{lstlisting}
+# Esempio sicuro con query parametrizzata
+cursor.execute("SELECT id, username FROM users WHERE username = %s", (user_input,))
+\end{lstlisting}
+
+\subsection{Invocazione di Processi di Sistema}
+
+\begin{itemize}
+  \item \textbf{Pattern a rischio}: Invocazione tramite shell intermediaria (\texttt{shell=True}) con argomenti concatenati.
+  \item \textbf{Pattern sicuro}: Lista esplicita di argomenti con validazione allowlist:
+\end{itemize}
+
+\begin{lstlisting}
+import subprocess
+
+ALLOWED_HOSTS = {"127.0.0.1", "localhost"}
+if target in ALLOWED_HOSTS:
+    subprocess.run(["/bin/ping", "-c", "1", target], check=True, shell=False)
+\end{lstlisting}
+
+\section{4. Analisi dell'Autenticazione e Controllo Accessi}
+
+\par\vspace{4pt}
+{\footnotesize
+\begin{tabularx}{\textwidth}{>{\raggedright\arraybackslash}p{0.24\textwidth} >{\raggedright\arraybackslash}p{0.28\textwidth} >{\raggedright\arraybackslash}X}
+\toprule
+\textbf{Controllo} & \textbf{Verifica Architetturale} & \textbf{Errore Comune} \\
+\midrule
+\textbf{Autenticazione} & Gestione sessioni, token JWT, hashing password (Argon2/bcrypt) & Algoritmo debole, segreti hardcoded, cookie senza flag \texttt{HttpOnly}/\texttt{Secure} \\
+\textbf{Autorizzazione (IDOR/BOLA)} & Controllo server-side di proprietà su ogni risorsa richiesta & Affidarsi a controlli solo lato client o a ID sequenziali non verificati \\
+\textbf{Upload File} & Validazione MIME/magic bytes, rinomina file, storage isolato & Salvare file caricati dentro la webroot eseguibile \\
+\bottomrule
+\end{tabularx}}
+\par\vspace{4pt}
+\begin{profbox}{Nota Accademica}
+\textbf{Trappola d'esame}: Concentrarsi solo su form di login visibili trascurando endpoint API secondari, parametri negli header HTTP, cookie serializzati o virtual host configurati sullo stesso IP. Analizzare sempre l'intera superficie applicativa e i codici di risposta HTTP (301/302, 403, 500).
+\end{profbox}
+
+\section{5. Checklist di Hardening Applicativo}
+
+\begin{enumerate}
+  \item Applicare \textbf{input validation} basata su allowlist e \textbf{output encoding} contestuale.
+  \item Impostare header di sicurezza (\texttt{Content-Security-Policy}, \texttt{X-Content-Type-Options}, \texttt{Strict-Transport-Security}).
+  \item Eseguire i processi applicativi con utenti dedicati privi di privilegi amministrativi e con filesystem in sola lettura ove possibile.
+  \item Centralizzare il logging degli errori lato server senza esporre stack trace dettagliati al client.
+\end{enumerate}
+
+
+\end{document}

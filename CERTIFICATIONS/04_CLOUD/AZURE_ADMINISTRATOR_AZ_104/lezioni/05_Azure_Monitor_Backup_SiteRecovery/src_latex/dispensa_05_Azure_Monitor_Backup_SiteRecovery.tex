@@ -1,0 +1,209 @@
+\documentclass[11pt,a4paper]{article}
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage[italian]{babel}
+\usepackage{lmodern}
+\usepackage[margin=2.0cm, headheight=15pt]{geometry}
+\usepackage{xcolor}
+\usepackage[most]{tcolorbox}
+\usepackage{listings}
+\usepackage{fancyhdr}
+\usepackage{hyperref}
+\usepackage{booktabs}
+\usepackage{tabularx}
+\usepackage{array}
+\usepackage{enumitem}
+
+\definecolor{navy}{HTML}{0F172A}
+\definecolor{academicblue}{HTML}{1D4ED8}
+\definecolor{tealaccent}{HTML}{0F766E}
+\definecolor{warmorange}{HTML}{C2410C}
+\definecolor{dangerred}{HTML}{B91C1C}
+\definecolor{slate}{HTML}{334155}
+\definecolor{codebg}{HTML}{F8FAFC}
+\definecolor{bluebg}{HTML}{EFF6FF}
+\definecolor{tealbg}{HTML}{F0FDFA}
+\definecolor{warnbg}{HTML}{FFF7ED}
+\definecolor{redbg}{HTML}{FEF2F2}
+
+\hypersetup{colorlinks=true, linkcolor=academicblue, urlcolor=tealaccent}
+\lstset{
+    basicstyle=\ttfamily\footnotesize,
+    backgroundcolor=\color{codebg},
+    frame=single,
+    rulecolor=\color{slate!30},
+    breaklines=true,
+    columns=fullflexible,
+    keepspaces=true,
+    xleftmargin=4pt,
+    xrightmargin=4pt
+}
+
+\pagestyle{fancy}\fancyhf{}
+\fancyhead[L]{\textcolor{slate}{\small\textbf{AZURE ADMINISTRATOR AZ 104 --- Lezione 05}}}
+\fancyhead[R]{\textcolor{slate}{\small Capitolo 05 --- Azure Monitor, KQL, Backup e Site Recover...}}
+\fancyfoot[C]{\textcolor{slate}{\small Accademia LEARN --- Pagina \thepage}}
+\renewcommand{\headrulewidth}{0.4pt}
+
+\newtcolorbox{defbox}[1]{colback=bluebg, colframe=academicblue, fonttitle=\bfseries, title={#1}, arc=3pt, boxrule=0.8pt, breakable}
+\newtcolorbox{profbox}[1]{colback=tealbg, colframe=tealaccent, fonttitle=\bfseries, title={#1}, arc=3pt, boxrule=0.8pt, breakable}
+\newtcolorbox{trapbox}[1]{colback=redbg, colframe=dangerred, fonttitle=\bfseries, title={#1}, arc=3pt, boxrule=0.8pt, breakable}
+
+\setlength{\parskip}{0.5em}
+\setlength{\parindent}{0pt}
+\setlist[itemize]{leftmargin=1.4em, itemsep=2pt, topsep=3pt}
+\setlist[enumerate]{leftmargin=1.6em, itemsep=2pt, topsep=3pt}
+
+\begin{document}
+
+\begin{tcolorbox}[colback=navy, colframe=navy, coltext=white, arc=4pt, boxrule=0pt, top=11pt, bottom=11pt, left=14pt, right=14pt]
+    {\small\texttt{ACCADEMIA LEARN --- CORSO UNIVERSITARIO: AZURE ADMINISTRATOR AZ 104}}\\[0.25cm]
+    {\LARGE\bfseries Lezione 05: Capitolo 05 --- Azure Monitor, KQL, Backup e Site Recovery}\\[0.25cm]
+    {\small\textcolor{cyan!70!white}{Dispensa Accademica \LaTeX/PDF $\bullet$ Sorgente: \texttt{docs/05\_Azure\_Monitor\_Backup\_SiteRecovery.md}}}
+\end{tcolorbox}
+
+\tableofcontents
+\vspace{0.35cm}
+
+\begin{profbox}{Nota Accademica}
+\textbf{Dominio coperto}: Dominio 5 -- \textit{Monitor and Maintain Azure Resources} (\textbf{10--15\%} dell'esame).
+\end{profbox}
+
+\section{1. Azure Monitor: Architettura, Metriche, Log e Alert}
+
+\textbf{Azure Monitor} è la piattaforma unificata di osservabilità di Azure che raccoglie due categorie principali di telemetria:
+
+\begin{enumerate}
+  \item \textbf{Metrics}: Valori numerici time-series leggeri in tempo reale (es. \texttt{Percentage CPU}, \texttt{Available Memory Bytes}). Retention predefinita: \textbf{93 giorni}.
+  \item \textbf{Logs}: Dati strutturati/testuali raccolti in un \textbf{Log Analytics Workspace} e interrogabili con \textbf{KQL (Kusto Query Language)}.
+\end{enumerate}
+
+\subsection{Componenti Principali di Raccolta e Allerta}
+
+\begin{itemize}
+  \item \textbf{Azure Monitor Agent (AMA)} + \textbf{Data Collection Rules (DCR)}: Sostituisce il vecchio agente MMA/OMS. Le DCR definiscono \textit{quali} eventi Windows/Syslog e contatori performance raccogliere da VM Azure o server ibridi (Azure Arc) e \textit{dove} inviarli.
+  \item \textbf{Activity Log}: Log a livello di \textbf{Subscription} (Control Plane: chi ha creato/eliminato una VM, Service Health, Policy). Retention gratuita \textbf{90 giorni}; per conservarlo più a lungo configura un \textbf{Diagnostic Setting} verso Log Analytics, Storage Account o Event Hub.
+  \item \textbf{Diagnostic Settings}: Abilitano la raccolta di \textbf{Resource Logs} (Data Plane di Storage, Key Vault, NSG, App Gateway, SQL) verso Log Analytics / Storage / Event Hub.
+  \item \textbf{Alert Rules \& Action Groups}:
+  \item \textbf{Metric Alerts}: Veloci (near real-time), soglie statiche o \textbf{dinamiche} (ML).
+  \item \textbf{Log Search Alerts}: Basati su query KQL schedulate.
+  \item \textbf{Activity Log Alerts}: Scattano su eventi control plane (es. eliminazione risorsa o \textit{Azure Service Health}).
+  \item \textbf{Action Groups}: Definiscono \textbf{chi notificare} (Email, SMS, Push, Voice) e \textbf{quale azione automatizzata eseguire} (Azure Function, Logic App, Webhook, Automation Runbook, ITSM).
+  \item \textbf{Alert Processing Rules}: Sopprimono notifiche durante finestre di manutenzione pianificate o aggiungono Action Groups dinamicamente.
+\end{itemize}
+
+\subsection{Query KQL Essenziali per AZ-104}
+
+\begin{lstlisting}
+// 1. Ultimi 10 errori critici Windows (EventLog) nelle ultime 24 ore
+Event
+| where TimeGenerated > ago(24h)
+| where EventLevelName == "Error"
+| summarize ErrorCount = count() by Computer, EventID
+| top 10 by ErrorCount desc
+
+// 2. Utilizzo medio CPU per VM nell'ultima ora in intervalli di 5 minuti
+Perf
+| where TimeGenerated > ago(1h)
+| where ObjectName == "Processor" and CounterName == "% Processor Time"
+| summarize AvgCPU = avg(CounterValue) by Computer, bin(TimeGenerated, 5m)
+| render timechart
+
+// 3. Controllo Heartbeat: trovare VM che non inviano segnali negli ultimi 10 minuti
+Heartbeat
+| summarize LastHeartbeat = max(TimeGenerated) by Computer
+| where LastHeartbeat < ago(10m)
+\end{lstlisting}
+
+\begin{itemize}
+  \item \textbf{VM Insights}: Monitoraggio avanzato di prestazioni guest OS + \textbf{Service Map} delle dipendenze di rete tra processi e server.
+  \item \textbf{Application Insights}: APM (Application Performance Management) per codice applicativo (tempi risposta HTTP, eccezioni, dipendenze SQL, live metrics).
+\end{itemize}
+
+\section{2. Azure Backup e Recovery Services Vault}
+
+\textbf{Azure Backup} protegge VM Azure (IaaS), Azure Files, SQL in Azure VM, SAP HANA e server on-premises (tramite agente \textbf{MARS} per file/cartelle o \textbf{MABS/DPM} per intere VM Hyper-V/VMware).
+
+\subsection{Regole Critiche di Azure Backup per AZ-104}
+
+\begin{itemize}
+  \item \textbf{Regione del Vault}: Un \textbf{Recovery Services Vault} può eseguire il backup \textbf{solo di VM situate nella stessa Region} del Vault!
+  \item \textbf{Ridondanza dello Storage del Vault}: Di default è \textbf{GRS} (Geo-Redundant); può essere cambiata in LRS/ZRS \textbf{solo prima di registrare il primo elemento di backup} (altrimenti va creato un nuovo Vault). Supporta anche \textbf{Cross-Region Restore (CRR)} se il Vault è GRS.
+  \item \textbf{Soft Delete}: Abilitato di default e consigliato \textbf{Always On}: anche se un attaccante o un admin elimina i backup, i dati vengono conservati per \textbf{almeno 14 giorni} (estendibile fino a 180 giorni) gratuitamente e recuperabili con un clic.
+  \item \textbf{Instant Restore}: I backup VM mantengono gli snapshot locali dei dischi per \textbf{1--5 giorni} (default 2) permettendo ripristini rapidissimi senza dover riscaricare tutto dal Vault.
+  \item \textbf{Azure Backup Reports}: Richiede l'invio dei Diagnostic Settings del Vault a un \textbf{Log Analytics Workspace} per generare dashboard Power BI/Workbooks.
+  \item \textbf{Backup Vault vs Recovery Services Vault}: Il nuovo \textbf{Backup Vault} protegge carichi moderni come \textbf{Azure Disks}, \textbf{Azure Blobs}, \textbf{Azure Database for PostgreSQL} e \textbf{AKS}; il \textbf{Recovery Services Vault} protegge \textbf{Azure VM}, \textbf{Azure Files}, \textbf{SQL in VM}, \textbf{MARS/ASR}.
+\end{itemize}
+
+\section{3. Azure Site Recovery (ASR) --- Disaster Recovery}
+
+Mentre \textbf{Azure Backup} protegge da cancellazione/corruzione dati (RPO tipico 24h), \textbf{Azure Site Recovery (ASR)} offre \textbf{Business Continuity / Disaster Recovery} con \textbf{replica continua} (RPO di secondi/minuti, RTO di minuti) verso una Region secondaria!
+
+\subsection{Flusso Operativo ASR (Azure-to-Azure)}
+
+\begin{enumerate}
+  \item \textbf{Replicate}: L'estensione \textit{Mobility Service} sulla VM sorgente replica continuamente le scritture disco verso uno Storage Account di cache e poi sui Managed Disks nella Region target (nessuna VM accesa in DR finché non avviene il failover $\rightarrow$ costi bassi!).
+  \item \textbf{Test Failover}: Verifica il DR in una \textbf{VNet isolata di test} nella Region target \textbf{senza alcun impatto sulla produzione} (best practice: fare sempre \textit{Cleanup test failover} al termine).
+  \item \textbf{Failover}: Avvia le VM nella Region target in caso di disastro reale (può essere orchestrato con \textbf{Recovery Plans} per rispettare l'ordine di avvio: es. prima DB, poi App, poi Web).
+  \item \textbf{Re-protect \& Failback}: Inverte la direzione della replica (DR $\rightarrow$ Primaria) per riportare poi le VM nella Region originale quando torna operativa.
+\end{enumerate}
+
+\section{4. Azure Advisor e Azure Service Health}
+
+\begin{itemize}
+  \item \textbf{Azure Advisor}: Consulente gratuito personalizzato basato sulla telemetria reale della Subscription su 5 pilastri: \textbf{Cost} (VM sottoutilizzate, Reservations), \textbf{Security} (integrazione Defender for Cloud), \textbf{Reliability} (abilitare AZ/Soft Delete), \textbf{Operational Excellence} e \textbf{Performance}.
+  \item \textbf{Azure Service Health}: Distingui sempre i 3 livelli:
+  \item \textbf{Azure Status}: Stato globale pubblico dei servizi Azure.
+  \item \textbf{Service Health}: Problemi, manutenzioni pianificate e avvisi specifici delle \textbf{tue Region e servizi} (configurabile con Activity Log Alerts!).
+  \item \textbf{Resource Health}: Stato di salute di una \textbf{singola risorsa specifica} (es. "La tua VM \texttt{vm-prod-01} è stata riavviata per guasto hardware host").
+\end{itemize}
+
+\section{5. Comandi CLI Essenziali e Trappole d'Esame (Dominio 5)}
+
+\subsection{Comandi Operativi Azure CLI (Monitor, Action Groups, Backup, Vault)}
+
+\begin{lstlisting}
+# 1. Creare un Action Group (email) e una Metric Alert Rule su CPU > 85%
+az monitor action-group create \
+  --name ag-ops-critical --resource-group rg-monitor \
+  --short-name OpsCrit \
+  --action email AdminOps ops@azienda.com
+
+az monitor metrics alert create \
+  --name alert-vm-high-cpu --resource-group rg-monitor \
+  --scopes "/subscriptions/<SUB>/resourceGroups/rg-compute/providers/Microsoft.Compute/virtualMachines...
+  --condition "avg Percentage CPU > 85" \
+  --window-size 15m --evaluation-frequency 5m --severity 2 \
+  --action ag-ops-critical
+
+# 2. Creare Recovery Services Vault, impostare ridondanza PRIMA di proteggere item, abilitare Backup VM
+az backup vault create --name rsv-prod-weu --resource-group rg-backup --location westeurope
+az backup vault backup-properties set \
+  --name rsv-prod-weu --resource-group rg-backup \
+  --backup-storage-redundancy GeoRedundant --cross-region-restore-flag true
+
+az backup protection enable-for-vm \
+  --resource-group rg-backup --vault-name rsv-prod-weu \
+  --vm "/subscriptions/<SUB>/resourceGroups/rg-compute/providers/Microsoft.Compute/virtualMachines/vm-...
+  --policy-name DefaultPolicy
+
+# 3. Eseguire backup on-demand e verificare stato dei job
+az backup protection backup-now \
+  --resource-group rg-backup --vault-name rsv-prod-weu \
+  --container-name vm-web-01 --item-name vm-web-01 --backup-management-type AzureIaasVM
+az backup job list --resource-group rg-backup --vault-name rsv-prod-weu -o table
+\end{lstlisting}
+
+\subsection{Trappole d'Esame Frequenti (Dominio 5)}
+
+\begin{enumerate}
+  \item **Backup di una VM in \texttt{eastus} usando un Recovery Services Vault in \texttt{westeurope}\textbf{: }Impossibile!\textbf{ Il Recovery Services Vault deve trovarsi nella }stessa Region** della VM (per copie geografiche abilita GRS + Cross-Region Restore sul Vault).
+  \item \textbf{Cambiare la ridondanza del Recovery Services Vault da GRS a LRS dopo aver già configurato backup}: \textbf{Non permesso!} La ridondanza va impostata \textit{prima} di proteggere qualsiasi risorsa.
+  \item \textbf{MARS Agent vs MABS}: L'agente \textbf{MARS} (Microsoft Azure Recovery Services) fa backup solo di \textbf{file, cartelle e System State} su Windows direttamente su Azure (niente Linux, niente application-aware SQL/Hyper-V completo: per quelli serve \textbf{MABS}).
+  \item \textbf{Testare un Disaster Recovery Plan senza fermare la produzione}: Eseguire sempre un \textbf{Test Failover} in Azure Site Recovery collegato a una VNet di test isolata.
+  \item **Ripristino VM da Azure Backup con \texttt{Replace Existing}*\textit{: L'opzione }Replace existing\textit{ sovrascrive i dischi della VM originale solo se la VM esiste ancora, non è cifrata con ADE (in alcuni scenari) e usa Managed Disks; se la VM originale è stata eliminata, usa }\textit{Create new}\textit{ (oppure }\textit{Restore disks}* per creare solo i dischi e ricostruire la VM).
+  \item \textbf{Alert Processing Rules vs Action Groups}: Non modificare o disabilitare gli Alert Rules durante le manutenzioni notturne --- crea una \textbf{Alert Processing Rule} con azione \textbf{Suppress notifications} schedulata sulla finestra di manutenzione!
+\end{enumerate}
+
+
+\end{document}

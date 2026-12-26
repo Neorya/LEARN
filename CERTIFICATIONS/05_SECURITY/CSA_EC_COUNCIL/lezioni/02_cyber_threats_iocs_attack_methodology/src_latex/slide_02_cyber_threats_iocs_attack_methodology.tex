@@ -1,0 +1,189 @@
+\documentclass[aspectratio=169,10pt]{beamer}
+\usetheme{Madrid}
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage[italian]{babel}
+\usepackage{lmodern}
+\usepackage{booktabs}
+\usepackage{tabularx}
+\usepackage{array}
+\usepackage{xcolor}
+\usepackage{listings}
+
+\definecolor{navy}{HTML}{0F172A}
+\definecolor{academicblue}{HTML}{1D4ED8}
+\definecolor{tealaccent}{HTML}{0F766E}
+\definecolor{warmorange}{HTML}{C2410C}
+\definecolor{softbg}{HTML}{F1F5F9}
+
+\setbeamercolor{palette primary}{bg=navy,fg=white}
+\setbeamercolor{palette secondary}{bg=academicblue,fg=white}
+\setbeamercolor{palette tertiary}{bg=tealaccent,fg=white}
+\setbeamercolor{structure}{fg=academicblue}
+\setbeamercolor{frametitle}{bg=navy,fg=white}
+\setbeamercolor{title}{bg=navy,fg=white}
+\setbeamercolor{block title}{bg=academicblue,fg=white}
+\setbeamercolor{block body}{bg=softbg,fg=black}
+\setbeamercolor{block title example}{bg=tealaccent,fg=white}
+\setbeamercolor{block title alerted}{bg=warmorange,fg=white}
+\setbeamertemplate{navigation symbols}{}
+
+\lstset{
+    basicstyle=\ttfamily\scriptsize,
+    backgroundcolor=\color{softbg},
+    frame=single,
+    rulecolor=\color{navy!25},
+    breaklines=true,
+    columns=fullflexible
+}
+
+\title[CSA EC COUNCIL --- Lez. 02]{Lezione 02: Modulo 02 --- Cyber Threats, IoCs \& Attack Methodology}
+\subtitle{Corso Universitario --- CSA EC COUNCIL}
+\author[Accademia LEARN]{Accademia LEARN}
+\institute[LEARN]{Materiale Didattico Ufficiale}
+\date{A.A. 2026/2027}
+
+\begin{document}
+
+\begin{frame}
+    \titlepage
+\end{frame}
+
+\begin{frame}{Agenda della Lezione 02}
+    \begin{enumerate}
+        \item 1. Categorie di Minacce e Tipologie di Attori
+        \item 2. Modelli di Progressione dell'Attacco
+        \item 3. Macro-Categorie di Attacchi (Rete, Host, Applicazioni)
+        \item 4. Indicators of Compromise (IoC) vs Indicators of Attack (IoA)
+        \item 5. Esempio Concettuale di Analisi Difensiva (Triage Network vs Host)
+        \item 6. Checklist Rapida Modulo 02
+    \end{enumerate}
+\end{frame}
+
+\begin{frame}[fragile,allowframebreaks]{Inquadramento e Obiettivi}
+Questo modulo analizza il panorama delle minacce informatiche, le categorie di attacco (rete, host, applicazioni), gli \textbf{Indicators of Compromise (IoC)} e i modelli concettuali per comprendere la progressione di un'intrusione.\par\smallskip
+\end{frame}
+
+\begin{frame}[fragile,allowframebreaks]{1. Categorie di Minacce e Tipologie di Attori}
+Per un analista SOC, comprendere \textit{chi} attacca e \textit{perché} aiuta a valutare la priorità di un alert.\par\smallskip
+\par\vspace{4pt}
+{\scriptsize
+\begin{tabularx}{\textwidth}{>{\raggedright\arraybackslash}p{0.24\textwidth} >{\raggedright\arraybackslash}p{0.28\textwidth} >{\raggedright\arraybackslash}X}
+\toprule
+\textbf{Categoria Attore} & \textbf{Motivazione Tipica} & \textbf{Impatto Principale per il SOC} \\
+\midrule
+\textbf{Cybercriminals} & Profitto economico (ransomware, frodi) & Alta frequenza, campagne opportunistiche o mirate \\
+\textbf{APT / Nation-State} & Spionaggio, sabotaggio strategico & Persistenza prolungata, movimenti lenti e silenziosi \\
+\textbf{Hacktivists} & Cause politiche o ideologiche & Defacement, DDoS, esfiltrazione pubblica \\
+\textbf{Insider Threats} & Rancore, guadagno personale o negligenza & Difficili da rilevare perché usano credenziali legittime \\
+\bottomrule
+\end{tabularx}}
+\par\vspace{4pt}
+\end{frame}
+
+\begin{frame}[fragile,allowframebreaks]{2. Modelli di Progressione dell'Attacco}
+\medskip\textbf{\textcolor{academicblue}{A. Lockheed Martin Cyber Kill Chain}}\par\smallskip
+Modello sequenziale a 7 fasi utile per comprendere l'intrusion lifecycle dall'esterno verso l'interno:\par\smallskip
+\begin{lstlisting}
+[1. Reconnaissance] -> [2. Weaponization] -> [3. Delivery] -> [4. Exploitation]
+         -> [5. Installation] -> [6. Command & Control] -> [7. Actions on Objectives]
+\end{lstlisting}
+\begin{itemize}
+  \item \textbf{Valore per il SOC:} Interrompere la catena in una fase precoce (es. Delivery o Exploitation) impedisce il raggiungimento dell'obiettivo finale.
+  \item \textbf{Limite:} È focalizzata soprattutto sul perimetro iniziale e meno dettagliata sui movimenti interni post-compromissione.
+\end{itemize}
+\medskip\textbf{\textcolor{academicblue}{B. MITRE ATT\&CK Framework}}\par\smallskip
+Base di conoscenza globale dei comportamenti avversari organizzata per \textbf{Tattiche} (il \textit{perché}, es. \textit{Initial Access}, \textit{Lateral Movement}, \textit{Exfiltration}) e \textbf{Tecniche} (il \textit{come}).\par\smallskip
+\par\vspace{4pt}
+{\scriptsize
+\begin{tabularx}{\textwidth}{>{\raggedright\arraybackslash}p{0.24\textwidth} >{\raggedright\arraybackslash}p{0.28\textwidth} >{\raggedright\arraybackslash}X}
+\toprule
+\textbf{Aspetto} & \textbf{Cyber Kill Chain} & \textbf{MITRE ATT\&CK} \\
+\midrule
+\textbf{Struttura} & Lineare (7 fasi sequenziali) & Matrice non lineare (Tattiche $\times$ Tecniche) \\
+\textbf{Focus} & Perimetro e consegna iniziale & Ciclo completo, soprattutto post-compromissione \\
+\textbf{Uso nel SOC} & Comunicazione ad alto livello e difesa perimetrale & Gap analysis delle detection, threat hunting, mappatura use case \\
+\bottomrule
+\end{tabularx}}
+\par\vspace{4pt}
+\begin{exampleblock}{Nota Accademica}
+\textbf{Trappola d'esame}: All'esame CSA, quando uno scenario descrive la necessità di mappare la copertura delle regole SIEM rispetto a comportamenti post-compromissione (come movimenti laterali o persistenza), la scelta migliore è \textbf{MITRE ATT\&CK}, non la Cyber Kill Chain.
+\end{exampleblock}
+\end{frame}
+
+\begin{frame}[fragile,allowframebreaks]{3. Macro-Categorie di Attacchi (Rete, Host, Applicazioni)}
+\medskip\textbf{\textcolor{academicblue}{Attacchi a Livello di Rete}}\par\smallskip
+\begin{itemize}
+  \item \textbf{Ricognizione e Scansione:} Identificazione di host attivi e servizi esposti; rilevabile tramite picchi di connessioni fallite o traffico anomalo su firewall/IDS.
+  \item \textbf{Denial of Service (DoS / DDoS):} Saturazione di banda, risorse di sistema o stato applicativo per degradare la disponibilità.
+  \item \textbf{Intercettazione / Man-in-the-Middle (MitM):} Alterazione del percorso di rete o spoofing di protocolli locali per osservare o modificare il traffico.
+\end{itemize}
+\medskip\textbf{\textcolor{academicblue}{Attacchi a Livello di Host e Identità}}\par\smallskip
+\begin{itemize}
+  \item \textbf{Abuso di Credenziali:} Tentativi ripetuti di autenticazione (brute-force, password spraying) o riutilizzo di credenziali compromesse.
+  \item \textbf{Malware e Ransomware:} Esecuzione di codice non autorizzato mirato a cifratura dati, furto di informazioni o stabilimento di canali di controllo remoto.
+  \item \textbf{Privilege Escalation e Persistenza:} Elevazione dei permessi locali o di dominio e configurazione di meccanismi per sopravvivere ai riavvii.
+\end{itemize}
+\medskip\textbf{\textcolor{academicblue}{Attacchi a Livello Applicativo (Web)}}\par\smallskip
+\begin{itemize}
+  \item \textbf{Injection (es. SQL Injection, Command Injection):} Invio di input non sanificati interpretati dal backend applicativo; mitigazione tramite \textit{parameterized queries} e validazione rigorosa.
+  \item \textbf{Cross-Site Scripting (XSS):} Esecuzione di script non autorizzati nel browser della vittima; mitigazione tramite \textit{output encoding} e Content Security Policy (CSP).
+  \item \textbf{Broken Authentication / Session Hijacking:} Gestione debole di token o cookie di sessione; mitigazione tramite MFA, rotazione sessioni e flag sicuri (\texttt{HttpOnly}, \texttt{Secure}).
+\end{itemize}
+\end{frame}
+
+\begin{frame}[fragile,allowframebreaks]{4. Indicators of Compromise (IoC) vs Indicators of Attack (IoA)}
+\par\vspace{4pt}
+{\scriptsize
+\begin{tabularx}{\textwidth}{>{\raggedright\arraybackslash}p{0.24\textwidth} >{\raggedright\arraybackslash}p{0.28\textwidth} >{\raggedright\arraybackslash}X}
+\toprule
+\textbf{Caratteristica} & \textbf{IoC (Indicator of Compromise)} & \textbf{IoA (Indicator of Attack)} \\
+\midrule
+\textbf{Natura} & Evidenza forense \textbf{reattiva} (artefatto statico) & Segnale \textbf{comportamentale} di intento malevolo in corso \\
+\textbf{Esempi} & Hash di file, indirizzi IP malevoli, domini sospetti & Sequenze anomale di processi, connessioni periodiche atipiche \\
+\textbf{Durata} & Breve (facili da cambiare per l'attaccante) & Lunga (cambiare comportamento/TTP è costoso) \\
+\textbf{Rilevazione} & Matching su feed Threat Intelligence / blacklist & Regole di correlazione SIEM, EDR comportamentale, UEBA \\
+\bottomrule
+\end{tabularx}}
+\par\vspace{4pt}
+\begin{exampleblock}{Nota Accademica}
+\textbf{Trappola d'esame}: Un \textbf{hash file} o un \textbf{IP malevolo} è sempre un \textbf{IoC} (evidenza di qualcosa già avvenuto o artefatto noto). Rilevare una sequenza comportamentale anomala indipendentemente dall'hash del file è invece un approccio basato su \textbf{IoA / TTP}.
+\end{exampleblock}
+\end{frame}
+
+\begin{frame}[fragile,allowframebreaks]{5. Esempio Concettuale di Analisi Difensiva (Triage Network vs Host)}
+Quando arriva un alert su traffico sospetto verso un dominio sconosciuto, l'analista SOC verifica:\par\smallskip
+\begin{enumerate}
+  \item \textbf{Origine e Asset:} Chi è l'host sorgente? È una workstation utente o un server critico?
+  \item \textbf{Contesto di Rete:} Il traffico è stato bloccato (\texttt{DENY}) o consentito (\texttt{ALLOW}) dal firewall/proxy?
+  \item \textbf{Contesto Host:} Quale processo ha generato la connessione e sotto quale account utente?
+\end{enumerate}
+\begin{lstlisting}
+# Verifica difensiva locale (Linux) di socket attivi e processi associati durante triage host
+ss -tunap
+
+# Verifica cronologia recente di connessioni DNS/risoluzione o servizi attivi
+systemctl list-units --type=service --state=running
+\end{lstlisting}
+\end{frame}
+
+\begin{frame}[fragile,allowframebreaks]{6. Checklist Rapida Modulo 02}
+\begin{itemize}
+  \item [ ] Distinguo le 7 fasi della Cyber Kill Chain dal modello a matrice di MITRE ATT\&CK.
+  \item [ ] Conosco la differenza chiave tra IoC (artefatti statici) e IoA (comportamenti in corso).
+  \item [ ] So classificare un incidente tra attacco di rete, host/identità o applicativo e indicarne la mitigazione difensiva.
+  \item [ ] Comprendo perché le Insider Threats richiedono monitoraggio comportamentale (UEBA) oltre ai controlli perimetrali.
+\end{itemize}
+\end{frame}
+
+\begin{frame}{Riepilogo e Prossimi Passi}
+    \begin{exampleblock}{Metodo di Studio Universitario}
+        \begin{enumerate}
+            \item Rileggi la \textbf{Dispensa PDF} completa e gli appunti Markdown del capitolo.
+            \item Esegui i laboratori pratici nella cartella \texttt{labs/} del corso.
+            \item Mettiti alla prova con i quesiti in \texttt{exam\_prep/} (se presenti) e consulta i testi in \texttt{BOOKS\_FREE\_PDF/}.
+        \end{enumerate}
+    \end{exampleblock}
+\end{frame}
+
+\end{document}

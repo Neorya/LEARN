@@ -1,0 +1,217 @@
+\documentclass[aspectratio=169,10pt]{beamer}
+\usetheme{Madrid}
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage[italian]{babel}
+\usepackage{lmodern}
+\usepackage{booktabs}
+\usepackage{tabularx}
+\usepackage{array}
+\usepackage{xcolor}
+\usepackage{listings}
+
+\definecolor{navy}{HTML}{0F172A}
+\definecolor{academicblue}{HTML}{1D4ED8}
+\definecolor{tealaccent}{HTML}{0F766E}
+\definecolor{warmorange}{HTML}{C2410C}
+\definecolor{softbg}{HTML}{F1F5F9}
+
+\setbeamercolor{palette primary}{bg=navy,fg=white}
+\setbeamercolor{palette secondary}{bg=academicblue,fg=white}
+\setbeamercolor{palette tertiary}{bg=tealaccent,fg=white}
+\setbeamercolor{structure}{fg=academicblue}
+\setbeamercolor{frametitle}{bg=navy,fg=white}
+\setbeamercolor{title}{bg=navy,fg=white}
+\setbeamercolor{block title}{bg=academicblue,fg=white}
+\setbeamercolor{block body}{bg=softbg,fg=black}
+\setbeamercolor{block title example}{bg=tealaccent,fg=white}
+\setbeamercolor{block title alerted}{bg=warmorange,fg=white}
+\setbeamertemplate{navigation symbols}{}
+
+\lstset{
+    basicstyle=\ttfamily\scriptsize,
+    backgroundcolor=\color{softbg},
+    frame=single,
+    rulecolor=\color{navy!25},
+    breaklines=true,
+    columns=fullflexible
+}
+
+\title[GODOT 4 --- Lez. 03]{Lezione 03: Capitolo 03: Fisica 2D/3D, CharacterBody e TileMapLayer}
+\subtitle{Corso Universitario --- GODOT 4}
+\author[Accademia LEARN]{Accademia LEARN}
+\institute[LEARN]{Materiale Didattico Ufficiale}
+\date{A.A. 2026/2027}
+
+\begin{document}
+
+\begin{frame}
+    \titlepage
+\end{frame}
+
+\begin{frame}{Agenda della Lezione 03}
+    \begin{enumerate}
+        \item 1. Architettura del Motore Fisico in Godot 4
+        \item 2. Collision Layers vs Collision Masks (Bitmasking)
+        \item 3. Tipologie di Corpi Fisici (\texttt{PhysicsBody} \& \texttt{Area})
+        \item 4. Padronanza di \texttt{CharacterBody2D} e \texttt{CharacterBody3D}
+        \item 5. \texttt{TileMapLayer} (Architettura Moderna Godot 4.3+)
+        \item 6. RayCast, ShapeCast e NavigationServer
+        \item 7. Anti-Pattern Comuni nella Fisica e Mappe Godot 4
+        \item 8. Checklist di Revisione del Capitolo
+    \end{enumerate}
+\end{frame}
+
+\begin{frame}[fragile,allowframebreaks]{1. Architettura del Motore Fisico in Godot 4}
+Godot separa rigorosamente il loop di rendering (\texttt{\_process}) dal loop fisico (\texttt{\_physics\_process}, di default \textbf{60 Hz} fissi) attraverso i server a basso livello \texttt{PhysicsServer2D} e \texttt{PhysicsServer3D}.\par\smallskip
+\begin{itemize}
+  \item \textbf{Fisica 3D:} Godot 4 supporta nativamente \textit{Godot Physics 3D} e, dalla versione 4.4 (e tramite estensione in 4.2/4.3), \textbf{Jolt Physics} (lo stesso motore fisico usato in \textit{Horizon Forbidden West} e \textit{Death Stranding 2}), fortemente raccomandato per giochi 3D di produzione per stabilità, performance multi-thread e assenza di jitter sugli spigoli.
+  \item \textbf{Physics Interpolation (Godot 4.3+):} Permette di simulare la fisica a 60 Hz costanti mentre il rendering gira in modo ultra-fluido a 120/144/240 Hz senza \textit{stuttering} visivo.
+\end{itemize}
+\end{frame}
+
+\begin{frame}[fragile,allowframebreaks]{2. Collision Layers vs Collision Masks (Bitmasking)}
+Ogni \texttt{CollisionObject2D/3D} dispone di \textbf{32 layer} gestiti come bitmask a 32 bit:\par\smallskip
+\begin{itemize}
+  \item **\texttt{collision\_layer} (Dove SONO):** Indica su quale piano/categoria esiste questo oggetto affinché altri possano rilevarlo.
+  \item **\texttt{collision\_mask} (Cosa CERCO):** Indica quali layer questo oggetto scansiona per rilevare collisioni.
+\end{itemize}
+\textbf{Esempio pratico di matrice di collisione (Platformer / Action):}\par\smallskip
+\par\vspace{4pt}
+{\scriptsize
+\begin{tabularx}{\textwidth}{>{\raggedright\arraybackslash}p{0.24\textwidth} >{\raggedright\arraybackslash}p{0.28\textwidth} >{\raggedright\arraybackslash}X}
+\toprule
+\textbf{Entità} & \textbf{\texttt{collision\_layer} (Sono...)} & \textbf{\texttt{collision\_mask} (Collido con...)} \\
+\midrule
+\textbf{Mondo / Terreno} & \texttt{1 (World)} & \textit{(nessuno, statico)} \\
+\textbf{Giocatore} & \texttt{2 (Player)} & \texttt{1 (World)}, \texttt{3 (Enemy)}, \texttt{5 (Pickups)} \\
+\textbf{Nemico} & \texttt{3 (Enemy)} & \texttt{1 (World)}, \texttt{2 (Player)} \\
+\textbf{Proiettile Giocatore} & \texttt{4 (PlayerBullet)} & \texttt{1 (World)}, \texttt{3 (Enemy)} \textit{(ignora il Player!)} \\
+**Moneta (\texttt{Area2D})** & \texttt{5 (Pickups)} & \texttt{2 (Player)} \textit{(rileva solo il Player)} \\
+\bottomrule
+\end{tabularx}}
+\par\vspace{4pt}
+\begin{exampleblock}{Nota Accademica}
+\textbf{Best Practice:} Dai nomi parlanti ai layer in \textit{Project Settings -> Layer Names -> 2D/3D Physics}. Nel codice, usa \texttt{set\_collision\_mask\_value(layer\_number, true/false)} (1-indexed) invece di manipolare bit grezzi a mano.
+\end{exampleblock}
+\end{frame}
+
+\begin{frame}[fragile,allowframebreaks]{3. Tipologie di Corpi Fisici (\texttt{PhysicsBody} \& \texttt{Area})}
+\par\vspace{4pt}
+{\scriptsize
+\begin{tabularx}{\textwidth}{>{\raggedright\arraybackslash}p{0.24\textwidth} >{\raggedright\arraybackslash}p{0.28\textwidth} >{\raggedright\arraybackslash}X}
+\toprule
+\textbf{Nodo (2D / 3D)} & \textbf{Controllo Movimento} & \textbf{Uso Ideale} \\
+\midrule
+**\texttt{StaticBody2D/3D}** & Immobile & Muri, pavimenti, edifici, rocce. \\
+**\texttt{AnimatableBody2D/3D}** & Mosso da script o \texttt{AnimationPlayer} (\texttt{sync\_to\_physics = true}) & Piattaforme mobili, ascensori, porte scorrevoli (trascina correttamente i \texttt{CharacterBody} sopra di sé!). \\
+**\texttt{RigidBody2D/3D}** & Simulato dal motore fisico (forze, impulsi, coppia, gravità) & Casse impilabili, palle, detriti, veicoli fisici. \textbf{Mai} modificare direttamente \texttt{position} in \texttt{\_physics\_process}; usare \texttt{apply\_impulse()} o \texttt{\_integrate\_forces()}. \\
+**\texttt{CharacterBody2D/3D}** & Controllato via codice (\texttt{velocity} + \texttt{move\_and\_slide()}) & Giocatori, NPC, nemici che richiedono controllo preciso, scivolamento su pendenze e game feel reattivo. \\
+**\texttt{Area2D/3D}** & Non blocca fisicamente (trigger / volume di rilevamento) & Hitbox/Hurtbox, zone d'acqua, trigger di dialoghi, sensori di aggro, modifica gravità locale. \\
+\bottomrule
+\end{tabularx}}
+\par\vspace{4pt}
+\end{frame}
+
+\begin{frame}[fragile,allowframebreaks]{4. Padronanza di \texttt{CharacterBody2D} e \texttt{CharacterBody3D}}
+In Godot 4, \texttt{move\_and\_slide()} non accetta più argomenti come in Godot 3: legge direttamente le proprietà del nodo (\texttt{velocity}, \texttt{up\_direction}, \texttt{floor\_max\_angle}, \texttt{floor\_snap\_length}).\par\smallskip
+\medskip\textbf{\textcolor{academicblue}{4.1 Implementazione Professionale di un Platformer 2D (Coyote Time + Input Buffer + Jump Cut)}}\par\smallskip
+\begin{lstlisting}
+class_name PlayerController2D
+extends CharacterBody2D
+
+@export_group("Movement")
+@export var max_speed: float = 280.0
+@export var acceleration: float = 1800.0
+@export var friction: float = 2200.0
+
+@export_group("Jump Physics")
+@export var jump_height: float = 110.0       # Pixel
+@export var time_to_apex: float = 0.35       # Secondi
+@export var fall_gravity_mult: float = 1.8
+@export var coyote_time: float = 0.10        # 100 ms
+@export var jump_buffer_time: float = 0.12   # 120 ms
+
+var _jump_velocity: float
+# ...
+\end{lstlisting}
+\medskip\textbf{\textcolor{academicblue}{4.2 \texttt{CharacterBody3D}: Movimento Relativo alla Camera}}\par\smallskip
+In 3D, l'input bidimensionale \texttt{(x, y)} va trasformato nello spazio orientato del personaggio o della camera (\texttt{transform.basis}):\par\smallskip
+\begin{lstlisting}
+var input_dir: Vector2 = Input.get_vector("move_left", "move_right", "move_forward", "move_back")
+var direction: Vector3 = (camera_pivot.global_basis * Vector3(input_dir.x, 0.0, input_dir.y))
+direction.y = 0.0
+direction = direction.normalized()
+\end{lstlisting}
+\end{frame}
+
+\begin{frame}[fragile,allowframebreaks]{5. \texttt{TileMapLayer} (Architettura Moderna Godot 4.3+)}
+A partire da \textbf{Godot 4.3}, il vecchio nodo monolitico \texttt{TileMap} (che gestiva più layer interni con indici numerici) è stato \textbf{deprecato} in favore del nodo dedicato **\texttt{TileMapLayer}**.\par\smallskip
+\medskip\textbf{\textcolor{academicblue}{5.1 Vantaggi di \texttt{TileMapLayer}}}\par\smallskip
+\begin{itemize}
+  \item Ogni layer (Sfondo, Terreno Solido, Decorazioni, Primo Piano) è un \textbf{vero nodo indipendente} nel Scene Tree.
+  \item Supporto nativo per \texttt{Y-Sort}, \texttt{Z-Index}, shader e \texttt{CanvasModulate} individuali per singolo layer.
+  \item Interoperabilità pulita con \texttt{NavigationRegion2D} e \texttt{LightOccluder2D}.
+  \item Condivisione dello stesso \texttt{TileSet} (\texttt{.tres}) tra più nodi \texttt{TileMapLayer}.
+\end{itemize}
+\medskip\textbf{\textcolor{academicblue}{5.2 Funzionalità Avanzate di \texttt{TileSet} + \texttt{TileMapLayer}}}\par\smallskip
+\begin{enumerate}
+  \item \textbf{Physics Layers:} Disegna forme di collisione e piattaforme \textit{one-way} direttamente sui tile nel \texttt{TileSet}.
+  \item \textbf{Terrains (Autotiling):} Configura bitmask di connessione (3x3 minimal o 2x2) per dipingere muri e terreni con bordi e angoli calcolati automaticamente.
+  \item \textbf{Custom Data Layers:} Associa metadati tipizzati a ciascun tile (es. \texttt{surface\_type: String = "ice"}, \texttt{damage\_per\_sec: int = 10}, \texttt{footstep\_sfx: String = "grass"}).
+\end{enumerate}
+\begin{lstlisting}
+# Lettura di un Custom Data Layer sotto i piedi del giocatore
+func get_tile_surface(tilemap: TileMapLayer, world_pos: Vector2) -> String:
+    var cell: Vector2i = tilemap.local_to_map(tilemap.to_local(world_pos))
+    var tile_data: TileData = tilemap.get_cell_tile_data(cell)
+    if tile_data == null:
+        return "default"
+    return tile_data.get_custom_data("surface_type") as String
+\end{lstlisting}
+\end{frame}
+
+\begin{frame}[fragile,allowframebreaks]{6. RayCast, ShapeCast e NavigationServer}
+\begin{itemize}
+  \item **\texttt{RayCast2D/3D}:*\textit{ Lancia un raggio matematico infinitamente sottile (ottimo per }line of sight\textit{ AI, rilevamento sporgenze, armi }hitscan*). Per query one-shot da codice senza aggiungere nodi, usa \texttt{get\_world\_2d().direct\_space\_state.intersect\_ray(PhysicsRayQueryParameters2D.create(from, to))}.
+  \item **\texttt{ShapeCast2D/3D}:*\textit{ Esegue lo }sweep\textit{ di una forma geometrica (cerchio, capsula, box) lungo un vettore (ideale per verificare se un personaggio può alzarsi da accovacciato o per }melee sweep* volumetrici).
+  \item **\texttt{NavigationRegion2D/3D} + \texttt{NavigationAgent2D/3D}:*\textit{ Gestisce pathfinding su NavMesh con }Avoidance* (RVO2) integrata per evitare che 30 nemici si impilino nello stesso punto.
+\end{itemize}
+\end{frame}
+
+\begin{frame}[fragile,allowframebreaks]{7. Anti-Pattern Comuni nella Fisica e Mappe Godot 4}
+\par\vspace{4pt}
+{\scriptsize
+\begin{tabularx}{\textwidth}{>{\raggedright\arraybackslash}p{0.24\textwidth} >{\raggedright\arraybackslash}p{0.28\textwidth} >{\raggedright\arraybackslash}X}
+\toprule
+\textbf{Anti-Pattern} & \textbf{Descrizione del Problema} & \textbf{Soluzione Corretta} \\
+\midrule
+**Scalare un \texttt{CollisionShape2D/3D}** & Modificare \texttt{scale} su un \texttt{CollisionShape} o un \texttt{PhysicsBody} rompe il solver fisico (jitter e compenetrazione). & Lasciare sempre \texttt{scale = (1, 1)} sui nodi fisici e modificare invece \texttt{shape.size} o \texttt{shape.radius}. \\
+**Usare \texttt{move\_and\_slide()} in \texttt{\_process}** & Fisica legata agli FPS: comportamento diverso tra monitor 60 Hz e 144 Hz, tunneling. & Chiamare sempre fisica e \texttt{move\_and\_slide()} esclusivamente dentro \texttt{\_physics\_process(delta)}. \\
+**Teletrasportare un \texttt{RigidBody} con \texttt{position = ...}** & Combatte contro il solver fisico causando esplosioni di velocità o collisioni mancate. & Usare forze/impulsi, oppure sovrascrivere \texttt{\_integrate\_forces(state: PhysicsDirectBodyState3D)}. \\
+**Usare il vecchio \texttt{TileMap} su progetti Godot 4.3+** & Nodo deprecato con API macchinosa basata su \texttt{layer\_id} interi. & Migrare a nodi **\texttt{TileMapLayer}** dedicati che condividono un unico \texttt{TileSet}. \\
+\bottomrule
+\end{tabularx}}
+\par\vspace{4pt}
+\end{frame}
+
+\begin{frame}[fragile,allowframebreaks]{8. Checklist di Revisione del Capitolo}
+\begin{itemize}
+  \item [ ] Qual è la differenza tra \texttt{collision\_layer} e \texttt{collision\_mask}?
+  \item [ ] Perché non si deve mai modificare la proprietà \texttt{scale} di un \texttt{CollisionShape2D/3D}?
+  \item [ ] Quali vantaggi introduce \texttt{TileMapLayer} (Godot 4.3+) rispetto al deprecato \texttt{TileMap}?
+  \item [ ] Come si leggono i \textit{Custom Data Layers} di un tile sotto il personaggio in GDScript?
+\end{itemize}
+\end{frame}
+
+\begin{frame}{Riepilogo e Prossimi Passi}
+    \begin{exampleblock}{Metodo di Studio Universitario}
+        \begin{enumerate}
+            \item Rileggi la \textbf{Dispensa PDF} completa e gli appunti Markdown del capitolo.
+            \item Esegui i laboratori pratici nella cartella \texttt{labs/} del corso.
+            \item Mettiti alla prova con i quesiti in \texttt{exam\_prep/} (se presenti) e consulta i testi in \texttt{BOOKS\_FREE\_PDF/}.
+        \end{enumerate}
+    \end{exampleblock}
+\end{frame}
+
+\end{document}

@@ -1,0 +1,342 @@
+\documentclass[aspectratio=169,10pt]{beamer}
+\usetheme{Madrid}
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage[italian]{babel}
+\usepackage{lmodern}
+\usepackage{booktabs}
+\usepackage{tabularx}
+\usepackage{array}
+\usepackage{xcolor}
+\usepackage{listings}
+
+\definecolor{navy}{HTML}{0F172A}
+\definecolor{academicblue}{HTML}{1D4ED8}
+\definecolor{tealaccent}{HTML}{0F766E}
+\definecolor{warmorange}{HTML}{C2410C}
+\definecolor{softbg}{HTML}{F1F5F9}
+
+\setbeamercolor{palette primary}{bg=navy,fg=white}
+\setbeamercolor{palette secondary}{bg=academicblue,fg=white}
+\setbeamercolor{palette tertiary}{bg=tealaccent,fg=white}
+\setbeamercolor{structure}{fg=academicblue}
+\setbeamercolor{frametitle}{bg=navy,fg=white}
+\setbeamercolor{title}{bg=navy,fg=white}
+\setbeamercolor{block title}{bg=academicblue,fg=white}
+\setbeamercolor{block body}{bg=softbg,fg=black}
+\setbeamercolor{block title example}{bg=tealaccent,fg=white}
+\setbeamercolor{block title alerted}{bg=warmorange,fg=white}
+\setbeamertemplate{navigation symbols}{}
+
+\lstset{
+    basicstyle=\ttfamily\scriptsize,
+    backgroundcolor=\color{softbg},
+    frame=single,
+    rulecolor=\color{navy!25},
+    breaklines=true,
+    columns=fullflexible
+}
+
+\title[TERRAFORM ASSOCIATE 003 --- Lez. 01]{Lezione 01: Capitolo 01 --- Concetti IaC, Scopo di Terraform, Architettura e Providers}
+\subtitle{Corso Universitario --- TERRAFORM ASSOCIATE 003}
+\author[Accademia LEARN]{Accademia LEARN}
+\institute[LEARN]{Materiale Didattico Ufficiale}
+\date{A.A. 2026/2027}
+
+\begin{document}
+
+\begin{frame}
+    \titlepage
+\end{frame}
+
+\begin{frame}{Agenda della Lezione 01}
+    \begin{enumerate}
+        \item 1. Infrastructure as Code (IaC): Fondamenti Teorici (Dominio 1)
+        \item 2. Scopo di Terraform e Confronto con Altri Strumenti IaC (Dominio 2)
+        \item 3. Architettura Interna di Terraform: Core vs Provider Plugins (Dominio 3)
+        \item 4. Configurazione del Blocco \texttt{terraform}, Version Constraints e Dependency Lock File
+        \item 5. Configurazione dei Provider, Multi-Region/Multi-Account (\texttt{alias}) e Plugin Cache
+        \item 6. Ispezionare i Provider con la CLI
+        \item 7. Trappole d'Esame (Exam Traps --- Domini 1, 2, 3)
+    \end{enumerate}
+\end{frame}
+
+\begin{frame}[fragile,allowframebreaks]{Inquadramento e Obiettivi}
+\begin{exampleblock}{Nota Accademica}
+\textbf{Domini Ufficiali Coperti:}\\ - \textbf{Dominio 1:} Understand Infrastructure as Code (IaC) concepts\\ - \textbf{Dominio 2:} Understand the purpose of Terraform (vs other IaC)\\ - \textbf{Dominio 3:} Understand Terraform basics
+\end{exampleblock}
+\end{frame}
+
+\begin{frame}[fragile,allowframebreaks]{1. Infrastructure as Code (IaC): Fondamenti Teorici (Dominio 1)}
+\textbf{Infrastructure as Code (IaC)} è la pratica di gestire, provisionare e configurare l'infrastruttura IT (reti, virtual machine, cluster Kubernetes, record DNS, regole IAM, database gestiti, bucket di storage) attraverso \textbf{file di definizione leggibili sia da esseri umani che da macchine}, invece di processi manuali tramite console web ("ClickOps") o script ad hoc non versionati.\par\smallskip
+\medskip\textbf{\textcolor{academicblue}{1.1 I Vantaggi Chiave dell'IaC (Richiesti all'Esame)}}\par\smallskip
+\begin{enumerate}
+  \item \textbf{Riproducibilità e Coerenza tra Ambienti:} Lo stesso codice produce ambienti \texttt{dev}, \texttt{staging} e \texttt{prod} identici nella struttura, eliminando il classico problema del \textit{"snowflake server"} (server configurati a mano in modi unici e irripetibili).
+  \item \textbf{Controllo di Versione (VCS / Git):} L'infrastruttura beneficia di tutto il ciclo di sviluppo software: Pull Request, Code Review, cronologia immutabile dei commit, rollback rapido, branch per feature.
+  \item \textbf{Automazione e Velocità (CI/CD):} Il provisioning può essere eseguito automaticamente in pipeline CI/CD, riducendo i tempi di rilascio da giorni a minuti.
+  \item \textbf{Documentazione Vivente (Self-Documenting):} Il codice HCL è la \textit{source of truth} dell'architettura reale; non esistono wiki obsolete disallineate dalla produzione.
+  \item \textbf{Riduzione degli Errori Umani e Gestione del Drift:} Applicazioni ripetibili e piani di esecuzione ispezionabili prima delle modifiche prevengono configurazioni errate.
+\end{enumerate}
+\medskip\textbf{\textcolor{academicblue}{1.2 Approccio Dichiarativo vs Imperativo}}\par\smallskip
+\par\vspace{4pt}
+{\scriptsize
+\begin{tabularx}{\textwidth}{>{\raggedright\arraybackslash}p{0.24\textwidth} >{\raggedright\arraybackslash}p{0.28\textwidth} >{\raggedright\arraybackslash}X}
+\toprule
+\textbf{Caratteristica} & \textbf{Approccio Dichiarativo (Terraform)} & \textbf{Approccio Imperativo (Bash, CLI, Python SDK)} \\
+\midrule
+\textbf{Cosa specifichi} & Lo \textbf{stato finale desiderato} (\textit{"voglio 3 istanze EC2 con questo security group"}). & La \textbf{sequenza esatta di comandi/passi} per raggiungere lo stato (\textit{"crea 1 istanza, aspetta, creane una seconda..."}). \\
+\textbf{Calcolo del delta} & Lo strumento confronta stato desiderato (codice) e stato attuale (state/cloud) e calcola autonomamente le azioni. & Lo sviluppatore deve scrivere logica \texttt{if/else} per controllare cosa esiste già. \\
+\textbf{Ordine di esecuzione} & Determinato automaticamente tramite grafo delle dipendenze (DAG). & Determinato manualmente dall'ordine delle istruzioni nello script. \\
+\textbf{Idempotenza} & \textbf{Nativa}: eseguire \texttt{terraform apply} 10 volte senza modifiche non altera nulla. & Difficile da garantire senza codice difensivo esplicito. \\
+\textbf{Gestione del Drift} & Rileva e riconcilia automaticamente divergenze tra infrastruttura reale e codice. & Generalmente non rileva il drift a meno di controlli personalizzati. \\
+\bottomrule
+\end{tabularx}}
+\par\vspace{4pt}
+\medskip\textbf{\textcolor{academicblue}{1.3 Idempotenza, Infrastruttura Immutabile vs Mutabile e Drift}}\par\smallskip
+\begin{itemize}
+  \item \textbf{Idempotenza:} Proprietà per cui l'applicazione ripetuta della stessa configurazione produce sempre lo stesso risultato finale senza effetti collaterali indesiderati. Se la risorsa esiste già nello stato desiderato, Terraform esegue un \textit{no-op} (\texttt{No changes. Your infrastructure matches the configuration.}).
+  \item \textbf{Infrastruttura Mutabile:} Le risorse esistenti vengono modificate \textit{in-place} (es. aggiornare un pacchetto su una VM tramite SSH/Ansible). Con il tempo introduce \textit{configuration drift} e discrepanze difficili da tracciare.
+  \item \textbf{Infrastruttura Immutabile (preferita con Terraform):} Quando cambia un parametro fondamentale (es. \texttt{ami} di una EC2 o subnet di una risorsa), Terraform \textbf{distrugge la vecchia risorsa e ne crea una nuova} (\texttt{-/+ destroy and then create replacement}), garantendo che ogni istanza sia nata pulita da una definizione nota. In combinazione con \texttt{create\_before\_destroy = true}, questo abilita rilasci zero-downtime.
+  \item \textbf{Configuration Drift:} È la divergenza tra lo stato reale dell'infrastruttura nel cloud e quanto dichiarato nel codice/state file (tipicamente causata da modifiche manuali d'emergenza via console web o da processi esterni). Terraform rileva il drift durante la fase di \textit{refresh} del \texttt{plan} e propone le azioni per riallineare l'infrastruttura.
+\end{itemize}
+\end{frame}
+
+\begin{frame}[fragile,allowframebreaks]{2. Scopo di Terraform e Confronto con Altri Strumenti IaC (Dominio 2)}
+\medskip\textbf{\textcolor{academicblue}{2.1 Perché Terraform? I 3 Pilastri di HashiCorp}}\par\smallskip
+\begin{enumerate}
+  \item \textbf{Multi-Cloud e Platform-Agnostic:} A differenza di strumenti proprietari legati a un solo vendor, Terraform usa un unico linguaggio (\textbf{HCL --- HashiCorp Configuration Language}) e un unico workflow (\texttt{init -> plan -> apply}) per gestire AWS, Azure, GCP, Kubernetes, Cloudflare, GitHub, Datadog, VMware, database SQL e SaaS, anche \textbf{nella stessa configurazione}.
+  \item \textbf{Gestione dello Stato (State Management):} Terraform mantiene una mappatura esplicita (\texttt{terraform.tfstate}) tra le risorse logiche nel codice e gli oggetti reali nelle API remote, permettendo calcoli rapidi delle modifiche, rilevamento del drift e collaborazione tramite backend remoti con locking.
+  \item \textbf{Ecosistema Estensibile a Plugin:} Qualsiasi servizio dotato di un'API può essere gestito tramite un \textbf{Terraform Provider}, senza modificare il binario di Terraform Core.
+\end{enumerate}
+\medskip\textbf{\textcolor{academicblue}{2.2 Confronto Ufficiale con Altri Strumenti IaC / Configuration Management}}\par\smallskip
+\par\vspace{4pt}
+{\scriptsize
+\begin{tabularx}{\textwidth}{>{\raggedright\arraybackslash}p{0.16\textwidth} >{\raggedright\arraybackslash}X >{\raggedright\arraybackslash}X >{\raggedright\arraybackslash}X >{\raggedright\arraybackslash}X}
+\toprule
+\textbf{Strumento} & \textbf{Categoria} & \textbf{Vendor Lock-in} & \textbf{Linguaggio} & \textbf{Stato} \\
+\midrule
+\textbf{Terraform} & Provisioning IaC dichiarativo & \textbf{No (Multi-Cloud / SaaS)} & HCL (o JSON) & Esplicito (\texttt{tfstate}, locale o remoto) \\
+\textbf{AWS CloudFormation} & Provisioning IaC dichiarativo & \textbf{Sì (solo AWS)} & YAML / JSON & Gestito internamente da AWS (Stack) \\
+\textbf{Azure ARM / Bicep} & Provisioning IaC dichiarativo & \textbf{Sì (solo Azure)} & JSON / Bicep & Gestito da Azure Resource Manager \\
+\textbf{Ansible} & Configuration Management (prevalentemente procedurale) & No & YAML (Playbooks) & \textbf{Stateless} (nessun file di stato nativo) \\
+\textbf{Pulumi} & Provisioning IaC (General Purpose Languages) & No (Multi-Cloud) & TypeScript, Python, Go, C\# & Esplicito (Pulumi Service / S3) \\
+\textbf{Packer} & Machine Image Builder (HashiCorp) & No & HCL & Stateless \\
+\bottomrule
+\end{tabularx}}
+\par\vspace{4pt}
+\begin{exampleblock}{Nota Accademica}
+\textbf{Nota d'Esame:} Terraform è un tool di \textbf{provisioning dell'infrastruttura} (\textit{orchestration}), non un tool di configuration management dei sistemi operativi. Non è \textbf{cloud-agnostic} nel senso di \textit{"scrivi un solo codice e funziona identico su AWS e Azure"} (ogni provider ha le sue risorse: \texttt{aws\_instance} != \texttt{azurerm\_linux\_virtual\_machine}), bensì \textbf{workflow-agnostic / platform-agnostic}: usi lo \textbf{stesso workflow e linguaggio} per gestire qualsiasi piattaforma! Questa è una delle trappole più famose dell'esame 003.
+\end{exampleblock}
+\end{frame}
+
+\begin{frame}[fragile,allowframebreaks]{3. Architettura Interna di Terraform: Core vs Provider Plugins (Dominio 3)}
+Comprendere come Terraform funziona "sotto il cofano" è essenziale sia per l'esame che per il debugging reale. Terraform è composto da \textbf{due livelli disaccoppiati} che comunicano tramite \textbf{gRPC} su socket locale (using \texttt{hashicorp/go-plugin}):\par\smallskip
+\begin{lstlisting}
++-----------------------------------------------------------------------+
+|                           TERRAFORM CORE                              |
+|  - Parsing HCL & validazione sintattica                               |
+|  - Costruzione del Resource Graph (DAG - Directed Acyclic Graph)      |
+|  - Calcolo del Plan (diff tra Config, State e Infrastruttura Reale)   |
+|  - Gestione State & Backend Locking                                   |
+|  - Interpolazione espressioni, variabili, moduli, funzioni built-in   |
++----------------------------------+------------------------------------+
+                                   |
+                        Protocollo gRPC (IPC locale)
+                       (Terraform Plugin Protocol v5/v6)
+                                   |
+          +------------------------+------------------------+
+          v                                                 v
++-----------------------+                         +-----------------------+
+|  Provider Plugin AWS  |                         | Provider Plugin Local |
+# ...
+\end{lstlisting}
+\medskip\textbf{\textcolor{academicblue}{3.1 Come Funziona la Comunicazione Core <-> Provider}}\par\smallskip
+\begin{enumerate}
+  \item Quando esegui \texttt{terraform init}, Terraform Core legge il blocco \texttt{required\_providers}, interroga il \textbf{Terraform Registry} (o un registry privato/mirror locale), scarica i binari dei provider corrispondenti a OS e architettura (\texttt{linux\_amd64}, \texttt{darwin\_arm64}, ecc.) nella cartella \texttt{.terraform/providers/} e genera/aggiorna il file \texttt{.terraform.lock.hcl}.
+  \item Durante \texttt{plan} o \texttt{apply}, Terraform Core avvia ciascun provider come \textbf{processo figlio separato} e apre un canale \textbf{gRPC}.
+  \item Terraform Core invia richieste RPC strutturate (\texttt{ValidateResourceConfig}, \texttt{ReadResource}, \texttt{PlanResourceChange}, \texttt{ApplyResourceChange}) al provider.
+  \item Il provider gestisce l'autenticazione verso l'API upstream, esegue le chiamate CRUD e restituisce lo stato aggiornato al Core, che lo salva nel file di stato.
+\end{enumerate}
+\medskip\textbf{\textcolor{academicblue}{3.2 Tipologie di Provider nel Terraform Registry (Tier)}}\par\smallskip
+\begin{itemize}
+  \item \textbf{Official:} Sviluppati e mantenuti direttamente da \textbf{HashiCorp} (es. \texttt{hashicorp/aws}, \texttt{hashicorp/azurerm}, \texttt{hashicorp/google}, \texttt{hashicorp/local}, \texttt{hashicorp/random}, \texttt{hashicorp/kubernetes}).
+  \item \textbf{Partner:} Sviluppati da aziende terze verificate nel programma HashiCorp Technology Partner (es. \texttt{datadog/datadog}, \texttt{cloudflare/cloudflare}, \texttt{mongodb/mongodbatlas}).
+  \item \textbf{Community:} Sviluppati e mantenuti da singoli contributori o organizzazioni open-source della community.
+  \item \textbf{Archived:} Provider ufficiali o partner non più mantenuti.
+\end{itemize}
+\end{frame}
+
+\begin{frame}[fragile,allowframebreaks]{4. Configurazione del Blocco \texttt{terraform}, Version Constraints e Dependency Lock File}
+\medskip\textbf{\textcolor{academicblue}{4.1 Il Blocco \texttt{terraform \{ ... \}}}}\par\smallskip
+Il blocco \texttt{terraform} controlla le impostazioni globali di Terraform Core, i vincoli di versione, i provider richiesti e la configurazione del backend. \textbf{Non può contenere interpolazioni o variabili} (accetta solo valori costanti letterali).\par\smallskip
+\begin{lstlisting}
+# versions.tf
+terraform {
+  # Vincolo sulla versione del binario Terraform CLI
+  required_version = ">= 1.5.0, < 2.0.0"
+
+  # Dichiarazione dei provider necessari (best practice obbligatoria in Terraform 1.x)
+  required_providers {
+    aws = {
+      source  = "hashicorp/aws"
+      version = "~> 5.40" # Equivalente a >= 5.40, < 6.0 (ma attenzione: dipende dai segmenti!)
+    }
+    random = {
+      source  = "hashicorp/random"
+      version = "~> 3.6.0" # Equivalente a >= 3.6.0, < 3.7.0
+    }
+    local = {
+# ...
+\end{lstlisting}
+\begin{exampleblock}{Nota Accademica}
+**Sintassi completa di \texttt{source}:** \texttt{[HOSTNAME/]NAMESPACE/TYPE}. Se \texttt{HOSTNAME} è omesso, il default è \texttt{registry.terraform.io}. Quindi \texttt{hashicorp/aws} equivale a \texttt{registry.terraform.io/hashicorp/aws}.
+\end{exampleblock}
+\medskip\textbf{\textcolor{academicblue}{4.2 Version Constraints --- La Regola d'Oro del Pessimistic Constraint (\texttt{\textasciitilde{}>})}}\par\smallskip
+I vincoli di versione seguono il **Semantic Versioning (\texttt{MAJOR.MINOR.PATCH})** e si applicano sia a \texttt{required\_version}, sia ai \texttt{required\_providers}, sia ai \texttt{module} provenienti da un Registry:\par\smallskip
+\par\vspace{4pt}
+{\scriptsize
+\begin{tabularx}{\textwidth}{>{\raggedright\arraybackslash}p{0.20\textwidth} >{\raggedright\arraybackslash}p{0.22\textwidth} >{\raggedright\arraybackslash}p{0.24\textwidth} >{\raggedright\arraybackslash}X}
+\toprule
+\textbf{Operatore} & \textbf{Significato} & \textbf{Esempio} & \textbf{Versioni Ammesse} \\
+\midrule
+\texttt{=} (o nessun operatore) & Versione esatta & \texttt{= 1.5.2} o \texttt{1.5.2} & Solo \texttt{1.5.2} \\
+\texttt{!=} & Esclude una versione specifica & \texttt{!= 1.5.3} & Qualsiasi tranne \texttt{1.5.3} \\
+\texttt{>}, \texttt{>=}, \texttt{<}, \texttt{<=} & Confronto relazionale & \texttt{>= 1.5.0, < 2.0.0} & Dalla \texttt{1.5.0} inclusa fino alla \texttt{2.0.0} esclusa \\
+\texttt{\textasciitilde{}>} (\textbf{Pessimistic Constraint}) & Consente l'incremento \textbf{solo dell'ultimo segmento specificato} & \texttt{\textasciitilde{}> 1.5} & \texttt{>= 1.5, < 2.0} (incrementa MINOR: \texttt{1.5}, \texttt{1.6}, \texttt{1.99}) \\
+\texttt{\textasciitilde{}>} (con 3 segmenti) & Consente l'incremento solo della PATCH & \texttt{\textasciitilde{}> 1.5.2} & \texttt{>= 1.5.2, < 1.6.0} (incrementa PATCH: \texttt{1.5.2}, \texttt{1.5.9}) \\
+\bottomrule
+\end{tabularx}}
+\par\vspace{4pt}
+\textbf{ATTENZIONE ALL'ESAME:} La differenza tra \texttt{\textasciitilde{}> 1.5} (\texttt{< 2.0}) e \texttt{\textasciitilde{}> 1.5.0} (\texttt{< 1.6.0}) è una domanda ricorrente! Conta sempre quanti numeri ci sono dopo \texttt{\textasciitilde{}>}: l'unico numero che può salire è \textbf{l'ultimo a destra}.\par\smallskip
+\medskip\textbf{\textcolor{academicblue}{4.3 Il Dependency Lock File (\texttt{.terraform.lock.hcl})}}\par\smallskip
+Introdotto in Terraform 0.14+, \texttt{.terraform.lock.hcl} è creato e aggiornato automaticamente da \texttt{terraform init} nella directory del root module.\par\smallskip
+\textbf{Cosa fa:}\par\smallskip
+\begin{itemize}
+  \item Registra la \textbf{versione esatta} selezionata per ogni provider (es. \texttt{5.46.0}), il vincolo richiesto e gli \textbf{hash crittografici} (\texttt{h1:} e \texttt{zh:}) per verificare l'integrità dei pacchetti scaricati contro attacchi supply-chain.
+  \item Garantisce che tutti i membri del team e le pipeline CI/CD utilizzino \textbf{esattamente la stessa versione del provider}, anche quando \texttt{required\_providers} usa un range come \texttt{>= 5.0}.
+  \item \textbf{NON traccia i moduli} (i moduli non sono nel \texttt{.terraform.lock.hcl}, solo i provider!).
+\end{itemize}
+\textbf{Best Practice Obbligatoria (e Domanda d'Esame):}\par\smallskip
+\begin{itemize}
+  \item **\texttt{.terraform.lock.hcl} DEVE ESSERE COMMITTATO in Git / VCS!**
+  \item La directory **\texttt{.terraform/}\textbf{ (che contiene i binari scaricati e i moduli clonati) }NON deve essere committata** in Git (va inserita in \texttt{.gitignore}).
+\end{itemize}
+\textbf{Comandi correlati al lock file:}\par\smallskip
+\begin{lstlisting}
+# Scarica le versioni esatte bloccate in .terraform.lock.hcl
+terraform init
+
+# Aggiorna i provider alle versioni piu recenti compatibili con i vincoli
+# e aggiorna .terraform.lock.hcl
+terraform init -upgrade
+
+# Genera hash multi-piattaforma (es. sviluppi su macOS ma la CI gira su Linux)
+terraform providers lock \
+  -platform=linux_amd64 \
+  -platform=darwin_arm64 \
+  -platform=windows_amd64
+\end{lstlisting}
+\end{frame}
+
+\begin{frame}[fragile,allowframebreaks]{5. Configurazione dei Provider, Multi-Region/Multi-Account (\texttt{alias}) e Plugin Cache}
+\medskip\textbf{\textcolor{academicblue}{5.1 Blocco \texttt{provider} e Autenticazione}}\par\smallskip
+Il blocco \texttt{provider} configura un provider dichiarato in \texttt{required\_providers} (regione, endpoint, credenziali, default tags).\par\smallskip
+\begin{exampleblock}{Nota Accademica}
+\textbf{Best Practice Sicurezza:} \textbf{Non hardcodare mai} \texttt{access\_key}, \texttt{secret\_key} o token nei file \texttt{.tf}! Usa variabili d'ambiente (\texttt{AWS\_ACCESS\_KEY\_ID}, \texttt{AWS\_SECRET\_ACCESS\_KEY}, \texttt{ARM\_CLIENT\_SECRET}, \texttt{GOOGLE\_CREDENTIALS}), profili condivisi, ruoli IAM / OIDC o HashiCorp Vault.
+\end{exampleblock}
+\begin{lstlisting}
+# providers.tf
+
+# Provider di default (senza alias)
+provider "aws" {
+  region = "eu-west-1"
+
+  default_tags {
+    tags = {
+      ManagedBy   = "Terraform"
+      Environment = "production"
+    }
+  }
+}
+
+# Provider secondario con alias per multi-region (es. certificati ACM su us-east-1 o replica DR)
+provider "aws" {
+# ...
+\end{lstlisting}
+\medskip\textbf{\textcolor{academicblue}{5.2 Associare una Risorsa o un Modulo a un Provider con \texttt{alias}}}\par\smallskip
+Per usare un provider non di default su una risorsa o data source si utilizza il meta-argument \texttt{provider = <TYPE>.<ALIAS>} (riferimento \textbf{non tra virgolette}!).\par\smallskip
+\begin{lstlisting}
+# Risorsa che usa il provider di default (eu-west-1)
+resource "aws_s3_bucket" "primary" {
+  bucket = "my-app-primary-eu-west-1"
+}
+
+# Risorsa che usa il provider con alias "us_east"
+resource "aws_s3_bucket" "replica_dr" {
+  provider = aws.us_east
+  bucket   = "my-app-replica-us-east-1"
+}
+
+# Passaggio di provider alias a un child module tramite mappa `providers`
+module "dr_network" {
+  source = "./modules/vpc"
+
+  providers = {
+# ...
+\end{lstlisting}
+\begin{exampleblock}{Nota Accademica}
+\textbf{Regola fondamentale per i moduli riutilizzabili:} Un \textbf{child module} non dovrebbe quasi mai contenere blocchi \texttt{provider} configurati al suo interno, perché altrimenti impedisce l'uso di \texttt{count}, \texttt{for\_each} e \texttt{depends\_on} sul blocco \texttt{module}. I provider vanno configurati nel \textbf{root module} e passati tramite \texttt{providers = \{ ... \}} (dichiarando \texttt{configuration\_aliases} nel \texttt{required\_providers} del child module).
+\end{exampleblock}
+\medskip\textbf{\textcolor{academicblue}{5.3 Plugin Cache Locale}}\par\smallskip
+Per evitare che ogni progetto Terraform riscarichi centinaia di MB di binari provider durante \texttt{terraform init} (specialmente in ambienti CI/CD o con molti repository), si può abilitare la \textbf{Plugin Cache} tramite variabile d'ambiente o file \texttt{\textasciitilde{}/.terraformrc}:\par\smallskip
+\begin{lstlisting}
+# Via variabile d'ambiente (la directory deve gia esistere!)
+mkdir -p "$HOME/.terraform.d/plugin-cache"
+export TF_PLUGIN_CACHE_DIR="$HOME/.terraform.d/plugin-cache"
+\end{lstlisting}
+Oppure nel file CLI config \texttt{\textasciitilde{}/.terraformrc} (Linux/macOS) o \texttt{\%APPDATA\%\textbackslash{}terraform.rc} (Windows):\par\smallskip
+\begin{lstlisting}
+plugin_cache_dir = "$HOME/.terraform.d/plugin-cache"
+\end{lstlisting}
+\begin{exampleblock}{Nota Accademica}
+\textbf{Nota:} La plugin cache non è concurrency-safe se più \texttt{terraform init} girano in parallelo scrivendo contemporaneamente nella stessa directory di cache senza un meccanismo di sincronizzazione.
+\end{exampleblock}
+\end{frame}
+
+\begin{frame}[fragile,allowframebreaks]{6. Ispezionare i Provider con la CLI}
+\begin{lstlisting}
+# Mostra l'albero dei provider richiesti dal root module e da tutti i child module
+terraform providers
+
+# Esporta lo schema completo JSON di tutti i provider inizializzati
+terraform providers schema -json | jq '.provider_schemas | keys'
+
+# Crea un mirror locale dei provider per ambienti air-gapped (senza accesso internet)
+terraform providers mirror /opt/terraform-mirror
+\end{lstlisting}
+\end{frame}
+
+\begin{frame}[fragile,allowframebreaks]{7. Trappole d'Esame (Exam Traps --- Domini 1, 2, 3)}
+\begin{enumerate}
+  \item \textbf{"Terraform è cloud-agnostic, quindi lo stesso codice deploya identicamente su AWS e Azure."} -> \textbf{FALSO!} Terraform è \textit{multi-cloud / platform-agnostic} nel \textbf{workflow e linguaggio}, ma ogni cloud richiede le risorse del proprio provider (\texttt{aws\_instance} vs \texttt{azurerm\_virtual\_machine}). Non esiste una traduzione magica automatica tra cloud.
+  \item **"Il file \texttt{.terraform.lock.hcl} deve essere escluso da Git (\texttt{.gitignore})."\textbf{ -> }FALSO!** \texttt{.terraform.lock.hcl} \textbf{va sempre committato} in Git; è la cartella \texttt{.terraform/} che va ignorata.
+  \item **"\texttt{.terraform.lock.hcl} blocca anche le versioni dei moduli."\textbf{ -> }FALSO!\textbf{ Blocca esclusivamente i }provider plugins**.
+  \item **"Quali versioni accetta \texttt{\textasciitilde{}> 2.3} vs \texttt{\textasciitilde{}> 2.3.0}?"** -> \texttt{\textasciitilde{}> 2.3} accetta \texttt{2.3}, \texttt{2.4}, \texttt{2.99} (fino a \texttt{< 3.0}), mentre \texttt{\textasciitilde{}> 2.3.0} accetta solo patch \texttt{2.3.x} (fino a \texttt{< 2.4.0}).
+  \item **"Se aggiungo un nuovo provider al codice ma non eseguo \texttt{terraform init}, \texttt{terraform plan} lo scarica automaticamente."\textbf{ -> }FALSO!** \texttt{terraform plan} fallirà segnalando un'inconsistenza dei plugin e richiedendo \texttt{terraform init}.
+  \item \textbf{"Terraform installa e aggiorna i pacchetti software dentro le VM meglio di Ansible."} -> \textbf{FALSO!} Terraform è pensato per il \textbf{provisioning dell'infrastruttura}; per il configuration management interno al sistema operativo si usano strumenti dedicati come Ansible, Chef, Puppet o immagini pre-baked con Packer.
+  \item **"Posso usare una variabile dentro \texttt{required\_providers} o \texttt{required\_version}?"\textbf{ -> }FALSO!** Il blocco \texttt{terraform \{ ... \}} accetta solo valori costanti letterali, mai variabili o funzioni.
+  \item **"Come si referenzia un provider con \texttt{alias = \textbackslash{}"west\textbackslash{}"} su una risorsa?"** -> \texttt{provider = aws.west} (senza virgolette e senza ripetere la parola \texttt{alias}).
+\end{enumerate}
+\end{frame}
+
+\begin{frame}{Riepilogo e Prossimi Passi}
+    \begin{exampleblock}{Metodo di Studio Universitario}
+        \begin{enumerate}
+            \item Rileggi la \textbf{Dispensa PDF} completa e gli appunti Markdown del capitolo.
+            \item Esegui i laboratori pratici nella cartella \texttt{labs/} del corso.
+            \item Mettiti alla prova con i quesiti in \texttt{exam\_prep/} (se presenti) e consulta i testi in \texttt{BOOKS\_FREE\_PDF/}.
+        \end{enumerate}
+    \end{exampleblock}
+\end{frame}
+
+\end{document}

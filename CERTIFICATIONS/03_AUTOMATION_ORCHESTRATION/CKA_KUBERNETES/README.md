@@ -96,3 +96,20 @@ EOF
 3. **Usa comandi imperativi** per generare YAML scheletro (`k run ... $do > pod.yaml`, `k create deploy ... $do > deploy.yaml`) invece di scrivere YAML da zero.
 4. **Non fissarti su un task bloccato**: se superi 8 minuti su una domanda, flaggala, vai avanti e torna alla fine.
 5. **Verifica sempre il risultato**: `k get`, `k describe`, `k logs`, `curl`/`nslookup` da un pod temporaneo.
+
+---
+
+<!-- UNIVERSITY_LECTURES_START -->
+## 🎓 Lezioni Universitarie (Dispense LaTeX→PDF & Slide Beamer 16:9)
+
+Ogni capitolo del corso dispone di **Dispensa Universitaria PDF** e **Slide Beamer 16:9 PDF** (con sorgenti `.tex` in `lezioni/<capitolo>/src_latex/`):
+
+| Lez. | Argomento | Appunti MD | Dispensa PDF | Slide Beamer 16:9 |
+| :---: | :--- | :---: | :---: | :---: |
+| **01** | Capitolo 01 — Architettura del Cluster, Installazione `kubeadm`, RBAC, PKI, `etcd`, Helm & Kustomize | [MD](./docs/01_architettura_installazione_rbac_etcd.md) | [Dispensa PDF](./lezioni/01_architettura_installazione_rbac_etcd/dispensa_01_architettura_installazione_rbac_etcd.pdf) | [Slide PDF](./lezioni/01_architettura_installazione_rbac_etcd/slide_01_architettura_installazione_rbac_etcd.pdf) |
+| **02** | Capitolo 02 — Workloads, Scheduling Avanzato, Configurazione & Autoscaling | [MD](./docs/02_workloads_scheduling_autoscaling.md) | [Dispensa PDF](./lezioni/02_workloads_scheduling_autoscaling/dispensa_02_workloads_scheduling_autoscaling.pdf) | [Slide PDF](./lezioni/02_workloads_scheduling_autoscaling/slide_02_workloads_scheduling_autoscaling.pdf) |
+| **03** | Capitolo 03 — Services, Networking, CoreDNS, Ingress, Gateway API & NetworkPolicy | [MD](./docs/03_services_networking_gateway_api.md) | [Dispensa PDF](./lezioni/03_services_networking_gateway_api/dispensa_03_services_networking_gateway_api.pdf) | [Slide PDF](./lezioni/03_services_networking_gateway_api/slide_03_services_networking_gateway_api.pdf) |
+| **04** | Capitolo 04 — Storage: Volumi, PV/PVC, StorageClass, CSI, Snapshots & StatefulSet | [MD](./docs/04_storage_volumes_pvc_statefulset.md) | [Dispensa PDF](./lezioni/04_storage_volumes_pvc_statefulset/dispensa_04_storage_volumes_pvc_statefulset.pdf) | [Slide PDF](./lezioni/04_storage_volumes_pvc_statefulset/slide_04_storage_volumes_pvc_statefulset.pdf) |
+| **05** | Capitolo 05 — Troubleshooting Sistematico: Control Plane, Nodi, Pod, Storage & Rete | [MD](./docs/05_troubleshooting_cluster_nodi_pod_rete.md) | [Dispensa PDF](./lezioni/05_troubleshooting_cluster_nodi_pod_rete/dispensa_05_troubleshooting_cluster_nodi_pod_rete.pdf) | [Slide PDF](./lezioni/05_troubleshooting_cluster_nodi_pod_rete/slide_05_troubleshooting_cluster_nodi_pod_rete.pdf) |
+| **06** | 99 — Deep Dive Tecnico CKA: Internals, Configurazioni Complete, Matrici Decisionali & Playbook di Troubleshooting | [MD](./docs/99_DEEP_DIVE_TECNICO_E_SCENARI_ESAME.md) | [Dispensa PDF](./lezioni/99_DEEP_DIVE_TECNICO_E_SCENARI_ESAME/dispensa_99_DEEP_DIVE_TECNICO_E_SCENARI_ESAME.pdf) | [Slide PDF](./lezioni/99_DEEP_DIVE_TECNICO_E_SCENARI_ESAME/slide_99_DEEP_DIVE_TECNICO_E_SCENARI_ESAME.pdf) |
+<!-- UNIVERSITY_LECTURES_END -->

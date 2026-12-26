@@ -1,0 +1,232 @@
+\documentclass[11pt,a4paper]{article}
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage[italian]{babel}
+\usepackage{lmodern}
+\usepackage[margin=2.0cm, headheight=15pt]{geometry}
+\usepackage{xcolor}
+\usepackage[most]{tcolorbox}
+\usepackage{listings}
+\usepackage{fancyhdr}
+\usepackage{hyperref}
+\usepackage{booktabs}
+\usepackage{tabularx}
+\usepackage{array}
+\usepackage{enumitem}
+
+\definecolor{navy}{HTML}{0F172A}
+\definecolor{academicblue}{HTML}{1D4ED8}
+\definecolor{tealaccent}{HTML}{0F766E}
+\definecolor{warmorange}{HTML}{C2410C}
+\definecolor{dangerred}{HTML}{B91C1C}
+\definecolor{slate}{HTML}{334155}
+\definecolor{codebg}{HTML}{F8FAFC}
+\definecolor{bluebg}{HTML}{EFF6FF}
+\definecolor{tealbg}{HTML}{F0FDFA}
+\definecolor{warnbg}{HTML}{FFF7ED}
+\definecolor{redbg}{HTML}{FEF2F2}
+
+\hypersetup{colorlinks=true, linkcolor=academicblue, urlcolor=tealaccent}
+\lstset{
+    basicstyle=\ttfamily\footnotesize,
+    backgroundcolor=\color{codebg},
+    frame=single,
+    rulecolor=\color{slate!30},
+    breaklines=true,
+    columns=fullflexible,
+    keepspaces=true,
+    xleftmargin=4pt,
+    xrightmargin=4pt
+}
+
+\pagestyle{fancy}\fancyhf{}
+\fancyhead[L]{\textcolor{slate}{\small\textbf{GAME ENGINE ARCHITECTURE GRAPHICS --- Lezione 03}}}
+\fancyhead[R]{\textcolor{slate}{\small Modulo 03 --- Pipeline Grafica GPU, Shaders (GLSL/HLSL), ...}}
+\fancyfoot[C]{\textcolor{slate}{\small Accademia LEARN --- Pagina \thepage}}
+\renewcommand{\headrulewidth}{0.4pt}
+
+\newtcolorbox{defbox}[1]{colback=bluebg, colframe=academicblue, fonttitle=\bfseries, title={#1}, arc=3pt, boxrule=0.8pt, breakable}
+\newtcolorbox{profbox}[1]{colback=tealbg, colframe=tealaccent, fonttitle=\bfseries, title={#1}, arc=3pt, boxrule=0.8pt, breakable}
+\newtcolorbox{trapbox}[1]{colback=redbg, colframe=dangerred, fonttitle=\bfseries, title={#1}, arc=3pt, boxrule=0.8pt, breakable}
+
+\setlength{\parskip}{0.5em}
+\setlength{\parindent}{0pt}
+\setlist[itemize]{leftmargin=1.4em, itemsep=2pt, topsep=3pt}
+\setlist[enumerate]{leftmargin=1.6em, itemsep=2pt, topsep=3pt}
+
+\begin{document}
+
+\begin{tcolorbox}[colback=navy, colframe=navy, coltext=white, arc=4pt, boxrule=0pt, top=11pt, bottom=11pt, left=14pt, right=14pt]
+    {\small\texttt{ACCADEMIA LEARN --- CORSO UNIVERSITARIO: GAME ENGINE ARCHITECTURE GRAPHICS}}\\[0.25cm]
+    {\LARGE\bfseries Lezione 03: Modulo 03 --- Pipeline Grafica GPU, Shaders (GLSL/HLSL), PBR \& Shadow Mapping}\\[0.25cm]
+    {\small\textcolor{cyan!70!white}{Dispensa Accademica \LaTeX/PDF $\bullet$ Sorgente: \texttt{docs/03\_PIPELINE\_GRAFICA\_GPU\_SHADERS\_PBR.md}}}
+\end{tcolorbox}
+
+\tableofcontents
+\vspace{0.35cm}
+
+Le GPU moderne sono processori massivamente paralleli progettati per massimizzare il \textbf{throughput} (a scapito della latenza del singolo thread). Comprendere il funzionamento dell'hardware GPU e delle API grafiche di basso livello è essenziale per evitare colli di bottiglia.
+
+\section{1. Architettura Hardware GPU e Pipeline Grafica}
+
+A differenza della CPU (pochi core veloci con cache enormi e branch prediction sofisticata), una GPU esegue migliaia di thread leggeri raggruppati in unità \textbf{SIMT (Single Instruction, Multiple Threads)}:
+
+\begin{itemize}
+  \item \textbf{NVIDIA}: \textbf{Warp} (32 thread).
+  \item \textbf{AMD}: \textbf{Wavefront} (32 o 64 thread).
+\end{itemize}
+
+\begin{profbox}{Nota Accademica}
+\textbf{Branch Divergence}: Se un \texttt{if/else} in un Fragment Shader fa prendere rami diversi a thread dello stesso Warp, la GPU deve \textbf{eseguire entrambi i rami serialmente} mascherando i thread inattivi.
+\end{profbox}
+
+\subsection{1.1 Stadi della Pipeline Rasterization}
+
+\begin{itemize}
+  \item **Quad 2x2 e Derivate (\texttt{dFdx}/\texttt{dFdy})*\textit{: Il rasterizer genera sempre frammenti in blocchi \$2\textbackslash{}times 2\$ (}quad\textit{) per poter calcolare le derivate parziali delle coordinate UV necessarie alla selezione del }\textit{Mipmap}\textit{. Triangoli piccolissimi (sub-pixel) causano enorme }\textit{Quad Overdraw}\textit{ (fino al 75\% dei thread sprecati come }helper lanes*).
+  \item \textbf{Early-Z / Hierarchical-Z (Hi-Z)}: La GPU scarta i frammenti occlusi \textit{prima} di eseguire il Fragment Shader. Attenzione: usare \texttt{discard} nello shader o modificare \texttt{gl\_FragDepth} disabilita Early-Z!
+\end{itemize}
+
+\section{2. OpenGL vs Vulkan vs DirectX 12}
+
+\par\vspace{4pt}
+{\footnotesize
+\begin{tabularx}{\textwidth}{>{\raggedright\arraybackslash}p{0.20\textwidth} >{\raggedright\arraybackslash}p{0.22\textwidth} >{\raggedright\arraybackslash}p{0.24\textwidth} >{\raggedright\arraybackslash}X}
+\toprule
+\textbf{Caratteristica} & \textbf{OpenGL 4.6} & \textbf{Vulkan 1.3} & \textbf{DirectX 12} \\
+\midrule
+\textbf{Astrazione} & Alto livello (Macchina a stati globale) & Basso livello (Esplicito) & Basso livello (Esplicito) \\
+\textbf{Driver Overhead} & Alto (validazione, sincronizzazione e gestione memoria implicite) & Minimale (controllo totale all'app) & Minimale \\
+\textbf{Multi-threading} & Scarso (1 contesto per thread) & \textbf{Nativo} (Command Buffers registrati in parallelo) & \textbf{Nativo} (Command Lists parallele) \\
+\textbf{Pipeline State} & Mutabile a runtime (rischio \textbf{Shader Stutter}) & Immutabile (\textbf{PSO} pre-compilato) & Immutabile (\textbf{PSO} pre-compilato) \\
+\textbf{Sincronizzazione} & Automatica nel driver & Esplicita (Barriers, Semaphores, Fences) & Esplicita (Resource Barriers, Fences) \\
+\textbf{Shader IR} & GLSL compilato dal driver & \textbf{SPIR-V} (binario portabile) & \textbf{DXIL} (LLVM-based) \\
+\textbf{Piattaforme} & Windows, Linux, (macOS deprecato) & Windows, Linux, Android, (macOS via MoltenVK) & Windows, Xbox \\
+\bottomrule
+\end{tabularx}}
+\par\vspace{4pt}
+\begin{profbox}{Nota Accademica}
+\textbf{Render Graph (Frame Graph)}: Nei motori Vulkan/DX12 moderni (es. Unreal RDG, Frostbite), gestire manualmente centinaia di \texttt{VkImageMemoryBarrier} è soggetto a errori. Un \textbf{Render Graph} dichiara i passaggi (Shadow Pass, G-Buffer, Lighting, Post-Process) e le loro dipendenze read/write, compilando automaticamente \textbf{barriere ottimali}, \textbf{memory aliasing} delle render target transitorie e \textbf{async compute}.
+\end{profbox}
+
+\section{3. Physically Based Rendering (PBR) --- Workflow Metallic-Roughness}
+
+Il PBR sostituisce i modelli empirici (Phong/Blinn-Phong) con un modello basato sulla fisica reale:
+
+\begin{enumerate}
+  \item \textbf{Conservazione dell'energia}: la luce riflessa non può mai superare la luce incidente (\$k\_d + k\_s \textbackslash{}le 1\$).
+  \item \textbf{Microfacet Theory}: ogni superficie è composta da micro-specchi orientati statisticamente secondo la \textbf{Roughness} (\$\textbackslash{}alpha = \textbackslash{}text\{roughness\}\^{}2\$).
+  \item \textbf{Effetto Fresnel}: a angoli radenti (\$\textbackslash{}theta \textbackslash{}to 90\^{}\textbackslash{}circ\$), \textbf{tutti} i materiali diventano riflettenti quasi al 100\%.
+\end{enumerate}
+
+\subsection{3.1 L'Equazione di Rendering (Kajiya, 1986)}
+
+\$\$L\_o(\textbackslash{}mathbf\{p\}, \textbackslash{}omega\_o) = \textbackslash{}int\_\{\textbackslash{}Omega\} f\_r(\textbackslash{}mathbf\{p\}, \textbackslash{}omega\_i, \textbackslash{}omega\_o) \textbackslash{}, L\_i(\textbackslash{}mathbf\{p\}, \textbackslash{}omega\_i) \textbackslash{}, (\textbackslash{}mathbf\{n\} \textbackslash{}cdot \textbackslash{}omega\_i) \textbackslash{}, d\textbackslash{}omega\_i\$\$
+
+\subsection{3.2 BRDF di Cook-Torrance (Metallic-Roughness)}
+
+La funzione di riflettanza bidirezionale \$f\_r\$ si divide in componente diffusa (Lambert) e speculare (Cook-Torrance):
+
+\$\$f\_r = k\_d \textbackslash{}frac\{\textbackslash{}mathbf\{c\}\_\{\textbackslash{}text\{albedo\}\}\}\{\textbackslash{}pi\} + \textbackslash{}frac\{D(\textbackslash{}mathbf\{h\}) \textbackslash{}, F(\textbackslash{}omega\_o, \textbackslash{}mathbf\{h\}) \textbackslash{}, G(\textbackslash{}mathbf\{n\}, \textbackslash{}omega\_i, \textbackslash{}omega\_o)\}\{4 (\textbackslash{}mathbf\{n\} \textbackslash{}cdot \textbackslash{}omega\_o)(\textbackslash{}mathbf\{n\} \textbackslash{}cdot \textbackslash{}omega\_i)\}\$\$
+
+dove \$\textbackslash{}mathbf\{h\} = \textbackslash{}text\{normalize\}(\textbackslash{}omega\_i + \textbackslash{}omega\_o)\$ è l'\textbf{halfway vector}:
+
+\begin{enumerate}
+  \item \textbf{Normal Distribution Function \$D\$ (Trowbridge-Reitz GGX)}: stima quante micro-faccette sono allineate con \$\textbackslash{}mathbf\{h\}\$: \$\$D\_\{\textbackslash{}text\{GGX\}\}(\textbackslash{}mathbf\{n\}, \textbackslash{}mathbf\{h\}, \textbackslash{}alpha) = \textbackslash{}frac\{\textbackslash{}alpha\^{}2\}\{\textbackslash{}pi \textbackslash{}big((\textbackslash{}mathbf\{n\} \textbackslash{}cdot \textbackslash{}mathbf\{h\})\^{}2 (\textbackslash{}alpha\^{}2 - 1) + 1\textbackslash{}big)\^{}2\}\$\$
+  \item \textbf{Fresnel \$F\$ (Approssimazione di Schlick)}: \$\$F(\textbackslash{}omega\_o, \textbackslash{}mathbf\{h\}, \textbackslash{}mathbf\{F\}\_0) = \textbackslash{}mathbf\{F\}\_0 + (1 - \textbackslash{}mathbf\{F\}\_0)\textbackslash{}big(1 - (\textbackslash{}omega\_o \textbackslash{}cdot \textbackslash{}mathbf\{h\})\textbackslash{}big)\^{}5\$\$ Per i dielettrici (plastica, legno, pietra) \$\textbackslash{}mathbf\{F\}\_0 \textbackslash{}approx (0.04, 0.04, 0.04)\$; per i metalli \$\textbackslash{}mathbf\{F\}\_0 = \textbackslash{}mathbf\{c\}\_\{\textbackslash{}text\{albedo\}\}\$ e la componente diffusa è nulla: \$\$\textbackslash{}mathbf\{F\}\_0 = \textbackslash{}text\{mix\}(0.04, \textbackslash{}mathbf\{c\}\_\{\textbackslash{}text\{albedo\}\}, \textbackslash{}text\{metallic\}), \textbackslash{}qquad k\_d = (1 - F)(1 - \textbackslash{}text\{metallic\})\$\$
+  \item \textbf{Geometry Attenuation \$G\$ (Smith Schlick-GGX)}: modella l'auto-ombreggiamento (\textit{masking/shadowing}) delle micro-faccette: \$\$G(\textbackslash{}mathbf\{n\}, \textbackslash{}omega\_i, \textbackslash{}omega\_o, k) = G\_1(\textbackslash{}mathbf\{n\}, \textbackslash{}omega\_i, k) \textbackslash{}cdot G\_1(\textbackslash{}mathbf\{n\}, \textbackslash{}omega\_o, k), \textbackslash{}qquad G\_1(\textbackslash{}mathbf\{n\}, \textbackslash{}mathbf\{v\}, k) = \textbackslash{}frac\{\textbackslash{}mathbf\{n\} \textbackslash{}cdot \textbackslash{}mathbf\{v\}\}\{(\textbackslash{}mathbf\{n\} \textbackslash{}cdot \textbackslash{}mathbf\{v\})(1 - k) + k\}\$\$ con \$k\_\{\textbackslash{}text\{direct\}\} = \textbackslash{}frac\{(\textbackslash{}text\{roughness\} + 1)\^{}2\}\{8\}\$.
+\end{enumerate}
+
+\subsection{Fragment Shader GLSL 4.60 (Core Cook-Torrance PBR)}
+
+\begin{lstlisting}
+#version 460 core
+const float PI = 3.14159265359;
+
+float DistributionGGX(vec3 N, vec3 H, float roughness) {
+    float a  = roughness * roughness;
+    float a2 = a * a;
+    float NdotH  = max(dot(N, H), 0.0);
+    float NdotH2 = NdotH * NdotH;
+    float denom  = (NdotH2 * (a2 - 1.0) + 1.0);
+    return a2 / (PI * denom * denom + 1e-6);
+}
+
+float GeometrySchlickGGX(float NdotV, float roughness) {
+    float r = (roughness + 1.0);
+    float k = (r * r) / 8.0;
+    return NdotV / (NdotV * (1.0 - k) + k);
+}
+
+float GeometrySmith(vec3 N, vec3 V, vec3 L, float roughness) {
+    return GeometrySchlickGGX(max(dot(N, V), 0.0), roughness) *
+           GeometrySchlickGGX(max(dot(N, L), 0.0), roughness);
+}
+
+vec3 FresnelSchlick(float cosTheta, vec3 F0) {
+    return F0 + (1.0 - F0) * pow(clamp(1.0 - cosTheta, 0.0, 1.0), 5.0);
+}
+
+vec3 evaluatePBR(vec3 N, vec3 V, vec3 L, vec3 radiance,
+                 vec3 albedo, float metallic, float roughness) {
+    vec3 H = normalize(V + L);
+    vec3 F0 = mix(vec3(0.04), albedo, metallic);
+
+    float D = DistributionGGX(N, H, roughness);
+    float G = GeometrySmith(N, V, L, roughness);
+    vec3  F = FresnelSchlick(max(dot(H, V), 0.0), F0);
+
+    vec3 numerator = D * G * F;
+    float denom = 4.0 * max(dot(N, V), 0.0) * max(dot(N, L), 0.0) + 1e-5;
+    vec3 specular = numerator / denom;
+
+    vec3 kD = (vec3(1.0) - F) * (1.0 - metallic);
+    float NdotL = max(dot(N, L), 0.0);
+    return (kD * albedo / PI + specular) * radiance * NdotL;
+}
+\end{lstlisting}
+
+\begin{profbox}{Nota Accademica}
+\textbf{Gamma Correction \& HDR Tone Mapping}: Tutti i calcoli PBR devono avvenire in \textbf{spazio lineare} (convertendo le texture Albedo da sRGB a Linear, solitamente via formato hardware \texttt{VK\_FORMAT\_R8G8B8A8\_SRGB}). Alla fine del rendering in buffer HDR (\texttt{RGBA16F}), si applica un \textbf{Tone Mapper} (es. ACES Filmic) e infine l'encoding sRGB (\$\textbackslash{}gamma \textbackslash{}approx 2.2\$).
+\end{profbox}
+
+\section{4. Shadow Mapping \& Cascaded Shadow Maps (CSM)}
+
+Lo \textbf{Shadow Mapping} è una tecnica a due passaggi:
+
+\begin{enumerate}
+  \item \textbf{Shadow Pass}: Si renderizza la scena dal punto di vista della luce scrivendo solo il \textbf{Depth Buffer} (\textit{Shadow Map}).
+  \item \textbf{Lighting Pass}: Si trasforma ogni frammento nello spazio della luce (\texttt{lightSpacePos = LightVP * worldPos}) e si confronta la profondità corrente \texttt{currentDepth} con \texttt{closestDepth} campionata dalla Shadow Map.
+\end{enumerate}
+
+\subsection{4.1 Artefatti Classici e Soluzioni}
+
+\par\vspace{4pt}
+{\footnotesize
+\begin{tabularx}{\textwidth}{>{\raggedright\arraybackslash}p{0.24\textwidth} >{\raggedright\arraybackslash}p{0.28\textwidth} >{\raggedright\arraybackslash}X}
+\toprule
+\textbf{Artefatto} & \textbf{Causa} & \textbf{Soluzione} \\
+\midrule
+\textbf{Shadow Acne} (striature nere sulle superfici illuminate) & Risoluzione finita della Shadow Map + precisione Z & \textbf{Slope-Scaled Depth Bias}: \texttt{bias = max(0.005 * (1.0 - dot(N, L)), 0.0005)} e/o \textbf{Normal Offset Bias} \\
+\textbf{Peter-Panning} (ombre staccate dagli oggetti) & Bias eccessivo & Ridurre il bias + usare \textbf{Front-Face Culling} durante lo Shadow Pass per mesh chiuse \\
+\textbf{Aliasing / Bordi seghettati} & Bassa densità di texel della Shadow Map & \textbf{PCF (Percentage-Closer Filtering)} \$3\textbackslash{}times 3\$ / Poisson Disk + \textbf{PCSS} (ombre morbide in base alla distanza) \\
+\textbf{Perspective Aliasing su mondi aperti} & Una sola shadow map copre 500 m & \textbf{Cascaded Shadow Maps (CSM)}: suddivide il frustum della camera in 3--4 cascate (es. 0--15 m, 15--50 m, 50--150 m, 150--500 m), ciascuna con una propria shadow map ortografica aderente (\textit{Texel Snapping} per evitare shimmering durante il movimento) \\
+\bottomrule
+\end{tabularx}}
+\par\vspace{4pt}
+\section{5. Forward vs Deferred vs Forward+ (Tiled/Clustered)}
+
+\par\vspace{4pt}
+{\footnotesize
+\begin{tabularx}{\textwidth}{>{\raggedright\arraybackslash}p{0.24\textwidth} >{\raggedright\arraybackslash}p{0.28\textwidth} >{\raggedright\arraybackslash}X}
+\toprule
+\textbf{Architettura} & \textbf{Pro} & \textbf{Contro} \\
+\midrule
+\textbf{Forward Rendering} & MSAA nativo, trasparenze semplici, bassa banda memoria & Costo \$O(\textbackslash{}text\{Oggetti\} \textbackslash{}times \textbackslash{}text\{Luci\})\$ \\
+\textbf{Deferred Rendering} & Costo luci disaccoppiato dalla geometria \$O(\textbackslash{}text\{Pixel\} \textbackslash{}times \textbackslash{}text\{Luci\})\$ & G-Buffer pesante in banda, niente MSAA hardware, trasparenze richiedono pass Forward separato \\
+\textbf{Clustered Forward+} & Supporta migliaia di luci, MSAA, materiali eterogenei e trasparenze & Richiede Compute Shader per il culling 3D delle luci nei frustum cluster \\
+\bottomrule
+\end{tabularx}}
+\par\vspace{4pt}
+
+\end{document}

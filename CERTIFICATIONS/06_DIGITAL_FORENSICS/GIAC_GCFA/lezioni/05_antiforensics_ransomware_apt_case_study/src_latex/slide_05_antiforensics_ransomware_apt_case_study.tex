@@ -1,0 +1,165 @@
+\documentclass[aspectratio=169,10pt]{beamer}
+\usetheme{Madrid}
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage[italian]{babel}
+\usepackage{lmodern}
+\usepackage{booktabs}
+\usepackage{tabularx}
+\usepackage{array}
+\usepackage{xcolor}
+\usepackage{listings}
+
+\definecolor{navy}{HTML}{0F172A}
+\definecolor{academicblue}{HTML}{1D4ED8}
+\definecolor{tealaccent}{HTML}{0F766E}
+\definecolor{warmorange}{HTML}{C2410C}
+\definecolor{softbg}{HTML}{F1F5F9}
+
+\setbeamercolor{palette primary}{bg=navy,fg=white}
+\setbeamercolor{palette secondary}{bg=academicblue,fg=white}
+\setbeamercolor{palette tertiary}{bg=tealaccent,fg=white}
+\setbeamercolor{structure}{fg=academicblue}
+\setbeamercolor{frametitle}{bg=navy,fg=white}
+\setbeamercolor{title}{bg=navy,fg=white}
+\setbeamercolor{block title}{bg=academicblue,fg=white}
+\setbeamercolor{block body}{bg=softbg,fg=black}
+\setbeamercolor{block title example}{bg=tealaccent,fg=white}
+\setbeamercolor{block title alerted}{bg=warmorange,fg=white}
+\setbeamertemplate{navigation symbols}{}
+
+\lstset{
+    basicstyle=\ttfamily\scriptsize,
+    backgroundcolor=\color{softbg},
+    frame=single,
+    rulecolor=\color{navy!25},
+    breaklines=true,
+    columns=fullflexible
+}
+
+\title[GIAC GCFA --- Lez. 05]{Lezione 05: Dominio 5: Anti-Forensics Detection \& Ransomware/APT Case Study}
+\subtitle{Corso Universitario --- GIAC GCFA}
+\author[Accademia LEARN]{Accademia LEARN}
+\institute[LEARN]{Materiale Didattico Ufficiale}
+\date{A.A. 2026/2027}
+
+\begin{document}
+
+\begin{frame}
+    \titlepage
+\end{frame}
+
+\begin{frame}{Agenda della Lezione 05}
+    \begin{enumerate}
+        \item 1. Rilevazione del Log Clearing
+        \item 2. Timestomping \& Cancellazione Sicura di File
+        \item 3. Volume Shadow Copy Deletion (Indicatore Chiave Ransomware)
+        \item 4. Case Study Integrato: Ricostruzione Kill Chain Ransomware / APT
+        \item 5. Checklist Rapida Dominio 5
+    \end{enumerate}
+\end{frame}
+
+\begin{frame}[fragile,allowframebreaks]{Inquadramento e Obiettivi}
+Gli avversari avanzati (gruppi APT e operatori ransomware) impiegano tecniche di \textbf{Anti-Forensics} per ostacolare l'indagine, distruggere le prove e impedire il ripristino dei sistemi. Questo dominio unisce il rilevamento dell'anti-forensics alla ricostruzione end-to-end di una \textbf{Kill Chain}.\par\smallskip
+\end{frame}
+
+\begin{frame}[fragile,allowframebreaks]{1. Rilevazione del Log Clearing}
+La cancellazione dei registri eventi Windows lascia sempre una traccia residua nel log stesso e spesso nei metadati del file system.\par\smallskip
+\par\vspace{4pt}
+{\scriptsize
+\begin{tabularx}{\textwidth}{>{\raggedright\arraybackslash}p{0.24\textwidth} >{\raggedright\arraybackslash}p{0.28\textwidth} >{\raggedright\arraybackslash}X}
+\toprule
+\textbf{Event ID} & \textbf{Log Windows} & \textbf{Significato Forense} \\
+\midrule
+\textbf{1102} & \texttt{Security.evtx} & Il log di Sicurezza (\texttt{Security}) è stato svuotato (\textit{The audit log was cleared}). Registra il SID/username dell'account che ha eseguito l'operazione. \\
+\textbf{104} & \texttt{System.evtx} & Un qualsiasi altro log (es. \texttt{System}, \texttt{Application}, \texttt{PowerShell}) è stato svuotato (\textit{The log file was cleared}). \\
+\bottomrule
+\end{tabularx}}
+\par\vspace{4pt}
+\medskip\textbf{\textcolor{academicblue}{Tecniche di Corroborazione}}\par\smallskip
+\begin{itemize}
+  \item \textbf{Buchi temporali (Log Gaps)}: un file \texttt{.evtx} molto piccolo o con un salto cronologico brusco rispetto ai file vicini e a \texttt{\$UsnJrnl}.
+  \item \textbf{Artefatti di esecuzione}: l'uso di utility di sistema (es. \texttt{wevtutil.exe cl ...} o PowerShell \texttt{Clear-EventLog}) lascia tracce in \textbf{Prefetch} (\texttt{WEVTUTIL.EXE-*.pf}), \textbf{ConsoleHost\_history.txt} o nel log di creazione processi (4688) prima della cancellazione.
+  \item \textbf{Spazio non allocato / Shadow Copies}: copie precedenti dei file \texttt{.evtx} possono essere recuperate da Volume Shadow Copies (se non eliminate) o tramite carving su spazio non allocato.
+\end{itemize}
+\begin{exampleblock}{Nota Accademica}
+\textbf{Trappola d'esame}: L'Event ID \textbf{1102} compare \textbf{solo} nel log \texttt{Security} quando viene svuotato il log \texttt{Security}. Se un attaccante svuota il log \texttt{System} o \texttt{Windows PowerShell}, l'evento registrato sarà l'Event ID \textbf{104} nel log \texttt{System}.
+\end{exampleblock}
+\end{frame}
+
+\begin{frame}[fragile,allowframebreaks]{2. Timestomping \& Cancellazione Sicura di File}
+\medskip\textbf{\textcolor{academicblue}{Rilevazione del Timestomping (Riepilogo Operativo)}}\par\smallskip
+Come approfondito nel Dominio 3, la manipolazione delle date di un file si smaschera incrociando più sorgenti temporali indipendenti:\par\smallskip
+\begin{enumerate}
+  \item **\texttt{\$MFT} \texttt{\$SI} vs \texttt{\$FN}**: timestamp \texttt{\$SI} retrodatato rispetto a \texttt{\$FN} (che richiede privilegi kernel per essere modificato).
+  \item \textbf{Precisione sub-secondo}: nanosecondi azzerati (\texttt{.0000000}) nel campo \texttt{\$SI}.
+  \item \textbf{Cross-Artifact Correlation}: confronto con \texttt{\$UsnJrnl:\$J}, Prefetch (prima/ultima esecuzione) e Amcache/Shimcache.
+\end{enumerate}
+\medskip\textbf{\textcolor{academicblue}{Cancellazione di Artefatti e Tooling}}\par\smallskip
+Quando un attaccante elimina i propri strumenti al termine dell'intrusione, l'analista FOR508 verifica:\par\smallskip
+\begin{itemize}
+  \item **\texttt{\$UsnJrnl:\$J}**: registra \texttt{FILE\_DELETE} e \texttt{CLOSE} con il nome del file e il timestamp esatto della rimozione.
+  \item **\texttt{\$I30} Slack Space**: può ancora contenere la voce del file eliminato nella directory in cui era stato depositato.
+  \item \textbf{Prefetch \& Amcache}: mantengono prove dell'avvenuta esecuzione (percorso, hash SHA-1 in Amcache, run count in Prefetch) anche dopo che l'eseguibile è stato cancellato dal disco.
+\end{itemize}
+\end{frame}
+
+\begin{frame}[fragile,allowframebreaks]{3. Volume Shadow Copy Deletion (Indicatore Chiave Ransomware)}
+Prima di avviare la cifratura dei file, gli operatori ransomware eliminano sistematicamente le \textbf{Volume Shadow Copies (VSS)} per impedire il ripristino rapido senza pagare il riscatto.\par\smallskip
+\medskip\textbf{\textcolor{academicblue}{Tracce Forensi Principali}}\par\smallskip
+\begin{itemize}
+  \item \textbf{Comandi tipici osservati nei log di processo / Prefetch / PowerShell}:
+  \item \texttt{vssadmin.exe delete shadows /all /quiet}
+  \item \texttt{wmic.exe shadowcopy delete}
+  \item \texttt{wbadmin.exe delete catalog -quiet}
+  \item \texttt{bcdedit.exe /set \{default\} recoveryenabled No}
+  \item \textbf{Eventi di sistema correlati}: arresto del servizio \texttt{VSS} (Volume Shadow Copy), eventi nel log \texttt{Application}/\texttt{System} relativi alla rimozione degli snapshot e modifica delle impostazioni di avvio.
+\end{itemize}
+\end{frame}
+
+\begin{frame}[fragile,allowframebreaks]{4. Case Study Integrato: Ricostruzione Kill Chain Ransomware / APT}
+Un tipico scenario d'esame GCFA richiede di mettere in sequenza temporale artefatti provenienti da più host per ricostruire l'intera intrusione:\par\smallskip
+\begin{lstlisting}
+[Fase 1: Accesso Iniziale]
+   Compromissione VPN / RDP esposto o phishing -> Primo foothold su Workstation (Patient Zero)
+          
+          
+[Fase 2: Discovery & Credential Access]
+   Enumerazione AD -> Estrazione credenziali in memoria (LSASS) o DCSync sul Domain Controller
+          
+          
+[Fase 3: Lateral Movement & Staging]
+   Accesso RDP (1149 / 4624 Type 10) e SMB/WMI verso File Server e Backup Server
+          
+          
+[Fase 4: Anti-Forensics & Impact]
+   Cancellazione Shadow Copies (vssadmin) -> Log Clearing (1102 / 104) -> Cifratura massa (Ransomware)
+\end{lstlisting}
+\medskip\textbf{\textcolor{academicblue}{Come Rispondere alle Domande di Case Study all'Esame}}\par\smallskip
+\begin{enumerate}
+  \item \textbf{Ancora sempre la timeline in UTC}: tutti gli artefatti (\texttt{\$MFT}, Event Logs, Prefetch) devono essere normalizzati allo stesso fuso orario (UTC) prima di correlare eventi tra host diversi.
+  \item \textbf{Distingui esecuzione da presenza}: trovare un file in \texttt{\$MFT} prova la presenza su disco; trovare una voce in \textbf{Prefetch}, \textbf{Amcache} o \textbf{Memory (Volatility)} prova l'esecuzione.
+  \item \textbf{Corrobora sempre con almeno due artefatti}: se i log sono stati svuotati (1102/104), affidati alla combinazione \texttt{\$MFT} + \texttt{\$UsnJrnl} + Prefetch + Memory Dump per chiudere i buchi temporali.
+\end{enumerate}
+\end{frame}
+
+\begin{frame}[fragile,allowframebreaks]{5. Checklist Rapida Dominio 5}
+\begin{itemize}
+  \item Distinguere \textbf{Event ID 1102} (\texttt{Security} cleared) da \textbf{Event ID 104} (altri log cleared).
+  \item Riconoscere i comandi di distruzione backup/ripristino (\texttt{vssadmin}, \texttt{wmic shadowcopy}, \texttt{wbadmin}, \texttt{bcdedit}).
+  \item Saper compensare il log clearing usando artefatti di file system (\texttt{\$MFT}, \texttt{\$UsnJrnl}, \texttt{\$I30}) e di esecuzione (Prefetch, Amcache).
+  \item Normalizzare sempre i timestamp in \textbf{UTC} durante la ricostruzione della kill chain multi-host.
+\end{itemize}
+\end{frame}
+
+\begin{frame}{Riepilogo e Prossimi Passi}
+    \begin{exampleblock}{Metodo di Studio Universitario}
+        \begin{enumerate}
+            \item Rileggi la \textbf{Dispensa PDF} completa e gli appunti Markdown del capitolo.
+            \item Esegui i laboratori pratici nella cartella \texttt{labs/} del corso.
+            \item Mettiti alla prova con i quesiti in \texttt{exam\_prep/} (se presenti) e consulta i testi in \texttt{BOOKS\_FREE\_PDF/}.
+        \end{enumerate}
+    \end{exampleblock}
+\end{frame}
+
+\end{document}

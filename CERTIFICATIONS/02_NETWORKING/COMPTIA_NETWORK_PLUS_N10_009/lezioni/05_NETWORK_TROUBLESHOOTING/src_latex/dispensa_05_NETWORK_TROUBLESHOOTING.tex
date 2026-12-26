@@ -1,0 +1,225 @@
+\documentclass[11pt,a4paper]{article}
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage[italian]{babel}
+\usepackage{lmodern}
+\usepackage[margin=2.0cm, headheight=15pt]{geometry}
+\usepackage{xcolor}
+\usepackage[most]{tcolorbox}
+\usepackage{listings}
+\usepackage{fancyhdr}
+\usepackage{hyperref}
+\usepackage{booktabs}
+\usepackage{tabularx}
+\usepackage{array}
+\usepackage{enumitem}
+
+\definecolor{navy}{HTML}{0F172A}
+\definecolor{academicblue}{HTML}{1D4ED8}
+\definecolor{tealaccent}{HTML}{0F766E}
+\definecolor{warmorange}{HTML}{C2410C}
+\definecolor{dangerred}{HTML}{B91C1C}
+\definecolor{slate}{HTML}{334155}
+\definecolor{codebg}{HTML}{F8FAFC}
+\definecolor{bluebg}{HTML}{EFF6FF}
+\definecolor{tealbg}{HTML}{F0FDFA}
+\definecolor{warnbg}{HTML}{FFF7ED}
+\definecolor{redbg}{HTML}{FEF2F2}
+
+\hypersetup{colorlinks=true, linkcolor=academicblue, urlcolor=tealaccent}
+\lstset{
+    basicstyle=\ttfamily\footnotesize,
+    backgroundcolor=\color{codebg},
+    frame=single,
+    rulecolor=\color{slate!30},
+    breaklines=true,
+    columns=fullflexible,
+    keepspaces=true,
+    xleftmargin=4pt,
+    xrightmargin=4pt
+}
+
+\pagestyle{fancy}\fancyhf{}
+\fancyhead[L]{\textcolor{slate}{\small\textbf{COMPTIA NETWORK PLUS N10 009 --- Lezione 05}}}
+\fancyhead[R]{\textcolor{slate}{\small Dominio 5: Network Troubleshooting (24\%)}}
+\fancyfoot[C]{\textcolor{slate}{\small Accademia LEARN --- Pagina \thepage}}
+\renewcommand{\headrulewidth}{0.4pt}
+
+\newtcolorbox{defbox}[1]{colback=bluebg, colframe=academicblue, fonttitle=\bfseries, title={#1}, arc=3pt, boxrule=0.8pt, breakable}
+\newtcolorbox{profbox}[1]{colback=tealbg, colframe=tealaccent, fonttitle=\bfseries, title={#1}, arc=3pt, boxrule=0.8pt, breakable}
+\newtcolorbox{trapbox}[1]{colback=redbg, colframe=dangerred, fonttitle=\bfseries, title={#1}, arc=3pt, boxrule=0.8pt, breakable}
+
+\setlength{\parskip}{0.5em}
+\setlength{\parindent}{0pt}
+\setlist[itemize]{leftmargin=1.4em, itemsep=2pt, topsep=3pt}
+\setlist[enumerate]{leftmargin=1.6em, itemsep=2pt, topsep=3pt}
+
+\begin{document}
+
+\begin{tcolorbox}[colback=navy, colframe=navy, coltext=white, arc=4pt, boxrule=0pt, top=11pt, bottom=11pt, left=14pt, right=14pt]
+    {\small\texttt{ACCADEMIA LEARN --- CORSO UNIVERSITARIO: COMPTIA NETWORK PLUS N10 009}}\\[0.25cm]
+    {\LARGE\bfseries Lezione 05: Dominio 5: Network Troubleshooting (24\%)}\\[0.25cm]
+    {\small\textcolor{cyan!70!white}{Dispensa Accademica \LaTeX/PDF $\bullet$ Sorgente: \texttt{docs/05\_NETWORK\_TROUBLESHOOTING.md}}}
+\end{tcolorbox}
+
+\tableofcontents
+\vspace{0.35cm}
+
+Il Dominio 5 è il \textbf{dominio più pesante dell'intero esame CompTIA Network+ N10-009 (24\%)}. Richiede padronanza assoluta della metodologia ufficiale CompTIA in 7 passi, della diagnostica fisica/logica/wireless e dell'interpretazione degli output dei comandi CLI Linux e Windows.
+
+\section{1. Metodologia Ufficiale di Troubleshooting CompTIA (7 Passi)}
+
+Devi memorizzare \textbf{l'ordine esatto} dei 7 passi --- CompTIA pone spesso domande situazionali del tipo \textit{"Il tecnico ha appena verificato la teoria in laboratorio. Qual è il PROSSIMO passo?"}:
+
+\begin{enumerate}
+  \item \textbf{Identify the problem (Identifica il problema):} Raccogli informazioni, poni domande agli utenti, identifica i sintomi, determina cosa è cambiato di recente, duplica il problema se possibile, dividi il problema in livelli (approccio \textit{Bottom-Up} da L1 a L7, \textit{Top-Down} da L7 a L1, o \textit{Divide-and-Conquer} partendo da L3 con \texttt{ping}).
+  \item \textbf{Establish a theory of probable cause (Formula una teoria della causa probabile):} Parti dalle cause più ovvie (non escludere il livello fisico: cavo scollegato, alimentazione), considera molteplici approcci.
+  \item \textbf{Test the theory to determine the cause (Testa la teoria):} Verifica se la tua ipotesi è confermata. - Se la teoria \textbf{È confermata} $\rightarrow$ passa al Passo 4. - Se \textbf{NON è confermata} $\rightarrow$ formula una \textbf{nuova teoria} (torna al Passo 2) oppure \textbf{escala} il problema!
+  \item \textbf{Establish a plan of action to resolve the problem and identify potential effects (Definisci un piano d'azione e i potenziali impatti):} Pianifica l'intervento considerando Change Management, Maintenance Window e \textbf{Rollback Plan}.
+  \item \textbf{Implement the solution or escalate as necessary (Implementa la soluzione o escala).}
+  \item \textbf{Verify full system functionality and, if applicable, implement preventive measures (Verifica la piena funzionalità del sistema e implementa misure preventive).}
+  \item \textbf{Document findings, actions, outcomes, and lessons learned (Documenta scoperte, azioni, risultati e lezioni apprese):} Aggiorna diagrammi, knowledge base e ticket.
+\end{enumerate}
+
+\section{2. Troubleshooting Layer 1 (Cablaggio Rame, Fibra e Strumenti)}
+
+\subsection{Problemi Comuni di Cablaggio}
+
+\begin{itemize}
+  \item \textbf{Attenuazione (Attenuation):} Perdita di potenza del segnale lungo la distanza (cavo rame > 100 m, fibra troppo lunga o sporca).
+  \item \textbf{Crosstalk (NEXT / FEXT):} Interferenza elettromagnetica tra coppie adiacenti nel cavo (coppie srotolate troppo vicino al connettore RJ45, cavo non adeguato alla velocità).
+  \item \textbf{EMI / RFI:} Interferenza da motori elettrici, neon, cavi di potenza paralleli (soluzione: usare STP o \textbf{Fibra Ottica}).
+  \item \textbf{Open / Short / Split Pair / Reversed Pair:} Filo interrotto, cortocircuito, pin scambiati (T568A da un lato e T568B dall'altro dove non voluto).
+  \item \textbf{Fibra Ottica:}
+  \item \textbf{TX/RX Reversed:} Coppia di fibre invertita $\rightarrow$ invertire i connettori LC sul patch cord.
+  \item \textbf{Connettori sporchi / piegatura eccessiva (Bend Radius):} Causano alta attenuazione (dB loss).
+  \item \textbf{Transceiver / Wavelength Mismatch:} Es. SFP \texttt{SR} (850 nm MMF) collegato a \texttt{LR} (1310 nm SMF) $\rightarrow$ il link non salirà mai!
+  \item \textbf{Duplex / Speed Mismatch:} Prestazioni bassissime, \textbf{Late Collisions} e \textbf{CRC Errors} crescenti.
+\end{itemize}
+
+\subsection{Strumenti Diagnostici Hardware (Da Conoscere all'Esame!)}
+
+\par\vspace{4pt}
+{\footnotesize
+\begin{tabularx}{\textwidth}{>{\raggedright\arraybackslash}p{0.32\textwidth} >{\raggedright\arraybackslash}X}
+\toprule
+\textbf{Strumento} & \textbf{Utilizzo Principale} \\
+\midrule
+\textbf{Cable Tester (Continuity Tester)} & Verifica continuità, wiremap, open, short e split pair sui cavi RJ45 \\
+\textbf{Cable Certifier} & Certifica che un cablaggio rispetti integralmente lo standard (Cat6A/fibra: NEXT, attenuazione, frequenza) \\
+\textbf{TDR (Time-Domain Reflectometer)} & Misura la \textbf{lunghezza del cavo in rame} e individua la \textbf{distanza esatta} di un guasto/taglio \\
+\textbf{OTDR (Optical TDR)} & Equivalente del TDR per \textbf{Fibra Ottica}: localizza giunzioni difettose, pieghe e rotture al metro \\
+\textbf{Tone Generator \& Probe (Fox and Hound)} & Traccia e identifica un singolo cavo dentro un fascio o un patch panel non etichettato \\
+\textbf{Loopback Plug} & Testa il corretto funzionamento fisico TX/RX di una singola NIC o porta switch \\
+\textbf{Optical Power Meter / Light Source} & Misura la perdita di segnale ottico (attenuazione in dB) su un collegamento in fibra \\
+\textbf{Wi-Fi Analyzer / Spectrum Analyzer} & Rileva canali saturi, interferenze co-canale e fonti di rumore RF non-Wi-Fi (microonde, radar) \\
+\bottomrule
+\end{tabularx}}
+\par\vspace{4pt}
+\section{3. Troubleshooting Layer 2, Layer 3 e Servizi di Rete}
+
+\par\vspace{4pt}
+{\footnotesize
+\begin{tabularx}{\textwidth}{>{\raggedright\arraybackslash}p{0.24\textwidth} >{\raggedright\arraybackslash}p{0.28\textwidth} >{\raggedright\arraybackslash}X}
+\toprule
+\textbf{Sintomo / Indizio} & \textbf{Causa Probabile} & \textbf{Verifica / Soluzione} \\
+\midrule
+**IP \texttt{169.254.x.x} (APIPA)** & Il client non raggiunge il server DHCP & Controllare cavo, VLAN porta switch, \textbf{DHCP Relay}, \textbf{Pool DHCP esaurito} \\
+**Ping all'IP (\texttt{8.8.8.8}) OK, ma browser su \texttt{google.com} fallisce** & \textbf{Problema DNS} & Verificare server DNS su client, testare \texttt{dig} / \texttt{nslookup}, firewall su UDP/TCP 53 \\
+\textbf{Ping alla LAN OK, ma nessuna rete remota / Internet} & \textbf{Default Gateway errato} o \textbf{NAT/Routing mancante} & Controllare \texttt{ip route} / \texttt{route print}, ping al gateway, tabella NAT sul router \\
+\textbf{Connessione intermittente + CPU switch al 100\% + LED fissi} & \textbf{Switching Loop (Broadcast Storm)} & Verificare configurazione \textbf{STP/RSTP} e cavi ridondanti collegati per errore \\
+\textbf{Host sulla stessa VLAN non comunicano tra due switch} & \textbf{VLAN non consentita sul Trunk} o \textbf{Native VLAN Mismatch} & Verificare \texttt{allowed vlan} e \texttt{native vlan} su entrambi gli switch \\
+\textbf{Solo alcuni pacchetti grandi (HTTPS/VPN) si bloccano, ping piccoli OK} & \textbf{MTU Mismatch / PMTUD Blackhole} & Testare con \texttt{ping -M do -s 1472 <IP>} (Linux) o \texttt{ping -f -l 1472 <IP>} (Windows) \\
+\textbf{Conflitto IP ("Duplicate IP address detected")} & IP statico sovrapposto allo scope DHCP & Aggiungere l'IP statico nelle \textbf{DHCP Exclusions} \\
+\bottomrule
+\end{tabularx}}
+\par\vspace{4pt}
+\section{4. Troubleshooting Wireless}
+
+\begin{itemize}
+  \item \textbf{Segnale debole / Zone morte:} Verifica ostacoli fisici (cemento armato, metallo, acqua), distanza dall'AP, potenza TX, orientamento antenne.
+  \item \textbf{Co-Channel Interference (CCI):} Troppi AP vicini sullo stesso canale (es. tutti sul canale 6) $\rightarrow$ ridistribuire sui canali \textbf{1, 6, 11} (2.4 GHz) o passare a 5/6 GHz.
+  \item \textbf{Adjacent-Channel Interference (ACI):} AP su canali parzialmente sovrapposti (es. canale 3 e canale 6) --- peggiore della CCI!
+  \item \textbf{Client non si associa:} Verifica SSID (case-sensitive), protocollo sicurezza (WPA2 vs WPA3 mismatch), password/certificato 802.1X, MAC filtering, limite client per AP.
+  \item \textbf{Problemi di Roaming (Sticky Client):} Il client resta agganciato a un AP lontano con segnale debole invece di passare a quello vicino $\rightarrow$ ridurre la potenza TX eccessiva degli AP, abilitare 802.11r/k/v.
+\end{itemize}
+
+\section{5. Guida Completa ai Comandi Diagnostici CLI (Linux \& Windows)}
+
+\par\vspace{4pt}
+{\footnotesize
+\begin{tabularx}{\textwidth}{>{\raggedright\arraybackslash}p{0.20\textwidth} >{\raggedright\arraybackslash}p{0.22\textwidth} >{\raggedright\arraybackslash}p{0.24\textwidth} >{\raggedright\arraybackslash}X}
+\toprule
+\textbf{Obiettivo} & \textbf{Comando Linux} & \textbf{Comando Windows} & \textbf{Cosa Mostra / Note d'Esame} \\
+\midrule
+\textbf{Configurazione IP/MAC} & \texttt{ip addr show} (\texttt{ip a}) & \texttt{ipconfig /all} & IP, Subnet Mask, MAC, stato interfaccia, DHCP, DNS \\
+\textbf{Rinnovare IP DHCP} & \texttt{dhclient -r \&\& dhclient} & \texttt{ipconfig /release} \& \texttt{/renew} & Rilascia e richiede un nuovo lease DHCP \\
+\textbf{Test connettività L3} & \texttt{ping -c 4 <IP>} & \texttt{ping <IP>} & Invia ICMP Echo Request/Reply (latenza RTT, packet loss) \\
+\textbf{Percorso hop-by-hop} & \texttt{traceroute <IP>} / \texttt{mtr <IP>} & \texttt{tracert <IP>} / \texttt{pathping} & Mostra ogni router (hop) lungo il percorso sfruttando il \textbf{TTL} \\
+\textbf{Risoluzione DNS} & \texttt{dig <dominio> MX} / \texttt{nslookup} & \texttt{nslookup <dominio>} & Interroga record DNS (\texttt{A}, \texttt{AAAA}, \texttt{MX}, \texttt{TXT}, \texttt{PTR}) \\
+\textbf{Tabella ARP (IP $\leftrightarrow$ MAC)} & \texttt{ip neigh} / \texttt{arp -a} & \texttt{arp -a} & Mostra associazioni IP--MAC nella LAN (utile per rilevare ARP Spoofing!) \\
+\textbf{Tabella di Routing} & \texttt{ip route} (\texttt{ip r}) & \texttt{route print} & Mostra rotte locali, statiche e Default Gateway (\texttt{0.0.0.0/0}) \\
+\textbf{Porte in ascolto / Connessioni} & \texttt{ss -tulnp} / \texttt{netstat -an} & \texttt{netstat -ano} & Mostra porte TCP/UDP aperte, connessioni attive e PID processo \\
+\textbf{Cattura pacchetti} & \texttt{tcpdump -i eth0 port 53} & Wireshark / \texttt{pktmon} & Analisi in tempo reale dei frame/pacchetti sul filo \\
+\textbf{Test Banda / Throughput} & \texttt{iperf3 -c <server\_ip>} & \texttt{iperf3 -c <server\_ip>} & Misura il throughput TCP/UDP reale (Mbps/Gbps) tra due endpoint \\
+\textbf{Scansione porte / Host} & \texttt{nmap -sS -p 22,80,443 <IP>} & \texttt{nmap} / \texttt{Test-NetConnection} & Verifica se una porta TCP è aperta, chiusa o filtrata da firewall \\
+\textbf{Info dominio / IP pubblico} & \texttt{whois <dominio>} & \texttt{whois} & Proprietario registrato di un dominio o blocco IP (ARIN/RIPE) \\
+\bottomrule
+\end{tabularx}}
+\par\vspace{4pt}
+\subsection{Esempio di Lettura Output \texttt{traceroute} all'Esame}
+
+\begin{lstlisting}
+ 1  192.168.10.1    1.2 ms   1.1 ms   1.3 ms   <-- Gateway LAN OK
+ 2  10.0.12.2       4.5 ms   4.4 ms   4.6 ms   <-- Router WAN interno OK
+ 3  * * *                                      <-- Hop non risponde a ICMP (firewall o guasto)
+ 4  203.0.113.1    12.1 ms  12.0 ms  12.2 ms   <-- Destinazione raggiunta! (Hop 3 bloccava solo ICMP)
+\end{lstlisting}
+
+\begin{profbox}{Nota Accademica}
+\textbf{Trucco d'esame:} Se un hop mostra \texttt{* * *} ma gli hop \textbf{successivi} rispondono regolarmente, significa che quel router intermedio \textbf{non è guasto}, ma semplicemente blocca/filtra le risposte ICMP Time Exceeded! Se invece \texttt{* * *} continua all'infinito fino alla fine, il guasto o il blocco firewall è su quell'hop o subito dopo.
+\end{profbox}
+
+\section{6. Interpretazione Contatori Errori Interfaccia e Livelli Syslog}
+
+\subsection{Contatori di Errore Interfaccia (\texttt{ip -s -s link} / \texttt{show interface})}
+
+\par\vspace{4pt}
+{\footnotesize
+\begin{tabularx}{\textwidth}{>{\raggedright\arraybackslash}p{0.24\textwidth} >{\raggedright\arraybackslash}p{0.28\textwidth} >{\raggedright\arraybackslash}X}
+\toprule
+\textbf{Contatore} & \textbf{Significato Tecnico} & \textbf{Causa Probabile d'Esame} \\
+\midrule
+\textbf{CRC / FCS Errors} & Frame corrotto (checksum fallito) & \textbf{Duplex Mismatch} (lato Full-Duplex), cavo danneggiato, EMI, SFP difettoso \\
+\textbf{Late Collisions} & Collisione avvenuta dopo i primi 512 bit trasmessi & \textbf{Duplex Mismatch} (lato Half-Duplex) o cavo rame oltre i 100 m \\
+\textbf{Runts} & Frame più piccoli di \texttt{64 byte} & Collisioni / Duplex mismatch / NIC guasta \\
+\textbf{Giants} & Frame più grandi dell'MTU (\texttt{> 1518/1522 byte}) & \textbf{Jumbo Frames} abilitati solo da un lato (MTU mismatch) \\
+\textbf{Input / Output Drops} & Pacchetti scartati per buffer pieno & Congestione link, microburst, mancanza di QoS \\
+\bottomrule
+\end{tabularx}}
+\par\vspace{4pt}
+\subsection{Livelli di Severità Syslog (RFC 5424 --- Ordine Inverso: \texttt{0} = Più Grave!)}
+
+\par\vspace{4pt}
+{\footnotesize
+\begin{tabularx}{\textwidth}{>{\raggedright\arraybackslash}p{0.24\textwidth} >{\raggedright\arraybackslash}p{0.28\textwidth} >{\raggedright\arraybackslash}X}
+\toprule
+\textbf{Livello} & \textbf{Nome} & \textbf{Descrizione} \\
+\midrule
+\textbf{0} & **Emergency (\texttt{emerg})** & Sistema inutilizzabile \\
+\textbf{1} & \textbf{Alert} & Azione immediata richiesta \\
+\textbf{2} & **Critical (\texttt{crit})** & Condizioni critiche (es. guasto alimentatore/ventola) \\
+\textbf{3} & **Error (\texttt{err})** & Condizioni di errore (es. interfaccia down) \\
+\textbf{4} & **Warning (\texttt{warn})** & Avviso di potenziale problema (es. soglia CPU 85\%) \\
+\textbf{5} & \textbf{Notice} & Evento normale ma significativo (es. cambio stato link) \\
+\textbf{6} & **Informational (\texttt{info})** & Messaggi informativi di routine \\
+\textbf{7} & \textbf{Debug} & Dettagli diagnostici verbosi (mai lasciare attivo in produzione!) \\
+\bottomrule
+\end{tabularx}}
+\par\vspace{4pt}
+\begin{profbox}{Nota Accademica}
+Per sintassi CLI avanzata, configurazioni complete, matrici decisionali e playbook operativi, consulta \textbf{Deep Dive Tecnico e Scenari d'Esame (99\_DEEP\_DIVE\_TECNICO\_E\_SCENARI\_ESAME.md)}.
+\end{profbox}
+
+
+\end{document}

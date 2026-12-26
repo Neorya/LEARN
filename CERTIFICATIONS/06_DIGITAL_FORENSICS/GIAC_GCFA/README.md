@@ -65,3 +65,19 @@ Corso di preparazione completo e autosufficiente per la certificazione **GIAC Ce
 - **Indice alfabetico essenziale**: prepara un indice cartaceo con keyword tecniche (artefatti, nomi plugin, attributi NTFS, macro-categorie di log) e numero di pagina.
 - **Gestione del tempo**: dedica ~1,5 minuti alle domande a scelta multipla per lasciare almeno 45–60 minuti alle domande pratiche **CyberLive**.
 - **Verify, don't guess**: nelle domande CyberLive usa sempre i comandi CLI sugli artefatti forniti nella VM anziché affidarti alla memoria.
+
+---
+
+<!-- UNIVERSITY_LECTURES_START -->
+## 🎓 Lezioni Universitarie (Dispense LaTeX→PDF & Slide Beamer 16:9)
+
+Ogni capitolo del corso dispone di **Dispensa Universitaria PDF** e **Slide Beamer 16:9 PDF** (con sorgenti `.tex` in `lezioni/<capitolo>/src_latex/`):
+
+| Lez. | Argomento | Appunti MD | Dispensa PDF | Slide Beamer 16:9 |
+| :---: | :--- | :---: | :---: | :---: |
+| **01** | Dominio 1: Enterprise Threat Hunting & Incident Response | [MD](./docs/01_enterprise_threat_hunting_ir.md) | [Dispensa PDF](./lezioni/01_enterprise_threat_hunting_ir/dispensa_01_enterprise_threat_hunting_ir.pdf) | [Slide PDF](./lezioni/01_enterprise_threat_hunting_ir/slide_01_enterprise_threat_hunting_ir.pdf) |
+| **02** | Dominio 2: Advanced Memory Forensics con Volatility 3 | [MD](./docs/02_advanced_memory_forensics.md) | [Dispensa PDF](./lezioni/02_advanced_memory_forensics/dispensa_02_advanced_memory_forensics.pdf) | [Slide PDF](./lezioni/02_advanced_memory_forensics/slide_02_advanced_memory_forensics.pdf) |
+| **03** | Dominio 3: Super Timeline Analysis & NTFS Deep Dive | [MD](./docs/03_super_timeline_ntfs_deep_dive.md) | [Dispensa PDF](./lezioni/03_super_timeline_ntfs_deep_dive/dispensa_03_super_timeline_ntfs_deep_dive.pdf) | [Slide PDF](./lezioni/03_super_timeline_ntfs_deep_dive/slide_03_super_timeline_ntfs_deep_dive.pdf) |
+| **04** | Dominio 4: Lateral Movement, Credential Theft & Persistence Forensics | [MD](./docs/04_lateral_movement_credentials_persistence.md) | [Dispensa PDF](./lezioni/04_lateral_movement_credentials_persistence/dispensa_04_lateral_movement_credentials_persistence.pdf) | [Slide PDF](./lezioni/04_lateral_movement_credentials_persistence/slide_04_lateral_movement_credentials_persistence.pdf) |
+| **05** | Dominio 5: Anti-Forensics Detection & Ransomware/APT Case Study | [MD](./docs/05_antiforensics_ransomware_apt_case_study.md) | [Dispensa PDF](./lezioni/05_antiforensics_ransomware_apt_case_study/dispensa_05_antiforensics_ransomware_apt_case_study.pdf) | [Slide PDF](./lezioni/05_antiforensics_ransomware_apt_case_study/slide_05_antiforensics_ransomware_apt_case_study.pdf) |
+<!-- UNIVERSITY_LECTURES_END -->

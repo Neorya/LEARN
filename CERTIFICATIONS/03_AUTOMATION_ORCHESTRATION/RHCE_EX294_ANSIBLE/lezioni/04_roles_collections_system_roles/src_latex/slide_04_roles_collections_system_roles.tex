@@ -1,0 +1,380 @@
+\documentclass[aspectratio=169,10pt]{beamer}
+\usetheme{Madrid}
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage[italian]{babel}
+\usepackage{lmodern}
+\usepackage{booktabs}
+\usepackage{tabularx}
+\usepackage{array}
+\usepackage{xcolor}
+\usepackage{listings}
+
+\definecolor{navy}{HTML}{0F172A}
+\definecolor{academicblue}{HTML}{1D4ED8}
+\definecolor{tealaccent}{HTML}{0F766E}
+\definecolor{warmorange}{HTML}{C2410C}
+\definecolor{softbg}{HTML}{F1F5F9}
+
+\setbeamercolor{palette primary}{bg=navy,fg=white}
+\setbeamercolor{palette secondary}{bg=academicblue,fg=white}
+\setbeamercolor{palette tertiary}{bg=tealaccent,fg=white}
+\setbeamercolor{structure}{fg=academicblue}
+\setbeamercolor{frametitle}{bg=navy,fg=white}
+\setbeamercolor{title}{bg=navy,fg=white}
+\setbeamercolor{block title}{bg=academicblue,fg=white}
+\setbeamercolor{block body}{bg=softbg,fg=black}
+\setbeamercolor{block title example}{bg=tealaccent,fg=white}
+\setbeamercolor{block title alerted}{bg=warmorange,fg=white}
+\setbeamertemplate{navigation symbols}{}
+
+\lstset{
+    basicstyle=\ttfamily\scriptsize,
+    backgroundcolor=\color{softbg},
+    frame=single,
+    rulecolor=\color{navy!25},
+    breaklines=true,
+    columns=fullflexible
+}
+
+\title[RHCE EX294 ANSIBLE --- Lez. 04]{Lezione 04: Capitolo 04 --- Roles, Collections (FQCN) e RHEL System Roles}
+\subtitle{Corso Universitario --- RHCE EX294 ANSIBLE}
+\author[Accademia LEARN]{Accademia LEARN}
+\institute[LEARN]{Materiale Didattico Ufficiale}
+\date{A.A. 2026/2027}
+
+\begin{document}
+
+\begin{frame}
+    \titlepage
+\end{frame}
+
+\begin{frame}{Agenda della Lezione 04}
+    \begin{enumerate}
+        \item 1. Struttura Standard di un Role
+        \item 2. Ordine di Esecuzione e Modi di Invocare un Role
+        \item 3. Gestione Ruoli e Collections con \texttt{ansible-galaxy} e \texttt{requirements.yml}
+        \item 4. Collections, FQCN e Documentazione Offline in Esame
+        \item 5. RHEL System Roles
+        \item 6. Trappole d'Esame EX294 (Capitolo 04)
+    \end{enumerate}
+\end{frame}
+
+\begin{frame}[fragile,allowframebreaks]{Inquadramento e Obiettivi}
+Questo capitolo copre la modularizzazione e il riutilizzo del codice in Ansible: struttura standard di un \textbf{Role}, \texttt{ansible-galaxy}, gestione delle dipendenze tramite \texttt{requirements.yml}, differenze tra \texttt{roles:}, \texttt{import\_role} e \texttt{include\_role}, \textbf{Ansible Collections (FQCN)}, consultazione offline con \texttt{ansible-navigator doc}, e configurazione pratica dei principali \textbf{RHEL System Roles}.\par\smallskip
+\end{frame}
+
+\begin{frame}[fragile,allowframebreaks]{1. Struttura Standard di un Role}
+Un \textbf{Role} è un'unità riutilizzabile e standardizzata che raggruppa task, handler, variabili, file statici, template e metadati secondo una gerarchia di directory convenzionale.\par\smallskip
+\medskip\textbf{\textcolor{academicblue}{1.1 Creazione dello scheletro con \texttt{ansible-galaxy}}}\par\smallskip
+\begin{lstlisting}
+mkdir -p roles
+ansible-galaxy role init roles/apache
+\end{lstlisting}
+Struttura generata:\par\smallskip
+\begin{lstlisting}
+roles/apache/
+ defaults/
+    main.yml        # Variabili di default (PRIORITA PIU BASSA -- facilmente sovrascrivibili)
+ vars/
+    main.yml        # Variabili interne del ruolo (PRIORITA ALTA -- battono group_vars/host_vars!)
+ tasks/
+    main.yml        # Punto di ingresso dei task del ruolo
+ handlers/
+    main.yml        # Handler notificabili dai task del ruolo
+ templates/          # File .j2 referenziati per nome relativo (es. src: index.html.j2)
+ files/              # File statici referenziati per nome relativo (es. src: logo.png)
+ meta/
+    main.yml        # Metadati Galaxy e dipendenze da altri ruoli (dependencies:)
+ tests/              # Inventory e playbook di test (opzionale)
+ README.md           # Documentazione del ruolo
+\end{lstlisting}
+\begin{exampleblock}{Nota Accademica}
+\textbf{Vantaggio automatico dei percorsi nei ruoli}: dentro \texttt{roles/apache/tasks/main.yml}, quando scrivi \texttt{src: vhost.conf.j2} nel modulo \texttt{template}, Ansible cerca automaticamente in \texttt{roles/apache/templates/vhost.conf.j2} senza dover specificare il percorso completo! Lo stesso vale per \texttt{copy} (cerca in \texttt{files/}).
+\end{exampleblock}
+\medskip\textbf{\textcolor{academicblue}{1.2 Esempio completo di Role custom (\texttt{roles/apache})}}\par\smallskip
+\texttt{roles/apache/defaults/main.yml}:\par\smallskip
+\begin{lstlisting}
+---
+apache_port: 80
+apache_docroot: /var/www/html
+\end{lstlisting}
+\texttt{roles/apache/tasks/main.yml}:\par\smallskip
+\begin{lstlisting}
+---
+- name: Installare httpd e firewalld
+  ansible.builtin.dnf:
+    name:
+      - httpd
+      - firewalld
+    state: present
+
+- name: Avviare e abilitare httpd e firewalld
+  ansible.builtin.service:
+    name: "{{ item }}"
+    state: started
+    enabled: true
+  loop:
+    - httpd
+    - firewalld
+# ...
+\end{lstlisting}
+\texttt{roles/apache/templates/index.html.j2}:\par\smallskip
+\begin{lstlisting}
+Welcome to {{ ansible_facts['fqdn'] }} on {{ ansible_facts['default_ipv4']['address'] }}
+\end{lstlisting}
+\texttt{roles/apache/handlers/main.yml}:\par\smallskip
+\begin{lstlisting}
+---
+- name: Restart httpd
+  ansible.builtin.service:
+    name: httpd
+    state: restarted
+\end{lstlisting}
+\end{frame}
+
+\begin{frame}[fragile,allowframebreaks]{2. Ordine di Esecuzione e Modi di Invocare un Role}
+\medskip\textbf{\textcolor{academicblue}{2.1 Ordine rigoroso di esecuzione in un Play}}\par\smallskip
+In un Play che combina \texttt{pre\_tasks}, \texttt{roles}, \texttt{tasks} e \texttt{post\_tasks}, Ansible segue \textbf{sempre} questo ordine (indipendentemente da dove li scrivi nel file YAML!):\par\smallskip
+\begin{enumerate}
+  \item **\texttt{pre\_tasks}** (seguiti dai loro handler notificati)
+  \item **\texttt{roles}** (eseguiti nell'ordine elencato, insieme ai loro handler)
+  \item **\texttt{tasks}** (seguiti dai loro handler)
+  \item **\texttt{post\_tasks}** (seguiti dai loro handler)
+\end{enumerate}
+\medskip\textbf{\textcolor{academicblue}{2.2 Confronto: \texttt{roles:} vs \texttt{import\_role} vs \texttt{include\_role}}}\par\smallskip
+\par\vspace{4pt}
+{\scriptsize
+\begin{tabularx}{\textwidth}{>{\raggedright\arraybackslash}p{0.24\textwidth} >{\raggedright\arraybackslash}p{0.28\textwidth} >{\raggedright\arraybackslash}X}
+\toprule
+\textbf{Meccanismo} & \textbf{Tipo di caricamento} & \textbf{Comportamento chiave} \\
+\midrule
+**Sezione \texttt{roles:}** (a livello di Play) & Statico & Eseguito sempre \textbf{prima} di \texttt{tasks:}. Semplice, ideale per ruoli applicati all'intero play. \\
+**\texttt{ansible.builtin.import\_role}** (dentro \texttt{tasks:}) & \textbf{Statico} (a tempo di parsing) & Puoi posizionarlo in qualunque punto tra altri task. \texttt{when:} applicato a \texttt{import\_role} viene copiato su ogni singolo task interno del ruolo. Supporta \texttt{--list-tasks} e \texttt{--start-at-task}. \textbf{Non} può essere usato con \texttt{loop:}. \\
+**\texttt{ansible.builtin.include\_role}** (dentro \texttt{tasks:}) & \textbf{Dinamico} (a runtime) & Valutato solo durante l'esecuzione. \texttt{when:} decide se caricare l'intero ruolo o no. Supporta **\texttt{loop:}** e nomi di ruoli calcolati da variabili. \\
+\bottomrule
+\end{tabularx}}
+\par\vspace{4pt}
+\begin{lstlisting}
+---
+- name: Esempio uso combinato di roles, import_role e include_role
+  hosts: webservers
+  become: true
+  pre_tasks:
+    - name: Aggiornare cache DNF
+      ansible.builtin.dnf:
+        update_cache: true
+
+  roles:
+    - role: apache
+      vars:
+        apache_port: 80
+
+  tasks:
+    - name: Importare ruolo sicurezza solo su prod
+# ...
+\end{lstlisting}
+\end{frame}
+
+\begin{frame}[fragile,allowframebreaks]{3. Gestione Ruoli e Collections con \texttt{ansible-galaxy} e \texttt{requirements.yml}}
+In EX294 ti viene quasi sempre richiesto di installare ruoli e collections da un server HTTP/tarball interno usando un file \texttt{roles/requirements.yml} o \texttt{collections/requirements.yml}.\par\smallskip
+\medskip\textbf{\textcolor{academicblue}{3.1 \texttt{requirements.yml} per Ruoli (tarball locali/HTTP, Git, Galaxy)}}\par\smallskip
+\begin{lstlisting}
+---
+roles:
+  # Da tarball su server interno d'esame
+  - name: balancer
+    src: http://classroom.example.com/materials/haproxy.tar.gz
+
+  - name: phpinfo
+    src: http://classroom.example.com/materials/phpinfo.tar.gz
+
+  # Da repository Git
+  - name: custom_nginx
+    src: https://git.example.com/ansible/nginx.git
+    scm: git
+    version: v1.2.0
+
+  # Da Ansible Galaxy pubblico
+# ...
+\end{lstlisting}
+Installazione nella directory \texttt{./roles} (configurata in \texttt{roles\_path} dentro \texttt{ansible.cfg}):\par\smallskip
+\begin{lstlisting}
+ansible-galaxy role install -r roles/requirements.yml -p roles/
+ansible-galaxy role list
+\end{lstlisting}
+\medskip\textbf{\textcolor{academicblue}{3.2 \texttt{requirements.yml} per Collections}}\par\smallskip
+\begin{lstlisting}
+---
+collections:
+  # Da tarball su server HTTP interno d'esame
+  - name: http://classroom.example.com/materials/ansible-posix-1.5.4.tar.gz
+  - name: http://classroom.example.com/materials/community-general-8.1.0.tar.gz
+
+  # Oppure da Galaxy/Automation Hub per nome e versione
+  - name: redhat.rhel_system_roles
+    version: ">=1.20.0"
+\end{lstlisting}
+Installazione nella directory \texttt{./collections} (configurata in \texttt{collections\_path} dentro \texttt{ansible.cfg}):\par\smallskip
+\begin{lstlisting}
+ansible-galaxy collection install -r collections/requirements.yml -p collections/
+ansible-galaxy collection list
+\end{lstlisting}
+\begin{exampleblock}{Nota Accademica}
+\textbf{Formato unificato}: in \texttt{ansible-core} 2.10+, un singolo \texttt{requirements.yml} può contenere \textbf{entrambe} le chiavi \texttt{roles:} e \texttt{collections:}, e puoi installare tutto insieme con:\\ ```bash\\ ansible-galaxy install -r requirements.yml\\ \texttt{`}
+\end{exampleblock}
+\end{frame}
+
+\begin{frame}[fragile,allowframebreaks]{4. Collections, FQCN e Documentazione Offline in Esame}
+\medskip\textbf{\textcolor{academicblue}{4.1 Cos'è un FQCN (\textit{Fully Qualified Collection Name})?}}\par\smallskip
+Ogni modulo, filtro o ruolo in Ansible moderno è identificato in modo univoco da 3 parti: \texttt{<namespace>.<collection>.<plugin>}:\par\smallskip
+\begin{itemize}
+  \item **\texttt{ansible.builtin.*}**: moduli core integrati in \texttt{ansible-core} (\texttt{dnf}, \texttt{copy}, \texttt{template}, \texttt{user}, \texttt{group}, \texttt{service}, \texttt{systemd}, \texttt{cron}, \texttt{lineinfile}, \texttt{blockinfile}, \texttt{file}, \texttt{unarchive}, \texttt{command}, \texttt{shell}, \texttt{uri}, \texttt{debug}, \texttt{set\_fact}).
+  \item **\texttt{ansible.posix.*}**: moduli di sistema POSIX/Linux essenziali in EX294 (\texttt{firewalld}, \texttt{selinux}, \texttt{seboolean}, \texttt{mount}, \texttt{authorized\_key}, \texttt{at}, \texttt{sysctl}, \texttt{synchronize}).
+  \item **\texttt{community.general.*}**: moduli estesi (\texttt{parted}, \texttt{lvg}, \texttt{lvol}, \texttt{filesystem}, \texttt{sefcontext}, \texttt{archive}, \texttt{timezone}, \texttt{nmcli}).
+  \item **\texttt{redhat.rhel\_system\_roles.*}** (o pacchetto RPM \texttt{rhel-system-roles}): ruoli ufficiali Red Hat.
+\end{itemize}
+\medskip\textbf{\textcolor{academicblue}{4.2 Consultare la documentazione offline durante l'esame (la tua arma segreta!)}}\par\smallskip
+Nessuno deve memorizzare a memoria tutti i parametri di ogni modulo. In esame hai accesso completo alla documentazione locale:\par\smallskip
+\begin{lstlisting}
+# Con ansible-navigator (dentro Execution Environment)
+ansible-navigator doc ansible.posix.firewalld -m stdout
+ansible-navigator doc community.general.lvol -m stdout
+
+# Con ansible-doc (diretto sul control node)
+ansible-doc -l | grep -i lvol                 # Cercare il nome esatto di un modulo
+ansible-doc community.general.lvol            # Pagina completa (premi /EXAMPLES per saltare subito ag...
+ansible-doc -s community.general.lvol         # Snippet YAML sintetico dei parametri
+\end{lstlisting}
+\end{frame}
+
+\begin{frame}[fragile,allowframebreaks]{5. RHEL System Roles}
+I \textbf{RHEL System Roles} sono ruoli ufficiali, supportati e testati da Red Hat, installabili su RHEL 9 via RPM:\par\smallskip
+\begin{lstlisting}
+sudo dnf install -y rhel-system-roles
+\end{lstlisting}
+Questo pacchetto installa i ruoli in \texttt{/usr/share/ansible/roles/} (es. \texttt{rhel-system-roles.timesync}, \texttt{rhel-system-roles.selinux}, \texttt{rhel-system-roles.storage}, \texttt{rhel-system-roles.firewall}, \texttt{rhel-system-roles.network}) e la loro \textbf{documentazione completa con esempi pronti all'uso} in:\par\smallskip
+\begin{lstlisting}
+ls /usr/share/doc/rhel-system-roles/
+# Esempio: less /usr/share/doc/rhel-system-roles/timesync/README.md
+\end{lstlisting}
+\begin{exampleblock}{Nota Accademica}
+\textbf{Trucco d'esame}: non tirare mai a indovinare il nome delle variabili di un RHEL System Role! Apri sempre \texttt{/usr/share/doc/rhel-system-roles/<ruolo>/README.md} o \texttt{example-*-playbook.yml} nella stessa cartella e copia la struttura esatta!
+\end{exampleblock}
+\medskip\textbf{\textcolor{academicblue}{5.1 \texttt{rhel-system-roles.timesync} (NTP / Chrony)}}\par\smallskip
+\begin{lstlisting}
+---
+- name: Configurare sincronizzazione oraria NTP su tutti i nodi
+  hosts: all
+  become: true
+  vars:
+    timesync_ntp_servers:
+      - hostname: classroom.example.com
+        iburst: true
+  roles:
+    - rhel-system-roles.timesync
+\end{lstlisting}
+Verifica: \texttt{ansible all -m command -a 'chronyc sources -v' -b}\par\smallskip
+\medskip\textbf{\textcolor{academicblue}{5.2 \texttt{rhel-system-roles.selinux} (Modalità, Booleani, Fcontext, Porte)}}\par\smallskip
+\begin{lstlisting}
+---
+- name: Configurare SELinux con RHEL System Role
+  hosts: webservers
+  become: true
+  vars:
+    selinux_policy: targeted
+    selinux_state: enforcing
+    selinux_booleans:
+      - name: httpd_can_network_connect
+        state: 'on'
+        persistent: true
+    selinux_fcontexts:
+      - target: '/web(/.*)?'
+        setype: httpd_sys_content_t
+        state: present
+    selinux_restore_dirs:
+# ...
+\end{lstlisting}
+*(Nota: se SELinux passa da \texttt{disabled} a \texttt{enforcing}, il ruolo imposta \texttt{selinux\_reboot\_required: true}, gestibile con un task \texttt{ansible.builtin.reboot} in \texttt{block/rescue} o post\_tasks).*\par\smallskip
+\medskip\textbf{\textcolor{academicblue}{5.3 \texttt{rhel-system-roles.storage} (Dischi, LVM, Filesystem, Mount)}}\par\smallskip
+\begin{lstlisting}
+---
+- name: Configurare volume LVM con RHEL System Role storage
+  hosts: prod
+  become: true
+  vars:
+    storage_pools:
+      - name: appvg
+        disks:
+          - /dev/vdb
+        volumes:
+          - name: applv
+            size: 1 GiB
+            fs_type: xfs
+            mount_point: /data
+            state: present
+  roles:
+# ...
+\end{lstlisting}
+\medskip\textbf{\textcolor{academicblue}{5.4 \texttt{rhel-system-roles.firewall} (Firewalld)}}\par\smallskip
+\begin{lstlisting}
+---
+- name: Configurare Firewalld con RHEL System Role
+  hosts: webservers
+  become: true
+  vars:
+    firewall:
+      - service: [http, https]
+        state: enabled
+        permanent: true
+        immediate: true
+      - port: 8080/tcp
+        state: enabled
+        permanent: true
+        immediate: true
+  roles:
+    - rhel-system-roles.firewall
+\end{lstlisting}
+\medskip\textbf{\textcolor{academicblue}{5.5 \texttt{rhel-system-roles.network} (NetworkManager / IP statici)}}\par\smallskip
+\begin{lstlisting}
+---
+- name: Configurare interfaccia di rete secondaria
+  hosts: prod
+  become: true
+  vars:
+    network_connections:
+      - name: eth1
+        type: ethernet
+        interface_name: eth1
+        state: up
+        autoconnect: true
+        ip:
+          dhcp4: false
+          address:
+            - 192.168.100.10/24
+  roles:
+# ...
+\end{lstlisting}
+\end{frame}
+
+\begin{frame}[fragile,allowframebreaks]{6. Trappole d'Esame EX294 (Capitolo 04)}
+\begin{enumerate}
+  \item **Dimenticare \texttt{/usr/share/ansible/roles} in \texttt{roles\_path}**: se installi \texttt{rhel-system-roles} via \texttt{dnf}, i ruoli finiscono in \texttt{/usr/share/ansible/roles}. Se il tuo \texttt{ansible.cfg} ha \texttt{roles\_path = ./roles} senza \texttt{:/usr/share/ansible/roles}, Ansible non troverà \texttt{rhel-system-roles.timesync}!
+  \item \textbf{Namespace di RHEL System Roles}: se usi il pacchetto RPM in \texttt{/usr/share/ansible/roles}, il nome del ruolo è \texttt{rhel-system-roles.timesync} (trattini!). Se invece usi la Collection in \texttt{collections/}, il FQCN è \texttt{redhat.rhel\_system\_roles.timesync} (underscore!). Verifica sempre con \texttt{ansible-galaxy role list} e \texttt{ansible-galaxy collection list}.
+  \item **Sovrascrivere accidentalmente i ruoli con \texttt{ansible-galaxy}**: se usi \texttt{-p ./roles} e il ruolo esiste già, \texttt{ansible-galaxy} salta l'installazione a meno di passare \texttt{--force}.
+  \item **Dimenticare di installare \texttt{ansible.posix} o \texttt{community.general}**: in \texttt{ansible-core} (RHEL 9) moduli come \texttt{firewalld}, \texttt{mount}, \texttt{selinux}, \texttt{lvol}, \texttt{lvg}, \texttt{parted}, \texttt{filesystem}, \texttt{sefcontext} **NON sono in \texttt{ansible.builtin}**! Se non installi le collections richieste, il playbook fallisce con \texttt{couldn't resolve module/action}.
+  \item **Confondere \texttt{ansible-navigator} con i path locali**: se esegui con Execution Environment attivo, assicurati che \texttt{roles/} e \texttt{collections/} siano dentro la directory del progetto (che \texttt{ansible-navigator} monta automaticamente nel container) oppure montati esplicitamente via \texttt{volume-mounts} in \texttt{ansible-navigator.yml}.
+\end{enumerate}
+\end{frame}
+
+\begin{frame}{Riepilogo e Prossimi Passi}
+    \begin{exampleblock}{Metodo di Studio Universitario}
+        \begin{enumerate}
+            \item Rileggi la \textbf{Dispensa PDF} completa e gli appunti Markdown del capitolo.
+            \item Esegui i laboratori pratici nella cartella \texttt{labs/} del corso.
+            \item Mettiti alla prova con i quesiti in \texttt{exam\_prep/} (se presenti) e consulta i testi in \texttt{BOOKS\_FREE\_PDF/}.
+        \end{enumerate}
+    \end{exampleblock}
+\end{frame}
+
+\end{document}

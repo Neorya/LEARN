@@ -1,0 +1,426 @@
+\documentclass[aspectratio=169,10pt]{beamer}
+\usetheme{Madrid}
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage[italian]{babel}
+\usepackage{lmodern}
+\usepackage{booktabs}
+\usepackage{tabularx}
+\usepackage{array}
+\usepackage{xcolor}
+\usepackage{listings}
+
+\definecolor{navy}{HTML}{0F172A}
+\definecolor{academicblue}{HTML}{1D4ED8}
+\definecolor{tealaccent}{HTML}{0F766E}
+\definecolor{warmorange}{HTML}{C2410C}
+\definecolor{softbg}{HTML}{F1F5F9}
+
+\setbeamercolor{palette primary}{bg=navy,fg=white}
+\setbeamercolor{palette secondary}{bg=academicblue,fg=white}
+\setbeamercolor{palette tertiary}{bg=tealaccent,fg=white}
+\setbeamercolor{structure}{fg=academicblue}
+\setbeamercolor{frametitle}{bg=navy,fg=white}
+\setbeamercolor{title}{bg=navy,fg=white}
+\setbeamercolor{block title}{bg=academicblue,fg=white}
+\setbeamercolor{block body}{bg=softbg,fg=black}
+\setbeamercolor{block title example}{bg=tealaccent,fg=white}
+\setbeamercolor{block title alerted}{bg=warmorange,fg=white}
+\setbeamertemplate{navigation symbols}{}
+
+\lstset{
+    basicstyle=\ttfamily\scriptsize,
+    backgroundcolor=\color{softbg},
+    frame=single,
+    rulecolor=\color{navy!25},
+    breaklines=true,
+    columns=fullflexible
+}
+
+\title[AWS SAA C03 --- Lez. 06]{Lezione 06: Capitolo 99 --- Deep Dive Tecnico, Internals, CLI v2, Trappole d'Esame e Playbook di Troubleshooting (SAA-C03)}
+\subtitle{Corso Universitario --- AWS SAA C03}
+\author[Accademia LEARN]{Accademia LEARN}
+\institute[LEARN]{Materiale Didattico Ufficiale}
+\date{A.A. 2026/2027}
+
+\begin{document}
+
+\begin{frame}
+    \titlepage
+\end{frame}
+
+\begin{frame}{Agenda della Lezione 06}
+    \begin{enumerate}
+        \item 1. Internals, Protocolli e Architetture (Diagrammi ASCII)
+        \item 2. File di Configurazione Completi (Pronti per Esame e Produzione)
+        \item 3. Matrici Decisionali Avanzate ("Quando usare X vs Y")
+        \item 4. Catalogo delle 20 Trappole d'Esame e Edge-Case SAA-C03
+        \item 5. Playbook di Troubleshooting Passo-Passo
+    \end{enumerate}
+\end{frame}
+
+\begin{frame}[fragile,allowframebreaks]{Inquadramento e Obiettivi}
+\begin{exampleblock}{Nota Accademica}
+\textbf{Scopo di questo manuale}: Reference tecnico avanzato specifico per \textbf{AWS Certified Solutions Architect -- Associate (SAA-C03)}. Contiene diagrammi ASCII di internals e protocolli, file di configurazione completi (IAM, KMS, S3, ECS, Step Functions), comandi AWS CLI v2 con flag reali, matrici decisionali avanzate (\textit{Quando usare X vs Y}), 20 edge-case/trappole d'esame e 5 playbook di troubleshooting passo-passo.
+\end{exampleblock}
+\end{frame}
+
+\begin{frame}[fragile,allowframebreaks]{1. Internals, Protocolli e Architetture (Diagrammi ASCII)}
+\medskip\textbf{\textcolor{academicblue}{1.1 KMS Envelope Encryption (\texttt{GenerateDataKey} \& \texttt{Decrypt})}}\par\smallskip
+KMS non cifra direttamente file superiori a \textbf{4 KB}. I servizi AWS (S3 SSE-KMS, EBS, RDS) e gli SDK (AWS Encryption SDK) implementano l'\textbf{Envelope Encryption}:\par\smallskip
+\begin{lstlisting}
+  [Applicazione / S3]
+         |
+         | 1. kms:GenerateDataKey(KeyId=CMK, KeySpec=AES_256)
+         v
+  +-----------------------+
+  |       AWS KMS         |  (KMS Key / CMK non lascia MAI l'HSM FIPS 140-3)
+  +-----------------------+
+         |
+         | 2. Restituisce:
+         |    (a) Plaintext Data Key (32 byte)
+         |    (b) Encrypted Data Key (cifrata con CMK)
+         v
+  [Applicazione / S3]
+         |-- 3. Cifra file 500 MB in locale con AES-256-GCM usando (a) Plaintext Data Key
+         |-- 4. Azzera immediatamente (a) Plaintext Data Key dalla RAM
+         |-- 5. Salva su S3: [ Ciphertext 500 MB ] + Metadata [ (b) Encrypted Data Key ]
+# ...
+\end{lstlisting}
+\begin{exampleblock}{Nota Accademica}
+\textbf{Implicazione d'esame (S3 Bucket Keys)}: Senza \textbf{S3 Bucket Keys}, ogni singola \texttt{PutObject}/\texttt{GetObject} chiama KMS (\texttt{GenerateDataKey}/\texttt{Decrypt}), generando costi API elevati e rischiando il throttling KMS (5.500--30.000 req/s per Region). Abilitando \textbf{S3 Bucket Keys}, S3 usa una chiave derivata a livello di bucket per un periodo limitato, riducendo le chiamate a KMS fino al \textbf{99\%}.
+\end{exampleblock}
+\medskip\textbf{\textcolor{academicblue}{1.2 IMDSv2 vs Attacco SSRF su EC2}}\par\smallskip
+Con \textbf{IMDSv1}, una singola richiesta \texttt{GET http://169.254.169.254/latest/meta-data/iam/security-credentials/<role>} (sfruttabile via SSRF o reverse proxy mal configurato) espone le credenziali temporanee del ruolo EC2. \textbf{IMDSv2} blocca questi attacchi tramite session-oriented token + IP TTL:\par\smallskip
+\begin{lstlisting}
+  [Processo su EC2]
+     |
+     | 1. HTTP PUT http://169.254.169.254/latest/api/token
+     |    Header: X-aws-ec2-metadata-token-ttl-seconds: 21600
+     |    (Bloccato da WAF/reverse proxy che inoltrano solo GET o rimuovono X-Forwarded-For!)
+     v
+  [IMDSv2 Service] -- Risposta IP con TTL = 1 (hop limit = 1) --> [Token]
+     |                                                              |
+     | 2. HTTP GET http://169.254.169.254/latest/meta-data/...      |
+     |    Header: X-aws-ec2-metadata-token: <TOKEN>                 |
+     v                                                              |
+  [Credenziali STS del Ruolo EC2] <---------------------------------+
+\end{lstlisting}
+\begin{exampleblock}{Nota Accademica}
+\textbf{Edge-case Container su EC2 (ECS/EKS)}: Se un container gira in bridge network su un host EC2, il pacchetto attraversa 1 hop extra (docker0/bridge). Impostare \texttt{--http-put-response-hop-limit 2} (non 1), altrimenti il container non riceve il token IMDSv2!
+\end{exampleblock}
+\medskip\textbf{\textcolor{academicblue}{1.3 Routing Multi-VPC con Transit Gateway + Inspection VPC (GWLB / Network Firewall)}}\par\smallskip
+Architettura standard enterprise per ispezionare centralmente traffico East-West (VPC-to-VPC) e North-South (Internet/On-Premises) senza duplicare firewall in ogni VPC:\par\smallskip
+\begin{lstlisting}
+  [Spoke VPC A: 10.1.0.0/16]            [Spoke VPC B: 10.2.0.0/16]
+     RT: 0.0.0.0/0 -> TGW                  RT: 0.0.0.0/0 -> TGW
+               \                                 /
+                v                               v
+        +-----------------------------------------------+
+        |              AWS TRANSIT GATEWAY              |
+        |  Spoke RT: 0.0.0.0/0 -> Inspection VPC Attach |
+        |  Inspection RT: 10.1/16 -> VPC A, 10.2/16 -> B|
+        +-----------------------------------------------+
+                               |  (Appliance Mode = ENABLED!)
+                               v
+        +-----------------------------------------------+
+        |               INSPECTION VPC                  |
+        |  [TGW Subnet] --> [GWLB Endpoint / NetFW]     |
+        |                          | (GENEVE UDP 6081)  |
+        |                   [Firewall Appliances]       |
+# ...
+\end{lstlisting}
+\begin{exampleblock}{Nota Accademica}
+**Trappola d'esame (\texttt{Appliance Mode})\textbf{: Senza }TGW Appliance Mode\textbf{ abilitato sull'attachment della Inspection VPC, il traffico di andata (AZ-a) e ritorno (AZ-b) può attraversare due firewall stateful diversi, causando }asymmetric routing** e pacchetti droppati!
+\end{exampleblock}
+\medskip\textbf{\textcolor{academicblue}{1.4 Amazon Aurora Storage Quorum (6 Copie / 3 AZ) \& RDS Proxy Multiplexing}}\par\smallskip
+\begin{lstlisting}
+  [1000 Lambda Invocations]
+             |  (Connessioni TCP brevi/effimere)
+             v
+  +----------------------------+
+  |      Amazon RDS Proxy      |  <-- Connection Pooling & Multiplexing + IAM Auth / Secrets Manager
+  +----------------------------+      Failover ridotto fino al 66% (mantiene connessioni app)
+             |  (Pool fisso di ~50 connessioni riutilizzate)
+             v
+  +----------------------------+         +----------------------------+
+  |   Aurora Writer (AZ-a)     | ------> |  Aurora Reader 1..15 (AZ-b)| (Replica asincrona <10ms
+  +----------------------------+         +----------------------------+  solo metadati cache!)
+             |
+             v  Scrittura Log-Structured distribuita (Quorum: Write = 4/6, Read = 3/6)
+  +-------------------+  +-------------------+  +-------------------+
+  | AZ-a: 2 Copie     |  | AZ-b: 2 Copie     |  | AZ-c: 2 Copie     |
+  | [Chunk] [Chunk]   |  | [Chunk] [Chunk]   |  | [Chunk] [Chunk]   |
+# ...
+\end{lstlisting}
+\medskip\textbf{\textcolor{academicblue}{1.5 SQS + Lambda Event Source Mapping, Visibility Timeout e Partial Batch Failure}}\par\smallskip
+\begin{lstlisting}
+  [Producer] --SendMessage--> [SQS Queue]
+                                 |
+                                 | Poller gestito da Lambda (Long Polling)
+                                 | Legge batch di N messaggi (es. BatchSize=10)
+                                 v
+                     [Messaggi INVISIBILI per VisibilityTimeout]
+                     (Regola d'oro: VisibilityTimeout >= 6 * Lambda Timeout)
+                                 |
+                                 v
+                       [AWS Lambda Function]
+                          /             \
+              Successo su tutti     Fallimento solo su msg #7
+                     |              (con ReportBatchItemFailures)
+                     v                           |
+         Lambda chiama DeleteMessage             v
+         su tutti i 10 messaggi       Lambda cancella msg #1..6, #8..10
+# ...
+\end{lstlisting}
+\end{frame}
+
+\begin{frame}[fragile,allowframebreaks]{2. File di Configurazione Completi (Pronti per Esame e Produzione)}
+\medskip\textbf{\textcolor{academicblue}{2.1 KMS Key Policy Cross-Account (Account A condivide CMK con Ruolo dell'Account B)}}\par\smallskip
+\begin{lstlisting}
+{
+  "Version": "2012-10-17",
+  "Id": "cross-account-s3-cmk",
+  "Statement": [
+    {
+      "Sid": "EnableRootAccountAdmin",
+      "Effect": "Allow",
+      "Principal": { "AWS": "arn:aws:iam::111111111111:root" },
+      "Action": "kms:*",
+      "Resource": "*"
+    },
+    {
+      "Sid": "AllowAccountBDecryptAndGenerateDataKey",
+      "Effect": "Allow",
+      "Principal": { "AWS": "arn:aws:iam::222222222222:role/AnalyticsReaderRole" },
+      "Action": [
+# ...
+\end{lstlisting}
+\begin{exampleblock}{Nota Accademica}
+\textbf{Attenzione}: Anche se la Key Policy concede \texttt{kms:Decrypt} al ruolo dell'Account B, la \textbf{IAM Policy} del ruolo nell'Account B deve \textbf{anch'essa} avere \texttt{Allow} su \texttt{kms:Decrypt} per questo Key ARN.
+\end{exampleblock}
+\medskip\textbf{\textcolor{academicblue}{2.2 IAM Permissions Boundary (Delegare Creazione Ruoli senza Privilege Escalation)}}\par\smallskip
+Policy assegnata allo sviluppatore affinché possa creare ruoli IAM \textbf{solo} se vi applica il boundary \texttt{DevBoundary}:\par\smallskip
+\begin{lstlisting}
+{
+  "Version": "2012-10-17",
+  "Statement": [
+    {
+      "Sid": "CreateRoleOnlyWithBoundary",
+      "Effect": "Allow",
+      "Action": [
+        "iam:CreateRole",
+        "iam:PutRolePolicy",
+        "iam:AttachRolePolicy",
+        "iam:DeleteRolePolicy",
+        "iam:DetachRolePolicy"
+      ],
+      "Resource": "arn:aws:iam::111111111111:role/dev-*",
+      "Condition": {
+        "StringEquals": {
+# ...
+\end{lstlisting}
+\medskip\textbf{\textcolor{academicblue}{2.3 VPC Endpoint Policy Restrittiva per S3 (Prevenzione Data Exfiltration)}}\par\smallskip
+Impedisce che un'istanza compromessa nella VPC esfiltri dati caricandoli su un bucket S3 esterno appartenente a un attaccante:\par\smallskip
+\begin{lstlisting}
+{
+  "Version": "2012-10-17",
+  "Statement": [
+    {
+      "Sid": "AllowOnlyCorporateOrgBuckets",
+      "Effect": "Allow",
+      "Principal": "*",
+      "Action": ["s3:GetObject", "s3:PutObject", "s3:ListBucket"],
+      "Resource": "*",
+      "Condition": {
+        "StringEquals": {
+          "aws:ResourceOrgID": "o-a1b2c3d4e5"
+        }
+      }
+    }
+  ]
+# ...
+\end{lstlisting}
+\medskip\textbf{\textcolor{academicblue}{2.4 Amazon ECS Fargate Task Definition (Task Role vs Execution Role + Secrets Manager)}}\par\smallskip
+\begin{lstlisting}
+{
+  "family": "orders-api",
+  "networkMode": "awsvpc",
+  "requiresCompatibilities": ["FARGATE"],
+  "cpu": "512",
+  "memory": "1024",
+  "executionRoleArn": "arn:aws:iam::111111111111:role/ecsTaskExecutionRole",
+  "taskRoleArn": "arn:aws:iam::111111111111:role/ordersApiAppRole",
+  "containerDefinitions": [
+    {
+      "name": "api",
+      "image": "111111111111.dkr.ecr.eu-west-1.amazonaws.com/orders-api:1.4.2",
+      "portMappings": [{ "containerPort": 8080, "protocol": "tcp" }],
+      "secrets": [
+        {
+          "name": "DB_PASSWORD",
+# ...
+\end{lstlisting}
+\medskip\textbf{\textcolor{academicblue}{2.5 AWS Step Functions ASL (Retry esponenziale + Catch + Fallback)}}\par\smallskip
+\begin{lstlisting}
+{
+  "Comment": "Order Workflow con Retry e Compensazione",
+  "StartAt": "ChargePayment",
+  "States": {
+    "ChargePayment": {
+      "Type": "Task",
+      "Resource": "arn:aws:lambda:eu-west-1:111111111111:function:charge-payment",
+      "Retry": [
+        {
+          "ErrorEquals": ["States.TaskFailed", "Lambda.ServiceException"],
+          "IntervalSeconds": 2,
+          "MaxAttempts": 3,
+          "BackoffRate": 2.0
+        }
+      ],
+      "Catch": [
+# ...
+\end{lstlisting}
+\end{frame}
+
+\begin{frame}[fragile,allowframebreaks]{3. Matrici Decisionali Avanzate ("Quando usare X vs Y")}
+\medskip\textbf{\textcolor{academicblue}{Matrice 1 --- Accesso a S3 da Rete Privata / On-Premises}}\par\smallskip
+\par\vspace{4pt}
+{\scriptsize
+\begin{tabularx}{\textwidth}{>{\raggedright\arraybackslash}p{0.24\textwidth} >{\raggedright\arraybackslash}p{0.28\textwidth} >{\raggedright\arraybackslash}X}
+\toprule
+\textbf{Scenario} & \textbf{Soluzione Corretta} & \textbf{Perché} \\
+\midrule
+EC2/Lambda nella VPC accedono a S3 & \textbf{S3 Gateway Endpoint} & \textbf{Gratuito}, nessun costo NAT GW né per GB \\
+Server \textbf{on-premises} (via VPN/DX) accedono privatamente a S3 & \textbf{S3 Interface Endpoint (PrivateLink)} & I Gateway Endpoint \textbf{non sono raggiungibili da on-premises} né via VPC Peering/TGW; l'Interface Endpoint fornisce un IP privato nella VPC raggiungibile via VPN/DX \\
+EC2 in VPC A accede a S3 via Hub VPC B & \textbf{S3 Interface Endpoint} nella Hub VPC & Raggiungibile via Transit Gateway \\
+\bottomrule
+\end{tabularx}}
+\par\vspace{4pt}
+\medskip\textbf{\textcolor{academicblue}{Matrice 2 --- Edge Compute \& Routing Layer 7 vs Layer 4}}\par\smallskip
+\par\vspace{4pt}
+{\scriptsize
+\begin{tabularx}{\textwidth}{>{\raggedright\arraybackslash}p{0.16\textwidth} >{\raggedright\arraybackslash}X >{\raggedright\arraybackslash}X >{\raggedright\arraybackslash}X >{\raggedright\arraybackslash}X}
+\toprule
+\textbf{Requisito} & \textbf{CloudFront Functions} & \textbf{Lambda@Edge} & \textbf{ALB Listener Rules} & \textbf{Global Accelerator} \\
+\midrule
+Durata max esecuzione & \textbf{< 1 ms} & 5s (Viewer) / 30s (Origin) & N/A (routing) & N/A (L4 routing) \\
+Costo / Scala & Bassissimo (milioni req/s) & Medio & Medio & Fisso + DT \\
+Accesso rete / DB / Body & \textbf{No} & \textbf{Sì} & No & No \\
+Protocollo & HTTP/HTTPS & HTTP/HTTPS & HTTP/HTTPS/gRPC & \textbf{TCP / UDP} \\
+Caso d'uso tipico & Header rewrite, redirect URL, check JWT veloce & A/B testing complesso, resize immagini on-the-fly, auth esterna & Path/Host routing microservizi & 2 IP statici globali, failover <60s, gaming/VoIP \\
+\bottomrule
+\end{tabularx}}
+\par\vspace{4pt}
+\medskip\textbf{\textcolor{academicblue}{Matrice 3 --- Database Relazionali: RDS Multi-AZ Instance vs Multi-AZ DB Cluster vs Aurora}}\par\smallskip
+\par\vspace{4pt}
+{\scriptsize
+\begin{tabularx}{\textwidth}{>{\raggedright\arraybackslash}p{0.20\textwidth} >{\raggedright\arraybackslash}p{0.22\textwidth} >{\raggedright\arraybackslash}p{0.24\textwidth} >{\raggedright\arraybackslash}X}
+\toprule
+\textbf{Caratteristica} & \textbf{RDS Multi-AZ DB Instance} & \textbf{RDS Multi-AZ DB Cluster} & \textbf{Amazon Aurora} \\
+\midrule
+\textbf{Architettura} & 1 Primary + 1 Standby (2 AZ) & 1 Writer + \textbf{2 Readable Standby} (3 AZ) & Storage condiviso 6 copie / 3 AZ + fino a 15 Reader \\
+\textbf{Standby legge?} & \textbf{No} & \textbf{Sì} (2x letture, latenza replica inferiore) & \textbf{Sì} (Reader Endpoint bilanciato) \\
+\textbf{Tempo Failover} & 60--120s & \textbf{\textasciitilde{}35s} & \textbf{< 30s} \\
+\textbf{Max Storage} & 64 TB (EBS) & 64 TB (NVMe locale) & \textbf{128 TB} auto-scalabile \\
+\textbf{Global DR} & Cross-Region Read Replica & No (solo singola Region) & \textbf{Aurora Global DB} (RPO < 1s, RTO < 1 min) \\
+\bottomrule
+\end{tabularx}}
+\par\vspace{4pt}
+\medskip\textbf{\textcolor{academicblue}{Matrice 4 --- Streaming \& Messaging (Quale Scegliere?)}}\par\smallskip
+\par\vspace{4pt}
+{\scriptsize
+\begin{tabularx}{\textwidth}{>{\raggedright\arraybackslash}p{0.16\textwidth} >{\raggedright\arraybackslash}X >{\raggedright\arraybackslash}X >{\raggedright\arraybackslash}X >{\raggedright\arraybackslash}X}
+\toprule
+\textbf{Requisito} & \textbf{SQS Standard} & \textbf{SQS FIFO} & \textbf{SNS} & \textbf{EventBridge} \\
+\midrule
+\textbf{Modello} & Pull (1 consumer/msg) & Pull ordinato & Push Fan-out & Event Bus JSON \\
+\textbf{Ordinamento} & No & \textbf{Sì} (\texttt{MessageGroupId}) & Solo SNS FIFO & No \\
+\textbf{Replay storico} & No & No & No & \textbf{Sì} (Archive/Replay) \\
+\textbf{Destinazione S3 Parquet} & No & No & No & No \\
+\textbf{Integrazione SaaS} & No & No & No & \textbf{Nativa (Zendesk, Stripe...)} \\
+\bottomrule
+\end{tabularx}}
+\par\vspace{4pt}
+\medskip\textbf{\textcolor{academicblue}{Matrice 5 --- File System Gestiti (EFS vs Famiglia FSx)}}\par\smallskip
+\par\vspace{4pt}
+{\scriptsize
+\begin{tabularx}{\textwidth}{>{\raggedright\arraybackslash}p{0.32\textwidth} >{\raggedright\arraybackslash}X}
+\toprule
+\textbf{Requisito} & \textbf{Servizio Corretto} \\
+\midrule
+Condivisione POSIX/NFS elastica Multi-AZ per EC2 Linux / ECS / Lambda & \textbf{Amazon EFS} (Standard o One Zone; Lifecycle verso EFS IA / Archive) \\
+File share Windows \textbf{SMB}, Active Directory, NTFS ACL, DFS, Shadow Copies & \textbf{Amazon FSx for Windows File Server} \\
+HPC, Machine Learning, genomica, throughput >100 GB/s, sincronizzato con \textbf{S3} & \textbf{Amazon FSx for Lustre} \\
+Migrazione NetApp on-premises, multi-protocollo (NFS+SMB+iSCSI), deduplica/SnapMirror & \textbf{Amazon FSx for NetApp ONTAP} \\
+Migrazione server Linux ZFS, latenza sub-millisecondo (<1 ms), snapshot istantanei & \textbf{Amazon FSx for OpenZFS} \\
+\bottomrule
+\end{tabularx}}
+\par\vspace{4pt}
+\end{frame}
+
+\begin{frame}[fragile,allowframebreaks]{4. Catalogo delle 20 Trappole d'Esame e Edge-Case SAA-C03}
+\begin{enumerate}
+  \item \textbf{Gateway Endpoint NON raggiungibile da On-Premises}: Un S3 Gateway Endpoint funziona \textit{solo} per traffico originato dentro la stessa VPC. Da on-premises via VPN/Direct Connect serve un \textbf{S3 Interface Endpoint (PrivateLink)}.
+  \item \textbf{SCP e Management Account}: Le SCP di AWS Organizations \textbf{non si applicano mai} al Management Account né ai Service-Linked Roles.
+  \item \textbf{S3 + SSE-KMS Cross-Account}: Mai usare \texttt{aws/s3} (AWS Managed Key) per accessi cross-account; serve una \textbf{CMK} con \texttt{kms:Decrypt} sia nella Key Policy sia nella IAM Policy del chiamante.
+  \item \textbf{Certificato ACM per CloudFront}: Deve trovarsi obbligatoriamente in **\texttt{us-east-1}** (N. Virginia), indipendentemente da dove si trovano i tuoi origin.
+  \item \textbf{EBS Volume è Zonal, EBS Snapshot è Regional}: Non puoi montare un volume EBS di \texttt{eu-west-1a} su una EC2 in \texttt{eu-west-1b}. Devi fare Snapshot -> creare Volume in \texttt{eu-west-1b}.
+  \item \textbf{EBS Multi-Attach}: Solo **\texttt{io1}/\texttt{io2}\textbf{, solo }stessa AZ\textbf{, max 16 istanze Nitro, e richiede un }cluster-aware file system** (es. GFS2/OCFS2) --- non \texttt{ext4}/\texttt{xfs}!
+  \item \textbf{Cifratura RDS / EBS esistenti}: Non si attiva in-place. Snapshot -> Copia Snapshot con KMS -> Ripristina/Crea nuovo volume o DB cifrato.
+  \item \textbf{DynamoDB GSI Throttling}: Se un GSI ha poche WCU e viene throttled, provoca \textbf{back-pressure} che blocca anche le scritture sulla \textbf{tabella principale}!
+  \item \textbf{ALB vs NLB IP Sorgente}: ALB termina HTTP e inserisce l'IP client in \texttt{X-Forwarded-For}; NLB con target Instance ID preserva nativamente l'IP sorgente (con target IP serve \textbf{Proxy Protocol v2}).
+  \item \textbf{NACL Stateless \& Porte Effimere}: Se apri la porta 443 in outbound su una NACL per permettere alle EC2 di scaricare pacchetti da Internet, devi aprire le **porte effimere \texttt{1024-65535} in inbound** per il traffico di ritorno!
+  \item \textbf{Direct Connect NON è cifrato}: È una connessione fisica privata ma in chiaro. Per cifratura in transito: \textbf{Site-to-Site VPN over Direct Connect (Public VIF)} oppure \textbf{MACsec} (link dedicati 10G/100G).
+  \item \textbf{VPC Peering NON è transitivo}: A$\leftrightarrow$B e B$\leftrightarrow$C non implica A$\leftrightarrow$C. Oltre 3--5 VPC usa \textbf{AWS Transit Gateway}.
+\end{enumerate}
+\end{frame}
+
+\begin{frame}[fragile,allowframebreaks]{5. Playbook di Troubleshooting Passo-Passo}
+\medskip\textbf{\textcolor{academicblue}{Playbook 1 --- \texttt{AccessDenied} su S3 Cross-Account con SSE-KMS}}\par\smallskip
+\begin{enumerate}
+  \item \textbf{Verifica Identità}: \texttt{aws sts get-caller-identity} (sei davvero nel ruolo corretto?).
+  \item \textbf{Verifica Identity Policy (Account B)}: Il ruolo ha sia \texttt{s3:GetObject} sia \texttt{kms:Decrypt}?
+  \item \textbf{Verifica S3 Bucket Policy (Account A)}: Consente esplicitamente l'ARN del ruolo (o account) B? Esistono \texttt{Explicit Deny} (es. \texttt{aws:SecureTransport=false} o \texttt{aws:SourceVpce})?
+  \item \textbf{Verifica Tipo Chiave KMS}: Se è \texttt{aws/s3} (AWS Managed), \textbf{fallirà sempre cross-account} -> migrare a CMK.
+  \item \textbf{Verifica KMS Key Policy (Account A)}: Contiene \texttt{Allow} su \texttt{kms:Decrypt} per il Principal dell'Account B?
+  \item \textbf{Verifica Guardrail}: Controlla eventuali \textbf{SCP}, \textbf{Permissions Boundary}, \textbf{Session Policy} e \textbf{VPC Endpoint Policy} (basta un solo \texttt{Deny} o un mancato \texttt{Allow} nella catena per fallire).
+\end{enumerate}
+\medskip\textbf{\textcolor{academicblue}{Playbook 2 --- EC2 in Subnet Privata non raggiunge Internet / S3 / SSM Session Manager}}\par\smallskip
+\begin{enumerate}
+  \item \textbf{Route Table Privata}: Ha \texttt{0.0.0.0/0 -> nat-xxxx} (per Internet) oppure \texttt{pl-xxxx -> vpce-xxxx} (per S3 Gateway Endpoint)?
+  \item \textbf{NAT Gateway}: Si trova in una \textbf{Public Subnet} (la cui Route Table punta \texttt{0.0.0.0/0 -> igw-xxxx}) e ha un Elastic IP associato?
+  \item \textbf{Security Group}: Consente outbound TCP 443 verso \texttt{0.0.0.0/0} (o Prefix List S3)?
+  \item \textbf{Network ACL}: Consente outbound 443 **E inbound porte effimere \texttt{1024-65535}**?
+  \item \textbf{Per SSM Session Manager senza Internet}: Servono \textbf{3 Interface Endpoints} (\texttt{ssm}, \texttt{ssmmessages}, \texttt{ec2messages}) con \textbf{Private DNS abilitato} + SG porta 443 inbound dalla VPC + IAM Instance Profile con \texttt{AmazonSSMManagedInstanceCore}.
+\end{enumerate}
+\medskip\textbf{\textcolor{academicblue}{Playbook 3 --- ALB restituisce \texttt{502 Bad Gateway} / \texttt{504 Gateway Timeout} / \texttt{Target Unhealthy}}}\par\smallskip
+\begin{enumerate}
+  \item \textbf{Target Unhealthy}: Verifica il percorso dell'Health Check (es. \texttt{/health} restituisce \texttt{200 OK}, non \texttt{301/302/403}?), controlla che il \textbf{Security Group dell'App} accetti la porta applicativa dall'\textbf{ALB Security Group}.
+  \item **\texttt{504 Gateway Timeout}\textbf{: L'applicazione impiega più dell'}Idle Timeout** dell'ALB (default 60s) a rispondere, oppure la NACL/SG blocca la connessione verso il target.
+  \item **\texttt{502 Bad Gateway}\textbf{: Risposta malformata dal backend o connessione chiusa prematuramente dal backend (es. keep-alive timeout del web server/Node.js/Nginx }inferiore** all'Idle Timeout dell'ALB --- imposta sempre il keep-alive del backend > Idle Timeout ALB!).
+\end{enumerate}
+\medskip\textbf{\textcolor{academicblue}{Playbook 4 --- Lambda in VPC va in Timeout o satura RDS (\texttt{Too many connections})}}\par\smallskip
+\begin{enumerate}
+  \item \textbf{Timeout chiamata S3/Secrets Manager/Internet}: Una Lambda collegata a una VPC \textbf{non ha mai accesso diretto a Internet}, nemmeno se messa in una Public Subnet! Deve stare in \textbf{Private Subnets} con rotta verso \textbf{NAT Gateway} oppure usare \textbf{VPC Endpoints} (S3 Gateway + Interface Endpoints).
+  \item **\texttt{Too many connections} su RDS/Aurora\textbf{: Inserisci }Amazon RDS Proxy\textbf{ tra Lambda e DB, imposta }Reserved Concurrency\textbf{ sulla Lambda e riutilizza il client/pool DB }fuori** dalla funzione \texttt{lambda\_handler} (a livello globale del modulo, sfruttando il riutilizzo dell'execution environment).
+\end{enumerate}
+\medskip\textbf{\textcolor{academicblue}{Playbook 5 --- DynamoDB \texttt{ProvisionedThroughputExceededException} (Throttling)}}\par\smallskip
+\begin{enumerate}
+  \item \textbf{Hot Partition}: Controlla CloudWatch \texttt{ThrottledRequests} e \textbf{CloudWatch Contributor Insights} per DynamoDB. Una Partition Key a bassa cardinalità (es. \texttt{status="ACTIVE"} o \texttt{date="2026-12-03"}) concentra tutto il traffico su una singola partizione fisica (limite: \textbf{1.000 WCU / 3.000 RCU per partizione}). Soluzione: chiave ad alta cardinalità o \textit{write sharding} (\texttt{2026-12-03\#0..9}).
+  \item \textbf{GSI Back-Pressure}: Verifica se il throttling avviene su un \textbf{GSI} sottodimensionato rispetto alla tabella base.
+  \item \textbf{Picchi imprevedibili}: Passa da Provisioned a \textbf{On-Demand} (oppure attiva Auto Scaling con target utilization più basso) e inserisci \textbf{DAX} per workload read-heavy ripetitivi.
+\end{enumerate}
+\end{frame}
+
+\begin{frame}{Riepilogo e Prossimi Passi}
+    \begin{exampleblock}{Metodo di Studio Universitario}
+        \begin{enumerate}
+            \item Rileggi la \textbf{Dispensa PDF} completa e gli appunti Markdown del capitolo.
+            \item Esegui i laboratori pratici nella cartella \texttt{labs/} del corso.
+            \item Mettiti alla prova con i quesiti in \texttt{exam\_prep/} (se presenti) e consulta i testi in \texttt{BOOKS\_FREE\_PDF/}.
+        \end{enumerate}
+    \end{exampleblock}
+\end{frame}
+
+\end{document}

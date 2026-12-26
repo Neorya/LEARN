@@ -109,3 +109,25 @@ Nella cartella [`labs/`](./labs) trovi **4 laboratori interattivi (*Learn by Doi
    Dopo i moduli 3-7, esplora ed esegui `labs/lab03-microservices-system-design` e `labs/lab04-observability-and-sidecar`.
 3. **Usa il Cheat Sheet durante la progettazione**:
    Tieni aperto [Docker_Architecture_CheatSheet.pdf](./Docker_Architecture_CheatSheet.pdf) quando devi scegliere il driver di rete, il tipo di storage o scrivere un `docker-compose.yml` di produzione.
+
+---
+
+<!-- UNIVERSITY_LECTURES_START -->
+## 🎓 Lezioni Universitarie (Dispense LaTeX→PDF & Slide Beamer 16:9)
+
+Ogni capitolo del corso dispone di **Dispensa Universitaria PDF** e **Slide Beamer 16:9 PDF** (con sorgenti `.tex` in `lezioni/<capitolo>/src_latex/`):
+
+| Lez. | Argomento | Appunti MD | Dispensa PDF | Slide Beamer 16:9 |
+| :---: | :--- | :---: | :---: | :---: |
+| **01** | Modulo 00: Guida Completa ai Comandi CLI e alle Istruzioni Base di Docker | [MD](./docs/00_Comandi_e_Istruzioni_Base_Docker.md) | [Dispensa PDF](./lezioni/00_Comandi_e_Istruzioni_Base_Docker/dispensa_00_Comandi_e_Istruzioni_Base_Docker.pdf) | [Slide PDF](./lezioni/00_Comandi_e_Istruzioni_Base_Docker/slide_00_Comandi_e_Istruzioni_Base_Docker.pdf) |
+| **02** | Modulo 01: Fondamenti e Linux Internals — Dal Kernel all'Architettura OCI | [MD](./docs/01_Fondamenti_e_Linux_Internals.md) | [Dispensa PDF](./lezioni/01_Fondamenti_e_Linux_Internals/dispensa_01_Fondamenti_e_Linux_Internals.pdf) | [Slide PDF](./lezioni/01_Fondamenti_e_Linux_Internals/slide_01_Fondamenti_e_Linux_Internals.pdf) |
+| **03** | Modulo 02: Image Engineering, BuildKit e Multi-Stage Builds | [MD](./docs/02_Image_Engineering_e_MultiStage.md) | [Dispensa PDF](./lezioni/02_Image_Engineering_e_MultiStage/dispensa_02_Image_Engineering_e_MultiStage.pdf) | [Slide PDF](./lezioni/02_Image_Engineering_e_MultiStage/slide_02_Image_Engineering_e_MultiStage.pdf) |
+| **04** | Modulo 03: Storage, Gestione dello Stato e Persistenza I/O | [MD](./docs/03_Storage_Stato_e_Persistenza.md) | [Dispensa PDF](./lezioni/03_Storage_Stato_e_Persistenza/dispensa_03_Storage_Stato_e_Persistenza.pdf) | [Slide PDF](./lezioni/03_Storage_Stato_e_Persistenza/slide_03_Storage_Stato_e_Persistenza.pdf) |
+| **05** | Modulo 04: Networking, Service Discovery e Segmentazione Zero-Trust | [MD](./docs/04_Networking_e_Service_Discovery.md) | [Dispensa PDF](./lezioni/04_Networking_e_Service_Discovery/dispensa_04_Networking_e_Service_Discovery.pdf) | [Slide PDF](./lezioni/04_Networking_e_Service_Discovery/slide_04_Networking_e_Service_Discovery.pdf) |
+| **06** | Modulo 05: Docker Compose, Grafo delle Dipendenze e Topologie Multi-Container | [MD](./docs/05_Docker_Compose_e_Local_Topology.md) | [Dispensa PDF](./lezioni/05_Docker_Compose_e_Local_Topology/dispensa_05_Docker_Compose_e_Local_Topology.pdf) | [Slide PDF](./lezioni/05_Docker_Compose_e_Local_Topology/slide_05_Docker_Compose_e_Local_Topology.pdf) |
+| **07** | Modulo 06: System Design Patterns per Architetture Containerizzate | [MD](./docs/06_System_Design_Patterns.md) | [Dispensa PDF](./lezioni/06_System_Design_Patterns/dispensa_06_System_Design_Patterns.pdf) | [Slide PDF](./lezioni/06_System_Design_Patterns/slide_06_System_Design_Patterns.pdf) |
+| **08** | Modulo 07: Security Hardening, Il Problema del PID 1, Segnali e Resilienza | [MD](./docs/07_Security_Hardening_e_Resilienza.md) | [Dispensa PDF](./lezioni/07_Security_Hardening_e_Resilienza/dispensa_07_Security_Hardening_e_Resilienza.pdf) | [Slide PDF](./lezioni/07_Security_Hardening_e_Resilienza/slide_07_Security_Hardening_e_Resilienza.pdf) |
+| **09** | Modulo 08: Produzione, Observability, Scaling e Case Studies di System Design | [MD](./docs/08_Produzione_Scaling_e_Case_Studies.md) | [Dispensa PDF](./lezioni/08_Produzione_Scaling_e_Case_Studies/dispensa_08_Produzione_Scaling_e_Case_Studies.pdf) | [Slide PDF](./lezioni/08_Produzione_Scaling_e_Case_Studies/slide_08_Produzione_Scaling_e_Case_Studies.pdf) |
+| **10** | Modulo 09: Catalogo Microservizi SysAdmin su Docker (Parte I) — Reverse Proxy, Database, Storage & Message Brokers | [MD](./docs/09_Catalogo_Microservizi_SysAdmin_Proxy_DB_Storage_Queue.md) | [Dispensa PDF](./lezioni/09_Catalogo_Microservizi_SysAdmin_Proxy_DB_Storage_Queue/dispensa_09_Catalogo_Microservizi_SysAdmin_Proxy_DB_Storage_Queue.pdf) | [Slide PDF](./lezioni/09_Catalogo_Microservizi_SysAdmin_Proxy_DB_Storage_Queue/slide_09_Catalogo_Microservizi_SysAdmin_Proxy_DB_Storage_Queue.pdf) |
+| **11** | Modulo 10: Catalogo Microservizi SysAdmin su Docker (Parte II) — Observability, Identità, Sicurezza, Rete & Ops | [MD](./docs/10_Catalogo_Microservizi_SysAdmin_Observability_IAM_Security_Ops.md) | [Dispensa PDF](./lezioni/10_Catalogo_Microservizi_SysAdmin_Observability_IAM_Security_Ops/dispensa_10_Catalogo_Microservizi_SysAdmin_Observability_IAM_Security_Ops.pdf) | [Slide PDF](./lezioni/10_Catalogo_Microservizi_SysAdmin_Observability_IAM_Security_Ops/slide_10_Catalogo_Microservizi_SysAdmin_Observability_IAM_Security_Ops.pdf) |
+<!-- UNIVERSITY_LECTURES_END -->

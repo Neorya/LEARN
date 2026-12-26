@@ -1,0 +1,266 @@
+\documentclass[11pt,a4paper]{article}
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage[italian]{babel}
+\usepackage{lmodern}
+\usepackage[margin=2.0cm, headheight=15pt]{geometry}
+\usepackage{xcolor}
+\usepackage[most]{tcolorbox}
+\usepackage{listings}
+\usepackage{fancyhdr}
+\usepackage{hyperref}
+\usepackage{booktabs}
+\usepackage{tabularx}
+\usepackage{array}
+\usepackage{enumitem}
+
+\definecolor{navy}{HTML}{0F172A}
+\definecolor{academicblue}{HTML}{1D4ED8}
+\definecolor{tealaccent}{HTML}{0F766E}
+\definecolor{warmorange}{HTML}{C2410C}
+\definecolor{dangerred}{HTML}{B91C1C}
+\definecolor{slate}{HTML}{334155}
+\definecolor{codebg}{HTML}{F8FAFC}
+\definecolor{bluebg}{HTML}{EFF6FF}
+\definecolor{tealbg}{HTML}{F0FDFA}
+\definecolor{warnbg}{HTML}{FFF7ED}
+\definecolor{redbg}{HTML}{FEF2F2}
+
+\hypersetup{colorlinks=true, linkcolor=academicblue, urlcolor=tealaccent}
+\lstset{
+    basicstyle=\ttfamily\footnotesize,
+    backgroundcolor=\color{codebg},
+    frame=single,
+    rulecolor=\color{slate!30},
+    breaklines=true,
+    columns=fullflexible,
+    keepspaces=true,
+    xleftmargin=4pt,
+    xrightmargin=4pt
+}
+
+\pagestyle{fancy}\fancyhf{}
+\fancyhead[L]{\textcolor{slate}{\small\textbf{GIAC GCFE --- Lezione 02}}}
+\fancyhead[R]{\textcolor{slate}{\small 02 --- USB, External Devices \& File Knowledge Artifacts}}
+\fancyfoot[C]{\textcolor{slate}{\small Accademia LEARN --- Pagina \thepage}}
+\renewcommand{\headrulewidth}{0.4pt}
+
+\newtcolorbox{defbox}[1]{colback=bluebg, colframe=academicblue, fonttitle=\bfseries, title={#1}, arc=3pt, boxrule=0.8pt, breakable}
+\newtcolorbox{profbox}[1]{colback=tealbg, colframe=tealaccent, fonttitle=\bfseries, title={#1}, arc=3pt, boxrule=0.8pt, breakable}
+\newtcolorbox{trapbox}[1]{colback=redbg, colframe=dangerred, fonttitle=\bfseries, title={#1}, arc=3pt, boxrule=0.8pt, breakable}
+
+\setlength{\parskip}{0.5em}
+\setlength{\parindent}{0pt}
+\setlist[itemize]{leftmargin=1.4em, itemsep=2pt, topsep=3pt}
+\setlist[enumerate]{leftmargin=1.6em, itemsep=2pt, topsep=3pt}
+
+\begin{document}
+
+\begin{tcolorbox}[colback=navy, colframe=navy, coltext=white, arc=4pt, boxrule=0pt, top=11pt, bottom=11pt, left=14pt, right=14pt]
+    {\small\texttt{ACCADEMIA LEARN --- CORSO UNIVERSITARIO: GIAC GCFE}}\\[0.25cm]
+    {\LARGE\bfseries Lezione 02: 02 --- USB, External Devices \& File Knowledge Artifacts}\\[0.25cm]
+    {\small\textcolor{cyan!70!white}{Dispensa Accademica \LaTeX/PDF $\bullet$ Sorgente: \texttt{docs/02\_USB\_External\_Devices\_File\_Knowledge.md}}}
+\end{tcolorbox}
+
+\tableofcontents
+\vspace{0.35cm}
+
+\begin{profbox}{Nota Accademica}
+\textbf{Peso d'esame GCFE}: \textasciitilde{}20\% | \textbf{SANS FOR500}: Book 2 \& Book 3
+\end{profbox}
+
+\section{1. Analisi Forense dei Dispositivi USB (Metodologia a 7 Step FOR500)}
+
+Ricostruire il collegamento di un dispositivo USB su Windows richiede la correlazione di \textbf{più artefatti indipendenti} distribuiti tra \texttt{SYSTEM}, \texttt{SOFTWARE}, \texttt{NTUSER.DAT} e \texttt{SetupAPI.dev.log}.
+
+\begin{lstlisting}
+  [1. Identificazione Device]     SYSTEM\...\Enum\USBSTOR  +  Enum\USB (VID/PID)
+                                 (Vendor, Product, Serial Number)
+               
+  [2. Prima Connessione]          C:\Windows\inf\setupapi.dev.log (LOCAL TIME!)
+                                 + Key LastWrite / Properties {83da6326...}\0064
+               
+  [3. Volume GUID & Lettera]      SYSTEM\MountedDevices  +  SOFTWARE\...\EMD\EMDMgmt
+                                 (Volume Name, VSN - Volume Serial Number, Drive Letter)
+               
+  [4. Attribuzione Utente]        NTUSER.DAT\...\Explorer\MountPoints2\{GUID}
+                                 (Quale utente era loggato quando il volume e stato montato)
+               
+  [5. Ultima Connessione/Rimoz.]  Enum\USBSTOR\...\Properties\{83da6326-97a6-4088-9453-a1923f573b29}
+                                  (0064=First Install, 0066=Last Arrival, 0067=Last Removal)
+\end{lstlisting}
+
+\subsection{Step 1 --- Identificazione del Dispositivo (\texttt{USBSTOR} \& \texttt{USB})}
+
+\begin{itemize}
+  \item \textbf{Percorso}: \texttt{SYSTEM\textbackslash{}ControlSet00X\textbackslash{}Enum\textbackslash{}USBSTOR\textbackslash{}<Disk\&Ven\_...\&Prod\_...\&Rev\_...>\textbackslash{}<SerialNumber>}
+  \item Esempio: \texttt{Disk\&Ven\_SanDisk\&Prod\_Ultra\&Rev\_1.00\textbackslash{}4C530001230415112345\&0}
+  \item \textbf{Serial Number Univoco vs Generato da Windows}:
+  \item Se il \textbf{secondo carattere} del Serial Number è \texttt{\&} (es. \texttt{7\&1a2b3c4d\&0}), il dispositivo \textbf{NON possiede un seriale hardware univoco (iSerialNumber)}: Windows lo ha generato localmente in base alla porta USB.
+  \item Un seriale senza \texttt{\&} in seconda posizione (es. \texttt{4C530001230415112345\&0}, dove \texttt{\&0} finale è solo l'istanza LUN) è un \textbf{seriale hardware univoco}, utile per provare che \textbf{quella esatta chiavetta} è stata collegata anche su altri PC.
+  \item \textbf{VID \& PID}: \texttt{SYSTEM\textbackslash{}ControlSet00X\textbackslash{}Enum\textbackslash{}USB\textbackslash{}VID\_0781\&PID\_5581\textbackslash{}<SerialNumber>} (es. \texttt{VID\_0781} = SanDisk).
+\end{itemize}
+
+\subsection{Step 2 --- Prima Connessione (\texttt{SetupAPI.dev.log} e Properties \texttt{0064})}
+
+\begin{itemize}
+  \item \textbf{File}: \texttt{C:\textbackslash{}Windows\textbackslash{}inf\textbackslash{}setupapi.dev.log} (Windows Vista/7/10/11).
+  \item \textbf{ATTENZIONE AL FUSO ORARIO}: I timestamp in \texttt{setupapi.dev.log} sono registrati in \textbf{LOCAL TIME} del sistema, \textbf{non} in UTC!
+\end{itemize}
+
+\begin{lstlisting}
+>>>  [Device Install (Hardware initiated) - USB\VID_0781&PID_5581\4C530001230415112345]
+>>>  Section start 2026/05/12 09:42:18.312
+     dvi: {Plug and Play Service: Device Install for USBSTOR\DISK&VEN_SANDISK&PROD_ULTRA&REV_1.00\4C53...
+\end{lstlisting}
+
+\begin{itemize}
+  \item \textbf{Chiave Properties (Windows 8/10/11 --- UTC)}: \texttt{SYSTEM\textbackslash{}ControlSet00X\textbackslash{}Enum\textbackslash{}USBSTOR\textbackslash{}<Device>\textbackslash{}<Serial>\textbackslash{}Properties\textbackslash{}\{83da6326-97a6-4088-9453-a1923f573b29\}\textbackslash{}}
+  \item **\texttt{0064}\textbf{: }First Install Date** (UTC) --- corrisponde a \texttt{setupapi.dev.log}!
+  \item **\texttt{0066}\textbf{: }Last Arrival Date** (UTC) --- ultima connessione del dispositivo.
+  \item **\texttt{0067}\textbf{: }Last Removal Date** (UTC) --- ultima rimozione del dispositivo.
+\end{itemize}
+
+\begin{profbox}{Nota Accademica}
+\textbf{Trappola d'esame}: In \texttt{setupapi.dev.log} il timestamp è in \textbf{Local Time}, mentre nella chiave \texttt{Properties\textbackslash{}\{83da6326...\}\textbackslash{}0064} è in \textbf{UTC}. Inoltre, su Windows 10/11 i file \texttt{setupapi.dev.log} ruotano quando superano una certa dimensione (\texttt{setupapi.dev.YYYYMMDD\_HHMMSS.log}).
+\end{profbox}
+
+\subsection{Step 3 --- Mappatura Volume GUID, Drive Letter e Volume Name}
+
+\begin{enumerate}
+  \item **\texttt{SYSTEM\textbackslash{}MountedDevices}**: - Contiene valori \texttt{\textbackslash{}DosDevices\textbackslash{}E:} (lettera di unità) e \texttt{\textbackslash{}??\textbackslash{}Volume\{GUID\}}. - I dati binari (UTF-16LE) dei dispositivi rimovibili contengono il percorso \texttt{USBSTOR} incluso il \textbf{Serial Number} (\texttt{\_??\_USBSTOR\#Disk\&Ven\_SanDisk...\#4C530001230415112345\&0\#\{53f56307-...\}}). - \textbf{Attenzione}: \texttt{MountedDevices} memorizza solo l'\textbf{ultima} chiavetta che ha usato la lettera \texttt{E:}, ma i valori \texttt{\textbackslash{}??\textbackslash{}Volume\{GUID\}} persistono per ogni dispositivo.
+  \item **\texttt{SOFTWARE\textbackslash{}Microsoft\textbackslash{}Windows NT\textbackslash{}CurrentVersion\textbackslash{}EMDMgmt}\textbf{: - Popolata dal servizio ReadyBoost/SysMain (se attivo). Contiene il }Volume Name** (es. \texttt{BACKUP\_HR}) e il \textbf{Volume Serial Number (VSN)} in formato decimale (convertire in Hex per confrontarlo con i file \texttt{.lnk}!). - Esempio nome chiave: \texttt{\_??\_USBSTOR\#Disk\&Ven\_SanDisk...\#4C530001230415112345\&0\#\{...\}BACKUP\_HR\_314159265}
+  \item **\texttt{SOFTWARE\textbackslash{}Microsoft\textbackslash{}Windows Portable Devices\textbackslash{}Devices}\textbf{: - Mappa il seriale del dispositivo al }Volume Name** (\texttt{FriendlyName}) o alla \textbf{Drive Letter} (utile anche per smartphone MTP/PTP).
+\end{enumerate}
+
+\subsection{Step 4 --- Attribuzione all'Utente (\texttt{MountPoints2})}
+
+\begin{itemize}
+  \item \textbf{Percorso}: \texttt{NTUSER.DAT\textbackslash{}Software\textbackslash{}Microsoft\textbackslash{}Windows\textbackslash{}CurrentVersion\textbackslash{}Explorer\textbackslash{}MountPoints2\textbackslash{}\{Volume-GUID\}}
+  \item \textbf{Valore forense}: Se il \texttt{\{Volume-GUID\}} trovato in \texttt{SYSTEM\textbackslash{}MountedDevices} compare dentro \texttt{NTUSER.DAT} dell'utente \textbf{Alice}, dimostra che la chiavetta era collegata durante la sessione di \textbf{Alice}. Il \textit{LastWrite Time} della chiave \texttt{\{Volume-GUID\}} indica l'ultimo collegamento (o primo accesso) da parte di quell'utente.
+  \item Anche le \textbf{share di rete mappate} compaiono qui nel formato \texttt{\#\#ServerName\#ShareName} (es. \texttt{\#\#10.10.10.5\#Confidential}).
+\end{itemize}
+
+\subsection{Event Logs Correlati ai Dispositivi USB}
+
+\begin{itemize}
+  \item **\texttt{Microsoft-Windows-DriverFrameworks-UserMode/Operational.evtx}** (se abilitato): Event ID \texttt{2003}, \texttt{2004}, \texttt{2010} (connessione), \texttt{2100}/\texttt{2102} (disconnessione).
+  \item **\texttt{Microsoft-Windows-Partition/Diagnostic.evtx}\textbf{ (Windows 10/11, abilitato di default!): }Event ID \texttt{1006}\textbf{ registra }Make, Model, Serial Number, Capacity e VBR/MBR** ad ogni connessione/disconnessione!
+\end{itemize}
+
+\section{2. File Knowledge Artifacts: LNK Files (Windows Shortcut)}
+
+I file \texttt{.lnk} (Shell Link Binary Format, magic header \texttt{4C 00 00 00}) vengono creati \textbf{automaticamente} da Windows ogni volta che un utente apre un file locale o remoto (anche se il file originale viene poi cancellato o era su USB!).
+
+\subsection{Posizioni Principali dei file \texttt{.lnk}}
+
+\begin{itemize}
+  \item \texttt{C:\textbackslash{}Users\textbackslash{}<user>\textbackslash{}AppData\textbackslash{}Roaming\textbackslash{}Microsoft\textbackslash{}Windows\textbackslash{}Recent\textbackslash{}*.lnk}
+  \item \texttt{C:\textbackslash{}Users\textbackslash{}<user>\textbackslash{}AppData\textbackslash{}Roaming\textbackslash{}Microsoft\textbackslash{}Office\textbackslash{}Recent\textbackslash{}*.lnk}
+  \item Desktop, Start Menu, Taskbar.
+\end{itemize}
+
+\subsection{Anatomia Forense di un File \texttt{.lnk}}
+
+\begin{enumerate}
+  \item **Timestamps del file \texttt{.lnk} stesso (nel \texttt{\$MFT})\textbf{: - }Creation Time del \texttt{.lnk}\textbf{ = }Prima apertura\textbf{ del file target da parte dell'utente. - }Modification Time del \texttt{.lnk}\textbf{ = }Ultima apertura** del file target da parte dell'utente.
+  \item **Metadati interni al file \texttt{.lnk} (relativi al file TARGET)\textbf{: - }Target MACB Timestamps\textbf{ (Created, Accessed, Modified del file target al momento dell'apertura). - }Target File Size\textbf{ (dimensione in byte). - }Volume Information**: Drive Type (\texttt{Fixed}, \texttt{Removable}, \texttt{Network}), \textbf{Volume Label} (es. \texttt{USB\_DATA}), \textbf{Volume Serial Number (VSN)} in hex (es. \texttt{12B9-E401}). - \textbf{Local Base Path / Network Share}: percorso completo del target. - **Distributed Link Tracking (\texttt{TrackerDataBlock})\textbf{: - }NetBIOS Machine Name\textbf{ del computer su cui il file risiedeva quando è stato creato/aperto. - }Volume Object ID\textbf{ e }File Object ID\textbf{ (GUID Version 1 contenente il }MAC Address\textbf{ della scheda di rete negli ultimi 6 byte + timestamp di creazione dell'Object ID!). - }MFT Entry Number \& Sequence Number**: presenti nei \texttt{LinkTargetIDList} (\texttt{BEEF0004})!
+\end{enumerate}
+
+\begin{lstlisting}
+# Parsing di tutti i file .lnk di un profilo utente con LECmd (Eric Zimmerman)
+.\LECmd.exe -d "C:\Cases\CASE01\Users\Alice\AppData\Roaming\Microsoft\Windows\Recent" `
+            --csv "C:\Cases\CASE01\CSV" --csvf "LNK_Alice.csv" --all
+\end{lstlisting}
+
+\begin{profbox}{Nota Accademica}
+\textbf{Trappola d'esame}: Un file \texttt{.lnk} contiene \textbf{due set distinti di timestamp}: i timestamp del **file \texttt{.lnk} su disco*\textit{ (Created = }prima\textit{ apertura del documento, Modified = }ultima\textit{ apertura) e i timestamp }\textit{interni}\textit{ (Created/Modified/Accessed del }file target* originale). Confonderli è uno degli errori più testati al GCFE!
+\end{profbox}
+
+\section{3. Jump Lists (Automatic \& Custom Destinations)}
+
+Introdotte da Windows 7, le Jump Lists tengono traccia dei file recenti e fissati (pinned) \textbf{per singola applicazione} (identificata da un \textbf{AppID} hash a 64-bit).
+
+\par\vspace{4pt}
+{\footnotesize
+\begin{tabularx}{\textwidth}{>{\raggedright\arraybackslash}p{0.24\textwidth} >{\raggedright\arraybackslash}p{0.28\textwidth} >{\raggedright\arraybackslash}X}
+\toprule
+\textbf{Tipo} & \textbf{Percorso} & \textbf{Formato Interno} \\
+\midrule
+\textbf{Automatic Destinations} & \texttt{C:\textbackslash{}Users\textbackslash{}<user>\textbackslash{}AppData\textbackslash{}Roaming\textbackslash{}Microsoft\textbackslash{}Windows\textbackslash{}Recent\textbackslash{}AutomaticDestinations\textbackslash{}<AppID>.automaticDestinations-ms} & \textbf{OLE Compound File (MS-CFB)}: contiene stream numerati in esadecimale (ciascuno è un **file \texttt{.lnk} completo\textbf{!) + uno stream speciale chiamato }\texttt{DestList}**. \\
+\textbf{Custom Destinations} & \texttt{C:\textbackslash{}Users\textbackslash{}<user>\textbackslash{}AppData\textbackslash{}Roaming\textbackslash{}Microsoft\textbackslash{}Windows\textbackslash{}Recent\textbackslash{}CustomDestinations\textbackslash{}<AppID>.customDestinations-ms} & File binario creato dall'applicazione stessa contenente una sequenza di strutture \texttt{.lnk} (es. file pinned o categorie custom di Chrome/Office). \\
+\bottomrule
+\end{tabularx}}
+\par\vspace{4pt}
+\subsection{Valore Forense dello Stream \texttt{DestList}}
+
+Lo stream \texttt{DestList} nelle Automatic Destinations aggiunge metadati non presenti nei normali \texttt{.lnk}:
+
+\begin{itemize}
+  \item \textbf{Access Count} (quante volte quel file è stato aperto con quella specifica applicazione).
+  \item \textbf{Last Recorded Access Timestamp} (UTC).
+  \item \textbf{Pin Status} (se l'utente ha fissato il file nella Jump List).
+  \item \textbf{NetBIOS Hostname} e \textbf{Droid Volume/File ID}.
+  \item \textbf{Nota critica}: Anche se un utente svuota la cartella \texttt{Recent}, spesso le Jump Lists o le loro copie nelle VSS sopravvivono. Esempi di AppID celebri: \texttt{9b9cdc69c1c24e2b} (Notepad), \texttt{f01b4d95cf55d32a} (Windows Explorer), \texttt{5f7b5f1e01b83767} (Quick Access / Frequent Folders).
+\end{itemize}
+
+\begin{lstlisting}
+# Parsing completo Jump Lists con JLECmd (Eric Zimmerman)
+.\JLECmd.exe -d "C:\Cases\CASE01\Users\Alice\AppData\Roaming\Microsoft\Windows\Recent" `
+             --csv "C:\Cases\CASE01\CSV" --csvf "JumpLists_Alice.csv" -q
+\end{lstlisting}
+
+\section{4. Recycle Bin Forensics (\texttt{\$I} e \texttt{\$R})}
+
+Quando un utente elimina un file tramite Windows Explorer (tasto \texttt{Canc}, \textbf{non} \texttt{Shift+Canc} e \textbf{non} da \texttt{cmd.exe}/\texttt{del} o da chiavetta USB rimovibile), il file viene spostato in: \texttt{C:\textbackslash{}\$Recycle.Bin\textbackslash{}<SID>\textbackslash{}}
+
+Per ogni file o cartella eliminata vengono creati \textbf{due file} con lo stesso identificativo casuale a 6 caratteri (es. \texttt{A1B2C3}):
+
+\begin{enumerate}
+  \item **\texttt{\$R<6chars>.<ext>}\textbf{: il }contenuto originale** del file (o la directory con tutto il suo contenuto).
+  \item **\texttt{\$I<6chars>.<ext>}\textbf{: il file di }metadati** creato al momento della cancellazione.
+\end{enumerate}
+
+\subsection{Struttura Binaria del File \texttt{\$I} (Vista/7/8 vs Windows 10/11)}
+
+\par\vspace{4pt}
+{\footnotesize
+\begin{tabularx}{\textwidth}{>{\raggedright\arraybackslash}p{0.20\textwidth} >{\raggedright\arraybackslash}p{0.22\textwidth} >{\raggedright\arraybackslash}p{0.24\textwidth} >{\raggedright\arraybackslash}X}
+\toprule
+\textbf{Offset} & \textbf{Dimensione} & \textbf{Versione \texttt{0x01} (Vista / 7 / 8.1)} & \textbf{Versione \texttt{0x02} (Windows 10 / 11)} \\
+\midrule
+\texttt{0x00} & 8 byte & Header Version = \texttt{0x0000000000000001} & Header Version = \texttt{0x0000000000000002} \\
+\texttt{0x08} & 8 byte & \textbf{Original File Size} (little-endian int64) & \textbf{Original File Size} (little-endian int64) \\
+\texttt{0x10} & 8 byte & \textbf{Deletion Timestamp} (Windows FILETIME UTC) & \textbf{Deletion Timestamp} (Windows FILETIME UTC) \\
+\texttt{0x18} & 4 byte & \textit{(inizio path UTF-16LE, fisso 520 byte)} & \textbf{Path Length} (numero di caratteri UTF-16LE incluso null) \\
+\texttt{0x1C} & Variabile & \textit{(continuazione path)} & \textbf{Original File Path} (UTF-16LE, lunghezza variabile) \\
+\bottomrule
+\end{tabularx}}
+\par\vspace{4pt}
+\begin{lstlisting}
+# Parsing Recycle Bin con RBCmd (Eric Zimmerman)
+.\RBCmd.exe -d "C:\Cases\CASE01\$Recycle.Bin" --csv "C:\Cases\CASE01\CSV" --csvf "RecycleBin.csv"
+\end{lstlisting}
+
+\begin{profbox}{Nota Accademica}
+\textbf{Trappola d'esame}: Se un utente \textbf{svuota il Cestino}, il file \texttt{\$R} viene cancellato (i suoi cluster possono essere sovrascritti), ma spesso il piccolo file \texttt{\$I} (o il suo record residente nel \texttt{\$MFT}) rimane recuperabile! Trovare un \texttt{\$I} orfano senza \texttt{\$R} dimostra comunque \textbf{quando} il file è stato cestinato, la sua \textbf{dimensione originale} e il suo \textbf{percorso completo}. Viceversa, trovare un \texttt{\$R} senza \texttt{\$I} accade raramente (es. ripristino parziale o cancellazione selettiva).
+\end{profbox}
+
+\section{5. Tabella Comparativa: File \& Folder Knowledge Artifacts}
+
+\par\vspace{4pt}
+{\footnotesize
+\begin{tabularx}{\textwidth}{>{\raggedright\arraybackslash}p{0.16\textwidth} >{\raggedright\arraybackslash}X >{\raggedright\arraybackslash}X >{\raggedright\arraybackslash}X >{\raggedright\arraybackslash}X}
+\toprule
+\textbf{Artefatto} & \textbf{Cosa Prova} & \textbf{Mostra File su USB/Rete?} & \textbf{Sopravvive alla Cancellazione del Target?} & \textbf{Contiene Access/Run Count?} \\
+\midrule
+\textbf{LNK Files} & Apertura di un file specifico (prima e ultima volta) & \textbf{Sì} (con VSN e NetBIOS) & \textbf{Sì} & No \\
+**Jump Lists (\texttt{DestList})** & Apertura file tramite una specifica applicazione (AppID) & \textbf{Sì} & \textbf{Sì} & \textbf{Sì} \\
+\textbf{Shellbags} & Navigazione di una \textbf{cartella} in Explorer (non singoli file!) & \textbf{Sì} (anche ZIP e SMB) & \textbf{Sì} & No \\
+**Recycle Bin (\texttt{\$I}/\texttt{\$R})** & Cancellazione interattiva di file/cartelle locali + SID utente & No (USB non usa \texttt{\$Recycle.Bin} su C:) & **\texttt{\$I} sì** (anche se \texttt{\$R} è rimosso) & No \\
+**\texttt{RecentDocs} / \texttt{OpenSavePidlMRU}** & Apertura/salvataggio file via Explorer o Dialog Box & \textbf{Sì} & \textbf{Sì} & No (solo ordine MRU) \\
+\bottomrule
+\end{tabularx}}
+\par\vspace{4pt}
+
+\end{document}

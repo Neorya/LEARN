@@ -1,0 +1,163 @@
+\documentclass[aspectratio=169,10pt]{beamer}
+\usetheme{Madrid}
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage[italian]{babel}
+\usepackage{lmodern}
+\usepackage{booktabs}
+\usepackage{tabularx}
+\usepackage{array}
+\usepackage{xcolor}
+\usepackage{listings}
+
+\definecolor{navy}{HTML}{0F172A}
+\definecolor{academicblue}{HTML}{1D4ED8}
+\definecolor{tealaccent}{HTML}{0F766E}
+\definecolor{warmorange}{HTML}{C2410C}
+\definecolor{softbg}{HTML}{F1F5F9}
+
+\setbeamercolor{palette primary}{bg=navy,fg=white}
+\setbeamercolor{palette secondary}{bg=academicblue,fg=white}
+\setbeamercolor{palette tertiary}{bg=tealaccent,fg=white}
+\setbeamercolor{structure}{fg=academicblue}
+\setbeamercolor{frametitle}{bg=navy,fg=white}
+\setbeamercolor{title}{bg=navy,fg=white}
+\setbeamercolor{block title}{bg=academicblue,fg=white}
+\setbeamercolor{block body}{bg=softbg,fg=black}
+\setbeamercolor{block title example}{bg=tealaccent,fg=white}
+\setbeamercolor{block title alerted}{bg=warmorange,fg=white}
+\setbeamertemplate{navigation symbols}{}
+
+\lstset{
+    basicstyle=\ttfamily\scriptsize,
+    backgroundcolor=\color{softbg},
+    frame=single,
+    rulecolor=\color{navy!25},
+    breaklines=true,
+    columns=fullflexible
+}
+
+\title[02 KUBERNETES --- Lez. 04]{Lezione 04: Modulo 03: Kubernetes Networking --- CNI, Services, CoreDNS, Ingress e Gateway API}
+\subtitle{Corso Universitario --- 02 KUBERNETES}
+\author[Accademia LEARN]{Accademia LEARN}
+\institute[LEARN]{Materiale Didattico Ufficiale}
+\date{A.A. 2026/2027}
+
+\begin{document}
+
+\begin{frame}
+    \titlepage
+\end{frame}
+
+\begin{frame}{Agenda della Lezione 04}
+    \begin{enumerate}
+        \item 1. I 3 Assiomi del Modello di Rete Kubernetes e la CNI
+        \item 2. Perché Servono i \texttt{Services}? L'Astrazione dell'IP Stabile (L4 Load Balancing)
+        \item 3. I 4 Tipi di \texttt{Service} (+ \texttt{Headless Service}): Matrice Decisionale
+        \item 4. Service Discovery con CoreDNS: L'Anatomia del FQDN
+        \item 5. Routing Layer-7 (HTTP/HTTPS): \texttt{Ingress} vs \texttt{Gateway API}
+    \end{enumerate}
+\end{frame}
+
+\begin{frame}[fragile,allowframebreaks]{Inquadramento e Obiettivi}
+\begin{exampleblock}{Nota Accademica}
+\textbf{Obiettivo per il System Designer}: In Docker su singolo nodo i container usano porte mappate con NAT (\texttt{-p 8080:80}). Su un cluster di 100 server, il port mapping con NAT su ogni nodo è un incubo di conflitti di porte. Kubernetes adotta un modello radicalmente diverso: il modello \textbf{Flat Network "IP-per-Pod"} tramite plugin \textbf{CNI}, accoppiato a IP virtuali stabili (\textbf{Services}), Service Discovery DNS (\textbf{CoreDNS}) e routing L7 (\textbf{Ingress / Gateway API}).
+\end{exampleblock}
+\end{frame}
+
+\begin{frame}[fragile,allowframebreaks]{1. I 3 Assiomi del Modello di Rete Kubernetes e la CNI}
+Kubernetes impone \textbf{3 regole fondamentali} che ogni rete cluster deve soddisfare:\par\smallskip
+\begin{enumerate}
+  \item \textbf{Ogni Pod ottiene il proprio indirizzo IP unico nel cluster} (condiviso da tutti i container dentro quel Pod).
+  \item \textbf{Qualsiasi Pod può comunicare direttamente con qualsiasi altro Pod} su qualsiasi nodo del cluster usando quell'IP \textbf{senza NAT} (il Pod A vede come IP sorgente il vero IP del Pod B!).
+  \item **Qualsiasi Agente su un Nodo (\texttt{kubelet}) può comunicare con tutti i Pod** su quel nodo.
+\end{enumerate}
+\medskip\textbf{\textcolor{academicblue}{Chi realizza questa rete cross-node? La CNI (Container Network Interface)}}\par\smallskip
+Kubernetes non implementa da solo la rete tra nodi: delega a un plugin \textbf{CNI} installato come \texttt{DaemonSet}:\par\smallskip
+\par\vspace{4pt}
+{\scriptsize
+\begin{tabularx}{\textwidth}{>{\raggedright\arraybackslash}p{0.24\textwidth} >{\raggedright\arraybackslash}p{0.28\textwidth} >{\raggedright\arraybackslash}X}
+\toprule
+\textbf{Plugin CNI} & \textbf{Come funziona sotto il cofano} & \textbf{Quando sceglierlo (Lente del System Designer)} \\
+\midrule
+\textbf{Flannel} & Crea una semplice rete Overlay Layer-3 incapsulata in pacchetti UDP \textbf{VXLAN} tra i nodi. & Semplice e leggero per piccoli cluster o lab, ma **NON supporta le \texttt{NetworkPolicy}** (nessun firewall tra Pod!). \\
+\textbf{Calico} & Usa routing \textbf{BGP Layer-3 puro} (senza overhead VXLAN se i nodi sono sulla stessa rete L2) o IP-in-IP/VXLAN + \texttt{iptables}/\texttt{eBPF} per la sicurezza. & \textbf{Standard enterprise storico}: altissime prestazioni e supporto avanzato alle \texttt{NetworkPolicy}. \\
+\textbf{Cilium (eBPF)} & Sostituisce completamente \texttt{iptables} e \texttt{kube-proxy} iniettando bytecode \textbf{eBPF direttamente nel kernel Linux} a livello socket/XDP! & \textbf{Lo stato dell'arte Cloud-Native moderno}: throughput elevatissimo, \texttt{NetworkPolicy} fino al Layer-7 (filtra per metodo HTTP/path/gRPC!), osservabilità \textbf{Hubble} e crittografia WireGuard trasparente. \\
+\bottomrule
+\end{tabularx}}
+\par\vspace{4pt}
+\end{frame}
+
+\begin{frame}[fragile,allowframebreaks]{2. Perché Servono i \texttt{Services}? L'Astrazione dell'IP Stabile (L4 Load Balancing)}
+I Pod sono \textbf{mortali ed effimeri}: ogni volta che fai un nuovo deploy o che un Pod muore e viene ricreato da un \texttt{Deployment}, il nuovo Pod nasce con un \textbf{indirizzo IP completamente diverso}! Se il frontend chiamasse direttamente l'IP del Pod backend (\texttt{10.244.2.18}), al primo deploy il sistema smetterebbe di funzionare.\par\smallskip
+Un **\texttt{Service}** risolve questo problema creando:\par\smallskip
+\begin{enumerate}
+  \item Un **Indirizzo IP Virtuale Stabile (\texttt{ClusterIP})\textbf{ e un }Nome DNS fisso** che non cambiano mai per tutta la vita del servizio.
+  \item Un \textbf{Load Balancer L4 distribuito} nel kernel di ogni nodo che seleziona dinamicamente tutti i Pod \texttt{Ready} che corrispondono al \texttt{selector} di etichette (\texttt{app: orders-api}).
+\end{enumerate}
+\end{frame}
+
+\begin{frame}[fragile,allowframebreaks]{3. I 4 Tipi di \texttt{Service} (+ \texttt{Headless Service}): Matrice Decisionale}
+\par\vspace{4pt}
+{\scriptsize
+\begin{tabularx}{\textwidth}{>{\raggedright\arraybackslash}p{0.20\textwidth} >{\raggedright\arraybackslash}p{0.22\textwidth} >{\raggedright\arraybackslash}p{0.24\textwidth} >{\raggedright\arraybackslash}X}
+\toprule
+\textbf{Tipo di Service} & \textbf{Visibilità} & \textbf{Come funziona} & \textbf{Quando usarlo nel System Design} \\
+\midrule
+**\texttt{ClusterIP}*\textit{ }(Default)* & \textbf{Solo Interna al Cluster} & Assegna un IP virtuale interno (es. \texttt{10.96.x.x}) raggiungibile solo dagli altri Pod del cluster. & \textbf{Il 90\% dei tuoi microservizi}: API backend interne, cache Redis, code RabbitMQ, servizi che ricevono traffico solo dall'Ingress Gateway. \\
+**\texttt{NodePort}** & \textbf{Esterna} su \texttt{<Qualsiasi\_Node\_IP>:<30000-32767>} & Apre una porta statica nel range \texttt{30000-32767} su \textbf{tutti i Worker Nodes} del cluster e inoltra il traffico al \texttt{ClusterIP}. & Test rapidi, integrazione con un Load Balancer hardware on-premise esterno, mai da esporre direttamente agli utenti finali in produzione. \\
+**\texttt{LoadBalancer}** & \textbf{Esterna tramite Cloud Provider} (AWS NLB/ALB, GCP, MetalLB) & Estende \texttt{NodePort} chiedendo automaticamente via API al Cloud Provider di provisionare un Load Balancer pubblico con IP dedicato. & Esporre \textbf{un singolo Ingress Controller / API Gateway} (altrimenti usare 50 Service \texttt{LoadBalancer} per 50 microservizi ti costerebbe 50 Load Balancer cloud fatturati separatamente!). \\
+**\texttt{Headless Service}** (\texttt{clusterIP: None}) & \textbf{Solo Interna (Accesso diretto ai singoli Pod)} & Non assegna alcun IP virtuale di load balancing! Quando interroghi il DNS del Service, \textbf{CoreDNS restituisce direttamente gli IP individuali dei singoli Pod} (e crea record DNS dedicati \texttt{db-0.db-svc}, \texttt{db-1.db-svc}). & **Obbligatorio per gli \texttt{StatefulSet}** (database clustered dove il client deve distinguere il nodo Primary \texttt{db-0} dalle Read Replicas \texttt{db-1} e \texttt{db-2}!). \\
+\bottomrule
+\end{tabularx}}
+\par\vspace{4pt}
+\end{frame}
+
+\begin{frame}[fragile,allowframebreaks]{4. Service Discovery con CoreDNS: L'Anatomia del FQDN}
+Ogni Pod ha \texttt{/etc/resolv.conf} configurato per interrogare \textbf{CoreDNS}, il server DNS interno del cluster. Ogni \texttt{Service} creato in Kubernetes ottiene automaticamente un record DNS completo (\textbf{FQDN}):\par\smallskip
+\$\$\textbackslash{}texttt\{<service-name>.\textbackslash{}textbf\{<namespace>\}.svc.cluster.local\}\$\$\par\smallskip
+\begin{itemize}
+  \item **Se due servizi sono nello STESSO Namespace (\texttt{production})**: Basta chiamare il nome breve: \texttt{http://orders-service:8000} (grazie ai \texttt{search} domains in \texttt{/etc/resolv.conf}).
+  \item **Se il servizio si trova in un ALTRO Namespace (\texttt{shared-infra})**: Basta aggiungere il nome del namespace: \texttt{http://redis-cache.shared-infra:6379} (o il FQDN completo \texttt{redis-cache.shared-infra.svc.cluster.local}).
+\end{itemize}
+\end{frame}
+
+\begin{frame}[fragile,allowframebreaks]{5. Routing Layer-7 (HTTP/HTTPS): \texttt{Ingress} vs \texttt{Gateway API}}
+Un \texttt{Service} di tipo \texttt{LoadBalancer} lavora a \textbf{Layer-4 (TCP/UDP)}: non capisce gli URL HTTP (\texttt{/api/users} vs \texttt{/api/orders}), non legge gli Host header (\texttt{api.miosito.it} vs \texttt{app.miosito.it}) e non gestisce certificati TLS Let's Encrypt automatici (\texttt{cert-manager}).\par\smallskip
+Per gestire il traffico HTTP/HTTPS dall'esterno verso decine di microservizi interni usando \textbf{un solo indirizzo IP pubblico}, si usa un \textbf{Reverse Proxy Layer-7} dentro il cluster (\textbf{Ingress Controller} come Nginx, Traefik, Envoy):\par\smallskip
+\medskip\textbf{\textcolor{academicblue}{Esempio di Manifesto \texttt{Ingress} con TLS}}\par\smallskip
+\begin{lstlisting}
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: ecommerce-ingress
+  namespace: production
+  annotations:
+    cert-manager.io/cluster-issuer: "letsencrypt-prod"
+spec:
+  ingressClassName: nginx
+  tls:
+    - hosts:
+        - api.shop.com
+      secretName: api-shop-tls-cert
+  rules:
+    - host: api.shop.com
+      http:
+# ...
+\end{lstlisting}
+\begin{exampleblock}{Nota del Professore}
+**L'Evoluzione Moderna: Da \texttt{Ingress} alla \texttt{Gateway API}**\\ L'oggetto \texttt{Ingress} storico è semplice ma limitato (richiede decine di \texttt{annotations} proprietarie diverse tra Nginx, Traefik o AWS ALB per fare canary traffic splitting, header manipulation o mTLS).\\ La nuova specifica ufficiale **\texttt{Gateway API}** di Kubernetes separa i ruoli organizzativi in oggetti distinti e tipizzati:\\ \textit{ }*\texttt{GatewayClass} \& \texttt{Gateway}** (gestiti dal team Platform/Infra: definiscono le porte, gli IP e i certificati TLS).\\ \textit{ }*\texttt{HTTPRoute} / \texttt{GRPCRoute}** (gestiti dai singoli team di sviluppo: definiscono le rotte dei propri microservizi, i pesi Canary \texttt{90\% v1 / 10\% v2}, i retry e gli header, senza bisogno di annotations proprietarie!).
+\end{exampleblock}
+\end{frame}
+
+\begin{frame}{Riepilogo e Prossimi Passi}
+    \begin{exampleblock}{Metodo di Studio Universitario}
+        \begin{enumerate}
+            \item Rileggi la \textbf{Dispensa PDF} completa e gli appunti Markdown del capitolo.
+            \item Esegui i laboratori pratici nella cartella \texttt{labs/} del corso.
+            \item Mettiti alla prova con i quesiti in \texttt{exam\_prep/} (se presenti) e consulta i testi in \texttt{BOOKS\_FREE\_PDF/}.
+        \end{enumerate}
+    \end{exampleblock}
+\end{frame}
+
+\end{document}

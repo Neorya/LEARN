@@ -1,0 +1,154 @@
+\documentclass[aspectratio=169,10pt]{beamer}
+\usetheme{Madrid}
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage[italian]{babel}
+\usepackage{lmodern}
+\usepackage{booktabs}
+\usepackage{tabularx}
+\usepackage{array}
+\usepackage{xcolor}
+\usepackage{listings}
+
+\definecolor{navy}{HTML}{0F172A}
+\definecolor{academicblue}{HTML}{1D4ED8}
+\definecolor{tealaccent}{HTML}{0F766E}
+\definecolor{warmorange}{HTML}{C2410C}
+\definecolor{softbg}{HTML}{F1F5F9}
+
+\setbeamercolor{palette primary}{bg=navy,fg=white}
+\setbeamercolor{palette secondary}{bg=academicblue,fg=white}
+\setbeamercolor{palette tertiary}{bg=tealaccent,fg=white}
+\setbeamercolor{structure}{fg=academicblue}
+\setbeamercolor{frametitle}{bg=navy,fg=white}
+\setbeamercolor{title}{bg=navy,fg=white}
+\setbeamercolor{block title}{bg=academicblue,fg=white}
+\setbeamercolor{block body}{bg=softbg,fg=black}
+\setbeamercolor{block title example}{bg=tealaccent,fg=white}
+\setbeamercolor{block title alerted}{bg=warmorange,fg=white}
+\setbeamertemplate{navigation symbols}{}
+
+\lstset{
+    basicstyle=\ttfamily\scriptsize,
+    backgroundcolor=\color{softbg},
+    frame=single,
+    rulecolor=\color{navy!25},
+    breaklines=true,
+    columns=fullflexible
+}
+
+\title[OSCP PEN200 --- Lez. 04]{Lezione 04: 04 --- Linux Privilege Model \& Hardening}
+\subtitle{Corso Universitario --- OSCP PEN200}
+\author[Accademia LEARN]{Accademia LEARN}
+\institute[LEARN]{Materiale Didattico Ufficiale}
+\date{A.A. 2026/2027}
+
+\begin{document}
+
+\begin{frame}
+    \titlepage
+\end{frame}
+
+\begin{frame}{Agenda della Lezione 04}
+    \begin{enumerate}
+        \item Obiettivi del Modulo
+        \item 1. Modello dei Privilegi su Linux
+        \item 2. Principali Aree di Audit dei Privilegi
+        \item 3. Comandi di Audit Difensivo Locale
+        \item 4. Hardening di \texttt{sudoers} e Servizi
+        \item 5. Checklist Rapida di Hardening Linux
+    \end{enumerate}
+\end{frame}
+
+\begin{frame}[fragile,allowframebreaks]{Obiettivi del Modulo}
+\begin{itemize}
+  \item Comprendere il modello di controllo degli accessi Linux (UID/GID, bit speciali, POSIX capabilities, namespace).
+  \item Identificare configurazioni errate comuni che compromettono la separazione dei privilegi.
+  \item Applicare tecniche di audit locale e hardening di sistema e container.
+\end{itemize}
+\end{frame}
+
+\begin{frame}[fragile,allowframebreaks]{1. Modello dei Privilegi su Linux}
+Linux separa i privilegi tra utenti ordinari e superutente (\texttt{UID 0}), integrando meccanismi granulari come le \textbf{POSIX Capabilities} e l'isolamento tramite \textbf{namespace} e \textbf{cgroups}.\par\smallskip
+\begin{lstlisting}
++-------------------------------------------------------+
+| Utente / Processo (UID, EUID, GID, Gruppi secondari)  |
++---------------------------+---------------------------+
+                            |
+        +-------------------+-------------------+
+        v                   v                   v
+[Permessi Filesystem] [Capabilities]    [Policy / MAC]
+(rwx, SUID, SGID)     (cap_net_bind...) (AppArmor/SELinux)
+\end{lstlisting}
+\end{frame}
+
+\begin{frame}[fragile,allowframebreaks]{2. Principali Aree di Audit dei Privilegi}
+\par\vspace{4pt}
+{\scriptsize
+\begin{tabularx}{\textwidth}{>{\raggedright\arraybackslash}p{0.20\textwidth} >{\raggedright\arraybackslash}p{0.22\textwidth} >{\raggedright\arraybackslash}p{0.24\textwidth} >{\raggedright\arraybackslash}X}
+\toprule
+\textbf{Area} & \textbf{Meccanismo Linux} & \textbf{Rischio di Configurazione Errata} & \textbf{Contromisura Difensiva} \\
+\midrule
+\textbf{SUID / SGID} & Esecuzione con EUID/EGID del proprietario del file & Binari con bit SUID non necessari che consentono letture/scritture arbitrarie & Rimuovere SUID superflui (\texttt{chmod u-s}), montare partizioni con \texttt{nosuid} \\
+\textbf{Capabilities} & Privilegi kernel granulari per singolo binario & Assegnazione eccessiva (es. \texttt{cap\_setuid}, \texttt{cap\_dac\_override}) su interpreti & Verificare con \texttt{getcap} e limitare alle sole capability minime \\
+\textbf{Cron \& Timer} & Esecuzione pianificata di task di sistema & Script eseguiti da \texttt{root} ma scrivibili da utenti non privilegiati o con \texttt{PATH} relativo & Usare percorsi assoluti, permessi \texttt{700}/\texttt{750} e ownership \texttt{root:root} \\
+\textbf{Variabile PATH} & Risoluzione dei comandi privi di percorso assoluto & Inclusione di directory scrivibili (o \texttt{.}) prima delle directory di sistema & Impostare \texttt{secure\_path} in \texttt{sudoers} e usare percorsi assoluti negli script \\
+\textbf{Container (Docker/LXD)} & Isolamento processi tramite namespace & Appartenenza di utenti non fidati a gruppi di gestione daemon (\texttt{docker}, \texttt{lxd}) & Trattare l'accesso al daemon come privilegiato; usare rootless container \\
+\bottomrule
+\end{tabularx}}
+\par\vspace{4pt}
+\end{frame}
+
+\begin{frame}[fragile,allowframebreaks]{3. Comandi di Audit Difensivo Locale}
+Questi comandi consentono all'amministratore o all'auditor di verificare la postura di sicurezza dell'host:\par\smallskip
+\begin{lstlisting}
+# Identita corrente e gruppi assegnati
+id
+
+# Verifica permessi sudo configurati per l'utente corrente
+sudo -l
+
+# Ricerca file con bit SUID impostato sul filesystem
+find / -perm -4000 -type f 2>/dev/null
+
+# Inventario delle POSIX capabilities assegnate ai binari
+getcap -r / 2>/dev/null
+
+# Controllo dei job pianificati di sistema
+ls -la /etc/cron* /etc/crontab
+\end{lstlisting}
+\end{frame}
+
+\begin{frame}[fragile,allowframebreaks]{4. Hardening di \texttt{sudoers} e Servizi}
+\begin{itemize}
+  \item **Principio del minimo privilegio in \texttt{/etc/sudoers}**:
+  \item Evitare wildcard ampie nei percorsi o comandi che permettono di invocare editor o pager con shell secondarie.
+  \item Verificare sempre la sintassi con \texttt{visudo -c}.
+  \item **Hardening dei servizi \texttt{systemd}**:
+  \item Applicare direttive di sandboxing nelle unit file: \texttt{NoNewPrivileges=yes}, \texttt{ProtectSystem=strict}, \texttt{PrivateTmp=yes}, \texttt{User=<service-user>}.
+\end{itemize}
+\begin{exampleblock}{Nota Accademica}
+\textbf{Trappola d'esame}: Un utente che appartiene a gruppi amministrativi indiretti (come \texttt{adm}, \texttt{disk}, \texttt{docker} o \texttt{lxd}) o che può modificare uno script richiamato da un timer \texttt{systemd} rappresenta un rischio equivalente a una configurazione \texttt{sudo} permissiva. Controllare sempre gruppi, timer, permessi delle directory padre e mount options (\texttt{/etc/fstab}).
+\end{exampleblock}
+\end{frame}
+
+\begin{frame}[fragile,allowframebreaks]{5. Checklist Rapida di Hardening Linux}
+\begin{enumerate}
+  \item Mantenere il kernel e i pacchetti di sistema aggiornati alle ultime patch di sicurezza.
+  \item Applicare \texttt{nosuid,nodev,noexec} sulle partizioni temporanee (\texttt{/tmp}, \texttt{/var/tmp}, \texttt{/dev/shm}).
+  \item Revisionare periodicamente i binari SUID e le capabilities con una baseline approvata.
+  \item Abilitare e verificare i profili MAC (AppArmor o SELinux) in modalità enforcing.
+\end{enumerate}
+\end{frame}
+
+\begin{frame}{Riepilogo e Prossimi Passi}
+    \begin{exampleblock}{Metodo di Studio Universitario}
+        \begin{enumerate}
+            \item Rileggi la \textbf{Dispensa PDF} completa e gli appunti Markdown del capitolo.
+            \item Esegui i laboratori pratici nella cartella \texttt{labs/} del corso.
+            \item Mettiti alla prova con i quesiti in \texttt{exam\_prep/} (se presenti) e consulta i testi in \texttt{BOOKS\_FREE\_PDF/}.
+        \end{enumerate}
+    \end{exampleblock}
+\end{frame}
+
+\end{document}

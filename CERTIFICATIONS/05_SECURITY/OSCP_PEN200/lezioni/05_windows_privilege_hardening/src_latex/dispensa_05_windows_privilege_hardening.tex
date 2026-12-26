@@ -1,0 +1,155 @@
+\documentclass[11pt,a4paper]{article}
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage[italian]{babel}
+\usepackage{lmodern}
+\usepackage[margin=2.0cm, headheight=15pt]{geometry}
+\usepackage{xcolor}
+\usepackage[most]{tcolorbox}
+\usepackage{listings}
+\usepackage{fancyhdr}
+\usepackage{hyperref}
+\usepackage{booktabs}
+\usepackage{tabularx}
+\usepackage{array}
+\usepackage{enumitem}
+
+\definecolor{navy}{HTML}{0F172A}
+\definecolor{academicblue}{HTML}{1D4ED8}
+\definecolor{tealaccent}{HTML}{0F766E}
+\definecolor{warmorange}{HTML}{C2410C}
+\definecolor{dangerred}{HTML}{B91C1C}
+\definecolor{slate}{HTML}{334155}
+\definecolor{codebg}{HTML}{F8FAFC}
+\definecolor{bluebg}{HTML}{EFF6FF}
+\definecolor{tealbg}{HTML}{F0FDFA}
+\definecolor{warnbg}{HTML}{FFF7ED}
+\definecolor{redbg}{HTML}{FEF2F2}
+
+\hypersetup{colorlinks=true, linkcolor=academicblue, urlcolor=tealaccent}
+\lstset{
+    basicstyle=\ttfamily\footnotesize,
+    backgroundcolor=\color{codebg},
+    frame=single,
+    rulecolor=\color{slate!30},
+    breaklines=true,
+    columns=fullflexible,
+    keepspaces=true,
+    xleftmargin=4pt,
+    xrightmargin=4pt
+}
+
+\pagestyle{fancy}\fancyhf{}
+\fancyhead[L]{\textcolor{slate}{\small\textbf{OSCP PEN200 --- Lezione 05}}}
+\fancyhead[R]{\textcolor{slate}{\small 05 --- Windows Privilege Model \& Hardening}}
+\fancyfoot[C]{\textcolor{slate}{\small Accademia LEARN --- Pagina \thepage}}
+\renewcommand{\headrulewidth}{0.4pt}
+
+\newtcolorbox{defbox}[1]{colback=bluebg, colframe=academicblue, fonttitle=\bfseries, title={#1}, arc=3pt, boxrule=0.8pt, breakable}
+\newtcolorbox{profbox}[1]{colback=tealbg, colframe=tealaccent, fonttitle=\bfseries, title={#1}, arc=3pt, boxrule=0.8pt, breakable}
+\newtcolorbox{trapbox}[1]{colback=redbg, colframe=dangerred, fonttitle=\bfseries, title={#1}, arc=3pt, boxrule=0.8pt, breakable}
+
+\setlength{\parskip}{0.5em}
+\setlength{\parindent}{0pt}
+\setlist[itemize]{leftmargin=1.4em, itemsep=2pt, topsep=3pt}
+\setlist[enumerate]{leftmargin=1.6em, itemsep=2pt, topsep=3pt}
+
+\begin{document}
+
+\begin{tcolorbox}[colback=navy, colframe=navy, coltext=white, arc=4pt, boxrule=0pt, top=11pt, bottom=11pt, left=14pt, right=14pt]
+    {\small\texttt{ACCADEMIA LEARN --- CORSO UNIVERSITARIO: OSCP PEN200}}\\[0.25cm]
+    {\LARGE\bfseries Lezione 05: 05 --- Windows Privilege Model \& Hardening}\\[0.25cm]
+    {\small\textcolor{cyan!70!white}{Dispensa Accademica \LaTeX/PDF $\bullet$ Sorgente: \texttt{docs/05\_windows\_privilege\_hardening.md}}}
+\end{tcolorbox}
+
+\tableofcontents
+\vspace{0.35cm}
+
+\section{Obiettivi del Modulo}
+
+\begin{itemize}
+  \item Comprendere l'architettura di sicurezza Windows: SID, Access Token, privilegi di sistema e ACL NTFS/Registry.
+  \item Identificare le principali configurazioni errate di servizi, percorsi e chiavi di registro.
+  \item Applicare controlli di audit e misure di hardening su workstation e server Windows.
+\end{itemize}
+
+\section{1. Architettura dei Token e del Controllo Accessi Windows}
+
+Ogni processo Windows viene eseguito con un \textbf{Access Token} che contiene il Security Identifier (SID) dell'utente, i SID dei gruppi di appartenenza, il livello di integrità (Low, Medium, High, System) e l'elenco dei \textbf{Privilegi} assegnati.
+
+\begin{lstlisting}
++----------------------------------------------------------+
+| Access Token del Processo                                |
+| - User SID & Group SIDs                                  |
+| - Integrity Level (Low / Medium / High / System)         |
+| - Privileges (es. SeImpersonatePrivilege, SeDebug...)    |
++----------------------------+-----------------------------+
+                             |
+                             v
+           [Security Reference Monitor (SRM)]
+                             |
+                             v
+      Confronto con DACL dell'oggetto (File, Servizio, Chiave)
+\end{lstlisting}
+
+\section{2. Principali Aree di Audit su Windows}
+
+\par\vspace{4pt}
+{\footnotesize
+\begin{tabularx}{\textwidth}{>{\raggedright\arraybackslash}p{0.20\textwidth} >{\raggedright\arraybackslash}p{0.22\textwidth} >{\raggedright\arraybackslash}p{0.24\textwidth} >{\raggedright\arraybackslash}X}
+\toprule
+\textbf{Area} & \textbf{Meccanismo Windows} & \textbf{Rischio Architetturale} & \textbf{Contromisura Difensiva} \\
+\midrule
+\textbf{Token Privileges} & Privilegi speciali assegnati ad account di servizio (es. \texttt{SeImpersonatePrivilege}) & Account di servizio compromessi possono abusare della delega di token locali & Usare Virtual Accounts / gMSA con privilegi minimi; limitare l'esposizione dei servizi web \\
+\textbf{Permessi Servizi (SCM)} & ACL sul Service Control Manager e sul binario eseguito dal servizio & Modifica della configurazione o sostituzione del binario se scrivibile da utenti ordinari & Verificare le ACL con \texttt{sc sdshow} e \texttt{icacls}; rimuovere diritti di scrittura a gruppi generici \\
+\textbf{Unquoted Service Paths} & Risoluzione dei percorsi con spazi privi di virgolette in \texttt{ImagePath} & Ricerca sequenziale dell'eseguibile nelle directory intermedie & Racchiudere sempre \texttt{ImagePath} tra virgolette doppie e blindare le ACL delle directory \\
+\textbf{Registry \& AutoRuns} & Chiavi di avvio automatico (\texttt{Run}, \texttt{RunOnce}, \texttt{AlwaysInstallElevated}) & Esecuzione di codice non autorizzato all'avvio o installazioni MSI elevate & Disabilitare \texttt{AlwaysInstallElevated} via GPO; proteggere le chiavi HKLM con ACL strette \\
+\textbf{Scheduled Tasks} & Attività pianificate eseguite come \texttt{SYSTEM} o account amministrativi & Script o binari referenziati modificabili da utenti non privilegiati & Audit periodico delle directory target e separazione degli account di esecuzione \\
+\bottomrule
+\end{tabularx}}
+\par\vspace{4pt}
+\section{3. Comandi di Audit Difensivo (PowerShell / CMD)}
+
+\begin{lstlisting}
+# Verifica identita, gruppi e privilegi del token corrente
+whoami /all
+
+# Inventario dei servizi con percorso di esecuzione
+Get-CimInstance Win32_Service | Select-Object Name, StartMode, State, PathName
+
+# Verifica delle ACL su un eseguibile o una directory di servizio
+icacls "C:\Program Files\AppService\service.exe"
+
+# Controllo dello stato della policy AlwaysInstallElevated
+reg query HKLM\SOFTWARE\Policies\Microsoft\Windows\Installer /v AlwaysInstallElevated
+\end{lstlisting}
+
+\section{4. Confronto Account di Servizio Windows}
+
+\par\vspace{4pt}
+{\footnotesize
+\begin{tabularx}{\textwidth}{>{\raggedright\arraybackslash}p{0.20\textwidth} >{\raggedright\arraybackslash}p{0.22\textwidth} >{\raggedright\arraybackslash}p{0.24\textwidth} >{\raggedright\arraybackslash}X}
+\toprule
+\textbf{Tipo di Account} & \textbf{Gestione Password} & \textbf{Livello di Isolamento} & \textbf{Raccomandazione} \\
+\midrule
+\textbf{LocalSystem} & Gestita dal sistema & Privilegi massimi locali & Evitare per applicazioni esposte in rete \\
+\textbf{NetworkService / LocalService} & Gestita dal sistema & Privilegi ridotti & Preferibile per servizi locali standard \\
+\textbf{gMSA (Group Managed Service Account)} & Rotazione automatica in AD & Alto, specifico per servizio & Standard raccomandato in ambienti Active Directory \\
+\bottomrule
+\end{tabularx}}
+\par\vspace{4pt}
+\begin{profbox}{Nota Accademica}
+\textbf{Trappola d'esame}: Un binario di servizio con permessi di sola lettura può comunque essere a rischio se il percorso non è racchiuso tra virgolette e una delle directory intermedie è scrivibile, oppure se le ACL del servizio stesso permettono la riconfigurazione del parametro \texttt{binPath}. Verificare sempre entrambi gli aspetti (permessi NTFS e ACL del servizio).
+\end{profbox}
+
+\section{5. Checklist di Hardening Windows}
+
+\begin{enumerate}
+  \item Applicare il principio del minimo privilegio a tutti i servizi di terze parti, evitando \texttt{LocalSystem} quando non indispensabile.
+  \item Assicurarsi che tutti i percorsi dei servizi contenenti spazi siano racchiusi tra virgolette.
+  \item Disabilitare \texttt{AlwaysInstallElevated} sia in \texttt{HKLM} sia in \texttt{HKCU}.
+  \item Abilitare UAC al massimo livello e applicare controlli AppLocker / WDAC per limitare l'esecuzione di binari non firmati.
+\end{enumerate}
+
+
+\end{document}

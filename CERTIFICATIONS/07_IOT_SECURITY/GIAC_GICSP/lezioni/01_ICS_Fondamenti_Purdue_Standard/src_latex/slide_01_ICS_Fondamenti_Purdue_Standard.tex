@@ -1,0 +1,255 @@
+\documentclass[aspectratio=169,10pt]{beamer}
+\usetheme{Madrid}
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage[italian]{babel}
+\usepackage{lmodern}
+\usepackage{booktabs}
+\usepackage{tabularx}
+\usepackage{array}
+\usepackage{xcolor}
+\usepackage{listings}
+
+\definecolor{navy}{HTML}{0F172A}
+\definecolor{academicblue}{HTML}{1D4ED8}
+\definecolor{tealaccent}{HTML}{0F766E}
+\definecolor{warmorange}{HTML}{C2410C}
+\definecolor{softbg}{HTML}{F1F5F9}
+
+\setbeamercolor{palette primary}{bg=navy,fg=white}
+\setbeamercolor{palette secondary}{bg=academicblue,fg=white}
+\setbeamercolor{palette tertiary}{bg=tealaccent,fg=white}
+\setbeamercolor{structure}{fg=academicblue}
+\setbeamercolor{frametitle}{bg=navy,fg=white}
+\setbeamercolor{title}{bg=navy,fg=white}
+\setbeamercolor{block title}{bg=academicblue,fg=white}
+\setbeamercolor{block body}{bg=softbg,fg=black}
+\setbeamercolor{block title example}{bg=tealaccent,fg=white}
+\setbeamercolor{block title alerted}{bg=warmorange,fg=white}
+\setbeamertemplate{navigation symbols}{}
+
+\lstset{
+    basicstyle=\ttfamily\scriptsize,
+    backgroundcolor=\color{softbg},
+    frame=single,
+    rulecolor=\color{navy!25},
+    breaklines=true,
+    columns=fullflexible
+}
+
+\title[GIAC GICSP --- Lez. 01]{Lezione 01: Modulo 01 --- Fondamenti ICS/SCADA/DCS, Purdue Model \& Standard}
+\subtitle{Corso Universitario --- GIAC GICSP}
+\author[Accademia LEARN]{Accademia LEARN}
+\institute[LEARN]{Materiale Didattico Ufficiale}
+\date{A.A. 2026/2027}
+
+\begin{document}
+
+\begin{frame}
+    \titlepage
+\end{frame}
+
+\begin{frame}{Agenda della Lezione 01}
+    \begin{enumerate}
+        \item 1. IT vs OT: Triade di Sicurezza e Vincoli Operativi
+        \item 2. Tipologie di Sistemi di Controllo: PLC, RTU, DCS, SCADA e SIS
+        \item 3. Il Modello Purdue (PERA --- Purdue Enterprise Reference Architecture)
+        \item 4. Standard e Framework di Riferimento per GICSP
+        \item 5. Confronto Rapido: Quando usare quale Standard
+        \item 6. Verifica Pratica: Censimento Asset e Documentazione Zone
+    \end{enumerate}
+\end{frame}
+
+\begin{frame}[fragile,allowframebreaks]{Inquadramento e Obiettivi}
+Questo modulo copre i concetti architetturali fondativi dei sistemi di controllo industriale (\textbf{ICS --- Industrial Control Systems}), le differenze critiche tra IT e OT, il modello di riferimento \textbf{Purdue (PERA / ISA-95)} e i principali standard di sicurezza (\textbf{IEC 62443}, \textbf{NIST SP 800-82}, \textbf{NERC CIP}).\par\smallskip
+\end{frame}
+
+\begin{frame}[fragile,allowframebreaks]{1. IT vs OT: Triade di Sicurezza e Vincoli Operativi}
+In ambiente \textbf{IT (Information Technology)} la priorità classica è \textbf{CIA} (\textit{Confidentiality, Integrity, Availability}). In ambiente \textbf{OT (Operational Technology)} la priorità si ribalta in \textbf{Safety > Availability > Integrity > Confidentiality} (spesso sintetizzato come \textbf{AIC} con \textbf{Safety} al vertice assoluto).\par\smallskip
+\par\vspace{4pt}
+{\scriptsize
+\begin{tabularx}{\textwidth}{>{\raggedright\arraybackslash}p{0.24\textwidth} >{\raggedright\arraybackslash}p{0.28\textwidth} >{\raggedright\arraybackslash}X}
+\toprule
+\textbf{Caratteristica} & \textbf{Ambiente IT Aziendale} & \textbf{Ambiente OT / ICS} \\
+\midrule
+\textbf{Priorità di Sicurezza} & Confidentiality > Integrity > Availability & \textbf{Safety} > Availability > Integrity > Confidentiality \\
+\textbf{Ciclo di Vita Asset} & 3 -- 5 anni & \textbf{15 -- 25+ anni} (sistemi legacy spesso fuori supporto) \\
+\textbf{Determinismo / Latenza} & Tollerante a jitter e latenze di decine/centinaia di ms & \textbf{Real-time / Deterministico} (ms o microsecondi per loop critici) \\
+\textbf{Gestione Patch} & Mensile / automatica (es. Patch Tuesday) & Solo in \textbf{finestre di manutenzione programmate} (turnaround/outage) dopo test di laboratorio \\
+\textbf{Conseguenze di un Guasto} & Perdita dati, danno reputazionale/finanziario & \textbf{Danni fisici, incidenti ambientali, perdita di vite umane}, fermo impianto \\
+\textbf{Antivirus / Scansioni Attive} & Standard e frequenti & Rischiosi; preferire \textbf{Application Allowlisting} e \textbf{monitoraggio passivo} \\
+\textbf{Supporto OS / Hardware} & Standard x86/ARM moderni & Embedded RTOS (VxWorks, QNX, FreeRTOS), Windows legacy (Win7/Server 2012), firmware proprietari \\
+\bottomrule
+\end{tabularx}}
+\par\vspace{4pt}
+\begin{exampleblock}{Nota Accademica}
+\textbf{Trappola d'esame}: Se una domanda chiede qual è la priorità assoluta durante un incidente o una modifica architetturale in un impianto chimico o energetico, la risposta corretta è sempre \textbf{Safety (sicurezza delle persone e del processo fisico)}, anche sopra la disponibilità e la riservatezza.
+\end{exampleblock}
+\end{frame}
+
+\begin{frame}[fragile,allowframebreaks]{2. Tipologie di Sistemi di Controllo: PLC, RTU, DCS, SCADA e SIS}
+\medskip\textbf{\textcolor{academicblue}{Componenti Principali}}\par\smallskip
+\begin{itemize}
+  \item \textbf{PLC (Programmable Logic Controller)}: calcolatore industriale ruggedized che esegue ciclicamente un \textbf{Scan Cycle} deterministico: 1. \textit{Input Scan}: legge lo stato dei sensori fisici (ingressi digitali/analogici). 2. \textit{Program Execution}: esegue la logica di controllo (linguaggi IEC 61131-3: Ladder Logic, Function Block Diagram, Structured Text, SFC). 3. \textit{Output Scan}: aggiorna gli attuatori (valvole, motori, relè). 4. \textit{Housekeeping}: diagnostica e comunicazioni.
+  \item \textbf{RTU (Remote Terminal Unit)}: simile a un PLC ma ottimizzato per siti remoti e geograficamente distribuiti (oleodotti, sottostazioni elettriche), spesso alimentato a batteria/solare, con supporto nativo a comunicazioni WAN/radio/seriali (es. DNP3, IEC 60870-5-104) e buffering locale degli eventi con timestamp.
+  \item \textbf{IED (Intelligent Electronic Device)}: dispositivo a microprocessore tipico del settore elettrico (relè di protezione, contatori intelligenti) capace di acquisire misure e comandare interruttori di circuito.
+  \item \textbf{HMI (Human-Machine Interface)}: interfaccia grafica locale o di sala controllo per consentire agli operatori di visualizzare lo stato del processo, gestire allarmi e inviare comandi.
+  \item \textbf{EWS (Engineering Workstation)}: postazione ad alto privilegio usata dagli ingegneri per programmare PLC/RTU, modificare logiche e aggiornare firmware. È uno dei target più critici.
+  \item \textbf{Data Historian}: database time-series ad alte prestazioni (es. AVEVA PI System) che raccoglie e archivia dati storici di processo dal Livello 3 per analisi e reporting aziendale.
+  \item \textbf{SIS (Safety Instrumented System)}: sistema di sicurezza funzionale indipendente (es. Triconex, HIMA) progettato per portare l'impianto in uno \textbf{stato sicuro (fail-safe)} se il sistema di controllo primario (BPCS --- Basic Process Control System) fallisce.
+\end{itemize}
+\medskip\textbf{\textcolor{academicblue}{Confronto: Quando usare DCS vs SCADA}}\par\smallskip
+\par\vspace{4pt}
+{\scriptsize
+\begin{tabularx}{\textwidth}{>{\raggedright\arraybackslash}p{0.24\textwidth} >{\raggedright\arraybackslash}p{0.28\textwidth} >{\raggedright\arraybackslash}X}
+\toprule
+\textbf{Criterio} & \textbf{DCS (Distributed Control System)} & \textbf{SCADA (Supervisory Control and Data Acquisition)} \\
+\midrule
+\textbf{Estensione Geografica} & Singolo sito / impianto concentrato (raffineria, stabilimento chimico) & Ampia area geografica (reti elettriche, acquedotti, gasdotti) \\
+\textbf{Tipo di Processo} & Processi continui ad alta densità di loop analogici (pressione, temperatura, portata) & Supervisione distribuita basata su eventi/telemetria \\
+\textbf{Comunicazioni} & Rete LAN locale affidabile, bassa latenza, alta banda & Collegamenti WAN/radio/cellulari/satellitari spesso a bassa banda o intermittenti \\
+\textbf{Architettura} & Orientata al processo; controller distribuiti ma integrati in un unico database/HMI & Orientata agli eventi; MTU (Master Terminal Unit) interroga RTU/PLC remoti \\
+\textbf{Esempio Tipico} & Controllo reattore chimico o centrale termoelettrica & Monitoraggio 200 stazioni di pompaggio lungo 500 km di pipeline \\
+\bottomrule
+\end{tabularx}}
+\par\vspace{4pt}
+\begin{exampleblock}{Nota Accademica}
+\textbf{Trappola d'esame}: Un \textbf{SIS (Safety Instrumented System)} deve essere \textbf{fisicamente e logicamente separato} dal BPCS (DCS/PLC di controllo normale). Collegare direttamente il SIS alla rete aziendale o gestirlo dalla stessa workstation non segregata del BPCS viola il principio fondamentale di indipendenza della sicurezza funzionale (IEC 61511 / IEC 62443).
+\end{exampleblock}
+\end{frame}
+
+\begin{frame}[fragile,allowframebreaks]{3. Il Modello Purdue (PERA --- Purdue Enterprise Reference Architecture)}
+Il \textbf{Purdue Model} (adottato in ISA-95 e IEC 62443) suddivide l'architettura industriale in livelli gerarchici per imporre il principio del \textbf{Defense-in-Depth} e impedire comunicazioni dirette tra Internet/IT e dispositivi di campo.\par\smallskip
+\begin{lstlisting}
++-------------------------------------------------------------------------+
+| LIV. 5 | Enterprise Network (Internet, WAN, Cloud, VPN aziendali)       |
++-------------------------------------------------------------------------+
+| LIV. 4 | Enterprise IT / Business Logistics (ERP, Email, AD Corporate)  |
++=========================================================================+
+| LIV. 3.5 | INDUSTRIAL DMZ (IDMZ) -- Jump Host, Patch Server, Historian   |
+|          | Mirror, AV Update Relay, Reverse Proxy (TERMINAZIONE FLUSSI) |
++=========================================================================+
+| LIV. 3 | Site Operations & Control (SCADA Server, Historian primario,   |
+|        | EWS, AD OT dedicato, Domain Controller OT, Patch Repo locale)  |
++-------------------------------------------------------------------------+
+| LIV. 2 | Area Supervisory Control (HMI locali, SCADA locali, Alarming)  |
++-------------------------------------------------------------------------+
+| LIV. 1 | Basic Control (PLC, RTU, DCS Controllers, IED)                 |
++-------------------------------------------------------------------------+
+| LIV. 0 | Physical Process (Sensori, Attuatori, Valvole, Motori, Pompe)  |
+# ...
+\end{lstlisting}
+\medskip\textbf{\textcolor{academicblue}{Regole d'Oro del Purdue Model}}\par\smallskip
+\begin{enumerate}
+  \item \textbf{Nessuna comunicazione diretta IT (Liv. 4/5) <-> OT (Liv. 0-3)}: ogni flusso deve essere \textbf{terminato} all'interno della \textbf{IDMZ (Livello 3.5)}.
+  \item \textbf{Active Directory separato}: il dominio AD del Livello 3 (OT) non deve avere trust bidirezionali con l'AD aziendale (Livello 4).
+  \item \textbf{Riduzione della superficie tra Livello 3 e Livello 1}: i PLC al Livello 1 comunicano con HMI/SCADA (Livello 2/3) su porte e protocolli strettamente autorizzati.
+\end{enumerate}
+\end{frame}
+
+\begin{frame}[fragile,allowframebreaks]{4. Standard e Framework di Riferimento per GICSP}
+\medskip\textbf{\textcolor{academicblue}{4.1 IEC 62443 (ex ISA-99)}}\par\smallskip
+È lo standard internazionale di riferimento per la sicurezza dei sistemi \textbf{IACS (Industrial Automation and Control Systems)}. È strutturato in 4 gruppi principali:\par\smallskip
+\begin{itemize}
+  \item \textbf{62443-1-x (General)}: terminologia, concetti e modelli.
+  \item \textbf{62443-2-x (Policies \& Procedures)}: rivolto ad \textit{Asset Owner} (es. 62443-2-1 CSMS) e \textit{Service Provider} (62443-2-4).
+  \item \textbf{62443-3-x (System)}: rivolto a \textit{System Integrator} (62443-3-2 Risk Assessment \& Zone/Conduit; 62443-3-3 System Security Requirements e Security Levels).
+  \item \textbf{62443-4-x (Component)}: rivolto ai \textit{Vendor/Product Supplier} (62443-4-1 Secure Development Lifecycle; 62443-4-2 Requisiti tecnici dei componenti).
+\end{itemize}
+\medskip\textbf{\textcolor{academicblue}{Concetti Chiave IEC 62443: Zones, Conduits e Security Levels (SL)}}\par\smallskip
+\begin{itemize}
+  \item \textbf{Zone}: raggruppamento di asset fisici o logici che condividono gli \textbf{stessi requisiti di sicurezza} (non necessariamente la stessa posizione fisica).
+  \item \textbf{Conduit}: canale di comunicazione logico o fisico che collega due o più Zone e applica controlli di sicurezza sul traffico in transito (es. firewall industriale, data diode, VPN cifrata).
+  \item \textbf{Tipi di Security Level (SL)}:
+  \item \textbf{SL-T (Target)}: livello di sicurezza richiesto in base all'analisi del rischio.
+  \item \textbf{SL-C (Capability)}: livello di sicurezza nativo che un prodotto/sistema può supportare.
+  \item \textbf{SL-A (Achieved)}: livello effettivamente raggiunto e verificato in esercizio.
+\end{itemize}
+\par\vspace{4pt}
+{\scriptsize
+\begin{tabularx}{\textwidth}{>{\raggedright\arraybackslash}p{0.24\textwidth} >{\raggedright\arraybackslash}p{0.28\textwidth} >{\raggedright\arraybackslash}X}
+\toprule
+\textbf{Security Level} & \textbf{Protezione contro (Profilo di Minaccia)} & \textbf{Risorse e Competenze dell'Attaccante} \\
+\midrule
+\textbf{SL 1} & Violazione casuale o accidentale & Errore umano, nessuna intenzionalità malevola \\
+\textbf{SL 2} & Violazione intenzionale con mezzi semplici & Risorse basse, competenze generiche, bassa motivazione \\
+\textbf{SL 3} & Violazione intenzionale con mezzi sofisticati & Risorse moderate, \textbf{competenze specifiche ICS/OT}, motivazione moderata \\
+\textbf{SL 4} & Violazione intenzionale con mezzi altamente sofisticati & Risorse estese (es. attori avanzati/nation-state), competenze ICS specifiche, alta motivazione \\
+\bottomrule
+\end{tabularx}}
+\par\vspace{4pt}
+\medskip\textbf{\textcolor{academicblue}{I 7 Foundational Requirements (FR) di IEC 62443-3-3}}\par\smallskip
+\begin{enumerate}
+  \item \textbf{FR 1 --- IAC}: Identification and Authentication Control
+  \item \textbf{FR 2 --- UC}: Use Control (autorizzazione e least privilege)
+  \item \textbf{FR 3 --- SI}: System Integrity
+  \item \textbf{FR 4 --- DC}: Data Confidentiality
+  \item \textbf{FR 5 --- RDF}: Restricted Data Flow (segmentazione zone/conduit)
+  \item \textbf{FR 6 --- TRE}: Timely Response to Events (logging/audit)
+  \item \textbf{FR 7 --- RA}: Resource Availability (resilienza e DoS protection)
+\end{enumerate}
+\medskip\textbf{\textcolor{academicblue}{4.2 NIST SP 800-82 (Guide to Operational Technology Security)}}\par\smallskip
+\begin{itemize}
+  \item Pubblicato dal NIST (Rev. 3 aggiornata a OT Security), fornisce linee guida pratiche e non prescrittive per progettare, segmentare e proteggere ICS/OT.
+  \item Introduce \textbf{OT Overlays} rispetto ai controlli di \textbf{NIST SP 800-53}, spiegando come adattare controlli IT (es. MFA, patching, cifratura) tramite \textbf{controlli compensativi} quando un dispositivo OT non li supporta nativamente.
+\end{itemize}
+\medskip\textbf{\textcolor{academicblue}{4.3 NERC CIP (Critical Infrastructure Protection)}}\par\smallskip
+\begin{itemize}
+  \item Standard \textbf{obbligatorio} (con sanzioni economiche) per il settore elettrico nordamericano (\textit{Bulk Electric System --- BES}).
+  \item Introduce concetti fondamentali spesso testati in GICSP:
+  \item \textbf{ESP (Electronic Security Perimeter)}: perimetro logico che delimita i BES Cyber Systems; ogni punto di accesso esterno (\textbf{EAP --- Electronic Access Point}) deve essere controllato e monitorato.
+  \item \textbf{PSP (Physical Security Perimeter)}: barriera fisica (almeno 6 pareti/punti di controllo) a protezione degli asset critici.
+  \item \textbf{CIP-002} (categorizzazione asset High/Medium/Low Impact), \textbf{CIP-005} (ESP), \textbf{CIP-007} (System Security Management), \textbf{CIP-010} (Configuration Change Management \& Vulnerability Assessments), \textbf{CIP-013} (Supply Chain Risk Management).
+\end{itemize}
+\end{frame}
+
+\begin{frame}[fragile,allowframebreaks]{5. Confronto Rapido: Quando usare quale Standard}
+\par\vspace{4pt}
+{\scriptsize
+\begin{tabularx}{\textwidth}{>{\raggedright\arraybackslash}p{0.24\textwidth} >{\raggedright\arraybackslash}p{0.28\textwidth} >{\raggedright\arraybackslash}X}
+\toprule
+\textbf{Scenario} & \textbf{Standard / Framework Primario} & \textbf{Motivo} \\
+\midrule
+Progettazione di un nuovo impianto manifatturiero con zone, conduit e requisiti per vendor & \textbf{IEC 62443} & Copre l'intero ecosistema (Asset Owner, Integrator, Vendor) e definisce SL 1-4 e Zones/Conduits \\
+Utility elettrica soggetta a compliance obbligatoria sul Bulk Electric System & \textbf{NERC CIP} & Normativa vincolante con requisiti espliciti su ESP, PSP, categorizzazione BES \\
+Linee guida generali di architettura OT e adattamento controlli NIST 800-53 & \textbf{NIST SP 800-82} & Best practice dettagliate, gratuite e trasversali a tutti i settori industriali \\
+Sicurezza funzionale dei sistemi SIS / riduzione del rischio fisico & \textbf{IEC 61508 / IEC 61511} & Standard di \textit{Functional Safety} (SIL 1--4), complementari alla cybersecurity \\
+\bottomrule
+\end{tabularx}}
+\par\vspace{4pt}
+\end{frame}
+
+\begin{frame}[fragile,allowframebreaks]{6. Verifica Pratica: Censimento Asset e Documentazione Zone}
+In un audit GICSP, il primo passo di sicurezza OT è sempre l'\textbf{Asset Inventory} (non puoi proteggere ciò che non conosci). Esempio di struttura YAML/CSV standard per censire un asset OT secondo IEC 62443:\par\smallskip
+\begin{lstlisting}
+asset_id: PLC-LINEA01-04
+purdue_level: 1
+iec62443_zone: Zone-L1-Packaging
+sl_target: SL-3
+vendor: Siemens
+model: S7-1500
+firmware_version: V2.9.4
+ip_address: 10.20.11.14
+protocols:
+  - Profinet (UDP/34964, EtherType 0x8892)
+  - S7commPlus (TCP/102)
+safety_critical: false
+maintenance_window: "Quarterly Turnaround (Q1/Q2/Q3/Q4)"
+backup_verified_sha256: "e3b0c44298fc1c149afbf4c8996fb924..."
+\end{lstlisting}
+\begin{exampleblock}{Nota Accademica}
+\textbf{Trappola d'esame}: Non confondere \textbf{SIL (Safety Integrity Level, IEC 61508/61511)} con \textbf{SL (Security Level, IEC 62443)}. Entrambi vanno da 1 a 4, ma \textbf{SIL} misura l'affidabilità della riduzione del rischio \textit{fisico/funzionale} (guasti casuali o sistematici), mentre \textbf{SL} misura la resistenza del sistema a \textit{minacce cyber intenzionali o accidentali}.
+\end{exampleblock}
+\end{frame}
+
+\begin{frame}{Riepilogo e Prossimi Passi}
+    \begin{exampleblock}{Metodo di Studio Universitario}
+        \begin{enumerate}
+            \item Rileggi la \textbf{Dispensa PDF} completa e gli appunti Markdown del capitolo.
+            \item Esegui i laboratori pratici nella cartella \texttt{labs/} del corso.
+            \item Mettiti alla prova con i quesiti in \texttt{exam\_prep/} (se presenti) e consulta i testi in \texttt{BOOKS\_FREE\_PDF/}.
+        \end{enumerate}
+    \end{exampleblock}
+\end{frame}
+
+\end{document}

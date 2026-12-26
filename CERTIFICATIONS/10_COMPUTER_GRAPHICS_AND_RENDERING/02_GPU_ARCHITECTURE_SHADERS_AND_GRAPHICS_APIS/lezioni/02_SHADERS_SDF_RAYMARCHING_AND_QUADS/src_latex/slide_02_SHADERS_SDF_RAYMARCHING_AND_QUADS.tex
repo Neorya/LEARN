@@ -1,0 +1,182 @@
+\documentclass[aspectratio=169,10pt]{beamer}
+\usetheme{Madrid}
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage[italian]{babel}
+\usepackage{lmodern}
+\usepackage{booktabs}
+\usepackage{tabularx}
+\usepackage{array}
+\usepackage{xcolor}
+\usepackage{listings}
+
+\definecolor{navy}{HTML}{0F172A}
+\definecolor{academicblue}{HTML}{1D4ED8}
+\definecolor{tealaccent}{HTML}{0F766E}
+\definecolor{warmorange}{HTML}{C2410C}
+\definecolor{softbg}{HTML}{F1F5F9}
+
+\setbeamercolor{palette primary}{bg=navy,fg=white}
+\setbeamercolor{palette secondary}{bg=academicblue,fg=white}
+\setbeamercolor{palette tertiary}{bg=tealaccent,fg=white}
+\setbeamercolor{structure}{fg=academicblue}
+\setbeamercolor{frametitle}{bg=navy,fg=white}
+\setbeamercolor{title}{bg=navy,fg=white}
+\setbeamercolor{block title}{bg=academicblue,fg=white}
+\setbeamercolor{block body}{bg=softbg,fg=black}
+\setbeamercolor{block title example}{bg=tealaccent,fg=white}
+\setbeamercolor{block title alerted}{bg=warmorange,fg=white}
+\setbeamertemplate{navigation symbols}{}
+
+\lstset{
+    basicstyle=\ttfamily\scriptsize,
+    backgroundcolor=\color{softbg},
+    frame=single,
+    rulecolor=\color{navy!25},
+    breaklines=true,
+    columns=fullflexible
+}
+
+\title[02 GPU ARCHITECTURE SHADER --- Lez. 02]{Lezione 02: 02 --- Shaders (GLSL/HLSL/WGSL), SDF, Raymarching, Derivate \& Quad Overdraw}
+\subtitle{Corso Universitario --- 02 GPU ARCHITECTURE SHADERS AND GRAPHICS APIS}
+\author[Accademia LEARN]{Accademia LEARN}
+\institute[LEARN]{Materiale Didattico Ufficiale}
+\date{A.A. 2026/2027}
+
+\begin{document}
+
+\begin{frame}
+    \titlepage
+\end{frame}
+
+\begin{frame}{Agenda della Lezione 02}
+    \begin{enumerate}
+        \item 1. Ecosistema dei Linguaggi Shader e Bytecode Intermedi
+        \item 2. Signed Distance Fields (SDF) 2D \& 3D
+        \item 3. Sphere Tracing (Raymarching)
+        \item 4. Derivate Schermo (\texttt{dFdx}/\texttt{dFdy}), 2$\times$2 Quads e Quad Overdraw
+    \end{enumerate}
+\end{frame}
+
+\begin{frame}[fragile,allowframebreaks]{1. Ecosistema dei Linguaggi Shader e Bytecode Intermedi}
+Nessun engine AAA spedisce codice sorgente shader in chiaro agli utenti finali: gli shader vengono precompilati in \textbf{IR (Intermediate Representation)} binarie verificate.\par\smallskip
+\par\vspace{4pt}
+{\scriptsize
+\begin{tabularx}{\textwidth}{>{\raggedright\arraybackslash}p{0.20\textwidth} >{\raggedright\arraybackslash}p{0.22\textwidth} >{\raggedright\arraybackslash}p{0.24\textwidth} >{\raggedright\arraybackslash}X}
+\toprule
+\textbf{Linguaggio} & \textbf{API Native} & \textbf{Bytecode / IR} & \textbf{Note Architetturali} \\
+\midrule
+\textbf{GLSL} & OpenGL, Vulkan & \textbf{SPIR-V} (via \texttt{glslangValidator} / \texttt{shaderc}) & Sintassi C-like, \texttt{vec3}, \texttt{mat4}, \texttt{layout(binding=...)} \\
+\textbf{HLSL} & DirectX 11/12, Vulkan (via DXC) & \textbf{DXIL} (DX12), DXBC (DX11), \textbf{SPIR-V} & Standard AAA multipiattaforma grazie a \textbf{DXC} (LLVM-based) \\
+\textbf{WGSL} & \textbf{WebGPU} & Compilato dal browser in DXIL/SPIR-V/MSL & Sintassi Rust-like, memory-safe, zero UB \\
+\textbf{MSL} & Apple Metal & Metal AIR (LLVM IR) & C++14-based, puntatori espliciti \texttt{device}/\texttt{threadgroup} \\
+\bottomrule
+\end{tabularx}}
+\par\vspace{4pt}
+\textit{(Slang di NVIDIA sta emergendo come successore moderno di HLSL con generics, moduli e differenziazione automatica.)}\par\smallskip
+\end{frame}
+
+\begin{frame}[fragile,allowframebreaks]{2. Signed Distance Fields (SDF) 2D \& 3D}
+Una \textbf{Signed Distance Function} \$f(\textbackslash{}mathbf\{p\}) : \textbackslash{}mathbb\{R\}\^{}3 \textbackslash{}to \textbackslash{}mathbb\{R\}\$ restituisce la \textbf{distanza euclidea minima} dal punto \$\textbackslash{}mathbf\{p\}\$ alla superficie di un oggetto, con segno:\par\smallskip
+\begin{itemize}
+  \item \$f(\textbackslash{}mathbf\{p\}) > 0\$: punto all'\textbf{esterno}
+  \item \$f(\textbackslash{}mathbf\{p\}) = 0\$: esattamente sulla \textbf{superficie}
+  \item \$f(\textbackslash{}mathbf\{p\}) < 0\$: punto all'\textbf{interno}
+\end{itemize}
+\medskip\textbf{\textcolor{academicblue}{Primitive Esatte Fondamentali (Inigo Quilez)}}\par\smallskip
+\begin{lstlisting}
+// Sfera centrata in origine di raggio r
+float sdSphere(vec3 p, float r) {
+    return length(p) - r;
+}
+
+// Box di semi-dimensioni b
+float sdBox(vec3 p, vec3 b) {
+    vec3 q = abs(p) - b;
+    return length(max(q, 0.0)) + min(max(q.x, max(q.y, q.z)), 0.0);
+}
+
+// Toro di raggio maggiore t.x e raggio tubo t.y
+float sdTorus(vec3 p, vec2 t) {
+    vec2 q = vec2(length(p.xz) - t.x, p.y);
+    return length(q) - t.y;
+}
+\end{lstlisting}
+\medskip\textbf{\textcolor{academicblue}{Operatori CSG Booleani, Smooth Blending \& Domain Repetition}}\par\smallskip
+La vera magia delle SDF è combinare forme complesse con una sola riga di matematica:\par\smallskip
+\begin{itemize}
+  \item \textbf{Unione:} \texttt{min(d1, d2)}
+  \item \textbf{Intersezione:} \texttt{max(d1, d2)}
+  \item **Sottrazione (\texttt{d1 - d2}):** \texttt{max(d1, -d2)}
+  \item **Smooth Minimum (\texttt{smin}, fusione organica polinomiale):**
+\end{itemize}
+\begin{lstlisting}
+  float smin(float a, float b, float k) {
+      float h = max(k - abs(a - b), 0.0) / k;
+      return min(a, b) - h * h * k * 0.25;
+  }
+\end{lstlisting}
+\begin{itemize}
+  \item \textbf{Domain Repetition (infiniti oggetti in \$O(1)\$!):}
+\end{itemize}
+\begin{lstlisting}
+  vec3 q = p - period * round(p / period); // ripete la scena all'infinito!
+\end{lstlisting}
+\end{frame}
+
+\begin{frame}[fragile,allowframebreaks]{3. Sphere Tracing (Raymarching)}
+Per renderizzare una scena SDF senza triangoli si usa lo \textbf{Sphere Tracing} (John C. Hart, 1996): poiché \$f(\textbackslash{}mathbf\{p\})\$ garantisce che non esiste alcuna superficie all'interno della sfera di raggio \$d = f(\textbackslash{}mathbf\{p\})\$, possiamo avanzare lungo il raggio esattamente di \$d\$ in completa sicurezza!\par\smallskip
+\begin{lstlisting}
+float raymarch(vec3 ro, vec3 rd) {
+    float t = 0.0;
+    for (int i = 0; i < 128; ++i) {
+        vec3 p = ro + rd * t;
+        float d = mapScene(p);
+        if (d < 0.001) return t;   // Colpito!
+        t += d;
+        if (t > 100.0) break;      // Miss (sfondo)
+    }
+    return -1.0;
+}
+
+// Calcolo della normale tramite gradiente al tetraedro (solo 4 valutazioni SDF!)
+vec3 calcNormal(vec3 p) {
+    const float h = 0.0005;
+    const vec2 k = vec2(1.0, -1.0);
+# ...
+\end{lstlisting}
+\begin{exampleblock}{Nota Accademica}
+\textbf{Uso reale nei motori AAA:} le SDF non servono solo su Shadertoy! \textbf{Unreal Engine 5 (Lumen \& Distance Field Shadows)} usa Global e Mesh SDF 3D in texture volume per calcolare ombre morbide, ambient occlusion e raymarching della Global Illumination in tempo reale!
+\end{exampleblock}
+\end{frame}
+
+\begin{frame}[fragile,allowframebreaks]{4. Derivate Schermo (\texttt{dFdx}/\texttt{dFdy}), 2$\times$2 Quads e Quad Overdraw}
+Questa è una delle domande \textbf{più frequenti ai colloqui Senior Graphics Programmer}.\par\smallskip
+\medskip\textbf{\textcolor{academicblue}{4.1 Come Funzionano \texttt{dFdx} e \texttt{dFdy} nell'Hardware GPU?}}\par\smallskip
+Le GPU \textbf{non rasterizzano mai singoli pixel isolati}: il rasterizer genera sempre blocchi atomici di \textbf{2$\times$2 pixel chiamati Quads}. I 4 pixel di un Quad risiedono in 4 lane adiacenti dello stesso Warp/Wavefront. Quando uno shader chiama \texttt{dFdx(v)} (o \texttt{ddx(v)} in HLSL) --- oppure implicitamente quando fa un \texttt{texture(tex, uv)} per scegliere il \textbf{Mipmap Level (LoD)}! --- l'hardware calcola la differenza finita tra lane adiacenti del Quad usando istruzioni shuffle intra-warp:\par\smallskip
+\$\$\textbackslash{}text\{dFdx\}(v) = v\_\{(x+1, y)\} - v\_\{(x, y)\}, \textbackslash{}qquad \textbackslash{}text\{dFdy\}(v) = v\_\{(x, y+1)\} - v\_\{(x, y)\}\$\$\par\smallskip
+\$\$\textbackslash{}text\{fwidth\}(v) = |\textbackslash{}text\{dFdx\}(v)| + |\textbackslash{}text\{dFdy\}(v)|\$\$\par\smallskip
+\medskip\textbf{\textcolor{academicblue}{4.2 Trappola 1 --- Derivate dentro Branch Non-Uniformi (Undefined Behavior!)}}\par\smallskip
+Se scrivi:\par\smallskip
+\begin{lstlisting}
+if (somePerPixelCondition) {
+    color = texture(myTex, uv); // PERICOLO! texture() usa dFdx/dFdy impliciti!
+}
+\end{lstlisting}
+Se un pixel del Quad 2$\times$2 entra nell'\texttt{if} e il suo vicino \textbf{no}, la lane inattiva non aggiorna \texttt{uv} e la derivata \texttt{dFdx(uv)} leggerà spazzatura producendo \textbf{artefatti a blocchi 2$\times$2 (mipmaps corrotti)}! \textbf{Soluzione:} calcolare le derivate \textit{fuori} dal branch e usare \texttt{textureGrad(myTex, uv, ddx, ddy)} o \texttt{textureLod(myTex, uv, 0.0)}.\par\smallskip
+\medskip\textbf{\textcolor{academicblue}{4.3 Trappola 2 --- Helper Lanes e Quad Overdraw}}\par\smallskip
+Cosa accade sul bordo di un triangolo che copre solo \textbf{1 pixel} di un Quad 2$\times$2? La GPU lancia comunque il Fragment Shader su \textbf{tutti e 4 i pixel} del Quad! Gli altri 3 pixel sono \textbf{Helper Lanes} (eseguono lo shader solo per fornire valori validi a \texttt{dFdx}/\texttt{dFdy}, poi i loro risultati vengono scartati prima del ROP).\par\smallskip
+\textbf{Conseguenza devastante (Quad Overdraw):} se renderizzi una mesh ad altissima densità lontana dalla camera senza \textbf{LOD} (triangoli grandi 1--2 pixel), fino al \textbf{75\% della potenza ALU della GPU viene sprecato in Helper Lanes}! Inoltre, se 4 micro-triangoli cadono nello stesso Quad 2$\times$2, quel Quad viene eseguito \textbf{4 volte} (overdraw 4$\times$). Ecco perché Unreal Engine 5 \textbf{Nanite} usa un \textit{Software Compute Rasterizer} per i micro-triangoli (evitando i Quad 2$\times$2 hardware!) e lascia alla pipeline hardware solo i triangoli grandi!\par\smallskip
+\end{frame}
+
+\begin{frame}{Riepilogo e Prossimi Passi}
+    \begin{exampleblock}{Metodo di Studio Universitario}
+        \begin{enumerate}
+            \item Rileggi la \textbf{Dispensa PDF} completa e gli appunti Markdown del capitolo.
+            \item Esegui i laboratori pratici nella cartella \texttt{labs/} del corso.
+            \item Mettiti alla prova con i quesiti in \texttt{exam\_prep/} (se presenti) e consulta i testi in \texttt{BOOKS\_FREE\_PDF/}.
+        \end{enumerate}
+    \end{exampleblock}
+\end{frame}
+
+\end{document}

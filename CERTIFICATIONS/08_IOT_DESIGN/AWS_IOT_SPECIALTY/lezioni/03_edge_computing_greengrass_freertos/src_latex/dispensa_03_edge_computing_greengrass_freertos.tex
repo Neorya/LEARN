@@ -1,0 +1,297 @@
+\documentclass[11pt,a4paper]{article}
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage[italian]{babel}
+\usepackage{lmodern}
+\usepackage[margin=2.0cm, headheight=15pt]{geometry}
+\usepackage{xcolor}
+\usepackage[most]{tcolorbox}
+\usepackage{listings}
+\usepackage{fancyhdr}
+\usepackage{hyperref}
+\usepackage{booktabs}
+\usepackage{tabularx}
+\usepackage{array}
+\usepackage{enumitem}
+
+\definecolor{navy}{HTML}{0F172A}
+\definecolor{academicblue}{HTML}{1D4ED8}
+\definecolor{tealaccent}{HTML}{0F766E}
+\definecolor{warmorange}{HTML}{C2410C}
+\definecolor{dangerred}{HTML}{B91C1C}
+\definecolor{slate}{HTML}{334155}
+\definecolor{codebg}{HTML}{F8FAFC}
+\definecolor{bluebg}{HTML}{EFF6FF}
+\definecolor{tealbg}{HTML}{F0FDFA}
+\definecolor{warnbg}{HTML}{FFF7ED}
+\definecolor{redbg}{HTML}{FEF2F2}
+
+\hypersetup{colorlinks=true, linkcolor=academicblue, urlcolor=tealaccent}
+\lstset{
+    basicstyle=\ttfamily\footnotesize,
+    backgroundcolor=\color{codebg},
+    frame=single,
+    rulecolor=\color{slate!30},
+    breaklines=true,
+    columns=fullflexible,
+    keepspaces=true,
+    xleftmargin=4pt,
+    xrightmargin=4pt
+}
+
+\pagestyle{fancy}\fancyhf{}
+\fancyhead[L]{\textcolor{slate}{\small\textbf{AWS IOT SPECIALTY --- Lezione 03}}}
+\fancyhead[R]{\textcolor{slate}{\small Dominio 3 --- Edge Computing con AWS IoT Greengrass v2 \& ...}}
+\fancyfoot[C]{\textcolor{slate}{\small Accademia LEARN --- Pagina \thepage}}
+\renewcommand{\headrulewidth}{0.4pt}
+
+\newtcolorbox{defbox}[1]{colback=bluebg, colframe=academicblue, fonttitle=\bfseries, title={#1}, arc=3pt, boxrule=0.8pt, breakable}
+\newtcolorbox{profbox}[1]{colback=tealbg, colframe=tealaccent, fonttitle=\bfseries, title={#1}, arc=3pt, boxrule=0.8pt, breakable}
+\newtcolorbox{trapbox}[1]{colback=redbg, colframe=dangerred, fonttitle=\bfseries, title={#1}, arc=3pt, boxrule=0.8pt, breakable}
+
+\setlength{\parskip}{0.5em}
+\setlength{\parindent}{0pt}
+\setlist[itemize]{leftmargin=1.4em, itemsep=2pt, topsep=3pt}
+\setlist[enumerate]{leftmargin=1.6em, itemsep=2pt, topsep=3pt}
+
+\begin{document}
+
+\begin{tcolorbox}[colback=navy, colframe=navy, coltext=white, arc=4pt, boxrule=0pt, top=11pt, bottom=11pt, left=14pt, right=14pt]
+    {\small\texttt{ACCADEMIA LEARN --- CORSO UNIVERSITARIO: AWS IOT SPECIALTY}}\\[0.25cm]
+    {\LARGE\bfseries Lezione 03: Dominio 3 --- Edge Computing con AWS IoT Greengrass v2 \& FreeRTOS (20\%)}\\[0.25cm]
+    {\small\textcolor{cyan!70!white}{Dispensa Accademica \LaTeX/PDF $\bullet$ Sorgente: \texttt{docs/03\_edge\_computing\_greengrass\_freertos.md}}}
+\end{tcolorbox}
+
+\tableofcontents
+\vspace{0.35cm}
+
+\section{1. Architettura di AWS IoT Greengrass v2}
+
+\textbf{AWS IoT Greengrass v2} è un runtime edge open-source e un servizio cloud per costruire, distribuire e gestire software intelligente su dispositivi edge (Linux/Windows, tipicamente ARMv7/ARM64/x86\_64 con $\ge$ 96 MB RAM, Java JVM per il Nucleus).
+
+\begin{lstlisting}
++-------------------------------------------------------------------------+
+|                    AWS IoT Greengrass v2 Core Device                    |
+|                                                                         |
+|  +-----------------------+    IPC Bus (Unix Socket)   +--------------+  |
+|  |  Greengrass Nucleus   |<-------------------------->| Custom Comp  |  |
+|  | (Lifecycle, Deploy,   |                            | (Python/Go/  |  |
+|  |  MQTT Spooler, Auth)  |<---+                       |  Docker/Bin) |  |
+|  +-----------+-----------+    |                       +------+-------+  |
+|              |                | IPC                          | IPC      |
+|              v                v                              v          |
+|  +-----------------------+  +-------------------+   +----------------+  |
+|  | Token Exchange Service|  |  Stream Manager   |   | ML Inference   |  |
+|  | (TES -> IAM RoleAlias)|  | (Local Disk Buf ->|   | (DLR/TFLite +  |  |
+|  +-----------------------+  |  Kinesis/S3/SW)   |   |  SageMaker Neo)|  |
+|                             +-------------------+   +----------------+  |
+|                                                                         |
+|  [Local MQTT Broker (Moquette/EMQX)] <--- Client Devices (FreeRTOS/MCU) |
++-------------------------------------------------------------------------+
+                                  | mTLS (8883 / 443)
+                                  v
+                    [AWS IoT Core / Greengrass Cloud]
+\end{lstlisting}
+
+\subsection{Greengrass v1 vs Greengrass v2 (Differenze Chiave d'Esame)}
+
+\par\vspace{4pt}
+{\footnotesize
+\begin{tabularx}{\textwidth}{>{\raggedright\arraybackslash}p{0.24\textwidth} >{\raggedright\arraybackslash}p{0.28\textwidth} >{\raggedright\arraybackslash}X}
+\toprule
+\textbf{Caratteristica} & \textbf{Greengrass v1 (Legacy)} & \textbf{Greengrass v2 (Moderno)} \\
+\midrule
+\textbf{Unità di deployment} & Greengrass Group (monolitico) & \textbf{Components} modulari versionati (SemVer) distribuiti su singoli Thing o \textbf{Thing Groups} \\
+\textbf{Runtime applicativo} & Principalmente funzioni AWS Lambda & Qualsiasi eseguibile, script Python/Node/C++, \textbf{container Docker}, oppure Lambda legacy \\
+\textbf{Gestione offline \& spooling} & Base & \textbf{Nucleus MQTT Spooler} (buffer locale su disco/RAM), \textbf{Stream Manager} (priorità, bandwidth throttling, export diretto a Kinesis/S3/SiteWise) \\
+\textbf{Comunicazione locale} & Subscription table statica & \textbf{IPC (Inter-Process Communication)} con policy di autorizzazione granulari nella Recipe \\
+\textbf{Open Source \& CLI locale} & Closed-source & Open-source (Apache 2.0), sviluppo/debug locale con \texttt{greengrass-cli} (\texttt{aws.greengrass.Cli}) \\
+\bottomrule
+\end{tabularx}}
+\par\vspace{4pt}
+\section{2. Componenti Custom, Recipes e Deployment su Flotta}
+
+Un componente Greengrass v2 è composto da:
+
+\begin{enumerate}
+  \item \textbf{Recipe} (YAML o JSON): metadati, dipendenze (\texttt{ComponentDependencies}), configurazione di default (\texttt{ComponentConfiguration}), permessi IPC (\texttt{accessControl}), e fasi di \texttt{Manifests.Lifecycle} (\texttt{Install}, \texttt{Run}, \texttt{Shutdown}, \texttt{Recover}).
+  \item \textbf{Artifacts}: binari, script, modelli ML o archivi ZIP ospitati su \textbf{Amazon S3} (il Core Device li scarica usando il \textbf{Token Exchange Service - TES}, cioè un IAM Role Alias con permessi \texttt{s3:GetObject}).
+\end{enumerate}
+
+\subsection{Esempio Reale di Recipe Greengrass v2 (\texttt{com.example.TempFilter-1.0.0.yaml})}
+
+\begin{lstlisting}
+---
+RecipeFormatVersion: "2020-01-25"
+ComponentName: com.example.TempFilter
+ComponentVersion: "1.0.0"
+ComponentDescription: "Filtra telemetria sensori locali e pubblica anomalie su AWS IoT Core"
+ComponentPublisher: ExampleCorp
+ComponentConfiguration:
+  DefaultConfiguration:
+    thresholdCelsius: 75.0
+    publishTopic: "factory/edge/alerts"
+    accessControl:
+      aws.greengrass.ipc.pubsub:
+        "com.example.TempFilter:pubsub:1":
+          policyDescription: "Consente sottoscrizione a sensori locali"
+          operations:
+            - "aws.greengrass#SubscribeToTopic"
+            - "aws.greengrass#PublishToTopic"
+          resources:
+            - "local/sensors/#"
+      aws.greengrass.ipc.mqttproxy:
+        "com.example.TempFilter:mqttproxy:1":
+          policyDescription: "Consente publish verso AWS IoT Core"
+          operations:
+            - "aws.greengrass#PublishToIoTCore"
+          resources:
+            - "factory/edge/alerts"
+ComponentDependencies:
+  aws.greengrass.Nucleus:
+    VersionRequirement: ">=2.12.0 <3.0.0"
+    DependencyType: SOFT
+Manifests:
+  - Platform:
+      os: linux
+      architecture: aarch64
+    Artifacts:
+      - URI: "s3://my-gg-artifacts-bucket/com.example.TempFilter/1.0.0/temp_filter.py"
+        Permission:
+          Read: OWNER
+          Execute: OWNER
+    Lifecycle:
+      Run:
+        RequiresPrivilege: false
+        Script: "python3 -u {artifacts:path}/temp_filter.py --threshold {configuration:/thresholdCelsi...
+\end{lstlisting}
+
+\subsection{Deployment su Thing Group e Gestione Conflitti (\texttt{deploymentPolicies})}
+
+\begin{lstlisting}
+# Creare una nuova versione di componente da recipe
+aws greengrassv2 create-component-version \
+  --inline-recipe fileb://com.example.TempFilter-1.0.0.yaml
+
+# Distribuire il componente a un Thing Group con rollback automatico su fallimento
+aws greengrassv2 create-deployment \
+  --target-arn arn:aws:iot:eu-west-1:123456789012:thinggroup/factory-gateways-prod \
+  --deployment-name "rollout-temp-filter-v1" \
+  --components '{
+    "com.example.TempFilter": {
+      "componentVersion": "1.0.0",
+      "configurationUpdate": {
+        "merge": "{\"thresholdCelsius\": 82.5}"
+      }
+    },
+    "aws.greengrass.StreamManager": {
+      "componentVersion": "2.1.12"
+    }
+  }' \
+  --deployment-policies '{
+    "failureHandlingPolicy": "ROLLBACK",
+    "componentUpdatePolicy": {
+      "timeoutInSeconds": 60,
+      "action": "NOTIFY_COMPONENTS"
+    }
+  }'
+\end{lstlisting}
+
+\begin{profbox}{Nota Accademica}
+\textbf{Trappola d'esame}:
+
+1. \textbf{Componenti gestiti da AWS chiave da ricordare}:
+
+- \texttt{aws.greengrass.TokenExchangeService} (TES): fornisce credenziali AWS temporanee ai componenti per accedere a S3, Kinesis, Secrets Manager.
+
+- \texttt{aws.greengrass.SecretManager}: sincronizza e cifra localmente segreti da \textbf{AWS Secrets Manager} per uso offline.
+
+- \texttt{aws.greengrass.ShadowManager}: sincronizza Classic/Named Shadows tra dispositivi locali e AWS IoT Core anche durante disconnessioni prolungate.
+
+- \texttt{aws.greengrass.StreamManager}: gestione stream ad alto volume con persistenza su disco, priorità e export diretto verso Kinesis, S3, SiteWise (senza passare per il broker MQTT di IoT Core!).
+
+- \texttt{aws.greengrass.clientdevices.Auth} + \texttt{aws.greengrass.clientdevices.mqtt.Moquette}: trasforma il Core Device in un \textbf{broker MQTT locale} per dispositivi MCU/FreeRTOS connessi in LAN senza accesso diretto a Internet.
+
+2. Se un dispositivo appartiene a \textbf{due Thing Groups} con deployment in conflitto su una stessa versione di componente, Greengrass applica la risoluzione basata sulle dipendenze o fa fallire il deployment se incompatibile; per la configurazione, \texttt{merge} aggiorna solo le chiavi specificate, \texttt{reset} ripristina i valori di default della recipe.
+\end{profbox}
+
+\section{3. Machine Learning Inference su Edge con Greengrass v2}
+
+Quando servono latenze sub-100ms (es. computer vision su linea di produzione per rilevamento difetti) o la banda verso il cloud è limitata/costosa, si esegue l'inferenza direttamente sul Core Device:
+
+\begin{enumerate}
+  \item \textbf{Training nel cloud}: Amazon SageMaker addestra il modello (PyTorch, TensorFlow, ONNX).
+  \item \textbf{Compilazione per target hardware}: \textbf{Amazon SageMaker Neo} ottimizza il modello per l'architettura edge specifica (es. NVIDIA Jetson, Raspberry Pi ARM64, Intel Atom) producendo artefatti per \textbf{DLR (Deep Learning Runtime)} o \textbf{TensorFlow Lite}.
+  \item \textbf{Packaging \& Deployment}: si separano il \textbf{Model Component} (artefatto modello su S3, es. \texttt{com.example.DefectModel}) e l'\textbf{Inference Component} (codice Python/C++ che carica il modello via dipendenza). In questo modo si può aggiornare il modello ML senza ridistribuire il codice applicativo!
+  \item \textbf{Feedback Loop (Active Learning)}: le immagini con bassa confidenza (\texttt{confidence < 0.70}) vengono inviate a S3 tramite \textbf{Stream Manager} per ri-etichettatura e ri-addestramento periodico su SageMaker.
+\end{enumerate}
+
+\section{4. FreeRTOS su Microcontrollori (MCU) \& OTA Updates}
+
+\textbf{FreeRTOS} è un sistema operativo real-time open-source (licenza MIT) progettato per \textbf{microcontrollori (MCU)} a bassissimo consumo e memoria limitata (decine di KB di RAM, es. ESP32, STM32, NXP, TI), dove Greengrass v2 non può girare.
+
+\subsection{Librerie AWS IoT per FreeRTOS (Modular LTS)}
+
+\begin{itemize}
+  \item \textbf{coreMQTT} \& \textbf{coreMQTT-Agent}: client MQTT 3.1.1 thread-safe a basso footprint.
+  \item \textbf{corePKCS11}: astrazione crittografica per interfacciarsi con \textbf{Hardware Security Modules / Secure Elements} (es. ATECC608A, TrustZone) in modo che la chiave privata TLS non sia mai esposta in RAM.
+  \item \textbf{Device Shadow Library} \& \textbf{AWS IoT Jobs Library}.
+  \item \textbf{AWS IoT Fleet Provisioning Library} (onboarding da fabbrica).
+  \item \textbf{AWS IoT Over-the-Air (OTA) Update Library}: download affidabile del firmware firmato digitalmente.
+\end{itemize}
+
+\subsection{Flusso OTA sicuro su FreeRTOS con AWS Signer}
+
+\begin{enumerate}
+  \item Lo sviluppatore carica il binario firmware (\texttt{.bin}) su \textbf{Amazon S3}.
+  \item \textbf{AWS Signer} firma crittograficamente il firmware con un profilo di firma (\texttt{ECDSA-SHA256} o \texttt{RSA-SHA256}) la cui chiave pubblica è già memorizzata nella flash protetta del MCU.
+  \item Si crea un \textbf{OTA Update} (che internamente crea un \textbf{AWS IoT Job} e un \textbf{AWS IoT Stream} per trasferire il file a blocchi su MQTT o via URL presigned HTTPS).
+  \item Il MCU scarica i blocchi nella \textbf{partizione flash inattiva (Dual-Bank / A-B partitioning)}, verifica la firma digitale tramite PKCS\#11 e riavvia nella nuova partizione.
+  \item \textbf{Self-Test \& Automatic Rollback}: al primo avvio del nuovo firmware, il bootloader avvia un watchdog; se il nuovo firmware non riesce a connettersi ad AWS IoT Core e a confermare lo stato \texttt{SUCCEEDED}, il bootloader effettua automaticamente \textbf{rollback alla partizione precedente funzionante}.
+\end{enumerate}
+
+\begin{lstlisting}
+# Creare un OTA Update per flotta FreeRTOS con AWS Signer via MQTT
+aws iot create-ota-update \
+  --ota-update-id ota-stm32-v2-1-0 \
+  --targets arn:aws:iot:eu-west-1:123456789012:thinggroup/stm32-sensors-canary \
+  --protocols MQTT HTTP \
+  --target-selection CONTINUOUS \
+  --files '[{
+    "fileName": "firmware_v2.1.0.bin",
+    "fileVersion": "2.1.0",
+    "fileLocation": {
+      "s3Location": {
+        "bucket": "my-firmware-releases",
+        "key": "stm32/firmware_v2.1.0.bin",
+        "version": "1"
+      }
+    },
+    "codeSigning": {
+      "startSigningJobParameter": {
+        "signingProfileName": "STM32_ECDSA_Profile",
+        "destination": {
+          "s3Destination": { "bucket": "my-firmware-signed" }
+        }
+      }
+    }
+  }]' \
+  --role-arn arn:aws:iam::123456789012:role/IoTOTAUpdateRole
+\end{lstlisting}
+
+\subsection{Quando usare Greengrass v2 vs FreeRTOS vs AWS IoT Device SDK}
+
+\par\vspace{4pt}
+{\footnotesize
+\begin{tabularx}{\textwidth}{>{\raggedright\arraybackslash}p{0.32\textwidth} >{\raggedright\arraybackslash}X}
+\toprule
+\textbf{Scenario} & \textbf{Scelta Corretta} \\
+\midrule
+MCU con 256 KB RAM, alimentazione a batteria, sensore di temperatura con OTA sicuro & \textbf{FreeRTOS} (+ coreMQTT, corePKCS11, OTA library) \\
+Gateway industriale Linux (Raspberry Pi / IPC), inferenza ML locale, buffer offline da GB, aggregation di 50 sensori Modbus/OPC-UA & \textbf{AWS IoT Greengrass v2} \\
+Dispositivo Linux connesso direttamente al cloud che deve solo pubblicare MQTT/Shadow senza orchestrazione edge o ML locale & \textbf{AWS IoT Device SDK v2} (Python, C++, Java, JS) \\
+\bottomrule
+\end{tabularx}}
+\par\vspace{4pt}
+
+\end{document}

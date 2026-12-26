@@ -1,0 +1,204 @@
+\documentclass[aspectratio=169,10pt]{beamer}
+\usetheme{Madrid}
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage[italian]{babel}
+\usepackage{lmodern}
+\usepackage{booktabs}
+\usepackage{tabularx}
+\usepackage{array}
+\usepackage{xcolor}
+\usepackage{listings}
+
+\definecolor{navy}{HTML}{0F172A}
+\definecolor{academicblue}{HTML}{1D4ED8}
+\definecolor{tealaccent}{HTML}{0F766E}
+\definecolor{warmorange}{HTML}{C2410C}
+\definecolor{softbg}{HTML}{F1F5F9}
+
+\setbeamercolor{palette primary}{bg=navy,fg=white}
+\setbeamercolor{palette secondary}{bg=academicblue,fg=white}
+\setbeamercolor{palette tertiary}{bg=tealaccent,fg=white}
+\setbeamercolor{structure}{fg=academicblue}
+\setbeamercolor{frametitle}{bg=navy,fg=white}
+\setbeamercolor{title}{bg=navy,fg=white}
+\setbeamercolor{block title}{bg=academicblue,fg=white}
+\setbeamercolor{block body}{bg=softbg,fg=black}
+\setbeamercolor{block title example}{bg=tealaccent,fg=white}
+\setbeamercolor{block title alerted}{bg=warmorange,fg=white}
+\setbeamertemplate{navigation symbols}{}
+
+\lstset{
+    basicstyle=\ttfamily\scriptsize,
+    backgroundcolor=\color{softbg},
+    frame=single,
+    rulecolor=\color{navy!25},
+    breaklines=true,
+    columns=fullflexible
+}
+
+\title[01 FOUNDATIONS CPP MATH AN --- Lez. 03]{Lezione 03: 03 --- Software Rasterization da Zero (TinyRenderer Deep Dive)}
+\subtitle{Corso Universitario --- 01 FOUNDATIONS CPP MATH AND SOFTWARE RENDERING}
+\author[Accademia LEARN]{Accademia LEARN}
+\institute[LEARN]{Materiale Didattico Ufficiale}
+\date{A.A. 2026/2027}
+
+\begin{document}
+
+\begin{frame}
+    \titlepage
+\end{frame}
+
+\begin{frame}{Agenda della Lezione 03}
+    \begin{enumerate}
+        \item 1. Architettura della Pipeline di Software Rasterization
+        \item 2. Disegno di Linee: Algoritmo di Bresenham
+        \item 3. Rasterizzazione di Triangoli: Edge Functions \& Coordinate Baricentriche
+        \item 4. Z-Buffer e Depth Testing
+        \item 5. Perspective-Correct Interpolation (Errore Classico!)
+        \item 6. Clipping in Homogeneous Clip Space
+        \item 7. Shading: Flat, Gouraud, Blinn-Phong e Normal Mapping
+    \end{enumerate}
+\end{frame}
+
+\begin{frame}[fragile,allowframebreaks]{Inquadramento e Obiettivi}
+Costruire un \textbf{Software Rasterizer} su CPU senza OpenGL né Vulkan è il modo migliore per capire davvero cosa accade dentro il silicio di una GPU. In questo capitolo ripercorriamo l'intera pipeline di rasterizzazione, dal singolo pixel fino al normal mapping prospetticamente corretto.\par\smallskip
+\end{frame}
+
+\begin{frame}[fragile,allowframebreaks]{2. Disegno di Linee: Algoritmo di Bresenham}
+Disegnare una linea tra \$(x\_0, y\_0)\$ e \$(x\_1, y\_1)\$ con \texttt{float} e divisioni per pixel è lento e impreciso. L'\textbf{algoritmo di Bresenham} usa \textbf{solo aritmetica intera} (addizioni e confronti) tracciando l'errore accumulato rispetto alla retta ideale.\par\smallskip
+\begin{lstlisting}
+void drawLine(Framebuffer& fb, int x0, int y0, int x1, int y1, uint32_t color) {
+    bool steep = std::abs(x0 - x1) < std::abs(y0 - y1);
+    if (steep) { std::swap(x0, y0); std::swap(x1, y1); }
+    if (x0 > x1) { std::swap(x0, x1); std::swap(y0, y1); }
+
+    int dx = x1 - x0;
+    int dy = y1 - y0;
+    int derror2 = std::abs(dy) * 2;
+    int error2 = 0;
+    int y = y0;
+    int ystep = (y1 > y0) ? 1 : -1;
+
+    for (int x = x0; x <= x1; ++x) {
+        if (steep) fb.setPixel(y, x, color);
+        else       fb.setPixel(x, y, color);
+        error2 += derror2;
+# ...
+\end{lstlisting}
+\end{frame}
+
+\begin{frame}[fragile,allowframebreaks]{3. Rasterizzazione di Triangoli: Edge Functions \& Coordinate Baricentriche}
+Le GPU moderne \textbf{non} usano più algoritmi \textit{scanline} (che gestiscono male il parallelismo). Usano le \textbf{Edge Functions} di Juan Pineda (1988), perfette per valutare intere tile di pixel in parallelo (SIMD / GPU Quads).\par\smallskip
+\medskip\textbf{\textcolor{academicblue}{3.1 Edge Function (Signed Area 2$\times$)}}\par\smallskip
+Dati due vertici \$A = (x\_A, y\_A)\$, \$B = (x\_B, y\_B)\$ e un punto di test \$P = (x\_P, y\_P)\$ (il centro del pixel \$(i + 0.5, j + 0.5)\$):\par\smallskip
+\$\$E\_\{AB\}(P) = (P\_x - A\_x)(B\_y - A\_y) - (P\_y - A\_y)(B\_x - A\_x)\$\$\par\smallskip
+Geometricamente \$E\_\{AB\}(P)\$ è il determinante 2$\times$2 (il prodotto vettoriale 2D) tra \$\textbackslash{}vec\{AB\}\$ e \$\textbackslash{}vec\{AP\}\$:\par\smallskip
+\begin{itemize}
+  \item \$E\_\{AB\}(P) > 0\$: \$P\$ è a destra (o a sinistra, a seconda del sistema di coordinate screen \$Y\$-down vs \$Y\$-up).
+  \item \$E\_\{AB\}(P) = 0\$: \$P\$ giace esattamente sul lato \$AB\$.
+\end{itemize}
+Per un triangolo \$(V\_0, V\_1, V\_2)\$ con area doppia \$A\_\{2\} = E\_\{V\_0 V\_1\}(V\_2)\$:\par\smallskip
+\begin{itemize}
+  \item \textbf{Back-Face Culling:} se \$A\_2 \textbackslash{}le 0\$ (per winding CCW in coordinate Y-up, o \$\textbackslash{}ge 0\$ in Y-down), il triangolo è rivolto lontano dalla camera o è degenere $\rightarrow$ \textbf{scartato immediatamente}!
+  \item \textbf{Coordinate Baricentriche:} \$\$w\_0 = \textbackslash{}frac\{E\_\{V\_1 V\_2\}(P)\}\{A\_2\}, \textbackslash{}qquad w\_1 = \textbackslash{}frac\{E\_\{V\_2 V\_0\}(P)\}\{A\_2\}, \textbackslash{}qquad w\_2 = \textbackslash{}frac\{E\_\{V\_0 V\_1\}(P)\}\{A\_2\}\$\$ con \$w\_0 + w\_1 + w\_2 = 1\$. Il punto \$P\$ è interno al triangolo se e solo se \$w\_0 \textbackslash{}ge 0 \textbackslash{}land w\_1 \textbackslash{}ge 0 \textbackslash{}land w\_2 \textbackslash{}ge 0\$.
+\end{itemize}
+\medskip\textbf{\textcolor{academicblue}{3.2 Top-Left Fill Rule (Zero Cracks, Zero Double-Drawing)}}\par\smallskip
+Cosa succede se il centro di un pixel cade \textbf{esattamente} sul bordo condiviso tra due triangoli adiacenti (\$E = 0\$)?\par\smallskip
+\begin{itemize}
+  \item Se lo scartiamo (\$E > 0\$), compaiono \textbf{buchi (cracks)} di 1 pixel nella mesh!
+  \item Se lo accettiamo sempre (\$E \textbackslash{}ge 0\$), il pixel viene disegnato \textbf{due volte} (disastroso con alpha blending trasparente!).
+\end{itemize}
+La soluzione standard DirectX/Vulkan/OpenGL è la \textbf{Top-Left Rule}: un pixel sul bordo (\$E = 0\$) appartiene al triangolo \textbf{solo se} quel lato è un:\par\smallskip
+\begin{itemize}
+  \item \textbf{Top Edge:} perfettamente orizzontale (\$e\_y = 0\$) e orientato nella direzione del top (in screen space Y-down con winding CW, \$e\_x > 0\$).
+  \item \textbf{Left Edge:} orientato verso l'alto (\$e\_y < 0\$ in Y-down).
+\end{itemize}
+In pratica si aggiunge un bias intero \texttt{-1} (in coordinate sub-pixel fixed-point) ai lati che \textit{non} sono top-left, così il test resta un semplice \texttt{>= 0} senza branch nel loop interno!\par\smallskip
+\begin{lstlisting}
+// In coordinate screen Y-down, winding CW (V0 -> V1 -> V2):
+inline bool isTopLeft(const Vec2& a, const Vec2& b) noexcept {
+    Vec2 edge = { b.x - a.x, b.y - a.y };
+    bool isTop  = (edge.y == 0.0f && edge.x > 0.0f);
+    bool isLeft = (edge.y < 0.0f);
+    return isTop || isLeft;
+}
+\end{lstlisting}
+\medskip\textbf{\textcolor{academicblue}{3.3 Ottimizzazione Incrementale}}\par\smallskip
+Poiché \$E\_\{AB\}(x, y)\$ è una funzione \textbf{affine} di \$x\$ e \$y\$: \$\$E\_\{AB\}(x + 1, y) = E\_\{AB\}(x, y) + (B\_y - A\_y), \textbackslash{}qquad E\_\{AB\}(x, y + 1) = E\_\{AB\}(x, y) - (B\_x - A\_x)\$\$ Nel loop interno per pixel bastano \textbf{3 addizioni} invece di moltiplicazioni!\par\smallskip
+\end{frame}
+
+\begin{frame}[fragile,allowframebreaks]{4. Z-Buffer e Depth Testing}
+L'algoritmo del pittore (ordinare i triangoli dal più lontano al più vicino) fallisce con triangoli che si intersecano o formano cicli di sovrapposizione. Lo \textbf{Z-Buffer} risolve la visibilità per singolo pixel in \$O(1)\$ spazio per pixel:\par\smallskip
+\begin{itemize}
+  \item Si mantiene un array \texttt{float zbuffer[width * height]} inizializzato a \$+\textbackslash{}infty\$ (o \texttt{1.0f} standard / \texttt{0.0f} Reverse-Z).
+  \item Per ogni pixel coperto dal triangolo si interpola la profondità \$z\_P = w\_0 z\_0 + w\_1 z\_1 + w\_2 z\_2\$ (nota: \$z\_\{\textbackslash{}text\{ndc\}\}\$ è già \$1/z\_\{\textbackslash{}text\{view\}\}\$ lineare nello spazio schermo, quindi si interpola \textbf{linearmente} con le baricentriche 2D!).
+  \item Se \$z\_P < \textbackslash{}text\{zbuffer\}[x, y]\$, aggiorniamo \texttt{zbuffer[x, y] = z\_P} e invochiamo il Fragment Shader (questo è esattamente l'\textbf{Early-Z}).
+\end{itemize}
+\end{frame}
+
+\begin{frame}[fragile,allowframebreaks]{5. Perspective-Correct Interpolation (Errore Classico!)}
+Un errore da principiante è interpolare le coordinate UV o le normali direttamente con le baricentriche 2D dello schermo: \$\$\textbackslash{}text\{uv\}\_\{\textbackslash{}text\{sbagliata\}\} = w\_0 \textbackslash{}text\{uv\}\_0 + w\_1 \textbackslash{}text\{uv\}\_1 + w\_2 \textbackslash{}text\{uv\}\_2 \textbackslash{}quad (\textbackslash{}text\{DISTORTA!\})\$\$\par\smallskip
+Perché? Perché la proiezione prospettica \textbf{non preserva i rapporti lineari} (un pavimento a scacchiera appare distorto come nei giochi PS1!). Ciò che varia linearmente nello spazio schermo è il rapporto \$\textbackslash{}frac\{A\}\{w\_\{\textbackslash{}text\{clip\}\}\}\$ e \$\textbackslash{}frac\{1\}\{w\_\{\textbackslash{}text\{clip\}\}\}\$.\par\smallskip
+\medskip\textbf{\textcolor{academicblue}{Formula Esatta della Perspective-Correct Interpolation}}\par\smallskip
+Durante il perspective divide salviamo \$q\_i = \textbackslash{}frac\{1\}\{w\_\{\textbackslash{}text\{clip\}, i\}\}\$ per ciascuno dei tre vertici \$i \textbackslash{}in \textbackslash{}\{0, 1, 2\textbackslash{}\}\$. Per ogni pixel con baricentriche 2D \$(w\_0, w\_1, w\_2)\$:\par\smallskip
+\$\$q\_P = w\_0 q\_0 + w\_1 q\_1 + w\_2 q\_2 = \textbackslash{}frac\{1\}\{w\_\{\textbackslash{}text\{clip\}, P\}\}\$\$\par\smallskip
+\$\$A\_P = \textbackslash{}frac\{w\_0 (A\_0 q\_0) + w\_1 (A\_1 q\_1) + w\_2 (A\_2 q\_2)\}\{q\_P\}\$\$\par\smallskip
+dove \$A\$ può essere qualsiasi attributo di vertice (\texttt{uv}, \texttt{worldPos}, \texttt{normal}, \texttt{color}).\par\smallskip
+\begin{lstlisting}
+// Pre-calcolati una sola volta per vertice: invW[i] = 1.0f / clipPos[i].w
+float invW = b0 * v0.invW + b1 * v1.invW + b2 * v2.invW;
+float wRecip = 1.0f / invW;
+
+Vec2 uv = (v0.uv * (b0 * v0.invW) +
+           v1.uv * (b1 * v1.invW) +
+           v2.uv * (b2 * v2.invW)) * wRecip;
+\end{lstlisting}
+\end{frame}
+
+\begin{frame}[fragile,allowframebreaks]{6. Clipping in Homogeneous Clip Space}
+Cosa succede se un vertice di un triangolo è \textbf{dietro la camera} (\$z\_\{\textbackslash{}text\{view\}\} > 0 \textbackslash{}implies w\_\{\textbackslash{}text\{clip\}\} < 0\$)? Se eseguiamo la divisione prospettica \$x/w\$, le coordinate \textbf{si invertono di segno} esplodendo all'infinito e corrompendo tutto il frame!\par\smallskip
+Per questo il \textbf{Clipping} avviene \textbf{prima} del perspective divide, in \textbf{Homogeneous Clip Space}, contro i 6 piani del frustum:\par\smallskip
+\begin{itemize}
+  \item \$-w \textbackslash{}le x \textbackslash{}le w\$ (Left / Right)
+  \item \$-w \textbackslash{}le y \textbackslash{}le w\$ (Bottom / Top)
+  \item \$0 \textbackslash{}le z \textbackslash{}le w\$ (Near / Far in Vulkan/DX) oppure \$-w \textbackslash{}le z \textbackslash{}le w\$ (OpenGL)
+\end{itemize}
+Si applica l'algoritmo di \textbf{Sutherland--Hodgman}: per ciascun piano (in particolare il \textbf{Near Plane} \$z \textbackslash{}ge 0\$ che è obbligatorio per evitare \$w \textbackslash{}le 0\$), se un lato \$AB\$ attraversa il piano con distanze con segno \$d\_A\$ e \$d\_B\$, il parametro di intersezione è: \$\$t = \textbackslash{}frac\{d\_A\}\{d\_A - d\_B\}, \textbackslash{}qquad V\_\{\textbackslash{}text\{new\}\} = \textbackslash{}text\{lerp\}(V\_A, V\_B, t)\$\$ interpolando linearmente sia \texttt{clipPos} sia tutti gli attributi di vertice (poiché prima della divisione per \$w\$ tutto è ancora perfettamente lineare!). Il poligono risultante viene poi ritriangolato a ventaglio (\textit{triangle fan}).\par\smallskip
+\end{frame}
+
+\begin{frame}[fragile,allowframebreaks]{7. Shading: Flat, Gouraud, Blinn-Phong e Normal Mapping}
+\par\vspace{4pt}
+{\scriptsize
+\begin{tabularx}{\textwidth}{>{\raggedright\arraybackslash}p{0.20\textwidth} >{\raggedright\arraybackslash}p{0.22\textwidth} >{\raggedright\arraybackslash}p{0.24\textwidth} >{\raggedright\arraybackslash}X}
+\toprule
+\textbf{Modello} & \textbf{Dove si calcola la luce} & \textbf{Qualità} & \textbf{Costo} \\
+\midrule
+\textbf{Flat} & 1 volta per triangolo & Sfaccettata & Minimo \\
+\textbf{Gouraud} & Nel Vertex Shader, poi interpolato & Perde gli highlight speculari al centro di triangoli grandi & Basso \\
+\textbf{Blinn-Phong} & Per pixel (Fragment Shader) con normale interpolata & Highlight fluidi e realistici & Medio \\
+\bottomrule
+\end{tabularx}}
+\par\vspace{4pt}
+\medskip\textbf{\textcolor{academicblue}{Modello Blinn-Phong}}\par\smallskip
+Dato il vettore luce \$\textbackslash{}mathbf\{L\}\$, vista \$\textbackslash{}mathbf\{V\}\$, normale \$\textbackslash{}mathbf\{N\}\$ e \textbf{halfway vector} \$\textbackslash{}mathbf\{H\} = \textbackslash{}text\{normalize\}(\textbackslash{}mathbf\{L\} + \textbackslash{}mathbf\{V\})\$: \$\$I = k\_a I\_a + k\_d I\_l \textbackslash{}max(0, \textbackslash{}mathbf\{N\}\textbackslash{}cdot\textbackslash{}mathbf\{L\}) + k\_s I\_l \textbackslash{}left(\textbackslash{}max(0, \textbackslash{}mathbf\{N\}\textbackslash{}cdot\textbackslash{}mathbf\{H\})\textbackslash{}right)\^{}\{p\}\$\$\par\smallskip
+\medskip\textbf{\textcolor{academicblue}{Tangent-Space Normal Mapping (Matrice TBN)}}\par\smallskip
+Per simulare micro-dettagli geometrici senza aggiungere triangoli, memorizziamo perturbazioni della normale in una texture RGB nello \textbf{Tangent Space} (dove la superficie piatta ha normale \$(0, 0, 1)\$, cioè blu \texttt{RGB(128,128,255)}). Per trasformare la normale campionata dalla texture in World Space costruiamo la matrice ortonormale \$\textbackslash{}mathbf\{TBN\} = [\textbackslash{}mathbf\{T\}\textbackslash{};\textbackslash{}mathbf\{B\}\textbackslash{};\textbackslash{}mathbf\{N\}]\$, dove \textbf{Tangent} \$\textbackslash{}mathbf\{T\}\$ e \textbf{Bitangent} \$\textbackslash{}mathbf\{B\}\$ sono allineati alle direzioni \$+U\$ e \$+V\$ della texture UV:\par\smallskip
+\$\$\textbackslash{}begin\{pmatrix\} T\_x \& T\_y \& T\_z \textbackslash{}\textbackslash{} B\_x \& B\_y \& B\_z \textbackslash{}end\{pmatrix\} = \textbackslash{}frac\{1\}\{\textbackslash{}Delta u\_1 \textbackslash{}Delta v\_2 - \textbackslash{}Delta u\_2 \textbackslash{}Delta v\_1\} \textbackslash{}begin\{pmatrix\} \textbackslash{}Delta v\_2 \& -\textbackslash{}Delta v\_1 \textbackslash{}\textbackslash{} -\textbackslash{}Delta u\_2 \& \textbackslash{}Delta u\_1 \textbackslash{}end\{pmatrix\} \textbackslash{}begin\{pmatrix\} E\_\{1x\} \& E\_\{1y\} \& E\_\{1z\} \textbackslash{}\textbackslash{} E\_\{2x\} \& E\_\{2y\} \& E\_\{2z\} \textbackslash{}end\{pmatrix\}\$\$ con \$\textbackslash{}mathbf\{E\}\_1 = \textbackslash{}mathbf\{P\}\_1 - \textbackslash{}mathbf\{P\}\_0\$, \$\textbackslash{}mathbf\{E\}\_2 = \textbackslash{}mathbf\{P\}\_2 - \textbackslash{}mathbf\{P\}\_0\$. Nel Fragment Shader:\par\smallskip
+\begin{lstlisting}
+Vec3 nTan = sampleNormalMap(uv) * 2.0f - Vec3{1.0f, 1.0f, 1.0f};
+Vec3 nWorld = normalize(T * nTan.x + B * nTan.y + N * nTan.z);
+\end{lstlisting}
+\end{frame}
+
+\begin{frame}{Riepilogo e Prossimi Passi}
+    \begin{exampleblock}{Metodo di Studio Universitario}
+        \begin{enumerate}
+            \item Rileggi la \textbf{Dispensa PDF} completa e gli appunti Markdown del capitolo.
+            \item Esegui i laboratori pratici nella cartella \texttt{labs/} del corso.
+            \item Mettiti alla prova con i quesiti in \texttt{exam\_prep/} (se presenti) e consulta i testi in \texttt{BOOKS\_FREE\_PDF/}.
+        \end{enumerate}
+    \end{exampleblock}
+\end{frame}
+
+\end{document}

@@ -1,0 +1,175 @@
+\documentclass[aspectratio=169,10pt]{beamer}
+\usetheme{Madrid}
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage[italian]{babel}
+\usepackage{lmodern}
+\usepackage{booktabs}
+\usepackage{tabularx}
+\usepackage{array}
+\usepackage{xcolor}
+\usepackage{listings}
+
+\definecolor{navy}{HTML}{0F172A}
+\definecolor{academicblue}{HTML}{1D4ED8}
+\definecolor{tealaccent}{HTML}{0F766E}
+\definecolor{warmorange}{HTML}{C2410C}
+\definecolor{softbg}{HTML}{F1F5F9}
+
+\setbeamercolor{palette primary}{bg=navy,fg=white}
+\setbeamercolor{palette secondary}{bg=academicblue,fg=white}
+\setbeamercolor{palette tertiary}{bg=tealaccent,fg=white}
+\setbeamercolor{structure}{fg=academicblue}
+\setbeamercolor{frametitle}{bg=navy,fg=white}
+\setbeamercolor{title}{bg=navy,fg=white}
+\setbeamercolor{block title}{bg=academicblue,fg=white}
+\setbeamercolor{block body}{bg=softbg,fg=black}
+\setbeamercolor{block title example}{bg=tealaccent,fg=white}
+\setbeamercolor{block title alerted}{bg=warmorange,fg=white}
+\setbeamertemplate{navigation symbols}{}
+
+\lstset{
+    basicstyle=\ttfamily\scriptsize,
+    backgroundcolor=\color{softbg},
+    frame=single,
+    rulecolor=\color{navy!25},
+    breaklines=true,
+    columns=fullflexible
+}
+
+\title[COMPTIA CYSA PLUS CS0 003 --- Lez. 04]{Lezione 04: Dominio 4 --- Reporting and Communication (17\%)}
+\subtitle{Corso Universitario --- COMPTIA CYSA PLUS CS0 003}
+\author[Accademia LEARN]{Accademia LEARN}
+\institute[LEARN]{Materiale Didattico Ufficiale}
+\date{A.A. 2026/2027}
+
+\begin{document}
+
+\begin{frame}
+    \titlepage
+\end{frame}
+
+\begin{frame}{Agenda della Lezione 04}
+    \begin{enumerate}
+        \item 4.1 Comunicazione agli Stakeholder: Executive vs Technical Reporting
+        \item 4.2 Metriche Chiave di Sicurezza: KPI, KRI, SLA e SLO
+        \item 4.3 Struttura di un Vulnerability Management Report Efficace
+        \item 4.4 Compliance, Privacy e Obblighi di Notifica
+        \item 4.5 Gestione delle Comunicazioni di Crisi (Out-of-Band)
+    \end{enumerate}
+\end{frame}
+
+\begin{frame}[fragile,allowframebreaks]{Inquadramento e Obiettivi}
+Il Dominio 4 rappresenta il \textbf{17\%} dell'esame \textbf{CompTIA CySA+ (CS0-003)}. Anche se è il dominio con peso percentuale minore, le domande sono spesso molto dirette e rappresentano punti preziosi per superare la soglia di \texttt{750/900}. Copre la gestione degli stakeholder, la reportistica tecnica ed esecutiva, le metriche SOC/Vulnerability Management (\textbf{KPI, KRI, MTTD, MTTR, SLA}), la gestione delle comunicazioni durante un incidente e gli obblighi di compliance.\par\smallskip
+\end{frame}
+
+\begin{frame}[fragile,allowframebreaks]{4.1 Comunicazione agli Stakeholder: Executive vs Technical Reporting}
+Un analista CySA+ deve adattare il linguaggio, il livello di dettaglio e le metriche in base al pubblico destinatario.\par\smallskip
+\par\vspace{4pt}
+{\scriptsize
+\begin{tabularx}{\textwidth}{>{\raggedright\arraybackslash}p{0.20\textwidth} >{\raggedright\arraybackslash}p{0.22\textwidth} >{\raggedright\arraybackslash}p{0.24\textwidth} >{\raggedright\arraybackslash}X}
+\toprule
+\textbf{Destinatario} & \textbf{Obiettivo del Report} & \textbf{Contenuto Appropriato} & \textbf{Cosa Evitare} \\
+\midrule
+\textbf{Executive / Board / CISO} & Decisioni strategiche, allocazione budget, gestione del rischio aziendale. & \textbf{Impatto sul business} (finanziario, reputazionale, operativo), trend di rischio nel tempo, stato compliance, raccomandazioni ad alto livello e costi/benefici. & Log grezzi, hash SHA-256, pacchetti PCAP, dettagli di configurazione firewall o gergo troppo tecnico. \\
+\textbf{IT / System Administrators / DevOps} & Applicare patch, fix di codice e modifiche architetturali. & Asset specifici (hostname, IP, porta), CVE, \textbf{CVSS}, step di remediation chiari, versione target della patch, finestra di manutenzione e criteri di verifica. & Analisi finanziarie astratte o report generici privi di indicazioni azionabili. \\
+\textbf{SOC / CSIRT / Threat Intel} & Rilevamento, contenimento e hunting continuo. & IoC/IoA, TTPs mappati su MITRE ATT\&CK, regole YARA/Sigma, query SIEM, timeline dettagliata (UTC) e analisi root cause tecnica. & Sintesi troppo superficiali che omettono gli artefatti necessari alla detection. \\
+\textbf{Legal / PR / HR / Regolatori} & Gestione obblighi normativi, notifiche di data breach e tutela reputazionale. & Fatti verificati (mai speculazioni!), tipologia di dati coinvolti (PII, PHI, PCI), numero stimato di interessati, timeline oggettiva e misure di contenimento adottate. & Ipotesi non confermate sull'attribuzione (\textit{"è stato sicuramente il gruppo APT X"}) o ammissioni di colpa premature. \\
+\bottomrule
+\end{tabularx}}
+\par\vspace{4pt}
+\begin{exampleblock}{Nota Accademica}
+\textbf{Trappola d'esame}: In caso di sospetto \textbf{Insider Threat} o coinvolgimento di un dipendente in un incidente, l'analista deve coordinarsi con \textbf{HR (Human Resources)} e \textbf{Legal} seguendo la catena di comando stabilita dall'IRP, \textbf{senza mai avvisare il dipendente sospettato} né pubblicare dettagli su canali chat aziendali non protetti. Per le comunicazioni verso l'esterno (media, clienti, autorità), il punto di contatto autorizzato è \textbf{PR / Corporate Communications / Legal}, mai il singolo analista SOC.
+\end{exampleblock}
+\end{frame}
+
+\begin{frame}[fragile,allowframebreaks]{4.2 Metriche Chiave di Sicurezza: KPI, KRI, SLA e SLO}
+\medskip\textbf{\textcolor{academicblue}{Distinzione tra KPI e KRI}}\par\smallskip
+\begin{itemize}
+  \item \textbf{KPI (Key Performance Indicator)}: Misura quanto \textbf{efficacemente} un processo o team sta operando (\textit{prestazione operativa}).
+  \item Esempi: \texttt{\% di sistemi patchati entro SLA}, \texttt{MTTD}, \texttt{MTTR}, \texttt{tasso di falsi positivi}, \texttt{numero di playbook automatizzati}.
+  \item \textbf{KRI (Key Risk Indicator)}: Segnale anticipatore che misura il \textbf{livello di esposizione al rischio} dell'organizzazione e avvisa quando ci si avvicina alla soglia di tolleranza (\textit{risk appetite}).
+  \item Esempi: \texttt{Numero di vulnerabilità critiche esposte su Internet non patchate da >30 giorni}, \texttt{\% di utenti che cliccano su simulazioni di phishing}, \texttt{numero di sistemi End-of-Life (EoL) in produzione}, \texttt{account privilegiati senza MFA}.
+\end{itemize}
+\medskip\textbf{\textcolor{academicblue}{Metriche Temporali di Incident Response}}\par\smallskip
+\begin{lstlisting}
+  [Compromissione]  Dwell Time  [Rilevamento]  [Contenimento]  [Ripristino]
+                                                                                       
+          MTTD                                    
+                                                     MTTC                  
+                                                     MTTR 
+\end{lstlisting}
+\par\vspace{4pt}
+{\scriptsize
+\begin{tabularx}{\textwidth}{>{\raggedright\arraybackslash}p{0.20\textwidth} >{\raggedright\arraybackslash}p{0.22\textwidth} >{\raggedright\arraybackslash}p{0.24\textwidth} >{\raggedright\arraybackslash}X}
+\toprule
+\textbf{Metrica} & \textbf{Significato} & \textbf{Formula / Scopo} & \textbf{Come Migliorarla} \\
+\midrule
+\textbf{MTTD} (\textit{Mean Time to Detect}) & Tempo medio tra l'inizio dell'attacco e il rilevamento. & \$\textbackslash{}frac\{\textbackslash{}sum (T\_\{\textbackslash{}text\{detect\}\} - T\_\{\textbackslash{}text\{compromise\}\})\}\{N\}\$ & Migliore visibilità SIEM/EDR, Threat Hunting, regole comportamentali. \\
+\textbf{MTTA} (\textit{Mean Time to Acknowledge}) & Tempo medio tra la generazione dell'alert e la presa in carico da parte di un analista. & \$\textbackslash{}frac\{\textbackslash{}sum (T\_\{\textbackslash{}text\{ack\}\} - T\_\{\textbackslash{}text\{alert\}\})\}\{N\}\$ & Riduzione alert fatigue, tuning falsi positivi, turnazione SOC 24/7. \\
+\textbf{MTTC} (\textit{Mean Time to Contain}) & Tempo medio dal rilevamento al contenimento effettivo della minaccia. & \$\textbackslash{}frac\{\textbackslash{}sum (T\_\{\textbackslash{}text\{contain\}\} - T\_\{\textbackslash{}text\{detect\}\})\}\{N\}\$ & Playbook \textbf{SOAR}, isolamento host EDR automatizzato. \\
+\textbf{MTTR} (\textit{Mean Time to Respond / Remediate / Recover}) & Tempo medio per contenere, eradicare e ripristinare il servizio dopo il rilevamento. & \$\textbackslash{}frac\{\textbackslash{}sum (T\_\{\textbackslash{}text\{recover\}\} - T\_\{\textbackslash{}text\{detect\}\})\}\{N\}\$ & Backup testati, Golden Images, runbook chiari, automazione SOAR. \\
+\textbf{Dwell Time} & Tempo totale in cui un attaccante rimane non rilevato all'interno della rete. & \$T\_\{\textbackslash{}text\{detect\}\} - T\_\{\textbackslash{}text\{initial\textbackslash{}\_access\}\}\$ & UEBA, EDR, NDR, Threat Hunting proattivo. \\
+\textbf{SLA / SLO / MOU} & \textbf{SLA}: Accordo vincolante (es. patch Critical entro 7 giorni). \textbf{SLO}: Obiettivo interno. \textbf{MOU}: Accordo tra parti/dipartimenti senza vincolo contrattuale rigido. & Monitoraggio della conformità operativa (es. \texttt{\% vulnerabilità Critical chiuse entro SLA}). & Escalation automatica, prioritization risk-based. \\
+\bottomrule
+\end{tabularx}}
+\par\vspace{4pt}
+\end{frame}
+
+\begin{frame}[fragile,allowframebreaks]{4.3 Struttura di un Vulnerability Management Report Efficace}
+Un report di Vulnerability Management maturo deve includere:\par\smallskip
+\begin{enumerate}
+  \item \textbf{Executive Summary}: Punteggio di rischio complessivo, trend rispetto al mese precedente (nuove vs risolte vs scadute rispetto a SLA), top 3 rischi critici.
+  \item \textbf{Scope e Metodologia}: Elenco subnet/asset scansionati, tipo di scansione (credentialed/agent), data/ora e eventuali esclusioni o inibitori.
+  \item \textbf{Analisi Dettagliata dei Risultati}: Ordinati per \textbf{rischio effettivo} (non solo CVSS grezzo), con CVE, asset affetti, evidenze di validazione, stato KEV/EPSS.
+  \item \textbf{Piano di Remediation e Compensating Controls}: Azioni raccomandate, owner assegnato, scadenza SLA e eventuali eccezioni documentate (\textit{Risk Acceptance}).
+  \item \textbf{Actionable Insights \& Root Cause}: Invece di elencare 500 singole CVE, raggrupparle per causa comune (es. \textit{"L'aggiornamento di Apache HTTPd alla 2.4.x risolve 42 vulnerabilità su 18 server"}).
+\end{enumerate}
+\medskip\textbf{\textcolor{academicblue}{Inibitori alla Remediation (Remediation Inhibitors)}}\par\smallskip
+\begin{itemize}
+  \item \textbf{Proprietary / Legacy Systems}: Applicazioni che non supportano OS recenti o patch del vendor.
+  \item \textbf{Change Management \& Downtime}: Finestre di manutenzione rigide su sistemi mission-critical (es. sanità, finanza, manufacturing 24/7).
+  \item \textbf{Mancanza di Ownership (Orphaned Assets)}: Sistemi senza un responsabile IT/Business chiaro.
+  \item \textbf{SLA / Contratti di terze parti}: Software gestito da fornitori esterni che ritardano il rilascio di fix.
+\end{itemize}
+\end{frame}
+
+\begin{frame}[fragile,allowframebreaks]{4.4 Compliance, Privacy e Obblighi di Notifica}
+\par\vspace{4pt}
+{\scriptsize
+\begin{tabularx}{\textwidth}{>{\raggedright\arraybackslash}p{0.24\textwidth} >{\raggedright\arraybackslash}p{0.28\textwidth} >{\raggedright\arraybackslash}X}
+\toprule
+\textbf{Normativa / Standard} & \textbf{Ambito di Applicazione} & \textbf{Requisiti Principali per CySA+} \\
+\midrule
+\textbf{GDPR} (UE) & Dati personali (PII) dei residenti UE. & Notifica del data breach all'autorità garante entro \textbf{72 ore} dalla scoperta; principio di minimizzazione e diritto all'oblio. \\
+\textbf{PCI-DSS} & Organizzazioni che trattano dati di carte di pagamento (CHD/PAN). & Scansioni trimestrali interne ed esterne (\textbf{ASV}), segmentazione CDE, logging centralizzato con retention di almeno 1 anno (3 mesi subito disponibili), WAF/code review. \\
+\textbf{HIPAA} (USA) & Dati sanitari protetti (\textbf{ePHI}). & Controlli tecnici, fisici e amministrativi di sicurezza; notifica breach (60 giorni per violazioni rilevanti). \\
+\textbf{SOX} (Sarbanes-Oxley) & Aziende quotate in borsa (USA) --- integrità finanziaria. & Audit trail immutabili, separazione dei compiti (SoD), gestione rigorosa dei cambiamenti IT sui sistemi finanziari. \\
+\textbf{ISO/IEC 27001 / NIST CSF} & Framework di gestione della sicurezza delle informazioni. & Approccio basato sul rischio, miglioramento continuo, 6 funzioni NIST CSF 2.0 (\textit{Govern, Identify, Protect, Detect, Respond, Recover}). \\
+\bottomrule
+\end{tabularx}}
+\par\vspace{4pt}
+\end{frame}
+
+\begin{frame}[fragile,allowframebreaks]{4.5 Gestione delle Comunicazioni di Crisi (Out-of-Band)}
+Durante un incidente grave (es. compromissione Active Directory, ransomware o accesso dell'attaccante a Microsoft 365/Exchange):\par\smallskip
+\begin{itemize}
+  \item \textbf{Mai usare i canali compromessi} (email aziendale, Teams/Slack aziendali) per coordinare la risposta: l'attaccante potrebbe leggere il piano di contenimento in tempo reale!
+  \item Attivare \textbf{Out-of-Band (OOB) Communications}: telefonia cellulare dedicata, app cifrate esterne (es. Signal), bridge telefonico di emergenza o tenant di emergenza separato, definiti preventivamente nella fase di \textbf{Preparation}.
+\end{itemize}
+\begin{exampleblock}{Nota Accademica}
+\textbf{Trappola d'esame}: Se una domanda descrive un attacco in cui l'attaccante ha compromesso il server Exchange o il tenant email aziendale, e chiede come il CSIRT deve coordinarsi con il management, la risposta corretta è sempre utilizzare un \textbf{canale Out-of-Band (OOB)} pre-approvato.
+\end{exampleblock}
+\end{frame}
+
+\begin{frame}{Riepilogo e Prossimi Passi}
+    \begin{exampleblock}{Metodo di Studio Universitario}
+        \begin{enumerate}
+            \item Rileggi la \textbf{Dispensa PDF} completa e gli appunti Markdown del capitolo.
+            \item Esegui i laboratori pratici nella cartella \texttt{labs/} del corso.
+            \item Mettiti alla prova con i quesiti in \texttt{exam\_prep/} (se presenti) e consulta i testi in \texttt{BOOKS\_FREE\_PDF/}.
+        \end{enumerate}
+    \end{exampleblock}
+\end{frame}
+
+\end{document}

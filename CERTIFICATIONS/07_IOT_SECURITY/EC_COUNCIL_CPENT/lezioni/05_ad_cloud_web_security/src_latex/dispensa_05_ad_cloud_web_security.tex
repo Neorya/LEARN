@@ -1,0 +1,167 @@
+\documentclass[11pt,a4paper]{article}
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage[italian]{babel}
+\usepackage{lmodern}
+\usepackage[margin=2.0cm, headheight=15pt]{geometry}
+\usepackage{xcolor}
+\usepackage[most]{tcolorbox}
+\usepackage{listings}
+\usepackage{fancyhdr}
+\usepackage{hyperref}
+\usepackage{booktabs}
+\usepackage{tabularx}
+\usepackage{array}
+\usepackage{enumitem}
+
+\definecolor{navy}{HTML}{0F172A}
+\definecolor{academicblue}{HTML}{1D4ED8}
+\definecolor{tealaccent}{HTML}{0F766E}
+\definecolor{warmorange}{HTML}{C2410C}
+\definecolor{dangerred}{HTML}{B91C1C}
+\definecolor{slate}{HTML}{334155}
+\definecolor{codebg}{HTML}{F8FAFC}
+\definecolor{bluebg}{HTML}{EFF6FF}
+\definecolor{tealbg}{HTML}{F0FDFA}
+\definecolor{warnbg}{HTML}{FFF7ED}
+\definecolor{redbg}{HTML}{FEF2F2}
+
+\hypersetup{colorlinks=true, linkcolor=academicblue, urlcolor=tealaccent}
+\lstset{
+    basicstyle=\ttfamily\footnotesize,
+    backgroundcolor=\color{codebg},
+    frame=single,
+    rulecolor=\color{slate!30},
+    breaklines=true,
+    columns=fullflexible,
+    keepspaces=true,
+    xleftmargin=4pt,
+    xrightmargin=4pt
+}
+
+\pagestyle{fancy}\fancyhf{}
+\fancyhead[L]{\textcolor{slate}{\small\textbf{EC COUNCIL CPENT --- Lezione 05}}}
+\fancyhead[R]{\textcolor{slate}{\small 05 --- Active Directory, Cloud \& Web Architecture Securit...}}
+\fancyfoot[C]{\textcolor{slate}{\small Accademia LEARN --- Pagina \thepage}}
+\renewcommand{\headrulewidth}{0.4pt}
+
+\newtcolorbox{defbox}[1]{colback=bluebg, colframe=academicblue, fonttitle=\bfseries, title={#1}, arc=3pt, boxrule=0.8pt, breakable}
+\newtcolorbox{profbox}[1]{colback=tealbg, colframe=tealaccent, fonttitle=\bfseries, title={#1}, arc=3pt, boxrule=0.8pt, breakable}
+\newtcolorbox{trapbox}[1]{colback=redbg, colframe=dangerred, fonttitle=\bfseries, title={#1}, arc=3pt, boxrule=0.8pt, breakable}
+
+\setlength{\parskip}{0.5em}
+\setlength{\parindent}{0pt}
+\setlist[itemize]{leftmargin=1.4em, itemsep=2pt, topsep=3pt}
+\setlist[enumerate]{leftmargin=1.6em, itemsep=2pt, topsep=3pt}
+
+\begin{document}
+
+\begin{tcolorbox}[colback=navy, colframe=navy, coltext=white, arc=4pt, boxrule=0pt, top=11pt, bottom=11pt, left=14pt, right=14pt]
+    {\small\texttt{ACCADEMIA LEARN --- CORSO UNIVERSITARIO: EC COUNCIL CPENT}}\\[0.25cm]
+    {\LARGE\bfseries Lezione 05: 05 --- Active Directory, Cloud \& Web Architecture Security}\\[0.25cm]
+    {\small\textcolor{cyan!70!white}{Dispensa Accademica \LaTeX/PDF $\bullet$ Sorgente: \texttt{docs/05\_ad\_cloud\_web\_security.md}}}
+\end{tcolorbox}
+
+\tableofcontents
+\vspace{0.35cm}
+
+\section{1. Obiettivi del Dominio CPENT}
+
+Il quinto dominio CPENT copre la valutazione di infrastrutture enterprise moderne: \textbf{Active Directory (AD)} e \textbf{ADCS (Active Directory Certificate Services)}, servizi \textbf{Cloud} (AWS/Azure/GCP, endpoint di metadati IMDS), architetture applicative \textbf{Web} e sicurezza dei \textbf{Container} (Docker/Kubernetes).
+
+\section{2. Sicurezza di Active Directory: Kerberos Delegation e ADCS}
+
+\subsection{2.1 Meccanismi di Delega Kerberos (Architettura e Rischi)}
+
+In Active Directory, la delega consente a un servizio di autenticarsi verso risorse di backend per conto di un utente. Una configurazione eccessivamente permissiva crea percorsi di escalation di privilegio.
+
+\par\vspace{4pt}
+{\footnotesize
+\begin{tabularx}{\textwidth}{>{\raggedright\arraybackslash}p{0.20\textwidth} >{\raggedright\arraybackslash}p{0.22\textwidth} >{\raggedright\arraybackslash}p{0.24\textwidth} >{\raggedright\arraybackslash}X}
+\toprule
+\textbf{Tipo di Delega} & \textbf{Caratteristica Principale} & \textbf{Rischio Architetturale} & \textbf{Mitigazione Consigliata} \\
+\midrule
+\textbf{Unconstrained Delegation} & Il servizio riceve e memorizza in memoria il TGT completo dell'utente & Un servizio compromesso può riutilizzare i TGT di utenti privilegiati che vi si connettono & Disabilitare ovunque tranne sui Domain Controller; aggiungere gli admin al gruppo \textbf{Protected Users} \\
+\textbf{Constrained Delegation (KCD)} & Limitata a specifici SPN di destinazione (\texttt{msDS-AllowedToDelegateTo}) & Rischio se combinata con transizione di protocollo (\texttt{TRUSTED\_TO\_AUTH\_FOR\_DELEGATION}) verso servizi critici & Limitare gli SPN allo stretto necessario e disabilitare la transizione di protocollo ove non richiesta \\
+\textbf{Resource-Based Constrained Delegation (RBCD)} & Configurata sull'oggetto risorsa di destinazione (\texttt{msDS-AllowedToActOnBehalfOfOtherIdentity}) & Chi possiede permessi di scrittura (\texttt{GenericWrite}/\texttt{WriteDacl}) sull'oggetto computer può modificare la delega & Applicare principio del minimo privilegio sulle ACL AD e monitorare modifiche all'attributo RBCD \\
+\bottomrule
+\end{tabularx}}
+\par\vspace{4pt}
+\subsection{2.2 Active Directory Certificate Services (ADCS)}
+
+ADCS gestisce il rilascio di certificati X.509 per autenticazione (PKINIT / Smart Card Logon) e cifratura. I punti critici di audit riguardano i \textbf{Certificate Templates}:
+
+\begin{itemize}
+  \item \textbf{Permessi di Enrollment}: verificare che template utilizzabili per l'autenticazione client (EKU \textit{Client Authentication}) non consentano contemporaneamente l'enrollment a gruppi troppo ampi (\textit{Domain Users}) e la specifica arbitraria del \textbf{Subject Alternative Name (SAN)} da parte del richiedente (\texttt{CT\_FLAG\_ENROLLEE\_SUPPLIES\_SUBJECT}).
+  \item \textbf{Approvazione Manageriale}: richiedere \textit{CA Certificate Manager Approval} per i template sensibili.
+  \item \textbf{Hardening}: abilitare \textbf{EPA (Extended Protection for Authentication)} sugli endpoint web di enrollment (CES/CEP/NDES) e applicare il binding forte dei certificati sui Domain Controller.
+\end{itemize}
+
+\section{3. Sicurezza Web e Cloud: SSRF e Protezione IMDS}
+
+\subsection{3.1 Server-Side Request Forgery (SSRF)}
+
+La vulnerabilità \textbf{SSRF} si verifica quando un'applicazione web accetta un URL o un host fornito dall'utente e genera richieste HTTP/TCP dal lato server senza validazione rigorosa.
+
+\begin{lstlisting}
+[Client] ---> [App Web Vulnerabile] ---> [Servizi Interni / IMDS 169.254.169.254]
+                     |
+              (Manca allowlist
+               e controllo IP)
+\end{lstlisting}
+
+\subsection{3.2 Protezione dell'Instance Metadata Service (IMDSv1 vs IMDSv2)}
+
+Negli ambienti Cloud (es. AWS EC2, Azure, GCP), le istanze accedono a configurazioni e credenziali temporanee IAM tramite l'indirizzo link-local \texttt{169.254.169.254}.
+
+\begin{itemize}
+  \item \textbf{IMDSv1 (Legacy)}: risponde a semplici richieste \texttt{GET} senza token di sessione; è particolarmente esposto in presenza di vulnerabilità SSRF o reverse proxy mal configurati.
+  \item \textbf{IMDSv2 (Raccomandato)}: richiede una sessione autenticata tramite richiesta \texttt{PUT} con header specifico (\texttt{X-aws-ec2-metadata-token-ttl-seconds}) che restituisce un token temporaneo, e imposta di default un limite di hop IP (\texttt{HttpPutResponseHopLimit=1}) che blocca l'inoltro tramite proxy/container.
+\end{itemize}
+
+\subsection{Mitigazioni Difensive per SSRF e Cloud}
+
+\begin{itemize}
+  \item Validare gli URL in ingresso tramite \textbf{allowlist} di domini e schemi (\texttt{https://} only).
+  \item Risolvere il DNS e verificare che l'IP risultante non appartenga a range privati (\texttt{10.0.0.0/8}, \texttt{172.16.0.0/12}, \texttt{192.168.0.0/16}), loopback (\texttt{127.0.0.0/8}) o link-local (\texttt{169.254.0.0/16}).
+  \item Imporre \textbf{IMDSv2 obbligatorio} (\texttt{HttpTokens=required}) su tutte le istanze cloud e applicare policy IAM basate sul principio del minimo privilegio.
+\end{itemize}
+
+\section{4. Isolamento dei Container e Prevenzione del Container Escape}
+
+I container Linux si basano su \textbf{Namespaces} (isolamento di PID, rete, mount, utenti) e \textbf{Cgroups} (limiti di risorse), ma condividono il kernel con l'host sottostante.
+
+\subsection{Configurazioni ad Alto Rischio da Verificare in Audit}
+
+\begin{enumerate}
+  \item **Container in modalità \texttt{--privileged}**: concede quasi tutte le Linux Capabilities e l'accesso diretto ai dispositivi dell'host (\texttt{/dev}), annullando di fatto l'isolamento.
+  \item **Mount del Docker Socket (\texttt{/var/run/docker.sock})**: consente a un processo nel container di comunicare con il demone Docker dell'host con privilegi equivalenti a \texttt{root}.
+  \item \textbf{Capabilities Eccessive}: assegnazione di capabilities critiche come \texttt{CAP\_SYS\_ADMIN}, \texttt{CAP\_SYS\_PTRACE} o \texttt{CAP\_DAC\_OVERRIDE}.
+  \item **Esecuzione come UID 0 (\texttt{root}) senza User Namespace Remapping**: aumenta l'impatto di eventuali errori di configurazione dei volumi montati.
+\end{enumerate}
+
+\subsection{Verifica Difensiva della Configurazione di un Container}
+
+\begin{lstlisting}
+# Verificare se un container gira in modalita privileged o con mount sensibili
+docker inspect --format '{{.Name}} | Privileged={{.HostConfig.Privileged}} | CapAdd={{.HostConfig.CapA...
+
+# Esempio di avvio container con hardening di base (non-root, read-only, drop capabilities)
+docker run --rm --read-only --cap-drop=ALL --security-opt=no-new-privileges:true --user 1000:1000 alpi...
+\end{lstlisting}
+
+\begin{profbox}{Nota Accademica}
+\textbf{Trappola d'esame}: Un container configurato senza \texttt{--privileged} può comunque compromettere l'isolamento dell'host se monta il socket \texttt{/var/run/docker.sock} o se riceve capabilities sensibili come \texttt{CAP\_SYS\_ADMIN}. In ambito cloud, inoltre, migrare da IMDSv1 a \textbf{IMDSv2} riduce drasticamente il rischio SSRF, ma occorre verificare che il valore \texttt{HttpPutResponseHopLimit} sia impostato a \texttt{1} se non è necessario l'accesso ai metadati dall'interno dei container.
+\end{profbox}
+
+\section{5. Checklist Rapida del Capitolo}
+
+\begin{itemize}
+  \item [ ] Distinguere Unconstrained Delegation, Constrained Delegation (KCD) e RBCD in Active Directory.
+  \item [ ] Verificare i permessi di enrollment e i flag SAN sui template ADCS.
+  \item [ ] Applicare allowlist DNS/IP contro SSRF e imporre IMDSv2 negli ambienti cloud.
+  \item [ ] Applicare \texttt{--cap-drop=ALL}, \texttt{--read-only}, utente non-root e \texttt{no-new-privileges} sui container.
+\end{itemize}
+
+
+\end{document}

@@ -1,0 +1,223 @@
+\documentclass[aspectratio=169,10pt]{beamer}
+\usetheme{Madrid}
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage[italian]{babel}
+\usepackage{lmodern}
+\usepackage{booktabs}
+\usepackage{tabularx}
+\usepackage{array}
+\usepackage{xcolor}
+\usepackage{listings}
+
+\definecolor{navy}{HTML}{0F172A}
+\definecolor{academicblue}{HTML}{1D4ED8}
+\definecolor{tealaccent}{HTML}{0F766E}
+\definecolor{warmorange}{HTML}{C2410C}
+\definecolor{softbg}{HTML}{F1F5F9}
+
+\setbeamercolor{palette primary}{bg=navy,fg=white}
+\setbeamercolor{palette secondary}{bg=academicblue,fg=white}
+\setbeamercolor{palette tertiary}{bg=tealaccent,fg=white}
+\setbeamercolor{structure}{fg=academicblue}
+\setbeamercolor{frametitle}{bg=navy,fg=white}
+\setbeamercolor{title}{bg=navy,fg=white}
+\setbeamercolor{block title}{bg=academicblue,fg=white}
+\setbeamercolor{block body}{bg=softbg,fg=black}
+\setbeamercolor{block title example}{bg=tealaccent,fg=white}
+\setbeamercolor{block title alerted}{bg=warmorange,fg=white}
+\setbeamertemplate{navigation symbols}{}
+
+\lstset{
+    basicstyle=\ttfamily\scriptsize,
+    backgroundcolor=\color{softbg},
+    frame=single,
+    rulecolor=\color{navy!25},
+    breaklines=true,
+    columns=fullflexible
+}
+
+\title[COMPTIA CYSA PLUS CS0 003 --- Lez. 03]{Lezione 03: Dominio 3 --- Incident Response and Management (20\%)}
+\subtitle{Corso Universitario --- COMPTIA CYSA PLUS CS0 003}
+\author[Accademia LEARN]{Accademia LEARN}
+\institute[LEARN]{Materiale Didattico Ufficiale}
+\date{A.A. 2026/2027}
+
+\begin{document}
+
+\begin{frame}
+    \titlepage
+\end{frame}
+
+\begin{frame}{Agenda della Lezione 03}
+    \begin{enumerate}
+        \item 3.1 Ciclo di Vita Incident Response (NIST SP 800-61 vs SANS PICERL)
+        \item 3.2 Strategie di Containment: Short-Term vs Long-Term
+        \item 3.3 Digital Forensics, Order of Volatility e Chain of Custody
+        \item 3.4 Triage Tecnico: Network (PCAP), Log di Sistema e Memoria
+        \item 3.5 Gestione degli Incidenti Cloud e Container
+    \end{enumerate}
+\end{frame}
+
+\begin{frame}[fragile,allowframebreaks]{Inquadramento e Obiettivi}
+Il Dominio 3 vale il \textbf{20\%} dell'esame \textbf{CompTIA CySA+ (CS0-003)}. Valuta la padronanza del ciclo di vita della gestione degli incidenti secondo \textbf{NIST SP 800-61}, le strategie di contenimento, eradicazione e ripristino, le procedure di digital forensics e il triage operativo su pacchetti di rete, log di sistema e memoria volatile.\par\smallskip
+\end{frame}
+
+\begin{frame}[fragile,allowframebreaks]{3.1 Ciclo di Vita Incident Response (NIST SP 800-61 vs SANS PICERL)}
+\begin{lstlisting}
+            
+   1. Preparation   2. Detection & Analysis                 3. Containment,         
+   (Tool, Policy,           (Triage, Scoping, IoC, Validation)           Eradication &        
+    Training, IRP)                                                      Recovery             
+                       (Loop iterativo)            
+                                          
+                                                                                    
+                         
+           4. Post-Incident Activity (Lessons Learned, Root Cause,
+                              Aggiornamento Playbook/Detection, Report Finale)
+                          
+\end{lstlisting}
+\medskip\textbf{\textcolor{academicblue}{Dettaglio delle 4 Fasi NIST SP 800-61}}\par\smallskip
+\par\vspace{4pt}
+{\scriptsize
+\begin{tabularx}{\textwidth}{>{\raggedright\arraybackslash}p{0.24\textwidth} >{\raggedright\arraybackslash}p{0.28\textwidth} >{\raggedright\arraybackslash}X}
+\toprule
+\textbf{Fase NIST SP 800-61} & \textbf{Attività Chiave} & \textbf{Errori Comuni all'Esame} \\
+\midrule
+\textbf{1. Preparation} & Creazione CSIRT, Incident Response Plan (IRP), Playbook, Jump Bag forense, contatti legali/PR, Tabletop Exercises, backup offline, centralizzazione log e sincronizzazione NTP. & Pensare che i backup o i tabletop exercise facciano parte del Recovery anziché della Preparation. \\
+\textbf{2. Detection \& Analysis} & Monitoraggio alert SIEM/EDR, validazione (vero vs falso positivo), determinazione dello \textbf{scope} (quali host/account sono coinvolti), classificazione della severità, raccolta iniziale di evidenze e documentazione timeline. & Passare all'eradicazione prima di aver mappato l'intero scope dell'incidente. \\
+\textbf{3. Containment, Eradication \& Recovery} & \textbf{Containment}: Limitare il danno (isolamento EDR, VLAN quarantena, disabilitazione account). \textbf{Eradication}: Rimuovere la causa radice (malware, persistenza, backdoor, patching vulnerabilità). \textbf{Recovery}: Ripristino da backup puliti/golden image, monitoraggio rafforzato post-ripristino. & Spegnere subito il server compromesso perdendo la RAM (evidenze volatili) o rimetterlo in produzione senza aver chiuso la vulnerabilità iniziale. \\
+\textbf{4. Post-Incident Activity} & Riunione \textbf{Lessons Learned} (entro 1--2 settimane), Root Cause Analysis (RCA), aggiornamento regole SIEM/EDR/WAF, calcolo metriche (MTTD/MTTR), archiviazione evidenze secondo retention. & Trasformare il Lessons Learned in un processo di ricerca del colpevole (\textit{blameless post-mortem}). \\
+\bottomrule
+\end{tabularx}}
+\par\vspace{4pt}
+\end{frame}
+
+\begin{frame}[fragile,allowframebreaks]{3.2 Strategie di Containment: Short-Term vs Long-Term}
+\begin{itemize}
+  \item \textbf{Short-Term Containment (Immediato)}:
+  \item Isolamento logico dell'endpoint tramite \textbf{EDR Network Containment} (mantiene attivo il canale di gestione verso la console EDR ma blocca tutto il resto del traffico).
+  \item Spostamento della porta switch in una \textbf{VLAN di quarantena / Sinkhole}.
+  \item Revoca sessioni attive (OAuth/Kerberos TGT), disabilitazione account compromessi, blocco IP/domini C2 su firewall/proxy.
+  \item \textbf{Long-Term Containment (Temporaneo ma stabile)}:
+  \item Applicazione di patch d'emergenza o regole WAF temporanee sui sistemi di produzione per consentire la continuità operativa mentre si ricostruiscono i sistemi puliti in parallelo.
+  \item Monitoraggio stretto dei sistemi adiacenti per verificare che l'attaccante non abbia un canale secondario.
+\end{itemize}
+\begin{exampleblock}{Nota Accademica}
+\textbf{Trappola d'esame}: Se un host compromesso mostra segni di malware in memoria (fileless) o se è richiesta un'indagine forense legale, \textbf{NON staccare la corrente (power off)}! Usa l'isolamento di rete (EDR isolate o scollegamento cavo Ethernet) per preservare la RAM e acquisire il memory dump prima di qualsiasi riavvio. Inoltre, nella fase di \textbf{Eradication}, per un sistema pesantemente compromesso (rootkit, ransomware, webshell con privilege escalation), il \textbf{re-imaging completo da Golden Image} è sempre preferibile alla rimozione manuale tramite antivirus.
+\end{exampleblock}
+\end{frame}
+
+\begin{frame}[fragile,allowframebreaks]{3.3 Digital Forensics, Order of Volatility e Chain of Custody}
+\medskip\textbf{\textcolor{academicblue}{Order of Volatility (RFC 3227 --- dal più volatile al meno volatile)}}\par\smallskip
+\begin{enumerate}
+  \item \textbf{Registri CPU e Cache}
+  \item \textbf{Memoria RAM} (processi attivi, connessioni di rete, chiavi di cifratura in chiaro, malware fileless, tabella di routing/ARP)
+  \item \textbf{File system temporanei e swap} (\texttt{/tmp}, \texttt{pagefile.sys})
+  \item \textbf{Dischi fissi e storage locale} (immagine bit-a-bit con write-blocker hardware)
+  \item \textbf{Log remoti e dati di monitoraggio} (SIEM, NetFlow)
+  \item \textbf{Configurazione fisica, topologia di rete}
+  \item \textbf{Backup offline e supporti d'archivio} (nastri, dischi WORM)
+\end{enumerate}
+\medskip\textbf{\textcolor{academicblue}{Integrità delle Evidenze e Chain of Custody}}\par\smallskip
+\begin{itemize}
+  \item \textbf{Legal Hold}: Disposizione formale dell'ufficio legale per sospendere la cancellazione automatica di log, email e backup relativi a un incidente.
+  \item \textbf{Chain of Custody (Catena di Custodia)}: Registro cronologico che documenta \textit{chi} ha raccolto l'evidenza, \textit{quando} (UTC), \textit{dove}, \textit{come}, chi l'ha custodita/trasferita e l'\textbf{hash crittografico} (\texttt{SHA-256}) verificato a ogni passaggio.
+  \item \textbf{Acquisizione Forense}: Lavorare sempre su una \textbf{copia forense} (mai sul disco originale!), usando un \textbf{Write Blocker} e calcolando l'hash prima e dopo la copia.
+\end{itemize}
+\begin{lstlisting}
+# Acquisizione forense di un dispositivo a blocchi con calcolo hash SHA-256
+sha256sum /dev/sdb > /cases/inc042/original.sha256
+dd if=/dev/sdb of=/cases/inc042/disk_image.raw bs=4M status=progress conv=noerror,sync
+sha256sum /cases/inc042/disk_image.raw > /cases/inc042/image.sha256
+
+# Acquisizione snapshot di sistema Linux (Live Triage)
+date -u
+ps auxwwf > /tmp/triage_ps.txt
+ss -tunap > /tmp/triage_net.txt
+lsof -nP > /tmp/triage_lsof.txt
+crontab -l > /tmp/triage_cron.txt
+\end{lstlisting}
+\end{frame}
+
+\begin{frame}[fragile,allowframebreaks]{3.4 Triage Tecnico: Network (PCAP), Log di Sistema e Memoria}
+\medskip\textbf{\textcolor{academicblue}{1. Analisi Pacchetti di Rete (Wireshark / \texttt{tshark})}}\par\smallskip
+Comandi e filtri display essenziali per individuare beaconing, esfiltrazione, SQLi e lateral movement:\par\smallskip
+\begin{lstlisting}
+# Estrarre conversazioni IP e volumi di traffico da un PCAP (ricerca esfiltrazione)
+tshark -r capture.pcap -q -z conv,ip
+
+# Filtrare richieste HTTP POST sospette e User-Agent anomali
+tshark -r capture.pcap -Y "http.request.method == POST" -T fields -e ip.src -e ip.dst -e http.host -e ...
+
+# Cercare query DNS lunghe o con molti sottodomini (DNS Tunneling)
+tshark -r capture.pcap -Y "dns.flags.response == 0" -T fields -e ip.src -e dns.qry.name | awk 'length(...
+
+# Seguire un flusso TCP specifico (stream 3) in formato ASCII
+tshark -r capture.pcap -q -z follow,tcp,ascii,3
+\end{lstlisting}
+\textbf{Indicatori di Rete Chiave all'Esame}:\par\smallskip
+\begin{itemize}
+  \item \textbf{Beaconing C2}: Connessioni in uscita verso lo stesso IP/dominio a intervalli regolari (es. ogni 60s $\pm$ 10\% jitter) con dimensione dei pacchetti costante.
+  \item \textbf{DNS Tunneling}: Elevato numero di query \texttt{TXT}, \texttt{NULL}, \texttt{CNAME} o \texttt{A} con etichette codificate in esadecimale/Base32 verso un singolo dominio.
+  \item \textbf{ARP Spoofing / MitM}: Molti pacchetti ARP Reply gratuiti che associano lo stesso MAC a più IP (incluso il default gateway).
+  \item \textbf{Port Scan / SYN Flood}: Migliaia di pacchetti con flag \texttt{SYN} senza \texttt{ACK} di completamento (half-open scan \texttt{-sS}).
+\end{itemize}
+\medskip\textbf{\textcolor{academicblue}{2. Analisi Artefatti Endpoint (Windows \& Linux)}}\par\smallskip
+\par\vspace{4pt}
+{\scriptsize
+\begin{tabularx}{\textwidth}{>{\raggedright\arraybackslash}p{0.24\textwidth} >{\raggedright\arraybackslash}p{0.28\textwidth} >{\raggedright\arraybackslash}X}
+\toprule
+\textbf{Artefatto} & \textbf{Piattaforma} & \textbf{Cosa Rivela in Incident Response} \\
+\midrule
+\textbf{Prefetch} (\texttt{C:\textbackslash{}Windows\textbackslash{}Prefetch\textbackslash{}*.pf}) & Windows & Eseguibili avviati, numero di esecuzioni e ultimi timestamp (anche se il binario è stato cancellato). \\
+\textbf{Shimcache / Amcache} & Windows & Presenza ed esecuzione di eseguibili, percorsi e hash SHA-1 (Amcache). \\
+\textbf{Registry Run Keys} (\texttt{HKLM\textbackslash{}...\textbackslash{}CurrentVersion\textbackslash{}Run}) & Windows & Meccanismi di \textbf{persistenza} all'avvio del sistema o al logon utente. \\
+\textbf{Scheduled Tasks / Cron / Systemd Timers} & Win / Linux & Persistenza periodica (\texttt{schtasks}, \texttt{/etc/crontab}, \texttt{/etc/systemd/system/*.service}). \\
+\textbf{Auth \& Audit Logs} (\texttt{/var/log/auth.log}, \texttt{Security.evtx}) & Linux / Win & Brute force, password spraying, privilege escalation (\texttt{sudo}), creazione nuovi utenti (\texttt{4720}). \\
+**Bash History / PowerShell ScriptBlock (\texttt{4104})** & Linux / Win & Comandi eseguiti dall'attaccante, script offuscati in Base64 decodificati al runtime. \\
+\bottomrule
+\end{tabularx}}
+\par\vspace{4pt}
+\medskip\textbf{\textcolor{academicblue}{3. Analisi della Memoria Volatile (Volatility 3)}}\par\smallskip
+\begin{lstlisting}
+# Elenco processi attivi e albero parent-child (ricerca processi anomali o mascherati)
+vol -f memory.dmp windows.pstree
+
+# Ricerca di codice iniettato in memoria (malfind cerca regioni PAGE_EXECUTE_READWRITE sospette)
+vol -f memory.dmp windows.malfind
+
+# Connessioni di rete attive al momento del dump
+vol -f memory.dmp windows.netscan
+
+# Linea di comando di avvio di ciascun processo (es. powershell -enc ...)
+vol -f memory.dmp windows.cmdline
+\end{lstlisting}
+\textbf{Anomalie Classiche di Processi Windows da Riconoscere}:\par\smallskip
+\begin{itemize}
+  \item \texttt{svchost.exe} con parent diverso da \texttt{services.exe} (o eseguito fuori da \texttt{C:\textbackslash{}Windows\textbackslash{}System32\textbackslash{}}).
+  \item \texttt{lsass.exe} multipli o con parent diverso da \texttt{wininit.exe}.
+  \item \texttt{winword.exe}, \texttt{excel.exe} o \texttt{w3wp.exe} (IIS) che generano \texttt{cmd.exe}, \texttt{powershell.exe} o \texttt{certutil.exe}.
+\end{itemize}
+\end{frame}
+
+\begin{frame}[fragile,allowframebreaks]{3.5 Gestione degli Incidenti Cloud e Container}
+\begin{itemize}
+  \item \textbf{Cloud (AWS/Azure/GCP)}:
+  \item Containment: Revocare chiavi IAM temporanee/permanenti, applicare una \textbf{Deny-All SCP / IAM Policy}, isolare l'istanza EC2/VM modificando il \textbf{Security Group} (bloccando egress/ingress eccetto l'host forense), creare uno \textbf{snapshot} del volume EBS/Managed Disk prima di terminare l'istanza.
+  \item \textbf{Container / Kubernetes}:
+  \item Non usare semplicemente \texttt{kubectl delete pod} (distrugge lo stato effimero). Isolare tramite \textbf{NetworkPolicy} deny-all, raccogliere \texttt{kubectl logs}, \texttt{kubectl describe pod}, e checkpoint/dump del container prima della terminazione e ricostruzione da immagine firmata.
+\end{itemize}
+\end{frame}
+
+\begin{frame}{Riepilogo e Prossimi Passi}
+    \begin{exampleblock}{Metodo di Studio Universitario}
+        \begin{enumerate}
+            \item Rileggi la \textbf{Dispensa PDF} completa e gli appunti Markdown del capitolo.
+            \item Esegui i laboratori pratici nella cartella \texttt{labs/} del corso.
+            \item Mettiti alla prova con i quesiti in \texttt{exam\_prep/} (se presenti) e consulta i testi in \texttt{BOOKS\_FREE\_PDF/}.
+        \end{enumerate}
+    \end{exampleblock}
+\end{frame}
+
+\end{document}

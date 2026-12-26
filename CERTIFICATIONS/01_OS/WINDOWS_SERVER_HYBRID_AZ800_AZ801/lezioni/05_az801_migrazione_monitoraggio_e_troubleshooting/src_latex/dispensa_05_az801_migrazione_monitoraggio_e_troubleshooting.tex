@@ -1,0 +1,283 @@
+\documentclass[11pt,a4paper]{article}
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage[italian]{babel}
+\usepackage{lmodern}
+\usepackage[margin=2.0cm, headheight=15pt]{geometry}
+\usepackage{xcolor}
+\usepackage[most]{tcolorbox}
+\usepackage{listings}
+\usepackage{fancyhdr}
+\usepackage{hyperref}
+\usepackage{booktabs}
+\usepackage{tabularx}
+\usepackage{array}
+\usepackage{enumitem}
+
+\definecolor{navy}{HTML}{0F172A}
+\definecolor{academicblue}{HTML}{1D4ED8}
+\definecolor{tealaccent}{HTML}{0F766E}
+\definecolor{warmorange}{HTML}{C2410C}
+\definecolor{dangerred}{HTML}{B91C1C}
+\definecolor{slate}{HTML}{334155}
+\definecolor{codebg}{HTML}{F8FAFC}
+\definecolor{bluebg}{HTML}{EFF6FF}
+\definecolor{tealbg}{HTML}{F0FDFA}
+\definecolor{warnbg}{HTML}{FFF7ED}
+\definecolor{redbg}{HTML}{FEF2F2}
+
+\hypersetup{colorlinks=true, linkcolor=academicblue, urlcolor=tealaccent}
+\lstset{
+    basicstyle=\ttfamily\footnotesize,
+    backgroundcolor=\color{codebg},
+    frame=single,
+    rulecolor=\color{slate!30},
+    breaklines=true,
+    columns=fullflexible,
+    keepspaces=true,
+    xleftmargin=4pt,
+    xrightmargin=4pt
+}
+
+\pagestyle{fancy}\fancyhf{}
+\fancyhead[L]{\textcolor{slate}{\small\textbf{WINDOWS SERVER HYBRID AZ800 AZ801 --- Lezione 05}}}
+\fancyhead[R]{\textcolor{slate}{\small Capitolo 05 --- AZ-801: Migrazione Workloads, Monitoraggi...}}
+\fancyfoot[C]{\textcolor{slate}{\small Accademia LEARN --- Pagina \thepage}}
+\renewcommand{\headrulewidth}{0.4pt}
+
+\newtcolorbox{defbox}[1]{colback=bluebg, colframe=academicblue, fonttitle=\bfseries, title={#1}, arc=3pt, boxrule=0.8pt, breakable}
+\newtcolorbox{profbox}[1]{colback=tealbg, colframe=tealaccent, fonttitle=\bfseries, title={#1}, arc=3pt, boxrule=0.8pt, breakable}
+\newtcolorbox{trapbox}[1]{colback=redbg, colframe=dangerred, fonttitle=\bfseries, title={#1}, arc=3pt, boxrule=0.8pt, breakable}
+
+\setlength{\parskip}{0.5em}
+\setlength{\parindent}{0pt}
+\setlist[itemize]{leftmargin=1.4em, itemsep=2pt, topsep=3pt}
+\setlist[enumerate]{leftmargin=1.6em, itemsep=2pt, topsep=3pt}
+
+\begin{document}
+
+\begin{tcolorbox}[colback=navy, colframe=navy, coltext=white, arc=4pt, boxrule=0pt, top=11pt, bottom=11pt, left=14pt, right=14pt]
+    {\small\texttt{ACCADEMIA LEARN --- CORSO UNIVERSITARIO: WINDOWS SERVER HYBRID AZ800 AZ801}}\\[0.25cm]
+    {\LARGE\bfseries Lezione 05: Capitolo 05 --- AZ-801: Migrazione Workloads, Monitoraggio Ibrido e Troubleshooting Avanzato}\\[0.25cm]
+    {\small\textcolor{cyan!70!white}{Dispensa Accademica \LaTeX/PDF $\bullet$ Sorgente: \texttt{docs/05\_az801\_migrazione\_monitoraggio\_e\_troubleshooting.md}}}
+\end{tcolorbox}
+
+\tableofcontents
+\vspace{0.35cm}
+
+\begin{profbox}{Nota Accademica}
+\textbf{Copertura d'Esame AZ-801:} Dominio 4 (\textit{Migrate servers and workloads in on-premises and hybrid environments}, \textbf{20--25\%}) + Dominio 5 (\textit{Monitor and troubleshoot Windows Server environments}, \textbf{20--25\%}). Insieme costituiscono il \textbf{40--50\% dell'esame AZ-801}.
+\end{profbox}
+
+\section{1. Migrazione di Server e Workloads (On-Premises e Cloud)}
+
+\subsection{1.1 Storage Migration Service (SMS)}
+
+\textbf{Storage Migration Service} è uno strumento guidato (orchestrato tramite \textbf{Windows Admin Center}) per migrare File Server legacy (Windows Server 2003--2019, cluster Failover, Linux Samba, NetApp CIFS) verso Windows Server 2019/2022 o Azure VM, \textbf{preservando dati, ACL NTFS, condivisioni SMB, utenti/gruppi locali e persino l'identità di rete (nome server e indirizzo IP)}!
+
+\subsection{Le 3 Fasi Obbligatorie di SMS}
+
+\begin{enumerate}
+  \item \textbf{Inventory (Inventario):} L'Orchestrator Server (WS 2019/2022 con WAC e feature \texttt{SMS}) scansiona i server sorgente elencando share, volumi, configurazione di rete e sicurezza.
+  \item \textbf{Transfer (Trasferimento):} Copia i file, le ACL NTFS e gli attributi verso il server destinazione (usando Robocopy multi-thread/SMB; supporta trasferimenti incrementali ripetuti prima del cutover). Su destinazioni Windows Server 2019/2022 si installa il \textbf{SMS Proxy} (\texttt{SMS-Proxy}) per raddoppiare la velocità di trasferimento.
+  \item \textbf{Cutover (Subentro):} Operazione finale rapidissima: - L'Orchestrator cambia l'IP e il nome del vecchio server sorgente (es. \texttt{FS-OLD} -> \texttt{FS-OLD-TEMP}). - Assegna al nuovo server destinazione l'\textbf{IP originale e il nome NetBIOS/AD originale} (\texttt{FS-OLD}). - Risultato: \textbf{Nessuna modifica necessaria su client, script di logon, DFS o applicazioni!}
+\end{enumerate}
+
+\begin{profbox}{Nota Accademica}
+\textbf{Integrazione Azure File Sync:} SMS può migrare un vecchio File Server direttamente su un nuovo server Windows Server 2022 (on-prem o Azure VM) già collegato ad \textbf{Azure File Sync}, gestendo il Cloud Tiering automatico durante la migrazione se il volume locale è più piccolo dei dati sorgente.
+\end{profbox}
+
+\subsection{1.2 Migrazione di Active Directory: In-Place Upgrade vs Migrazione Pulita e ADMT}
+
+\begin{itemize}
+  \item \textbf{Migrazione DC all'interno dello stesso dominio (Best Practice):} 1. Verificare la salute della replica (\texttt{repadmin /replsummary}, \texttt{dcdiag}) e assicurarsi che la replica SYSVOL sia già migrata da FRS a \textbf{DFSR} (\texttt{dfsrmig /getglobalstate} = State 3 Eliminated --- \textbf{Windows Server 2019/2022 NON supportano FRS!}). 2. Promuovere nuovi DC Windows Server 2022 nel dominio esistente (esegue automaticamente \texttt{adprep /forestprep} e \texttt{adprep /domainprep}). 3. Trasferire tutti i 5 ruoli \textbf{FSMO} sui nuovi DC (\texttt{Move-ADDirectoryServerOperationMasterRole}). 4. Spostare servizi accessori (DNS forwarder, DHCP, NPS, certsrv) e verificare che nessun client punti agli IP dei vecchi DC. 5. Eseguire il demote ordinato dei vecchi DC (\texttt{Uninstall-ADDSDomainController}) e, al termine, innalzare \textbf{DFL} e \textbf{FFL} (\texttt{Set-ADDomainMode}, \texttt{Set-ADForestMode}).
+  \item \textbf{In-Place Upgrade di un DC:} Supportato (es. da WS 2016/2019 a WS 2022), ma \textbf{sconsigliato} rispetto alla migrazione pulita. Non è supportato cambiare architettura (32->64 bit), edizione (Core->Desktop Experience) o saltare più di 2 generazioni (es. 2012 R2 -> 2022 richiede passaggio intermedio).
+  \item \textbf{ADMT (Active Directory Migration Tool):} Utilizzato per migrare utenti, gruppi e computer \textbf{tra domini o foreste diverse} (es. fusioni/acquisizioni aziendali).
+  \item Richiede un trust tra le foreste, configurazione di \textbf{SID History} (\texttt{sIDHistory} permette agli utenti migrati di continuare ad accedere alle risorse del vecchio dominio senza dover riscrivere subito le ACL), e \textbf{PES (Password Export Server)} per migrare le password crittografate (altrimenti vengono generate password casuali).
+\end{itemize}
+
+\subsection{1.3 Azure Migrate (Migrazione verso Azure IaaS)}
+
+\textbf{Azure Migrate} è l'hub centrale in Azure per scoprire, valutare (sizing e costi) e migrare server \textbf{VMware}, \textbf{Hyper-V}, server \textbf{fisici} e VM AWS/GCP verso Azure VM.
+
+\begin{itemize}
+  \item \textbf{Discovery \& Assessment:}
+  \item \textbf{VMware e Hyper-V:} Approccio \textbf{Agentless} tramite la \textbf{Azure Migrate Appliance} leggera che comunica con vCenter Server o gli host Hyper-V.
+  \item \textbf{Server Fisici (o AWS/GCP):} Approccio \textbf{Agent-based} (installa Microsoft Monitoring Agent / Dependency Agent + Appliance di replica).
+  \item \textbf{Sizing Criterion nell'Assessment:} \textit{As on-premises} (mantiene vCPU/RAM attuali) vs \textbf{Performance-based} (raccomandato: calcola il sizing ottimale basandosi sull'utilizzo reale CPU/RAM/IOPS raccolto per 1--30 giorni, riducendo i costi Azure).
+  \item \textbf{Migrazione IIS verso Azure App Service o IIS su Windows Server 2022:}
+  \item **Web Deploy (\texttt{msdeploy.exe}):** Strumento CLI/GUI per esportare e importare siti IIS, Application Pool, certificati SSL e dipendenze da un server IIS legacy a un nuovo server IIS (\texttt{msdeploy -verb:sync -source:webserver60 -dest:package=site.zip}).
+  \item \textbf{Azure App Service Migration Assistant:} Valuta siti ASP.NET/PHP su IIS on-prem e li migra direttamente su \textbf{Azure App Service (PaaS)}.
+\end{itemize}
+
+\section{2. Monitoraggio Ibrido di Windows Server}
+
+\subsection{2.1 Strumenti Nativi On-Premises}
+
+\begin{itemize}
+  \item **Performance Monitor (\texttt{perfmon.exe}):\textbf{ Monitoraggio real-time e storico tramite }Data Collector Sets (DCS)** (User Defined o System Diagnostics). Metriche critiche di troubleshooting:
+  \item CPU: \texttt{\textbackslash{}Processor(\_Total)\textbackslash{}\% Processor Time} (>85\% sostenuto) e \texttt{\textbackslash{}System\textbackslash{}Processor Queue Length} (> 2x numero core).
+  \item Memoria: \texttt{\textbackslash{}Memory\textbackslash{}Available MBytes} (<10\% RAM) e \texttt{\textbackslash{}Memory\textbackslash{}Pages/sec} (hard page faults continui = thrashing).
+  \item Disco: \texttt{\textbackslash{}LogicalDisk(*)\textbackslash{}Avg. Disk sec/Read} e \texttt{Write} (> 15--20 ms = latenza disco elevata) e \texttt{Current Disk Queue Length}.
+  \item Rete: \texttt{\textbackslash{}Network Interface(*)\textbackslash{}Output Queue Length} (>2 = congestione).
+  \item \textbf{Windows Event Forwarding (WEF):} Consente di raccogliere centralmente gli Event Log di centinaia di Windows Server su un server \textbf{Collector} senza installare agenti di terze parti (usa WinRM porte 5985/5986).
+  \item \textit{Collector-Initiated:} Il Collector interroga i sorgenti (richiede elenco statico dei server).
+  \item \textbf{Source-Initiated (Raccomandata su larga scala):} I server sorgente si registrano automaticamente presso il Collector tramite GPO (\textit{Configure target Subscription Manager}); ideale per ambienti dinamici e domini grandi.
+\end{itemize}
+
+\subsection{2.2 Monitoraggio Cloud Ibrido: Azure Monitor Agent (AMA), DCR, VM Insights e KQL}
+
+\textbf{Azure Monitor Agent (AMA)} sostituisce definitivamente i vecchi agenti legacy (Log Analytics Agent / MMA e Telegraf).
+
+\begin{itemize}
+  \item \textbf{Data Collection Rules (DCR):} Definiscono \textbf{cosa} raccogliere (Windows Event Logs con filtri \textbf{XPath}, Performance Counters, IIS logs), \textbf{come} filtrare/trasformare i dati (riducendo i costi di ingestione) e \textbf{dove} inviarli (Log Analytics Workspace o Azure Monitor Metrics). Una stessa DCR può essere associata a più Azure VM e server \textbf{Azure Arc}.
+  \item \textbf{VM Insights:} Abilita la raccolta automatica di metriche di performance standard (tabella \texttt{InsightsMetrics}) e, tramite il \textbf{Dependency Agent}, costruisce la \textbf{Service Map} (mappa topologica in tempo reale di processi, porte TCP e dipendenze tra server).
+  \item \textbf{Log Analytics e KQL (Kusto Query Language):} Query essenziali da conoscere per l'esame AZ-801:
+\end{itemize}
+
+\begin{lstlisting}
+// 1. Trovare tutti gli Event ID 4625 (Failed Logon) nelle ultime 24 ore aggregati per account
+SecurityEvent
+| where TimeGenerated > ago(24h)
+| where EventID == 4625
+| summarize FailedAttempts = count() by TargetAccount, Computer, IpAddress
+| where FailedAttempts > 10
+| sort by FailedAttempts desc
+
+// 2. Identificare server con utilizzo medio CPU > 85% nell'ultima ora (VM Insights / Perf)
+Perf
+| where TimeGenerated > ago(1h)
+| where ObjectName == "Processor" and CounterName == "% Processor Time" and InstanceName == "_Total"
+| summarize AvgCPU = avg(CounterValue) by Computer
+| where AvgCPU > 85
+
+// 3. Verificare server Azure Arc / VM che non inviano Heartbeat da piu di 15 minuti
+Heartbeat
+| summarize LastHeartbeat = max(TimeGenerated) by Computer
+| where LastHeartbeat < ago(15m)
+\end{lstlisting}
+
+\section{3. Troubleshooting Avanzato di Windows Server (On-Prem \& Hybrid)}
+
+\subsection{3.1 Troubleshooting del Boot Windows, WinRE e BCD}
+
+\begin{itemize}
+  \item \textbf{Sequenza di Boot UEFI:} UEFI Firmware -> Partizione EFI (\texttt{\textbackslash{}EFI\textbackslash{}Microsoft\textbackslash{}Boot\textbackslash{}bootmgfw.efi}) -> \textbf{BCD (Boot Configuration Data)} -> \texttt{winload.efi} -> Kernel (\texttt{ntoskrnl.exe} + \texttt{hal.dll}) -> Session Manager (\texttt{smss.exe}) -> \texttt{wininit.exe} / \texttt{services.exe} / \texttt{lsass.exe}.
+  \item \textbf{WinRE (Windows Recovery Environment):} Avviabile da ISO di installazione o automaticamente dopo 3 boot falliti; offre Startup Repair, System Restore, Uninstall Updates e Command Prompt.
+  \item \textbf{Comandi di riparazione essenziali:}
+  \item \texttt{bcdedit /enum all}: Visualizza tutte le voci del Boot Configuration Data.
+  \item \texttt{bcdboot C:\textbackslash{}Windows /s S: /f UEFI}: Ricrea i file di boot UEFI sulla partizione EFI (montata su \texttt{S:}).
+  \item \texttt{bootrec /fixmbr}, \texttt{bootrec /fixboot}, \texttt{bootrec /rebuildbcd}: Riparazione boot su sistemi BIOS/MBR (e ricostruzione BCD).
+  \item \texttt{sfc /scannow} e \texttt{DISM /Online /Cleanup-Image /RestoreHealth}: Riparazione file di sistema corrotti.
+  \item \textbf{Azure VM Boot Diagnostics \& Serial Console:} In caso di mancato avvio di una Azure VM, consultare lo screenshot di \textbf{Boot Diagnostics}, usare la \textbf{Serial Console} (SAC --- Special Administration Console: \texttt{cmd}, \texttt{ch -si 1}) per avviare un prompt, oppure usare \textbf{Azure VM Repair Commands} (\texttt{az vm repair create}) che scollega il disco OS, lo monta su una VM di ripristino temporanea e consente di riparare BCD/registro offline.
+\end{itemize}
+
+\subsection{3.2 Troubleshooting Active Directory e Replicazione}
+
+\begin{lstlisting}
+# 1. Riepilogo rapido errori di replica in tutta la foresta (primo comando da lanciare!)
+repadmin /replsummary
+
+# 2. Dettaglio stato replica di un singolo DC (partner, ultimo successo, codici errore)
+repadmin /showrepl DC01.contoso.com
+
+# 3. Forzare la sincronizzazione immediata di tutte le partizioni verso tutti i partner
+repadmin /syncall /AdeP
+
+# 4. Verificare la coda di replica e forzare il ricalcolo della topologia KCC
+repadmin /queue
+repadmin /kcc
+
+# 5. Diagnostica completa salute DC (DNS, SYSVOL, NetLogon, Servizi, FSMO, Advertising)
+dcdiag /v /c /d /e /s:DC01.contoso.com
+dcdiag /test:DNS /v
+
+# 6. Verifica stato replica SYSVOL (DFSR)
+dfsrdiag pollad
+Get-EventLog -LogName "DFS Replication" -EntryType Error -Newest 10
+\end{lstlisting}
+
+\begin{itemize}
+  \item \textbf{Errori tipici AD Replication all'esame:}
+  \item \textit{Error 8614 (Tombstone Lifetime exceeded):} Un DC è rimasto offline più a lungo del Tombstone Lifetime (default 180 giorni). \textbf{Soluzione:} Demote forzato (\texttt{Uninstall-ADDSDomainController -ForceRemoval}) e Metadata Cleanup, poi ri-promozione.
+  \item \textit{USN Rollback:} Causato dal ripristino di una vecchia snapshot/checkpoint Hyper-V su un DC senza \textbf{VM-GenerationID} (o su hypervisor non compatibile). Il DC entra in quarantena bloccando la replica (\texttt{Event ID 2095}). \textbf{Soluzione:} Demote e ri-promozione; mai usare snapshot standard per ripristinare DC, usare \textbf{System State Backup}!
+  \item \textit{Kerberos Clock Skew (KRB\_AP\_ERR\_SKEW):} Differenza oraria > \textbf{5 minuti} tra client/server e DC. Verificare con \texttt{w32tm /query /status} e sincronizzare il PDC Emulator con una sorgente NTP esterna affidabile (\texttt{w32tm /config /manualpeerlist:"time.windows.com,0x8" /syncfromflags:manual /reliable:YES /update}).
+\end{itemize}
+
+\subsection{3.3 Troubleshooting Group Policy (GPO)}
+
+\begin{lstlisting}
+# 1. Generare report HTML completo delle GPO applicate (RSoP) per utente e computer
+gpresult /h C:\Temp\gporeport.html /f
+
+# 2. Visualizzare rapidamente le GPO applicate (e quelle filtrate/rifiutate) da CLI
+gpresult /r /scope:computer
+gpresult /r /scope:user
+
+# 3. Forzare aggiornamento immediato delle GPO (incluso re-apply di tutte le impostazioni)
+gpupdate /force
+
+# 4. Verificare integrita GPO tra AD DS (GPC) e SYSVOL (GPT)
+Get-GPO -All | Select-Object DisplayName, GpoStatus, ModificationTime
+\end{lstlisting}
+
+\subsection{3.4 Troubleshooting Failover Cluster (WSFC), Rete e Hyper-V}
+
+\begin{lstlisting}
+# 1. Generare i log dettagliati del Failover Cluster (salvati in C:\Windows\Cluster\Reports\Cluster.log)
+Get-ClusterLog -Destination C:\ClusterLogs -TimeSpan 60 -UseLocalTime
+
+# 2. Verificare stato nodi, reti, risorse e dischi del cluster
+Get-ClusterNode
+Get-ClusterNetwork
+Get-ClusterResource | Where-Object {$_.State -ne 'Online'}
+
+# 3. Troubleshooting di rete moderno (sostituisce ping/telnet/tracert)
+Test-NetConnection -ComputerName "SQL01.contoso.com" -Port 1433 -InformationLevel Detailed
+Resolve-DnsName -Name "_ldap._tcp.dc._msdcs.contoso.com" -Type SRV
+
+# 4. Verifica canale sicuro del computer verso AD DS (Error: "Trust relationship failed")
+Test-ComputerSecureChannel -Verbose
+Test-ComputerSecureChannel -Repair -Credential (Get-Credential)
+\end{lstlisting}
+
+\section{4. Trappole d'Esame AZ-801 (Capitolo 05)}
+
+\begin{enumerate}
+  \item \textbf{Migrazione File Server preservando nome e IP:} Se lo scenario chiede di migrare un vecchio File Server Windows Server 2012 R2 verso Windows Server 2022 \textbf{senza dover aggiornare i percorsi UNC, le share o gli IP sui client}, la risposta è \textbf{Storage Migration Service (SMS)} con fase di \textbf{Cutover}.
+  \item \textbf{Promozione DC Windows Server 2022 in dominio vecchio con FRS:} Se \texttt{Install-ADDSDomainController} fallisce perché SYSVOL usa ancora \textbf{FRS}, occorre prima completare la migrazione da FRS a \textbf{DFSR} (\texttt{dfsrmig /setglobalstate 1 -> 2 -> 3}) sui vecchi DC.
+  \item \textbf{Migrazione VMware/Hyper-V verso Azure senza installare agenti nei guest:} Usare \textbf{Azure Migrate} con la \textbf{Azure Migrate Appliance} (agentless). Solo per \textbf{server fisici} o ambienti cloud terzi (AWS/GCP) è obbligatorio l'approccio agent-based.
+  \item \textbf{Azure Monitor Agent (AMA) vs MMA:} Per qualsiasi nuova architettura di monitoraggio ibrido (VM Azure + Azure Arc), usare sempre \textbf{Azure Monitor Agent (AMA)} configurato tramite \textbf{Data Collection Rules (DCR)}, mai il deprecato Log Analytics Agent (MMA/OMS).
+  \item \textbf{Canale sicuro danneggiato ("The trust relationship between this workstation and the primary domain failed"):} Non serve togliere la macchina dal dominio e riaggiungerla riavviando due volte! Basta eseguire **\texttt{Test-ComputerSecureChannel -Repair}** (o \texttt{Reset-ComputerMachinePassword}) con credenziali di Domain Admin.
+  \item \textbf{Riparazione Azure VM che non si avvia (BSOD / BCD corrotto):} Se RDP non risponde, usare \textbf{Boot Diagnostics} + \textbf{Serial Console} oppure **\texttt{az vm repair}** per montare il disco OS su una VM di ripristino e correggere il BCD offline.
+  \item \textbf{WSFC Troubleshooting:} Il comando corretto per raccogliere i log diagnostici consolidati di tutti i nodi di un Failover Cluster è **\texttt{Get-ClusterLog}** (non esiste \texttt{Export-ClusterLog}).
+\end{enumerate}
+
+\section{5. Riferimento Rapido CLI Avanzato (SYSVOL DFSR, WEF, Azure VM Repair)}
+
+\begin{lstlisting}
+# 1. Migrazione SYSVOL da FRS a DFSR (sequenza stati: 0=Start -> 1=Prepared -> 2=Redirected -> 3=Elimi...
+dfsrmig /getglobalstate
+dfsrmig /setglobalstate 1
+dfsrmig /getmigrationstate    # Attendere "All domain controllers have migrated successfully" prima de...
+dfsrmig /setglobalstate 2
+dfsrmig /setglobalstate 3
+
+# 2. Abilitazione Windows Event Collector (WEF) sul server Collector
+wecutil qc /q
+wecutil es                    # Elenca le sottoscrizioni WEF attive
+\end{lstlisting}
+
+\begin{lstlisting}
+# 3. Riparazione offline disco OS di una Azure VM Windows che non si avvia (BSOD / BCD)
+az vm repair create -g RG-Prod -n VM-Broken --repair-username repairadmin --repair-password 'ComplexP@...
+az vm repair run -g RG-Prod -n VM-Broken --run-id win-fix-bcd --run-on-repair
+az vm repair restore -g RG-Prod -n VM-Broken
+\end{lstlisting}
+
+\begin{profbox}{Nota Accademica}
+\textbf{Approfondimento:} Per il JSON completo di una Data Collection Rule (DCR) AMA con filtri XPath e i 5 Playbook operativi di troubleshooting consulta il Deep Dive Tecnico Avanzato.
+\end{profbox}
+
+
+\end{document}

@@ -1,0 +1,183 @@
+\documentclass[aspectratio=169,10pt]{beamer}
+\usetheme{Madrid}
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage[italian]{babel}
+\usepackage{lmodern}
+\usepackage{booktabs}
+\usepackage{tabularx}
+\usepackage{array}
+\usepackage{xcolor}
+\usepackage{listings}
+
+\definecolor{navy}{HTML}{0F172A}
+\definecolor{academicblue}{HTML}{1D4ED8}
+\definecolor{tealaccent}{HTML}{0F766E}
+\definecolor{warmorange}{HTML}{C2410C}
+\definecolor{softbg}{HTML}{F1F5F9}
+
+\setbeamercolor{palette primary}{bg=navy,fg=white}
+\setbeamercolor{palette secondary}{bg=academicblue,fg=white}
+\setbeamercolor{palette tertiary}{bg=tealaccent,fg=white}
+\setbeamercolor{structure}{fg=academicblue}
+\setbeamercolor{frametitle}{bg=navy,fg=white}
+\setbeamercolor{title}{bg=navy,fg=white}
+\setbeamercolor{block title}{bg=academicblue,fg=white}
+\setbeamercolor{block body}{bg=softbg,fg=black}
+\setbeamercolor{block title example}{bg=tealaccent,fg=white}
+\setbeamercolor{block title alerted}{bg=warmorange,fg=white}
+\setbeamertemplate{navigation symbols}{}
+
+\lstset{
+    basicstyle=\ttfamily\scriptsize,
+    backgroundcolor=\color{softbg},
+    frame=single,
+    rulecolor=\color{navy!25},
+    breaklines=true,
+    columns=fullflexible
+}
+
+\title[03 RENDERER ARCHITECTURE G --- Lez. 03]{Lezione 03: 03 --- Physics of Light, PBR BRDF, Disney/OpenPBR \& IBL}
+\subtitle{Corso Universitario --- 03 RENDERER ARCHITECTURE GEOMETRY AND SHADING}
+\author[Accademia LEARN]{Accademia LEARN}
+\institute[LEARN]{Materiale Didattico Ufficiale}
+\date{A.A. 2026/2027}
+
+\begin{document}
+
+\begin{frame}
+    \titlepage
+\end{frame}
+
+\begin{frame}{Agenda della Lezione 03}
+    \begin{enumerate}
+        \item 1. Radiometria e Fotometria
+        \item 2. BRDF e Teoria Microfacet (Cook-Torrance GGX)
+        \item 3. Disney Principled BSDF \& OpenPBR (Cinema, Pixar, Blender, UE5 Substrate)
+        \item 4. Image-Based Lighting (IBL) --- Split-Sum Approximation
+    \end{enumerate}
+\end{frame}
+
+\begin{frame}[fragile,allowframebreaks]{Inquadramento e Obiettivi}
+Il Physically Based Rendering (PBR) sostituisce modelli empirici (Phong/Blinn-Phong) con equazioni basate sulla fisica ottica, garantendo che i materiali reagiscano in modo coerente sotto \textbf{qualsiasi} condizione di illuminazione (interni, esterni, HDRI, luci d'area) sia nei motori real-time (UE5, Frostbite, Unity) sia nei renderer cinematografici (RenderMan, Arnold, Cycles).\par\smallskip
+\end{frame}
+
+\begin{frame}[fragile,allowframebreaks]{1. Radiometria e Fotometria}
+Per scrivere shader fisicamente corretti, bisogna distinguere esattamente le grandezze radiometriche (energia fisica) da quelle fotometriche (percezione dell'occhio umano):\par\smallskip
+\par\vspace{4pt}
+{\scriptsize
+\begin{tabularx}{\textwidth}{>{\raggedright\arraybackslash}p{0.16\textwidth} >{\raggedright\arraybackslash}X >{\raggedright\arraybackslash}X >{\raggedright\arraybackslash}X >{\raggedright\arraybackslash}X}
+\toprule
+\textbf{Grandezza Radiometrica} & \textbf{Simbolo} & \textbf{Unità SI} & \textbf{Definizione} & \textbf{Equivalente Fotometrico} \\
+\midrule
+\textbf{Radiant Energy} & \$Q\$ & \$\textbackslash{}text\{J\}\$ (Joule) & Energia totale dei fotoni & Luminous Energy (\$\textbackslash{}text\{lm\}\textbackslash{}cdot\textbackslash{}text\{s\}\$) \\
+\textbf{Radiant Flux (Power)} & \$\textbackslash{}Phi\$ & \$\textbackslash{}text\{W\}\$ (Watt) & \$\textbackslash{}Phi = dQ / dt\$ (energia al secondo) & Luminous Flux (\$\textbackslash{}text\{lm\}\$, Lumen) \\
+\textbf{Radiant Intensity} & \$I\$ & \$\textbackslash{}text\{W\}\textbackslash{}cdot\textbackslash{}text\{sr\}\^{}\{-1\}\$ & \$I = d\textbackslash{}Phi / d\textbackslash{}omega\$ (flusso per angolo solido) & Luminous Intensity (\$\textbackslash{}text\{cd\}\$, Candela) \\
+\textbf{Irradiance} & \$E\$ & \$\textbackslash{}text\{W\}\textbackslash{}cdot\textbackslash{}text\{m\}\^{}\{-2\}\$ & \$E = d\textbackslash{}Phi / dA\$ (flusso incidente per area) & Illuminance (\$\textbackslash{}text\{lx\}\$, Lux) \\
+\textbf{Radiance} & \$L\$ & \$\textbackslash{}text\{W\}\textbackslash{}cdot\textbackslash{}text\{sr\}\^{}\{-1\}\textbackslash{}cdot\textbackslash{}text\{m\}\^{}\{-2\}\$ & \$L = \textbackslash{}frac\{d\^{}2\textbackslash{}Phi\}\{d\textbackslash{}omega\textbackslash{}, dA \textbackslash{}cos\textbackslash{}theta\}\$ & Luminance (\$\textbackslash{}text\{cd\}\textbackslash{}cdot\textbackslash{}text\{m\}\^{}\{-2\}\$, Nit) \\
+\bottomrule
+\end{tabularx}}
+\par\vspace{4pt}
+La \textbf{Radiance} \$L(\textbackslash{}mathbf\{x\}, \textbackslash{}omega)\$ è la grandezza fondamentale del rendering perché è \textbf{invariante lungo un raggio nel vuoto}: ciò che un sensore (o un pixel della camera) misura è proporzionale alla radianza.\par\smallskip
+\end{frame}
+
+\begin{frame}[fragile,allowframebreaks]{2. BRDF e Teoria Microfacet (Cook-Torrance GGX)}
+Una \textbf{BRDF} (\textit{Bidirectional Reflectance Distribution Function}) \$f\_r(\textbackslash{}mathbf\{x\}, \textbackslash{}omega\_i, \textbackslash{}omega\_o)\$ esprime il rapporto tra la radianza riflessa in direzione \$\textbackslash{}omega\_o\$ (vista \$\textbackslash{}mathbf\{v\}\$) e l'irradianza differenziale incidente da \$\textbackslash{}omega\_i\$ (luce \$\textbackslash{}mathbf\{l\}\$): \$\$f\_r(\textbackslash{}omega\_i, \textbackslash{}omega\_o) = \textbackslash{}frac\{dL\_o(\textbackslash{}omega\_o)\}\{dE\_i(\textbackslash{}omega\_i)\} = \textbackslash{}frac\{dL\_o(\textbackslash{}omega\_o)\}\{L\_i(\textbackslash{}omega\_i)(\textbackslash{}mathbf\{n\} \textbackslash{}cdot \textbackslash{}omega\_i)\textbackslash{},d\textbackslash{}omega\_i\}\$\$\par\smallskip
+Una BRDF fisicamente plausibile deve soddisfare 3 proprietà:\par\smallskip
+\begin{enumerate}
+  \item \textbf{Positività:} \$f\_r(\textbackslash{}omega\_i, \textbackslash{}omega\_o) \textbackslash{}ge 0\$
+  \item \textbf{Reciprocità di Helmholtz:} \$f\_r(\textbackslash{}omega\_i, \textbackslash{}omega\_o) = f\_r(\textbackslash{}omega\_o, \textbackslash{}omega\_i)\$
+  \item \textbf{Conservazione dell'energia:} \$\textbackslash{}forall \textbackslash{}omega\_o, \textbackslash{}; \textbackslash{}int\_\{\textbackslash{}Omega\^{}+\} f\_r(\textbackslash{}omega\_i, \textbackslash{}omega\_o) (\textbackslash{}mathbf\{n\} \textbackslash{}cdot \textbackslash{}omega\_i)\textbackslash{}, d\textbackslash{}omega\_i \textbackslash{}le 1\$
+\end{enumerate}
+\medskip\textbf{\textcolor{academicblue}{2.1 Modello Cook-Torrance Microfacet}}\par\smallskip
+Una superficie reale è modellata come un insieme statistico di \textbf{micro-specchi (microfacets)} orientati attorno alla normale macroscopica \$\textbackslash{}mathbf\{n\}\$. Solo i microfacet la cui normale coincide con il \textbf{vettore half-way} \$\textbackslash{}mathbf\{h\} = \textbackslash{}frac\{\textbackslash{}mathbf\{v\} + \textbackslash{}mathbf\{l\}\}\{\textbackslash{}|\textbackslash{}mathbf\{v\} + \textbackslash{}mathbf\{l\}\textbackslash{}|\}\$ riflettono la luce da \$\textbackslash{}mathbf\{l\}\$ verso \$\textbackslash{}mathbf\{v\}\$:\par\smallskip
+\$\$f\_\{\textbackslash{}text\{spec\}\}(\textbackslash{}mathbf\{l\}, \textbackslash{}mathbf\{v\}) = \textbackslash{}frac\{D(\textbackslash{}mathbf\{h\})\textbackslash{}, G\_2(\textbackslash{}mathbf\{l\}, \textbackslash{}mathbf\{v\}, \textbackslash{}mathbf\{h\})\textbackslash{}, F(\textbackslash{}mathbf\{v\}, \textbackslash{}mathbf\{h\})\}\{4\textbackslash{},(\textbackslash{}mathbf\{n\} \textbackslash{}cdot \textbackslash{}mathbf\{l\})(\textbackslash{}mathbf\{n\} \textbackslash{}cdot \textbackslash{}mathbf\{v\})\}\$\$\par\smallskip
+\medskip\textbf{\textcolor{academicblue}{1. Normal Distribution Function (NDF) --- GGX / Trowbridge-Reitz}}\par\smallskip
+Usata universalmente in giochi AAA e cinema perché possiede una "coda" speculare lunga e naturale (a differenza di Beckmann/Blinn-Phong). Con \$\textbackslash{}alpha = \textbackslash{}text\{roughness\}\^{}2\$ (rimappatura percettiva Disney):\par\smallskip
+\$\$D\_\{\textbackslash{}text\{GGX\}\}(\textbackslash{}mathbf\{h\}) = \textbackslash{}frac\{\textbackslash{}alpha\^{}2\}\{\textbackslash{}pi \textbackslash{}left( (\textbackslash{}mathbf\{n\} \textbackslash{}cdot \textbackslash{}mathbf\{h\})\^{}2 (\textbackslash{}alpha\^{}2 - 1) + 1 \textbackslash{}right)\^{}2\}\$\$\par\smallskip
+\medskip\textbf{\textcolor{academicblue}{2. Geometry Function (Masking-Shadowing) --- Smith Height-Correlated \$G\_2\$}}\par\smallskip
+Calcola la frazione di microfacet visibili sia dalla luce (non in ombra) sia dalla camera (non mascherati). La formulazione \textbf{Height-Correlated} di Heitz (2014) è più accurata della separabile \$G\_1(\textbackslash{}mathbf\{l\})G\_1(\textbackslash{}mathbf\{v\})\$:\par\smallskip
+\$\$G\_2(\textbackslash{}mathbf\{l\}, \textbackslash{}mathbf\{v\}) = \textbackslash{}frac\{1\}\{1 + \textbackslash{}Lambda(\textbackslash{}mathbf\{l\}) + \textbackslash{}Lambda(\textbackslash{}mathbf\{v\})\}, \textbackslash{}qquad \textbackslash{}Lambda(\textbackslash{}mathbf\{w\}) = \textbackslash{}frac\{-1 + \textbackslash{}sqrt\{1 + \textbackslash{}alpha\^{}2 \textbackslash{}tan\^{}2 \textbackslash{}theta\_w\}\}\{2\}\$\$\par\smallskip
+In forma ottimizzata per shader, il termine \textbf{Visibility} \$V(\textbackslash{}mathbf\{l\}, \textbackslash{}mathbf\{v\}) = \textbackslash{}frac\{G\_2(\textbackslash{}mathbf\{l\}, \textbackslash{}mathbf\{v\})\}\{4(\textbackslash{}mathbf\{n\}\textbackslash{}cdot\textbackslash{}mathbf\{l\})(\textbackslash{}mathbf\{n\}\textbackslash{}cdot\textbackslash{}mathbf\{v\})\}\$ elimina la divisione per zero e semplifica la BRDF a \$f\_\{\textbackslash{}text\{spec\}\} = D \textbackslash{}cdot V \textbackslash{}cdot F\$:\par\smallskip
+\$\$V\_\{\textbackslash{}text\{SmithGGX\}\}(\textbackslash{}mathbf\{l\}, \textbackslash{}mathbf\{v\}) = \textbackslash{}frac\{0.5\}\{(\textbackslash{}mathbf\{n\}\textbackslash{}cdot\textbackslash{}mathbf\{l\})\textbackslash{}sqrt\{(\textbackslash{}mathbf\{n\}\textbackslash{}cdot\textbackslash{}mathbf\{v\})\^{}2(1-\textbackslash{}alpha\^{}2)+\textbackslash{}alpha\^{}2\} + (\textbackslash{}mathbf\{n\}\textbackslash{}cdot\textbackslash{}mathbf\{v\})\textbackslash{}sqrt\{(\textbackslash{}mathbf\{n\}\textbackslash{}cdot\textbackslash{}mathbf\{l\})\^{}2(1-\textbackslash{}alpha\^{}2)+\textbackslash{}alpha\^{}2\}\}\$\$\par\smallskip
+\medskip\textbf{\textcolor{academicblue}{3. Fresnel --- Approssimazione di Schlick}}\par\smallskip
+Descrive la frazione di luce riflessa in funzione dell'angolo di incidenza \$\textbackslash{}theta\_d = \textbackslash{}arccos(\textbackslash{}mathbf\{v\} \textbackslash{}cdot \textbackslash{}mathbf\{h\})\$:\par\smallskip
+\$\$F\_\{\textbackslash{}text\{Schlick\}\}(\textbackslash{}mathbf\{v\}, \textbackslash{}mathbf\{h\}, F\_0) = F\_0 + (1 - F\_0)(1 - (\textbackslash{}mathbf\{v\} \textbackslash{}cdot \textbackslash{}mathbf\{h\}))\^{}5\$\$\par\smallskip
+\begin{itemize}
+  \item \textbf{Dielettrici} (plastica, legno, pietra, acqua, pelle): \$F\_0\$ è \textbf{acromatico} (grigio) e molto basso, tipicamente \$F\_0 \textbackslash{}approx 0.04\$ (corrispondente a IOR \$n \textbackslash{}approx 1.5\$, tramite \$F\_0 = \textbackslash{}left(\textbackslash{}frac\{n-1\}\{n+1\}\textbackslash{}right)\^{}2\$).
+  \item \textbf{Conduttori (Metalli)} (oro, rame, ferro, alluminio): nessun diffuse (\$k\_d = 0\$), ma \$F\_0\$ è \textbf{alto e cromatico} (es. Oro: \texttt{(1.00, 0.71, 0.29)}, Rame: \texttt{(0.95, 0.64, 0.54)}).
+  \item Nel workflow \textbf{Metallic-Roughness}: \texttt{F0 = mix(vec3(0.04), baseColor, metallic)}.
+\end{itemize}
+\medskip\textbf{\textcolor{academicblue}{2.2 Multi-Scattering Energy Compensation (Kulla-Conty / Turquin)}}\par\smallskip
+La BRDF Cook-Torrance classica considera solo \textbf{single-scattering} (un solo rimbalzo tra i microfacet). A roughness elevata (\$\textbackslash{}alpha \textbackslash{}to 1\$), i fotoni che rimbalzano più volte tra le micro-cavità vengono persi, rendendo i metalli ruvidi \textbf{innaturalmente scuri}! La compensazione di \textbf{Turquin (2019)} aggiunge un fattore moltiplicativo a costo quasi zero utilizzando l'albedo direzionale \$E(\textbackslash{}mu\_o)\$ già presente nella LUT dell'IBL:\par\smallskip
+\$\$f\_\{\textbackslash{}text\{spec, multi\}\}(\textbackslash{}mathbf\{l\}, \textbackslash{}mathbf\{v\}) = f\_\{\textbackslash{}text\{spec, single\}\}(\textbackslash{}mathbf\{l\}, \textbackslash{}mathbf\{v\}) \textbackslash{}cdot \textbackslash{}left(1 + F\_0 \textbackslash{}left(\textbackslash{}frac\{1\}\{E(\textbackslash{}mathbf\{n\}\textbackslash{}cdot\textbackslash{}mathbf\{v\})\} - 1\textbackslash{}right)\textbackslash{}right)\$\$\par\smallskip
+\begin{lstlisting}
+// Shader GLSL PBR GGX Completo (Single + Multi-Scattering)
+float D_GGX(float NoH, float a2) {
+    float d = (NoH * a2 - NoH) * NoH + 1.0;
+    return a2 / (3.14159265 * d * d);
+}
+
+float V_SmithGGXCorrelated(float NoV, float NoL, float a2) {
+    float GGXV = NoL * sqrt(NoV * NoV * (1.0 - a2) + a2);
+    float GGXL = NoV * sqrt(NoL * NoL * (1.0 - a2) + a2);
+    return 0.5 / max(GGXV + GGXL, 1e-5);
+}
+
+vec3 F_Schlick(float VoH, vec3 F0) {
+    float f = pow(1.0 - VoH, 5.0);
+    return F0 + (1.0 - F0) * f;
+}
+\end{lstlisting}
+\end{frame}
+
+\begin{frame}[fragile,allowframebreaks]{3. Disney Principled BSDF \& OpenPBR (Cinema, Pixar, Blender, UE5 Substrate)}
+Nel 2012 Brent Burley (Walt Disney Animation Studios, \textit{Wreck-It Ralph}) introdusse il \textbf{Principled BSDF} per unificare shading artistico e fisica. Nel 2023--2024 l'\textbf{Academy Software Foundation (ASWF)}, Autodesk, Adobe, Pixar e MaterialX hanno standardizzato il suo successore: \textbf{OpenPBR Surface} (usato in Arnold, RenderMan, Blender 4+, MaterialX, USD).\par\smallskip
+\medskip\textbf{\textcolor{academicblue}{Architettura a Strati (Layered Material Model) di OpenPBR}}\par\smallskip
+OpenPBR modella un materiale come una pila fisica di strati dove ogni strato superiore attenua la luce che raggiunge gli strati sottostanti tramite la propria trasmittanza \$(1 - F\_\{\textbackslash{}text\{layer\}\})\$:\par\smallskip
+\medskip\textbf{\textcolor{academicblue}{Lobi Avanzati Chiave}}\par\smallskip
+\begin{enumerate}
+  \item \textbf{Diffuse Avanzato (Burley / Oren-Nayar):} A differenza del Lambertiano piatto \$c/\textbackslash{}pi\$, i materiali ruvidi (gesso, argilla, tessuti) mostrano \textbf{retro-riflessione} agli angoli radenti (fattore \texttt{roughness} sul diffuse).
+  \item \textbf{Clearcoat (Doppio Lobo Speculare):} Uno strato dielettrico trasparente (es. vernice d'auto, legno laccato, pelle bagnata) con propria \texttt{coat\_roughness}, \texttt{coat\_ior} (default 1.5) e normale separata. La luce che entra nel substrato viene attenuata da \$(1 - F\_\{\textbackslash{}text\{coat\}\})\$ e la roughness del substrato aumenta leggermente per rifrazione.
+  \item \textbf{Anisotropy (GGX Anisotropo):} Per metallo spazzolato, seta, capelli o vinile. Usa due roughness distinte \$(\textbackslash{}alpha\_t, \textbackslash{}alpha\_b)\$ lungo i vettori Tangente \$\textbackslash{}mathbf\{t\}\$ e Bitangente \$\textbackslash{}mathbf\{b\}\$: \$\$D\_\{\textbackslash{}text\{GGX, aniso\}\}(\textbackslash{}mathbf\{h\}) = \textbackslash{}frac\{1\}\{\textbackslash{}pi \textbackslash{}alpha\_t \textbackslash{}alpha\_b \textbackslash{}left( \textbackslash{}frac\{(\textbackslash{}mathbf\{h\}\textbackslash{}cdot\textbackslash{}mathbf\{t\})\^{}2\}\{\textbackslash{}alpha\_t\^{}2\} + \textbackslash{}frac\{(\textbackslash{}mathbf\{h\}\textbackslash{}cdot\textbackslash{}mathbf\{b\})\^{}2\}\{\textbackslash{}alpha\_b\^{}2\} + (\textbackslash{}mathbf\{h\}\textbackslash{}cdot\textbackslash{}mathbf\{n\})\^{}2 \textbackslash{}right)\^{}2\}\$\$
+  \item \textbf{Sheen / Fuzz (Charlie NDF / Zeltner LTC):} Modella micro-fibre verticali su velluto, raso, tessuti e polvere tramite una distribuzione con picco agli angoli radenti (\textit{grazing angles}), invece di un lobo speculare standard.
+  \item \textbf{Subsurface Scattering (SSS):} Per pelle, cera, marmo, foglie; approssimato in real-time con \textit{Separable SSS} o \textit{Burley Normalized Diffusion} in screen-space, e in cinema con \textit{Random-Walk SSS} (path tracing volumetrico dentro la mesh).
+\end{enumerate}
+\end{frame}
+
+\begin{frame}[fragile,allowframebreaks]{4. Image-Based Lighting (IBL) --- Split-Sum Approximation}
+Per illuminare una superficie PBR con una mappa ambientale HDR (cubemap / HDRI) a 60 FPS senza lanciare centinaia di raggi per pixel, Brian Karis (Epic Games / UE4, SIGGRAPH 2013) ha introdotto la \textbf{Split-Sum Approximation}.\par\smallskip
+L'integrale speculare: \$\$L\_o(\textbackslash{}mathbf\{v\}) = \textbackslash{}int\_\{\textbackslash{}Omega\^{}+\} L\_i(\textbackslash{}mathbf\{l\}) f\_\{\textbackslash{}text\{spec\}\}(\textbackslash{}mathbf\{l\}, \textbackslash{}mathbf\{v\}) (\textbackslash{}mathbf\{n\} \textbackslash{}cdot \textbackslash{}mathbf\{l\})\textbackslash{}, d\textbackslash{}omega\_i\$\$ viene spezzato nel prodotto di \textbf{due integrali pre-calcolabili separatamente}:\par\smallskip
+\$\$L\_o(\textbackslash{}mathbf\{v\}) \textbackslash{}approx \textbackslash{}underbrace\{\textbackslash{}left( \textbackslash{}frac\{1\}\{N\} \textbackslash{}sum\_\{k=1\}\^{}\{N\} L\_i(\textbackslash{}mathbf\{l\}\_k) \textbackslash{}right)\}\_\{\textbackslash{}text\{1. Pre-Filtered Env Map\}\} \textbackslash{}cdot \textbackslash{}underbrace\{\textbackslash{}left( F\_0 \textbackslash{}int\_\{\textbackslash{}Omega\^{}+\} \textbackslash{}frac\{f(\textbackslash{}mathbf\{l\},\textbackslash{}mathbf\{v\})\}\{F\}(1 - (1 - \textbackslash{}mathbf\{v\}\textbackslash{}cdot\textbackslash{}mathbf\{h\})\^{}5)(\textbackslash{}mathbf\{n\}\textbackslash{}cdot\textbackslash{}mathbf\{l\})\textbackslash{},d\textbackslash{}omega\_i + \textbackslash{}int\_\{\textbackslash{}Omega\^{}+\} \textbackslash{}frac\{f(\textbackslash{}mathbf\{l\},\textbackslash{}mathbf\{v\})\}\{F\}(1 - \textbackslash{}mathbf\{v\}\textbackslash{}cdot\textbackslash{}mathbf\{h\})\^{}5(\textbackslash{}mathbf\{n\}\textbackslash{}cdot\textbackslash{}mathbf\{l\})\textbackslash{},d\textbackslash{}omega\_i \textbackslash{}right)\}\_\{\textbackslash{}text\{2. 2D BRDF Integration LUT: \} F\_0 \textbackslash{}cdot \textbackslash{}text\{scale\} + \textbackslash{}text\{bias\}\}\$\$\par\smallskip
+\begin{enumerate}
+  \item \textbf{Pre-Filtered Environment Map (Mipmap Cubemap):} Ogni mip level \$m\$ memorizza la convoluzione della cubemap HDR con il lobo GGX a roughness crescente (assumendo \$\textbackslash{}mathbf\{v\} = \textbackslash{}mathbf\{n\} = \textbackslash{}mathbf\{r\}\$, approssimazione isotropa).
+  \item **BRDF Integration LUT (Texture 2D \texttt{RG16F}, 512x512):\textbf{ Dipende solo da \$(\textbackslash{}mathbf\{n\}\textbackslash{}cdot\textbackslash{}mathbf\{v\}, \textbackslash{}text\{roughness\})\$, è }indipendente dall'ambiente** e viene calcolata una sola volta all'avvio dell'engine!
+  \item \textbf{Diffuse IBL (Irradiance Map / Spherical Harmonics L2):} La componente diffusa è a bassissima frequenza e può essere compressa in soli \textbf{9 coefficienti RGB (3 bande SH L2 = 27 float)} per sonda di illuminazione, con valutazione in 10 istruzioni ALU!
+\end{enumerate}
+\begin{lstlisting}
+// Valutazione IBL Speculare + Multi-Scattering in runtime
+vec3 R = reflect(-V, N);
+vec3 prefilteredColor = textureLod(prefilterMap, R, roughness * MAX_REFLECTION_LOD).rgb;
+vec2 envBRDF = texture(brdfLUT, vec2(max(dot(N, V), 0.0), roughness)).rg;
+
+// Single-scattering: F0 * envBRDF.x + envBRDF.y
+// Multi-scattering energy compensation (Fdez-Aguera 2019):
+vec3 FssEss = F0 * envBRDF.x + envBRDF.y;
+float Ems = 1.0 - (envBRDF.x + envBRDF.y);
+vec3 Favg = F0 + (1.0 - F0) / 21.0;
+vec3 FmsEms = Ems * FssEss * Favg / (1.0 - Favg * Ems);
+vec3 specularIBL = prefilteredColor * (FssEss + FmsEms);
+\end{lstlisting}
+\end{frame}
+
+\begin{frame}{Riepilogo e Prossimi Passi}
+    \begin{exampleblock}{Metodo di Studio Universitario}
+        \begin{enumerate}
+            \item Rileggi la \textbf{Dispensa PDF} completa e gli appunti Markdown del capitolo.
+            \item Esegui i laboratori pratici nella cartella \texttt{labs/} del corso.
+            \item Mettiti alla prova con i quesiti in \texttt{exam\_prep/} (se presenti) e consulta i testi in \texttt{BOOKS\_FREE\_PDF/}.
+        \end{enumerate}
+    \end{exampleblock}
+\end{frame}
+
+\end{document}

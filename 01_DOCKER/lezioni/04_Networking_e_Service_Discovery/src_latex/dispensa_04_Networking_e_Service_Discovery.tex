@@ -1,0 +1,204 @@
+\documentclass[11pt,a4paper]{article}
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage[italian]{babel}
+\usepackage{lmodern}
+\usepackage[margin=2.0cm, headheight=15pt]{geometry}
+\usepackage{xcolor}
+\usepackage[most]{tcolorbox}
+\usepackage{listings}
+\usepackage{fancyhdr}
+\usepackage{hyperref}
+\usepackage{booktabs}
+\usepackage{tabularx}
+\usepackage{array}
+\usepackage{enumitem}
+
+\definecolor{navy}{HTML}{0F172A}
+\definecolor{academicblue}{HTML}{1D4ED8}
+\definecolor{tealaccent}{HTML}{0F766E}
+\definecolor{warmorange}{HTML}{C2410C}
+\definecolor{dangerred}{HTML}{B91C1C}
+\definecolor{slate}{HTML}{334155}
+\definecolor{codebg}{HTML}{F8FAFC}
+\definecolor{bluebg}{HTML}{EFF6FF}
+\definecolor{tealbg}{HTML}{F0FDFA}
+\definecolor{warnbg}{HTML}{FFF7ED}
+\definecolor{redbg}{HTML}{FEF2F2}
+
+\hypersetup{colorlinks=true, linkcolor=academicblue, urlcolor=tealaccent}
+\lstset{
+    basicstyle=\ttfamily\footnotesize,
+    backgroundcolor=\color{codebg},
+    frame=single,
+    rulecolor=\color{slate!30},
+    breaklines=true,
+    columns=fullflexible,
+    keepspaces=true,
+    xleftmargin=4pt,
+    xrightmargin=4pt
+}
+
+\pagestyle{fancy}\fancyhf{}
+\fancyhead[L]{\textcolor{slate}{\small\textbf{01 DOCKER --- Lezione 05}}}
+\fancyhead[R]{\textcolor{slate}{\small Modulo 04: Networking, Service Discovery e Segmentazion...}}
+\fancyfoot[C]{\textcolor{slate}{\small Accademia LEARN --- Pagina \thepage}}
+\renewcommand{\headrulewidth}{0.4pt}
+
+\newtcolorbox{defbox}[1]{colback=bluebg, colframe=academicblue, fonttitle=\bfseries, title={#1}, arc=3pt, boxrule=0.8pt, breakable}
+\newtcolorbox{profbox}[1]{colback=tealbg, colframe=tealaccent, fonttitle=\bfseries, title={#1}, arc=3pt, boxrule=0.8pt, breakable}
+\newtcolorbox{trapbox}[1]{colback=redbg, colframe=dangerred, fonttitle=\bfseries, title={#1}, arc=3pt, boxrule=0.8pt, breakable}
+
+\setlength{\parskip}{0.5em}
+\setlength{\parindent}{0pt}
+\setlist[itemize]{leftmargin=1.4em, itemsep=2pt, topsep=3pt}
+\setlist[enumerate]{leftmargin=1.6em, itemsep=2pt, topsep=3pt}
+
+\begin{document}
+
+\begin{tcolorbox}[colback=navy, colframe=navy, coltext=white, arc=4pt, boxrule=0pt, top=11pt, bottom=11pt, left=14pt, right=14pt]
+    {\small\texttt{ACCADEMIA LEARN --- CORSO UNIVERSITARIO: 01 DOCKER}}\\[0.25cm]
+    {\LARGE\bfseries Lezione 05: Modulo 04: Networking, Service Discovery e Segmentazione Zero-Trust}\\[0.25cm]
+    {\small\textcolor{cyan!70!white}{Dispensa Accademica \LaTeX/PDF $\bullet$ Sorgente: \texttt{docs/04\_Networking\_e\_Service\_Discovery.md}}}
+\end{tcolorbox}
+
+\tableofcontents
+\vspace{0.35cm}
+
+\begin{profbox}{Nota Accademica}
+\textbf{Obiettivo per il System Designer}: Il networking è il sistema nervoso di qualsiasi architettura a microservizi. Un System Designer non collega mai tutti i container a una singola rete piatta ("flat network") e non espone mai le porte dei database sull'host pubblico. In questo modulo esploriamo cosa costruisce il kernel Linux dietro le quinte (\texttt{veth}, \texttt{bridge}, \texttt{iptables}, embedded DNS) e come progettare topologie di rete \textbf{Zero-Trust} multi-tier.
+\end{profbox}
+
+\section{1. Sotto il Cofano del Networking Linux in Docker}
+
+Quando avvii due container sulla stessa rete \texttt{bridge}, come fanno i pacchetti IP a viaggiare dal Container A al Container B o verso Internet? Non c'è nessuna "magia Docker": Docker programma lo stack di rete nativo del kernel Linux tramite \texttt{libnetwork} e \textbf{CNI (Container Network Interface)} concepts.
+
+\subsection{I 4 Componenti del Kernel Coinvolti}
+
+\begin{enumerate}
+  \item **Network Namespace (\texttt{netns})**: Ogni container ha la propria interfaccia di loopback (\texttt{lo}: \texttt{127.0.0.1}), la propria scheda virtuale \texttt{eth0}, la propria tabella di routing e il proprio spazio di porte. > **Attenzione a \texttt{localhost} (\texttt{127.0.0.1})!** > Dentro il Container A, \texttt{127.0.0.1} si riferisce \textbf{esclusivamente al Container A stesso}, MAI al sistema Host e MAI al Container B! Se la tua applicazione dentro il container si mette in ascolto su \texttt{127.0.0.1:8000} invece che su \texttt{0.0.0.0:8000}, nessun altro container e nemmeno il port mapping \texttt{-p 8000:8000} dell'host potrà raggiungerla!
+  \item **\texttt{veth} Pair (Virtual Ethernet Pair)**: È un cavo ethernet virtuale creato nel kernel con due estremità: un capo viene inserito dentro il namespace del container (e rinominato \texttt{eth0}), mentre l'altro capo rimane nel namespace dell'host (con un nome tipo \texttt{veth3a91f}). Tutto ciò che entra da un capo esce istantaneamente dall'altro.
+  \item **Linux Bridge (\texttt{docker0} o \texttt{br-<network\_id>})**: È uno switch L2 virtuale dentro il kernel dell'host a cui vengono collegate tutte le estremità \texttt{veth} dei container appartenenti alla stessa rete. I container sullo stesso bridge comunicano direttamente a livello L2/L3 senza passare per il NAT dell'host.
+  \item **\texttt{iptables} / \texttt{nftables} (NAT \& Port Forwarding)*\textit{: } \textbf{Traffico in uscita (Egress -> Internet)}: Quando il container (\texttt{172.18.0.2}) contatta un server esterno, il kernel esegue **Source NAT (\texttt{MASQUERADE})*\textit{, sostituendo l'IP privato del container con l'IP dell'host. } **Traffico in ingresso (\texttt{-p 8080:80})\textbf{: Docker inserisce una regola }\texttt{DNAT} (Destination NAT)** nella catena \texttt{PREROUTING}/\texttt{DOCKER} di \texttt{iptables}: qualsiasi pacchetto che arriva sulla porta \texttt{8080} dell'host viene riscritto e inoltrato direttamente a \texttt{172.18.0.2:80}.
+\end{enumerate}
+
+\begin{trapbox}{Attenzione \& Trappola di Produzione}
+**La Trappola di Sicurezza di \texttt{iptables} e \texttt{ufw} / \texttt{firewalld}!**
+
+Quando pubblichi una porta con \texttt{-p 5432:5432} (che equivale a \texttt{-p 0.0.0.0:5432:5432}), Docker modifica direttamente la catena \texttt{PREROUTING} di \texttt{iptables}, **scavalcando le regole di blocco predefinite di \texttt{ufw} (Uncomplicated Firewall)** su Ubuntu/Debian! Anche se hai fatto \texttt{ufw deny 5432}, la porta \texttt{5432} del container sarà \textbf{esposta a tutto il mondo} sull'IP pubblico del server!
+
+\textit{ }\textit{Soluzione 1 (Migliore)}\textit{: Non usare }\textit{mai}* \texttt{-p} per i database o servizi interni! I container sulla stessa rete Docker comunicano tra loro **senza bisogno di pubblicare alcuna porta (\texttt{-p}) sull'host**.
+
+\textit{ }\textit{Soluzione 2}*: Se devi accedere a una porta di debug solo dall'host locale (o tramite tunnel SSH), vincolala esplicitamente all'interfaccia di loopback dell'host:
+
+\texttt{-p 127.0.0.1:5432:5432}!
+\end{trapbox}
+
+\section{2. Service Discovery \& il Server DNS Embedded (\texttt{127.0.0.11})}
+
+In un sistema distribuito i container sono effimeri: se un container muore e viene ricreato, il suo indirizzo IP interno (\texttt{172.18.0.x}) può cambiare. \textbf{Hardcodare indirizzi IP nei file di configurazione è un anti-pattern assoluto.}
+
+Come fa il servizio \texttt{api-backend} a trovare \texttt{postgres-db} o \texttt{redis-cache}?
+
+\subsection{Differenza Cruciale: Default \texttt{docker0} Bridge vs User-Defined Bridge}
+
+\begin{itemize}
+  \item **Sul bridge di default (\texttt{docker0})\textbf{: }NON c'è risoluzione DNS automatica per nome container!** I container possono pingarsi solo per indirizzo IP (il vecchio flag \texttt{--link} è deprecato).
+  \item **Sulle reti User-Defined (\texttt{docker network create} o qualsiasi rete creata da Docker Compose)**: Docker inietta in ogni container un \texttt{/etc/resolv.conf} che punta a **\texttt{127.0.0.11}\textbf{, un }Server DNS Embedded** ad alte prestazioni integrato nel Docker Engine!
+\end{itemize}
+
+\begin{lstlisting}
+Dentro il container "api-backend":
+$ cat /etc/resolv.conf
+nameserver 127.0.0.11
+options ndots:0
+
+1. L'app chiama: connect("postgres-db:5432")
+2. La libreria C interroga il DNS locale del container -> 127.0.0.11:53
+3. Il Docker Embedded DNS controlla se "postgres-db" e un container/servizio
+   nella STESSA rete condivisa:
+   - Se SI -> Restituisce immediatamente l'IP interno (es. 172.18.0.4) [Service Discovery!]
+   - Se NO -> Inoltra la query DNS ai server DNS esterni dell'Host (es. 8.8.8.8 / CoreDNS)
+\end{lstlisting}
+
+\begin{profbox}{Nota del Professore}
+\textbf{DNS Round-Robin e Network Aliases}:
+
+Se in Docker Compose avvii 3 repliche di un servizio (\texttt{docker compose up --scale api=3}), una query DNS per il nome \texttt{api} verso \texttt{127.0.0.11} restituirà un \textbf{DNS Record A multiplo (Round-Robin)} con tutti e 3 gli indirizzi IP delle repliche! Un Reverse Proxy come Nginx o Envoy nella stessa rete può così bilanciare il carico sulle repliche interne usando semplicemente il nome DNS del servizio.
+\end{profbox}
+
+\section{3. I Driver di Rete Docker: Matrice Decisionale}
+
+\par\vspace{4pt}
+{\footnotesize
+\begin{tabularx}{\textwidth}{>{\raggedright\arraybackslash}p{0.20\textwidth} >{\raggedright\arraybackslash}p{0.22\textwidth} >{\raggedright\arraybackslash}p{0.24\textwidth} >{\raggedright\arraybackslash}X}
+\toprule
+\textbf{Network Driver} & \textbf{Isolamento Stack Rete} & \textbf{Latenza / Overhead} & \textbf{Caso d'Uso nel System Design} \\
+\midrule
+**\texttt{bridge} (User-Defined)** & Completo (\texttt{netns} dedicato + DNS \texttt{127.0.0.11}) & Minimo (\textasciitilde{}microsecondi per \texttt{veth} + bridge) & \textbf{Standard per il 95\% delle architetture}: microservizi su singolo nodo, isolamento multi-tier (Frontend vs Backend network). \\
+**\texttt{host} (\texttt{--network host})** & \textbf{Nessuno} (condivide direttamente il namespace di rete dell'Host!) & \textbf{Zero overhead} (prestazioni bare-metal pure, nessun NAT) & Carichi ad altissimo throughput di rete (>100k req/s), proxy edge (es. Envoy/HAProxy dedicati), o software che deve gestire un range enorme di porte dinamiche (es. server WebRTC/VoIP) o fare network monitoring (\texttt{tcpdump}, Prometheus \texttt{node-exporter}). \\
+**\texttt{none} (\texttt{--network none})** & Totale (solo \texttt{lo} \texttt{127.0.0.1}, nessuna scheda \texttt{eth0}) & N/A & \textbf{Massima sicurezza (Air-Gapped Containers)}: worker batch che elaborano file sensibili da un volume locale senza dover mai comunicare con la rete, o esecuzione di codice untrusted. \\
+**\texttt{overlay}** & Multi-Host Virtual Network (incapsulamento \textbf{VXLAN} UDP porta \texttt{4789}) & Moderato (incapsulamento/decapsulamento VXLAN + eventuale cifratura IPsec) & \textbf{Cluster Multi-Nodo} (Docker Swarm): permette a due container su due server fisici diversi di comunicare come se fossero sulla stessa LAN Layer-2 virtuale. \\
+**\texttt{macvlan} / \texttt{ipvlan}** & Il container ottiene un proprio MAC/IP direttamente sulla rete fisica aziendale (VLAN) & Quasi zero (bypassa il bridge Linux e il NAT) & Integrazione con reti enterprise legacy, appliance di rete che devono apparire come dispositivi fisici distinti sul router/switch aziendale. \\
+\bottomrule
+\end{tabularx}}
+\par\vspace{4pt}
+\section{4. Pattern di System Design: Segmentazione di Rete Zero-Trust (DMZ vs Internal Backend)}
+
+Immagina un'architettura classica a 3 livelli:
+
+\begin{enumerate}
+  \item **Reverse Proxy / API Gateway (\texttt{nginx})** --- esposto a Internet sulla porta \texttt{80}/\texttt{443}.
+  \item **Application Server (\texttt{api-service})** --- contiene la logica di business.
+  \item **Database (\texttt{postgres}) \& Cache (\texttt{redis})** --- contengono tutti i dati critici dell'azienda.
+\end{enumerate}
+
+\subsection{ L'Anti-Pattern: La "Flat Network"}
+
+Se metti \texttt{nginx}, \texttt{api-service}, \texttt{postgres} e \texttt{redis} tutti sulla stessa rete \texttt{default}, nel momento in cui un attaccante trova una vulnerabilità in \texttt{nginx} (o in un container frontend statico), dalla shell di \texttt{nginx} **può connettersi direttamente a \texttt{postgres:5432} e \texttt{redis:6379}!*\textit{ Inoltre, il database ha accesso a Internet in uscita (permettendo una facile }data exfiltration* verso server esterni).
+
+\subsection{ Il Pattern Architetturale Corretto: Multi-Network Segmentation + \texttt{internal: true}}
+
+Un container Docker può essere connesso a \textbf{più reti contemporaneamente} (avrà due interfacce virtuali: \texttt{eth0} sulla prima rete ed \texttt{eth1} sulla seconda!).
+
+\subsection{Cosa garantisce questa topologia a livello di Kernel Linux:}
+
+\begin{enumerate}
+  \item **Isolamento L3 tra \texttt{nginx} e \texttt{postgres}**: Poiché \texttt{nginx} si trova solo su \texttt{frontend\_dmz\_net} e \texttt{postgres} si trova solo su \texttt{backend\_data\_net}, il kernel Linux (\texttt{DOCKER-ISOLATION-STAGE} in \texttt{iptables}) \textbf{scarta (DROP)} qualsiasi pacchetto diretto tra \texttt{nginx} e \texttt{postgres}, e il DNS di \texttt{nginx} non risolve nemmeno il nome \texttt{postgres}!
+  \item **\texttt{api-service} come unico Bastion/Bridge logico**: Solo \texttt{api-service}, essendo collegato a entrambe le reti, può ricevere richieste HTTP da \texttt{nginx} su \texttt{eth0} e interrogare \texttt{postgres}/\texttt{redis} su \texttt{eth1}.
+  \item **\texttt{internal: true} sulla rete Backend (Zero Data Exfiltration)**: Impostando \texttt{internal: true} su \texttt{backend\_data\_net}, Docker \textbf{non configura alcun gateway NAT verso Internet} su quella rete. Anche se qualcuno compromettesse il container del database, il database \textbf{non può aprire connessioni verso Internet} per esfiltrare i dati!
+  \item \textbf{Superficie d'attacco dell'Host ridotta al minimo}: Solo \texttt{nginx} usa \texttt{ports: ["443:443"]}. Né \texttt{api-service}, né \texttt{postgres}, né \texttt{redis} pubblicano porte sull'host (\texttt{ports:} è assente).
+\end{enumerate}
+
+\section{5. Comandi di Debugging di Rete per System Designer}
+
+Quando in produzione un container non riesce a contattare un altro servizio ("Connection Refused", "Connection Timed Out", "Temporary failure in name resolution"), ecco il protocollo diagnostico in 4 passi:
+
+\begin{lstlisting}
+# 1. Verifica a quali reti e connesso il container e quali IP/Alias possiede
+docker inspect --format '{{json .NetworkSettings.Networks}}' <container_name>
+
+# 2. Se il container di produzione e Distroless/Minimal (senza ping, dig, curl, ss),
+#    NON installare tool nel container di produzione!
+#    Avvia un container diagnostico "netshoot" agganciato allo STESSO network namespace!
+docker run --rm -it --network container:<container_name> nicolaka/netshoot
+
+# Dentro netshoot (che vede esattamente le stesse interfacce, porte e DNS del tuo container!):
+# -> Controlla su quali porte e IP il tuo processo e davvero in ascolto (0.0.0.0 vs 127.0.0.1!)
+ss -tulpn
+
+# -> Testa il server DNS Embedded di Docker (127.0.0.11)
+dig @127.0.0.11 postgres-db
+
+# -> Traccia il percorso e cattura i pacchetti TCP in tempo reale
+tcpdump -i eth0 port 5432 -nn
+\end{lstlisting}
+
+\begin{defbox}{Concetto Fondamentale}
+**Il trucco \texttt{--network container:<target>}**:
+
+Questo comando è un superpotere per i System Designer: ti permette di mantenere le tue immagini di produzione \textbf{100\% Distroless / Hardened} (senza \texttt{curl}, \texttt{bash}, \texttt{tcpdump} o \texttt{netstat}), ma di poter comunque ispezionare lo stack di rete live di qualsiasi container in difficoltà condividendone il network namespace al volo con un container di debug effimero!
+\end{defbox}
+
+
+\end{document}

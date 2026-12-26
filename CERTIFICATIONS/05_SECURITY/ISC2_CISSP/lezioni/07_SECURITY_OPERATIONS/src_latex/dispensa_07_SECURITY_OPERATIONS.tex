@@ -1,0 +1,173 @@
+\documentclass[11pt,a4paper]{article}
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage[italian]{babel}
+\usepackage{lmodern}
+\usepackage[margin=2.0cm, headheight=15pt]{geometry}
+\usepackage{xcolor}
+\usepackage[most]{tcolorbox}
+\usepackage{listings}
+\usepackage{fancyhdr}
+\usepackage{hyperref}
+\usepackage{booktabs}
+\usepackage{tabularx}
+\usepackage{array}
+\usepackage{enumitem}
+
+\definecolor{navy}{HTML}{0F172A}
+\definecolor{academicblue}{HTML}{1D4ED8}
+\definecolor{tealaccent}{HTML}{0F766E}
+\definecolor{warmorange}{HTML}{C2410C}
+\definecolor{dangerred}{HTML}{B91C1C}
+\definecolor{slate}{HTML}{334155}
+\definecolor{codebg}{HTML}{F8FAFC}
+\definecolor{bluebg}{HTML}{EFF6FF}
+\definecolor{tealbg}{HTML}{F0FDFA}
+\definecolor{warnbg}{HTML}{FFF7ED}
+\definecolor{redbg}{HTML}{FEF2F2}
+
+\hypersetup{colorlinks=true, linkcolor=academicblue, urlcolor=tealaccent}
+\lstset{
+    basicstyle=\ttfamily\footnotesize,
+    backgroundcolor=\color{codebg},
+    frame=single,
+    rulecolor=\color{slate!30},
+    breaklines=true,
+    columns=fullflexible,
+    keepspaces=true,
+    xleftmargin=4pt,
+    xrightmargin=4pt
+}
+
+\pagestyle{fancy}\fancyhf{}
+\fancyhead[L]{\textcolor{slate}{\small\textbf{ISC2 CISSP --- Lezione 07}}}
+\fancyhead[R]{\textcolor{slate}{\small Dominio 7 --- Security Operations (13\%)}}
+\fancyfoot[C]{\textcolor{slate}{\small Accademia LEARN --- Pagina \thepage}}
+\renewcommand{\headrulewidth}{0.4pt}
+
+\newtcolorbox{defbox}[1]{colback=bluebg, colframe=academicblue, fonttitle=\bfseries, title={#1}, arc=3pt, boxrule=0.8pt, breakable}
+\newtcolorbox{profbox}[1]{colback=tealbg, colframe=tealaccent, fonttitle=\bfseries, title={#1}, arc=3pt, boxrule=0.8pt, breakable}
+\newtcolorbox{trapbox}[1]{colback=redbg, colframe=dangerred, fonttitle=\bfseries, title={#1}, arc=3pt, boxrule=0.8pt, breakable}
+
+\setlength{\parskip}{0.5em}
+\setlength{\parindent}{0pt}
+\setlist[itemize]{leftmargin=1.4em, itemsep=2pt, topsep=3pt}
+\setlist[enumerate]{leftmargin=1.6em, itemsep=2pt, topsep=3pt}
+
+\begin{document}
+
+\begin{tcolorbox}[colback=navy, colframe=navy, coltext=white, arc=4pt, boxrule=0pt, top=11pt, bottom=11pt, left=14pt, right=14pt]
+    {\small\texttt{ACCADEMIA LEARN --- CORSO UNIVERSITARIO: ISC2 CISSP}}\\[0.25cm]
+    {\LARGE\bfseries Lezione 07: Dominio 7 --- Security Operations (13\%)}\\[0.25cm]
+    {\small\textcolor{cyan!70!white}{Dispensa Accademica \LaTeX/PDF $\bullet$ Sorgente: \texttt{docs/07\_SECURITY\_OPERATIONS.md}}}
+\end{tcolorbox}
+
+\tableofcontents
+\vspace{0.35cm}
+
+Il Dominio 7 copre la conduzione quotidiana sicura dell'infrastruttura, le indagini e la Digital Forensics, il monitoraggio SIEM/SOAR, l'Incident Management (PICERL), la gestione di patching/configurazioni e il Disaster Recovery / Business Continuity Planning.
+
+\section{7.1 Indagini (Investigations) e Digital Forensics}
+
+\subsection{Tipologie di Indagini e Standard Probatori}
+
+\begin{enumerate}
+  \item \textbf{Administrative (Internal)}: violazioni di policy aziendali (es. AUP); standard di prova più basso, gestite da HR/Security.
+  \item \textbf{Criminal}: violazioni di legge penale; condotte dalle forze dell'ordine (\textit{Law Enforcement}); standard altissimo (\textbf{Beyond a Reasonable Doubt}).
+  \item \textbf{Civil}: controversie contrattuali o risarcimento danni; standard \textbf{Preponderance of Evidence} (più probabile che no).
+  \item \textbf{Regulatory}: condotte da autorità (es. Garante Privacy/GDPR, autorità finanziarie).
+\end{enumerate}
+
+\subsection{Digital Forensics, Ammissibilità delle Prove e Order of Volatility}
+
+Affinché una prova digitale sia ammissibile in tribunale deve essere \textbf{Rilevante, Autentica, Completa, Affidabile e Credibile}:
+
+\begin{itemize}
+  \item \textbf{Chain of Custody}: registro cronologico ininterrotto di raccolta, conservazione, trasferimento e analisi, corredato da hash \textbf{SHA-256}.
+  \item \textbf{Locard's Exchange Principle}: ogni contatto lascia una traccia.
+  \item \textbf{Acquisizione Forense}: usare sempre \textbf{hardware write blocker}, lavorare esclusivamente su copie bit-a-bit verificate via hash, applicare \textbf{Legal Hold} per sospendere le policy di cancellazione automatica.
+  \item \textbf{Order of Volatility (RFC 3227)}: 1. Registri CPU e cache 2. Tabella routing, ARP cache, processi attivi, connessioni di rete e \textbf{RAM} 3. File temporanei e swap 4. Dischi rigidi / SSD 5. Log remoti e SIEM 6. Configurazione fisica e topologia di rete 7. Archivi e nastri di backup
+  \item \textbf{e-Discovery}: processo legale di identificazione, preservazione, raccolta, revisione e produzione di dati elettronici (ESI) richiesti in un contenzioso.
+\end{itemize}
+
+\section{7.2 Logging, Monitoring, Configuration \& Patch Management}
+
+\begin{itemize}
+  \item \textbf{SIEM + SOAR + Threat Hunting}: raccolta centralizzata su storage \textbf{WORM immutabile}, sincronizzazione \textbf{NTP}, Syslog over TLS (6514), playbook SOAR per automatizzare il triage, \textbf{Threat Hunting} proattivo basato su ipotesi (MITRE ATT\&CK) per scovare minacce sfuggite agli alert automatici.
+  \item \textbf{Egress Monitoring \& DLP}: monitorare il traffico in uscita per rilevare beaconing C2, DNS tunneling ed esfiltrazioni dati.
+  \item \textbf{Configuration \& Change Management}: prevenire \textit{configuration drift} tramite baseline, IaC, \textbf{CAB}, test in staging, maintenance window e rollback plan.
+  \item \textbf{Patch Management}: inventario \$\textbackslash{}rightarrow\$ valutazione rischio/CVSS/EPSS \$\textbackslash{}rightarrow\$ test in staging \$\textbackslash{}rightarrow\$ rollout graduale \$\textbackslash{}rightarrow\$ verifica. Se una patch non è applicabile, applicare un \textbf{Compensating Control} (es. virtual patching WAF, microsegmentazione).
+  \item \textbf{Need-to-Know, Least Privilege, Separation of Duties, Job Rotation, Mandatory Vacation} e gestione sicura degli account privilegiati.
+\end{itemize}
+
+\section{7.3 Incident Management (PICERL --- NIST SP 800-61)}
+
+\begin{enumerate}
+  \item \textbf{Preparation}: policy, IR Plan, CSIRT, playbook, jump bag, formazione, contratti di retainer forense, linee di comunicazione fuori banda (\textit{out-of-band}).
+  \item \textbf{Detection \& Analysis}: triage alert, validazione incidente, determinazione gravità e impatto business.
+  \item \textbf{Containment}: limitare immediatamente il danno (isolamento EDR/VLAN, revoca token/account, blocco C2) senza distruggere le prove volatili.
+  \item \textbf{Eradication}: eliminare malware, backdoor, persistenza e chiudere la causa radice (\textit{root cause}).
+  \item \textbf{Recovery}: ripristinare sistemi puliti da backup verificati, ruotare credenziali, monitorare intensivamente al rientro.
+  \item \textbf{Lessons Learned (Post-Incident)}: riunione post-mortem formale per aggiornare controlli, policy e playbook.
+\end{enumerate}
+
+\begin{profbox}{Nota Accademica}
+\textbf{Mentalità CISSP sull'Incident Response}: Se un incidente coinvolge dati personali (GDPR) o potenziali reati, coinvolgere immediatamente \textbf{Legal / DPO / Senior Management} prima di comunicare all'esterno o contattare le forze dell'ordine!
+\end{profbox}
+
+\section{7.4 Business Continuity (BCP) e Disaster Recovery (DRP)}
+
+\subsection{Priorità Assoluta}
+
+In qualsiasi disastro (incendio, terremoto, attacco terroristico, incidente chimico), la \textbf{priorità numero uno è SEMPRE la sicurezza della vita umana (Life Safety)} --- mai i server o i dati!
+
+\subsection{Metriche BIA / DRP Fondamentali}
+
+\begin{itemize}
+  \item \textbf{MTD / MTPD (Maximum Tolerable Downtime)}: durata massima di interruzione sostenibile dal business.
+  \item \textbf{RTO (Recovery Time Objective)}: tempo target di ripristino tecnico IT.
+  \item \textbf{WRT (Work Recovery Time)}: tempo post-ripristino IT per verificare dati e riprendere il business. \$\$\textbackslash{}text\{RTO\} + \textbackslash{}text\{WRT\} \textbackslash{}le \textbackslash{}text\{MTD\}\$\$
+  \item \textbf{RPO (Recovery Point Objective)}: massima perdita di dati accettabile (espressa in tempo).
+  \item \textbf{MTBF} (affidabilità media tra guasti) e \textbf{MTTR} (tempo medio di riparazione).
+\end{itemize}
+
+\subsection{Siti di Ripristino e Strategie di Backup}
+
+\begin{itemize}
+  \item \textbf{Hot Site}: pronto in minuti/ore, dati sincronizzati (costo massimo).
+  \item \textbf{Warm Site}: hardware e rete pronti, dati da ripristinare da backup (costo medio).
+  \item \textbf{Cold Site}: solo spazio fisico con energia e HVAC (costo minimo, settimane).
+  \item \textbf{Reciprocal Agreement (Mutual Aid)}: accordo tra due aziende simili per ospitarsi a vicenda (economico ma rischioso: difficile da testare, problemi di capacità/riservatezza).
+  \item \textbf{Backup}: \textbf{3-2-1} con copia offsite \textbf{immutabile / air-gapped}; \textit{Full}, \textit{Incremental}, \textit{Differential}, \textit{Electronic Vaulting} (batch remoto), \textit{Remote Journaling} (invio continuo transaction log), \textit{Database Shadowing} (replica sincrona in tempo reale).
+\end{itemize}
+
+\subsection{Tipologie di Test DRP (in ordine crescente di realismo e rischio)}
+
+\begin{enumerate}
+  \item \textbf{Read-Through / Checklist Review}
+  \item \textbf{Walkthrough / Tabletop Exercise}
+  \item \textbf{Simulation Test}
+  \item \textbf{Parallel Test} (attiva il sito DR senza spegnere la produzione)
+  \item \textbf{Full Interruption Test} (spegne realmente il sito primario --- massima verifica, massimo rischio)
+\end{enumerate}
+
+\subsection{Confronto Strategie di Backup e Tempi di Ripristino}
+
+\par\vspace{4pt}
+{\footnotesize
+\begin{tabularx}{\textwidth}{>{\raggedright\arraybackslash}p{0.16\textwidth} >{\raggedright\arraybackslash}X >{\raggedright\arraybackslash}X >{\raggedright\arraybackslash}X >{\raggedright\arraybackslash}X}
+\toprule
+\textbf{Strategia} & \textbf{Cosa Copia} & \textbf{Velocità Backup} & \textbf{Velocità Ripristino} & \textbf{Bit di Archivio} \\
+\midrule
+\textbf{Full} & Tutti i dati selezionati & Lenta & \textbf{Veloce} (1 solo set) & Azzerato (\texttt{0}) \\
+\textbf{Incremental} & Solo file modificati dall'\textbf{ultimo backup qualsiasi} & \textbf{Velocissima} & Lenta (Full + tutti gli incrementali in ordine) & Azzerato (\texttt{0}) \\
+\textbf{Differential} & Tutti i file modificati dall'\textbf{ultimo backup Full} & Media & Media (Full + ultimo differenziale) & \textbf{NON azzerato} \\
+\bottomrule
+\end{tabularx}}
+\par\vspace{4pt}
+\begin{profbox}{Nota Accademica}
+\textbf{Approfondimento tecnico}: per playbook operativi passo-passo (PICERL, forensics CLI \texttt{dd}/\texttt{sha256sum}/\texttt{auditctl}, regole \texttt{auditd} immutabili e trappole CAT) vedi 99\_DEEP\_DIVE\_TECNICO\_E\_SCENARI\_ESAME.md.
+\end{profbox}
+
+
+\end{document}

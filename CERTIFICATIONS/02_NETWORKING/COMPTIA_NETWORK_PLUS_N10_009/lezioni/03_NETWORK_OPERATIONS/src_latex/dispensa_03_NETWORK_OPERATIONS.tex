@@ -1,0 +1,166 @@
+\documentclass[11pt,a4paper]{article}
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage[italian]{babel}
+\usepackage{lmodern}
+\usepackage[margin=2.0cm, headheight=15pt]{geometry}
+\usepackage{xcolor}
+\usepackage[most]{tcolorbox}
+\usepackage{listings}
+\usepackage{fancyhdr}
+\usepackage{hyperref}
+\usepackage{booktabs}
+\usepackage{tabularx}
+\usepackage{array}
+\usepackage{enumitem}
+
+\definecolor{navy}{HTML}{0F172A}
+\definecolor{academicblue}{HTML}{1D4ED8}
+\definecolor{tealaccent}{HTML}{0F766E}
+\definecolor{warmorange}{HTML}{C2410C}
+\definecolor{dangerred}{HTML}{B91C1C}
+\definecolor{slate}{HTML}{334155}
+\definecolor{codebg}{HTML}{F8FAFC}
+\definecolor{bluebg}{HTML}{EFF6FF}
+\definecolor{tealbg}{HTML}{F0FDFA}
+\definecolor{warnbg}{HTML}{FFF7ED}
+\definecolor{redbg}{HTML}{FEF2F2}
+
+\hypersetup{colorlinks=true, linkcolor=academicblue, urlcolor=tealaccent}
+\lstset{
+    basicstyle=\ttfamily\footnotesize,
+    backgroundcolor=\color{codebg},
+    frame=single,
+    rulecolor=\color{slate!30},
+    breaklines=true,
+    columns=fullflexible,
+    keepspaces=true,
+    xleftmargin=4pt,
+    xrightmargin=4pt
+}
+
+\pagestyle{fancy}\fancyhf{}
+\fancyhead[L]{\textcolor{slate}{\small\textbf{COMPTIA NETWORK PLUS N10 009 --- Lezione 03}}}
+\fancyhead[R]{\textcolor{slate}{\small Dominio 3: Network Operations (19\%)}}
+\fancyfoot[C]{\textcolor{slate}{\small Accademia LEARN --- Pagina \thepage}}
+\renewcommand{\headrulewidth}{0.4pt}
+
+\newtcolorbox{defbox}[1]{colback=bluebg, colframe=academicblue, fonttitle=\bfseries, title={#1}, arc=3pt, boxrule=0.8pt, breakable}
+\newtcolorbox{profbox}[1]{colback=tealbg, colframe=tealaccent, fonttitle=\bfseries, title={#1}, arc=3pt, boxrule=0.8pt, breakable}
+\newtcolorbox{trapbox}[1]{colback=redbg, colframe=dangerred, fonttitle=\bfseries, title={#1}, arc=3pt, boxrule=0.8pt, breakable}
+
+\setlength{\parskip}{0.5em}
+\setlength{\parindent}{0pt}
+\setlist[itemize]{leftmargin=1.4em, itemsep=2pt, topsep=3pt}
+\setlist[enumerate]{leftmargin=1.6em, itemsep=2pt, topsep=3pt}
+
+\begin{document}
+
+\begin{tcolorbox}[colback=navy, colframe=navy, coltext=white, arc=4pt, boxrule=0pt, top=11pt, bottom=11pt, left=14pt, right=14pt]
+    {\small\texttt{ACCADEMIA LEARN --- CORSO UNIVERSITARIO: COMPTIA NETWORK PLUS N10 009}}\\[0.25cm]
+    {\LARGE\bfseries Lezione 03: Dominio 3: Network Operations (19\%)}\\[0.25cm]
+    {\small\textcolor{cyan!70!white}{Dispensa Accademica \LaTeX/PDF $\bullet$ Sorgente: \texttt{docs/03\_NETWORK\_OPERATIONS.md}}}
+\end{tcolorbox}
+
+\tableofcontents
+\vspace{0.35cm}
+
+Il Dominio 3 (19\% dell'esame N10-009) si concentra sulla gestione quotidiana, osservabilità, continuità operativa, disaster recovery e amministrazione sicura di una rete in produzione.
+
+\section{1. Documentazione, Processi Operativi e Metriche SLA}
+
+\subsection{Documentazione di Rete Essenziale}
+
+\begin{itemize}
+  \item \textbf{Diagramma Fisico:} Mostra rack, porte esatte, tipo di cavi, MDF/IDF, ubicazione fisica dei dispositivi.
+  \item \textbf{Diagramma Logico:} Mostra subnet IP, VLAN, protocolli di routing, flussi di traffico, firewall e zone DMZ.
+  \item \textbf{Wiring Schematic / Patch Panel Map:} Mappatura presa a muro $\leftrightarrow$ porta patch panel $\leftrightarrow$ porta switch.
+  \item \textbf{Asset Inventory \& IPAM:} Elenco hardware, numeri di serie, versioni firmware, licenze, contratti di supporto (EoL/EoS) e allocazione IP.
+  \item \textbf{SOP (Standard Operating Procedures) \& Runbook:} Procedure passo-passo standardizzate per attività ripetitive e risposta agli incidenti.
+\end{itemize}
+
+\subsection{Change Management (Gestione delle Modifiche)}
+
+Prima di applicare modifiche in produzione (es. aggiornamento firmware o nuove regole firewall):
+
+\begin{enumerate}
+  \item \textbf{RFC (Request for Change)} con motivazione e valutazione del rischio.
+  \item Approvazione dal \textbf{CAB (Change Advisory Board)}.
+  \item \textbf{Maintenance Window} (finestra di manutenzione concordata fuori orario di picco).
+  \item \textbf{Rollback Plan (Backout Plan):} Piano testato per tornare allo stato precedente in caso di fallimento!
+  \item Esecuzione, verifica, aggiornamento documentazione e chiusura.
+\end{enumerate}
+
+\subsection{Metriche di Affidabilità e Continuità (Domande Frequenti!)}
+
+\par\vspace{4pt}
+{\footnotesize
+\begin{tabularx}{\textwidth}{>{\raggedright\arraybackslash}p{0.24\textwidth} >{\raggedright\arraybackslash}p{0.28\textwidth} >{\raggedright\arraybackslash}X}
+\toprule
+\textbf{Acronimo} & \textbf{Nome Completo} & \textbf{Significato} \\
+\midrule
+\textbf{SLA} & Service Level Agreement & Contratto formale sui livelli di servizio garantiti (es. uptime \texttt{99.99\%} = max \textasciitilde{}52 min di downtime/anno) \\
+\textbf{MTBF} & Mean Time Between Failures & Tempo medio tra due guasti consecutivi di un componente riparabile (più alto = più affidabile) \\
+\textbf{MTTR} & Mean Time To Repair/Recover & Tempo medio necessario per ripristinare un servizio dopo un guasto (più basso = meglio) \\
+\textbf{RPO} & \textbf{Recovery Point Objective} & \textbf{Quanti dati} l'azienda può permettersi di perdere (determina la \textbf{frequenza dei backup}: es. RPO 1 ora $\rightarrow$ backup ogni ora) \\
+\textbf{RTO} & \textbf{Recovery Time Objective} & \textbf{Quanto tempo} l'azienda può restare ferma prima che il servizio debba essere ripristinato (determina il tipo di sito DR!) \\
+\bottomrule
+\end{tabularx}}
+\par\vspace{4pt}
+\section{2. Monitoraggio di Rete, Telemetria e Logging}
+
+\begin{itemize}
+  \item \textbf{Baseline:} Misurazione delle prestazioni in condizioni normali (CPU, utilizzo link, latenza, pacchetti/sec) usata come riferimento per impostare \textbf{Threshold (soglie di allarme)} e rilevare anomalie.
+  \item \textbf{SNMP (Simple Network Management Protocol --- UDP 161/162):}
+  \item Usa \textbf{MIB} (database gerarchico di metriche) e \textbf{OID} (identificatori numerici).
+  \item \textbf{Polling (Get):} L'NMS interroga periodicamente i dispositivi. \textbf{Trap / Inform:} Il dispositivo invia un alert immediato su evento critico.
+  \item Usare sempre **SNMPv3 (\texttt{authPriv})** con autenticazione e cifratura AES (mai SNMPv1/v2c con community string \texttt{public}/\texttt{private} in chiaro!).
+  \item \textbf{Syslog (UDP 514 / TLS TCP 6514):} Raccoglie i log di tutti i dispositivi su un server centrale (livelli di severità \texttt{0} Emergencies $\rightarrow$ \texttt{7} Debug). \textbf{Sincronizzare sempre gli orologi con NTP!}
+  \item \textbf{Analisi dei Flussi (NetFlow, sFlow, IPFIX):} Raccolgono \textbf{metadati} sulle conversazioni di rete (IP sorgente/destinazione, porte, protocollo, volume di byte --- \textit{non il payload!}) per individuare chi satura la banda (\textit{top talkers}) o rilevare esfiltrazioni di dati.
+  \item \textbf{SIEM (Security Information and Event Management):} Aggrega e correla log da firewall, switch, server e IDS in tempo reale, generando alert su pattern d'attacco complessi.
+  \item \textbf{Packet Capture (PCAP):} Cattura completa dei frame (via Wireshark, \texttt{tcpdump}, \textbf{Network TAP} fisico o \textbf{SPAN/Port Mirroring}) per analisi approfondita.
+\end{itemize}
+
+\section{3. Alta Disponibilità (HA) e Disaster Recovery (DR)}
+
+\subsection{Strategie di Alta Disponibilità (Eliminare i Single Point of Failure --- SPOF)}
+
+\begin{itemize}
+  \item \textbf{Active-Active:} Tutti i nodi/link gestiscono traffico contemporaneamente (massima capacità + failover istantaneo).
+  \item \textbf{Active-Passive (Active-Standby):} Un nodo è attivo, il secondo resta pronto a subentrare in caso di guasto.
+  \item \textbf{Load Balancing (Bilanciamento del Carico):} Distribuisce il traffico tra più server (Round Robin, Least Connections, Weighted, IP Hash) con \textbf{Health Checks} continui.
+  \item \textbf{NIC Teaming / LACP:} Ridondanza a livello di schede di rete server e link switch.
+  \item \textbf{Alimentazione e WAN Ridondate:} Doppi alimentatori su circuiti PDU/UPS separati; doppio ISP (\textit{Dual-Homed} / \textit{Multi-Homed} con BGP o SD-WAN).
+\end{itemize}
+
+\subsection{Siti di Disaster Recovery (Confronto per RTO/RPO e Costo)}
+
+\par\vspace{4pt}
+{\footnotesize
+\begin{tabularx}{\textwidth}{>{\raggedright\arraybackslash}p{0.16\textwidth} >{\raggedright\arraybackslash}X >{\raggedright\arraybackslash}X >{\raggedright\arraybackslash}X >{\raggedright\arraybackslash}X}
+\toprule
+\textbf{Tipo di Sito DR} & \textbf{Infrastruttura Presente} & \textbf{Stato Dati} & \textbf{Tempo di Ripristino (RTO)} & \textbf{Costo} \\
+\midrule
+\textbf{Cold Site} & Solo spazio fisico, elettricità, HVAC (nessun hardware/dati) & Backup da portare e ripristinare & Giorni / Settimane & Basso \\
+\textbf{Warm Site} & Hardware e connettività presenti, parzialmente configurati & Backup recenti da ripristinare & Ore / 1--2 Giorni & Medio \\
+\textbf{Hot Site} & Replica esatta dell'ambiente di produzione sempre accesa & Sincronizzazione \textbf{real-time} & \textbf{Minuti / Quasi zero} & Molto Alto \\
+\bottomrule
+\end{tabularx}}
+\par\vspace{4pt}
+\begin{itemize}
+  \item \textbf{Test di DR:} \textit{Tabletop Exercise} (simulazione teorica a tavolino), \textit{Walkthrough}, \textit{Simulation / Failover Test} (test pratico reale).
+  \item \textbf{Configuration Backup:} Salvare periodicamente le configurazioni di router/switch (golden config) in repository versionati (Git / NMS) per ripristino rapido dopo sostituzione hardware.
+\end{itemize}
+
+\section{4. Accesso Remoto e Gestione dei Dispositivi}
+
+\begin{itemize}
+  \item \textbf{In-Band Management:} Gestione attraverso la stessa rete dati di produzione (es. \textbf{SSH} TCP 22, HTTPS GUI). Semplice, ma se la rete cade perdi l'accesso!
+  \item \textbf{Out-of-Band (OOB) Management:} Rete di gestione completamente separata (porta \textbf{Console} seriale/USB collegata a un Console Server con modem LTE/5G, oppure interfacce \textbf{BMC / iDRAC / iLO} su VLAN isolata). Permette di ripristinare un router anche quando la rete principale è completamente down!
+  \item \textbf{Jump Host / Bastion Server:} Server indurito (\textit{hardened}) che funge da unico punto di ingresso autorizzato (con MFA e session recording) per amministrare i dispositivi interni.
+  \item \textbf{VPN:} \textbf{Site-to-Site IPsec} (tra sedi o verso cloud) e \textbf{Client-to-Site / Remote Access} (SSL/TLS VPN o WireGuard/IPsec). \textbf{Split Tunneling:} solo il traffico aziendale passa nella VPN, il traffico Internet esce direttamente (risparmia banda aziendale ma riduce il controllo sicurezza rispetto al \textit{Full Tunnel}).
+  \item \textbf{RDP (TCP 3389) / VNC (TCP 5900):} Mai esporre direttamente su Internet; accedere sempre tramite VPN o Jump Host.
+\end{itemize}
+
+
+\end{document}

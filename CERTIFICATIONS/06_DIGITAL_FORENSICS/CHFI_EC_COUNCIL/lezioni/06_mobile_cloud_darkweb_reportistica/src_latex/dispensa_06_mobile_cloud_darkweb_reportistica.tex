@@ -1,0 +1,177 @@
+\documentclass[11pt,a4paper]{article}
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage[italian]{babel}
+\usepackage{lmodern}
+\usepackage[margin=2.0cm, headheight=15pt]{geometry}
+\usepackage{xcolor}
+\usepackage[most]{tcolorbox}
+\usepackage{listings}
+\usepackage{fancyhdr}
+\usepackage{hyperref}
+\usepackage{booktabs}
+\usepackage{tabularx}
+\usepackage{array}
+\usepackage{enumitem}
+
+\definecolor{navy}{HTML}{0F172A}
+\definecolor{academicblue}{HTML}{1D4ED8}
+\definecolor{tealaccent}{HTML}{0F766E}
+\definecolor{warmorange}{HTML}{C2410C}
+\definecolor{dangerred}{HTML}{B91C1C}
+\definecolor{slate}{HTML}{334155}
+\definecolor{codebg}{HTML}{F8FAFC}
+\definecolor{bluebg}{HTML}{EFF6FF}
+\definecolor{tealbg}{HTML}{F0FDFA}
+\definecolor{warnbg}{HTML}{FFF7ED}
+\definecolor{redbg}{HTML}{FEF2F2}
+
+\hypersetup{colorlinks=true, linkcolor=academicblue, urlcolor=tealaccent}
+\lstset{
+    basicstyle=\ttfamily\footnotesize,
+    backgroundcolor=\color{codebg},
+    frame=single,
+    rulecolor=\color{slate!30},
+    breaklines=true,
+    columns=fullflexible,
+    keepspaces=true,
+    xleftmargin=4pt,
+    xrightmargin=4pt
+}
+
+\pagestyle{fancy}\fancyhf{}
+\fancyhead[L]{\textcolor{slate}{\small\textbf{CHFI EC COUNCIL --- Lezione 06}}}
+\fancyhead[R]{\textcolor{slate}{\small 06 --- Mobile, Cloud, Dark Web \& Reportistica Peritale}}
+\fancyfoot[C]{\textcolor{slate}{\small Accademia LEARN --- Pagina \thepage}}
+\renewcommand{\headrulewidth}{0.4pt}
+
+\newtcolorbox{defbox}[1]{colback=bluebg, colframe=academicblue, fonttitle=\bfseries, title={#1}, arc=3pt, boxrule=0.8pt, breakable}
+\newtcolorbox{profbox}[1]{colback=tealbg, colframe=tealaccent, fonttitle=\bfseries, title={#1}, arc=3pt, boxrule=0.8pt, breakable}
+\newtcolorbox{trapbox}[1]{colback=redbg, colframe=dangerred, fonttitle=\bfseries, title={#1}, arc=3pt, boxrule=0.8pt, breakable}
+
+\setlength{\parskip}{0.5em}
+\setlength{\parindent}{0pt}
+\setlist[itemize]{leftmargin=1.4em, itemsep=2pt, topsep=3pt}
+\setlist[enumerate]{leftmargin=1.6em, itemsep=2pt, topsep=3pt}
+
+\begin{document}
+
+\begin{tcolorbox}[colback=navy, colframe=navy, coltext=white, arc=4pt, boxrule=0pt, top=11pt, bottom=11pt, left=14pt, right=14pt]
+    {\small\texttt{ACCADEMIA LEARN --- CORSO UNIVERSITARIO: CHFI EC COUNCIL}}\\[0.25cm]
+    {\LARGE\bfseries Lezione 06: 06 --- Mobile, Cloud, Dark Web \& Reportistica Peritale}\\[0.25cm]
+    {\small\textcolor{cyan!70!white}{Dispensa Accademica \LaTeX/PDF $\bullet$ Sorgente: \texttt{docs/06\_mobile\_cloud\_darkweb\_reportistica.md}}}
+\end{tcolorbox}
+
+\tableofcontents
+\vspace{0.35cm}
+
+L'ultimo modulo del blueprint \textbf{CHFI v11} affronta gli ambienti moderni (dispositivi mobili iOS/Android, infrastrutture Cloud AWS/Azure, Dark Web) e la fase conclusiva dell'investigazione: la \textbf{stesura della relazione tecnica peritale} e la testimonianza in giudizio.
+
+\section{1. Mobile Forensics (Android \& iOS)}
+
+\subsection{Isolamento di Rete (Preservazione Immediata)}
+
+Un dispositivo mobile acceso può ricevere comandi di \textbf{Remote Wipe} (es. Apple Find My, Google Find My Device, MDM). Prima azione obbligatoria:
+
+\begin{enumerate}
+  \item Attivare la \textbf{Modalità Aereo} (se il dispositivo è sbloccato e documentato) oppure inserire il dispositivo in una \textbf{Faraday Bag} (busta schermata RF) per bloccare segnali cellulari, Wi-Fi, Bluetooth e GPS.
+  \item \textbf{Attenzione alla batteria}: in Faraday Bag il dispositivo aumenta la potenza radio cercando segnale, scaricando rapidamente la batteria. Spegnere lo smartphone o collegarlo a un powerbank schermato può essere necessario per non perdere lo stato \textbf{AFU} (\textit{After First Unlock}).
+\end{enumerate}
+
+\begin{profbox}{Nota Accademica}
+\textbf{Trappola d'esame}: Su iOS e Android moderni con \textbf{File-Based Encryption (FBE)}, lo stato \textbf{AFU} (\textit{After First Unlock}, dispositivo sbloccato almeno una volta dall'avvio) permette di estrarre molti più dati rispetto allo stato \textbf{BFU} (\textit{Before First Unlock}, dopo un riavvio), poiché molte chiavi di decifratura sono già caricate in memoria.
+\end{profbox}
+
+\subsection{Livelli di Acquisizione Mobile (NIST SP 800-101)}
+
+\par\vspace{4pt}
+{\footnotesize
+\begin{tabularx}{\textwidth}{>{\raggedright\arraybackslash}p{0.24\textwidth} >{\raggedright\arraybackslash}p{0.28\textwidth} >{\raggedright\arraybackslash}X}
+\toprule
+\textbf{Tipo di Acquisizione} & \textbf{Cosa Estrae} & \textbf{Vantaggi / Limiti} \\
+\midrule
+\textbf{Manual Acquisition} & Navigazione manuale dello schermo (foto/video dello schermo). & Non richiede tool; lenta, nessun dato eliminato, alto rischio di alterare timestamp. \\
+\textbf{Logical Acquisition} & File allocati tramite API ufficiali (ADB backup, iTunes/Finder backup). & Rapida e sicura; \textbf{non} estrae spazio non allocato né file di sistema protetti. \\
+\textbf{File System Acquisition} & Copia dell'intero file system accessibile (inclusi database SQLite, plist, log di sistema). & Molto più ricca della logica (es. acquisizione \textit{Full File System} via agent/checkm8). \\
+\textbf{Physical Acquisition} & Dump bit-a-bit della memoria flash (es. bootloader, JTAG, EDL). & Massimo recupero (inclusi dati eliminati), ma spesso ostacolata dalla crittografia hardware (FBE/Secure Enclave). \\
+\textbf{Chip-Off / Micro-Read} & Rimozione fisica del chip NAND/eMMC dalla scheda madre. & Distruttiva per il dispositivo; inutile su chip cifrati con chiavi legate al SoC (hardware-backed keys). \\
+\bottomrule
+\end{tabularx}}
+\par\vspace{4pt}
+\subsection{Artefatti Chiave Android \& iOS}
+
+\begin{itemize}
+  \item \textbf{Android}: database SQLite in \texttt{/data/data/<package>/databases/} (SMS in \texttt{mmssms.db}, contatti in \texttt{contacts2.db}, chiamate in \texttt{calllog.db}), file \texttt{packages.xml}, log via \texttt{adb logcat}.
+  \item \textbf{iOS}: backup strutturato tramite \texttt{Manifest.db} (mappa hash SHA-1 ai percorsi reali), database \texttt{sms.db}, \texttt{CallHistory.storedata}, \texttt{KnowledgeC.db} (ricchissima timeline di utilizzo app, schermo, batteria), file \texttt{.plist}.
+\end{itemize}
+
+\section{2. Cloud Forensics (AWS, Azure \& Modello di Responsabilità Condivisa)}
+
+La Cloud Forensics presenta sfide specifiche: \textbf{multi-tenancy}, volatilità delle risorse effimere (container, serverless), assenza di accesso fisico all'hardware e questioni giurisdizionali transfrontaliere.
+
+\subsection{Shared Responsibility Model nell'Investigazione}
+
+\begin{itemize}
+  \item \textbf{IaaS (es. AWS EC2, Azure VM)}: il cliente ha accesso a OS, dischi virtuali (EBS snapshot), RAM (live acquisition) e log di rete/applicazione.
+  \item \textbf{PaaS / SaaS (es. S3, RDS, Microsoft 365)}: il cliente dipende quasi interamente da \textbf{API di audit e log} forniti dal Cloud Service Provider (CSP).
+\end{itemize}
+
+\subsection{AWS Forensics: Artefatti e Workflow Operativo}
+
+\begin{enumerate}
+  \item \textbf{AWS CloudTrail}: log immutabile di tutte le chiamate API (chi, cosa, quando, da quale IP, User-Agent, esito). Fonte primaria per tracciare compromissione di chiavi IAM, creazione di utenti backdoor o modifica di policy S3.
+  \item \textbf{VPC Flow Logs}: equivalenti cloud di NetFlow per il traffico di rete in ingresso/uscita dalle ENI (\textit{Elastic Network Interfaces}).
+  \item \textbf{Amazon S3 Server Access Logs \& Object Versioning}: tracciano download/esfiltrazione di oggetti e permettono il recupero di versioni eliminate se il versioning è attivo.
+  \item \textbf{Acquisizione Forense di un'Istanza EC2 Compromessa}: - \textbf{Isolamento}: applicare un Security Group di quarantena (bloccare traffico in ingresso/uscita tranne la workstation forense) \textbf{senza terminare} l'istanza (per non perdere RAM e volumi effimeri). - \textbf{Acquisizione RAM}: eseguire dump della memoria live prima dello spegnimento. - \textbf{Acquisizione Disco}: creare uno \textbf{snapshot EBS} del volume, copiarlo in un \textbf{account AWS Forense dedicato} (isolato), creare un nuovo volume dallo snapshot e montarlo in \textbf{sola lettura} (\texttt{ro,noload}) su una workstation di analisi.
+\end{enumerate}
+
+\begin{lstlisting}
+# Esempio AWS CLI: creazione snapshot EBS e query eventi CloudTrail
+aws ec2 create-snapshot --volume-id vol-0a1b2c3d4e5f67890 \
+  --description "Forensic Snapshot Case-2026-01"
+
+aws cloudtrail lookup-events \
+  --lookup-attributes AttributeKey=EventName,AttributeValue=CreateAccessKey \
+  --max-results 20
+\end{lstlisting}
+
+\section{3. Dark Web \& Tor Forensics (Cenni Operativi)}
+
+\begin{itemize}
+  \item \textbf{Surface Web / Deep Web / Dark Web}: il \textit{Deep Web} include contenuti non indicizzati ma leciti (intranet, webmail, database autenticati); il \textit{Dark Web} richiede reti overlay anonime come \textbf{Tor} (\texttt{.onion}), I2P o Freenet.
+  \item \textbf{Artefatti Locali Tor Browser}: sebbene Tor Browser sia progettato per minimizzare le tracce su disco (navigazione privata di default), l'investigatore cerca:
+  \item Tracce di esecuzione in \textbf{RAM} (URL \texttt{.onion}, sessioni, credenziali prima della chiusura).
+  \item Artefatti OS di esecuzione: \textbf{Prefetch} (\texttt{TOR.EXE-*.pf}, \texttt{FIREFOX.EXE-*.pf}), \textbf{Amcache}, \textbf{Shimcache}, file \texttt{torrc}, directory di installazione e \textbf{SRUM} (traffico di rete del processo \texttt{tor.exe}).
+  \item \textbf{Correlazione di rete}: connessioni verso nodi di ingresso Tor (\textit{Entry/Guard Nodes}, elenchi pubblici) sui log firewall/NetFlow.
+\end{itemize}
+
+\section{4. Reportistica Peritale e Testimonianza in Giudizio}
+
+Un'investigazione tecnicamente impeccabile perde valore se il report finale è ambiguo, fazioso o incomprensibile per giudici, avvocati e management.
+
+\subsection{Struttura Standard di una Relazione Tecnica Forense}
+
+\begin{enumerate}
+  \item \textbf{Executive Summary}: sintesi non tecnica per decisori e autorità giudiziaria (scopo dell'incarico, conclusioni principali).
+  \item \textbf{Informazioni sul Caso \& Autorizzazione}: mandato, date, ambito (\textit{scope}), identificazione del perito e qualifiche.
+  \item \textbf{Elenco dei Reperti \& Chain of Custody}: inventario dettagliato con numeri di serie, hash \textbf{SHA-256} di acquisizione e verifica.
+  \item \textbf{Metodologia e Strumenti Utilizzati}: versioni esatte di software/hardware forensi, procedure di validazione (conformità a standard \textbf{SWGDE / ISO 27037 / Daubert}).
+  \item \textbf{Risultati dell'Analisi (Findings) \& Timeline}: esposizione oggettiva e fattuale degli artefatti rinvenuti, supportata da screenshot, estratti di log, percorsi file e timestamp normalizzati in \textbf{UTC}.
+  \item \textbf{Conclusioni}: deduzioni strettamente ancorate alle evidenze raccolte (evitare speculazioni non provate).
+  \item \textbf{Appendici \& Glossario}: log completi di acquisizione, liste di hash, spiegazione dei termini tecnici per pubblico non specialistico.
+\end{enumerate}
+
+\subsection{Regole di Comportamento come Expert Witness (Consulente Tecnico / Perito)}
+
+\begin{itemize}
+  \item \textbf{Oggettività assoluta}: il perito risponde ai fatti e alla scienza, non sostiene una tesi preconcetta di parte.
+  \item \textbf{Chiarezza}: tradurre concetti complessi (es. hashing, slack space) con analogie comprensibili senza semplificazioni fuorvianti.
+  \item \textbf{Onestà sui limiti}: se una domanda esula dall'ambito delle proprie verifiche o non è provabile dai dati, dichiarare chiaramente \textit{"Non è possibile determinarlo dalle evidenze analizzate"}.
+\end{itemize}
+
+\begin{profbox}{Nota Accademica}
+\textbf{Trappola d'esame}: Un report forense deve sempre separare nettamente i \textbf{fatti osservati} dalle \textbf{opinioni/conclusioni}, includere gli \textbf{hash di integrità} e mantenere un linguaggio \textbf{neutrale e riproducibile} da un altro esperto indipendente.
+\end{profbox}
+
+
+\end{document}

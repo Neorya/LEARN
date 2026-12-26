@@ -1,0 +1,219 @@
+\documentclass[11pt,a4paper]{article}
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage[italian]{babel}
+\usepackage{lmodern}
+\usepackage[margin=2.0cm, headheight=15pt]{geometry}
+\usepackage{xcolor}
+\usepackage[most]{tcolorbox}
+\usepackage{listings}
+\usepackage{fancyhdr}
+\usepackage{hyperref}
+\usepackage{booktabs}
+\usepackage{tabularx}
+\usepackage{array}
+\usepackage{enumitem}
+
+\definecolor{navy}{HTML}{0F172A}
+\definecolor{academicblue}{HTML}{1D4ED8}
+\definecolor{tealaccent}{HTML}{0F766E}
+\definecolor{warmorange}{HTML}{C2410C}
+\definecolor{dangerred}{HTML}{B91C1C}
+\definecolor{slate}{HTML}{334155}
+\definecolor{codebg}{HTML}{F8FAFC}
+\definecolor{bluebg}{HTML}{EFF6FF}
+\definecolor{tealbg}{HTML}{F0FDFA}
+\definecolor{warnbg}{HTML}{FFF7ED}
+\definecolor{redbg}{HTML}{FEF2F2}
+
+\hypersetup{colorlinks=true, linkcolor=academicblue, urlcolor=tealaccent}
+\lstset{
+    basicstyle=\ttfamily\footnotesize,
+    backgroundcolor=\color{codebg},
+    frame=single,
+    rulecolor=\color{slate!30},
+    breaklines=true,
+    columns=fullflexible,
+    keepspaces=true,
+    xleftmargin=4pt,
+    xrightmargin=4pt
+}
+
+\pagestyle{fancy}\fancyhf{}
+\fancyhead[L]{\textcolor{slate}{\small\textbf{OPENTEXT ENCE --- Lezione 05}}}
+\fancyhead[R]{\textcolor{slate}{\small Modulo 05 --- Bookmarking, Reporting \& Preparazione Fase ...}}
+\fancyfoot[C]{\textcolor{slate}{\small Accademia LEARN --- Pagina \thepage}}
+\renewcommand{\headrulewidth}{0.4pt}
+
+\newtcolorbox{defbox}[1]{colback=bluebg, colframe=academicblue, fonttitle=\bfseries, title={#1}, arc=3pt, boxrule=0.8pt, breakable}
+\newtcolorbox{profbox}[1]{colback=tealbg, colframe=tealaccent, fonttitle=\bfseries, title={#1}, arc=3pt, boxrule=0.8pt, breakable}
+\newtcolorbox{trapbox}[1]{colback=redbg, colframe=dangerred, fonttitle=\bfseries, title={#1}, arc=3pt, boxrule=0.8pt, breakable}
+
+\setlength{\parskip}{0.5em}
+\setlength{\parindent}{0pt}
+\setlist[itemize]{leftmargin=1.4em, itemsep=2pt, topsep=3pt}
+\setlist[enumerate]{leftmargin=1.6em, itemsep=2pt, topsep=3pt}
+
+\begin{document}
+
+\begin{tcolorbox}[colback=navy, colframe=navy, coltext=white, arc=4pt, boxrule=0pt, top=11pt, bottom=11pt, left=14pt, right=14pt]
+    {\small\texttt{ACCADEMIA LEARN --- CORSO UNIVERSITARIO: OPENTEXT ENCE}}\\[0.25cm]
+    {\LARGE\bfseries Lezione 05: Modulo 05 --- Bookmarking, Reporting \& Preparazione Fase I e Fase II Pratica EnCE}\\[0.25cm]
+    {\small\textcolor{cyan!70!white}{Dispensa Accademica \LaTeX/PDF $\bullet$ Sorgente: \texttt{docs/05\_bookmarking\_reporting\_fase1\_fase2.md}}}
+\end{tcolorbox}
+
+\tableofcontents
+\vspace{0.35cm}
+
+\section{1. Metodologia di Bookmarking e Tagging in EnCase}
+
+I \textbf{Bookmark} sono lo strumento centrale con cui EnCase collega gli artefatti scoperti durante l'esame al \textbf{Report Finale} (e alla verifica da parte degli esaminatori nella Fase II EnCE).
+
+\subsection{Tipologie di Bookmark in EnCase}
+
+\par\vspace{4pt}
+{\footnotesize
+\begin{tabularx}{\textwidth}{>{\raggedright\arraybackslash}p{0.24\textwidth} >{\raggedright\arraybackslash}p{0.28\textwidth} >{\raggedright\arraybackslash}X}
+\toprule
+\textbf{Tipo di Bookmark} & \textbf{Funzione e Utilizzo} & \textbf{Quando Usarlo} \\
+\midrule
+\textbf{Notable File / Entry Bookmark} & Punta a un intero file o cartella nella Table Pane, includendo automaticamente metadati (path, MACB, dimensione, MD5/SHA-1). & Documenti incriminanti, immagini, eseguibili, allegati email, file \texttt{\$I}/\texttt{\$R}. \\
+\textbf{Highlighted Data / Swept Data Bookmark} & Punta a una specifica sequenza di byte selezionati (evidenziati) nel View Pane (Hex/Text) e può applicare un \textbf{Data Type / View Type} (es. Windows Date/Time, Unix Timestamp, Text, Picture, GUID, Little-Endian Integer). & Chiavi in unallocated space, frammenti in file slack, record MFT grezzi, timestamp binari decodificati. \\
+\textbf{Folder / Container Bookmark} & Cartella logica per organizzare i bookmark per quesito investigativo o categoria (es. \texttt{01\_Case\_Info}, \texttt{02\_USB\_History}, \texttt{03\_Deleted\_Files}, \texttt{04\_Email\_Evidence}). & \textbf{Obbligatorio} nella Fase II per mantenere il report ordinato e leggibile. \\
+\textbf{Notes Bookmark} & Nota testuale esplicativa dell'esaminatore all'interno di una cartella di bookmark. & Spiegare la correlazione tra due artefatti (es. collegamento tra seriale USB in \texttt{USBSTOR} e \texttt{.lnk} dell'utente). \\
+\bottomrule
+\end{tabularx}}
+\par\vspace{4pt}
+\subsection{Tags vs Bookmarks}
+
+\begin{itemize}
+  \item \textbf{Tags}: etichette rapide assegnabili a migliaia di file durante il triage (es. \texttt{Privileged}, \texttt{Relevant}, \texttt{Follow-Up}, \texttt{Exfiltration}). Ottimi per filtrare e collaborare.
+  \item \textbf{Bookmarks}: struttura gerarchica finale pronta per essere esportata nel \textbf{Report Template} (con commenti dettagliati e viste decodificate).
+\end{itemize}
+
+\section{2. Generazione del Forensic Examination Report in EnCase}
+
+EnCase include \textbf{Report Templates} configurabili (HTML, RTF, PDF, CSV) che assemblano automaticamente le cartelle di bookmark. Tuttavia, un \textbf{Report Forense di livello EnCE Fase II} non è mai un semplice dump grezzo di EnCase: richiede un documento strutturato, chiaro, riproducibile e imparziale.
+
+\subsection{Struttura Standard di un Forensic Report (Fase II EnCE)}
+
+\begin{lstlisting}
+1. EXECUTIVE SUMMARY & CASE METADATA
+   - Numero Caso, Esaminatore, Date di inizio/fine analisi
+   - Scopo dell'incarico / Quesiti investigativi ricevuti
+   - Sintesi ad alto livello delle conclusioni (oggettive, senza opinioni legali)
+
+2. EVIDENCE RECEIVED & CHAIN OF CUSTODY
+   - Elenco completo dei reperti (.E01 / .Ex01 / .L01)
+   - Dati di acquisizione (strumento, write blocker, data, descrizione supporto)
+   - Hash di acquisizione vs Hash di verifica (MD5 / SHA-1) e 0 CRC errors
+
+3. EXAMINATION METHODOLOGY & TOOLS
+   - Versione esatta di EnCase Forensic e di eventuali tool di validazione
+   - Configurazione del caso: Time Zone rilevata dal Registry e applicata
+   - Moduli Evidence Processor eseguiti e Hash Sets utilizzati (es. NSRL)
+
+4. SYSTEM INFORMATION & USER PROFILES
+   - OS, versione, build, Computer Name, Registered Owner, Install Date
+   - Elenco account utente (Username, SID/RID, Last Login, cartelle profilo)
+   - Configurazione rete (IP, MAC, Wi-Fi SSID) e periferiche USB collegate
+
+5. DETAILED FINDINGS (Organizzati per Quesito Investigativo)
+   - Per ogni reperto chiave:
+     * Percorso completo (Full Path) e MFT/Inode se rilevante
+     * Dimensione logica/fisica, stato (Allocated / Deleted / Carved)
+     * Timestamp chiave (indicando chiaramente UTC vs Local Time!)
+     * Valore Hash (MD5 / SHA-1)
+     * Spiegazione tecnica oggettiva + correlazione tra artefatti
+     * Riferimento a Bookmark / Allegato / Screenshot leggibile
+
+6. TIMELINE OF KEY EVENTS (Cronologia Consolidata)
+   - Tabella cronologica in ordine temporale con fonte dell'artefatto
+
+7. CONCLUSIONS & APPENDICES
+   - Risposte sintetiche e dirette a ogni domanda della consegna
+   - Glossario tecnico (se destinato a pubblico non tecnico/legale)
+   - Export Bookmark / Tabelle complete in appendice
+\end{lstlisting}
+
+\begin{profbox}{Nota Accademica}
+\textbf{Trappola d'esame (Fase II)}: Non scrivere \textbf{mai} conclusioni legali o soggettive come \textit{"L'indagato è colpevole di furto di segreti industriali"} o \textit{"John ha intenzionalmente cancellato le prove"}. Usa sempre un linguaggio forense oggettivo: *"L'account utente \texttt{jdoe} (SID \texttt{S-1-5-21-...-1001}) era autenticato al sistema al momento della creazione del file \texttt{\$I4F9A2B.docx} alle 2026-04-12 14:32:10 UTC"*.
+\end{profbox}
+
+\section{3. Catena di Custodia (Chain of Custody) e Ammissibilità Legale}
+
+In sede giudiziaria (standard \textbf{Daubert} / \textbf{Frye} negli USA, art. 244/354 c.p.p. e ISO/IEC 27037 in Italia/UE), la validità della prova digitale poggia su:
+
+\begin{enumerate}
+  \item \textbf{Integrità}: dimostrata matematicamente tramite hash crittografici (\texttt{Acquisition Hash == Verification Hash}).
+  \item \textbf{Catena di Custodia (Chain of Custody)}: registro ininterrotto di chi ha preso in carico il reperto, quando, dove è stato custodito, chi vi ha avuto accesso e perché.
+  \item \textbf{Ripetibilità e Verificabilità}: un secondo consulente forense indipendente, applicando la stessa metodologia sulla copia forense, deve giungere agli stessi risultati.
+  \item \textbf{Dual-Tool Verification}: in caso di artefatti critici o contestati (es. timestamp anomali, file carved, chiavi Registry), confermare il risultato con un secondo strumento indipendente (es. Sleuth Kit / Registry Explorer / SQLite Browser) rafforza enormemente la tenuta probatoria.
+\end{enumerate}
+
+\section{4. Strategia Dettagliata per la Fase I (Esame Scritto EnCE)}
+
+\subsection{Formato e Regole}
+
+\begin{itemize}
+  \item \textbf{180 domande} in \textbf{120 minuti} (media: \textbf{40 secondi a domanda}).
+  \item \textbf{Soglia di superamento}: \textbf{80\%} (144 risposte esatte).
+  \item Tipologie di domande:
+  \item \textbf{Concetti teorici forensi}: MBR/GPT, FAT/NTFS, file slack, hashing, write blocking, chain of custody.
+  \item \textbf{Operatività EnCase}: opzioni dell'Evidence Processor, significato di \texttt{Alias}/\texttt{Bad}/\texttt{Unknown}, operatori GREP (\texttt{\#}, \texttt{\textbackslash{}xNN}, Unicode), tipi di bookmark, formati \texttt{.E01}/\texttt{.Ex01}/\texttt{.L01}/\texttt{.Lx01}.
+  \item \textbf{Conversioni binarie/esadecimali e Little-Endian}: leggere un Starting LBA da una riga hex dell'MBR, convertire offset o dimensioni cluster, riconoscere magic bytes (\texttt{FF D8 FF}, \texttt{50 4B 03 04}, \texttt{4D 5A}, \texttt{46 49 4C 45}, \texttt{72 65 67 66}).
+\end{itemize}
+
+\subsection{Tecnica dei 2 Passaggi per Non Finire il Tempo}
+
+\begin{enumerate}
+  \item \textbf{Passaggio 1 (minuti 0--85)}: rispondi immediatamente a tutte le domande che conosci con sicurezza (< 25 sec ciascuna). Se una domanda richiede calcoli hex o rilettura di uno scenario lungo, seleziona la tua miglior stima iniziale e clicca \textbf{Flag for Review}.
+  \item \textbf{Passaggio 2 (minuti 85--115)}: torna solo sulle domande marcate con calma, verifica i calcoli Little-Endian e le conversioni.
+  \item \textbf{Controllo Finale (minuti 115--120)}: assicurati che nessuna domanda sia rimasta senza risposta (non esiste penalità per risposta errata).
+\end{enumerate}
+
+\section{5. Strategia Dettagliata per la Fase II (Esame Pratico EnCE)}
+
+Dopo aver superato la Fase I, hai fino a \textbf{1 anno} per richiedere il pacchetto della \textbf{Fase II}, e \textbf{60 giorni solari} dalla ricezione per consegnare il tuo \textbf{Forensic Examination Report} (e i relativi file di supporto richiesti dalle istruzioni ufficiali).
+
+\subsection{Checklist Operativa dei 60 Giorni (Fase II)}
+
+\par\vspace{4pt}
+{\footnotesize
+\begin{tabularx}{\textwidth}{>{\raggedright\arraybackslash}p{0.24\textwidth} >{\raggedright\arraybackslash}p{0.28\textwidth} >{\raggedright\arraybackslash}X}
+\toprule
+\textbf{Giorni} & \textbf{Fase Operativa} & \textbf{Azioni Obbligatorie} \\
+\midrule
+\textbf{Giorni 1--3} & \textbf{Intake \& Verification} & Leggi tutte le istruzioni ufficiali 2 volte. Verifica l'integrità dei file \texttt{.E01}/\texttt{.L01} ricevuti (\texttt{Verification Hash == Acquisition Hash}). Crea il caso EnCase con struttura ordinata. \\
+\textbf{Giorni 4--7} & \textbf{Triage \& Time Zone} & Analizza \texttt{SYSTEM}, \texttt{SOFTWARE}, \texttt{SAM} prima di tutto. Ricava la \textbf{Time Zone} esatta del sistema target e impostala sul device in EnCase! Documenta OS, utenti, SID e periferiche. \\
+\textbf{Giorni 8--18} & \textbf{Processing \& Deep Analysis} & Esegui \textbf{Evidence Processor} completo (Recover Folders, Signature Analysis, Hash Analysis con NSRL, Expand Compound Files, Index Text, Email, Internet Artifacts, File Carving mirato). \\
+\textbf{Giorni 19--35} & \textbf{Indagine Mirata \& Correlazione} & Rispondi a ogni quesito investigativo: verifica file cancellati, \texttt{\$Recycle.Bin}, \texttt{.lnk}, \texttt{USBSTOR}, \texttt{UserAssist}, \texttt{Prefetch}, email, browser SQLite, ADS, file \texttt{Alias} (estensioni cambiate!), file slack e unallocated space. \\
+\textbf{Giorni 36--48} & \textbf{Bookmarking \& Validazione} & Organizza i bookmark in cartelle chiare. Fai \textbf{dual-tool verification} sui reperti chiave. Costruisci la Timeline consolidata. \\
+\textbf{Giorni 49--57} & \textbf{Stesura \& Revisione Report} & Redigi il report in formato pulito (PDF + eventuali allegati richiesti). Controlla ortografia, coerenza dei fusi orari (UTC vs Local), presenza di tutti gli hash e chiarezza degli screenshot. \\
+\textbf{Giorni 58--60} & \textbf{Consegna Anticipata} & Rileggi la rubrica ufficiale voce per voce e invia con almeno 48 ore di margine rispetto alla scadenza. \\
+\bottomrule
+\end{tabularx}}
+\par\vspace{4pt}
+\subsection{Gli Errori più Comuni che Fanno Fallire la Fase II (Passing Score: 85\%)}
+
+\begin{enumerate}
+  \item \textbf{Dimenticare di verificare gli hash dell'evidenza} o omettere la verifica nel report.
+  \item \textbf{Fuso orario errato o non dichiarato} (mescolare UTC e Local Time nella timeline senza specificarlo).
+  \item \textbf{Non espandere i Compound Files} (perdendo prove nascoste dentro \texttt{.zip}, \texttt{.docx} o \texttt{.pst}).
+  \item **Non controllare i file con Signature = \texttt{Alias}** (immagini o archivi rinominati con estensioni innocue come \texttt{.dll} o \texttt{.txt}).
+  \item \textbf{Report disordinato o incompleto}: rispondere solo "Sì/No" senza indicare percorso completo, hash MD5/SHA-1, timestamp e metodologia con cui la prova è stata trovata.
+  \item \textbf{Linguaggio non oggettivo} o mancata distinzione tra fatti verificati e ipotesi.
+\end{enumerate}
+
+\section{6. Riepilogo Rapido per l'Esame (Modulo 05)}
+
+\begin{itemize}
+  \item \textbf{Fase I}: 180 domande, 120 minuti, passing score \textbf{80\%}.
+  \item \textbf{Fase II}: pratica su Evidence Files con EnCase + Forensic Report, 60 giorni di tempo, passing score \textbf{85\%}.
+  \item \textbf{Validità EnCE}: 3 anni (32 CPE per il rinnovo).
+  \item \textbf{Bookmark}: usare \textit{Notable/Entry} per file interi e \textit{Highlighted Data} per byte grezzi/decodifiche in unallocated/slack.
+  \item \textbf{Report Forense}: oggettivo, ripetibile, completo di Chain of Custody, Verification Hash, Time Zone e correlazione degli artefatti.
+\end{itemize}
+
+
+\end{document}

@@ -1,0 +1,164 @@
+\documentclass[aspectratio=169,10pt]{beamer}
+\usetheme{Madrid}
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage[italian]{babel}
+\usepackage{lmodern}
+\usepackage{booktabs}
+\usepackage{tabularx}
+\usepackage{array}
+\usepackage{xcolor}
+\usepackage{listings}
+
+\definecolor{navy}{HTML}{0F172A}
+\definecolor{academicblue}{HTML}{1D4ED8}
+\definecolor{tealaccent}{HTML}{0F766E}
+\definecolor{warmorange}{HTML}{C2410C}
+\definecolor{softbg}{HTML}{F1F5F9}
+
+\setbeamercolor{palette primary}{bg=navy,fg=white}
+\setbeamercolor{palette secondary}{bg=academicblue,fg=white}
+\setbeamercolor{palette tertiary}{bg=tealaccent,fg=white}
+\setbeamercolor{structure}{fg=academicblue}
+\setbeamercolor{frametitle}{bg=navy,fg=white}
+\setbeamercolor{title}{bg=navy,fg=white}
+\setbeamercolor{block title}{bg=academicblue,fg=white}
+\setbeamercolor{block body}{bg=softbg,fg=black}
+\setbeamercolor{block title example}{bg=tealaccent,fg=white}
+\setbeamercolor{block title alerted}{bg=warmorange,fg=white}
+\setbeamertemplate{navigation symbols}{}
+
+\lstset{
+    basicstyle=\ttfamily\scriptsize,
+    backgroundcolor=\color{softbg},
+    frame=single,
+    rulecolor=\color{navy!25},
+    breaklines=true,
+    columns=fullflexible
+}
+
+\title[CSA EC COUNCIL --- Lez. 04]{Lezione 04: Modulo 04 --- Incident Detection with SIEM}
+\subtitle{Corso Universitario --- CSA EC COUNCIL}
+\author[Accademia LEARN]{Accademia LEARN}
+\institute[LEARN]{Materiale Didattico Ufficiale}
+\date{A.A. 2026/2027}
+
+\begin{document}
+
+\begin{frame}
+    \titlepage
+\end{frame}
+
+\begin{frame}{Agenda della Lezione 04}
+    \begin{enumerate}
+        \item 1. Architettura e Pipeline SIEM
+        \item 2. Regole di Correlazione e Use Cases Principali
+        \item 3. Matrice di Confusione e Riduzione dei Falsi Positivi
+        \item 4. Checklist Rapida Modulo 04
+    \end{enumerate}
+\end{frame}
+
+\begin{frame}[fragile,allowframebreaks]{Inquadramento e Obiettivi}
+Il \textbf{SIEM (Security Information and Event Management)} è la piattaforma centrale del SOC. Questo modulo rappresenta il peso maggiore dell'esame CSA (\textasciitilde{}25\%) e copre architettura, pipeline di ingestione, normalizzazione, correlazione, use cases e riduzione dei falsi positivi.\par\smallskip
+\end{frame}
+
+\begin{frame}[fragile,allowframebreaks]{1. Architettura e Pipeline SIEM}
+Un SIEM moderno combina \textbf{SIM} (archiviazione storica, reporting, compliance) e \textbf{SEM} (monitoraggio real-time, correlazione e alerting).\par\smallskip
+\begin{lstlisting}
+[ Log Sources ] -> [ Collection ] -> [ Parsing & Normalization ] -> [ Aggregation & Enrichment ]
+     (Host,            (Agent /           (Common Schema:                (Deduplica, GeoIP,
+    Net, Cloud)       Agentless)          CEF / LEEF / ECS)               Asset DB, CTI)
+                                                                               |
+                                                                               v
+[ Dashboards & Ticketing ] <--- [ Alerting ] <--- [ Correlation Engine ] <--- [ Indexing/Storage ]
+\end{lstlisting}
+\medskip\textbf{\textcolor{academicblue}{Fasi Critiche della Pipeline}}\par\smallskip
+\begin{enumerate}
+  \item \textbf{Collection:} Raccolta \textbf{Agent-based} (software installato sull'endpoint, supporto buffering locale e filtri) vs \textbf{Agentless} (Syslog, WMI/WEF, API cloud).
+  \item \textbf{Parsing \& Normalization:} Estrazione dei campi da log eterogenei e mappatura verso uno schema comune (es. \texttt{src\_ip}, \texttt{dst\_ip}, \texttt{user}, \texttt{action}), utilizzando formati standard come \textbf{CEF} (Common Event Format) o \textbf{LEEF}.
+  \item \textbf{Aggregation (Deduplication):} Raggruppamento di eventi identici ravvicinati per ridurre volume di storage e carico di elaborazione (EPS --- \textit{Events Per Second}).
+  \item \textbf{Enrichment:} Aggiunta di contesto (criticità dell'asset da CMDB, reparto dell'utente da AD, reputazione IP da feed CTI).
+  \item \textbf{Correlation:} Applicazione di regole logiche o statistiche per collegare eventi separati in un alert significativo.
+\end{enumerate}
+\par\vspace{4pt}
+{\scriptsize
+\begin{tabularx}{\textwidth}{>{\raggedright\arraybackslash}p{0.20\textwidth} >{\raggedright\arraybackslash}p{0.22\textwidth} >{\raggedright\arraybackslash}p{0.24\textwidth} >{\raggedright\arraybackslash}X}
+\toprule
+\textbf{Modalità di Raccolta} & \textbf{Pro} & \textbf{Contro} & \textbf{Quando usarla} \\
+\midrule
+\textbf{Agent-Based} & Buffering locale, compressione, cifratura nativa, visibilità profonda & Overhead di gestione/aggiornamento agenti & Server critici, endpoint Windows/Linux \\
+\textbf{Agentless} & Nessun software sull'host, deploy rapido & Rischio perdita log se la rete cade (specie UDP), minor filtro & Apparati di rete (firewall, switch, router), SaaS via API \\
+\bottomrule
+\end{tabularx}}
+\par\vspace{4pt}
+\end{frame}
+
+\begin{frame}[fragile,allowframebreaks]{2. Regole di Correlazione e Use Cases Principali}
+Una regola di correlazione SIEM si basa tipicamente su uno dei seguenti approcci:\par\smallskip
+\begin{itemize}
+  \item \textbf{Rule-Based (Soglia / Sequenza):} Es. \textit{N} tentativi di login falliti seguiti da un login riuscito dallo stesso IP in una finestra di 5 minuti.
+  \item \textbf{Vulnerability-Contextualized:} Correlazione tra un tentativo di attacco rilevato da IDS e la reale presenza della vulnerabilità sull'asset target (da scanner VA).
+  \item \textbf{Statistical / Behavioral (UEBA):} Rilevazione di deviazioni rispetto alla \textit{baseline} storica di un utente o host (es. accesso da posizione geografica impossibile o picco anomalo di dati trasferiti).
+\end{itemize}
+\medskip\textbf{\textcolor{academicblue}{Esempi Concettuali di Use Case SIEM}}\par\smallskip
+\begin{enumerate}
+  \item \textbf{Autenticazione Anomala:} Molteplici fallimenti su account diversi dalla stessa sorgente (\textit{password spraying}) o login riuscito dopo numerosi errori (\textit{brute-force}).
+  \item \textbf{Accesso Privilegiato Fuori Policy:} Uso di account amministrativi fuori orario lavorativo o su sistemi non autorizzati.
+  \item \textbf{Trasferimento Dati Anomalo:} Volume insolitamente alto di traffico in uscita verso destinazioni esterne non categorizzate.
+\end{enumerate}
+\begin{lstlisting}
+# Pseudo-query SIEM generica (stile SPL / KQL concettuale) per triage autenticazioni fallite
+index=auth_logs action="failure"
+| stats count as failed_attempts, dc(user) as distinct_users by src_ip
+| where failed_attempts >= 15 OR distinct_users >= 5
+| sort -failed_attempts
+\end{lstlisting}
+\begin{exampleblock}{Nota Accademica}
+\textbf{Trappola d'esame}: Prima di scrivere o attivare nuove regole di correlazione, assicurati sempre che \textbf{normalizzazione} e \textbf{sincronizzazione temporale (NTP)} funzionino correttamente; regole perfette su campi non normalizzati o timestamp disallineati producono falsi negativi.
+\end{exampleblock}
+\end{frame}
+
+\begin{frame}[fragile,allowframebreaks]{3. Matrice di Confusione e Riduzione dei Falsi Positivi}
+\par\vspace{4pt}
+{\scriptsize
+\begin{tabularx}{\textwidth}{>{\raggedright\arraybackslash}p{0.24\textwidth} >{\raggedright\arraybackslash}p{0.28\textwidth} >{\raggedright\arraybackslash}X}
+\toprule
+\textbf{Classificazione} & \textbf{Minaccia Reale Presente} & \textbf{Nessuna Minaccia Reale} \\
+\midrule
+\textbf{Alert Generato} & \textbf{True Positive (TP)} --- Rilevazione corretta & \textbf{False Positive (FP)} --- Falso allarme (rumore) \\
+\textbf{Nessun Alert} & \textbf{False Negative (FN)} --- Minaccia mancata (rischio critico) & \textbf{True Negative (TN)} --- Traffico normale ignorato \\
+\bottomrule
+\end{tabularx}}
+\par\vspace{4pt}
+\medskip\textbf{\textcolor{academicblue}{Tecniche di SIEM Tuning}}\par\smallskip
+\begin{itemize}
+  \item \textbf{Baseline \& Whitelisting Mirato:} Escludere account di servizio noti o scanner di vulnerabilità autorizzati (usando combinazioni specifiche come \texttt{src\_ip + user + finestra oraria}, mai esclusioni troppo ampie).
+  \item \textbf{Aggiustamento delle Soglie:} Calibrare conteggi e finestre temporali in base ai volumi reali dell'organizzazione.
+  \item \textbf{Asset Criticality Weighting:} Aumentare la priorità degli alert che coinvolgono Domain Controller, database finanziari o server esposti.
+  \item \textbf{Feedback Loop Tier 1 $\rightarrow$ Engineering:} Ogni chiusura di FP ricorrente deve generare una richiesta di tuning della regola.
+\end{itemize}
+\begin{exampleblock}{Nota Accademica}
+\textbf{Trappola d'esame}: Un \textbf{False Negative (FN)} è operativamente più pericoloso di un \textbf{False Positive (FP)} perché implica una compromissione reale non rilevata; tuttavia, un eccesso incontrollato di FP porta all'\textit{alert fatigue}, che indirettamente causa FN.
+\end{exampleblock}
+\end{frame}
+
+\begin{frame}[fragile,allowframebreaks]{4. Checklist Rapida Modulo 04}
+\begin{itemize}
+  \item [ ] Conosco l'ordine esatto della pipeline SIEM (Collection $\rightarrow$ Parsing/Normalization $\rightarrow$ Aggregation/Enrichment $\rightarrow$ Correlation $\rightarrow$ Alerting).
+  \item [ ] So scegliere tra raccolta Agent-based e Agentless.
+  \item [ ] Distinguo TP, FP, TN, FN e conosco le tecniche corrette di tuning senza creare punti ciechi.
+  \item [ ] Comprendo il ruolo di UEBA e della correlazione basata su contesto di vulnerabilità.
+\end{itemize}
+\end{frame}
+
+\begin{frame}{Riepilogo e Prossimi Passi}
+    \begin{exampleblock}{Metodo di Studio Universitario}
+        \begin{enumerate}
+            \item Rileggi la \textbf{Dispensa PDF} completa e gli appunti Markdown del capitolo.
+            \item Esegui i laboratori pratici nella cartella \texttt{labs/} del corso.
+            \item Mettiti alla prova con i quesiti in \texttt{exam\_prep/} (se presenti) e consulta i testi in \texttt{BOOKS\_FREE\_PDF/}.
+        \end{enumerate}
+    \end{exampleblock}
+\end{frame}
+
+\end{document}

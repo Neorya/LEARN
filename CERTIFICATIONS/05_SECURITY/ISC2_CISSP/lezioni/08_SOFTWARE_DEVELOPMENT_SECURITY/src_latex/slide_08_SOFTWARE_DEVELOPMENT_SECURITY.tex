@@ -1,0 +1,146 @@
+\documentclass[aspectratio=169,10pt]{beamer}
+\usetheme{Madrid}
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage[italian]{babel}
+\usepackage{lmodern}
+\usepackage{booktabs}
+\usepackage{tabularx}
+\usepackage{array}
+\usepackage{xcolor}
+\usepackage{listings}
+
+\definecolor{navy}{HTML}{0F172A}
+\definecolor{academicblue}{HTML}{1D4ED8}
+\definecolor{tealaccent}{HTML}{0F766E}
+\definecolor{warmorange}{HTML}{C2410C}
+\definecolor{softbg}{HTML}{F1F5F9}
+
+\setbeamercolor{palette primary}{bg=navy,fg=white}
+\setbeamercolor{palette secondary}{bg=academicblue,fg=white}
+\setbeamercolor{palette tertiary}{bg=tealaccent,fg=white}
+\setbeamercolor{structure}{fg=academicblue}
+\setbeamercolor{frametitle}{bg=navy,fg=white}
+\setbeamercolor{title}{bg=navy,fg=white}
+\setbeamercolor{block title}{bg=academicblue,fg=white}
+\setbeamercolor{block body}{bg=softbg,fg=black}
+\setbeamercolor{block title example}{bg=tealaccent,fg=white}
+\setbeamercolor{block title alerted}{bg=warmorange,fg=white}
+\setbeamertemplate{navigation symbols}{}
+
+\lstset{
+    basicstyle=\ttfamily\scriptsize,
+    backgroundcolor=\color{softbg},
+    frame=single,
+    rulecolor=\color{navy!25},
+    breaklines=true,
+    columns=fullflexible
+}
+
+\title[ISC2 CISSP --- Lez. 08]{Lezione 08: Dominio 8 --- Software Development Security (10\%)}
+\subtitle{Corso Universitario --- ISC2 CISSP}
+\author[Accademia LEARN]{Accademia LEARN}
+\institute[LEARN]{Materiale Didattico Ufficiale}
+\date{A.A. 2026/2027}
+
+\begin{document}
+
+\begin{frame}
+    \titlepage
+\end{frame}
+
+\begin{frame}{Agenda della Lezione 08}
+    \begin{enumerate}
+        \item 8.1 Sicurezza nell'SDLC e Modelli di Sviluppo
+        \item 8.2 Sicurezza dei Database (Classico CISSP!)
+        \item 8.3 Vulnerabilità Applicative (OWASP Top 10) e Threat Modeling
+        \item 8.4 Sicurezza del Software Acquisito e Supply Chain
+    \end{enumerate}
+\end{frame}
+
+\begin{frame}[fragile,allowframebreaks]{Inquadramento e Obiettivi}
+Il Dominio 8 integra la sicurezza nell'intero ciclo di vita dello sviluppo software (SDLC/DevSecOps), copre i modelli di maturità, la sicurezza dei database, le vulnerabilità applicative (OWASP), il Threat Modeling e la valutazione del software acquisito da terze parti.\par\smallskip
+\end{frame}
+
+\begin{frame}[fragile,allowframebreaks]{8.1 Sicurezza nell'SDLC e Modelli di Sviluppo}
+\medskip\textbf{\textcolor{academicblue}{Modelli SDLC}}\par\smallskip
+\begin{itemize}
+  \item \textbf{Waterfall}: fasi sequenziali rigide; difficile gestire requisiti che cambiano, sicurezza spesso relegata alla fine (molto costoso correggere bug tardivi!).
+  \item \textbf{Agile / Scrum}: iterazioni brevi (\textit{sprint}), collaborazione continua; la sicurezza deve essere integrata come \textit{Security User Stories} e \textit{Definition of Done}.
+  \item \textbf{DevSecOps ("Shift Left")}: automazione continua della sicurezza nella pipeline \textbf{CI/CD} (SAST, SCA, secrets scanning, container scanning, IaC scanning, DAST automatizzato).
+\end{itemize}
+\medskip\textbf{\textcolor{academicblue}{Modelli di Maturità del Software}}\par\smallskip
+\begin{itemize}
+  \item \textbf{CMMI (Capability Maturity Model Integration)} --- 5 livelli: 1. \textit{Initial} (ad hoc, caotico) 2. \textit{Managed} (processi pianificati a livello di progetto) 3. \textit{Defined} (processi standardizzati a livello aziendale) 4. \textit{Quantitatively Managed} (controllo tramite metriche statistiche) 5. \textit{Optimizing} (miglioramento continuo e innovazione)
+  \item \textbf{OWASP SAMM} (\textit{Software Assurance Maturity Model}) e \textbf{BSIMM} (\textit{Building Security In Maturity Model}): framework specifici per misurare la maturità della sicurezza applicativa.
+\end{itemize}
+\medskip\textbf{\textcolor{academicblue}{Separazione degli Ambienti e Gestione Configurazioni}}\par\smallskip
+\begin{itemize}
+  \item Separazione rigorosa tra \textbf{Development}, \textbf{Testing/QA}, \textbf{Staging} e \textbf{Production} (con \textbf{Separation of Duties}: gli sviluppatori non devono avere accesso diretto in scrittura alla produzione!).
+  \item \textbf{Change \& Version Control (Git)}: branch protetti, peer code review obbligatoria, firma dei commit, gestione centralizzata dei segreti (\textbf{Secret Vault}, mai password o API key nel codice sorgente!).
+\end{itemize}
+\end{frame}
+
+\begin{frame}[fragile,allowframebreaks]{8.2 Sicurezza dei Database (Classico CISSP!)}
+\medskip\textbf{\textcolor{academicblue}{Proprietà ACID delle Transazioni}}\par\smallskip
+\begin{itemize}
+  \item \textbf{Atomicity}: "tutto o niente" (se una parte fallisce, l'intera transazione fa rollback).
+  \item \textbf{Consistency}: la transazione porta il DB da uno stato valido a un altro stato valido rispettando tutti i vincoli (\textit{referential integrity}).
+  \item \textbf{Isolation}: transazioni concorrenti non interferiscono tra loro.
+  \item \textbf{Durability}: una volta confermata (\textit{commit}), la transazione persiste anche in caso di crash.
+\end{itemize}
+\medskip\textbf{\textcolor{academicblue}{Minacce Specifiche ai Database e Contromisure}}\par\smallskip
+\begin{itemize}
+  \item \textbf{Aggregation}: combinare più dati di classificazione bassa (ciascuno lecito) per ottenere un'informazione complessiva di classificazione superiore (es. elenco di tutti i contratti militari).
+  \item \textbf{Inference}: dedurre informazioni riservate in modo indiretto analizzando dati non riservati (es. dedurre lo stipendio del direttore sottraendo tutti gli altri stipendi dalla media di reparto).
+  \item \textit{Contromisure contro Aggregation e Inference}: \textbf{Polyinstantiation}, limitazione delle query, aggiunta di rumore statistico (\textit{perturbation}), cell suppression, Views dedicate.
+  \item \textbf{Polyinstantiation}: permette l'esistenza simultanea di due righe con la stessa chiave primaria ma con livelli di classificazione diversi (es. un utente \textit{Secret} vede il vero destino di una nave militare, mentre un utente \textit{Unclassified} vede una destinazione fittizia, impedendo così di dedurre l'esistenza della riga segreta!).
+  \item \textbf{Integrità Referenziale}: garantisce che ogni \textit{Foreign Key} punti a una \textit{Primary Key} valida.
+\end{itemize}
+\end{frame}
+
+\begin{frame}[fragile,allowframebreaks]{8.3 Vulnerabilità Applicative (OWASP Top 10) e Threat Modeling}
+\medskip\textbf{\textcolor{academicblue}{OWASP Top 10 \& API Security --- Difese Architetturali}}\par\smallskip
+\begin{itemize}
+  \item \textbf{Injection (SQLi, NoSQLi, OS Command Injection, LDAPi)}: \textbf{Parameterized Queries / Prepared Statements}, ORM sicuri, validazione rigorosa lato server tramite \textbf{Allow List} (mai affidarsi solo alla validazione lato client o a Deny List!).
+  \item \textbf{Broken Access Control (IDOR / BOLA --- Broken Object Level Authorization)}: verificare l'autorizzazione per \textit{ogni singolo oggetto} lato server ad ogni chiamata API.
+  \item \textbf{XSS (Stored, Reflected, DOM)}: \textbf{Context-Aware Output Encoding}, \textbf{Content Security Policy (CSP)}, cookie \texttt{HttpOnly} e \texttt{Secure}.
+  \item \textbf{CSRF}: Anti-CSRF token crittografico + cookie \texttt{SameSite=Strict/Lax}.
+  \item \textbf{SSRF (Server-Side Request Forgery)}: allow list di domini/IP consentiti lato server e blocco degli indirizzi interni/metadata cloud.
+  \item \textbf{Race Conditions (TOC/TOU)}: mutua esclusione (mutex/lock), transazioni atomiche DB.
+  \item \textbf{Memory Safety (Buffer Overflow, Use-After-Free)}: linguaggi memory-safe (Rust, Go, Java), ASLR, DEP/NX, stack canaries, bounds checking.
+  \item \textbf{Improper Error Handling}: messaggi generici all'utente finale, dettagli completi solo nei log protetti lato server (\textit{Fail Secure}).
+\end{itemize}
+\medskip\textbf{\textcolor{academicblue}{Threat Modeling nell'SDLC (STRIDE)}}\par\smallskip
+Applicato sui \textbf{Data Flow Diagram (DFD)} prima di scrivere codice:\par\smallskip
+\begin{itemize}
+  \item \textbf{S}poofing \$\textbackslash{}rightarrow\$ Autenticazione forte (MFA, mTLS, OIDC)
+  \item \textbf{T}ampering \$\textbackslash{}rightarrow\$ Integrità (TLS, firme digitali, HMAC, validazione input)
+  \item \textbf{R}epudiation \$\textbackslash{}rightarrow\$ Non-Ripudio (audit log immutabili, firme digitali)
+  \item \textbf{I}nformation Disclosure \$\textbackslash{}rightarrow\$ Confidenzialità (AES-256-GCM, TLS 1.3, Least Privilege)
+  \item \textbf{D}enial of Service \$\textbackslash{}rightarrow\$ Disponibilità (rate limiting, autoscaling, CDN, timeout)
+  \item \textbf{E}levation of Privilege \$\textbackslash{}rightarrow\$ Autorizzazione (RBAC/ABAC, input validation, sandboxing)
+\end{itemize}
+\end{frame}
+
+\begin{frame}[fragile,allowframebreaks]{8.4 Sicurezza del Software Acquisito e Supply Chain}
+Quando l'organizzazione acquista software commerciale (\textbf{COTS}), SaaS o integra librerie open-source:\par\smallskip
+\begin{itemize}
+  \item \textbf{SBOM (Software Bill of Materials)}: inventario standardizzato (SPDX / CycloneDX) di tutti i componenti e librerie di terze parti inclusi nel software.
+  \item \textbf{SCA (Software Composition Analysis)}: monitoraggio continuo delle CVE nelle dipendenze.
+  \item \textbf{Code Signing}: verifica crittografica dell'origine e dell'integrità di binari, container e aggiornamenti.
+  \item \textbf{Valutazione Vendor}: richiedere report di pentest indipendenti, certificazioni (\textbf{SOC 2 Type 2}, ISO 27001), \textbf{SLA} per tempi massimi di rilascio patch critiche e clausole di \textbf{Software Escrow} (deposito del codice sorgente presso terzi nel caso il fornitore fallisca).
+\end{itemize}
+\end{frame}
+
+\begin{frame}{Riepilogo e Prossimi Passi}
+    \begin{exampleblock}{Metodo di Studio Universitario}
+        \begin{enumerate}
+            \item Rileggi la \textbf{Dispensa PDF} completa e gli appunti Markdown del capitolo.
+            \item Esegui i laboratori pratici nella cartella \texttt{labs/} del corso.
+            \item Mettiti alla prova con i quesiti in \texttt{exam\_prep/} (se presenti) e consulta i testi in \texttt{BOOKS\_FREE\_PDF/}.
+        \end{enumerate}
+    \end{exampleblock}
+\end{frame}
+
+\end{document}

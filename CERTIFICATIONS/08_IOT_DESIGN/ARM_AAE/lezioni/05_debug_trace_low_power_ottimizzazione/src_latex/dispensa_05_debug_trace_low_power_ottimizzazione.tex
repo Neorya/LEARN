@@ -1,0 +1,213 @@
+\documentclass[11pt,a4paper]{article}
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage[italian]{babel}
+\usepackage{lmodern}
+\usepackage[margin=2.0cm, headheight=15pt]{geometry}
+\usepackage{xcolor}
+\usepackage[most]{tcolorbox}
+\usepackage{listings}
+\usepackage{fancyhdr}
+\usepackage{hyperref}
+\usepackage{booktabs}
+\usepackage{tabularx}
+\usepackage{array}
+\usepackage{enumitem}
+
+\definecolor{navy}{HTML}{0F172A}
+\definecolor{academicblue}{HTML}{1D4ED8}
+\definecolor{tealaccent}{HTML}{0F766E}
+\definecolor{warmorange}{HTML}{C2410C}
+\definecolor{dangerred}{HTML}{B91C1C}
+\definecolor{slate}{HTML}{334155}
+\definecolor{codebg}{HTML}{F8FAFC}
+\definecolor{bluebg}{HTML}{EFF6FF}
+\definecolor{tealbg}{HTML}{F0FDFA}
+\definecolor{warnbg}{HTML}{FFF7ED}
+\definecolor{redbg}{HTML}{FEF2F2}
+
+\hypersetup{colorlinks=true, linkcolor=academicblue, urlcolor=tealaccent}
+\lstset{
+    basicstyle=\ttfamily\footnotesize,
+    backgroundcolor=\color{codebg},
+    frame=single,
+    rulecolor=\color{slate!30},
+    breaklines=true,
+    columns=fullflexible,
+    keepspaces=true,
+    xleftmargin=4pt,
+    xrightmargin=4pt
+}
+
+\pagestyle{fancy}\fancyhf{}
+\fancyhead[L]{\textcolor{slate}{\small\textbf{ARM AAE --- Lezione 05}}}
+\fancyhead[R]{\textcolor{slate}{\small 05 --- Debug, Trace, Low-Power \& Ottimizzazione}}
+\fancyfoot[C]{\textcolor{slate}{\small Accademia LEARN --- Pagina \thepage}}
+\renewcommand{\headrulewidth}{0.4pt}
+
+\newtcolorbox{defbox}[1]{colback=bluebg, colframe=academicblue, fonttitle=\bfseries, title={#1}, arc=3pt, boxrule=0.8pt, breakable}
+\newtcolorbox{profbox}[1]{colback=tealbg, colframe=tealaccent, fonttitle=\bfseries, title={#1}, arc=3pt, boxrule=0.8pt, breakable}
+\newtcolorbox{trapbox}[1]{colback=redbg, colframe=dangerred, fonttitle=\bfseries, title={#1}, arc=3pt, boxrule=0.8pt, breakable}
+
+\setlength{\parskip}{0.5em}
+\setlength{\parindent}{0pt}
+\setlist[itemize]{leftmargin=1.4em, itemsep=2pt, topsep=3pt}
+\setlist[enumerate]{leftmargin=1.6em, itemsep=2pt, topsep=3pt}
+
+\begin{document}
+
+\begin{tcolorbox}[colback=navy, colframe=navy, coltext=white, arc=4pt, boxrule=0pt, top=11pt, bottom=11pt, left=14pt, right=14pt]
+    {\small\texttt{ACCADEMIA LEARN --- CORSO UNIVERSITARIO: ARM AAE}}\\[0.25cm]
+    {\LARGE\bfseries Lezione 05: 05 --- Debug, Trace, Low-Power \& Ottimizzazione}\\[0.25cm]
+    {\small\textcolor{cyan!70!white}{Dispensa Accademica \LaTeX/PDF $\bullet$ Sorgente: \texttt{docs/05\_debug\_trace\_low\_power\_ottimizzazione.md}}}
+\end{tcolorbox}
+
+\tableofcontents
+\vspace{0.35cm}
+
+\begin{profbox}{Nota Accademica}
+\textbf{Peso d'esame:} 20\% | \textbf{Target:} SWD vs JTAG, Architettura CoreSight (DAP, ITM, ETM, DWT, FPB, TPIU), \texttt{WFI}/\texttt{WFE}, Sleep/DeepSleep/SLEEPONEXIT, Profiling Cicli \& Riduzione Consumi IoT
+\end{profbox}
+
+\section{1. Interfacce di Debug Hardware: SWD vs JTAG}
+
+L'accesso esterno al core Cortex-M avviene tramite il \textbf{DAP (Debug Access Port)} di Arm CoreSight, che supporta due protocolli fisici alternativi:
+
+\par\vspace{4pt}
+{\footnotesize
+\begin{tabularx}{\textwidth}{>{\raggedright\arraybackslash}p{0.24\textwidth} >{\raggedright\arraybackslash}p{0.28\textwidth} >{\raggedright\arraybackslash}X}
+\toprule
+\textbf{Caratteristica} & \textbf{\textbf{JTAG} (IEEE 1149.1)} & \textbf{\textbf{SWD} (Serial Wire Debug)} \\
+\midrule
+\textbf{Pin Richiesti} & \textbf{4 o 5 pin} (\texttt{TCK}, \texttt{TMS}, \texttt{TDI}, \texttt{TDO}, opz. \texttt{nTRST}) & \textbf{2 pin} (\texttt{SWCLK}, \texttt{SWDIO}) + opz. \texttt{SWO} (1 pin trace) \\
+\textbf{Daisy-Chaining} & Sì (più chip in catena sullo stesso bus) & Multidrop solo in SWDv2 (standard 1-to-1) \\
+\textbf{Boundary Scan} & \textbf{Sì} (test PCB/saldature in produzione) & No \\
+\textbf{Velocità \& Affidabilità} & Buona, no parity check nativo & Alta (fino a 50 MHz), bit di parità e ACK integrati \\
+\textbf{Uso Tipico IoT} & Schede multi-chip, test di fabbrica & \textbf{Standard de-facto su MCU Cortex-M} (risparmia GPIO!) \\
+\bottomrule
+\end{tabularx}}
+\par\vspace{4pt}
+\subsection{Avvio Sessione Debug con OpenOCD + GDB}
+
+\begin{lstlisting}
+# Avvio server OpenOCD su ST-Link via SWD per Cortex-M4
+openocd -f interface/stlink.cfg -f transport/hla_swd.cfg -f target/stm32f4x.cfg
+
+# In un altro terminale: connessione GDB client
+arm-none-eabi-gdb firmware.elf \
+  -ex "target extended-remote :3333" \
+  -ex "monitor reset halt" \
+  -ex "load" \
+  -ex "break main" \
+  -ex "continue"
+\end{lstlisting}
+
+\section{2. Architettura Arm CoreSight: Debug \& Trace Non-Intrusivo}
+
+\begin{lstlisting}
+                       +-----------------------------+
+                       |      Cortex-M Core          |
+                       +--+-------+--------+------+--+
+                          |       |        |      |
+                     +----v--+ +--v---+ +--v--+ +-v---+
+                     |  FPB  | | DWT  | | ITM | | ETM |
+                     |(Break)| |(Watch|(Print)| |(Inst|
+                     |       | |CycCnt| |SWO) | |Trace|
+                     +-------+ +--+---+ +--+--+ +--+--+
+                                  |        |       |
+                                  +----+---+-------+
+                                       |
+                                 +-----v------+
+                                 |    TPIU    | --> Pin SWO (1-pin) o TracePort (4-bit)
+                                 +------------+
+\end{lstlisting}
+
+\par\vspace{4pt}
+{\footnotesize
+\begin{tabularx}{\textwidth}{>{\raggedright\arraybackslash}p{0.24\textwidth} >{\raggedright\arraybackslash}p{0.28\textwidth} >{\raggedright\arraybackslash}X}
+\toprule
+\textbf{Modulo CoreSight} & \textbf{Funzione Principale} & \textbf{Overhead CPU / Pin} \\
+\midrule
+\textbf{FPB} (Flash Patch \& Breakpoint) & Breakpoint hardware in Flash (tipicamente 6-8 comparatori; il debug in RAM può usare anche l'istruzione software \texttt{BKPT \#0}). & 0 cicli \\
+\textbf{DWT} (Data Watchpoint \& Trace) & \textbf{Watchpoint su indirizzi dati} (es. rileva chi corrompe una variabile!), contatore cicli **\texttt{CYCCNT} (32-bit)**, contatori CPI/Exception/Sleep, PC sampling. & 0 cicli \\
+\textbf{ITM} (Instrumentation Trace Macrocell) & **\texttt{printf()} ad altissima velocità via SWO** su 32 canali stimolo (\texttt{ITM->PORT[0]..[31]}). Scrive 1 word in \textasciitilde{}1-2 cicli contro millisecondi di una UART! & Minimo (1 pin \texttt{SWO}) \\
+\textbf{ETM} (Embedded Trace Macrocell) & \textbf{Instruction Trace completo} (ricostruzione di ogni branch eseguito, code coverage, profiling post-mortem). Non sempre presente su MCU economiche. & 0 cicli (4-bit TracePort + CLK) \\
+\textbf{TPIU} (Trace Port Interface Unit) & Formatta e serializza i flussi DWT/ITM/ETM verso l'esterno (\texttt{SWO} asincrono o TracePort parallelo). & --- \\
+\bottomrule
+\end{tabularx}}
+\par\vspace{4pt}
+\subsection{Profiling Esatto al Ciclo di Clock con \texttt{DWT->CYCCNT}}
+
+\begin{lstlisting}
+void dwt_init(void) {
+    CoreDebug->DEMCR |= CoreDebug_DEMCR_TRCENA_Msk; // 1. Abilita blocco Trace
+    DWT->CYCCNT = 0;                                // 2. Azzera contatore
+    DWT->CTRL |= DWT_CTRL_CYCCNTENA_Msk;            // 3. Avvia contatore cicli
+}
+
+uint32_t start = DWT->CYCCNT;
+run_fft_filter(samples, 256);
+uint32_t cycles = DWT->CYCCNT - start; // Sicuro anche in caso di wrap-around uint32!
+\end{lstlisting}
+
+\begin{profbox}{Nota Accademica}
+\textbf{Trappola d'esame}: Se si abilita \texttt{DWT->CTRL.CYCCNTENA} \textbf{senza} prima impostare \texttt{CoreDebug->DEMCR.TRCENA = 1} (bit 24), il contatore \texttt{DWT->CYCCNT} rimane fermo a \texttt{0}! Inoltre, su Cortex-M7 è necessario sbloccare il registro \texttt{DWT->LAR = 0xC5ACCE55} prima di scrivere nei registri DWT.
+\end{profbox}
+
+\section{3. Modalità Low-Power Cortex-M: \texttt{WFI}, \texttt{WFE} e \texttt{SCB->SCR}}
+
+La riduzione dei consumi nei nodi IoT a batteria si basa sul mantenere la CPU in stato di Sleep per il 95-99\% del tempo (\textbf{Race-to-Sleep}).
+
+\subsection{Registro \texttt{SCB->SCR} (System Control Register, \texttt{0xE000\_ED10})}
+
+\begin{itemize}
+  \item **Bit 2 \texttt{SLEEPDEEP}:**
+  \item \texttt{0} = \textbf{Sleep} (ferma solo il clock della CPU; SRAM, periferiche e NVIC restano attivi; risveglio in pochi cicli).
+  \item \texttt{1} = \textbf{DeepSleep} (segnala al power controller del SoC di spegnere PLL, Flash, oscillatori HF e/o domini di alimentazione: modalità Stop/Standby/Shutdown specifiche del vendor; risveglio in $\mu$s-ms).
+  \item **Bit 1 \texttt{SLEEPONEXIT}:**
+  \item Se \texttt{1}, al ritorno dall'ultima ISR verso Thread Mode, la CPU rientra \textbf{automaticamente in Sleep} senza mai eseguire codice in Thread Mode (ideale per sistemi 100\% interrupt-driven: evita unstacking/restacking e risparmia energia).
+  \item **Bit 4 \texttt{SEVONPEND}:**
+  \item Se \texttt{1}, qualsiasi interrupt che diventa \textit{pending} (anche se \textbf{disabilitato} in NVIC!) genera un evento hardware in grado di risvegliare la CPU da \texttt{WFE}.
+\end{itemize}
+
+\subsection{Confronto \texttt{WFI} vs \texttt{WFE}}
+
+\par\vspace{4pt}
+{\footnotesize
+\begin{tabularx}{\textwidth}{>{\raggedright\arraybackslash}p{0.24\textwidth} >{\raggedright\arraybackslash}p{0.28\textwidth} >{\raggedright\arraybackslash}X}
+\toprule
+\textbf{Caratteristica} & \textbf{**\texttt{WFI}** (Wait For Interrupt)} & \textbf{**\texttt{WFE}** (Wait For Event)} \\
+\midrule
+\textbf{Evento di Risveglio} & Interrupt abilitato (con priorità superiore a \texttt{BASEPRI} / \texttt{PRIMASK}), NMI, Reset, Debug. & \textbf{Event Register} (1-bit latch): settato da \texttt{SEV} (da altro core/software), pin \texttt{RXEV}, interrupt (o \texttt{SEVONPEND}), ritorno da eccezione. \\
+**Comportamento se \texttt{PRIMASK = 1}** & \textbf{Si risveglia comunque} all'arrivo di un IRQ abilitato, ma \textbf{non entra nella ISR} finché \texttt{PRIMASK} non viene azzerato! (Pattern standard per sleep atomico senza race condition). & Se l'Event Register era già \texttt{1} prima di \texttt{WFE}, \texttt{WFE} lo \textbf{azzera e NON entra in sleep} (ritorna subito!). \\
+\textbf{Uso Tipico} & Loop idle RTOS (\texttt{vApplicationIdleHook}), Sleep/DeepSleep standard. & Spinlock multi-core low-power, sincronizzazione veloce senza overhead ISR. \\
+\bottomrule
+\end{tabularx}}
+\par\vspace{4pt}
+\subsection{Pattern Anti-Race-Condition per Sleep Atomico con \texttt{WFI}}
+
+\begin{lstlisting}
+__disable_irq();                 // PRIMASK = 1: impedisce esecuzione ISR
+if (!event_pending) {            // Controllo atomico del flag
+    __DSB();                     // Completa scritture pendenti prima di dormire
+    __WFI();                     // Si risveglia su IRQ abilitato anche se PRIMASK=1!
+}
+__enable_irq();                  // Esegue ora la ISR che ha causato il risveglio
+\end{lstlisting}
+
+\begin{profbox}{Nota Accademica}
+\textbf{Trappola d'esame}: Un errore classico è credere che \texttt{CPSID i} (\texttt{PRIMASK = 1}) impedisca a \texttt{WFI} di risvegliarsi. \textbf{Falso!} \texttt{WFI} ignora \texttt{PRIMASK} per il risveglio (ma non ignora \texttt{NVIC->ISER}: l'IRQ deve essere abilitato in NVIC). Questo comportamento è intenzionale proprio per permettere il check-then-sleep atomico senza perdere interrupt arrivati tra il test \texttt{if (!event\_pending)} e l'istruzione \texttt{WFI}.
+\end{profbox}
+
+\section{4. Tecniche di Ottimizzazione Prestazioni \& Energia per IoT}
+
+\begin{enumerate}
+  \item \textbf{Flag Compilatore GCC mirati:} - \texttt{-Os} (ottimizza dimensione Flash --- riduce instruction fetch dalla Flash, spesso più efficiente energeticamente di \texttt{-O3} su MCU piccole!). - \texttt{-O2} / \texttt{-O3} su funzioni DSP critiche (\texttt{\_\_attribute\_\_((optimize("O3")))}). - \texttt{-flto} (Link-Time Optimization) + \texttt{-ffunction-sections -fdata-sections -Wl,--gc-sections}.
+  \item \textbf{Tipi di Dati Nativi a 32-bit:} usare \texttt{uint32\_t} o \texttt{uint\_fast8\_t} per indici di loop e variabili locali su Cortex-M. Usare \texttt{uint8\_t}/\texttt{uint16\_t} come contatori di loop costringe spesso il compilatore a inserire istruzioni extra di sign/zero-extension (\texttt{UXTB}, \texttt{UXTH}).
+  \item \textbf{Race-to-Sleep vs Riduzione Frequenza:} se il consumo statico (leakage) domina o le periferiche devono restare accese durante l'elaborazione, conviene completare il calcolo alla massima velocità efficiente (usando DMA/DSP) e rientrare subito in DeepSleep.
+  \item \textbf{Disabilitazione Clock Periferiche \& GPIO Floating:} disabilitare il clock di ogni periferica inutilizzata (clock gating) e configurare tutti i pin GPIO non usati in modalità \textbf{Analog Input} (disattiva lo Schmitt trigger di ingresso evitando correnti di shoot-through da pin flottanti).
+  \item **DMA + \texttt{SLEEPONEXIT}:** delegare acquisizioni ADC/SPI/UART al DMA mentre la CPU dorme in Sleep/Stop, svegliando il core solo al completamento del buffer (interrupt Half-Transfer / Transfer-Complete).
+\end{enumerate}
+
+
+\end{document}

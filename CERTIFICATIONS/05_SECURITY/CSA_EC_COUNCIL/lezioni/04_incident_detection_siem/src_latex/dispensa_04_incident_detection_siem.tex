@@ -1,0 +1,170 @@
+\documentclass[11pt,a4paper]{article}
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage[italian]{babel}
+\usepackage{lmodern}
+\usepackage[margin=2.0cm, headheight=15pt]{geometry}
+\usepackage{xcolor}
+\usepackage[most]{tcolorbox}
+\usepackage{listings}
+\usepackage{fancyhdr}
+\usepackage{hyperref}
+\usepackage{booktabs}
+\usepackage{tabularx}
+\usepackage{array}
+\usepackage{enumitem}
+
+\definecolor{navy}{HTML}{0F172A}
+\definecolor{academicblue}{HTML}{1D4ED8}
+\definecolor{tealaccent}{HTML}{0F766E}
+\definecolor{warmorange}{HTML}{C2410C}
+\definecolor{dangerred}{HTML}{B91C1C}
+\definecolor{slate}{HTML}{334155}
+\definecolor{codebg}{HTML}{F8FAFC}
+\definecolor{bluebg}{HTML}{EFF6FF}
+\definecolor{tealbg}{HTML}{F0FDFA}
+\definecolor{warnbg}{HTML}{FFF7ED}
+\definecolor{redbg}{HTML}{FEF2F2}
+
+\hypersetup{colorlinks=true, linkcolor=academicblue, urlcolor=tealaccent}
+\lstset{
+    basicstyle=\ttfamily\footnotesize,
+    backgroundcolor=\color{codebg},
+    frame=single,
+    rulecolor=\color{slate!30},
+    breaklines=true,
+    columns=fullflexible,
+    keepspaces=true,
+    xleftmargin=4pt,
+    xrightmargin=4pt
+}
+
+\pagestyle{fancy}\fancyhf{}
+\fancyhead[L]{\textcolor{slate}{\small\textbf{CSA EC COUNCIL --- Lezione 04}}}
+\fancyhead[R]{\textcolor{slate}{\small Modulo 04 --- Incident Detection with SIEM}}
+\fancyfoot[C]{\textcolor{slate}{\small Accademia LEARN --- Pagina \thepage}}
+\renewcommand{\headrulewidth}{0.4pt}
+
+\newtcolorbox{defbox}[1]{colback=bluebg, colframe=academicblue, fonttitle=\bfseries, title={#1}, arc=3pt, boxrule=0.8pt, breakable}
+\newtcolorbox{profbox}[1]{colback=tealbg, colframe=tealaccent, fonttitle=\bfseries, title={#1}, arc=3pt, boxrule=0.8pt, breakable}
+\newtcolorbox{trapbox}[1]{colback=redbg, colframe=dangerred, fonttitle=\bfseries, title={#1}, arc=3pt, boxrule=0.8pt, breakable}
+
+\setlength{\parskip}{0.5em}
+\setlength{\parindent}{0pt}
+\setlist[itemize]{leftmargin=1.4em, itemsep=2pt, topsep=3pt}
+\setlist[enumerate]{leftmargin=1.6em, itemsep=2pt, topsep=3pt}
+
+\begin{document}
+
+\begin{tcolorbox}[colback=navy, colframe=navy, coltext=white, arc=4pt, boxrule=0pt, top=11pt, bottom=11pt, left=14pt, right=14pt]
+    {\small\texttt{ACCADEMIA LEARN --- CORSO UNIVERSITARIO: CSA EC COUNCIL}}\\[0.25cm]
+    {\LARGE\bfseries Lezione 04: Modulo 04 --- Incident Detection with SIEM}\\[0.25cm]
+    {\small\textcolor{cyan!70!white}{Dispensa Accademica \LaTeX/PDF $\bullet$ Sorgente: \texttt{docs/04\_incident\_detection\_siem.md}}}
+\end{tcolorbox}
+
+\tableofcontents
+\vspace{0.35cm}
+
+Il \textbf{SIEM (Security Information and Event Management)} è la piattaforma centrale del SOC. Questo modulo rappresenta il peso maggiore dell'esame CSA (\textasciitilde{}25\%) e copre architettura, pipeline di ingestione, normalizzazione, correlazione, use cases e riduzione dei falsi positivi.
+
+\section{1. Architettura e Pipeline SIEM}
+
+Un SIEM moderno combina \textbf{SIM} (archiviazione storica, reporting, compliance) e \textbf{SEM} (monitoraggio real-time, correlazione e alerting).
+
+\begin{lstlisting}
+[ Log Sources ] -> [ Collection ] -> [ Parsing & Normalization ] -> [ Aggregation & Enrichment ]
+     (Host,            (Agent /           (Common Schema:                (Deduplica, GeoIP,
+    Net, Cloud)       Agentless)          CEF / LEEF / ECS)               Asset DB, CTI)
+                                                                               |
+                                                                               v
+[ Dashboards & Ticketing ] <--- [ Alerting ] <--- [ Correlation Engine ] <--- [ Indexing/Storage ]
+\end{lstlisting}
+
+\subsection{Fasi Critiche della Pipeline}
+
+\begin{enumerate}
+  \item \textbf{Collection:} Raccolta \textbf{Agent-based} (software installato sull'endpoint, supporto buffering locale e filtri) vs \textbf{Agentless} (Syslog, WMI/WEF, API cloud).
+  \item \textbf{Parsing \& Normalization:} Estrazione dei campi da log eterogenei e mappatura verso uno schema comune (es. \texttt{src\_ip}, \texttt{dst\_ip}, \texttt{user}, \texttt{action}), utilizzando formati standard come \textbf{CEF} (Common Event Format) o \textbf{LEEF}.
+  \item \textbf{Aggregation (Deduplication):} Raggruppamento di eventi identici ravvicinati per ridurre volume di storage e carico di elaborazione (EPS --- \textit{Events Per Second}).
+  \item \textbf{Enrichment:} Aggiunta di contesto (criticità dell'asset da CMDB, reparto dell'utente da AD, reputazione IP da feed CTI).
+  \item \textbf{Correlation:} Applicazione di regole logiche o statistiche per collegare eventi separati in un alert significativo.
+\end{enumerate}
+
+\par\vspace{4pt}
+{\footnotesize
+\begin{tabularx}{\textwidth}{>{\raggedright\arraybackslash}p{0.20\textwidth} >{\raggedright\arraybackslash}p{0.22\textwidth} >{\raggedright\arraybackslash}p{0.24\textwidth} >{\raggedright\arraybackslash}X}
+\toprule
+\textbf{Modalità di Raccolta} & \textbf{Pro} & \textbf{Contro} & \textbf{Quando usarla} \\
+\midrule
+\textbf{Agent-Based} & Buffering locale, compressione, cifratura nativa, visibilità profonda & Overhead di gestione/aggiornamento agenti & Server critici, endpoint Windows/Linux \\
+\textbf{Agentless} & Nessun software sull'host, deploy rapido & Rischio perdita log se la rete cade (specie UDP), minor filtro & Apparati di rete (firewall, switch, router), SaaS via API \\
+\bottomrule
+\end{tabularx}}
+\par\vspace{4pt}
+\section{2. Regole di Correlazione e Use Cases Principali}
+
+Una regola di correlazione SIEM si basa tipicamente su uno dei seguenti approcci:
+
+\begin{itemize}
+  \item \textbf{Rule-Based (Soglia / Sequenza):} Es. \textit{N} tentativi di login falliti seguiti da un login riuscito dallo stesso IP in una finestra di 5 minuti.
+  \item \textbf{Vulnerability-Contextualized:} Correlazione tra un tentativo di attacco rilevato da IDS e la reale presenza della vulnerabilità sull'asset target (da scanner VA).
+  \item \textbf{Statistical / Behavioral (UEBA):} Rilevazione di deviazioni rispetto alla \textit{baseline} storica di un utente o host (es. accesso da posizione geografica impossibile o picco anomalo di dati trasferiti).
+\end{itemize}
+
+\subsection{Esempi Concettuali di Use Case SIEM}
+
+\begin{enumerate}
+  \item \textbf{Autenticazione Anomala:} Molteplici fallimenti su account diversi dalla stessa sorgente (\textit{password spraying}) o login riuscito dopo numerosi errori (\textit{brute-force}).
+  \item \textbf{Accesso Privilegiato Fuori Policy:} Uso di account amministrativi fuori orario lavorativo o su sistemi non autorizzati.
+  \item \textbf{Trasferimento Dati Anomalo:} Volume insolitamente alto di traffico in uscita verso destinazioni esterne non categorizzate.
+\end{enumerate}
+
+\begin{lstlisting}
+# Pseudo-query SIEM generica (stile SPL / KQL concettuale) per triage autenticazioni fallite
+index=auth_logs action="failure"
+| stats count as failed_attempts, dc(user) as distinct_users by src_ip
+| where failed_attempts >= 15 OR distinct_users >= 5
+| sort -failed_attempts
+\end{lstlisting}
+
+\begin{profbox}{Nota Accademica}
+\textbf{Trappola d'esame}: Prima di scrivere o attivare nuove regole di correlazione, assicurati sempre che \textbf{normalizzazione} e \textbf{sincronizzazione temporale (NTP)} funzionino correttamente; regole perfette su campi non normalizzati o timestamp disallineati producono falsi negativi.
+\end{profbox}
+
+\section{3. Matrice di Confusione e Riduzione dei Falsi Positivi}
+
+\par\vspace{4pt}
+{\footnotesize
+\begin{tabularx}{\textwidth}{>{\raggedright\arraybackslash}p{0.24\textwidth} >{\raggedright\arraybackslash}p{0.28\textwidth} >{\raggedright\arraybackslash}X}
+\toprule
+\textbf{Classificazione} & \textbf{Minaccia Reale Presente} & \textbf{Nessuna Minaccia Reale} \\
+\midrule
+\textbf{Alert Generato} & \textbf{True Positive (TP)} --- Rilevazione corretta & \textbf{False Positive (FP)} --- Falso allarme (rumore) \\
+\textbf{Nessun Alert} & \textbf{False Negative (FN)} --- Minaccia mancata (rischio critico) & \textbf{True Negative (TN)} --- Traffico normale ignorato \\
+\bottomrule
+\end{tabularx}}
+\par\vspace{4pt}
+\subsection{Tecniche di SIEM Tuning}
+
+\begin{itemize}
+  \item \textbf{Baseline \& Whitelisting Mirato:} Escludere account di servizio noti o scanner di vulnerabilità autorizzati (usando combinazioni specifiche come \texttt{src\_ip + user + finestra oraria}, mai esclusioni troppo ampie).
+  \item \textbf{Aggiustamento delle Soglie:} Calibrare conteggi e finestre temporali in base ai volumi reali dell'organizzazione.
+  \item \textbf{Asset Criticality Weighting:} Aumentare la priorità degli alert che coinvolgono Domain Controller, database finanziari o server esposti.
+  \item \textbf{Feedback Loop Tier 1 $\rightarrow$ Engineering:} Ogni chiusura di FP ricorrente deve generare una richiesta di tuning della regola.
+\end{itemize}
+
+\begin{profbox}{Nota Accademica}
+\textbf{Trappola d'esame}: Un \textbf{False Negative (FN)} è operativamente più pericoloso di un \textbf{False Positive (FP)} perché implica una compromissione reale non rilevata; tuttavia, un eccesso incontrollato di FP porta all'\textit{alert fatigue}, che indirettamente causa FN.
+\end{profbox}
+
+\section{4. Checklist Rapida Modulo 04}
+
+\begin{itemize}
+  \item [ ] Conosco l'ordine esatto della pipeline SIEM (Collection $\rightarrow$ Parsing/Normalization $\rightarrow$ Aggregation/Enrichment $\rightarrow$ Correlation $\rightarrow$ Alerting).
+  \item [ ] So scegliere tra raccolta Agent-based e Agentless.
+  \item [ ] Distinguo TP, FP, TN, FN e conosco le tecniche corrette di tuning senza creare punti ciechi.
+  \item [ ] Comprendo il ruolo di UEBA e della correlazione basata su contesto di vulnerabilità.
+\end{itemize}
+
+
+\end{document}

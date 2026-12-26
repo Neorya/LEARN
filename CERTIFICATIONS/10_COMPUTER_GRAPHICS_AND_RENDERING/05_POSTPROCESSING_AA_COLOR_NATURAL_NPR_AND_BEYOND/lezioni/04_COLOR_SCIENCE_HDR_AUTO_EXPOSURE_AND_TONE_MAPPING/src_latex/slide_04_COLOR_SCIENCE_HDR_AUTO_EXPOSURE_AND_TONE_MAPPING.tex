@@ -1,0 +1,217 @@
+\documentclass[aspectratio=169,10pt]{beamer}
+\usetheme{Madrid}
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage[italian]{babel}
+\usepackage{lmodern}
+\usepackage{booktabs}
+\usepackage{tabularx}
+\usepackage{array}
+\usepackage{xcolor}
+\usepackage{listings}
+
+\definecolor{navy}{HTML}{0F172A}
+\definecolor{academicblue}{HTML}{1D4ED8}
+\definecolor{tealaccent}{HTML}{0F766E}
+\definecolor{warmorange}{HTML}{C2410C}
+\definecolor{softbg}{HTML}{F1F5F9}
+
+\setbeamercolor{palette primary}{bg=navy,fg=white}
+\setbeamercolor{palette secondary}{bg=academicblue,fg=white}
+\setbeamercolor{palette tertiary}{bg=tealaccent,fg=white}
+\setbeamercolor{structure}{fg=academicblue}
+\setbeamercolor{frametitle}{bg=navy,fg=white}
+\setbeamercolor{title}{bg=navy,fg=white}
+\setbeamercolor{block title}{bg=academicblue,fg=white}
+\setbeamercolor{block body}{bg=softbg,fg=black}
+\setbeamercolor{block title example}{bg=tealaccent,fg=white}
+\setbeamercolor{block title alerted}{bg=warmorange,fg=white}
+\setbeamertemplate{navigation symbols}{}
+
+\lstset{
+    basicstyle=\ttfamily\scriptsize,
+    backgroundcolor=\color{softbg},
+    frame=single,
+    rulecolor=\color{navy!25},
+    breaklines=true,
+    columns=fullflexible
+}
+
+\title[05 POSTPROCESSING AA COLOR --- Lez. 04]{Lezione 04: 04 --- Color Science, HDR, Auto-Exposure \& Tone Mapping (Reinhard, Uncharted 2, ACES Filmic \& AgX)}
+\subtitle{Corso Universitario --- 05 POSTPROCESSING AA COLOR NATURAL NPR AND BEYOND}
+\author[Accademia LEARN]{Accademia LEARN}
+\institute[LEARN]{Materiale Didattico Ufficiale}
+\date{A.A. 2026/2027}
+
+\begin{document}
+
+\begin{frame}
+    \titlepage
+\end{frame}
+
+\begin{frame}{Agenda della Lezione 04}
+    \begin{enumerate}
+        \item 1. Fondamenti di Color Science: CIE 1931 XYZ e Spazi Colore
+        \item 2. Auto-Exposure (Eye Adaptation) via Istogramma in Compute Shader
+        \item 3. Curve di Tone Mapping: da Reinhard ad ACES Filmic e AgX
+    \end{enumerate}
+\end{frame}
+
+\begin{frame}[fragile,allowframebreaks]{1. Fondamenti di Color Science: CIE 1931 XYZ e Spazi Colore}
+La luce fisica è uno \textbf{spettro continuo di lunghezze d'onda} \$\textbackslash{}lambda \textbackslash{}in [380, 750]\textbackslash{}text\{ nm\}\$. L'occhio umano possiede tre tipi di coni (L, M, S) che proiettano questo spettro infinito-dimensionale in uno spazio tristimolo 3D. Nel 1931 la CIE ha definito lo spazio di riferimento \textbf{CIE 1931 XYZ}, dove \$Y\$ corrisponde direttamente alla \textbf{luminanza} percepita e le coordinate cromatiche \$(x, y) = \textbackslash{}left(\textbackslash{}frac\{X\}\{X+Y+Z\}, \textbackslash{}frac\{Y\}\{X+Y+Z\}\textbackslash{}right)\$ formano il celebre diagramma a ferro di cavallo (\textit{chromaticity diagram}).\par\smallskip
+Uno \textbf{spazio colore RGB} è definito in modo univoco da \textbf{tre componenti}:\par\smallskip
+\begin{enumerate}
+  \item \textbf{Primari cromatici} (coordinate \$(x, y)\$ di R, G, B nel diagramma CIE 1931 --- definiscono il \textbf{Gamut}, cioè il triangolo di colori riproducibili).
+  \item \textbf{Punto di Bianco (White Point)} (es. \texttt{D65} $\approx$ 6504 K per sRGB/Rec.709/Rec.2020, \texttt{D60} per ACES).
+  \item \textbf{Transfer Function} (curva \textbf{EOTF / OETF}, che mappa valori codificati \texttt{[0, 1]} in luce lineare e viceversa).
+\end{enumerate}
+\medskip\textbf{\textcolor{academicblue}{Confronto tra gli Spazi Colore Fondamentali}}\par\smallskip
+\par\vspace{4pt}
+{\scriptsize
+\begin{tabularx}{\textwidth}{>{\raggedright\arraybackslash}p{0.16\textwidth} >{\raggedright\arraybackslash}X >{\raggedright\arraybackslash}X >{\raggedright\arraybackslash}X >{\raggedright\arraybackslash}X}
+\toprule
+\textbf{Spazio Colore} & \textbf{Gamut (Primari)} & \textbf{White Point} & \textbf{Transfer Function} & \textbf{Uso Principale} \\
+\midrule
+\textbf{sRGB / Rec.709} & Standard SDR (\textasciitilde{}35\% del visibile CIE) & D65 & Piecewise (\$\textbackslash{}gamma \textbackslash{}approx 2.2\$) & Monitor SDR, web, texture albedo (\texttt{SRGB8\_ALPHA8}) \\
+\textbf{Linear Rec.709} & Identico a sRGB & D65 & Lineare (\$\textbackslash{}gamma = 1.0\$) & \textbf{Working Space} standard nei motori real-time \\
+\textbf{Display P3} & Wide Gamut (\textasciitilde{}45\% CIE, +25\% vs sRGB) & D65 & sRGB / 2.2 & Display Apple, cinema digitale DCI-P3, smartphone moderni \\
+\textbf{Rec.2020 (BT.2020)} & Ultra-Wide Gamut (\textasciitilde{}75\% CIE) & D65 & \textbf{PQ (ST.2084)} o \textbf{HLG} & TV/Monitor \textbf{HDR10} e Dolby Vision \\
+\textbf{ACEScg (AP1)} & Molto ampio (include quasi tutto Rec.2020) & D60 & Lineare (\$\textbackslash{}gamma = 1.0\$) & \textbf{Working Space cinematografico} VFX/CGI (Unreal, Blender, Arnold) \\
+\textbf{ACES2065-1 (AP0)} & Copre il 100\% dello spettro umano CIE & D60 & Lineare (\$\textbackslash{}gamma = 1.0\$) & Archiviazione e interscambio master cinematografico (EXR) \\
+\bottomrule
+\end{tabularx}}
+\par\vspace{4pt}
+\medskip\textbf{\textcolor{academicblue}{Perché il Rendering DEVE Avvenire in Spazio Lineare?}}\par\smallskip
+La percezione umana della luminosità è non-lineare (legge di Weber-Fechner / Stevens: siamo molto più sensibili alle differenze nelle ombre che nelle alte luci). Per sfruttare bene soli 8 bit per canale (\texttt{0--255}), sRGB applica una compressione simile a \$V\_\{\textbackslash{}text\{sRGB\}\} \textbackslash{}approx L\^{}\{1/2.2\}\$ (OETF).\par\smallskip
+Se esegui calcoli fisici di luce (somma di due luci, attenuazione \$1/d\^{}2\$, BRDF PBR, interpolazione di mipmap o alpha blending) direttamente su valori sRGB \textbf{senza linearizzarli}:\par\smallskip
+\begin{itemize}
+  \item \texttt{0.5 + 0.5} in sRGB equivale a \texttt{0.214 + 0.214 = 0.428} in luce lineare, ma viene interpretato come \texttt{1.0} lineare --- oltre il doppio della luce reale!
+  \item I terminatori d'ombra diventano duri, le sfumature di luce appaiono "fangose" e le texture lontane (mipmap) si scuriscono.
+\end{itemize}
+\textbf{Regola d'oro della pipeline}:\par\smallskip
+\begin{enumerate}
+  \item \textbf{Input}: carica le texture di colore come \texttt{SRGB} (la GPU applica la EOTF sRGB$\rightarrow$Linear \textit{gratuitamente} in hardware prima del filtraggio bilineare!). Non marcare mai \texttt{SRGB} le normal map, roughness, metallic o heightmap.
+  \item \textbf{Lighting \& Post-Processing}: tutto in \textbf{Linear HDR} (\texttt{R11G11B10F} / \texttt{RGBA16F}), preferibilmente in \textbf{Linear Rec.709} o \textbf{ACEScg (AP1)}.
+  \item \textbf{Output}: applica Tone Mapping e abilita la conversione hardware \texttt{GL\_FRAMEBUFFER\_SRGB} / swapchain \texttt{VK\_FORMAT\_B8G8R8A8\_SRGB} (per SDR) oppure applica \textbf{PQ ST.2084} su \texttt{RGB10A2\_UNORM} in spazio \textbf{Rec.2020} (per output HDR10 fino a 1000--4000 nits).
+\end{enumerate}
+\end{frame}
+
+\begin{frame}[fragile,allowframebreaks]{2. Auto-Exposure (Eye Adaptation) via Istogramma in Compute Shader}
+Nel mondo reale la luminanza spazia da \$10\^{}\{-3\}\textbackslash{}text\{ cd/m\}\^{}2\$ (notte stellata) a \$10\^{}5\textbackslash{}text\{ cd/m\}\^{}2\$ (sole diretto): oltre \textbf{8 ordini di grandezza}. Un sensore fotografico o l'occhio umano si adatta continuamente variando l'esposizione.\par\smallskip
+\medskip\textbf{\textcolor{academicblue}{Il Limite della Media Geometrica Naive (Mip Chain Average)}}\par\smallskip
+Calcolare la media della log-luminanza facendo downsampling dell'intera immagine fino a \texttt{1x1} ha un difetto serio: una singola sorgente luminosissima (es. il sole o un'esplosione) o enormi bordi neri (es. una finestra in una stanza buia) falsano pesantemente l'esposizione media.\par\smallskip
+\medskip\textbf{\textcolor{academicblue}{Soluzione AAA: Istogramma di Log-Luminanza in Compute Shader (256 Bin)}}\par\smallskip
+Usata in Unreal Engine, Frostbite e \textit{Alex Tardif / Bruno Opsenica}:\par\smallskip
+\medskip\textbf{\textcolor{academicblue}{Pass 1 --- Costruzione Istogramma (\texttt{Compute Shader}, workgroup \texttt{16x16} = 256 thread)}}\par\smallskip
+\begin{enumerate}
+  \item Ogni thread legge un pixel HDR, ne calcola la luminanza \$Y = \textbackslash{}text\{dot\}(\textbackslash{}mathbf\{c\}, (0.2126, 0.7152, 0.0722))\$.
+  \item Mappa \$\textbackslash{}log\_2(Y)\$ nell'intervallo \$[\textbackslash{}text\{minLogLum\}, \textbackslash{}text\{maxLogLum\}]\$ (es. \texttt{[-10.0, +12.0]} EV) in un indice di bin \$b \textbackslash{}in [1, 255]\$ (il bin \texttt{0} raccoglie i pixel neri \$Y < \textbackslash{}epsilon\$).
+  \item Incrementa il contatore del bin in **Shared Memory (\texttt{groupshared uint histShared[256]})** tramite \texttt{atomicAdd}, riducendo la contesa in VRAM di 256x!
+  \item Dopo \texttt{barrier()}, ogni thread accumula il proprio bin condiviso nel buffer globale SSBO con un singolo \texttt{atomicAdd}.
+\end{enumerate}
+\medskip\textbf{\textcolor{academicblue}{Pass 2 --- Riduzione Istogramma, Scarto Outlier e Adattamento Temporale (\texttt{1x1x1} Compute Shader)}}\par\smallskip
+\begin{enumerate}
+  \item \textbf{Percentile Clamping}: ignora il \textbf{5--10\% più scuro} e il \textbf{5--15\% più luminoso} dell'istogramma (scartando automaticamente sole, lampioni e ombre nere totali!).
+  \item Calcola la log-luminanza media ponderata dei soli bin centrali e riconverte in luminanza media \$Y\_\{\textbackslash{}text\{avg\}\} = 2\^{}\{\textbackslash{}bar\{L\}\}\$.
+  \item \textbf{Adattamento temporale esponenziale} (asimmetrico: più veloce quando si esce al sole, più lento quando si entra al buio, esattamente come la pupilla e i bastoncelli umani):
+\end{enumerate}
+\$\$Y\_\{\textbackslash{}text\{adapted\}\}(t) = Y\_\{\textbackslash{}text\{adapted\}\}(t-1) + \textbackslash{}left(Y\_\{\textbackslash{}text\{target\}\} - Y\_\{\textbackslash{}text\{adapted\}\}(t-1)\textbackslash{}right) \textbackslash{}cdot \textbackslash{}left(1 - e\^{}\{-\textbackslash{}Delta t \textbackslash{}cdot \textbackslash{}tau\}\textbackslash{}right)\$\$\par\smallskip
+\begin{enumerate}
+  \item *\textit{Modello Fisico EV100 (Sébastien Lagarde --- }Moving Frostbite to PBR\textit{)}*: converte \$Y\_\{\textbackslash{}text\{adapted\}\}\$ in valore d'esposizione fotografico \$\textbackslash{}text\{EV\}\_\{100\}\$ e moltiplicatore di esposizione lineare (con key value di grigio medio al 18\%):
+\end{enumerate}
+\$\$\textbackslash{}text\{EV\}\_\{100\} = \textbackslash{}log\_2\textbackslash{}left(\textbackslash{}frac\{Y\_\{\textbackslash{}text\{adapted\}\} \textbackslash{}cdot 100\}\{12.5\}\textbackslash{}right), \textbackslash{}qquad L\_\{\textbackslash{}max\} = 1.2 \textbackslash{}cdot 2\^{}\{\textbackslash{}text\{EV\}\_\{100\}\}, \textbackslash{}qquad \textbackslash{}text\{Exposure\} = \textbackslash{}frac\{1.0\}\{L\_\{\textbackslash{}max\}\}\$\$\par\smallskip
+Prima del Tone Mapping si applica semplicemente \texttt{vec3 exposedHDR = sceneHDR * exposure;}.\par\smallskip
+\end{frame}
+
+\begin{frame}[fragile,allowframebreaks]{3. Curve di Tone Mapping: da Reinhard ad ACES Filmic e AgX}
+Il \textbf{Tone Mapping Operator (TMO)} comprime la gamma dinamica HDR \$[0, +\textbackslash{}infty)\$ nell'intervallo visualizzabile dal display \$[0, 1]\$ (per SDR) preservando contrasto, percezione dei colori saturi e roll-off naturale delle alte luci.\par\smallskip
+\medskip\textbf{\textcolor{academicblue}{3.1 Reinhard (2002) --- Semplice ma "Slavato"}}\par\smallskip
+\begin{itemize}
+  \item \textbf{Reinhard semplice}: \$T(x) = \textbackslash{}frac\{x\}\{1 + x\}\$
+  \item \textbf{Extended Reinhard} (con punto di bianco \$L\_w\$): \$T(x) = \textbackslash{}frac\{x \textbackslash{}left(1 + \textbackslash{}frac\{x\}\{L\_w\^{}2\}\textbackslash{}right)\}\{1 + x\}\$
+  \item \textbf{Limiti}: applicato per-canale desatura e appiattisce drasticamente il contrasto (\textit{washed-out look}); manca completamente il \textit{toe} (schiacciamento morbido dei neri) tipico della pellicola cinematografica.
+\end{itemize}
+\medskip\textbf{\textcolor{academicblue}{3.2 Uncharted 2 Filmic (John Hable, GDC 2010)}}\par\smallskip
+Prima curva analitica cinematografica a "S" adottata massicciamente nei videogiochi: combina un \textbf{Toe} (contrasto ricco nelle ombre), una \textbf{sezione lineare} (toni medi fedeli) e una \textbf{Shoulder} (compressione morbida delle alte luci):\par\smallskip
+\$\$f(x) = \textbackslash{}frac\{x(Ax + CB) + DE\}\{x(Ax + B) + DF\} - \textbackslash{}frac\{E\}\{F\}, \textbackslash{}qquad T(x) = \textbackslash{}frac\{f(\textbackslash{}text\{ExposureBias\} \textbackslash{}cdot x)\}\{f(W)\}\$\$\par\smallskip
+\begin{itemize}
+  \item \textbf{Pro}: contrasto cinematografico immediato, parametri artistici regolabili (\texttt{A..F}, \texttt{W}).
+  \item \textbf{Contro}: applicata \textbf{per-canale} senza gestione dello spazio colore, distorce le tonalità sature ad alte intensità (es. rosso saturo vira al giallo/arancio innaturale).
+\end{itemize}
+\medskip\textbf{\textcolor{academicblue}{3.3 ACES Filmic (Academy Color Encoding System)}}\par\smallskip
+Standard dell'industria cinematografica (AMPAS) composto da \textbf{RRT} (\textit{Reference Rendering Transform}, simulazione ottica della pellicola) + \textbf{ODT} (\textit{Output Device Transform}, adattamento al display sRGB o Rec.2020 PQ).\par\smallskip
+In real-time si usano due approssimazioni celebri:\par\smallskip
+\begin{enumerate}
+  \item \textbf{Krzysztof Narkowicz (2015)} --- fit razionale super-veloce (1 riga, leggermente sovrasaturo):
+\end{enumerate}
+\begin{lstlisting}
+   vec3 ACESFilmNarkowicz(vec3 x) {
+       const float a = 2.51, b = 0.03, c = 2.43, d = 0.59, e = 0.14;
+       return clamp((x * (a * x + b)) / (x * (c * x + d) + e), 0.0, 1.0);
+   }
+\end{lstlisting}
+\begin{enumerate}
+  \item \textbf{Stephen Hill (Baking Lab)} --- molto più fedele all'RRT+ODT ufficiale: applica una matrice \texttt{sRGB -> ACES AP1 (RRT)}, la curva razionale \texttt{RRTAndODTFit}, e la matrice inversa \texttt{ACES AP1 -> sRGB}.
+\end{enumerate}
+\medskip\textbf{\textcolor{academicblue}{Il Difetto Noto di ACES: il "Notorious 6" (Hue Skew)}}\par\smallskip
+Nonostante il look estremamente cinematografico, ACES Filmic soffre di \textbf{hue skew} su luci neon/emissive molto intense:\par\smallskip
+\begin{itemize}
+  \item Il \textbf{blu puro} saturo ad alta energia tende a virare bruscamente al \textbf{viola/magenta} (o a clippare in blu elettrico).
+  \item Il \textbf{rosso intenso} (fuoco, laser, spade laser) vira bruscamente al \textbf{giallo/arancio} invece di sfumare dolcemente verso il bianco.
+  \item Il \textbf{verde} vira al \textbf{ciano/giallo}.
+\end{itemize}
+\medskip\textbf{\textcolor{academicblue}{3.4 AgX (Troy Sobotka --- Blender 4.0+, Modern Real-Time Engines)}}\par\smallskip
+Progettato specificamente per superare i limiti cromatici di ACES e Filmic, \textbf{AgX} è oggi considerato lo stato dell'arte per il rendering PBR e stilizzato moderno.\par\smallskip
+\medskip\textbf{\textcolor{academicblue}{Come Funziona AgX (Architettura in 4 Fasi)}}\par\smallskip
+\begin{enumerate}
+  \item \textbf{Inset Matrix (Desaturazione Preventiva + Rotazione Cromaticità)}: moltiplica il colore lineare per una matrice 3x3 che "restringe" i primari verso l'interno del gamut (aggiungendo una piccola frazione degli altri canali) e applica lievi rotazioni di tinta (\textit{inset}). In questo modo, anche un rosso puro \texttt{(100, 0, 0)} possiede componenti G e B non nulle prima della curva!
+  \item \textbf{Log2 Encoding}: comprime la gamma dinamica lineare in stop logaritmici normalizzati (tipicamente da \texttt{-12.47393} a \texttt{+4.026069} EV).
+  \item \textbf{Sigmoid Contrast Curve}: applica una curva a S morbida (approssimabile con un polinomio di grado 6 in shader real-time, senza LUT).
+  \item \textbf{Outset Matrix (Ripristino Saturazione nei Toni Medi)}: ri-espande i colori nei toni medi mantenendo un \textbf{path-to-white perfettamente uniforme e privo di hue-skew} nelle alte luci!
+\end{enumerate}
+\begin{lstlisting}
+// Approssimazione analitica real-time di AgX (Benjamin Wrensch / Troy Sobotka)
+vec3 agxDefaultContrastApprox(vec3 x) {
+    vec3 x2 = x * x;
+    vec3 x4 = x2 * x2;
+    return + 15.5     * x4 * x2
+           - 40.14    * x4 * x
+           + 31.96    * x4
+           - 6.868    * x2 * x
+           + 0.4298   * x2
+           + 0.1191   * x
+           - 0.00232;
+}
+
+vec3 agxToneMapping(vec3 val) {
+    // 1. Inset matrix (Linear sRGB -> AgX working space)
+    const mat3 agx_mat = mat3(
+# ...
+\end{lstlisting}
+\medskip\textbf{\textcolor{academicblue}{Tabella Comparativa dei Tone Mapper}}\par\smallskip
+\par\vspace{4pt}
+{\scriptsize
+\begin{tabularx}{\textwidth}{>{\raggedright\arraybackslash}p{0.16\textwidth} >{\raggedright\arraybackslash}X >{\raggedright\arraybackslash}X >{\raggedright\arraybackslash}X >{\raggedright\arraybackslash}X}
+\toprule
+\textbf{Operatore} & \textbf{Contrasto Ombre (Toe)} & \textbf{Comportamento Alte Luci (Path to White)} & \textbf{Hue Preservation (Luci Neon/Fuoco)} & \textbf{Costo GPU} \\
+\midrule
+\textbf{Reinhard} & Basso (slavato) & Desatura troppo presto & Mediocre (grigio spento) & Minimo \\
+\textbf{Uncharted 2} & Alto (cinematografico) & Buona shoulder & Media (rosso $\rightarrow$ giallo) & Basso \\
+\textbf{ACES Filmic} & Molto alto (pieno) & Shoulder filmica intensa & Bassa sui primari estremi (Notorious 6) & Basso \\
+\textbf{AgX} & Equilibrato (estendibile con \textit{Punchy Look}) & \textbf{Eccellente} (sfuma morbidamente al bianco) & \textbf{Stato dell'arte} (nessuno skew su blu/rosso) & Basso \\
+\bottomrule
+\end{tabularx}}
+\par\vspace{4pt}
+\end{frame}
+
+\begin{frame}{Riepilogo e Prossimi Passi}
+    \begin{exampleblock}{Metodo di Studio Universitario}
+        \begin{enumerate}
+            \item Rileggi la \textbf{Dispensa PDF} completa e gli appunti Markdown del capitolo.
+            \item Esegui i laboratori pratici nella cartella \texttt{labs/} del corso.
+            \item Mettiti alla prova con i quesiti in \texttt{exam\_prep/} (se presenti) e consulta i testi in \texttt{BOOKS\_FREE\_PDF/}.
+        \end{enumerate}
+    \end{exampleblock}
+\end{frame}
+
+\end{document}

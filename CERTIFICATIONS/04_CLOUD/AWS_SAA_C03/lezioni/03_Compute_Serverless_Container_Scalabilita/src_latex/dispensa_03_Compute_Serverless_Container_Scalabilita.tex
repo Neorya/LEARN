@@ -1,0 +1,277 @@
+\documentclass[11pt,a4paper]{article}
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage[italian]{babel}
+\usepackage{lmodern}
+\usepackage[margin=2.0cm, headheight=15pt]{geometry}
+\usepackage{xcolor}
+\usepackage[most]{tcolorbox}
+\usepackage{listings}
+\usepackage{fancyhdr}
+\usepackage{hyperref}
+\usepackage{booktabs}
+\usepackage{tabularx}
+\usepackage{array}
+\usepackage{enumitem}
+
+\definecolor{navy}{HTML}{0F172A}
+\definecolor{academicblue}{HTML}{1D4ED8}
+\definecolor{tealaccent}{HTML}{0F766E}
+\definecolor{warmorange}{HTML}{C2410C}
+\definecolor{dangerred}{HTML}{B91C1C}
+\definecolor{slate}{HTML}{334155}
+\definecolor{codebg}{HTML}{F8FAFC}
+\definecolor{bluebg}{HTML}{EFF6FF}
+\definecolor{tealbg}{HTML}{F0FDFA}
+\definecolor{warnbg}{HTML}{FFF7ED}
+\definecolor{redbg}{HTML}{FEF2F2}
+
+\hypersetup{colorlinks=true, linkcolor=academicblue, urlcolor=tealaccent}
+\lstset{
+    basicstyle=\ttfamily\footnotesize,
+    backgroundcolor=\color{codebg},
+    frame=single,
+    rulecolor=\color{slate!30},
+    breaklines=true,
+    columns=fullflexible,
+    keepspaces=true,
+    xleftmargin=4pt,
+    xrightmargin=4pt
+}
+
+\pagestyle{fancy}\fancyhf{}
+\fancyhead[L]{\textcolor{slate}{\small\textbf{AWS SAA C03 --- Lezione 03}}}
+\fancyhead[R]{\textcolor{slate}{\small Capitolo 03 --- Compute, Load Balancing, Serverless e Con...}}
+\fancyfoot[C]{\textcolor{slate}{\small Accademia LEARN --- Pagina \thepage}}
+\renewcommand{\headrulewidth}{0.4pt}
+
+\newtcolorbox{defbox}[1]{colback=bluebg, colframe=academicblue, fonttitle=\bfseries, title={#1}, arc=3pt, boxrule=0.8pt, breakable}
+\newtcolorbox{profbox}[1]{colback=tealbg, colframe=tealaccent, fonttitle=\bfseries, title={#1}, arc=3pt, boxrule=0.8pt, breakable}
+\newtcolorbox{trapbox}[1]{colback=redbg, colframe=dangerred, fonttitle=\bfseries, title={#1}, arc=3pt, boxrule=0.8pt, breakable}
+
+\setlength{\parskip}{0.5em}
+\setlength{\parindent}{0pt}
+\setlist[itemize]{leftmargin=1.4em, itemsep=2pt, topsep=3pt}
+\setlist[enumerate]{leftmargin=1.6em, itemsep=2pt, topsep=3pt}
+
+\begin{document}
+
+\begin{tcolorbox}[colback=navy, colframe=navy, coltext=white, arc=4pt, boxrule=0pt, top=11pt, bottom=11pt, left=14pt, right=14pt]
+    {\small\texttt{ACCADEMIA LEARN --- CORSO UNIVERSITARIO: AWS SAA C03}}\\[0.25cm]
+    {\LARGE\bfseries Lezione 03: Capitolo 03 --- Compute, Load Balancing, Serverless e Container}\\[0.25cm]
+    {\small\textcolor{cyan!70!white}{Dispensa Accademica \LaTeX/PDF $\bullet$ Sorgente: \texttt{docs/03\_Compute\_Serverless\_Container\_Scalabilita.md}}}
+\end{tcolorbox}
+
+\tableofcontents
+\vspace{0.35cm}
+
+\begin{profbox}{Nota Accademica}
+\textbf{Domini coperti}: Dominio 2 (\textit{Resilient}), Dominio 3 (\textit{High-Performing}), Dominio 4 (\textit{Cost-Optimized}).
+\end{profbox}
+
+\section{1. Amazon EC2: Famiglie, Modelli d'Acquisto e Placement Groups}
+
+\subsection{Famiglie di Istanze EC2}
+
+\par\vspace{4pt}
+{\footnotesize
+\begin{tabularx}{\textwidth}{>{\raggedright\arraybackslash}p{0.24\textwidth} >{\raggedright\arraybackslash}p{0.28\textwidth} >{\raggedright\arraybackslash}X}
+\toprule
+\textbf{Prefisso} & \textbf{Categoria} & \textbf{Caso d'Uso Tipico} \\
+\midrule
+\textbf{T3 / T4g / M6i / M7g} & General Purpose & Web server, microservizi, piccoli DB (T = burstable CPU credits; \texttt{g} = \textbf{AWS Graviton} ARM più economico e performante) \\
+\textbf{C6i / C7g} & Compute Optimized & Batch processing, HPC, gaming server, media transcoding, ML inference CPU \\
+\textbf{R6i / X2idn / U-}* & Memory Optimized & Database in-memory (Redis/SAP HANA), analisi real-time big data \\
+\textbf{I4i / D3 / H1} & Storage Optimized & Database NoSQL (Cassandra/MongoDB), Elasticsearch, data warehousing ad altissimo IOPS locale (NVMe Instance Store) \\
+\textbf{P4 / P5 / G5 / Inf2} & Accelerated Computing & Deep Learning training (GPU/Trainium), inference (Inferentia), rendering 3D \\
+\bottomrule
+\end{tabularx}}
+\par\vspace{4pt}
+\subsection{Modelli d'Acquisto EC2 (Matrice Costi)}
+
+\par\vspace{4pt}
+{\footnotesize
+\begin{tabularx}{\textwidth}{>{\raggedright\arraybackslash}p{0.20\textwidth} >{\raggedright\arraybackslash}p{0.22\textwidth} >{\raggedright\arraybackslash}p{0.24\textwidth} >{\raggedright\arraybackslash}X}
+\toprule
+\textbf{Modello} & \textbf{Sconto} & \textbf{Impegno} & \textbf{Quando Sceglierlo all'Esame} \\
+\midrule
+\textbf{On-Demand} & 0\% & Nessuno & Carichi imprevedibili, breve termine, non interrompibili \\
+\textbf{Compute Savings Plans} & Fino al 66\% & 1 o 3 anni (\textbackslash{}\$/ora) & \textbf{Scelta più flessibile}: copre EC2 (qualsiasi famiglia/Region/OS), \textbf{Fargate} e \textbf{Lambda} \\
+\textbf{EC2 Instance Savings Plans} & Fino al 72\% & 1 o 3 anni & Massimo sconto per una famiglia EC2 fissa in una specifica Region (es. M6i in \texttt{eu-west-1}) \\
+\textbf{Reserved Instances (Standard / Convertible)} & Fino al 72\% / 66\% & 1 o 3 anni & Steady-state prevedibile; \textit{Scheduled RI} deprecate. Con Capacity Reservation se Zonal RI \\
+\textbf{Spot Instances} & Fino al \textbf{90\%} & Nessuno (preavviso \textbf{2 min} di interruzione) & Batch fault-tolerant, stateless web tier (misto con On-Demand in ASG), CI/CD, Big Data (EMR), rendering \\
+\textbf{Dedicated Hosts} & --- & Server fisico dedicato & \textbf{BYOL} (Bring Your Own License per socket/core: Windows Server, SQL Server, Oracle) o requisiti compliance severi \\
+\textbf{Dedicated Instances} & --- & Hardware non condiviso & Isolamento hardware senza bisogno di visibilità su socket/core fisici \\
+\textbf{On-Demand Capacity Reservations} & 0\% & Nessuno & Prenotare capacità garantita in una specifica AZ (senza sconto, combinabile con Savings Plans) \\
+\bottomrule
+\end{tabularx}}
+\par\vspace{4pt}
+\subsection{EC2 Placement Groups}
+
+\begin{enumerate}
+  \item \textbf{Cluster}: Istanze vicine nello stesso rack/AZ. \textbf{Massima banda (fino a 100 Gbps) e minima latenza} di rete. Rischio: fallimento simultaneo del rack. Uso: \textbf{HPC, Big Data, trading ad alta frequenza}.
+  \item \textbf{Spread}: Ogni istanza su hardware fisico distinto (rack separati). Limite: \textbf{max 7 istanze per AZ}. Uso: applicazioni critiche con poche istanze che non devono mai condividere hardware.
+  \item \textbf{Partition}: Istanze divise in partizioni logiche (max 7 partizioni per AZ), ciascuna su rack separati; più istanze per partizione. Uso: workload distribuiti grandi (\textbf{HDFS, HBase, Cassandra, Kafka}).
+\end{enumerate}
+
+\section{2. Elastic Load Balancing (ELB) e Auto Scaling}
+
+\subsection{Confronto ALB vs NLB vs GWLB}
+
+\par\vspace{4pt}
+{\footnotesize
+\begin{tabularx}{\textwidth}{>{\raggedright\arraybackslash}p{0.20\textwidth} >{\raggedright\arraybackslash}p{0.22\textwidth} >{\raggedright\arraybackslash}p{0.24\textwidth} >{\raggedright\arraybackslash}X}
+\toprule
+\textbf{Caratteristica} & \textbf{Application Load Balancer (ALB)} & \textbf{Network Load Balancer (NLB)} & \textbf{Gateway Load Balancer (GWLB)} \\
+\midrule
+\textbf{Livello OSI} & \textbf{Layer 7} (HTTP, HTTPS, gRPC, WebSocket) & \textbf{Layer 4} (TCP, UDP, TLS) & \textbf{Layer 3 / 4} (IP / protocollo GENEVE porta 6081) \\
+\textbf{Routing avanzato} & Path (\texttt{/api/*}), Host (\texttt{app.esempio.it}), Header, Query String & Solo porta/protocollo & Inoltro trasparente a appliance virtuali \\
+\textbf{IP statici / Elastic IP} & No (usa DNS; usa Global Accelerator se servono IP statici) & \textbf{Sì} (1 IP statico/EIP per AZ) & N/A \\
+\textbf{Prestazioni} & Ottime (HTTP/2, WAF, Cognito/OIDC auth integrata) & \textbf{Estreme}: milioni di req/sec, latenza ultra-bassa & Scalatura trasparente firewall/IDS/IPS di terze parti \\
+\textbf{Target supportati} & EC2, IP, \textbf{Lambda}, ECS & EC2, IP, \textbf{ALB} & Virtual Appliances (Palo Alto, Fortinet, Suricata) \\
+\bottomrule
+\end{tabularx}}
+\par\vspace{4pt}
+\begin{profbox}{Nota Accademica}
+\textbf{X-Forwarded-For}: L'ALB termina la connessione HTTP; l'IP reale del client è nell'header \texttt{X-Forwarded-For}. L'NLB preserva nativamente l'IP sorgente del client (con target Instance ID).
+\end{profbox}
+
+\subsection{EC2 Auto Scaling Group (ASG) Policies}
+
+\begin{itemize}
+  \item \textbf{Target Tracking}: Scelta di default più semplice (es. mantieni \texttt{ALBRequestCountPerTarget} = 1000 o CPU = 50\%).
+  \item \textbf{SQS Queue Depth Scaling}: Per worker che processano una coda SQS, usa la metrica \texttt{ApproximateNumberOfMessagesVisible} (o \textit{Backlog per instance}) con Target Tracking.
+  \item \textbf{Health Check Type}: Imposta sempre \texttt{ELB} (oltre a \texttt{EC2}) quando l'ASG è dietro un Load Balancer, così un'istanza con processo applicativo bloccato (HTTP 500) ma VM accesa viene sostituita automaticamente.
+  \item \textbf{Warm Pools}: Mantiene istanze pre-inizializzate in stato \texttt{Stopped} o \texttt{Hibernated} per ridurre drasticamente i tempi di scale-out di applicazioni con boot lento.
+\end{itemize}
+
+\section{3. Serverless: AWS Lambda, API Gateway e Step Functions}
+
+\subsection{AWS Lambda (Limiti e Best Practice d'Esame)}
+
+\begin{itemize}
+  \item \textbf{Timeout massimo}: \textbf{15 minuti} (900 secondi). Per elaborazioni > 15 min, usa \textbf{ECS Fargate}, \textbf{AWS Batch} o orchestra più Lambda con \textbf{Step Functions}.
+  \item \textbf{Memoria}: da 128 MB a \textbf{10 GB} (la CPU e la banda di rete scalano proporzionalmente alla memoria allocata!).
+  \item **Storage effimero \texttt{/tmp}\textbf{: fino a }10 GB\textbf{. Per storage persistente condiviso tra invocazioni/istanze, monta }Amazon EFS**.
+  \item \textbf{Concorrenza}: Default 1000 esecuzioni simultanee per Region.
+  \item \textbf{Reserved Concurrency}: Garanzia + tetto massimo per una funzione (utile per non saturare un RDS a valle).
+  \item \textbf{Provisioned Concurrency}: Mantiene ambienti di esecuzione caldi per eliminare i \textbf{Cold Start} (latenza costante in millisecondi).
+  \item \textbf{Lambda in VPC}: Collegata tramite Hyperplane ENI. Se deve accedere a servizi AWS (S3/DynamoDB) senza costi NAT, usa \textbf{VPC Endpoints}.
+  \item \textbf{Lambda@Edge vs CloudFront Functions}:
+  \item \textbf{CloudFront Functions}: JavaScript leggero, esecuzione < 1 ms, milioni req/sec, solo Viewer Request/Response (header rewrite, redirect URL, JWT check). Economico.
+  \item \textbf{Lambda@Edge}: Node.js/Python, fino a 5--30s, accede alla rete/origini, tutti e 4 gli eventi CloudFront.
+\end{itemize}
+
+\subsection{Amazon API Gateway}
+
+\begin{itemize}
+  \item \textbf{REST API}: Funzionalità complete (WAF, Usage Plans \& API Keys, Caching, Request Validation, Private API via Interface Endpoint).
+  \item \textbf{HTTP API}: Fino al \textbf{70\% più economico} e latenza inferiore; supporta JWT/OIDC, Lambda, ALB. Niente caching integrato né Usage Plans.
+  \item \textbf{WebSocket API}: Comunicazione bidirezionale stateful (chat, dashboard real-time).
+\end{itemize}
+
+\subsection{AWS Step Functions}
+
+Orchestrazione serverless di microservizi tramite macchine a stati JSON (ASL) con retry automatici, gestione errori (\texttt{Catch}), branch paralleli e approvazioni umane (\texttt{Wait for Callback}).
+
+\begin{itemize}
+  \item \textbf{Standard Workflows}: Durata fino a \textbf{1 anno}, esecuzione \textit{Exactly-Once}, audit completo.
+  \item \textbf{Express Workflows}: Durata max \textbf{5 minuti}, altissimo throughput (> 100k eventi/sec), \textit{At-Least-Once}, molto più economico per streaming IoT/API.
+\end{itemize}
+
+\section{4. Container su AWS: ECS, Fargate ed EKS}
+
+\par\vspace{4pt}
+{\footnotesize
+\begin{tabularx}{\textwidth}{>{\raggedright\arraybackslash}p{0.20\textwidth} >{\raggedright\arraybackslash}p{0.22\textwidth} >{\raggedright\arraybackslash}p{0.24\textwidth} >{\raggedright\arraybackslash}X}
+\toprule
+\textbf{Servizio} & \textbf{Orchestratore} & \textbf{Gestione Infrastruttura} & \textbf{Quando Sceglierlo} \\
+\midrule
+\textbf{Amazon ECS su EC2} & AWS ECS (nativo, gratuito) & Gestisci le istanze EC2 (AMI, patch, ASG) & Massima ottimizzazione costi (Spot/RI), bisogno di GPU specifiche o controllo OS \\
+\textbf{Amazon ECS su Fargate} & AWS ECS & \textbf{Serverless} (zero server da gestire, paghi vCPU/RAM per secondo) & \textbf{Scelta preferita all'esame} per container con minimo sforzo operativo \\
+\textbf{Amazon EKS (EC2 o Fargate)} & \textbf{Kubernetes} gestito (\textbackslash{}\$0.10/ora control plane) & Control plane gestito da AWS; worker su EC2 o Fargate & Azienda che usa già Kubernetes on-premises, multi-cloud o ecosistema Helm/CNCF \\
+\textbf{AWS App Runner} & Gestito & Completamente astratto (da codice o immagine ECR) & Web app/API containerizzate semplici con scaling automatico immediato \\
+\bottomrule
+\end{tabularx}}
+\par\vspace{4pt}
+\begin{itemize}
+  \item \textbf{IAM per ECS}: Distingui sempre:
+  \item \textbf{Task Execution Role}: usato dall'agente ECS/Fargate per scaricare l'immagine da \textbf{ECR} e inviare log a \textbf{CloudWatch}.
+  \item \textbf{Task Role}: usato dal codice applicativo dentro il container per chiamare S3, DynamoDB, SQS, ecc.
+\end{itemize}
+
+\section{5. Trappole d'Esame Frequenti (Compute \& Serverless)}
+
+\begin{enumerate}
+  \item \textbf{Sessioni utente su EC2 con Auto Scaling}: Non salvare mai le sessioni sul disco locale EC2! Usa \textbf{Amazon ElastiCache (Redis)} o \textbf{DynamoDB} per rendere il web tier \textit{stateless} (Sticky Sessions sull'ALB è un palliativo, non risolve la perdita di un'istanza).
+  \item \textbf{Lambda che satura RDS}: Se un picco di Lambda apre troppe connessioni simultanee verso RDS/Aurora, inserisci \textbf{Amazon RDS Proxy} (connection pooling gestito + failover ridotto fino al 66\%) e/o imposta la \textbf{Reserved Concurrency}.
+  \item \textbf{Workload > 15 minuti}: Se un job dura 45 minuti, \textbf{non} può girare in una singola Lambda $\rightarrow$ scegli \textbf{AWS Fargate} (ECS) o \textbf{AWS Batch}.
+  \item \textbf{BYOL con licenze per socket fisico}: Scegli sempre \textbf{EC2 Dedicated Hosts}, mai Dedicated Instances.
+\end{enumerate}
+
+\section{6. Approfondimento Tecnico: ASG Mixed Instances, ECS Fargate Privato e CLI v2}
+
+\subsection{6.1 ASG Mixed Instances Policy (On-Demand Base + Spot \texttt{price-capacity-optimized})}
+
+Per ottenere alta disponibilità con risparmio fino al 70--80\%, combina una base \textbf{On-Demand} + eccedenza \textbf{Spot} distribuita su più famiglie di istanze usando la strategia di allocazione **\texttt{price-capacity-optimized}** (raccomandata da AWS per minimizzare le interruzioni Spot).
+
+\begin{lstlisting}
+{
+  "LaunchTemplate": {
+    "LaunchTemplateSpecification": { "LaunchTemplateName": "web-lt", "Version": "$Latest" },
+    "Overrides": [
+      { "InstanceType": "m6i.large", "WeightedCapacity": "1" },
+      { "InstanceType": "m6a.large", "WeightedCapacity": "1" },
+      { "InstanceType": "m7i.large", "WeightedCapacity": "1" }
+    ]
+  },
+  "InstancesDistribution": {
+    "OnDemandBaseCapacity": 2,
+    "OnDemandPercentageAboveBaseCapacity": 20,
+    "SpotAllocationStrategy": "price-capacity-optimized"
+  }
+}
+\end{lstlisting}
+
+\subsection{6.2 ECS Fargate in Subnet Privata (Zero NAT Gateway)}
+
+Se un task ECS Fargate gira in una subnet privata \textbf{senza NAT Gateway} e riceve \texttt{CannotPullContainerError}, verifica questi \textbf{4 VPC Endpoints} + 2 ruoli IAM:
+
+\begin{enumerate}
+  \item Interface Endpoint \texttt{com.amazonaws.<region>.ecr.api} (API ECR)
+  \item Interface Endpoint \texttt{com.amazonaws.<region>.ecr.dkr} (Docker Registry pull)
+  \item \textbf{Gateway Endpoint} \texttt{com.amazonaws.<region>.s3} (gratuito --- i layer delle immagini Docker su ECR sono archiviati su S3!)
+  \item Interface Endpoint \texttt{com.amazonaws.<region>.logs} (invio log a CloudWatch Logs) + \texttt{secretsmanager} se inietti segreti.
+  \item \textbf{Task Execution Role} (\texttt{executionRoleArn}) deve avere \texttt{ecr:GetAuthorizationToken}, \texttt{ecr:BatchGetImage}, \texttt{logs:CreateLogStream}, \texttt{logs:PutLogEvents}.
+\end{enumerate}
+
+\subsection{6.3 Comandi AWS CLI v2 Essenziali (ASG, ALB, Lambda, ECS)}
+
+\begin{lstlisting}
+# 1. Configura Target Tracking Scaling su ASG (CPU 50%) con Warmup di 180s
+aws autoscaling put-scaling-policy \
+  --auto-scaling-group-name prod-web-asg \
+  --policy-name cpu-target-50 \
+  --policy-type TargetTrackingScaling \
+  --estimated-instance-warmup 180 \
+  --target-tracking-configuration '{"PredefinedMetricSpecification":{"PredefinedMetricType":"ASGAverag...
+
+# 2. Abilita Provisioned Concurrency su un alias Lambda (zero Cold Start)
+aws lambda put-provisioned-concurrency-config \
+  --function-name checkout-api \
+  --qualifier prod \
+  --provisioned-concurrent-executions 25
+
+# 3. Imposta Reserved Concurrency (tetto massimo per proteggere RDS)
+aws lambda put-function-concurrency \
+  --function-name order-writer \
+  --reserved-concurrent-executions 50
+
+# 4. Abilita deregistration delay (Connection Draining) su un Target Group ALB
+aws elbv2 modify-target-group-attributes \
+  --target-group-arn arn:aws:elasticloadbalancing:eu-west-1:111111111111:targetgroup/app-tg/12345 \
+  --attributes Key=deregistration_delay.timeout_seconds,Value=60
+\end{lstlisting}
+
+
+\end{document}

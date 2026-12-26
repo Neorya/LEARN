@@ -1,0 +1,423 @@
+\documentclass[11pt,a4paper]{article}
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage[italian]{babel}
+\usepackage{lmodern}
+\usepackage[margin=2.0cm, headheight=15pt]{geometry}
+\usepackage{xcolor}
+\usepackage[most]{tcolorbox}
+\usepackage{listings}
+\usepackage{fancyhdr}
+\usepackage{hyperref}
+\usepackage{booktabs}
+\usepackage{tabularx}
+\usepackage{array}
+\usepackage{enumitem}
+
+\definecolor{navy}{HTML}{0F172A}
+\definecolor{academicblue}{HTML}{1D4ED8}
+\definecolor{tealaccent}{HTML}{0F766E}
+\definecolor{warmorange}{HTML}{C2410C}
+\definecolor{dangerred}{HTML}{B91C1C}
+\definecolor{slate}{HTML}{334155}
+\definecolor{codebg}{HTML}{F8FAFC}
+\definecolor{bluebg}{HTML}{EFF6FF}
+\definecolor{tealbg}{HTML}{F0FDFA}
+\definecolor{warnbg}{HTML}{FFF7ED}
+\definecolor{redbg}{HTML}{FEF2F2}
+
+\hypersetup{colorlinks=true, linkcolor=academicblue, urlcolor=tealaccent}
+\lstset{
+    basicstyle=\ttfamily\footnotesize,
+    backgroundcolor=\color{codebg},
+    frame=single,
+    rulecolor=\color{slate!30},
+    breaklines=true,
+    columns=fullflexible,
+    keepspaces=true,
+    xleftmargin=4pt,
+    xrightmargin=4pt
+}
+
+\pagestyle{fancy}\fancyhf{}
+\fancyhead[L]{\textcolor{slate}{\small\textbf{RHCSA EX200 --- Lezione 03}}}
+\fancyhead[R]{\textcolor{slate}{\small Capitolo 03 --- Storage Locale, LVM, Filesystem, NFS e Au...}}
+\fancyfoot[C]{\textcolor{slate}{\small Accademia LEARN --- Pagina \thepage}}
+\renewcommand{\headrulewidth}{0.4pt}
+
+\newtcolorbox{defbox}[1]{colback=bluebg, colframe=academicblue, fonttitle=\bfseries, title={#1}, arc=3pt, boxrule=0.8pt, breakable}
+\newtcolorbox{profbox}[1]{colback=tealbg, colframe=tealaccent, fonttitle=\bfseries, title={#1}, arc=3pt, boxrule=0.8pt, breakable}
+\newtcolorbox{trapbox}[1]{colback=redbg, colframe=dangerred, fonttitle=\bfseries, title={#1}, arc=3pt, boxrule=0.8pt, breakable}
+
+\setlength{\parskip}{0.5em}
+\setlength{\parindent}{0pt}
+\setlist[itemize]{leftmargin=1.4em, itemsep=2pt, topsep=3pt}
+\setlist[enumerate]{leftmargin=1.6em, itemsep=2pt, topsep=3pt}
+
+\begin{document}
+
+\begin{tcolorbox}[colback=navy, colframe=navy, coltext=white, arc=4pt, boxrule=0pt, top=11pt, bottom=11pt, left=14pt, right=14pt]
+    {\small\texttt{ACCADEMIA LEARN --- CORSO UNIVERSITARIO: RHCSA EX200}}\\[0.25cm]
+    {\LARGE\bfseries Lezione 03: Capitolo 03 --- Storage Locale, LVM, Filesystem, NFS e Autofs}\\[0.25cm]
+    {\small\textcolor{cyan!70!white}{Dispensa Accademica \LaTeX/PDF $\bullet$ Sorgente: \texttt{docs/03\_storage\_lvm\_filesystem\_e\_autofs.md}}}
+\end{tcolorbox}
+
+\tableofcontents
+\vspace{0.35cm}
+
+Lo storage rappresenta oltre un quarto del punteggio complessivo dell'esame \textbf{RHCSA EX200} (\textit{Configure local storage} + \textit{Create and configure file systems}). È anche il dominio in cui un singolo errore in \texttt{/etc/fstab} può impedire al nodo di riavviarsi --- bloccando l'intero grading. In questo capitolo esploriamo l'intero stack di storage di RHEL 9 con precisione chirurgica.
+
+\section{1. Partizionamento Dischi: MBR vs GPT}
+
+Prima di creare filesystem o volumi LVM, un disco a blocchi (\texttt{/dev/vdb}, \texttt{/dev/sdb}, \texttt{/dev/nvme0n1}) viene suddiviso in partizioni secondo uno schema di partizionamento.
+
+\par\vspace{4pt}
+{\footnotesize
+\begin{tabularx}{\textwidth}{>{\raggedright\arraybackslash}p{0.24\textwidth} >{\raggedright\arraybackslash}p{0.28\textwidth} >{\raggedright\arraybackslash}X}
+\toprule
+\textbf{Caratteristica} & \textbf{MBR (Master Boot Record / \texttt{msdos})} & \textbf{GPT (GUID Partition Table)} \\
+\midrule
+\textbf{Dimensione massima disco} & \textbf{2 TiB} (indirizzamento 32-bit LBA) & \textbf{8 ZiB} (indirizzamento 64-bit LBA) \\
+\textbf{Numero max partizioni} & 4 primarie (oppure 3 primarie + 1 estesa con partizioni logiche) & \textbf{128 partizioni} native (nessun bisogno di estese/logiche) \\
+\textbf{Ridondanza tabella} & Nessuna (solo primi 512 byte) & \textbf{Copia di backup} alla fine del disco + checksum CRC32 \\
+\textbf{Tool consigliato RHEL 9} & \texttt{fdisk}, \texttt{parted} & \texttt{gdisk}, \texttt{parted}, \texttt{fdisk} (moderno supporta entrambi) \\
+\textbf{Codice tipo LVM / Swap} & \texttt{8e} (LVM), \texttt{82} (Linux Swap) & \texttt{8e00} in \texttt{gdisk} / \texttt{lvm} in \texttt{parted}, \texttt{8200} (Swap) \\
+\bottomrule
+\end{tabularx}}
+\par\vspace{4pt}
+\subsection{1.1 Comandi di Ispezione e Partizionamento}
+
+\begin{lstlisting}
+# Vista ad albero di dischi, partizioni, LVM, UUID e mountpoint
+lsblk -f
+lsblk -o NAME,SIZE,TYPE,FSTYPE,UUID,MOUNTPOINT
+
+# Mostra tabelle delle partizioni esistenti
+parted -l
+fdisk -l /dev/vdb
+\end{lstlisting}
+
+**Esempio con \texttt{parted} (non interattivo, ideale per script e velocità all'esame):**
+
+\begin{lstlisting}
+# 1. Inizializza etichetta GPT sul disco /dev/vdb (ATTENZIONE: cancella tabella esistente!)
+parted -s /dev/vdb mklabel gpt
+
+# 2. Crea partizione 1 da 2 GiB per LVM
+parted -s /dev/vdb mkpart primary 1MiB 2049MiB
+parted -s /dev/vdb set 1 lvm on
+
+# 3. Crea partizione 2 da 512 MiB per Swap
+parted -s /dev/vdb mkpart primary linux-swap 2049MiB 2561MiB
+
+# 4. Forza il kernel e udev a rileggere la tabella partizioni IMMEDIATAMENTE
+udevadm settle
+partprobe /dev/vdb
+\end{lstlisting}
+
+\begin{profbox}{Nota del Professore}
+Perché partire da \texttt{1MiB} invece che da \texttt{0\%} o settore \texttt{1}? L'allineamento a \texttt{1MiB} (settore 2048) garantisce l'allineamento ottimale ai blocchi fisici 4K degli SSD e degli array SAN, evitando penalità di performance e warning di \texttt{parted}.
+\end{profbox}
+
+\section{2. Logical Volume Manager (LVM) Completo}
+
+LVM astrae lo storage fisico in un pool flessibile che permette di ridimensionare volumi, aggiungere dischi a caldo e creare snapshot senza ripartizionare.
+
+\subsection{2.1 Concetti Chiave: Physical Extent (PE)}
+
+Quando crei un Volume Group (\texttt{vgcreate}), lo spazio viene suddiviso in blocchi di dimensione fissa chiamati \textbf{Physical Extent (PE)} (default \textbf{4 MiB}). All'esame EX200 spesso viene chiesto esplicitamente: *"Crea un Volume Group \texttt{datastore} con extent size di \texttt{16M} e un Logical Volume \texttt{database} di \texttt{50} extents"*.
+
+\begin{itemize}
+  \item \texttt{50 extents $\times$ 16 MiB = 800 MiB}. Usa sempre \texttt{-l 50} (minuscolo = numero di extents) invece di \texttt{-L 800M} (maiuscolo = dimensione in byte/MiB/GiB)!
+\end{itemize}
+
+\subsection{2.2 Creazione Stack LVM da Zero}
+
+\begin{lstlisting}
+# 1. Inizializza i Physical Volumes
+pvcreate /dev/vdb1 /dev/vdc1
+pvs && pvdisplay
+
+# 2. Crea il Volume Group con Physical Extent size (-s) di 16 MiB
+vgcreate -s 16M datastore /dev/vdb1 /dev/vdc1
+vgs && vgdisplay datastore
+
+# 3. Crea un Logical Volume di esattamente 50 extents (-l)
+lvcreate -n database -l 50 datastore
+
+# Oppure crea un LV di 1.5 GiB (-L) o usa il 100% dello spazio libero rimasto (-l 100%FREE)
+lvcreate -n webapp -L 1.5G datastore
+lvcreate -n logs -l 100%FREE datastore
+
+# Verifica percorso device mapper (equivalenti):
+# /dev/datastore/database  <-->  /dev/mapper/datastore-database
+lvs && lvdisplay
+\end{lstlisting}
+
+\subsection{2.3 Estensione Online di LV e Filesystem (XFS e ext4)}
+
+Se il Volume Group ha ancora spazio libero (\texttt{vgs} mostra \texttt{VFree > 0}), puoi estendere il Logical Volume \textbf{e il filesystem sottostante in un solo comando sicuro} con il flag **\texttt{-r} (\texttt{--resizefs})**:
+
+\begin{lstlisting}
+# Estende lv_web portandolo alla dimensione TOTALE di 2G e ridimensiona XFS/ext4 automaticamente
+lvextend -r -L 2G /dev/datastore/webapp
+
+# Oppure AGGIUNGE (+500M) allo spazio attuale
+lvextend -r -L +500M /dev/datastore/webapp
+
+# Se invece il VG e pieno, prima aggiungi un nuovo PV al VG:
+pvcreate /dev/vdd1
+vgextend datastore /dev/vdd1
+lvextend -r -l +100%FREE /dev/datastore/webapp
+\end{lstlisting}
+
+Se hai già eseguito \texttt{lvextend} **senza \texttt{-r}**, devi espandere manualmente il filesystem:
+
+\begin{itemize}
+  \item \textbf{XFS} (solo online, richiede il \textbf{mountpoint}, NON il device):
+\end{itemize}
+
+\begin{lstlisting}
+  xfs_growfs /mnt/webapp
+\end{lstlisting}
+
+\begin{itemize}
+  \item \textbf{ext4} (online o offline, richiede il \textbf{device}):
+\end{itemize}
+
+\begin{lstlisting}
+  resize2fs /dev/datastore/database
+\end{lstlisting}
+
+\subsection{2.4 Riduzione Sicura di un Logical Volume (SOLO ext4!)}
+
+\begin{trapbox}{Attenzione \& Trappola di Produzione}
+\textbf{XFS NON PUÒ ESSERE RIDOTTO (SHRUNK)!} Se all'esame devi ridurre un volume, sarà quasi certamente \textbf{ext4} (se fosse XFS dovresti fare backup, distruggere/ricreare il LV più piccolo, formattare e ripristinare). Inoltre, ridurre un LV ext4 **richiede lo smontaggio (\texttt{umount})** e l'ordine inverso rispetto all'estensione: prima \texttt{e2fsck}, poi \texttt{resize2fs}, infine \texttt{lvreduce} --- oppure direttamente **\texttt{lvreduce -r}** che fa tutto automaticamente nell'ordine sicuro!
+\end{trapbox}
+
+\begin{lstlisting}
+# 1. Smonta il filesystem ext4 (verifica con lsof/fuser che non sia occupato)
+umount /mnt/database
+
+# 2. Metodo sicuro tutto-in-uno (-r chiama e2fsck e resize2fs PRIMA di tagliare il LV!)
+lvreduce -r -L 500M /dev/datastore/database
+
+# 3. Rimonta e verifica
+mount /mnt/database
+df -hT /mnt/database
+\end{lstlisting}
+
+\subsection{2.5 Swap su Partizione o Logical Volume}
+
+Lo spazio di swap può risiedere su una partizione dedicata, un Logical Volume o un file di swap.
+
+\begin{lstlisting}
+# Crea LV di 512 MiB per swap
+lvcreate -n lv_swap -L 512M vg_data
+
+# Formatta come area di swap (stampa anche l'UUID!)
+mkswap /dev/vg_data/lv_swap
+
+# Aggiungi a /etc/fstab usando l'UUID (ottenuto con blkid /dev/vg_data/lv_swap)
+# UUID=xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx  none  swap  defaults  0 0
+
+# Attiva immediatamente tutte le aree di swap in /etc/fstab
+swapon -a
+
+# Verifica
+swapon --show
+free -h
+
+# Nota avanzata: priorita di swap (valore piu alto = usata per prima)
+# In /etc/fstab: UUID=...  none  swap  defaults,pri=10  0 0
+\end{lstlisting}
+
+\subsection{2.5.1 Controllo e Riparazione Filesystem (\texttt{xfs\_repair} vs \texttt{e2fsck})}
+
+In caso di filesystem corrotto (sempre su filesystem \textbf{smontato}!):
+
+\begin{lstlisting}
+# XFS (su device smontato)
+umount /mnt/webapp
+xfs_repair /dev/datastore/webapp
+
+# ext4 (su device smontato; -f forza il check, -y risponde si automaticamente)
+umount /mnt/database
+e2fsck -fy /dev/datastore/database
+\end{lstlisting}
+
+\subsection{2.6 Concetti Avanzati: Thin Provisioning, VDO e Stratis}
+
+\begin{itemize}
+  \item \textbf{LVM Thin Provisioning}: permette di sovra-allocare (\textit{over-provision}) volumi logici rispetto allo spazio fisico reale usando un \texttt{thin-pool} (\texttt{lvcreate -T vg/thinpool -L 10G}, poi \texttt{lvcreate -V 50G -T vg/thinpool -n thinvol}). Lo spazio fisico viene consumato solo quando i dati vengono effettivamente scritti.
+  \item \textbf{LVM-VDO (Virtual Data Optimizer)}: su RHEL 9 VDO è integrato direttamente in LVM (\texttt{lvmvdo}, pacchetto \texttt{vdo} + \texttt{kmod-kvdo}) e offre \textbf{deduplicazione} e \textbf{compressione} inline a livello di blocco (\texttt{lvcreate --type vdo --name vdo\_lv --size 5G --virtualsize 20G vg\_data}).
+  \item \textbf{Stratis}: gestore di storage locale di nuova generazione su RHEL 9 (pacchetti \texttt{stratisd}, \texttt{stratis-cli}) che combina LVM thin provisioning e XFS in un unico layer automatizzato:
+\end{itemize}
+
+\begin{lstlisting}
+  systemctl enable --now stratisd
+  stratis pool create mypool /dev/vdb
+  stratis filesystem create mypool myfs
+  # In /etc/fstab per Stratis e OBBLIGATORIA l'opzione:
+  # UUID=... /mnt/stratis xfs defaults,x-systemd.requires=stratisd.service 0 0
+\end{lstlisting}
+
+\section{3. Filesystem (\texttt{xfs}, \texttt{ext4}, \texttt{vfat}) e \texttt{/etc/fstab} Sicuro}
+
+\subsection{3.1 Creazione e Confronto Filesystem}
+
+\par\vspace{4pt}
+{\footnotesize
+\begin{tabularx}{\textwidth}{>{\raggedright\arraybackslash}p{0.16\textwidth} >{\raggedright\arraybackslash}X >{\raggedright\arraybackslash}X >{\raggedright\arraybackslash}X >{\raggedright\arraybackslash}X}
+\toprule
+\textbf{Filesystem} & \textbf{Comando Formattazione} & \textbf{Estensione Online} & \textbf{Riduzione} & \textbf{Label} \\
+\midrule
+\textbf{XFS} & \texttt{mkfs.xfs /dev/vg/lv} & Sì (\texttt{xfs\_growfs}) & \textbf{No} & \texttt{xfs\_admin -L label} \\
+\textbf{ext4} & \texttt{mkfs.ext4 /dev/vg/lv} & Sì (\texttt{resize2fs}) & \textbf{Sì} (offline) & \texttt{e2label} / \texttt{tune2fs -L} \\
+\textbf{vfat} & \texttt{mkfs.vfat /dev/vdb1} & No & No & \texttt{fatlabel} \\
+\bottomrule
+\end{tabularx}}
+\par\vspace{4pt}
+\subsection{3.2 Anatomia di \texttt{/etc/fstab}}
+
+Ogni riga di \texttt{/etc/fstab} contiene \textbf{6 campi}:
+
+\begin{lstlisting}
+<Dispositivo / UUID / LABEL>   <Mountpoint>   <FSType>   <Opzioni>   <Dump>   <Fsck Pass>
+\end{lstlisting}
+
+Esempio realistico e completo di \texttt{/etc/fstab}:
+
+\begin{lstlisting}
+UUID=6c4a12ef-98b2-4e11-a001-123456789abc  /             xfs   defaults                0 0
+UUID=a1b2c3d4-1111-2222-3333-444455556666  /mnt/data     ext4  defaults,noatime        0 2
+UUID=99887766-aaaa-bbbb-cccc-ddddeeeeffff  none          swap  defaults                0 0
+server.example.com:/exports/share          /mnt/nfs      nfs   defaults,_netdev,nofail 0 0
+\end{lstlisting}
+
+Opzioni critiche da conoscere:
+
+\begin{itemize}
+  \item **Usa sempre \texttt{UUID=...}** (ottenuto con \texttt{blkid /dev/...}), mai \texttt{/dev/sdb1}, perché i nomi dei device possono cambiare ordine al reboot.
+  \item **\texttt{\_netdev}**: obbliga \texttt{systemd} ad attendere che la rete sia attiva prima di montare filesystem di rete (NFS/iSCSI).
+  \item **\texttt{nofail}*\textit{: impedisce al sistema di bloccarsi in }emergency mode* al boot se il dispositivo o il server NFS non fosse raggiungibile.
+  \item **Colonna 6 (\texttt{fsck})**: \texttt{0} per XFS, swap e NFS (XFS non usa \texttt{fsck} al boot); \texttt{1} per \texttt{/} ext4; \texttt{2} per altri filesystem ext4.
+\end{itemize}
+
+\begin{defbox}{Concetto Fondamentale}
+**Regola salvavita dopo OGNI modifica a \texttt{/etc/fstab}**:
+
+```bash
+
+systemctl daemon-reload
+
+mount -a
+
+\texttt{`}
+
+Se \texttt{mount -a} non restituisce alcun errore (exit code \texttt{0}) e \texttt{findmnt --verify} è pulito, il sistema si riavvierà senza problemi! Se \texttt{mount -a} dà errore, \textbf{non riavviare mai} prima di aver corretto \texttt{/etc/fstab}.
+\end{defbox}
+
+\section{4. NFS Client e \textbf{Autofs} (Mappe Dirette, Indirette e Wildcard)}
+
+All'esame EX200, uno dei task più classici e ad alto punteggio è: *"Configura \texttt{autofs} in modo che la home directory dell'utente remoto \texttt{ldapuser1} (o tutti gli utenti in \texttt{/rhome/*}) venga montata automaticamente da \texttt{nfs.example.com:/rhome/ldapuser1} su \texttt{/rhome/ldapuser1} al momento del login"*.
+
+\subsection{4.1 Perché \texttt{autofs} invece di \texttt{/etc/fstab} per NFS?}
+
+Con \texttt{/etc/fstab}, un mount NFS resta montato permanentemente e può rallentare il boot o bloccare i processi se il server NFS cade. Con **\texttt{autofs}**:
+
+\begin{itemize}
+  \item Il filesystem viene montato \textbf{on-demand} solo quando un utente/processo accede alla directory.
+  \item Viene \textbf{smontato automaticamente} dopo un periodo di inattività (default 300 secondi).
+  \item Anche utenti non privilegiati possono attivare il mount trasparentemente.
+\end{itemize}
+
+\subsection{4.2 Installazione e Verifica Export NFS}
+
+\begin{lstlisting}
+dnf install -y autofs nfs-utils
+systemctl enable --now autofs
+
+# (Opzionale) Scopri gli export disponibili sul server NFS
+showmount -e nfs.example.com
+\end{lstlisting}
+
+\subsection{4.3 Struttura di \texttt{autofs}: Master Map + Map Files}
+
+\texttt{autofs} legge \texttt{/etc/auto.master} e tutti i file \texttt{*.autofs} dentro **\texttt{/etc/auto.master.d/}** (metodo consigliato su RHEL 9 perché pulito e modulare).
+
+\subsection{Tipo 1: Mappa Indiretta (con Wildcard \texttt{*} e \texttt{\&}) --- \textbf{LA PIÙ FREQUENTE ALL'EX200}}
+
+Obiettivo: montare automaticamente \texttt{/rhome/<utente>} da \texttt{nfs.example.com:/rhome/<utente>} per qualsiasi utente.
+
+\begin{enumerate}
+  \item Crea \texttt{/etc/auto.master.d/rhome.autofs}:
+\end{enumerate}
+
+\begin{lstlisting}
+   /rhome    /etc/auto.rhome
+\end{lstlisting}
+
+\begin{enumerate}
+  \item Crea \texttt{/etc/auto.rhome}:
+\end{enumerate}
+
+\begin{lstlisting}
+   *    -rw,sync,fstype=nfs4    nfs.example.com:/rhome/&
+\end{lstlisting}
+
+\begin{itemize}
+  \item \texttt{*} (chiave wildcard): corrisponde a qualsiasi sottodirectory richiesta dentro \texttt{/rhome/} (es. \texttt{/rhome/remoteuser1}).
+  \item \texttt{\&} (sostituzione chiave): viene sostituito automaticamente dal nome della chiave (\texttt{remoteuser1}), generando \texttt{nfs.example.com:/rhome/remoteuser1}.
+\end{itemize}
+
+\subsection{Tipo 2: Mappa Diretta (\texttt{/-})}
+
+Usata quando il mountpoint finale deve essere un percorso assoluto arbitrario (es. \texttt{/mnt/docs/project}) senza che \texttt{autofs} prenda possesso dell'intera directory padre \texttt{/mnt/docs}:
+
+\begin{enumerate}
+  \item Crea \texttt{/etc/auto.master.d/direct.autofs}:
+\end{enumerate}
+
+\begin{lstlisting}
+   /-    /etc/auto.direct
+\end{lstlisting}
+
+\begin{enumerate}
+  \item Crea \texttt{/etc/auto.direct}:
+\end{enumerate}
+
+\begin{lstlisting}
+   /mnt/docs/project    -ro,sync    nfs.example.com:/exports/project
+\end{lstlisting}
+
+\subsection{Attivazione e Verifica}
+
+\begin{lstlisting}
+systemctl enable --now autofs
+systemctl restart autofs
+
+# Test immediato: accedendo alla directory, autofs monta al volo!
+su - remoteuser1 -c "pwd && ls -la"
+# Oppure verifica con mount / df
+mount | grep rhome
+\end{lstlisting}
+
+\begin{trapbox}{Attenzione \& Trappola di Produzione}
+\textbf{Non creare manualmente le sottodirectory gestite da una mappa indiretta} e non mettere file locali dentro \texttt{/rhome}! Quando \texttt{autofs} controlla \texttt{/rhome}, nasconde qualsiasi contenuto locale preesistente in \texttt{/rhome}. La directory padre \texttt{/rhome} viene creata automaticamente da \texttt{autofs} (ma crearla vuota con \texttt{mkdir -p /rhome} non danneggia). Inoltre, se il task dice *"l'utente \texttt{remoteuser1} ha già la sua home su NFS ma l'utente va creato localmente senza creare file locali nella home"*, usa \texttt{useradd -M -d /rhome/remoteuser1 remoteuser1} (\texttt{-M} = non creare la home directory localmente!).
+\end{trapbox}
+
+\section{5. Trappole d'Esame EX200}
+
+\begin{enumerate}
+  \item **Non eseguire \texttt{mount -a} e \texttt{systemctl daemon-reload} dopo aver editato \texttt{/etc/fstab}*\textit{: un typo nell'UUID o nelle opzioni manda il nodo in }emergency mode* al reboot del grader (0 punti sull'intero nodo!).
+  \item **Dimenticare \texttt{-r} in \texttt{lvextend} o \texttt{lvreduce}**: il Logical Volume cresce/diminuisce in \texttt{lvs}, ma \texttt{df -h} mostra ancora la vecchia dimensione del filesystem! Verifica sempre **sia \texttt{lvs} sia \texttt{df -h}**.
+  \item \textbf{Tentare di ridurre XFS}: XFS non supporta shrink. Controlla sempre \texttt{lsblk -f} o \texttt{df -T} prima di toccare un LV.
+  \item **Confondere \texttt{-L} (dimensione) con \texttt{-l} (numero di extents)** in \texttt{lvcreate}/\texttt{lvextend}: se l'esame chiede \textit{50 extents da 16 MiB}, usa \texttt{vgcreate -s 16M} e \texttt{lvcreate -l 50}.
+  \item **Creare una swap senza \texttt{swapon -a} o senza \texttt{/etc/fstab}**: senza riga in \texttt{/etc/fstab}, la swap scompare al reboot.
+  \item **In \texttt{autofs}, sbagliare l'estensione del file in \texttt{/etc/auto.master.d/}**: \texttt{/etc/auto.master} include \texttt{+dir:/etc/auto.master.d}, che carica **solo i file terminanti in \texttt{.autofs}**! Un file chiamato \texttt{/etc/auto.master.d/rhome.conf} verrà silenziosamente ignorato!
+  \item **Dimenticare \texttt{autofs} abilitato al boot**: controlla sempre \texttt{systemctl is-enabled autofs} e \texttt{systemctl is-active autofs}.
+\end{enumerate}
+
+
+\end{document}

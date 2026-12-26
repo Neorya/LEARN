@@ -1,0 +1,283 @@
+\documentclass[11pt,a4paper]{article}
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage[italian]{babel}
+\usepackage{lmodern}
+\usepackage[margin=2.0cm, headheight=15pt]{geometry}
+\usepackage{xcolor}
+\usepackage[most]{tcolorbox}
+\usepackage{listings}
+\usepackage{fancyhdr}
+\usepackage{hyperref}
+\usepackage{booktabs}
+\usepackage{tabularx}
+\usepackage{array}
+\usepackage{enumitem}
+
+\definecolor{navy}{HTML}{0F172A}
+\definecolor{academicblue}{HTML}{1D4ED8}
+\definecolor{tealaccent}{HTML}{0F766E}
+\definecolor{warmorange}{HTML}{C2410C}
+\definecolor{dangerred}{HTML}{B91C1C}
+\definecolor{slate}{HTML}{334155}
+\definecolor{codebg}{HTML}{F8FAFC}
+\definecolor{bluebg}{HTML}{EFF6FF}
+\definecolor{tealbg}{HTML}{F0FDFA}
+\definecolor{warnbg}{HTML}{FFF7ED}
+\definecolor{redbg}{HTML}{FEF2F2}
+
+\hypersetup{colorlinks=true, linkcolor=academicblue, urlcolor=tealaccent}
+\lstset{
+    basicstyle=\ttfamily\footnotesize,
+    backgroundcolor=\color{codebg},
+    frame=single,
+    rulecolor=\color{slate!30},
+    breaklines=true,
+    columns=fullflexible,
+    keepspaces=true,
+    xleftmargin=4pt,
+    xrightmargin=4pt
+}
+
+\pagestyle{fancy}\fancyhf{}
+\fancyhead[L]{\textcolor{slate}{\small\textbf{AWS SYSOPS SOA C02 --- Lezione 03}}}
+\fancyhead[R]{\textcolor{slate}{\small Capitolo 03 --- Deployment, Provisioning e Automazione (S...}}
+\fancyfoot[C]{\textcolor{slate}{\small Accademia LEARN --- Pagina \thepage}}
+\renewcommand{\headrulewidth}{0.4pt}
+
+\newtcolorbox{defbox}[1]{colback=bluebg, colframe=academicblue, fonttitle=\bfseries, title={#1}, arc=3pt, boxrule=0.8pt, breakable}
+\newtcolorbox{profbox}[1]{colback=tealbg, colframe=tealaccent, fonttitle=\bfseries, title={#1}, arc=3pt, boxrule=0.8pt, breakable}
+\newtcolorbox{trapbox}[1]{colback=redbg, colframe=dangerred, fonttitle=\bfseries, title={#1}, arc=3pt, boxrule=0.8pt, breakable}
+
+\setlength{\parskip}{0.5em}
+\setlength{\parindent}{0pt}
+\setlist[itemize]{leftmargin=1.4em, itemsep=2pt, topsep=3pt}
+\setlist[enumerate]{leftmargin=1.6em, itemsep=2pt, topsep=3pt}
+
+\begin{document}
+
+\begin{tcolorbox}[colback=navy, colframe=navy, coltext=white, arc=4pt, boxrule=0pt, top=11pt, bottom=11pt, left=14pt, right=14pt]
+    {\small\texttt{ACCADEMIA LEARN --- CORSO UNIVERSITARIO: AWS SYSOPS SOA C02}}\\[0.25cm]
+    {\LARGE\bfseries Lezione 03: Capitolo 03 --- Deployment, Provisioning e Automazione (SSM \& CloudFormation)}\\[0.25cm]
+    {\small\textcolor{cyan!70!white}{Dispensa Accademica \LaTeX/PDF $\bullet$ Sorgente: \texttt{docs/03\_Deployment\_Automation\_SSM\_CFN.md}}}
+\end{tcolorbox}
+
+\tableofcontents
+\vspace{0.35cm}
+
+\begin{profbox}{Nota Accademica}
+\textbf{Dominio coperto}: Dominio 3 -- \textit{Deployment, Provisioning, and Automation} (\textbf{18\%} dell'esame).
+\end{profbox}
+
+\section{1. AWS CloudFormation: Operatività Avanzata e Troubleshooting}
+
+CloudFormation gestisce l'infrastruttura come codice (IaC) in YAML/JSON. Per SOA-C02 non basta conoscere la sintassi base: l'esame testa scenari operativi complessi di gestione degli stack.
+
+\subsection{Funzionalità Fondamentali d'Esame}
+
+\par\vspace{4pt}
+{\footnotesize
+\begin{tabularx}{\textwidth}{>{\raggedright\arraybackslash}p{0.32\textwidth} >{\raggedright\arraybackslash}X}
+\toprule
+\textbf{Funzionalità} & \textbf{Scopo e Comportamento} \\
+\midrule
+\textbf{Drift Detection} & Rileva modifiche manuali fatte fuori da CloudFormation (es. modifica manuale di un Security Group via Console). \textit{Nota}: \textbf{non corregge automaticamente} il drift; per allineare puoi re-importare o riapplicare lo stack. \\
+\textbf{Change Sets} & Anteprima sicura delle modifiche che un aggiornamento applicherà (es. sapere se un DB RDS verrà \textit{Replaced} causando perdita dati!) prima di eseguire l'update. \\
+\textbf{StackSets} & Distribuisce e aggiorna lo stesso template CloudFormation su \textbf{più account AWS e più Region} da un singolo punto (integrato con AWS Organizations: \textit{Service-Managed Permissions}). \\
+\textbf{Nested Stacks} & Suddivide template grandi in componenti riutilizzabili (es. VPC stack + App stack) tramite risorsa \texttt{AWS::CloudFormation::Stack}. \\
+\textbf{Cross-Stack References} & Esporta valori nella sezione \texttt{Outputs} (\texttt{Export: Name}) e li importa in altri stack con \texttt{Fn::ImportValue}. \textit{Trappola}: non puoi eliminare lo stack esportatore finché un altro stack importa quel valore! \\
+\textbf{DeletionPolicy} & Controlla cosa succede alla risorsa quando lo stack viene eliminato: \texttt{Retain} (mantiene es. S3/RDS), \texttt{Snapshot} (crea snapshot RDS/EBS prima di cancellare), \texttt{Delete} (default). \\
+\textbf{Stack Policy} & Policy JSON applicata allo stack che protegge risorse critiche (es. RDS di produzione) da aggiornamenti accidentali (\texttt{Update:Replace} o \texttt{Update:Delete}). \\
+\textbf{Termination Protection} & Impedisce l'eliminazione accidentale dell'intero stack. \\
+\textbf{cfn-init \& cfn-signal} & Helper script su EC2 per installare pacchetti (\texttt{AWS::CloudFormation::Init}) e notificare CloudFormation (\texttt{CreationPolicy} / \texttt{WaitCondition}) quando l'istanza è davvero pronta. \\
+\bottomrule
+\end{tabularx}}
+\par\vspace{4pt}
+\subsection{Errori Comuni di CloudFormation all'Esame}
+
+\begin{itemize}
+  \item **\texttt{DELETE\_FAILED} su bucket S3\textbf{: CloudFormation non riesce a cancellare un bucket S3 }non vuoto** $\rightarrow$ svuotare prima il bucket (o usare \texttt{DeletionPolicy: Retain}).
+  \item **\texttt{InsufficientCapabilitiesException}**: Il template crea risorse IAM (es. \texttt{AWS::IAM::Role}); occorre passare \texttt{--capabilities CAPABILITY\_IAM} o \texttt{CAPABILITY\_NAMED\_IAM}.
+  \item **Rollback fallito (\texttt{UPDATE\_ROLLBACK\_FAILED})**: Una risorsa modificata manualmente impedisce il rollback $\rightarrow$ usa \texttt{ContinueUpdateRollback} saltando la risorsa problematica (\texttt{--resources-to-skip}).
+\end{itemize}
+
+\section{2. AWS Systems Manager (SSM): Il Coltellino Svizzero del SysOps}
+
+Per gestire istanze EC2 (e server on-premises ibridi tramite \textit{Hybrid Activations}) con SSM servono \textbf{3 prerequisiti obbligatori}:
+
+\begin{enumerate}
+  \item \textbf{SSM Agent} installato e attivo (preinstallato su Amazon Linux 2/2023, Ubuntu, Windows AMI AWS).
+  \item \textbf{IAM Role} (Instance Profile) con la policy gestita **\texttt{AmazonSSMManagedInstanceCore}**.
+  \item \textbf{Connettività di rete} verso gli endpoint SSM (\texttt{ssm}, \texttt{ssmmessages}, \texttt{ec2messages}): via NAT Gateway oppure tramite \textbf{3 VPC Interface Endpoints} per subnet completamente isolate senza accesso a Internet!
+\end{enumerate}
+
+\subsection{Matrice delle Funzionalità SSM}
+
+\par\vspace{4pt}
+{\footnotesize
+\begin{tabularx}{\textwidth}{>{\raggedright\arraybackslash}p{0.24\textwidth} >{\raggedright\arraybackslash}p{0.28\textwidth} >{\raggedright\arraybackslash}X}
+\toprule
+\textbf{Strumento SSM} & \textbf{Cosa Fa} & \textbf{Vantaggio Chiave d'Esame} \\
+\midrule
+\textbf{Session Manager} & Accesso shell (Bash/PowerShell) e port forwarding alle istanze EC2 via browser/CLI & \textbf{Zero Bastion Host, zero porta 22/3389 aperta, zero chiavi SSH}, audit completo sessioni su CloudWatch/S3! \\
+\textbf{Patch Manager} & Automatizza il patching OS/applicazioni usando \textbf{Patch Baselines} (approvazione automatica dopo \textit{N} giorni) e \textbf{Patch Groups} (tag \texttt{Patch Group}) & Scelta standard per compliance patch su flotte Linux/Windows; eseguito dentro \textbf{Maintenance Windows} \\
+\textbf{Run Command} & Esegue script/documenti SSM (es. \texttt{AWS-RunShellScript}) simultaneamente su centinaia di istanze filtrate per Tag & Supporta \textbf{Rate Control} (\texttt{Concurrency}, \texttt{MaxErrors}) per rollout sicuri \\
+\textbf{State Manager} & Applica e mantiene periodicamente una configurazione desiderata (es. agente antivirus sempre aggiornato, config CloudWatch Agent) & Previene configuration drift a livello OS \\
+\textbf{Automation} & Esegue \textbf{Runbook} gestiti o custom su risorse AWS (Stop/Start EC2, creazione AMI, remediation AWS Config) & Funziona anche su istanze spente o risorse non-EC2 (S3, RDS, SG) \\
+\textbf{Inventory} & Raccoglie metadati di software installato, patch, configurazione rete su tutta la flotta & Visibilità centralizzata + export su S3 per query Athena \\
+\textbf{Parameter Store} & Archiviazione gerarchica (\texttt{/prod/db/url}) di parametri e \texttt{SecureString} (cifrati KMS) & Standard gratuito (10.000 parametri, max 4 KB); referenziabile direttamente nei template CloudFormation \\
+\bottomrule
+\end{tabularx}}
+\par\vspace{4pt}
+\section{3. Altri Servizi di Deployment \& Provisioning}
+
+\subsection{AWS Elastic Beanstalk (Strategie di Deployment)}
+
+\par\vspace{4pt}
+{\footnotesize
+\begin{tabularx}{\textwidth}{>{\raggedright\arraybackslash}p{0.16\textwidth} >{\raggedright\arraybackslash}X >{\raggedright\arraybackslash}X >{\raggedright\arraybackslash}X >{\raggedright\arraybackslash}X}
+\toprule
+\textbf{Strategia} & \textbf{Downtime} & \textbf{Costo Extra} & \textbf{Velocità} & \textbf{Rollback} \\
+\midrule
+\textbf{All at once} & Sì & Nessuno & Massima & Richiede re-deploy \\
+\textbf{Rolling} & No (capacità ridotta) & Nessuno & Media & Richiede re-deploy \\
+\textbf{Rolling with additional batch} & No (piena capacità) & 1 batch extra temporaneo & Media & Richiede re-deploy \\
+\textbf{Immutable} & \textbf{No} (nuovo ASG temporaneo) & Temporaneo (raddoppio istanze) & Lenta & \textbf{Istantaneo} (termina nuovo ASG) \\
+\textbf{Blue/Green} & \textbf{No} (Swap URL tra 2 ambienti) & Ambiente parallelo & Media & \textbf{Istantaneo} (Swap URL inverso) \\
+\textbf{Traffic Splitting} & \textbf{No} (Canary \% via ALB) & Temporaneo & Media & Automatico su allarmi \\
+\bottomrule
+\end{tabularx}}
+\par\vspace{4pt}
+\subsection{AWS Service Catalog \& EC2 Image Builder}
+
+\begin{itemize}
+  \item \textbf{AWS Service Catalog}: Consente agli amministratori di creare un \textbf{catalogo di prodotti IT approvati} (template CloudFormation) che gli sviluppatori possono lanciare in self-service con \textbf{Launch Constraints} (l'utente \textit{non} ha bisogno dei permessi IAM per creare direttamente VPC/EC2/RDS; li usa il ruolo del Launch Constraint!).
+  \item \textbf{EC2 Image Builder}: Pipeline automatizzata per costruire, testare e distribuire \textbf{Golden AMI} (e immagini container) aggiornate periodicamente su più Region e account AWS.
+\end{itemize}
+
+\section{4. Trappole d'Esame Frequenti (Dominio 3)}
+
+\begin{enumerate}
+  \item \textbf{Istanza EC2 non appare in SSM Fleet Manager}: Controlla sempre nell'ordine: (1) IAM Role \texttt{AmazonSSMManagedInstanceCore}, (2) SSM Agent attivo, (3) connettività outbound verso i 3 endpoint SSM (\texttt{ssm}, \texttt{ssmmessages}, \texttt{ec2messages}).
+  \item \textbf{Patching automatico senza impattare produzione}: Combinare \textbf{Patch Manager} (con Patch Baseline + tag \texttt{Patch Group}) + \textbf{Maintenance Window} (es. domenica 02:00--04:00) + \texttt{MaxConcurrency} / \texttt{MaxErrors}.
+  \item \textbf{Consentire ai team Dev di creare stack standard senza dare loro permessi IAM da admin}: \textbf{AWS Service Catalog} con \textbf{Launch Constraint} IAM Role.
+  \item \textbf{Modifica manuale a un Security Group creato da CloudFormation}: Come individuarla? \textbf{CloudFormation Drift Detection}.
+\end{enumerate}
+
+\section{5. Configurazioni Complete: CloudFormation \texttt{cfn-init}/\texttt{CreationPolicy} e SSM Automation}
+
+\subsection{CloudFormation: Bootstrapping Affidabile con \texttt{CreationPolicy} e \texttt{cfn-signal}}
+
+Quando CloudFormation crea un'istanza EC2 o un ASG, per default considera la risorsa \texttt{CREATE\_COMPLETE} appena l'istanza entra in stato \texttt{running}, \textbf{anche se UserData sta ancora installando l'applicazione o è fallito}. Per attendere il completamento reale del provisioning si usa \texttt{CreationPolicy} + \texttt{cfn-signal}:
+
+\begin{lstlisting}
+Resources:
+  WebInstance:
+    Type: AWS::EC2::Instance
+    Metadata:
+      AWS::CloudFormation::Init:
+        config:
+          packages:
+            yum:
+              nginx: []
+          services:
+            sysvinit:
+              nginx:
+                enabled: true
+                ensureRunning: true
+    CreationPolicy:
+      ResourceSignal:
+        Count: 1
+        Timeout: PT10M
+    Properties:
+      ImageId: !Ref LatestAmiId
+      InstanceType: t3.micro
+      UserData:
+        Fn::Base64: !Sub |
+          #!/bin/bash -xe
+          /opt/aws/bin/cfn-init -v --stack ${AWS::StackName} --resource WebInstance --region ${AWS::Re...
+          /opt/aws/bin/cfn-signal -e $? --stack ${AWS::StackName} --resource WebInstance --region ${AW...
+\end{lstlisting}
+
+\subsection{Documento SSM Automation (Schema \texttt{0.3}) per Quarantena EC2 + Snapshot Forense}
+
+\begin{lstlisting}
+schemaVersion: '0.3'
+description: 'Isola un istanza EC2 compromessa e crea snapshot EBS dei volumi collegati'
+assumeRole: '{{ AutomationAssumeRole }}'
+parameters:
+  InstanceId:
+    type: String
+  QuarantineSgId:
+    type: String
+  AutomationAssumeRole:
+    type: String
+mainSteps:
+  - name: ApplyQuarantineSecurityGroup
+    action: 'aws:executeAwsApi'
+    inputs:
+      Service: ec2
+      Api: ModifyInstanceAttribute
+      InstanceId: '{{ InstanceId }}'
+      Groups:
+        - '{{ QuarantineSgId }}'
+  - name: CreateForensicSnapshots
+    action: 'aws:executeAwsApi'
+    inputs:
+      Service: ec2
+      Api: CreateSnapshots
+      InstanceSpecification:
+        InstanceId: '{{ InstanceId }}'
+      Description: 'Forensic snapshot triggered by GuardDuty/EventBridge'
+\end{lstlisting}
+
+\section{6. Comandi AWS CLI Essenziali (CloudFormation \& Systems Manager)}
+
+\begin{lstlisting}
+# 1. Recuperare uno stack bloccato in UPDATE_ROLLBACK_FAILED saltando una risorsa modificata manualmente
+aws cloudformation continue-update-rollback \
+  --stack-name prod-network-stack \
+  --resources-to-skip LegacySecurityGroup
+
+# 2. Creare un Change Set e ispezionare se qualche risorsa verra Replacement=True
+aws cloudformation create-change-set \
+  --stack-name prod-app-stack \
+  --change-set-name preview-rds-upgrade \
+  --template-body file://template.yaml \
+  --capabilities CAPABILITY_NAMED_IAM
+
+aws cloudformation describe-change-set \
+  --stack-name prod-app-stack \
+  --change-set-name preview-rds-upgrade \
+  --query 'Changes[].ResourceChange.{LogicalId:LogicalResourceId,Action:Action,Replacement:Replacement}'
+
+# 3. Port Forwarding sicuro verso un DB privato tramite SSM Session Manager (zero porta 22/Bastion!)
+aws ssm start-session \
+  --target i-0123456789abcdef0 \
+  --document-name AWS-StartPortForwardingSessionToRemoteHost \
+  --parameters '{"host":["prod-db.cluster-xxxx.eu-west-1.rds.amazonaws.com"],"portNumber":["5432"],"lo...
+
+# 4. Eseguire patching immediato in modalita Scan (senza riavvio) su un Patch Group
+aws ssm send-command \
+  --document-name "AWS-RunPatchBaseline" \
+  --targets "Key=tag:Patch Group,Values=Prod-Linux" \
+  --parameters 'Operation=Scan' \
+  --max-concurrency "25%" \
+  --max-errors "5%"
+
+# 5. Verificare lo stato di compliance patch di una flotta
+aws ssm list-compliance-summaries \
+  --filters Key=ComplianceType,Values=Patch,Type=EQUAL
+\end{lstlisting}
+
+\section{7. Playbook Troubleshooting: "L'istanza EC2 non compare in SSM Fleet Manager"}
+
+\begin{enumerate}
+  \item \textbf{Verifica Instance Profile}: \texttt{aws ec2 describe-instances --instance-ids <id> --query 'Reservations[0].Instances[0].IamInstanceProfile'} $\rightarrow$ deve avere la policy \texttt{AmazonSSMManagedInstanceCore}.
+  \item \textbf{Verifica SSM Agent}: controlla i system log o Console Screenshot (\texttt{systemctl status amazon-ssm-agent}).
+  \item \textbf{Verifica Rete (Subnet Privata Isolata)}: - Se manca NAT Gateway, devono esistere \textbf{tutti e 3 i VPC Interface Endpoints}: - \texttt{com.amazonaws.<region>.ssm} - \texttt{com.amazonaws.<region>.ssmmessages} - \texttt{com.amazonaws.<region>.ec2messages} - Su questi Interface Endpoints: \textbf{Private DNS Name = Enabled}, Security Group dell'endpoint deve consentire \textbf{TCP 443 Inbound} dal CIDR della VPC (o SG dell'EC2), e la VPC deve avere \texttt{enableDnsHostnames = true} e \texttt{enableDnsSupport = true}!
+  \item \textbf{Verifica IMDS / Proxy}: Se \texttt{http\_proxy} è configurato nell'OS senza \texttt{no\_proxy=169.254.169.254}, SSM Agent non riesce a leggere le credenziali temporanee dal Metadata Service!
+\end{enumerate}
+
+
+\end{document}

@@ -60,3 +60,23 @@ L'algoritmo CAT calibra la difficoltà di ogni domanda in base alle risposte pre
 
 ### Guida PDF Stampabile
 - [ISC2_CISSP_Study_Guide.pdf](ISC2_CISSP_Study_Guide.pdf) *(sorgente LaTeX in [src_pdf/study_guide.tex](src_pdf/study_guide.tex))*
+
+---
+
+<!-- UNIVERSITY_LECTURES_START -->
+## 🎓 Lezioni Universitarie (Dispense LaTeX→PDF & Slide Beamer 16:9)
+
+Ogni capitolo del corso dispone di **Dispensa Universitaria PDF** e **Slide Beamer 16:9 PDF** (con sorgenti `.tex` in `lezioni/<capitolo>/src_latex/`):
+
+| Lez. | Argomento | Appunti MD | Dispensa PDF | Slide Beamer 16:9 |
+| :---: | :--- | :---: | :---: | :---: |
+| **01** | Dominio 1 — Security and Risk Management (16%) | [MD](./docs/01_SECURITY_AND_RISK_MANAGEMENT.md) | [Dispensa PDF](./lezioni/01_SECURITY_AND_RISK_MANAGEMENT/dispensa_01_SECURITY_AND_RISK_MANAGEMENT.pdf) | [Slide PDF](./lezioni/01_SECURITY_AND_RISK_MANAGEMENT/slide_01_SECURITY_AND_RISK_MANAGEMENT.pdf) |
+| **02** | Dominio 2 — Asset Security (10%) | [MD](./docs/02_ASSET_SECURITY.md) | [Dispensa PDF](./lezioni/02_ASSET_SECURITY/dispensa_02_ASSET_SECURITY.pdf) | [Slide PDF](./lezioni/02_ASSET_SECURITY/slide_02_ASSET_SECURITY.pdf) |
+| **03** | Dominio 3 — Security Architecture and Engineering (13%) | [MD](./docs/03_SECURITY_ARCHITECTURE_AND_ENGINEERING.md) | [Dispensa PDF](./lezioni/03_SECURITY_ARCHITECTURE_AND_ENGINEERING/dispensa_03_SECURITY_ARCHITECTURE_AND_ENGINEERING.pdf) | [Slide PDF](./lezioni/03_SECURITY_ARCHITECTURE_AND_ENGINEERING/slide_03_SECURITY_ARCHITECTURE_AND_ENGINEERING.pdf) |
+| **04** | Dominio 4 — Communication and Network Security (13%) | [MD](./docs/04_COMMUNICATION_AND_NETWORK_SECURITY.md) | [Dispensa PDF](./lezioni/04_COMMUNICATION_AND_NETWORK_SECURITY/dispensa_04_COMMUNICATION_AND_NETWORK_SECURITY.pdf) | [Slide PDF](./lezioni/04_COMMUNICATION_AND_NETWORK_SECURITY/slide_04_COMMUNICATION_AND_NETWORK_SECURITY.pdf) |
+| **05** | Dominio 5 — Identity and Access Management (13%) | [MD](./docs/05_IDENTITY_AND_ACCESS_MANAGEMENT.md) | [Dispensa PDF](./lezioni/05_IDENTITY_AND_ACCESS_MANAGEMENT/dispensa_05_IDENTITY_AND_ACCESS_MANAGEMENT.pdf) | [Slide PDF](./lezioni/05_IDENTITY_AND_ACCESS_MANAGEMENT/slide_05_IDENTITY_AND_ACCESS_MANAGEMENT.pdf) |
+| **06** | Dominio 6 — Security Assessment and Testing (12%) | [MD](./docs/06_SECURITY_ASSESSMENT_AND_TESTING.md) | [Dispensa PDF](./lezioni/06_SECURITY_ASSESSMENT_AND_TESTING/dispensa_06_SECURITY_ASSESSMENT_AND_TESTING.pdf) | [Slide PDF](./lezioni/06_SECURITY_ASSESSMENT_AND_TESTING/slide_06_SECURITY_ASSESSMENT_AND_TESTING.pdf) |
+| **07** | Dominio 7 — Security Operations (13%) | [MD](./docs/07_SECURITY_OPERATIONS.md) | [Dispensa PDF](./lezioni/07_SECURITY_OPERATIONS/dispensa_07_SECURITY_OPERATIONS.pdf) | [Slide PDF](./lezioni/07_SECURITY_OPERATIONS/slide_07_SECURITY_OPERATIONS.pdf) |
+| **08** | Dominio 8 — Software Development Security (10%) | [MD](./docs/08_SOFTWARE_DEVELOPMENT_SECURITY.md) | [Dispensa PDF](./lezioni/08_SOFTWARE_DEVELOPMENT_SECURITY/dispensa_08_SOFTWARE_DEVELOPMENT_SECURITY.pdf) | [Slide PDF](./lezioni/08_SOFTWARE_DEVELOPMENT_SECURITY/slide_08_SOFTWARE_DEVELOPMENT_SECURITY.pdf) |
+| **09** | Deep Dive Tecnico, Internals, Matrici Decisionali e Scenari d'Esame (ISC2 CISSP) | [MD](./docs/99_DEEP_DIVE_TECNICO_E_SCENARI_ESAME.md) | [Dispensa PDF](./lezioni/99_DEEP_DIVE_TECNICO_E_SCENARI_ESAME/dispensa_99_DEEP_DIVE_TECNICO_E_SCENARI_ESAME.pdf) | [Slide PDF](./lezioni/99_DEEP_DIVE_TECNICO_E_SCENARI_ESAME/slide_99_DEEP_DIVE_TECNICO_E_SCENARI_ESAME.pdf) |
+<!-- UNIVERSITY_LECTURES_END -->

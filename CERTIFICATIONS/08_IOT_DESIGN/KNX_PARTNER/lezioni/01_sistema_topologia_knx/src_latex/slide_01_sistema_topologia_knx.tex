@@ -1,0 +1,247 @@
+\documentclass[aspectratio=169,10pt]{beamer}
+\usetheme{Madrid}
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage[italian]{babel}
+\usepackage{lmodern}
+\usepackage{booktabs}
+\usepackage{tabularx}
+\usepackage{array}
+\usepackage{xcolor}
+\usepackage{listings}
+
+\definecolor{navy}{HTML}{0F172A}
+\definecolor{academicblue}{HTML}{1D4ED8}
+\definecolor{tealaccent}{HTML}{0F766E}
+\definecolor{warmorange}{HTML}{C2410C}
+\definecolor{softbg}{HTML}{F1F5F9}
+
+\setbeamercolor{palette primary}{bg=navy,fg=white}
+\setbeamercolor{palette secondary}{bg=academicblue,fg=white}
+\setbeamercolor{palette tertiary}{bg=tealaccent,fg=white}
+\setbeamercolor{structure}{fg=academicblue}
+\setbeamercolor{frametitle}{bg=navy,fg=white}
+\setbeamercolor{title}{bg=navy,fg=white}
+\setbeamercolor{block title}{bg=academicblue,fg=white}
+\setbeamercolor{block body}{bg=softbg,fg=black}
+\setbeamercolor{block title example}{bg=tealaccent,fg=white}
+\setbeamercolor{block title alerted}{bg=warmorange,fg=white}
+\setbeamertemplate{navigation symbols}{}
+
+\lstset{
+    basicstyle=\ttfamily\scriptsize,
+    backgroundcolor=\color{softbg},
+    frame=single,
+    rulecolor=\color{navy!25},
+    breaklines=true,
+    columns=fullflexible
+}
+
+\title[KNX PARTNER --- Lez. 01]{Lezione 01: 01 --- Argomenti di Sistema \& Topologia KNX}
+\subtitle{Corso Universitario --- KNX PARTNER}
+\author[Accademia LEARN]{Accademia LEARN}
+\institute[LEARN]{Materiale Didattico Ufficiale}
+\date{A.A. 2026/2027}
+
+\begin{document}
+
+\begin{frame}
+    \titlepage
+\end{frame}
+
+\begin{frame}{Agenda della Lezione 01}
+    \begin{enumerate}
+        \item 1. Architettura di Sistema KNX (ISO/IEC 14543-3)
+        \item 2. Struttura Gerarchica della Topologia KNX
+        \item 3. Indirizzo Fisico (Individual Address --- \texttt{A.L.D})
+        \item 4. Coupler, Tabelle di Filtro e Routing Counter
+        \item 5. Alimentazione Bus: Power Supply (PSU) e Bobina Choke
+        \item 6. Regole di Cablaggio e Lunghezze Massime (KNX TP1)
+        \item 7. Checklist Rapida del Capitolo
+    \end{enumerate}
+\end{frame}
+
+\begin{frame}[fragile,allowframebreaks]{Inquadramento e Obiettivi}
+\begin{exampleblock}{Nota Accademica}
+\textbf{Dominio d'Esame}: System Arguments \& KNX Topology (\textasciitilde{}20\% dell'esame teorico + base obbligatoria dell'esame pratico ETS6)
+\end{exampleblock}
+\end{frame}
+
+\begin{frame}[fragile,allowframebreaks]{1. Architettura di Sistema KNX (ISO/IEC 14543-3)}
+\textbf{KNX} è uno standard mondiale aperto per la Building Automation (Home \& Building Electronic Systems --- HBES), normato a livello internazionale come \textbf{ISO/IEC 14543-3}, europeo come \textbf{EN 50090} e cinese come \textbf{GB/T 20965}.\par\smallskip
+Caratteristiche architetturali fondamentali:\par\smallskip
+\begin{itemize}
+  \item \textbf{Sistema decentralizzato (peer-to-peer)}: non esiste un controllore centrale (PLC o server master) indispensabile al funzionamento. Ogni dispositivo KNX (sensore o attuatore) integra un proprio microcontrollore e una \textbf{BCU (Bus Coupling Unit)} o \textbf{BIM (Bus Interface Module)}. Se un dispositivo si guasta, il resto dell'impianto continua a operare regolarmente.
+  \item \textbf{Interoperabilità certificata}: oltre 500 costruttori producono dispositivi certificati KNX che comunicano nativamente tramite \textbf{ETS (Engineering Tool Software)} e \textbf{Datapoint Types (DPT)} standardizzati.
+  \item \textbf{Unico cavo per dati e alimentazione (su KNX TP1)}: il doppino intrecciato trasporta simultaneamente l'alimentazione SELV a \textbf{29 V DC} (nominale) e il segnale dati seriale a \textbf{9600 bps}.
+\end{itemize}
+\end{frame}
+
+\begin{frame}[fragile,allowframebreaks]{2. Struttura Gerarchica della Topologia KNX}
+Un'installazione KNX TP1 è organizzata in una gerarchia a \textbf{tre livelli}: \textbf{Backbone (Linea Principale d'Area / Area 0)}, \textbf{Aree (Areas)} e \textbf{Linee (Lines)}.\par\smallskip
+\begin{lstlisting}
+                         BACKBONE LINE (Area 0, Line 0)
+  ================================================================================
+        |                                |                                |
+   [AC 1.0.0]                       [AC 2.0.0]                      [AC 15.0.0]
+   Area Coupler                     Area Coupler                    Area Coupler
+        |                                |                                |
+   MAIN LINE 1 (1.0)                MAIN LINE 2 (2.0)               MAIN LINE 15 (15.0)
+  ------+------------------+--      ------+--                       ------+--
+        |                  |              |                               |
+   [LC 1.1.0]         [LC 1.2.0]     [LC 2.1.0]                      [LC 15.15.0]
+   Line Coupler       Line Coupler   Line Coupler                    Line Coupler
+        |                  |              |                               |
+   LINE 1.1           LINE 1.2       LINE 2.1                        LINE 15.15
+   [1.1.1 .. 1.1.255] [1.2.1 ..]     [2.1.1 ..]                      [15.15.1 ..]
+   (PSU + Choke)      (PSU + Choke)  (PSU + Choke)                   (PSU + Choke)
+\end{lstlisting}
+\medskip\textbf{\textcolor{academicblue}{Limiti Numerici Ufficiali della Topologia}}\par\smallskip
+\par\vspace{4pt}
+{\scriptsize
+\begin{tabularx}{\textwidth}{>{\raggedright\arraybackslash}p{0.20\textwidth} >{\raggedright\arraybackslash}p{0.22\textwidth} >{\raggedright\arraybackslash}p{0.24\textwidth} >{\raggedright\arraybackslash}X}
+\toprule
+\textbf{Elemento Topologico} & \textbf{Range Indirizzi} & \textbf{Quantità Massima} & \textbf{Note Critiche d'Esame} \\
+\midrule
+\textbf{Aree (Areas)} & \texttt{0} -- \texttt{15} & \textbf{15 Aree} (\texttt{1..15}) + Backbone (\texttt{0}) & Area \texttt{0} è la Backbone Line (\texttt{0.0.x}). \\
+\textbf{Linee per Area} & \texttt{0} -- \texttt{15} & \textbf{15 Linee} (\texttt{1..15}) + Main Line (\texttt{0}) & Linea \texttt{0} è la Main Line dell'Area (\texttt{A.0.x}). \\
+\textbf{Dispositivi per Linea} & \texttt{0} -- \texttt{255} & \textbf{255} dispositivi (indirizzi \texttt{1..255}) & Indirizzo \texttt{0} è riservato al \textbf{Line Coupler} (\texttt{A.L.0}) o \textbf{Area Coupler} (\texttt{A.0.0}). \\
+\textbf{Segmenti per Linea (TP1)} & 1 Linea = fino a 4 segmenti & \textbf{64 dispositivi} per segmento (standard) & Con \textbf{Line Repeater} (vecchio) o \textbf{Segment Coupler} (ETS6): fino a 4 segmenti = 256 (in realtà max 255 indirizzi + coupler). I dispositivi TP1-256 moderni supportano fino a \textbf{256 dispositivi} su un unico segmento se PSU dimensionata adeguatamente! \\
+\textbf{Totale Teorico Impianto} & \texttt{0.0.1} -- \texttt{15.15.255} & \textbf{> 57.000 dispositivi} (fino a \textasciitilde{}65.535 indirizzi fisici teorici) & 15 aree $\times$ 15 linee $\times$ 255 dispositivi = 57.375 (più i dispositivi sulle Main Line e sulla Backbone Line). \\
+\bottomrule
+\end{tabularx}}
+\par\vspace{4pt}
+\begin{exampleblock}{Nota Accademica}
+\textbf{Trappola d'esame}: Un \textbf{Line Coupler} ha sempre \texttt{D = 0} (es. \texttt{1.1.0}), mentre un \textbf{Area Coupler} ha sempre \texttt{L = 0} e \texttt{D = 0} (es. \texttt{1.0.0}). Un \textbf{Line Repeater} (amplificatore di linea) NON ha \texttt{D = 0}, ma riceve un normale indirizzo fisico dispositivo (es. \texttt{1.1.64} o \texttt{1.1.250}) perché NON dispone di tabella di filtro e non separa logicamente la linea! Al contrario, il moderno \textbf{Segment Coupler} introdotto con ETS6 ha una propria tabella di filtro per i segmenti.
+\end{exampleblock}
+\end{frame}
+
+\begin{frame}[fragile,allowframebreaks]{3. Indirizzo Fisico (Individual Address --- \texttt{A.L.D})}
+L'\textbf{Individual Address} (indirizzo individuale o fisico) identifica in modo \textbf{univoco} ogni dispositivo KNX nell'impianto. Serve esclusivamente per la \textbf{programmazione (ETS)}, la \textbf{diagnostica} e il \textbf{routing interno} dei telegrammi di sistema (non si usa per comandare luci o tapparelle durante il normale funzionamento, dove si usano i \textit{Group Address}).\par\smallskip
+Formato a \textbf{16 bit} (\texttt{4 bit Area} + \texttt{4 bit Line} + \texttt{8 bit Device}):\par\smallskip
+\begin{lstlisting}
+  Bit:  15 14 13 12 | 11 10  9  8 |  7  6  5  4  3  2  1  0
+       +------------+-------------+-------------------------+
+       | Area (0-15)| Line (0-15) |     Device (0-255)      |
+       +------------+-------------+-------------------------+
+  Es:   0  0  0  1  |  0  0  1  0 |  0  0  0  0  1  1  1  1  = 0x120F  -->  1.2.15
+\end{lstlisting}
+\begin{itemize}
+  \item \textbf{Indirizzo di fabbrica (Factory Default)}: ogni nuovo dispositivo esce di fabbrica con l'indirizzo **\texttt{15.15.255}** (\texttt{0xFFFF}).
+  \item \textbf{Indirizzo dell'interfaccia USB/IP di programmazione}: deve appartenere alla linea su cui è fisicamente collegata (es. \texttt{1.1.250}), altrimenti i telegrammi di programmazione diretti ad altre linee potrebbero essere gestiti in modo errato.
+\end{itemize}
+\end{frame}
+
+\begin{frame}[fragile,allowframebreaks]{4. Coupler, Tabelle di Filtro e Routing Counter}
+I \textbf{Coupler} (Area Coupler, Line Coupler, IP Router) svolgono due funzioni essenziali:\par\smallskip
+\begin{enumerate}
+  \item \textbf{Isolamento galvanico} tra linea primaria (Main Line / Backbone) e linea secondaria (Sub-line), permettendo a ciascuna linea di avere la propria alimentazione indipendente.
+  \item \textbf{Filtraggio del traffico} mediante la \textbf{Filter Table} generata automaticamente da ETS6.
+\end{enumerate}
+\medskip\textbf{\textcolor{academicblue}{Funzionamento della Filter Table}}\par\smallskip
+\begin{itemize}
+  \item Quando ETS6 rileva che un \textbf{Group Address} (es. \texttt{1/2/5}) è associato sia a un sensore sulla Linea \texttt{1.1} sia a un attuatore sulla Linea \texttt{1.2}, ETS inserisce \texttt{1/2/5} nella Filter Table del Line Coupler \texttt{1.1.0} e del Line Coupler \texttt{1.2.0}.
+  \item Quando un telegramma di gruppo arriva al Coupler:
+  \item Se il Group Address \textbf{è presente} nella Filter Table -> \textbf{Inoltra (Route)} sull'altro lato.
+  \item Se il Group Address \textbf{NON è presente} nella Filter Table -> \textbf{Blocca (Block)}, evitando di congestionare il resto dell'edificio.
+  \item Per i \textbf{Group Address >= 14/0/0} (o \texttt{16/0/0} nei coupler estesi moderni): sui vecchi coupler standard, i gruppi \texttt{14/x/x} e \texttt{15/x/x} venivano gestiti con regole speciali ("route all" o configurabili). Nei coupler moderni (ETS6, range 0..31) la Filter Table copre l'intero spazio fino a \texttt{31/7/255}.
+\end{itemize}
+\medskip\textbf{\textcolor{academicblue}{Quando Usare Line Coupler vs Line Repeater vs Segment Coupler vs IP Router}}\par\smallskip
+\par\vspace{4pt}
+{\scriptsize
+\begin{tabularx}{\textwidth}{>{\raggedright\arraybackslash}p{0.16\textwidth} >{\raggedright\arraybackslash}X >{\raggedright\arraybackslash}X >{\raggedright\arraybackslash}X >{\raggedright\arraybackslash}X}
+\toprule
+\textbf{Dispositivo} & \textbf{Indirizzo Fisico} & \textbf{Isolamento Galvanico} & \textbf{Filter Table} & \textbf{Routing Counter} \\
+\midrule
+\textbf{Line Coupler (LC)} & \texttt{A.L.0} (es. \texttt{1.1.0}) & Sì & \textbf{Sì} & Decrementa (-1) \\
+\textbf{Area Coupler (AC)} & \texttt{A.0.0} (es. \texttt{1.0.0}) & Sì & \textbf{Sì} & Decrementa (-1) \\
+\textbf{Line Repeater (LR)} & \texttt{A.L.D} (\texttt{D > 0}) & Sì & \textbf{No} & Non decrementa \\
+\textbf{Segment Coupler (SC)} & \texttt{A.L.D} (ETS6) & Sì & \textbf{Sì} & Non decrementa \\
+\textbf{KNX IP Router} & \texttt{A.L.0} o \texttt{A.0.0} & Sì (Ethernet) & \textbf{Sì} & Decrementa (-1) \\
+\bottomrule
+\end{tabularx}}
+\par\vspace{4pt}
+\medskip\textbf{\textcolor{academicblue}{Routing Counter (Hop Count)}}\par\smallskip
+Ogni telegramma KNX contiene un campo \textbf{Routing Counter} di 3 bit (valori \texttt{0..7}):\par\smallskip
+\begin{itemize}
+  \item Valore standard emesso dai dispositivi: **\texttt{6}**.
+  \item Ogni volta che un telegramma attraversa un Coupler (LC, AC, IP Router), il Coupler \textbf{decrementa di 1} il Routing Counter.
+  \item Se il valore arriva a **\texttt{0}\textbf{, il Coupler }scarta** il telegramma (protezione anti-loop).
+  \item **Valore speciale \texttt{7}\textbf{: significa }"non decrementare mai"** (routing infinito --- usato solo in diagnostica/broadcast speciali; pericoloso in caso di loop!).
+\end{itemize}
+\end{frame}
+
+\begin{frame}[fragile,allowframebreaks]{5. Alimentazione Bus: Power Supply (PSU) e Bobina Choke}
+Ogni segmento di linea KNX TP1 necessita di almeno un \textbf{Alimentatore KNX (Power Supply Unit --- PSU)} dotato di \textbf{bobina di disaccoppiamento (Choke / Drossel)} integrata o esterna.\par\smallskip
+\medskip\textbf{\textcolor{academicblue}{Ruolo della Bobina Choke (Drossel)}}\par\smallskip
+Senza la choke, i condensatori di livellamento in uscita dell'alimentatore a 29 V DC metterebbero in \textbf{cortocircuito la componente AC (impulsi di comunicazione)} del telegramma KNX! La bobina choke:\par\smallskip
+\begin{itemize}
+  \item Lascia passare liberamente la \textbf{corrente continua (DC)} di alimentazione verso i dispositivi.
+  \item Presenta un'\textbf{alta impedenza agli impulsi di segnale dati}, impedendo che vengano assorbiti dalla PSU e generando l'impulso di equalizzazione positivo dopo ogni impulso negativo (bit \texttt{0}).
+\end{itemize}
+\medskip\textbf{\textcolor{academicblue}{Specifiche Elettriche e Dimensionamento PSU}}\par\smallskip
+\begin{itemize}
+  \item \textbf{Tensione nominale in uscita}: \textbf{29 V DC} (range operativo valido ai morsetti dei dispositivi: \textbf{21 V -- 30 V DC}).
+  \item \textbf{Taglie commerciali tipiche}: \texttt{160 mA}, \texttt{320 mA}, \texttt{640 mA}, \texttt{1280 mA}.
+  \item \textbf{Assorbimento tipico di un dispositivo KNX}: \textbf{\textasciitilde{}10 mA} (un dispositivo con display/LED o interfaccia può assorbire 15--25 mA; verificare sempre il datasheet).
+  \item \textbf{Tempo di mantenimento (Buffer time)}: la PSU garantisce almeno \textbf{200 ms} di autonomia in caso di breve mancanza di rete 230 V AC, consentendo ai dispositivi di salvare i propri stati prima dello spegnimento.
+  \item \textbf{Due PSU sulla stessa linea}: ammesse solo se \textbf{specificato dal costruttore} (modelli idonei al funzionamento in parallelo) e rispettando la \textbf{distanza minima di cavo tra le due PSU} (regola storica KNX: \textbf{>= 200 metri} di cavo bus tra due PSU standard, salvo modelli moderni certificati per distanza minima 0 m).
+  \item \textbf{Uscita ausiliaria (Auxiliary Output --- morsetti giallo/bianco)}: molte PSU hanno una seconda uscita a 29 V DC \textbf{senza choke} (non filtrata per i dati) usata per alimentare carichi esterni (es. touch panel o LED), \textbf{MAI} per alimentare direttamente il bus dati!
+\end{itemize}
+\end{frame}
+
+\begin{frame}[fragile,allowframebreaks]{6. Regole di Cablaggio e Lunghezze Massime (KNX TP1)}
+Le lunghezze massime su un singolo segmento di linea TP1 (cavo certificato \texttt{YCYM 2x2x0.8} mm) sono tra le domande più frequenti all'esame KNX Partner:\par\smallskip
+\begin{lstlisting}
+  [PSU + Choke] <====== max 350 m ======> [Device A]
+        |
+        +----------- max 700 m tra qualsiasi coppia di dispositivi -----------+
+        |                                                                     |
+  [Device B]                                                             [Device C]
+
+  SOMMA TOTALE DI TUTTI I RAMI DI CAVO NEL SEGMENTO <= 1000 m
+\end{lstlisting}
+\par\vspace{4pt}
+{\scriptsize
+\begin{tabularx}{\textwidth}{>{\raggedright\arraybackslash}p{0.24\textwidth} >{\raggedright\arraybackslash}p{0.28\textwidth} >{\raggedright\arraybackslash}X}
+\toprule
+\textbf{Parametro Fisico TP1} & \textbf{Limite Massimo Tassativo} & \textbf{Motivazione Tecnica} \\
+\midrule
+\textbf{Lunghezza totale del cavo per segmento} & \textbf{1000 m} & Capacità parassita del cavo (attenuazione fronte d'onda e riflessioni del segnale). \\
+\textbf{Distanza max tra due dispositivi qualsiasi} & \textbf{700 m} & Ritardo di propagazione del segnale (collision avoidance CSMA/CA: i due dispositivi devono vedersi entro la finestra di bit). \\
+\textbf{Distanza max tra Alimentatore (PSU) e dispositivo} & \textbf{350 m} & Caduta di tensione ohmica sul rame da 0,8 mm (garantire >= 21 V DC al dispositivo più lontano). \\
+\textbf{Distanza minima tra due PSU (standard)} & \textbf{200 m} & Evitare che le impedenze delle due choke in parallelo smorzino troppo il segnale bus (salvo PSU speciali del costruttore). \\
+\bottomrule
+\end{tabularx}}
+\par\vspace{4pt}
+\medskip\textbf{\textcolor{academicblue}{Topologie Fisiche Ammesse e Vietate}}\par\smallskip
+\begin{itemize}
+  \item \textbf{AMMESSE}: \textbf{Linea} (daisy-chain), \textbf{Stella} (star), \textbf{Albero} (tree) e qualsiasi combinazione mista di queste tre.
+  \item \textbf{TASSATIVAMENTE VIETATA}: \textbf{Anello (Ring / Loop chiuso)}! Chiudere il cavo bus ad anello provoca eco/riflessioni, deformazione degli impulsi e malfunzionamenti intermittenti gravi (e se si chiude un anello tra due linee tramite coupler, si crea una tempesta di telegrammi).
+  \item \textbf{Resistenze di terminazione}: \textbf{NON sono richieste} sul bus KNX TP1 (a differenza di RS-485/Modbus o CAN).
+\end{itemize}
+\begin{exampleblock}{Nota Accademica}
+\textbf{Trappola d'esame}: Se in un quesito ti chiedono "Qual è la lunghezza massima del cavo in una linea KNX con 1 alimentatore centrale e due rami laterali da 300 m ciascuno più diramazioni da 200 m?", verifica TUTTE E TRE le condizioni:\\ 1. Nessun dispositivo a > 350 m dalla PSU? (OK se 300 m <= 350 m)\\ 2. Nessuna coppia di dispositivi a > 700 m tra loro? (300 m + 300 m = 600 m <= 700 m -> OK)\\ 3. Somma totale di tutti gli spezzoni <= 1000 m? (300 + 300 + 200 = 800 m <= 1000 m -> OK).\\ Se anche solo UNA condizione fallisce, l'installazione NON è conforme!
+\end{exampleblock}
+\end{frame}
+
+\begin{frame}[fragile,allowframebreaks]{7. Checklist Rapida del Capitolo}
+\begin{itemize}
+  \item [ ] So decodificare e comporre qualsiasi Individual Address \texttt{A.L.D} (4+4+8 bit) e conosco il default di fabbrica \texttt{15.15.255}.
+  \item [ ] Distinguo chiaramente **Area Coupler (\texttt{A.0.0})\textbf{, }Line Coupler (\texttt{A.L.0})\textbf{, }Line Repeater (\texttt{A.L.D}, no filter table)\textbf{ e }Segment Coupler (ETS6, con filter table)**.
+  \item [ ] Ricordo a memoria i 4 numeri chiave del cablaggio TP1: \textbf{1000 m} (totale), \textbf{700 m} (tra dispositivi), \textbf{350 m} (da PSU), \textbf{200 m} (tra due PSU standard).
+  \item [ ] Conosco il ruolo della \textbf{choke} e so spiegare perché l'anello (ring) è vietato e perché non servono resistenze di terminazione.
+\end{itemize}
+\end{frame}
+
+\begin{frame}{Riepilogo e Prossimi Passi}
+    \begin{exampleblock}{Metodo di Studio Universitario}
+        \begin{enumerate}
+            \item Rileggi la \textbf{Dispensa PDF} completa e gli appunti Markdown del capitolo.
+            \item Esegui i laboratori pratici nella cartella \texttt{labs/} del corso.
+            \item Mettiti alla prova con i quesiti in \texttt{exam\_prep/} (se presenti) e consulta i testi in \texttt{BOOKS\_FREE\_PDF/}.
+        \end{enumerate}
+    \end{exampleblock}
+\end{frame}
+
+\end{document}

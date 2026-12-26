@@ -66,3 +66,19 @@ Ogni laboratorio è progettato per essere riproducibile localmente in `/tmp/...`
 1. **Leggi prima i requisiti non-funzionali nei Case Study**: vincoli di costo (Basic vs Standard), connettività intermittente (IoT Edge + Store-and-Forward), rete OT isolata (Nested Edge / Proxy / Port 443 WebSockets) e sicurezza hardware (TPM 2.0 / HSM X.509) eliminano immediatamente 2–3 distrattori.
 2. **Attenzione ai limiti di tier e protocollo**: Basic Tier (`B1`/`B2`/`B3`) **non** supporta C2D, Device Twins, Direct Methods, IoT Edge né Device Streams! HTTPS **non** supporta Direct Methods né notifiche Desired Properties push.
 3. **Verifica sempre la sintassi esatta**: nelle domande Drag-and-Drop su Message Routing (`$body.temperature > 30` richiede `contentType = application/json` e `contentEncoding = utf-8`) e sulle query ASA (`TIMESTAMP BY EventEnqueuedUtcTime`, `GROUP BY TumblingWindow(...)`), un dettaglio sintattico cambia la risposta corretta.
+
+---
+
+<!-- UNIVERSITY_LECTURES_START -->
+## 🎓 Lezioni Universitarie (Dispense LaTeX→PDF & Slide Beamer 16:9)
+
+Ogni capitolo del corso dispone di **Dispensa Universitaria PDF** e **Slide Beamer 16:9 PDF** (con sorgenti `.tex` in `lezioni/<capitolo>/src_latex/`):
+
+| Lez. | Argomento | Appunti MD | Dispensa PDF | Slide Beamer 16:9 |
+| :---: | :--- | :---: | :---: | :---: |
+| **01** | Capitolo 1 — Azure IoT Hub & Device Communication | [MD](./docs/01_iot_hub_device_communication.md) | [Dispensa PDF](./lezioni/01_iot_hub_device_communication/dispensa_01_iot_hub_device_communication.pdf) | [Slide PDF](./lezioni/01_iot_hub_device_communication/slide_01_iot_hub_device_communication.pdf) |
+| **02** | Capitolo 2 — Device Provisioning Service (DPS) & Gestione del Ciclo di Vita | [MD](./docs/02_device_provisioning_service_dps.md) | [Dispensa PDF](./lezioni/02_device_provisioning_service_dps/dispensa_02_device_provisioning_service_dps.pdf) | [Slide PDF](./lezioni/02_device_provisioning_service_dps/slide_02_device_provisioning_service_dps.pdf) |
+| **03** | Capitolo 3 — Azure IoT Edge & Moduli Containerizzati | [MD](./docs/03_azure_iot_edge_containers.md) | [Dispensa PDF](./lezioni/03_azure_iot_edge_containers/dispensa_03_azure_iot_edge_containers.pdf) | [Slide PDF](./lezioni/03_azure_iot_edge_containers/slide_03_azure_iot_edge_containers.pdf) |
+| **04** | Capitolo 4 — Data Processing, Azure Digital Twins & Analytics | [MD](./docs/04_data_processing_digital_twins_analytics.md) | [Dispensa PDF](./lezioni/04_data_processing_digital_twins_analytics/dispensa_04_data_processing_digital_twins_analytics.pdf) | [Slide PDF](./lezioni/04_data_processing_digital_twins_analytics/slide_04_data_processing_digital_twins_analytics.pdf) |
+| **05** | Capitolo 5 — Sicurezza, Monitoraggio & Troubleshooting IoT | [MD](./docs/05_security_monitoring_troubleshooting.md) | [Dispensa PDF](./lezioni/05_security_monitoring_troubleshooting/dispensa_05_security_monitoring_troubleshooting.pdf) | [Slide PDF](./lezioni/05_security_monitoring_troubleshooting/slide_05_security_monitoring_troubleshooting.pdf) |
+<!-- UNIVERSITY_LECTURES_END -->

@@ -1,0 +1,146 @@
+\documentclass[aspectratio=169,10pt]{beamer}
+\usetheme{Madrid}
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage[italian]{babel}
+\usepackage{lmodern}
+\usepackage{booktabs}
+\usepackage{tabularx}
+\usepackage{array}
+\usepackage{xcolor}
+\usepackage{listings}
+
+\definecolor{navy}{HTML}{0F172A}
+\definecolor{academicblue}{HTML}{1D4ED8}
+\definecolor{tealaccent}{HTML}{0F766E}
+\definecolor{warmorange}{HTML}{C2410C}
+\definecolor{softbg}{HTML}{F1F5F9}
+
+\setbeamercolor{palette primary}{bg=navy,fg=white}
+\setbeamercolor{palette secondary}{bg=academicblue,fg=white}
+\setbeamercolor{palette tertiary}{bg=tealaccent,fg=white}
+\setbeamercolor{structure}{fg=academicblue}
+\setbeamercolor{frametitle}{bg=navy,fg=white}
+\setbeamercolor{title}{bg=navy,fg=white}
+\setbeamercolor{block title}{bg=academicblue,fg=white}
+\setbeamercolor{block body}{bg=softbg,fg=black}
+\setbeamercolor{block title example}{bg=tealaccent,fg=white}
+\setbeamercolor{block title alerted}{bg=warmorange,fg=white}
+\setbeamertemplate{navigation symbols}{}
+
+\lstset{
+    basicstyle=\ttfamily\scriptsize,
+    backgroundcolor=\color{softbg},
+    frame=single,
+    rulecolor=\color{navy!25},
+    breaklines=true,
+    columns=fullflexible
+}
+
+\title[OSCP PEN200 --- Lez. 06]{Lezione 06: 06 --- Active Directory \& Network Segmentation}
+\subtitle{Corso Universitario --- OSCP PEN200}
+\author[Accademia LEARN]{Accademia LEARN}
+\institute[LEARN]{Materiale Didattico Ufficiale}
+\date{A.A. 2026/2027}
+
+\begin{document}
+
+\begin{frame}
+    \titlepage
+\end{frame}
+
+\begin{frame}{Agenda della Lezione 06}
+    \begin{enumerate}
+        \item Obiettivi del Modulo
+        \item 1. Architettura di Active Directory e Flusso Kerberos
+        \item 2. Concetti Chiave di Esposizione e Difesa in Active Directory
+        \item 3. Confronto delle Tecnologie di Tunneling e Connettività Interna
+        \item 4. Modello di Hardening a Livelli (AD Tiering)
+        \item 5. Checklist Difensiva Active Directory
+    \end{enumerate}
+\end{frame}
+
+\begin{frame}[fragile,allowframebreaks]{Obiettivi del Modulo}
+\begin{itemize}
+  \item Comprendere l'architettura di autenticazione di Active Directory (Kerberos, NTLM, LDAP) e i meccanismi di delega.
+  \item Analizzare le principali relazioni di fiducia e i percorsi di esposizione delle identità in un dominio.
+  \item Progettare controlli di segmentazione di rete e monitoraggio per limitare il movimento laterale.
+\end{itemize}
+\end{frame}
+
+\begin{frame}[fragile,allowframebreaks]{1. Architettura di Active Directory e Flusso Kerberos}
+Active Directory centralizza identità, autorizzazioni e policy di sicurezza. Kerberos gestisce l'autenticazione basata su ticket crittografici emessi dal Key Distribution Center (KDC) sul Domain Controller:\par\smallskip
+\begin{lstlisting}
+[Client] --- (1) AS-REQ / Pre-Auth ---> [KDC / Domain Controller]
+[Client] <-- (2) AS-REP (TGT) --------- [KDC / Domain Controller]
+[Client] --- (3) TGS-REQ (TGT + SPN) -> [KDC / Domain Controller]
+[Client] <-- (4) TGS-REP (Service Tkt)- [KDC / Domain Controller]
+[Client] --- (5) AP-REQ (Service Tkt)-> [Application Server]
+\end{lstlisting}
+\end{frame}
+
+\begin{frame}[fragile,allowframebreaks]{2. Concetti Chiave di Esposizione e Difesa in Active Directory}
+\par\vspace{4pt}
+{\scriptsize
+\begin{tabularx}{\textwidth}{>{\raggedright\arraybackslash}p{0.20\textwidth} >{\raggedright\arraybackslash}p{0.22\textwidth} >{\raggedright\arraybackslash}p{0.24\textwidth} >{\raggedright\arraybackslash}X}
+\toprule
+\textbf{Concetto / Area} & \textbf{Meccanismo Architetturale} & \textbf{Rischio Principale} & \textbf{Contromisura Difensiva} \\
+\midrule
+\textbf{Analisi dei Grafi di Permessi (es. BloodHound)} & Mappatura delle relazioni tra utenti, gruppi, ACL e sessioni attive & Percorsi indiretti di delega o appartenenze nidificate verso gruppi Tier-0 & Audit regolare delle ACL AD, modello amministrativo a livelli (Tiering) \\
+\textbf{Service Principal Names (Kerberoasting)} & Ticket di servizio cifrati con l'hash dell'account associato allo SPN & Password deboli su account di servizio esposte ad attacchi offline & Migrare a gMSA, usare password lunghe (>25 caratteri) e cifratura AES-256 \\
+\textbf{Pre-Autenticazione Kerberos (AS-REP)} & Disabilitazione dell'opzione \texttt{Do not require Kerberos preauthentication} & Emissione di materiale cifrato senza verifica preventiva dell'identità & Mantenere la pre-autenticazione Kerberos sempre abilitata su tutti gli account \\
+\textbf{Gestione Credenziali (PtH / PtT)} & Riutilizzo di hash NTLM o ticket Kerberos presenti in memoria & Movimento laterale tra host con credenziali locali o di dominio condivise & Abilitare Credential Guard, LAPS per password locali uniche, ridurre NTLM \\
+\textbf{Network Pivoting \& Tunneling} & Inoltro del traffico tra segmenti isolati tramite host dual-homed (SSH, proxy SOCKS, TUN/TAP) & Aggiramento di controlli perimetrali se la segmentazione interna è assente & Firewall host-based, micro-segmentazione, ispezione egress e bastion dedicati \\
+\bottomrule
+\end{tabularx}}
+\par\vspace{4pt}
+\end{frame}
+
+\begin{frame}[fragile,allowframebreaks]{3. Confronto delle Tecnologie di Tunneling e Connettività Interna}
+In scenari di amministrazione remota e verifica della segmentazione di rete, è utile distinguere il livello OSI su cui operano i diversi meccanismi:\par\smallskip
+\par\vspace{4pt}
+{\scriptsize
+\begin{tabularx}{\textwidth}{>{\raggedright\arraybackslash}p{0.20\textwidth} >{\raggedright\arraybackslash}p{0.22\textwidth} >{\raggedright\arraybackslash}p{0.24\textwidth} >{\raggedright\arraybackslash}X}
+\toprule
+\textbf{Meccanismo} & \textbf{Livello Operativo} & \textbf{Caratteristiche Principali} & \textbf{Controllo Difensivo} \\
+\midrule
+\textbf{SSH Port Forwarding / Dynamic} & Livello Applicativo / Trasporto (TCP) & Inoltro singolo o proxy SOCKS locale cifrato su SSH & Disabilitare \texttt{AllowTcpForwarding} in \texttt{sshd\_config} dove non necessario \\
+\textbf{Tunnel HTTP/WebSocket (es. Chisel)} & Livello Applicativo (HTTP/S) & Incapsula traffico TCP all'interno di connessioni HTTP/S & Proxy egress autenticato con ispezione TLS e allowlist di domini \\
+\textbf{Interfacce Virtuali TUN (es. Ligolo-ng)} & Livello Rete (Layer 3) & Routing trasparente dei pacchetti tramite interfaccia di rete virtuale & Controllo rigoroso dei privilegi di rete sugli host e monitoraggio flussi anomali \\
+\bottomrule
+\end{tabularx}}
+\par\vspace{4pt}
+\end{frame}
+
+\begin{frame}[fragile,allowframebreaks]{4. Modello di Hardening a Livelli (AD Tiering)}
+Per prevenire la compromissione dell'intera foresta a partire da una singola workstation, l'architettura difensiva separa rigorosamente gli asset:\par\smallskip
+\begin{itemize}
+  \item \textbf{Tier 0}: Domain Controller, PKI, sistemi di gestione identità. Accesso consentito solo da Privileged Access Workstations (PAW).
+  \item \textbf{Tier 1}: Server applicativi, database e infrastruttura di virtualizzazione. Nessuna credenziale Tier 0 memorizzata.
+  \item \textbf{Tier 2}: Workstation utente e dispositivi endpoint. Gestione delle password locali tramite \textbf{Windows LAPS}.
+\end{itemize}
+\begin{exampleblock}{Nota Accademica}
+\textbf{Trappola d'esame}: Nell'ambiente Active Directory (40 punti), focalizzarsi solo sulle credenziali trovate su un singolo host ignorando le relazioni di gruppo, le ACL su oggetti AD o la presenza di interfacce di rete secondarie (\texttt{ipconfig /all}, \texttt{route print}) rallenta la comprensione della topologia. Mappare sempre identità, trust e subnet prima di procedere.
+\end{exampleblock}
+\end{frame}
+
+\begin{frame}[fragile,allowframebreaks]{5. Checklist Difensiva Active Directory}
+\begin{enumerate}
+  \item Inserire gli account amministrativi sensibili nel gruppo \textbf{Protected Users} per forzare Kerberos AES e impedire il caching delle credenziali.
+  \item Abilitare \textbf{SMB Signing} e \textbf{LDAP Signing / Channel Binding} su tutti i Domain Controller.
+  \item Implementare \textbf{Windows LAPS} per eliminare il riutilizzo della stessa password di amministratore locale tra le macchine.
+  \item Limitare la delega Kerberos (preferire Constrained Delegation con protocol transition disabilitata ove possibile; evitare Unconstrained Delegation).
+\end{enumerate}
+\end{frame}
+
+\begin{frame}{Riepilogo e Prossimi Passi}
+    \begin{exampleblock}{Metodo di Studio Universitario}
+        \begin{enumerate}
+            \item Rileggi la \textbf{Dispensa PDF} completa e gli appunti Markdown del capitolo.
+            \item Esegui i laboratori pratici nella cartella \texttt{labs/} del corso.
+            \item Mettiti alla prova con i quesiti in \texttt{exam\_prep/} (se presenti) e consulta i testi in \texttt{BOOKS\_FREE\_PDF/}.
+        \end{enumerate}
+    \end{exampleblock}
+\end{frame}
+
+\end{document}

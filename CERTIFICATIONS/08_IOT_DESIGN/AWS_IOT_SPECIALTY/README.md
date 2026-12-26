@@ -72,3 +72,19 @@ Tutti i laboratori sono riproducibili localmente in `/tmp/...` con certificati X
    - **Classic vs Named Shadow**: Classic è 1 per Thing (max 8 KB); Named consente più shadow indipendenti per sottosistema (es. `firmware`, `telemetry`, `hvac`).
    - **IoT Core Rule vs Kinesis Data Streams**: una Rule può instradare direttamente a Lambda/DynamoDB/Timestream, ma per burst ad altissimo throughput, replay e consumer multipli conviene `Kinesis Data Streams` o `Firehose`.
    - **Device Defender Audit vs Detect**: Audit verifica *configurazioni statiche* (certificati condivisi, policy permissive, scadenze); Detect monitora *comportamento runtime* (metriche cloud-side e device-side, anomalie ML).
+
+---
+
+<!-- UNIVERSITY_LECTURES_START -->
+## 🎓 Lezioni Universitarie (Dispense LaTeX→PDF & Slide Beamer 16:9)
+
+Ogni capitolo del corso dispone di **Dispensa Universitaria PDF** e **Slide Beamer 16:9 PDF** (con sorgenti `.tex` in `lezioni/<capitolo>/src_latex/`):
+
+| Lez. | Argomento | Appunti MD | Dispensa PDF | Slide Beamer 16:9 |
+| :---: | :--- | :---: | :---: | :---: |
+| **01** | Dominio 1 — AWS IoT Core, Connettività & Provisioning (24%) | [MD](./docs/01_iot_core_connettivita_provisioning.md) | [Dispensa PDF](./lezioni/01_iot_core_connettivita_provisioning/dispensa_01_iot_core_connettivita_provisioning.pdf) | [Slide PDF](./lezioni/01_iot_core_connettivita_provisioning/slide_01_iot_core_connettivita_provisioning.pdf) |
+| **02** | Dominio 2 — Device Shadow, Rules Engine & Data Pipeline (22%) | [MD](./docs/02_device_shadow_rules_engine_pipeline.md) | [Dispensa PDF](./lezioni/02_device_shadow_rules_engine_pipeline/dispensa_02_device_shadow_rules_engine_pipeline.pdf) | [Slide PDF](./lezioni/02_device_shadow_rules_engine_pipeline/slide_02_device_shadow_rules_engine_pipeline.pdf) |
+| **03** | Dominio 3 — Edge Computing con AWS IoT Greengrass v2 & FreeRTOS (20%) | [MD](./docs/03_edge_computing_greengrass_freertos.md) | [Dispensa PDF](./lezioni/03_edge_computing_greengrass_freertos/dispensa_03_edge_computing_greengrass_freertos.pdf) | [Slide PDF](./lezioni/03_edge_computing_greengrass_freertos/slide_03_edge_computing_greengrass_freertos.pdf) |
+| **04** | Dominio 4 — Industrial IoT, Fleet Management & Observability (16%) | [MD](./docs/04_industrial_iot_fleet_observability.md) | [Dispensa PDF](./lezioni/04_industrial_iot_fleet_observability/dispensa_04_industrial_iot_fleet_observability.pdf) | [Slide PDF](./lezioni/04_industrial_iot_fleet_observability/slide_04_industrial_iot_fleet_observability.pdf) |
+| **05** | Dominio 5 — Sicurezza IoT con Device Defender & Well-Architected (18%) | [MD](./docs/05_sicurezza_device_defender_well_architected.md) | [Dispensa PDF](./lezioni/05_sicurezza_device_defender_well_architected/dispensa_05_sicurezza_device_defender_well_architected.pdf) | [Slide PDF](./lezioni/05_sicurezza_device_defender_well_architected/slide_05_sicurezza_device_defender_well_architected.pdf) |
+<!-- UNIVERSITY_LECTURES_END -->

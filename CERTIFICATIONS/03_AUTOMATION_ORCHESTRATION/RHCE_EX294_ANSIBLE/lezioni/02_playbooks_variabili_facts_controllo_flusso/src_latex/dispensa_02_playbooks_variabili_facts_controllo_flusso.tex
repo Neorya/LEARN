@@ -1,0 +1,488 @@
+\documentclass[11pt,a4paper]{article}
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage[italian]{babel}
+\usepackage{lmodern}
+\usepackage[margin=2.0cm, headheight=15pt]{geometry}
+\usepackage{xcolor}
+\usepackage[most]{tcolorbox}
+\usepackage{listings}
+\usepackage{fancyhdr}
+\usepackage{hyperref}
+\usepackage{booktabs}
+\usepackage{tabularx}
+\usepackage{array}
+\usepackage{enumitem}
+
+\definecolor{navy}{HTML}{0F172A}
+\definecolor{academicblue}{HTML}{1D4ED8}
+\definecolor{tealaccent}{HTML}{0F766E}
+\definecolor{warmorange}{HTML}{C2410C}
+\definecolor{dangerred}{HTML}{B91C1C}
+\definecolor{slate}{HTML}{334155}
+\definecolor{codebg}{HTML}{F8FAFC}
+\definecolor{bluebg}{HTML}{EFF6FF}
+\definecolor{tealbg}{HTML}{F0FDFA}
+\definecolor{warnbg}{HTML}{FFF7ED}
+\definecolor{redbg}{HTML}{FEF2F2}
+
+\hypersetup{colorlinks=true, linkcolor=academicblue, urlcolor=tealaccent}
+\lstset{
+    basicstyle=\ttfamily\footnotesize,
+    backgroundcolor=\color{codebg},
+    frame=single,
+    rulecolor=\color{slate!30},
+    breaklines=true,
+    columns=fullflexible,
+    keepspaces=true,
+    xleftmargin=4pt,
+    xrightmargin=4pt
+}
+
+\pagestyle{fancy}\fancyhf{}
+\fancyhead[L]{\textcolor{slate}{\small\textbf{RHCE EX294 ANSIBLE --- Lezione 02}}}
+\fancyhead[R]{\textcolor{slate}{\small Capitolo 02 --- Playbook, Variabili, Facts, Magic Variabl...}}
+\fancyfoot[C]{\textcolor{slate}{\small Accademia LEARN --- Pagina \thepage}}
+\renewcommand{\headrulewidth}{0.4pt}
+
+\newtcolorbox{defbox}[1]{colback=bluebg, colframe=academicblue, fonttitle=\bfseries, title={#1}, arc=3pt, boxrule=0.8pt, breakable}
+\newtcolorbox{profbox}[1]{colback=tealbg, colframe=tealaccent, fonttitle=\bfseries, title={#1}, arc=3pt, boxrule=0.8pt, breakable}
+\newtcolorbox{trapbox}[1]{colback=redbg, colframe=dangerred, fonttitle=\bfseries, title={#1}, arc=3pt, boxrule=0.8pt, breakable}
+
+\setlength{\parskip}{0.5em}
+\setlength{\parindent}{0pt}
+\setlist[itemize]{leftmargin=1.4em, itemsep=2pt, topsep=3pt}
+\setlist[enumerate]{leftmargin=1.6em, itemsep=2pt, topsep=3pt}
+
+\begin{document}
+
+\begin{tcolorbox}[colback=navy, colframe=navy, coltext=white, arc=4pt, boxrule=0pt, top=11pt, bottom=11pt, left=14pt, right=14pt]
+    {\small\texttt{ACCADEMIA LEARN --- CORSO UNIVERSITARIO: RHCE EX294 ANSIBLE}}\\[0.25cm]
+    {\LARGE\bfseries Lezione 02: Capitolo 02 --- Playbook, Variabili, Facts, Magic Variables e Controllo di Flusso}\\[0.25cm]
+    {\small\textcolor{cyan!70!white}{Dispensa Accademica \LaTeX/PDF $\bullet$ Sorgente: \texttt{docs/02\_playbooks\_variabili\_facts\_controllo\_flusso.md}}}
+\end{tcolorbox}
+
+\tableofcontents
+\vspace{0.35cm}
+
+Questo capitolo approfondisce la scrittura di \textbf{playbook multi-play} robusti e idempotenti: precedenza delle variabili, \textbf{Ansible Facts} e custom facts, \textbf{Magic Variables}, cicli (\texttt{loop}, \texttt{subelements}, \texttt{dict2items}), condizionali (\texttt{when}), \texttt{register}, \texttt{changed\_when}/\texttt{failed\_when}, \textbf{Handlers} e gestione degli errori con **\texttt{block}/\texttt{rescue}/\texttt{always}**.
+
+\section{1. Anatomia di un Playbook YAML Multi-Play}
+
+Un playbook è un file YAML contenente una \textbf{lista di Play}. Ogni Play mappa un insieme di host (\texttt{hosts:}) a una sequenza ordinata di \texttt{tasks} (e/o \texttt{roles}, \texttt{pre\_tasks}, \texttt{post\_tasks}, \texttt{handlers}).
+
+\subsection{Regole sintattiche YAML fondamentali}
+
+\begin{itemize}
+  \item Inizia sempre con \texttt{---} (document start marker).
+  \item \textbf{Usa solo spazi, mai TAB} (convenzione standard: \textbf{2 spazi} per livello di indentazione).
+  \item Le liste usano \texttt{- } (trattino seguito da spazio); i dizionari usano \texttt{chiave: valore} (due punti seguiti da spazio).
+  \item Se un valore inizia con \texttt{\{\{} (espressione Jinja2) o contiene \texttt{: }, racchiudilo sempre tra \textbf{doppi apici} \texttt{"\{\{ my\_var \}\}"}.
+  \item Booleani consigliati: \texttt{true} / \texttt{false} (evita \texttt{yes}/\texttt{no} non quotati se usi \texttt{ansible-lint}).
+\end{itemize}
+
+\subsection{Esempio di Playbook Multi-Play}
+
+\begin{lstlisting}
+---
+- name: Play 1 -- Configurazione server web
+  hosts: webservers
+  become: true
+  vars:
+    web_pkg: httpd
+    web_service: httpd
+  tasks:
+    - name: Installare Apache HTTPD
+      ansible.builtin.dnf:
+        name: "{{ web_pkg }}"
+        state: present
+
+    - name: Avviare e abilitare HTTPD
+      ansible.builtin.service:
+        name: "{{ web_service }}"
+        state: started
+        enabled: true
+
+- name: Play 2 -- Verifica HTTP dal Control Node
+  hosts: localhost
+  become: false
+  gather_facts: false
+  tasks:
+    - name: Verificare risposta HTTP su tutti i webservers
+      ansible.builtin.uri:
+        url: "http://{{ item }}"
+        status_code: 200
+      loop: "{{ groups['webservers'] }}"
+\end{lstlisting}
+
+\subsection{Validazione e Dry-Run prima dell'esecuzione}
+
+\begin{lstlisting}
+# Controllo sintassi YAML e moduli
+ansible-playbook site.yml --syntax-check
+
+# Simulazione senza modifiche (Check Mode) + visualizzazione diff file
+ansible-playbook site.yml --check --diff
+
+# Esecuzione mirata su un subset di host o tag
+ansible-playbook site.yml --limit node1.example.com
+ansible-playbook site.yml --tags "firewall,selinux"
+ansible-playbook site.yml --start-at-task="Avviare e abilitare HTTPD"
+\end{lstlisting}
+
+\section{2. Precedenza delle Variabili in Ansible}
+
+Comprendere chi vince quando una stessa variabile è definita in più posti evita errori sottili in esame (soprattutto con i ruoli e i file \texttt{group\_vars}/\texttt{host\_vars}).
+
+Dalla \textbf{priorità più BASSA (1)} alla \textbf{priorità più ALTA (15)} tra i livelli rilevanti per EX294:
+
+\par\vspace{4pt}
+{\footnotesize
+\begin{tabularx}{\textwidth}{>{\raggedright\arraybackslash}p{0.24\textwidth} >{\raggedright\arraybackslash}p{0.28\textwidth} >{\raggedright\arraybackslash}X}
+\toprule
+\textbf{Livello} & \textbf{Sorgente della Variabile} & \textbf{Note / Uso tipico} \\
+\midrule
+\textbf{1 (Minima)} & \texttt{role defaults} (\texttt{roles/<ruolo>/defaults/main.yml}) & Valori di default pensati per essere sovrascritti facilmente \\
+\textbf{2} & Inventory file/script \texttt{group\_vars} (\texttt{[gruppo:vars]}) & Variabili inline nell'inventory \\
+\textbf{3} & Inventory \texttt{group\_vars/all} & Variabili globali di inventory \\
+\textbf{4} & Playbook \texttt{group\_vars/all} & Variabili globali adiacenti al playbook \\
+\textbf{5} & Inventory \texttt{group\_vars/<gruppo>} & Specifiche del gruppo (i gruppi figli battono i gruppi padri!) \\
+\textbf{6} & Playbook \texttt{group\_vars/<gruppo>} & Specifiche del gruppo adiacenti al playbook \\
+\textbf{7} & Inventory \texttt{host\_vars/<host>} & Specifiche del singolo host \\
+\textbf{8} & Playbook \texttt{host\_vars/<host>} & Specifiche del singolo host adiacenti al playbook \\
+\textbf{9} & Host facts / cached \texttt{set\_facts} & \texttt{ansible\_facts} raccolti da \texttt{setup} \\
+\textbf{10} & Play \texttt{vars:} & Sezione \texttt{vars:} dentro il play \\
+\textbf{11} & Play \texttt{vars\_files:} & File esterni inclusi nel play (es. \texttt{locker.yml}, \texttt{users.yml}) \\
+\textbf{12} & Role \texttt{vars} (\texttt{roles/<ruolo>/vars/main.yml}) & \textbf{ATTENZIONE}: batte \texttt{group\_vars}, \texttt{host\_vars} e play \texttt{vars}! \\
+\textbf{13} & Task \texttt{vars:} / \texttt{block vars} & Variabili definite direttamente sul singolo task o blocco \\
+\textbf{14} & \texttt{set\_fact} / \texttt{registered vars} & Variabili calcolate dinamicamente a runtime \\
+\textbf{15 (Massima)} & **Extra vars (\texttt{-e "chiave=valore"} o \texttt{-e @file.yml})** & \textbf{VINCE SEMPRE SU TUTTO!} \\
+\bottomrule
+\end{tabularx}}
+\par\vspace{4pt}
+\begin{profbox}{Nota Accademica}
+\textbf{Regola mnemonica}: \texttt{defaults/main.yml} è il più debole di tutti; \texttt{vars/main.yml} di un ruolo è fortissimo (più forte di \texttt{host\_vars}!); \texttt{-e} da riga di comando batte letteralmente qualsiasi cosa.
+\end{profbox}
+
+\section{3. Ansible Facts e Custom Facts}
+
+All'inizio di ogni play (a meno di impostare \texttt{gather\_facts: false}), Ansible esegue implicitamente il modulo \texttt{ansible.builtin.setup} su ciascun host e popola il dizionario **\texttt{ansible\_facts}**.
+
+\subsection{3.1 Ispezionare i Facts di un host}
+
+\begin{lstlisting}
+# Tutti i facts di node1
+ansible node1.example.com -m ansible.builtin.setup
+
+# Filtrare solo memoria, dischi o interfacce di rete
+ansible node1.example.com -m ansible.builtin.setup -a 'filter=ansible_memtotal_mb'
+ansible node1.example.com -m ansible.builtin.setup -a 'filter=ansible_devices'
+ansible node1.example.com -m ansible.builtin.setup -a 'filter=ansible_default_ipv4'
+\end{lstlisting}
+
+\subsection{3.2 Facts più usati in EX294 (notazione moderna \texttt{ansible\_facts[...]})}
+
+In \texttt{ansible-core} moderno è buona pratica accedere tramite il dizionario \texttt{ansible\_facts} (es. \texttt{ansible\_facts['hostname']}) invece della vecchia forma \texttt{ansible\_hostname}:
+
+\par\vspace{4pt}
+{\footnotesize
+\begin{tabularx}{\textwidth}{>{\raggedright\arraybackslash}p{0.24\textwidth} >{\raggedright\arraybackslash}p{0.28\textwidth} >{\raggedright\arraybackslash}X}
+\toprule
+\textbf{Informazione} & \textbf{Espressione Jinja2 moderna} & \textbf{Esempio valore} \\
+\midrule
+Hostname breve & \texttt{ansible\_facts['hostname']} & \texttt{node1} \\
+FQDN & \texttt{ansible\_facts['fqdn']} & \texttt{node1.example.com} \\
+IPv4 principale & \texttt{ansible\_facts['default\_ipv4']['address']} & \texttt{192.168.56.11} \\
+Interfaccia principale & \texttt{ansible\_facts['default\_ipv4']['interface']} & \texttt{eth0} \\
+RAM totale (MB) & \texttt{ansible\_facts['memtotal\_mb']} & \texttt{1984} \\
+Distribuzione OS & \texttt{ansible\_facts['distribution']} & \texttt{RedHat} \\
+Major version OS & \texttt{ansible\_facts['distribution\_major\_version']} & \texttt{"9"} (stringa!) \\
+Bios Version & \texttt{ansible\_facts['bios\_version']} & \texttt{1.16.0-3.el9} \\
+Dischi fisici & \texttt{ansible\_facts['devices']} & \texttt{\{'vda': \{'size': '20.00 GB', ...\}, 'vdb': ...\}} \\
+Dimensione disco \texttt{vdb} & \texttt{ansible\_facts['devices']['vdb']['size']} & \texttt{"5.00 GB"} \\
+LVM (VG / LV) & \texttt{ansible\_facts['lvm']['vgs']} / \texttt{ansible\_facts['lvm']['lvs']} & Dizionario dei VG e LV esistenti \\
+Mount attivi & \texttt{ansible\_facts['mounts']} & Lista di dizionari (\texttt{mount}, \texttt{device}, \texttt{fstype}, \texttt{size\_total}) \\
+\bottomrule
+\end{tabularx}}
+\par\vspace{4pt}
+\subsection{3.3 Custom Facts (\texttt{/etc/ansible/facts.d/*.fact})}
+
+Puoi definire fatti personalizzati persistenti sui managed nodes creando file con estensione **\texttt{.fact}** dentro \texttt{/etc/ansible/facts.d/} (in formato \textbf{INI} o \textbf{JSON}, oppure uno script eseguibile che stampa JSON su stdout).
+
+Esempio di file \texttt{/etc/ansible/facts.d/custom.fact} (formato INI):
+
+\begin{lstlisting}
+[general]
+package = httpd
+service = httpd
+state = started
+\end{lstlisting}
+
+Quando \texttt{gather\_facts} gira, Ansible lo carica automaticamente sotto \texttt{ansible\_facts['ansible\_local']}:
+
+\begin{lstlisting}
+- name: Usare un custom fact
+  ansible.builtin.dnf:
+    name: "{{ ansible_facts['ansible_local']['custom']['general']['package'] }}"
+    state: present
+\end{lstlisting}
+
+Nota la struttura gerarchica: \texttt{ansible\_facts['ansible\_local'][<nome\_file\_senza\_.fact>][<sezione\_ini>][<chiave>]}.
+
+\section{4. Magic Variables}
+
+Le \textbf{Magic Variables} sono variabili speciali fornite automaticamente da Ansible per ispezionare l'inventory e altri host durante un play:
+
+\par\vspace{4pt}
+{\footnotesize
+\begin{tabularx}{\textwidth}{>{\raggedright\arraybackslash}p{0.24\textwidth} >{\raggedright\arraybackslash}p{0.28\textwidth} >{\raggedright\arraybackslash}X}
+\toprule
+\textbf{Variabile} & \textbf{Significato} & \textbf{Esempio d'uso} \\
+\midrule
+\texttt{inventory\_hostname} & Nome dell'host così come scritto nell'inventory & \texttt{node1.example.com} \\
+\texttt{inventory\_hostname\_short} & Parte prima del primo punto di \texttt{inventory\_hostname} & \texttt{node1} \\
+\texttt{group\_names} & Lista di tutti i gruppi a cui appartiene l'host corrente & \texttt{when: "'dev' in group\_names"} \\
+\texttt{groups} & Dizionario \texttt{\{nome\_gruppo: [lista\_host]\}} dell'intero inventory & \texttt{groups['all']}, \texttt{groups['webservers']} \\
+\texttt{hostvars} & Dizionario che contiene \textbf{tutte le variabili e i facts di TUTTI gli host} & \texttt{hostvars['node1']['ansible\_facts']['default\_ipv4']['address']} \\
+\texttt{ansible\_play\_hosts} & Lista degli host attivi (non falliti/esclusi) nel play corrente & Utile per iterare solo sugli host raggiungibili \\
+\bottomrule
+\end{tabularx}}
+\par\vspace{4pt}
+\begin{profbox}{Nota Accademica}
+**Attenzione con \texttt{hostvars} e i facts di altri host**: puoi leggere \texttt{hostvars[altro\_host]['ansible\_facts']} **solo se Ansible ha già raccolto i facts su \texttt{altro\_host}** in questo play o in un play precedente dello stesso playbook! Ecco perché in esame, prima di generare \texttt{/etc/hosts} su \texttt{dev} usando gli IP di \texttt{all}, si aggiunge spesso un play preliminare vuoto su \texttt{hosts: all} (con \texttt{gather\_facts: true}).
+\end{profbox}
+
+\section{5. Cicli (\texttt{loop}, \texttt{subelements}, \texttt{dict2items})}
+
+In Ansible moderno \texttt{loop} sostituisce le vecchie direttive \texttt{with\_items} / \texttt{with\_dict} / \texttt{with\_subelements}.
+
+\subsection{5.1 Lista semplice}
+
+\begin{lstlisting}
+- name: Installare pacchetti di base
+  ansible.builtin.dnf:
+    name: "{{ item }}"
+    state: present
+  loop:
+    - httpd
+    - mod_ssl
+    - firewalld
+\end{lstlisting}
+
+*(Nota prestazionale: per \texttt{dnf}, passare direttamente la lista \texttt{name: [httpd, mod\_ssl, firewalld]} senza \texttt{loop} è molto più veloce perché esegue una sola transazione DNF).*
+
+\subsection{5.2 Lista di dizionari (pattern classico per utenti o volumi)}
+
+\begin{lstlisting}
+- name: Creare utenti da lista di dizionari
+  ansible.builtin.user:
+    name: "{{ item.name }}"
+    groups: "{{ item.groups }}"
+    state: present
+  loop:
+    - { name: alice, groups: wheel }
+    - { name: bob, groups: devops }
+  loop_control:
+    label: "{{ item.name }}"   # Evita di stampare dati sensibili (es. password) nei log!
+\end{lstlisting}
+
+\subsection{5.3 Iterare su un dizionario (\texttt{dict2items})}
+
+\texttt{loop} accetta \textbf{solo liste}. Per iterare su un dizionario, convertilo con il filtro \texttt{dict2items} (ogni elemento avrà \texttt{.key} e \texttt{.value}):
+
+\begin{lstlisting}
+vars:
+  web_vhosts:
+    site1: 8081
+    site2: 8082
+tasks:
+  - name: Stampare porte dei virtual host
+    ansible.builtin.debug:
+      msg: "VHost {{ item.key }} ascolta sulla porta {{ item.value }}"
+    loop: "{{ web_vhosts | dict2items }}"
+\end{lstlisting}
+
+\subsection{5.4 Liste annidate (\texttt{subelements})}
+
+Utile quando ogni elemento di una lista (es. un utente) contiene a sua volta una lista interna (es. chiavi SSH o database):
+
+\begin{lstlisting}
+vars:
+  users:
+    - name: alice
+      databases: [appdb, metricsdb]
+    - name: bob
+      databases: [testdb]
+tasks:
+  - name: Mostrare coppia (utente, database)
+    ansible.builtin.debug:
+      msg: "Utente {{ item.0.name }} accede al DB {{ item.1 }}"
+    loop: "{{ users | subelements('databases') }}"
+\end{lstlisting}
+
+\section{6. Condizionali (\texttt{when}), \texttt{register}, \texttt{changed\_when} e \texttt{failed\_when}}
+
+\subsection{6.1 Condizionali \texttt{when}}
+
+L'espressione \texttt{when:} viene valutata direttamente come Jinja2: **NON mettere \texttt{\{\{ \}\}} dentro \texttt{when:}**!
+
+\begin{lstlisting}
+tasks:
+  # Condizione su gruppo di appartenenza
+  - name: Configurare /etc/issue per dev
+    ansible.builtin.copy:
+      content: "Development\n"
+      dest: /etc/issue
+    when: "'dev' in group_names"
+
+  # Condizioni multiple in AND (lista)
+  - name: Installare solo su RHEL 9 con almeno 1GB di RAM
+    ansible.builtin.dnf:
+      name: httpd
+      state: present
+    when:
+      - ansible_facts['distribution'] == "RedHat"
+      - ansible_facts['distribution_major_version'] | int >= 9
+      - ansible_facts['memtotal_mb'] >= 1024
+
+  # Condizione OR + test di esistenza (defined) + controllo disco
+  - name: Creare partizione se vdb esiste
+    ansible.builtin.debug:
+      msg: "Il disco vdb e presente!"
+    when: "'vdb' in ansible_facts['devices']"
+
+  # Controllo variabile definita e non vuota
+  - name: Eseguire solo se custom_port e definito
+    ansible.builtin.debug:
+      msg: "Porta: {{ custom_port }}"
+    when: custom_port is defined and custom_port | length > 0
+
+  # Regex match con test 'search'
+  - name: Match regex su hostname
+    ansible.builtin.debug:
+      msg: "Host di produzione numerato"
+    when: inventory_hostname is search('^node[3-4]\.')
+\end{lstlisting}
+
+\subsection{6.2 \texttt{register}, \texttt{changed\_when} e \texttt{failed\_when}}
+
+Il modulo \texttt{command} e \texttt{shell} riportano \textbf{sempre} \texttt{changed=true} anche per comandi di sola lettura. Per preservare l'idempotenza e controllare il fallimento:
+
+\begin{lstlisting}
+tasks:
+  - name: Controllare lo stato della configurazione di myapp
+    ansible.builtin.command: /usr/local/bin/check_myapp
+    register: app_status
+    changed_when: false                        # Non segnare mai come changed (sola lettura)
+    failed_when: app_status.rc not in [0, 2]   # Fallisce solo se exit code != 0 e != 2
+
+  - name: Reinizializzare solo se check ha restituito codice 2
+    ansible.builtin.command: /usr/local/bin/init_myapp
+    when: app_status.rc == 2
+    register: init_result
+    changed_when: "'INITIALIZED' in init_result.stdout"
+    failed_when: "'FATAL' in init_result.stderr"
+\end{lstlisting}
+
+\section{7. Handlers (\texttt{notify}, \texttt{flush\_handlers}, \texttt{force\_handlers})}
+
+Gli \textbf{Handlers} sono task speciali definiti nella sezione \texttt{handlers:} di un play (o in \texttt{roles/<ruolo>/handlers/main.yml}) che vengono eseguiti \textbf{solo se notificati} da almeno un task che ha avuto stato **\texttt{changed}**.
+
+Regole interne fondamentali:
+
+\begin{enumerate}
+  \item Vengono eseguiti \textbf{una sola volta alla fine del play}, nell'ordine in cui sono definiti nella sezione \texttt{handlers:} (non nell'ordine in cui sono notificati!).
+  \item Se un task fallisce a metà play, \textbf{gli handler notificati prima del fallimento NON vengono eseguiti}, a meno di impostare \texttt{force\_handlers: true} a livello di play (o \texttt{--force-handlers} da CLI).
+  \item Se hai bisogno che un handler (es. restart di un servizio) giri \textbf{immediatamente} prima dei task successivi, usa \texttt{ansible.builtin.meta: flush\_handlers}.
+  \item Più handler possono rispondere a uno stesso evento usando \texttt{listen:}.
+\end{enumerate}
+
+\begin{lstlisting}
+---
+- name: Configurazione HTTPD con Handlers
+  hosts: webservers
+  become: true
+  force_handlers: true
+  tasks:
+    - name: Distribuire configurazione httpd.conf
+      ansible.builtin.template:
+        src: httpd.conf.j2
+        dest: /etc/httpd/conf/httpd.conf
+      notify:
+        - Restart web stack
+
+    - name: Applicare subito il restart prima del test HTTP
+      ansible.builtin.meta: flush_handlers
+
+    - name: Verificare che HTTPD risponda
+      ansible.builtin.uri:
+        url: http://localhost:80
+
+  handlers:
+    - name: Riavviare servizio httpd
+      ansible.builtin.service:
+        name: httpd
+        state: restarted
+      listen: "Restart web stack"
+
+    - name: Registrare evento in syslog
+      ansible.builtin.command: logger "HTTPD riavviato da Ansible"
+      listen: "Restart web stack"
+\end{lstlisting}
+
+\section{8. Gestione degli Errori: \texttt{block}, \texttt{rescue}, \texttt{always} e \texttt{ignore\_errors}}
+
+In EX294 è quasi certo incontrare un task di storage/LVM (o configurazione condizionale) che richiede di \textbf{gestire un errore con un fallback pulito} (es. \textit{"se il LV da 1500 MiB non entra, stampa un messaggio e crealo da 800 MiB"}). Lo strumento perfetto è **\texttt{block} / \texttt{rescue} / \texttt{always}**:
+
+\begin{itemize}
+  \item **\texttt{block}**: gruppo di task eseguiti normalmente (può avere \texttt{when:}, \texttt{become:}, \texttt{vars:} applicati a tutti i task del blocco).
+  \item **\texttt{rescue}\textbf{: eseguito }solo se almeno un task nel \texttt{block} fallisce**. Se \texttt{rescue} completa senza errori, l'host \textbf{non viene considerato fallito} e il playbook prosegue!
+  \item **\texttt{always}\textbf{: eseguito }sempre**, sia che \texttt{block} abbia successo sia che fallisca (analogo al \texttt{finally} in Python/Java).
+\end{itemize}
+
+\begin{lstlisting}
+- name: Creare Logical Volume con fallback di dimensione
+  block:
+    - name: Tentare creazione LV da 1500M
+      community.general.lvol:
+        vg: research
+        lv: data
+        size: 1500m
+  rescue:
+    - name: Segnalare spazio insufficiente
+      ansible.builtin.debug:
+        msg: "Could not create logical volume of that size"
+
+    - name: Creare LV con dimensione di fallback 800M
+      community.general.lvol:
+        vg: research
+        lv: data
+        size: 800m
+  always:
+    - name: Formattare il LV in ext4 in ogni caso
+      community.general.filesystem:
+        fstype: ext4
+        dev: /dev/research/data
+  when: "'research' in ansible_facts['lvm']['vgs']"
+\end{lstlisting}
+
+\subsection{\texttt{ignore\_errors} vs \texttt{block/rescue}}
+
+\begin{itemize}
+  \item \texttt{ignore\_errors: true} su un singolo task permette al play di continuare ignorando il rosso, ma \textbf{non ti permette di eseguire un'azione correttiva strutturata} pulita quanto \texttt{block/rescue}.
+  \item \texttt{any\_errors\_fatal: true} (a livello di play): se anche un solo host fallisce un task, l'intero play si ferma immediatamente su tutti gli host.
+\end{itemize}
+
+\section{9. Trappole d'Esame EX294 (Capitolo 02)}
+
+\begin{enumerate}
+  \item **Confrontare stringhe con interi in \texttt{when:}**: \texttt{ansible\_facts['distribution\_major\_version']} è una \textbf{stringa} (\texttt{"9"}), non un numero! Scrivere \texttt{ansible\_facts['distribution\_major\_version'] >= 9} genera un errore \texttt{TypeError} in Python 3. Usa sempre \texttt{| int} (\texttt{ansible\_facts['distribution\_major\_version'] | int >= 9}) oppure confronta con \texttt{"9"}.
+  \item **Mettere \texttt{\{\{ \}\}} dentro \texttt{when:}**: è deprecato e causa warning o valutazioni errate. Scrivi \texttt{when: my\_var == 'prod'}, mai \texttt{when: "\{\{ my\_var \}\} == 'prod'"}.
+  \item **Dimenticare \texttt{gather\_facts: true} sugli host di cui leggi \texttt{hostvars}**: se un play gira solo su \texttt{hosts: dev} e il suo template legge \texttt{hostvars[h]['ansible\_facts']['fqdn']} per tutti gli host in \texttt{groups['all']}, il playbook fallisce con \texttt{UndefinedError} se i facts di \texttt{test}/\texttt{prod} non sono mai stati raccolti! Soluzione: metti un primo play su \texttt{hosts: all} (anche con \texttt{tasks: []} o un semplice \texttt{setup}) prima del play su \texttt{dev}.
+  \item **Dimenticare \texttt{loop\_control: label:} con password**: se iteri su dizionari contenenti password, usa \texttt{no\_log: true} o \texttt{loop\_control: label: "\{\{ item.name \}\}"}.
+  \item \textbf{Handler non eseguiti per nome errato}: il valore di \texttt{notify:} deve coincidere \textbf{carattere per carattere} con il \texttt{name:} (o \texttt{listen:}) dell'handler.
+  \item **Precedenza di \texttt{roles/<ruolo>/vars/main.yml}**: se metti una variabile in \texttt{vars/main.yml} di un ruolo, non potrai sovrascriverla da \texttt{group\_vars} o \texttt{host\_vars}! Usa \texttt{defaults/main.yml} per tutte le variabili configurabili dall'esterno.
+\end{enumerate}
+
+
+\end{document}

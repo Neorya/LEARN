@@ -1,0 +1,209 @@
+\documentclass[11pt,a4paper]{article}
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage[italian]{babel}
+\usepackage{lmodern}
+\usepackage[margin=2.0cm, headheight=15pt]{geometry}
+\usepackage{xcolor}
+\usepackage[most]{tcolorbox}
+\usepackage{listings}
+\usepackage{fancyhdr}
+\usepackage{hyperref}
+\usepackage{booktabs}
+\usepackage{tabularx}
+\usepackage{array}
+\usepackage{enumitem}
+
+\definecolor{navy}{HTML}{0F172A}
+\definecolor{academicblue}{HTML}{1D4ED8}
+\definecolor{tealaccent}{HTML}{0F766E}
+\definecolor{warmorange}{HTML}{C2410C}
+\definecolor{dangerred}{HTML}{B91C1C}
+\definecolor{slate}{HTML}{334155}
+\definecolor{codebg}{HTML}{F8FAFC}
+\definecolor{bluebg}{HTML}{EFF6FF}
+\definecolor{tealbg}{HTML}{F0FDFA}
+\definecolor{warnbg}{HTML}{FFF7ED}
+\definecolor{redbg}{HTML}{FEF2F2}
+
+\hypersetup{colorlinks=true, linkcolor=academicblue, urlcolor=tealaccent}
+\lstset{
+    basicstyle=\ttfamily\footnotesize,
+    backgroundcolor=\color{codebg},
+    frame=single,
+    rulecolor=\color{slate!30},
+    breaklines=true,
+    columns=fullflexible,
+    keepspaces=true,
+    xleftmargin=4pt,
+    xrightmargin=4pt
+}
+
+\pagestyle{fancy}\fancyhf{}
+\fancyhead[L]{\textcolor{slate}{\small\textbf{CHFI EC COUNCIL --- Lezione 04}}}
+\fancyhead[R]{\textcolor{slate}{\small 04 --- Network, Log \& Email Forensics}}
+\fancyfoot[C]{\textcolor{slate}{\small Accademia LEARN --- Pagina \thepage}}
+\renewcommand{\headrulewidth}{0.4pt}
+
+\newtcolorbox{defbox}[1]{colback=bluebg, colframe=academicblue, fonttitle=\bfseries, title={#1}, arc=3pt, boxrule=0.8pt, breakable}
+\newtcolorbox{profbox}[1]{colback=tealbg, colframe=tealaccent, fonttitle=\bfseries, title={#1}, arc=3pt, boxrule=0.8pt, breakable}
+\newtcolorbox{trapbox}[1]{colback=redbg, colframe=dangerred, fonttitle=\bfseries, title={#1}, arc=3pt, boxrule=0.8pt, breakable}
+
+\setlength{\parskip}{0.5em}
+\setlength{\parindent}{0pt}
+\setlist[itemize]{leftmargin=1.4em, itemsep=2pt, topsep=3pt}
+\setlist[enumerate]{leftmargin=1.6em, itemsep=2pt, topsep=3pt}
+
+\begin{document}
+
+\begin{tcolorbox}[colback=navy, colframe=navy, coltext=white, arc=4pt, boxrule=0pt, top=11pt, bottom=11pt, left=14pt, right=14pt]
+    {\small\texttt{ACCADEMIA LEARN --- CORSO UNIVERSITARIO: CHFI EC COUNCIL}}\\[0.25cm]
+    {\LARGE\bfseries Lezione 04: 04 --- Network, Log \& Email Forensics}\\[0.25cm]
+    {\small\textcolor{cyan!70!white}{Dispensa Accademica \LaTeX/PDF $\bullet$ Sorgente: \texttt{docs/04\_network\_log\_email\_forensics.md}}}
+\end{tcolorbox}
+
+\tableofcontents
+\vspace{0.35cm}
+
+Questo modulo copre l'investigazione del traffico di rete (\textbf{PCAP/Wireshark/tshark}, \textbf{NetFlow}), la correlazione dei log centralizzati (SIEM/Syslog/NTP), la forensica degli attacchi Web e l'analisi approfondita degli \textbf{header SMTP/Email} (SPF, DKIM, DMARC).
+
+\section{1. Network Forensics: Full Packet Capture (PCAP) vs NetFlow}
+
+\subsection{Confronto Operativo}
+
+\par\vspace{4pt}
+{\footnotesize
+\begin{tabularx}{\textwidth}{>{\raggedright\arraybackslash}p{0.24\textwidth} >{\raggedright\arraybackslash}p{0.28\textwidth} >{\raggedright\arraybackslash}X}
+\toprule
+\textbf{Caratteristica} & \textbf{Full Packet Capture (PCAP / PCAPNG)} & \textbf{NetFlow / IPFIX / sFlow} \\
+\midrule
+\textbf{Contenuto} & Header + \textbf{intero payload} di ogni pacchetto & Solo metadati di flusso (5-tuple: IP src/dst, porte, protocollo, byte, pacchetti, timestamp) \\
+\textbf{Spazio di Storage} & Molto elevato (GB/TB al giorno) & Compatto (ideale per retention di mesi) \\
+\textbf{Ricostruzione File} & Sì (\texttt{Follow TCP Stream}, export HTTP/SMB) & No \\
+\textbf{Utilizzo Forense} & Analisi profonda di exploit, esfiltrazione payload, C2 & Rilevazione movimenti laterali, beaconing, volumi anomali, scoping dell'incidente \\
+\bottomrule
+\end{tabularx}}
+\par\vspace{4pt}
+\subsection{Cattura e Analisi con \texttt{tcpdump} e \texttt{tshark} / Wireshark}
+
+\begin{lstlisting}
+# Cattura completa su interfaccia eth0 con snaplen=0 (pacchetto intero)
+sudo tcpdump -i eth0 -s 0 -w /cases/capture.pcap not port 22
+
+# Statistiche conversazioni TCP e gerarchia protocolli con tshark
+tshark -r capture.pcap -q -z conv,tcp
+tshark -r capture.pcap -q -z io,phs
+
+# Estrazione di richieste HTTP sospette (metodo, host, URI, user-agent)
+tshark -r capture.pcap -Y "http.request" -T fields \
+  -e frame.time_utc -e ip.src -e http.request.method -e http.host -e http.request.uri
+
+# Estrazione di query DNS (ricerca di DNS tunneling o domini DGA)
+tshark -r capture.pcap -Y "dns.flags.response == 0" -T fields \
+  -e frame.time_utc -e ip.src -e dns.qry.name
+
+# Esportazione oggetti HTTP estratti dal PCAP in una cartella
+tshark -r capture.pcap --export-objects "http,/tmp/http_objects"
+\end{lstlisting}
+
+\subsection{Filtri Display Wireshark Essenziali per l'Esame}
+
+\begin{itemize}
+  \item \texttt{tcp.flags.syn == 1 \&\& tcp.flags.ack == 0}: rilevazione SYN scan / nuove connessioni.
+  \item \texttt{http.request.method == "POST"}: individuazione upload/esfiltrazione o invio credenziali.
+  \item \texttt{tls.handshake.extensions\_server\_name}: estrazione del dominio \textbf{SNI} in traffico HTTPS cifrato.
+  \item \texttt{dns.qry.name contains "suspicious"}: filtro su domini specifici.
+  \item \texttt{smb2.filename}: tracciamento di file trasferiti via SMB (movimento laterale Windows).
+\end{itemize}
+
+\section{2. Log Management, Correlazione e Sincronizzazione Temporale}
+
+La correlazione multi-sorgente (firewall, proxy, IDS, server, endpoint) è affidabile solo se i clock di rete sono sincronizzati tramite \textbf{NTP (Network Time Protocol --- UDP 123)} e normalizzati in \textbf{UTC}.
+
+\subsection{Architettura di Logging Sicuro}
+
+\begin{itemize}
+  \item \textbf{Syslog (RFC 5424)}: utilizza \textbf{UDP 514} (non affidabile, in chiaro) oppure \textbf{TCP 6514 con TLS} (raccomandato per integrità e confidenzialità).
+  \item \textbf{Log Tampering Mitigation}: invio immediato a un server \textbf{SIEM} centrale su storage \textbf{WORM} (\textit{Write Once Read Many}) con firma/hashing periodico dei log.
+  \item \textbf{Time Skew Forensics}: se un host non era sincronizzato con NTP, l'investigatore deve documentare l'offset (\textit{clock drift}) confrontando l'ora locale della macchina con un riferimento UTC affidabile prima di costruire la timeline.
+\end{itemize}
+
+\begin{profbox}{Nota Accademica}
+\textbf{Trappola d'esame}: Se i log del firewall e del web server mostrano lo stesso evento con 2 ore di differenza, la causa più probabile non è un attacco di \textit{timestomping}, ma una \textbf{mancata normalizzazione del fuso orario (Local Time vs UTC)} o un \textbf{clock skew} (assenza di NTP).
+\end{profbox}
+
+\section{3. Web Attack Forensics (Analisi Log Apache / Nginx / IIS)}
+
+Formato tipico \textbf{Combined Log Format} (Apache/Nginx):
+
+\begin{lstlisting}
+198.51.100.42 - - [03/Dec/2026:14:22:10 +0000] "GET /products.php?id=1%20UNION%20SELECT... HTTP/1.1" 2...
+\end{lstlisting}
+
+\subsection{Indicatori di Attacchi Web nei Log HTTP}
+
+\par\vspace{4pt}
+{\footnotesize
+\begin{tabularx}{\textwidth}{>{\raggedright\arraybackslash}p{0.32\textwidth} >{\raggedright\arraybackslash}X}
+\toprule
+\textbf{Attacco} & \textbf{Indicatori nei Log Web (\texttt{access.log} / \texttt{error.log})} \\
+\midrule
+\textbf{SQL Injection (SQLi)} & Pattern URL-encoded (\texttt{\%27}, \texttt{\%20UNION\%20}, \texttt{OR\%201=1}, \texttt{SLEEP(}) nei parametri GET/POST; codici \texttt{500} seguiti da \texttt{200} con dimensione risposta anomala. \\
+\textbf{Cross-Site Scripting (XSS)} & Tag script o gestori eventi (\texttt{\%3Cscript\%3E}, \texttt{onerror=}, \texttt{javascript:}) nei parametri query. \\
+\textbf{Path Traversal / LFI} & Sequenze \texttt{../} o \texttt{\%2e\%2e\%2f} dirette a \texttt{/etc/passwd}, \texttt{win.ini}, \texttt{boot.ini}. \\
+\textbf{Web Shell / Command Injection} & Richieste POST/GET ripetute a file anomali in cartelle scrivibili (\texttt{/uploads/img.php?cmd=...}), User-Agent assente o anomalo, risposte di dimensione variabile. \\
+\textbf{Brute Force / Credential Stuffing} & Elevato volume di richieste \texttt{POST /login} con codici \texttt{401}/\texttt{302} dallo stesso IP o da più IP verso lo stesso account. \\
+\bottomrule
+\end{tabularx}}
+\par\vspace{4pt}
+\begin{lstlisting}
+# Ricerca rapida di indicatori di path traversal e SQLi in access.log
+grep -Ei "(\.\./|%2e%2e|union.*select|sleep\(|etc/passwd)" /var/log/apache2/access.log
+\end{lstlisting}
+
+\section{4. Email Forensics (SMTP, Header \& Autenticazione)}
+
+Un messaggio email è composto da \textbf{Header} (metadati di routing e autenticazione) e \textbf{Body} (contenuto MIME ed eventuali allegati).
+
+\subsection{Regola di Lettura degli Header \texttt{Received:}}
+
+Gli header \texttt{Received:} vengono aggiunti \textbf{in cima} al messaggio da ciascun server SMTP attraversato. Pertanto, la sequenza cronologica reale del percorso va letta \textbf{DAL BASSO VERSO L'ALTO} (\textit{Bottom-Up}):
+
+\begin{lstlisting}
+[CIMA]    Received: from mail.dest.com ...     <-- Ultimo hop (server destinatario, affidabile)
+          Received: from relay.isp.net ...     <-- Hop intermedio
+[FONDO]   Received: from [203.0.113.10] ...    <-- Origine reale (attenzione: righe sotto il
+                                                   proprio MX possono essere falsificate!)
+\end{lstlisting}
+
+\subsection{Campi Header Critici}
+
+\begin{itemize}
+  \item **\texttt{From:}*\textit{: indirizzo visualizzato dal client (facilmente falsificabile / }spoofed*).
+  \item **\texttt{Return-Path:}** (\texttt{Envelope-From} / \texttt{MAIL FROM}): indirizzo a cui vengono inviati i bounce; usato dal controllo \textbf{SPF}.
+  \item **\texttt{Reply-To:}**: indirizzo a cui finirà la risposta dell'utente (spesso diverso da \texttt{From:} in attacchi BEC/phishing).
+  \item **\texttt{Message-ID:}**: identificatore univoco generato dal server di invio; un dominio incoerente nel \texttt{Message-ID} è un forte indizio di spoofing.
+  \item **\texttt{X-Originating-IP:}**: IP del client mittente (se inserito dal provider).
+  \item **\texttt{Authentication-Results:}\textbf{: riepilogo dei risultati di verifica }SPF\textbf{, }DKIM\textbf{ e }DMARC** eseguiti dal server ricevente.
+\end{itemize}
+
+\subsection{Meccanismi di Autenticazione Email: SPF, DKIM e DMARC}
+
+\par\vspace{4pt}
+{\footnotesize
+\begin{tabularx}{\textwidth}{>{\raggedright\arraybackslash}p{0.20\textwidth} >{\raggedright\arraybackslash}p{0.22\textwidth} >{\raggedright\arraybackslash}p{0.24\textwidth} >{\raggedright\arraybackslash}X}
+\toprule
+\textbf{Protocollo} & \textbf{Record DNS} & \textbf{Cosa Verifica} & \textbf{Limite / Protezione} \\
+\midrule
+\textbf{SPF} (\textit{Sender Policy Framework}) & \texttt{TXT} (\texttt{v=spf1 ...}) & Autorizza gli \textbf{IP dei server} abilitati a inviare email per il dominio dell'\texttt{Envelope-From} (\texttt{Return-Path}). & Non protegge l'header \texttt{From:} visibile all'utente e può fallire nei forwarding. \\
+\textbf{DKIM} (\textit{DomainKeys Identified Mail}) & \texttt{TXT} (\texttt{<selector>.\_domainkey.<domain>}) & Verifica la \textbf{firma crittografica} (chiave pubblica DNS) di header selezionati e del body del messaggio. & Garantisce \textbf{integrità} in transito e autenticità del dominio firmatario. \\
+\textbf{DMARC} & \texttt{TXT} (\texttt{\_dmarc.<domain>}) & Impone \textbf{alignment} tra il dominio \texttt{From:} e SPF/DKIM, definendo la policy (\texttt{p=none}, \texttt{p=quarantine}, \texttt{p=reject}) e i report (\texttt{rua}/\texttt{ruf}). & Colma il divario tra \texttt{Envelope-From} e \texttt{Header From}, contrastando lo spoofing diretto. \\
+\bottomrule
+\end{tabularx}}
+\par\vspace{4pt}
+\begin{profbox}{Nota Accademica}
+\textbf{Trappola d'esame}: Un'email può avere \texttt{spf=pass} ma essere comunque phishing spoofato se l'attaccante usa un proprio dominio legittimo nel \texttt{Return-Path} e falsifica l'header \texttt{From:}. Solo \textbf{DMARC} (che richiede \textit{identifier alignment}) rileva e blocca questa discrepanza.
+\end{profbox}
+
+
+\end{document}

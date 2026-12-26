@@ -75,3 +75,19 @@ Tutti i laboratori sono progettati per essere eseguiti in modo sicuro e riproduc
    - *BEST* punta alla soluzione strutturale più efficace (es. patching o input validation rispetto a un semplice blocco IP temporaneo).
 4. **Conoscere a memoria i codici di stato e gli artefatti**: HTTP (`200`, `301`, `401`, `403`, `404`, `500`), Windows Event IDs (`4624`, `4625`, `4672`, `4688`, `4720`, `7045`, Sysmon `1/3/11/13/22`), porte comuni, e vettori **CVSS v3.1** (`AV:N/AC:L/PR:N/UI:N/S:U/C:H/I:H/A:H` = `9.8`).
 5. **Non lasciare mai risposte vuote**: CompTIA non applica penalità per le risposte errate. Usa il metodo di eliminazione scartando prima i distrattori che appartengono alla fase sbagliata (es. *Eradication* invece di *Containment*).
+
+---
+
+<!-- UNIVERSITY_LECTURES_START -->
+## 🎓 Lezioni Universitarie (Dispense LaTeX→PDF & Slide Beamer 16:9)
+
+Ogni capitolo del corso dispone di **Dispensa Universitaria PDF** e **Slide Beamer 16:9 PDF** (con sorgenti `.tex` in `lezioni/<capitolo>/src_latex/`):
+
+| Lez. | Argomento | Appunti MD | Dispensa PDF | Slide Beamer 16:9 |
+| :---: | :--- | :---: | :---: | :---: |
+| **01** | Dominio 1 — Security Operations (33%) | [MD](./docs/01_SECURITY_OPERATIONS.md) | [Dispensa PDF](./lezioni/01_SECURITY_OPERATIONS/dispensa_01_SECURITY_OPERATIONS.pdf) | [Slide PDF](./lezioni/01_SECURITY_OPERATIONS/slide_01_SECURITY_OPERATIONS.pdf) |
+| **02** | Dominio 2 — Vulnerability Management (30%) | [MD](./docs/02_VULNERABILITY_MANAGEMENT.md) | [Dispensa PDF](./lezioni/02_VULNERABILITY_MANAGEMENT/dispensa_02_VULNERABILITY_MANAGEMENT.pdf) | [Slide PDF](./lezioni/02_VULNERABILITY_MANAGEMENT/slide_02_VULNERABILITY_MANAGEMENT.pdf) |
+| **03** | Dominio 3 — Incident Response and Management (20%) | [MD](./docs/03_INCIDENT_RESPONSE_AND_MANAGEMENT.md) | [Dispensa PDF](./lezioni/03_INCIDENT_RESPONSE_AND_MANAGEMENT/dispensa_03_INCIDENT_RESPONSE_AND_MANAGEMENT.pdf) | [Slide PDF](./lezioni/03_INCIDENT_RESPONSE_AND_MANAGEMENT/slide_03_INCIDENT_RESPONSE_AND_MANAGEMENT.pdf) |
+| **04** | Dominio 4 — Reporting and Communication (17%) | [MD](./docs/04_REPORTING_AND_COMMUNICATION.md) | [Dispensa PDF](./lezioni/04_REPORTING_AND_COMMUNICATION/dispensa_04_REPORTING_AND_COMMUNICATION.pdf) | [Slide PDF](./lezioni/04_REPORTING_AND_COMMUNICATION/slide_04_REPORTING_AND_COMMUNICATION.pdf) |
+| **05** | Deep Dive Tecnico — Analisi Log, Regex, YARA, Sigma e KQL/SPL | [MD](./docs/05_DEEP_DIVE_LOG_REGEX_YARA_SIGMA_KQL_SPL.md) | [Dispensa PDF](./lezioni/05_DEEP_DIVE_LOG_REGEX_YARA_SIGMA_KQL_SPL/dispensa_05_DEEP_DIVE_LOG_REGEX_YARA_SIGMA_KQL_SPL.pdf) | [Slide PDF](./lezioni/05_DEEP_DIVE_LOG_REGEX_YARA_SIGMA_KQL_SPL/slide_05_DEEP_DIVE_LOG_REGEX_YARA_SIGMA_KQL_SPL.pdf) |
+<!-- UNIVERSITY_LECTURES_END -->

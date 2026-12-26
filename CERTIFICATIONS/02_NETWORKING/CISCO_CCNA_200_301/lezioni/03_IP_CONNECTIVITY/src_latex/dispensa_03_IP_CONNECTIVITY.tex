@@ -1,0 +1,333 @@
+\documentclass[11pt,a4paper]{article}
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage[italian]{babel}
+\usepackage{lmodern}
+\usepackage[margin=2.0cm, headheight=15pt]{geometry}
+\usepackage{xcolor}
+\usepackage[most]{tcolorbox}
+\usepackage{listings}
+\usepackage{fancyhdr}
+\usepackage{hyperref}
+\usepackage{booktabs}
+\usepackage{tabularx}
+\usepackage{array}
+\usepackage{enumitem}
+
+\definecolor{navy}{HTML}{0F172A}
+\definecolor{academicblue}{HTML}{1D4ED8}
+\definecolor{tealaccent}{HTML}{0F766E}
+\definecolor{warmorange}{HTML}{C2410C}
+\definecolor{dangerred}{HTML}{B91C1C}
+\definecolor{slate}{HTML}{334155}
+\definecolor{codebg}{HTML}{F8FAFC}
+\definecolor{bluebg}{HTML}{EFF6FF}
+\definecolor{tealbg}{HTML}{F0FDFA}
+\definecolor{warnbg}{HTML}{FFF7ED}
+\definecolor{redbg}{HTML}{FEF2F2}
+
+\hypersetup{colorlinks=true, linkcolor=academicblue, urlcolor=tealaccent}
+\lstset{
+    basicstyle=\ttfamily\footnotesize,
+    backgroundcolor=\color{codebg},
+    frame=single,
+    rulecolor=\color{slate!30},
+    breaklines=true,
+    columns=fullflexible,
+    keepspaces=true,
+    xleftmargin=4pt,
+    xrightmargin=4pt
+}
+
+\pagestyle{fancy}\fancyhf{}
+\fancyhead[L]{\textcolor{slate}{\small\textbf{CISCO CCNA 200 301 --- Lezione 03}}}
+\fancyhead[R]{\textcolor{slate}{\small Dominio 3: IP Connectivity (25\%)}}
+\fancyfoot[C]{\textcolor{slate}{\small Accademia LEARN --- Pagina \thepage}}
+\renewcommand{\headrulewidth}{0.4pt}
+
+\newtcolorbox{defbox}[1]{colback=bluebg, colframe=academicblue, fonttitle=\bfseries, title={#1}, arc=3pt, boxrule=0.8pt, breakable}
+\newtcolorbox{profbox}[1]{colback=tealbg, colframe=tealaccent, fonttitle=\bfseries, title={#1}, arc=3pt, boxrule=0.8pt, breakable}
+\newtcolorbox{trapbox}[1]{colback=redbg, colframe=dangerred, fonttitle=\bfseries, title={#1}, arc=3pt, boxrule=0.8pt, breakable}
+
+\setlength{\parskip}{0.5em}
+\setlength{\parindent}{0pt}
+\setlist[itemize]{leftmargin=1.4em, itemsep=2pt, topsep=3pt}
+\setlist[enumerate]{leftmargin=1.6em, itemsep=2pt, topsep=3pt}
+
+\begin{document}
+
+\begin{tcolorbox}[colback=navy, colframe=navy, coltext=white, arc=4pt, boxrule=0pt, top=11pt, bottom=11pt, left=14pt, right=14pt]
+    {\small\texttt{ACCADEMIA LEARN --- CORSO UNIVERSITARIO: CISCO CCNA 200 301}}\\[0.25cm]
+    {\LARGE\bfseries Lezione 03: Dominio 3: IP Connectivity (25\%)}\\[0.25cm]
+    {\small\textcolor{cyan!70!white}{Dispensa Accademica \LaTeX/PDF $\bullet$ Sorgente: \texttt{docs/03\_IP\_CONNECTIVITY.md}}}
+\end{tcolorbox}
+
+\tableofcontents
+\vspace{0.35cm}
+
+Il Dominio 3 è il \textbf{più pesante dell'intero esame CCNA (25\%)}. Qui si concentrano le domande di lettura della tabella di routing (\texttt{show ip route}), scelta del percorso migliore, configurazione di rotte statiche IPv4/IPv6, OSPFv2 Single-Area e protocolli di ridondanza del gateway (FHRP).
+
+\section{1. Anatomia della Tabella di Routing e Selezione del Percorso}
+
+Quando un router riceve un pacchetto IP, sceglie la rotta seguendo una gerarchia rigorosa che \textbf{devi memorizzare alla perfezione}:
+
+\subsection{Regola 1: Longest Prefix Match (SEMPRE al primo posto!)}
+
+Il router confronta l'IP destinazione con tutte le rotte in tabella e sceglie \textbf{SEMPRE la rotta con la subnet mask più lunga (più specifica)}, \textbf{indipendentemente da Administrative Distance o Metrica!}
+
+\begin{itemize}
+  \item \textit{Esempio:} Per raggiungere \texttt{10.1.5.20}, tra:
+  \item \texttt{O 10.1.0.0/16 [110/2]}
+  \item \texttt{S 10.1.5.0/24 [1/0]}
+  \item \texttt{R 10.1.5.16/28 [120/3]} Vince **\texttt{10.1.5.16/28}** (RIP, AD 120) perché \texttt{/28} è più specifico di \texttt{/24} e \texttt{/16}!
+\end{itemize}
+
+\subsection{Regola 2: Administrative Distance (AD) --- a parità di prefisso esatto}
+
+Se due protocolli diversi offrono \textbf{esattamente lo stesso prefisso} (es. entrambi \texttt{10.1.5.0/24}), il router installa nella tabella di routing solo quello con \textbf{AD più bassa} (più affidabile):
+
+\par\vspace{4pt}
+{\footnotesize
+\begin{tabularx}{\textwidth}{>{\raggedright\arraybackslash}p{0.24\textwidth} >{\raggedright\arraybackslash}p{0.28\textwidth} >{\raggedright\arraybackslash}X}
+\toprule
+\textbf{Sorgente della Rotta} & \textbf{Codice \texttt{show ip route}} & \textbf{Administrative Distance (AD)} \\
+\midrule
+Connected & \texttt{C} & \textbf{0} \\
+Static Route & \texttt{S} & \textbf{1} \\
+eBGP (External BGP) & \texttt{B} & \textbf{20} \\
+Internal EIGRP & \texttt{D} & \textbf{90} \\
+\textbf{OSPF} & \texttt{O} & \textbf{110} \\
+IS-IS & \texttt{i} & \textbf{115} \\
+RIP & \texttt{R} & \textbf{120} \\
+External EIGRP & \texttt{D EX} & \textbf{170} \\
+iBGP (Internal BGP) & \texttt{B} & \textbf{200} \\
+Unknown / Unreachable & --- & \textbf{255} (mai installata) \\
+\bottomrule
+\end{tabularx}}
+\par\vspace{4pt}
+\subsection{Regola 3: Metrica --- a parità di prefisso e di protocollo}
+
+Se lo \textbf{stesso protocollo} (es. OSPF) conosce due percorsi per \texttt{10.1.5.0/24}, sceglie quello con la \textbf{metrica più bassa} (per OSPF = Costo; per RIP = Hop Count; per EIGRP = Bandwidth + Delay). Se le metriche sono identiche, OSPF esegue automaticamente \textbf{ECMP (Equal-Cost Multi-Path)} Load Balancing (default fino a 4 percorsi).
+
+\subsection{Leggere \texttt{show ip route}}
+
+\begin{lstlisting}
+Gateway of last resort is 203.0.113.1 to network 0.0.0.0
+
+S*    0.0.0.0/0 [1/0] via 203.0.113.1
+      10.0.0.0/8 is variably subnetted, 3 subnets, 2 masks
+C        10.0.1.0/24 is directly connected, GigabitEthernet0/0
+L        10.0.1.1/32 is directly connected, GigabitEthernet0/0
+O        10.0.2.0/24 [110/65] via 10.0.1.2, 00:14:32, GigabitEthernet0/0
+\end{lstlisting}
+
+\begin{itemize}
+  \item **\texttt{C} (Connected):** Rete dell'interfaccia attiva (\texttt{up/up}).
+  \item **\texttt{L} (Local):** Indirizzo \texttt{/32} dell'interfaccia stessa del router.
+  \item **\texttt{S*}:\textbf{ Rotta statica candidata a }Default Route** (\texttt{0.0.0.0/0}).
+  \item **\texttt{[110/65]}:** \texttt{[Administrative Distance / Metrica]}.
+\end{itemize}
+
+\section{2. Static Routing IPv4 e IPv6 (Incluso Floating Static)}
+
+\subsection{Sintassi IPv4}
+
+\begin{lstlisting}
+! Rotta statica verso rete specifica (con next-hop IP -- raccomandato su Ethernet):
+Router(config)# ip route 192.168.20.0 255.255.255.0 10.0.0.2
+
+! Default Route (Gateway of Last Resort):
+Router(config)# ip route 0.0.0.0 0.0.0.0 203.0.113.1
+
+! Host Route (/32):
+Router(config)# ip route 172.16.1.50 255.255.255.255 10.0.0.2
+
+! Floating Static Route (backup di OSPF: AD = 115 > 110 di OSPF!):
+Router(config)# ip route 192.168.20.0 255.255.255.0 10.0.99.2 115
+\end{lstlisting}
+
+\begin{profbox}{Nota Accademica}
+\textbf{Floating Static Route:} Rimane nascosta finché la rotta primaria (es. OSPF AD 110) è presente. Se OSPF cade, la rotta statica con AD 115 entra automaticamente in tabella!
+\end{profbox}
+
+\subsection{Sintassi IPv6}
+
+\begin{lstlisting}
+Router(config)# ipv6 unicast-routing
+Router(config)# ipv6 route 2001:db8:2::/64 2001:db8:12::2
+Router(config)# ipv6 route ::/0 2001:db8:12::2
+
+! Se il next-hop e un indirizzo Link-Local (fe80::), DEVI specificare l'interfaccia di uscita!
+Router(config)# ipv6 route 2001:db8:2::/64 GigabitEthernet0/0 fe80::2
+\end{lstlisting}
+
+\section{3. OSPFv2 Single-Area (Open Shortest Path First)}
+
+OSPFv2 (RFC 2328) è un protocollo di routing dinamico \textbf{Link-State}, classless, standard aperto, che utilizza l'algoritmo \textbf{SPF (Dijkstra)} per calcolare il percorso più breve costruendo una mappa topologica completa (\textbf{LSDB --- Link-State Database}) identica su tutti i router della stessa Area (\texttt{Area 0} = Backbone Area).
+
+\subsection{Router ID (RID) --- Ordine di Elezione}
+
+Un identificativo a 32 bit (formato IPv4) unico per ogni router OSPF:
+
+\begin{enumerate}
+  \item Comando manuale **\texttt{router-id X.X.X.X}** (priorità massima).
+  \item Indirizzo IPv4 \textbf{più alto} tra le interfacce \textbf{Loopback} attive (\texttt{up/up}).
+  \item Indirizzo IPv4 \textbf{più alto} tra le interfacce \textbf{fisiche} attive (\texttt{up/up}).
+\end{enumerate}
+
+*(Il cambio di RID ha effetto solo dopo \texttt{clear ip ospf process} o riavvio.)*
+
+\subsection{I 5 Tipi di Pacchetti OSPF (Protocollo IP 89)}
+
+\begin{enumerate}
+  \item \textbf{Hello (Type 1):} Scopre i vicini e mantiene le adiacenze (Multicast \texttt{224.0.0.5}).
+  \item \textbf{DBD (Database Description, Type 2):} Sommario degli LSA presenti nella propria LSDB.
+  \item \textbf{LSR (Link-State Request, Type 3):} Richiesta dettagliata di specifici LSA mancanti o più recenti.
+  \item \textbf{LSU (Link-State Update, Type 4):} Invio completo degli LSA richiesti (contiene gli LSA veri e propri).
+  \item \textbf{LSAck (Link-State Acknowledgment, Type 5):} Conferma di ricezione degli LSU.
+\end{enumerate}
+
+\subsection{I 7 Stati di Adiacenza OSPF (Fondamentale per l'Esame!)}
+
+\par\vspace{4pt}
+{\footnotesize
+\begin{tabularx}{\textwidth}{>{\raggedright\arraybackslash}p{0.24\textwidth} >{\raggedright\arraybackslash}p{0.28\textwidth} >{\raggedright\arraybackslash}X}
+\toprule
+\textbf{\#} & \textbf{Stato} & \textbf{Cosa Accade} \\
+\midrule
+1 & \textbf{Down} & Nessun pacchetto Hello ricevuto dal vicino. \\
+2 & \textbf{Init} & Ricevuto un Hello dal vicino, ma il proprio Router ID \textbf{non} è ancora nella lista dei vicini del pacchetto ricevuto. \\
+3 & \textbf{2-Way} & Ricevuto un Hello che contiene il proprio Router ID: comunicazione bidirezionale confermata! \textbf{Qui avviene l'elezione di DR e BDR} su reti Broadcast/NBMA. Due \texttt{DROTHER} restano permanentemente in stato **\texttt{2-Way}** tra loro (è normale!). \\
+4 & \textbf{ExStart} & Negoziazione Master/Slave (vince il RID più alto) e numero di sequenza iniziale per lo scambio DBD. \textit{(Spesso bloccato qui per }\textit{MTU Mismatch}\textit{!)} \\
+5 & \textbf{Exchange} & Scambio dei pacchetti DBD (sommario della LSDB). \\
+6 & \textbf{Loading} & Invio di LSR per gli LSA mancanti, ricezione di LSU e conferma con LSAck. \\
+7 & \textbf{Full} & Le LSDB sono completamente sincronizzate; adiacenza completa! \\
+\bottomrule
+\end{tabularx}}
+\par\vspace{4pt}
+\subsection{Elezione DR (Designated Router) e BDR (Backup Designated Router)}
+
+Su reti multi-accesso \textbf{Broadcast} (Ethernet), per evitare \$N(N-1)/2\$ adiacenze complete e tempeste di LSA:
+
+\begin{itemize}
+  \item Tutti i \texttt{DROTHER} formano adiacenza \textbf{FULL} solo con il \textbf{DR} e il \textbf{BDR} (inviando aggiornamenti a \texttt{224.0.0.6}). Il DR ridistribuisce poi gli LSA a tutti i router su \texttt{224.0.0.5}.
+  \item \textbf{Criterio di elezione:} 1. \textbf{OSPF Interface Priority PIÙ ALTA} (default \texttt{1}, range \texttt{0}--\texttt{255}; \texttt{0} esclude il router dall'elezione). 2. A parità di priorità, \textbf{Router ID PIÙ ALTO}.
+  \item \textbf{NON è Preemptive!} Se entra un nuovo router con priorità o RID più alto, NON sostituisce il DR attuale finché il DR (e il BDR) non cadono o si resetta il processo OSPF.
+\end{itemize}
+
+\subsection{Requisiti Obbligatori per Formare un'Adiacenza OSPF}
+
+Affinché due router diventino vicini OSPF, devono coincidere:
+
+\begin{enumerate}
+  \item \textbf{Stessa Subnet e Subnet Mask} (su reti Broadcast/Point-to-Point).
+  \item \textbf{Stesso Area ID} (es. entrambi Area 0).
+  \item \textbf{Stessi Timer Hello e Dead} (default Broadcast/P2P: Hello \texttt{10s}, Dead \texttt{40s}; NBMA: \texttt{30s}/\texttt{120s}).
+  \item \textbf{Stessa Autenticazione} (tipo e password).
+  \item \textbf{Stesso Stub Area Flag} e \textbf{Stessa MTU} (altrimenti restano bloccati in \texttt{ExStart}).
+  \item \textbf{Router ID diversi} (se duplicati, nessuna adiacenza!).
+\end{enumerate}
+
+\subsection{Calcolo del Costo OSPF}
+
+\$\$\textbackslash{}text\{Cost\} = \textbackslash{}frac\{\textbackslash{}text\{Reference Bandwidth (default 100 Mbps)\}\}\{\textbackslash{}text\{Interface Bandwidth\}\}\$\$
+
+\begin{itemize}
+  \item Poiché il costo è un intero \$\textbackslash{}ge 1\$, con il default \texttt{100 Mbps} tutte le interfacce FastEthernet (100M), GigabitEthernet (1G) e 10G hanno \textbf{Costo = 1}!
+  \item \textbf{Soluzione:} Aumentare la Reference Bandwidth su \textbf{tutti} i router OSPF (es. \texttt{auto-cost reference-bandwidth 10000} per reti fino a 10 Gbps: 10G=1, 1G=10, 100M=100) oppure impostare il costo manualmente sull'interfaccia (\texttt{ip ospf cost <valore>}).
+\end{itemize}
+
+\subsection{Tipi di Rete OSPF e Passive Interface}
+
+\begin{itemize}
+  \item \textbf{Broadcast} (default su Ethernet): Elegge DR/BDR, Hello 10s / Dead 40s.
+  \item \textbf{Point-to-Point} (default su Serial, configurabile su link Ethernet P2P con \texttt{ip ospf network point-to-point}): \textbf{NESSUNA elezione DR/BDR} (convergenza più veloce!), Hello 10s / Dead 40s.
+  \item **Passive Interface (\texttt{passive-interface g0/1}):\textbf{ Impedisce l'invio/ricezione di Hello su interfacce LAN verso gli utenti finali (sicurezza e risparmio banda), }continuando però ad annunciare la subnet** in OSPF!
+\end{itemize}
+
+\subsection{Configurazione e Verifica OSPFv2 (Cisco IOS)}
+
+\begin{lstlisting}
+Router(config)# router ospf 1
+Router(config-router)# router-id 1.1.1.1
+Router(config-router)# auto-cost reference-bandwidth 10000
+Router(config-router)# passive-interface default
+Router(config-router)# no passive-interface GigabitEthernet0/0
+Router(config-router)# network 10.0.12.0 0.0.0.3 area 0
+Router(config-router)# default-information originate    ! propaga la rotta statica 0.0.0.0/0
+
+! Metodo moderno per-interfaccia (alternativo al comando network):
+Router(config)# interface GigabitEthernet0/1
+Router(config-if)# ip ospf 1 area 0
+Router(config-if)# ip ospf priority 200
+Router(config-if)# ip ospf network point-to-point
+
+! Comandi di verifica:
+Router# show ip ospf neighbor
+Router# show ip ospf interface brief
+Router# show ip ospf interface GigabitEthernet0/1
+Router# show ip ospf database
+Router# show ip route ospf
+\end{lstlisting}
+
+\subsection{Edge-Case e Trappole OSPF da Conoscere all'Esame}
+
+\begin{itemize}
+  \item **Wildcard nel comando \texttt{network}:** Il comando \texttt{network 10.0.12.0 0.0.0.3 area 0} \textbf{non annuncia quella subnet direttamente}, ma seleziona le interfacce locali il cui IP rientra nel range; OSPF annuncia poi la \textbf{subnet mask reale} configurata sull'interfaccia.
+  \item **\texttt{default-information originate} vs \texttt{always}:** Senza \texttt{always}, il router inietta la default route \texttt{O*E2 0.0.0.0/0} **solo se possiede già una \texttt{0.0.0.0/0} attiva** nella propria tabella di routing. Con \texttt{always}, la inietta incondizionatamente.
+  \item **Network Type Mismatch (\texttt{broadcast} vs \texttt{point-to-point}):** I due router possono raggiungere lo stato \texttt{FULL} (se Hello/Dead coincidono), ma **le rotte non compaiono in \texttt{show ip route}** per incoerenza tra LSA Type 1 e Type 2 nell'algoritmo SPF!
+  \item **HSRP Object Tracking (\texttt{standby 10 track 1 decrement 20}):** Se cade l'uplink WAN di R1 (Active, priority 110), la priorità scende automaticamente a \texttt{90} (< \texttt{100} di R2) consentendo a R2 (con \texttt{preempt}) di subentrare come Active.
+\end{itemize}
+
+\section{4. First Hop Redundancy Protocols (FHRP): HSRP, VRRP, GLBP}
+
+Se un'azienda ha due router verso Internet ma gli host hanno un solo Default Gateway configurato, la caduta del router primario isola la LAN. I protocolli \textbf{FHRP} condividono un \textbf{Virtual IP (VIP)} e un \textbf{Virtual MAC (VMAC)} tra più router: gli host puntano al VIP e, se il router attivo cade, quello di standby subentra in pochi secondi.
+
+\par\vspace{4pt}
+{\footnotesize
+\begin{tabularx}{\textwidth}{>{\raggedright\arraybackslash}p{0.20\textwidth} >{\raggedright\arraybackslash}p{0.22\textwidth} >{\raggedright\arraybackslash}p{0.24\textwidth} >{\raggedright\arraybackslash}X}
+\toprule
+\textbf{Caratteristica} & \textbf{HSRP (Hot Standby Router Protocol)} & \textbf{VRRP (Virtual Router Redundancy Protocol)} & \textbf{GLBP (Gateway Load Balancing Protocol)} \\
+\midrule
+\textbf{Standard} & Proprietario Cisco & \textbf{Standard Aperto (IETF RFC 5798)} & Proprietario Cisco \\
+\textbf{Ruoli} & \textbf{Active} / \textbf{Standby} & \textbf{Master} / \textbf{Backup} & \textbf{AVG} (Active Virtual Gateway) + fino a 4 \textbf{AVF} \\
+\textbf{Load Balancing} & Solo multi-gruppo (manuale per VLAN) & Solo multi-gruppo & \textbf{Nativo} (l'AVG risponde alle ARP con VMAC diversi) \\
+\textbf{Priorità Default} & 100 (più alta vince) & 100 (più alta vince) & 100 (più alta vince) \\
+\textbf{Preemption Default} & \textbf{Disabilitata} (\texttt{standby X preempt}) & \textbf{Abilitata} di default & Disabilitata per AVG \\
+\textbf{Virtual MAC} & v1: \texttt{0000.0c07.acXX} / v2: \texttt{0000.0c9f.fXXX} & \texttt{0000.5e00.01XX} & \texttt{0007.b400.XXYY} \\
+\textbf{Multicast IP} & v1: \texttt{224.0.0.2} / v2: \texttt{224.0.0.102} (UDP 1985) & \texttt{224.0.0.18} (IP Proto 112) & \texttt{224.0.0.102} (UDP 3222) \\
+\bottomrule
+\end{tabularx}}
+\par\vspace{4pt}
+\subsection{Configurazione HSRP v2 (Cisco IOS)}
+
+\begin{lstlisting}
+! Router 1 (Active):
+R1(config)# interface GigabitEthernet0/0
+R1(config-if)# ip address 192.168.10.2 255.255.255.0
+R1(config-if)# standby version 2
+R1(config-if)# standby 10 ip 192.168.10.1
+R1(config-if)# standby 10 priority 110
+R1(config-if)# standby 10 preempt
+
+! Router 2 (Standby):
+R2(config)# interface GigabitEthernet0/0
+R2(config-if)# ip address 192.168.10.3 255.255.255.0
+R2(config-if)# standby version 2
+R2(config-if)# standby 10 ip 192.168.10.1
+
+R1# show standby brief
+\end{lstlisting}
+
+\section{Riepilogo Rapido per l'Esame (Dominio 3)}
+
+\begin{itemize}
+  \item Ordine di selezione rotta: \textbf{1. Longest Prefix Match} $\rightarrow$ \textbf{2. Administrative Distance più bassa} $\rightarrow$ \textbf{3. Metrica più bassa}.
+  \item AD chiave: Connected \texttt{0}, Static \texttt{1}, eBGP \texttt{20}, EIGRP \texttt{90}, OSPF \texttt{110}, RIP \texttt{120}.
+  \item OSPF \texttt{DROTHER} $\leftrightarrow$ \texttt{DROTHER} restano in **\texttt{2-Way}\textbf{ (normale); bloccati in }\texttt{ExStart}\textbf{ = probabile }MTU Mismatch**.
+  \item Elezione DR/BDR: Priority più alta (0 = mai DR), poi RID più alto; \textbf{non è preemptive}.
+  \item HSRP = Cisco (\texttt{Active/Standby}, preempt OFF di default); VRRP = Standard aperto (\texttt{Master/Backup}, preempt ON di default); GLBP = Cisco con Load Balancing nativo (AVG/AVF).
+\end{itemize}
+
+
+\end{document}

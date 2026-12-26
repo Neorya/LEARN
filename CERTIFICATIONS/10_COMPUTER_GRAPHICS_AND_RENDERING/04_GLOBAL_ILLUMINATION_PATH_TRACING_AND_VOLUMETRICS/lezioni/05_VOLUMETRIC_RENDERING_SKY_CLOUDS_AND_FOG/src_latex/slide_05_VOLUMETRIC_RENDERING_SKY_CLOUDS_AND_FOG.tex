@@ -1,0 +1,141 @@
+\documentclass[aspectratio=169,10pt]{beamer}
+\usetheme{Madrid}
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage[italian]{babel}
+\usepackage{lmodern}
+\usepackage{booktabs}
+\usepackage{tabularx}
+\usepackage{array}
+\usepackage{xcolor}
+\usepackage{listings}
+
+\definecolor{navy}{HTML}{0F172A}
+\definecolor{academicblue}{HTML}{1D4ED8}
+\definecolor{tealaccent}{HTML}{0F766E}
+\definecolor{warmorange}{HTML}{C2410C}
+\definecolor{softbg}{HTML}{F1F5F9}
+
+\setbeamercolor{palette primary}{bg=navy,fg=white}
+\setbeamercolor{palette secondary}{bg=academicblue,fg=white}
+\setbeamercolor{palette tertiary}{bg=tealaccent,fg=white}
+\setbeamercolor{structure}{fg=academicblue}
+\setbeamercolor{frametitle}{bg=navy,fg=white}
+\setbeamercolor{title}{bg=navy,fg=white}
+\setbeamercolor{block title}{bg=academicblue,fg=white}
+\setbeamercolor{block body}{bg=softbg,fg=black}
+\setbeamercolor{block title example}{bg=tealaccent,fg=white}
+\setbeamercolor{block title alerted}{bg=warmorange,fg=white}
+\setbeamertemplate{navigation symbols}{}
+
+\lstset{
+    basicstyle=\ttfamily\scriptsize,
+    backgroundcolor=\color{softbg},
+    frame=single,
+    rulecolor=\color{navy!25},
+    breaklines=true,
+    columns=fullflexible
+}
+
+\title[04 GLOBAL ILLUMINATION PAT --- Lez. 05]{Lezione 05: 05 --- Volumetric Rendering: Atmosphere, Nubis Clouds \& Froxel Fog}
+\subtitle{Corso Universitario --- 04 GLOBAL ILLUMINATION PATH TRACING AND VOLUMETRICS}
+\author[Accademia LEARN]{Accademia LEARN}
+\institute[LEARN]{Materiale Didattico Ufficiale}
+\date{A.A. 2026/2027}
+
+\begin{document}
+
+\begin{frame}
+    \titlepage
+\end{frame}
+
+\begin{frame}{Agenda della Lezione 05}
+    \begin{enumerate}
+        \item 1. Equazione del Trasporto Radiativo (RTE), Beer-Lambert \& Fase
+        \item 2. Sky \& Atmosphere --- Sebastien Hillaire (UE5, EGSR 2020)
+        \item 3. Nubis Volumetric Clouds (Guerrilla Games / Decima Engine)
+        \item 4. Froxel Volumetric Fog (Frostbite / UE5 / Assassin's Creed)
+    \end{enumerate}
+\end{frame}
+
+\begin{frame}[fragile,allowframebreaks]{Inquadramento e Obiettivi}
+Fumo, nebbia, fasci di luce (\textit{god rays}), atmosfere planetarie e nuvole volumetriche non sono superfici opache ma \textbf{mezzi partecipanti (Participating Media)} in cui la luce viene assorbita e diffusa lungo l'intero cammino del raggio.\par\smallskip
+\end{frame}
+
+\begin{frame}[fragile,allowframebreaks]{1. Equazione del Trasporto Radiativo (RTE), Beer-Lambert \& Fase}
+Quando un raggio attraversa un mezzo partecipante di densità variabile, subisce 4 eventi fisici definiti da due coefficienti (in \$\textbackslash{}text\{m\}\^{}\{-1\}\$):\par\smallskip
+\begin{itemize}
+  \item \textbf{Absorption} \$\textbackslash{}sigma\_a\$: fotoni assorbiti e trasformati in calore.
+  \item \textbf{Scattering} \$\textbackslash{}sigma\_s\$: fotoni deviati in altre direzioni (\textit{out-scattering}) o provenienti da altre direzioni (\textit{in-scattering}).
+  \item \textbf{Extinction} \$\textbackslash{}sigma\_t = \textbackslash{}sigma\_a + \textbackslash{}sigma\_s\$ (e \textbf{Single-Scattering Albedo} \$\textbackslash{}rho = \textbackslash{}sigma\_s / \textbackslash{}sigma\_t \textbackslash{}in [0, 1]\$).
+\end{itemize}
+\medskip\textbf{\textcolor{academicblue}{1.1 Legge di Beer-Lambert (Trasmittanza)}}\par\smallskip
+La frazione di luce che sopravvive dal punto \$\textbackslash{}mathbf\{a\}\$ al punto \$\textbackslash{}mathbf\{b\}\$ senza essere assorbita né deviata è la \textbf{Trasmittanza} \$T(\textbackslash{}mathbf\{a\}, \textbackslash{}mathbf\{b\})\$:\par\smallskip
+\$\$T(\textbackslash{}mathbf\{a\}, \textbackslash{}mathbf\{b\}) = \textbackslash{}exp\textbackslash{}left( - \textbackslash{}int\_a\^{}b \textbackslash{}sigma\_t(\textbackslash{}mathbf\{x\}(s))\textbackslash{}, ds \textbackslash{}right) = e\^{}\{-\textbackslash{}tau\}\$\$\par\smallskip
+dove \$\textbackslash{}tau = \textbackslash{}int\_a\^{}b \textbackslash{}sigma\_t\textbackslash{}, ds\$ è la \textbf{profondità ottica} (\textit{optical depth}).\par\smallskip
+\medskip\textbf{\textcolor{academicblue}{1.2 Funzioni di Fase (Phase Functions)}}\par\smallskip
+La \textbf{Phase Function} \$p(\textbackslash{}theta)\$ è l'equivalente volumetrico della BRDF: indica la probabilità che un fotone venga diffuso di un angolo \$\textbackslash{}theta\$ (\$\textbackslash{}cos\textbackslash{}theta = \textbackslash{}omega\_i \textbackslash{}cdot \textbackslash{}omega\_o\$), normalizzata su tutta la sfera (\$\textbackslash{}int\_\{4\textbackslash{}pi\} p(\textbackslash{}omega)\textbackslash{}, d\textbackslash{}omega = 1\$):\par\smallskip
+\begin{enumerate}
+  \item \textbf{Rayleigh Scattering} (molecole d'aria piccole rispetto a \$\textbackslash{}lambda\$, responsabile del cielo azzurro e tramonti rossi, \$\textbackslash{}sigma\_s \textbackslash{}propto \textbackslash{}lambda\^{}\{-4\}\$): \$\$p\_\{\textbackslash{}text\{Rayleigh\}\}(\textbackslash{}theta) = \textbackslash{}frac\{3\}\{16\textbackslash{}pi\}\textbackslash{}left(1 + \textbackslash{}cos\^{}2\textbackslash{}theta\textbackslash{}right)\$\$
+  \item \textbf{Henyey-Greenstein (HG)} (approssimazione standard per Mie scattering: aerosol, nebbia, nuvole, fumo) con parametro di anisotropia \$g \textbackslash{}in (-1, 1)\$ (\$g > 0\$ forward scattering / \textit{silver lining}, \$g = 0\$ isotropo, \$g < 0\$ back-scattering): \$\$p\_\{\textbackslash{}text\{HG\}\}(\textbackslash{}theta, g) = \textbackslash{}frac\{1\}\{4\textbackslash{}pi\} \textbackslash{}frac\{1 - g\^{}2\}\{\textbackslash{}left(1 + g\^{}2 - 2g\textbackslash{}cos\textbackslash{}theta\textbackslash{}right)\^{}\{3/2\}\}\$\$ \textit{(In nuvole reali si usa spesso una }\textit{Dual-Lobe HG}\textit{: mix di un lobo forward forte \$g\_1 \textbackslash{}approx 0.8\$ per il silver lining e un lobo backward lieve \$g\_2 \textbackslash{}approx -0.3\$).}
+\end{enumerate}
+\medskip\textbf{\textcolor{academicblue}{1.3 Raymarching Volumetrico \& Integrazione Analitica del Segmento}}\par\smallskip
+Integrando la radianza lungo passi discreti \$\textbackslash{}Delta s\$ con \$\textbackslash{}sigma\_t\$ costante sul passo, invece dell'accumulo naive \texttt{L += T * S * ds} (che perde energia a passi grandi!), Frostbite/UE5 usano l'\textbf{integrazione analitica esatta sul segmento} (Sebastien Hillaire):\par\smallskip
+\begin{lstlisting}
+// Integrazione analitica energy-conserving su un passo di lunghezza ds
+float stepTransmittance = exp(-sigmaT * ds);
+vec3 stepScattInt = (inScattering - inScattering * stepTransmittance) / max(sigmaT, 1e-6);
+accumRadiance += transmittance * stepScattInt;
+transmittance *= stepTransmittance;
+\end{lstlisting}
+\end{frame}
+
+\begin{frame}[fragile,allowframebreaks]{2. Sky \& Atmosphere --- Sebastien Hillaire (UE5, EGSR 2020)}
+Per renderizzare un'atmosfera planetaria fisicamente accurata (da terra fino allo spazio, con transizioni giorno/tramonto/notte e scattering multiplo) in \textbf{< 0.3 ms}, Sebastien Hillaire (Epic Games / UE5) sostituisce le pesanti LUT 4D di Bruneton con \textbf{4 piccole LUT ricalcolate dinamicamente}:\par\smallskip
+\begin{enumerate}
+  \item **Transmittance LUT (\texttt{256x64}):** Pre-calcola \$T\$ da qualsiasi altitudine \$h\$ e angolo zenitale \$\textbackslash{}theta\$ fino al bordo superiore dell'atmosfera (includendo Rayleigh, Mie e assorbimento dell'Ozono che rende blu il cielo allo zenit durante il tramonto!).
+  \item **Multi-Scattering LUT (\texttt{32x32}):** Approssima tutti gli ordini di scattering multiplo (\$2\^{}\textbackslash{}circ, 3\^{}\textbackslash{}circ, \textbackslash{}dots, \textbackslash{}infty\$) tramite una serie geometrica \$\textbackslash{}Psi\_\{\textbackslash{}text\{ms\}\} = \textbackslash{}frac\{L\_\{2\textbackslash{}text\{nd\}\}\}\{1 - f\_\{\textbackslash{}text\{ms\}\}\}\$ integrata su una sfera isotropa.
+  \item **Sky-View LUT (\texttt{192x108} lat-long non lineare):** Concentra i texel vicino all'orizzonte (dove avvengono i gradienti più netti del tramonto). Il cielo sullo sfondo costa un singolo texture lookup!
+  \item **Aerial Perspective Volume (\texttt{32x32x32} Froxels):** Applica l'in-scattering atmosferico e la trasmittanza sulle montagne e gli edifici lontani in un unico lookup 3D.
+\end{enumerate}
+\end{frame}
+
+\begin{frame}[fragile,allowframebreaks]{3. Nubis Volumetric Clouds (Guerrilla Games / Decima Engine)}
+Sviluppato da Andrew Schneider per \textit{Horizon Zero Dawn} e \textit{Forbidden West} (SIGGRAPH 2015--2023), \textbf{Nubis} è lo standard de facto per nuvole volumetriche dinamiche nei giochi open-world:\par\smallskip
+\medskip\textbf{\textcolor{academicblue}{3.1 Modellazione Procedurale della Densità (Perlin-Worley + Weather Map)}}\par\smallskip
+\begin{enumerate}
+  \item **Weather Map 2D (\texttt{RGB}):** Controlla su scala chilometrica \texttt{Coverage} (R), \texttt{Precipitation/Rain} (G) e \texttt{Cloud Type} (B: stratus, cumulus, cumulonimbus).
+  \item **Base Shape 3D Texture (\texttt{128\^{}3 RGBA}):\textbf{ Canale R = rumore }Perlin-Worley** (forme rigonfie a cavolfiore tipiche dei cumuli), canali G/B/A = FBM Worley a 3 frequenze per scolpire la base.
+  \item **Detail Erosion 3D Texture (\texttt{32\^{}3 RGB}):** Rumore Worley ad alta frequenza sottratto ai bordi della nuvola per creare i riccioli sfilacciati dal vento.
+\end{enumerate}
+\medskip\textbf{\textcolor{academicblue}{3.2 Lighting delle Nuvole \& Beer-Powder Effect}}\par\smallskip
+Nelle nuvole (\$\textbackslash{}rho \textbackslash{}approx 1.0\$, quasi zero assorbimento!), la luce rimbalza \textbf{decine di volte} (\textit{multiple scattering}). Il solo Beer-Lambert renderebbe i bordi spessi delle nuvole troppo scuri e piatti. \textbf{Approssimazioni di Produzione:}\par\smallskip
+\begin{enumerate}
+  \item \textbf{Multi-Scattering Octave Approximation (Wrenninge / Oz):} Somma \$N = 3\$--\$4\$ ottave di Beer-Lambert con attenuazione decrescente (\$a\^{}n\$), estinzione ridotta (\$b\^{}n\$) e fase più isotropa (\$c\^{}n\$): \$\$L\_\{\textbackslash{}text\{ms\}\} = \textbackslash{}sum\_\{n=0\}\^{}\{N-1\} a\^{}n \textbackslash{}exp\textbackslash{}left(-b\^{}n \textbackslash{}tau\textbackslash{}right) \textbackslash{}, p\_\{\textbackslash{}text\{HG\}\}\textbackslash{}left(\textbackslash{}theta, \textbackslash{}; g \textbackslash{}cdot c\^{}n\textbackslash{}right)\$\$
+  \item \textbf{Beer-Powder Effect (Nubis):} Modella l'effetto "zucchero a velo" (i bordi spessi delle nuvole che guardano il sole appaiono scuri nelle rientranze e brillanti sui rilievi): \$\$\textbackslash{}text\{Powder\}(\textbackslash{}tau) = 1.0 - e\^{}\{-2\textbackslash{}tau\}, \textbackslash{}qquad \textbackslash{}text\{Attenuation\} = 2 \textbackslash{}cdot e\^{}\{-\textbackslash{}tau\} \textbackslash{}cdot \textbackslash{}left(1 - e\^{}\{-2\textbackslash{}tau\}\textbackslash{}right)\$\$
+  \item \textbf{Ottimizzazione Performance (Temporal Reprojection 4x4):} Si traccia solo \textbf{1 pixel su 16} per frame (griglia \texttt{4x4} con pattern Bayer/Blue Noise) e si ricostruisce l'immagine intera tramite riproiezione temporale, portando il costo a \textbf{\textasciitilde{}1.5 ms} in 4K!
+\end{enumerate}
+\end{frame}
+
+\begin{frame}[fragile,allowframebreaks]{4. Froxel Volumetric Fog (Frostbite / UE5 / Assassin's Creed)}
+Per renderizzare fasci di luce (\textit{god rays}), fari d'auto nella nebbia e fumo locale a 60 FPS senza raymarching per pixel:\par\smallskip
+\begin{enumerate}
+  \item **Griglia 3D Froxel (\texttt{160 x 90 x 64}):** Allineata al frustum della camera con distribuzione esponenziale lungo Z (identica ai Cluster del Corso 03!).
+  \item \textbf{Pass 1 --- Material \& Density Injection (Compute):} Inietta la nebbia globale (altezza esponenziale + rumore 3D animato) e volumi locali (es. granate fumogene, nebbia attorno a un lago).
+  \item \textbf{Pass 2 --- Light Injection \& Temporal Reprojection (Compute):} Per ogni froxel, legge le luci dalla \texttt{ClusterLightGrid}, campiona le \textbf{Shadow Maps (CSM / Spot)} per ottenere i \textit{god rays} volumetrici, valuta Henyey-Greenstein e miscela temporalmente (90--95\% frame precedente) per eliminare il rumore e il dithering.
+  \item \textbf{Pass 3 --- Front-to-Back Accumulation (Compute):} Un thread per colonna \texttt{(x, y)} marcia dalla slice \texttt{z = 0} a \texttt{z = 63} accumulando \texttt{inScattering} e \texttt{transmittance} con l'integrazione analitica del segmento, scrivendo una texture 3D finale (\texttt{RGBA16F}: \texttt{rgb = scatteredLight, a = transmittance}).
+  \item \textbf{Pass 4 --- Applicazione (Costo: 1 Texture3D Lookup!):} Qualsiasi shader (Opachi Deferred, Trasparenti Forward, Particelle) fa \textbf{un solo} \texttt{texture(volumetricFog3D, vec3(uv, sliceZ))} e compone: \$\$\textbackslash{}text\{Color\}\_\{\textbackslash{}text\{final\}\} = \textbackslash{}text\{Color\}\_\{\textbackslash{}text\{surface\}\} \textbackslash{}cdot \textbackslash{}text\{fog.a\} + \textbackslash{}text\{fog.rgb\}\$\$
+\end{enumerate}
+\end{frame}
+
+\begin{frame}{Riepilogo e Prossimi Passi}
+    \begin{exampleblock}{Metodo di Studio Universitario}
+        \begin{enumerate}
+            \item Rileggi la \textbf{Dispensa PDF} completa e gli appunti Markdown del capitolo.
+            \item Esegui i laboratori pratici nella cartella \texttt{labs/} del corso.
+            \item Mettiti alla prova con i quesiti in \texttt{exam\_prep/} (se presenti) e consulta i testi in \texttt{BOOKS\_FREE\_PDF/}.
+        \end{enumerate}
+    \end{exampleblock}
+\end{frame}
+
+\end{document}

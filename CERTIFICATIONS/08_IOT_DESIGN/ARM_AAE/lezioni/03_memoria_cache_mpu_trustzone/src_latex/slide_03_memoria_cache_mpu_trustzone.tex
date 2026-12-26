@@ -1,0 +1,232 @@
+\documentclass[aspectratio=169,10pt]{beamer}
+\usetheme{Madrid}
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage[italian]{babel}
+\usepackage{lmodern}
+\usepackage{booktabs}
+\usepackage{tabularx}
+\usepackage{array}
+\usepackage{xcolor}
+\usepackage{listings}
+
+\definecolor{navy}{HTML}{0F172A}
+\definecolor{academicblue}{HTML}{1D4ED8}
+\definecolor{tealaccent}{HTML}{0F766E}
+\definecolor{warmorange}{HTML}{C2410C}
+\definecolor{softbg}{HTML}{F1F5F9}
+
+\setbeamercolor{palette primary}{bg=navy,fg=white}
+\setbeamercolor{palette secondary}{bg=academicblue,fg=white}
+\setbeamercolor{palette tertiary}{bg=tealaccent,fg=white}
+\setbeamercolor{structure}{fg=academicblue}
+\setbeamercolor{frametitle}{bg=navy,fg=white}
+\setbeamercolor{title}{bg=navy,fg=white}
+\setbeamercolor{block title}{bg=academicblue,fg=white}
+\setbeamercolor{block body}{bg=softbg,fg=black}
+\setbeamercolor{block title example}{bg=tealaccent,fg=white}
+\setbeamercolor{block title alerted}{bg=warmorange,fg=white}
+\setbeamertemplate{navigation symbols}{}
+
+\lstset{
+    basicstyle=\ttfamily\scriptsize,
+    backgroundcolor=\color{softbg},
+    frame=single,
+    rulecolor=\color{navy!25},
+    breaklines=true,
+    columns=fullflexible
+}
+
+\title[ARM AAE --- Lez. 03]{Lezione 03: 03 --- Memoria, Cache, MPU \& TrustZone-M}
+\subtitle{Corso Universitario --- ARM AAE}
+\author[Accademia LEARN]{Accademia LEARN}
+\institute[LEARN]{Materiale Didattico Ufficiale}
+\date{A.A. 2026/2027}
+
+\begin{document}
+
+\begin{frame}
+    \titlepage
+\end{frame}
+
+\begin{frame}{Agenda della Lezione 03}
+    \begin{enumerate}
+        \item 1. Cortex-M Fixed Memory Map (4 GB Address Space)
+        \item 2. Tipi di Memoria, Ordering e Barriere (\texttt{DMB}, \texttt{DSB}, \texttt{ISB})
+        \item 3. Cache \& Coerenza (Cortex-M7 / Cortex-A)
+        \item 4. MPU (Memory Protection Unit): Armv7-M vs Armv8-M
+        \item 5. Arm TrustZone-M (Armv8-M Security Extension --- Cortex-M33)
+    \end{enumerate}
+\end{frame}
+
+\begin{frame}[fragile,allowframebreaks]{Inquadramento e Obiettivi}
+\begin{exampleblock}{Nota Accademica}
+\textbf{Peso d'esame:} 20\% | \textbf{Target:} Cortex-M Memory Map, Endianness, Memory Ordering \& Barriere (\texttt{DMB}/\texttt{DSB}/\texttt{ISB}), Cache Coherency, MPU (Armv7-M vs Armv8-M), Arm TrustZone-M (\texttt{SAU}/\texttt{IDAU}, \texttt{SG}, \texttt{BXNS}, \texttt{BLXNS})
+\end{exampleblock}
+\end{frame}
+
+\begin{frame}[fragile,allowframebreaks]{1. Cortex-M Fixed Memory Map (4 GB Address Space)}
+A differenza di Cortex-A, tutti i microcontrollori Cortex-M condividono una \textbf{mappa di memoria architetturale fissa a 32-bit (4 GB)}, progettata per ottimizzare gli attributi di default (cacheable, bufferable, Execute-Never) senza richiedere configurazione MPU al boot.\par\smallskip
+\begin{lstlisting}
+0xFFFF_FFFF +-----------------------------------------------------+
+            | Vendor-specific System / ROM Table                  |  XN, Device
+0xE010_0000 +-----------------------------------------------------+
+            | Private Peripheral Bus (PPB): NVIC, SCB, SysTick,   |  XN, Strongly-Ordered
+            | MPU, SAU, DWT, ITM, FPU (0xE000_0000 - 0xE00F_FFFF) |  (solo Privileged!)
+0xE000_0000 +-----------------------------------------------------+
+            | External Device (1 GB: 0xA000_0000 - 0xDFFF_FFFF)   |  XN, Device
+0xA000_0000 +-----------------------------------------------------+
+            | External RAM    (1 GB: 0x6000_0000 - 0x9FFF_FFFF)   |  Normal, Exec OK
+0x6000_0000 +-----------------------------------------------------+
+            | Peripheral      (512 MB: 0x4000_0000 - 0x5FFF_FFFF) |  XN, Device
+            | [Opz. Bit-Band Alias: 0x4200_0000 - 0x43FF_FFFF]    |
+0x4000_0000 +-----------------------------------------------------+
+            | SRAM            (512 MB: 0x2000_0000 - 0x3FFF_FFFF) |  Normal, Exec OK
+            | [Opz. Bit-Band Alias: 0x2200_0000 - 0x23FF_FFFF]    |
+0x2000_0000 +-----------------------------------------------------+
+# ...
+\end{lstlisting}
+\begin{itemize}
+  \item \textbf{XN (Execute Never):} tentare un instruction fetch da \texttt{Peripheral} (\texttt{0x4000\_0000+}) o \texttt{PPB} (\texttt{0xE000\_0000+}) genera immediatamente \texttt{MemManage} (\texttt{IACCVIOL}) anche con MPU disabilitata.
+  \item \textbf{Bit-Banding (opzionale su Armv7-M, rimosso in Armv8-M):} mappa ogni singolo bit dei primi 1 MB di SRAM (\texttt{0x2000\_0000}) o Peripheral (\texttt{0x4000\_0000}) su una word a 32-bit nella regione Alias (\texttt{0x2200\_0000} / \texttt{0x4200\_0000}), garantendo operazioni RMW (Read-Modify-Write) \textbf{atomiche} a livello di bus senza disabilitare gli interrupt.
+\end{itemize}
+\medskip\textbf{\textcolor{academicblue}{Endianness: Little-Endian vs BE-8}}\par\smallskip
+\begin{itemize}
+  \item Il 99\% dei SoC Cortex-M è \textbf{Little-Endian} (\texttt{SCB->AIRCR.ENDIANNESS = 0}): il byte meno significativo (LSB) risiede all'indirizzo più basso.
+  \item In modalità Big-Endian su Armv7-M/v8-M, Arm utilizza \textbf{BE-8 (Byte-Invariant Big-Endian)}: gli \textbf{instruction fetch sono SEMPRE Little-Endian}, mentre solo gli accessi ai \textbf{dati} sono Big-Endian!
+  \item Conversione veloce in software (es. header di rete TCP/IP in Big-Endian): istruzioni a singolo ciclo \texttt{REV} (inverti 4 byte in word 32-bit) e \texttt{REV16} (inverti ogni halfword 16-bit), esposte in CMSIS come \texttt{\_\_REV()} e \texttt{\_\_REV16()}.
+\end{itemize}
+\end{frame}
+
+\begin{frame}[fragile,allowframebreaks]{2. Tipi di Memoria, Ordering e Barriere (\texttt{DMB}, \texttt{DSB}, \texttt{ISB})}
+L'architettura Arm definisce tre tipi di memoria con regole di riordinamento diverse:\par\smallskip
+\par\vspace{4pt}
+{\scriptsize
+\begin{tabularx}{\textwidth}{>{\raggedright\arraybackslash}p{0.20\textwidth} >{\raggedright\arraybackslash}p{0.22\textwidth} >{\raggedright\arraybackslash}p{0.24\textwidth} >{\raggedright\arraybackslash}X}
+\toprule
+\textbf{Tipo Memoria} & \textbf{Riordinamento / Merging} & \textbf{Speculative Read} & \textbf{Uso Tipico} \\
+\midrule
+\textbf{Normal} & Sì (write combining, reordering, caching) & Sì & Flash, SRAM, SDRAM \\
+\textbf{Device} & No riordinamento tra accessi Device (stesso block); write buffering possibile (\texttt{nGnRE}/\texttt{nGnRnE}) & No & Registri periferiche (UART, SPI, GPIO) \\
+\textbf{Strongly-Ordered} \textit{(Armv8-M: Device-nGnRnE)} & No riordinamento, no buffering, completamento sincrono & No & PPB (\texttt{NVIC}, \texttt{SCB}), mailbox critiche \\
+\bottomrule
+\end{tabularx}}
+\par\vspace{4pt}
+\medskip\textbf{\textcolor{academicblue}{Le Tre Barriere Architetturali Arm}}\par\smallskip
+\begin{lstlisting}
++-----+-------------------------------------------------------------------+
+| DMB | Data Memory Barrier: garantisce che tutti gli accessi in memoria  |
+|     | precedenti siano VISIBILI prima di qualsiasi accesso successivo.  |
+|     | NON blocca l'esecuzione di istruzioni non-memoria successive.     |
++-----+-------------------------------------------------------------------+
+| DSB | Data Synchronization Barrier: piu forte di DMB. Blocca l'intera   |
+|     | CPU finche TUTTI gli accessi in memoria e le operazioni di cache/ |
+|     | TLB/write-buffer precedenti non sono COMPLETATI.                  |
++-----+-------------------------------------------------------------------+
+| ISB | Instruction Synchronization Barrier: svuota la pipeline del core  |
+|     | e ricarica le istruzioni successive dalla cache/memoria.          |
++-----+-------------------------------------------------------------------+
+\end{lstlisting}
+\medskip\textbf{\textcolor{academicblue}{Quando Usare Quale Barriera? (Scenari Reali d'Esame)}}\par\smallskip
+\par\vspace{4pt}
+{\scriptsize
+\begin{tabularx}{\textwidth}{>{\raggedright\arraybackslash}p{0.24\textwidth} >{\raggedright\arraybackslash}p{0.28\textwidth} >{\raggedright\arraybackslash}X}
+\toprule
+\textbf{Scenario} & \textbf{Sequenza Obbligatoria} & \textbf{Motivazione} \\
+\midrule
+Scrittura buffer DMA in SRAM, poi scrittura registro \texttt{DMA\_START} & \texttt{\_\_DMB();} tra buffer e trigger & Impedisce al bus/CPU di avviare il DMA prima che i dati siano visibili in SRAM. \\
+Disabilitare un IRQ in \texttt{NVIC->ICER} e poi entrare in \texttt{WFI} o cambiare stato & \texttt{\_\_DSB(); \_\_ISB();} & Assicura che la scrittura in NVIC sia completata e nessuna ISR residua entri nella pipeline. \\
+Modifica di \texttt{SCB->VTOR}, \texttt{MPU->CTRL}, \texttt{CONTROL} (es. switch \texttt{MSP}->\texttt{PSP}) & \texttt{\_\_DSB(); \_\_ISB();} & Le istruzioni già in fetch/decode devono essere scartate e rilette con il nuovo contesto. \\
+Self-modifying code o scrittura in Flash + invalidazione I-Cache & \texttt{SCB\_CleanDCache(); SCB\_InvalidateICache(); \_\_DSB(); \_\_ISB();} & Coerenza tra D-Cache, memoria e pipeline istruzioni. \\
+\bottomrule
+\end{tabularx}}
+\par\vspace{4pt}
+\end{frame}
+
+\begin{frame}[fragile,allowframebreaks]{3. Cache \& Coerenza (Cortex-M7 / Cortex-A)}
+Su core con \textbf{D-Cache} (es. Cortex-M7 con 4-64 KB I/D-Cache Write-Back / Write-Through):\par\smallskip
+\begin{itemize}
+  \item \textbf{Problema DMA:} il DMA accede direttamente alla SRAM fisica \textbf{bypassando la D-Cache} della CPU!
+  \item \textbf{TX (CPU -> Periferica via DMA):} la CPU scrive nel buffer in D-Cache (dirty lines). Prima di avviare il DMA bisogna chiamare **\texttt{SCB\_CleanDCache\_by\_Addr(buf, len)}** (svuota le linee dirty in SRAM).
+  \item \textbf{RX (Periferica -> CPU via DMA):} il DMA scrive nuovi dati in SRAM mentre la CPU ha vecchi dati cached. Prima di leggere il buffer dalla CPU bisogna chiamare **\texttt{SCB\_InvalidateDCache\_by\_Addr(buf, len)}** (scarta le linee in cache forzando il reload dalla SRAM).
+  \item \textbf{Alternativa Zero-Overhead:} configurare il buffer DMA in una regione \textbf{MPU Non-Cacheable} (o in \textbf{DTCM} su Cortex-M7, sempre non-cached e deterministica).
+\end{itemize}
+\begin{exampleblock}{Nota Accademica}
+\textbf{Trappola d'esame}: Su Cortex-M7 una linea di cache è lunga \textbf{32 byte}. Se si chiama \texttt{SCB\_InvalidateDCache\_by\_Addr()} su un buffer \textbf{non allineato a 32 byte}, l'invalidazione distrugge anche le variabili adiacenti che condividono la stessa cache line (perdita silenziosa di dati dirty!). I buffer DMA vanno sempre allineati con \texttt{\_\_attribute\_\_((aligned(32)))} e dimensionati a multipli di 32 byte.
+\end{exampleblock}
+\end{frame}
+
+\begin{frame}[fragile,allowframebreaks]{4. MPU (Memory Protection Unit): Armv7-M vs Armv8-M}
+L'MPU consente a un RTOS o firmware safety-critical di isolare i task (es. stack overflow guard, protezione periferiche da Thread Unprivileged, regioni XN anti-code-injection).\par\smallskip
+\par\vspace{4pt}
+{\scriptsize
+\begin{tabularx}{\textwidth}{>{\raggedright\arraybackslash}p{0.24\textwidth} >{\raggedright\arraybackslash}p{0.28\textwidth} >{\raggedright\arraybackslash}X}
+\toprule
+\textbf{Caratteristica} & \textbf{Armv7-M (Cortex-M3/M4/M7)} & \textbf{Armv8-M (Cortex-M23/M33/M55)} \\
+\midrule
+\textbf{Definizione Regione} & Base Address (\texttt{MPU\_RBAR}) + Size (\texttt{2\^{}(N+1)}) + Attributi (\texttt{MPU\_RASR}) & Base Address (\texttt{MPU\_RBAR}, allineato a 32B) + Limit Address (\texttt{MPU\_RLAR}, allineato a 32B) \\
+\textbf{Vincolo Dimensione} & \textbf{Potenza di 2} (32 B .. 4 GB) e \textbf{allineata alla propria dimensione}! & Qualsiasi multiplo di \textbf{32 byte} (nessun vincolo potenza di 2!) \\
+\textbf{Sub-regions} & 8 sub-regioni disabilitabili (\texttt{SRD} bitmask) per regioni >= 256 B & Rimosse (non più necessarie grazie a \texttt{RLAR}) \\
+\textbf{Regioni Sovrapposte} & \textbf{Permesse}: vince la regione con numero di indice più alto & \textbf{VIETATE}: un accesso che colpisce 2 regioni genera \texttt{MemManage}! \\
+\textbf{Attributi Memoria} & Codificati in \texttt{TEX}, \texttt{C}, \texttt{B}, \texttt{S} dentro \texttt{MPU\_RASR} & Tabella indiretta \texttt{MPU\_MAIR0}/\texttt{MAIR1} (8 slot \texttt{AttrIndx[2:0]} in \texttt{RLAR}) \\
+\textbf{Background Region} & \texttt{MPU\_CTRL.PRIVDEFENA = 1}: consente mappa default al codice Privileged & Identico (\texttt{PRIVDEFENA = 1}), ma separato tra Secure (\texttt{MPU\_S}) e Non-Secure (\texttt{MPU\_NS}) \\
+\bottomrule
+\end{tabularx}}
+\par\vspace{4pt}
+\end{frame}
+
+\begin{frame}[fragile,allowframebreaks]{5. Arm TrustZone-M (Armv8-M Security Extension --- Cortex-M33)}
+TrustZone-M fornisce \textbf{isolamento hardware} a bassissima latenza (senza hypervisor/monitor software) tra due mondi:\par\smallskip
+\begin{itemize}
+  \item \textbf{Secure State (S):} Root-of-Trust, chiavi crittografiche, secure boot, TLS stack, periferiche sensibili.
+  \item \textbf{Non-Secure State (NS):} Applicazione IoT, RTOS, stack di rete, codice di terze parti.
+\end{itemize}
+\begin{lstlisting}
++----------------------------------+     +----------------------------------+
+|        SECURE STATE (S)          |     |       NON-SECURE STATE (NS)      |
+|  Registri bancati: MSP_S, PSP_S  |     |  Registri bancati: MSP_NS,PSP_NS |
+|  VTOR_S, MPU_S, SCB_S, SysTick_S |     |  VTOR_NS, MPU_NS, SCB_NS         |
+|                                  |     |                                  |
+|  [Funzione Secure]               |     |  [Applicazione NS]               |
+|         ^                        |     |         |                        |
+|         |                        |     |         | BL (chiamata veneer)   |
+|  +------+---------------------+  |     |         v                        |
+|  | Regione NSC (Non-Secure    |<-+-----+---------+                        |
+|  | Callable): istruzione `SG` |  |                                        |
+|  +----------------------------+  |     Ritorno sicuro: `BXNS LR`          |
++----------------------------------+     (pulisce registri & bit[0] LR = 0)
+\end{lstlisting}
+\medskip\textbf{\textcolor{academicblue}{SAU vs IDAU e Classificazione della Memoria}}\par\smallskip
+L'intero spazio di indirizzamento 4 GB è partizionato in 3 tipi di regioni:\par\smallskip
+\begin{enumerate}
+  \item \textbf{Secure (S):} accessibile solo da CPU in stato Secure (accesso da NS genera \texttt{SecureFault}).
+  \item \textbf{Non-Secure Callable (NSC):} speciale regione Secure che può contenere l'istruzione **\texttt{SG} (Secure Gateway)** come unico punto di ingresso legale dallo stato NS allo stato S.
+  \item \textbf{Non-Secure (NS):} accessibile sia da NS che da S (ma la CPU Secure NON può eseguire codice in NS direttamente --- genera \texttt{SecureFault} --- deve usare \texttt{BLXNS}/\texttt{BXNS}).
+\end{enumerate}
+\begin{itemize}
+  \item \textbf{IDAU (Implementation Defined Attribution Unit):} logica fissa esterna al core definita dal produttore del SoC.
+  \item \textbf{SAU (Security Attribution Unit):} programmabile dal software Secure al boot (\texttt{SAU->RNR}, \texttt{SAU->RBAR}, \texttt{SAU->RLAR}).
+  \item \textbf{Regola di combinazione IDAU + SAU:} vince sempre l'attributo \textbf{più restrittivo} (\texttt{Secure > NSC > Non-Secure}).
+\end{itemize}
+\medskip\textbf{\textcolor{academicblue}{Istruzioni Chiave TrustZone-M (CMSE --- Cortex-M Security Extensions)}}\par\smallskip
+\begin{itemize}
+  \item **\texttt{SG} (Secure Gateway):** prima istruzione obbligatoria in una regione NSC per transire da NS -> S. Se un codice NS salta a un indirizzo Secure che non è in NSC o non inizia con \texttt{SG}, l'hardware genera \texttt{SecureFault} (\texttt{INVEP}).
+  \item **\texttt{BXNS} / \texttt{BLXNS}:** usate dal codice Secure per chiamare una callback NS o ritornare allo stato NS (bit \texttt{[0]} del registro target = \texttt{0} indica transizione a NS; \texttt{BLXNS} spinge sullo stack Secure un \texttt{FNC\_RETURN = 0xFEFF\_FFFF} e azzera i registri per evitare data leakage).
+  \item **\texttt{TT} / \texttt{TTT} / \texttt{TTA} (Test Target):*\textit{ interrogano SAU/IDAU/MPU per verificare in 1 ciclo che un puntatore passato dal mondo NS punti davvero a memoria NS (previene l'attacco }Confused Deputy*, esposto da CMSIS come \texttt{cmse\_check\_address\_range()}).
+\end{itemize}
+\begin{exampleblock}{Nota Accademica}
+\textbf{Trappola d'esame}: Un codice Secure che accetta un puntatore \texttt{uint8\_t *buf} da una chiamata Non-Secure (via \texttt{\_\_attribute\_\_((cmse\_nonsecure\_entry))}) \textbf{DEVE} sempre validare il puntatore con \texttt{cmse\_check\_address\_range(..., CMSE\_NONSECURE)} (che usa l'istruzione \texttt{TT}). Senza questo controllo, il codice NS potrebbe passare l'indirizzo di una chiave segreta in SRAM Secure e farla sovrascrivere o leggere dal codice Secure stesso!
+\end{exampleblock}
+\end{frame}
+
+\begin{frame}{Riepilogo e Prossimi Passi}
+    \begin{exampleblock}{Metodo di Studio Universitario}
+        \begin{enumerate}
+            \item Rileggi la \textbf{Dispensa PDF} completa e gli appunti Markdown del capitolo.
+            \item Esegui i laboratori pratici nella cartella \texttt{labs/} del corso.
+            \item Mettiti alla prova con i quesiti in \texttt{exam\_prep/} (se presenti) e consulta i testi in \texttt{BOOKS\_FREE\_PDF/}.
+        \end{enumerate}
+    \end{exampleblock}
+\end{frame}
+
+\end{document}

@@ -1,0 +1,173 @@
+\documentclass[11pt,a4paper]{article}
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage[italian]{babel}
+\usepackage{lmodern}
+\usepackage[margin=2.0cm, headheight=15pt]{geometry}
+\usepackage{xcolor}
+\usepackage[most]{tcolorbox}
+\usepackage{listings}
+\usepackage{fancyhdr}
+\usepackage{hyperref}
+\usepackage{booktabs}
+\usepackage{tabularx}
+\usepackage{array}
+\usepackage{enumitem}
+
+\definecolor{navy}{HTML}{0F172A}
+\definecolor{academicblue}{HTML}{1D4ED8}
+\definecolor{tealaccent}{HTML}{0F766E}
+\definecolor{warmorange}{HTML}{C2410C}
+\definecolor{dangerred}{HTML}{B91C1C}
+\definecolor{slate}{HTML}{334155}
+\definecolor{codebg}{HTML}{F8FAFC}
+\definecolor{bluebg}{HTML}{EFF6FF}
+\definecolor{tealbg}{HTML}{F0FDFA}
+\definecolor{warnbg}{HTML}{FFF7ED}
+\definecolor{redbg}{HTML}{FEF2F2}
+
+\hypersetup{colorlinks=true, linkcolor=academicblue, urlcolor=tealaccent}
+\lstset{
+    basicstyle=\ttfamily\footnotesize,
+    backgroundcolor=\color{codebg},
+    frame=single,
+    rulecolor=\color{slate!30},
+    breaklines=true,
+    columns=fullflexible,
+    keepspaces=true,
+    xleftmargin=4pt,
+    xrightmargin=4pt
+}
+
+\pagestyle{fancy}\fancyhf{}
+\fancyhead[L]{\textcolor{slate}{\small\textbf{GIAC GCFA --- Lezione 05}}}
+\fancyhead[R]{\textcolor{slate}{\small Dominio 5: Anti-Forensics Detection \& Ransomware/APT Ca...}}
+\fancyfoot[C]{\textcolor{slate}{\small Accademia LEARN --- Pagina \thepage}}
+\renewcommand{\headrulewidth}{0.4pt}
+
+\newtcolorbox{defbox}[1]{colback=bluebg, colframe=academicblue, fonttitle=\bfseries, title={#1}, arc=3pt, boxrule=0.8pt, breakable}
+\newtcolorbox{profbox}[1]{colback=tealbg, colframe=tealaccent, fonttitle=\bfseries, title={#1}, arc=3pt, boxrule=0.8pt, breakable}
+\newtcolorbox{trapbox}[1]{colback=redbg, colframe=dangerred, fonttitle=\bfseries, title={#1}, arc=3pt, boxrule=0.8pt, breakable}
+
+\setlength{\parskip}{0.5em}
+\setlength{\parindent}{0pt}
+\setlist[itemize]{leftmargin=1.4em, itemsep=2pt, topsep=3pt}
+\setlist[enumerate]{leftmargin=1.6em, itemsep=2pt, topsep=3pt}
+
+\begin{document}
+
+\begin{tcolorbox}[colback=navy, colframe=navy, coltext=white, arc=4pt, boxrule=0pt, top=11pt, bottom=11pt, left=14pt, right=14pt]
+    {\small\texttt{ACCADEMIA LEARN --- CORSO UNIVERSITARIO: GIAC GCFA}}\\[0.25cm]
+    {\LARGE\bfseries Lezione 05: Dominio 5: Anti-Forensics Detection \& Ransomware/APT Case Study}\\[0.25cm]
+    {\small\textcolor{cyan!70!white}{Dispensa Accademica \LaTeX/PDF $\bullet$ Sorgente: \texttt{docs/05\_antiforensics\_ransomware\_apt\_case\_study.md}}}
+\end{tcolorbox}
+
+\tableofcontents
+\vspace{0.35cm}
+
+Gli avversari avanzati (gruppi APT e operatori ransomware) impiegano tecniche di \textbf{Anti-Forensics} per ostacolare l'indagine, distruggere le prove e impedire il ripristino dei sistemi. Questo dominio unisce il rilevamento dell'anti-forensics alla ricostruzione end-to-end di una \textbf{Kill Chain}.
+
+\section{1. Rilevazione del Log Clearing}
+
+La cancellazione dei registri eventi Windows lascia sempre una traccia residua nel log stesso e spesso nei metadati del file system.
+
+\par\vspace{4pt}
+{\footnotesize
+\begin{tabularx}{\textwidth}{>{\raggedright\arraybackslash}p{0.24\textwidth} >{\raggedright\arraybackslash}p{0.28\textwidth} >{\raggedright\arraybackslash}X}
+\toprule
+\textbf{Event ID} & \textbf{Log Windows} & \textbf{Significato Forense} \\
+\midrule
+\textbf{1102} & \texttt{Security.evtx} & Il log di Sicurezza (\texttt{Security}) è stato svuotato (\textit{The audit log was cleared}). Registra il SID/username dell'account che ha eseguito l'operazione. \\
+\textbf{104} & \texttt{System.evtx} & Un qualsiasi altro log (es. \texttt{System}, \texttt{Application}, \texttt{PowerShell}) è stato svuotato (\textit{The log file was cleared}). \\
+\bottomrule
+\end{tabularx}}
+\par\vspace{4pt}
+\subsection{Tecniche di Corroborazione}
+
+\begin{itemize}
+  \item \textbf{Buchi temporali (Log Gaps)}: un file \texttt{.evtx} molto piccolo o con un salto cronologico brusco rispetto ai file vicini e a \texttt{\$UsnJrnl}.
+  \item \textbf{Artefatti di esecuzione}: l'uso di utility di sistema (es. \texttt{wevtutil.exe cl ...} o PowerShell \texttt{Clear-EventLog}) lascia tracce in \textbf{Prefetch} (\texttt{WEVTUTIL.EXE-*.pf}), \textbf{ConsoleHost\_history.txt} o nel log di creazione processi (4688) prima della cancellazione.
+  \item \textbf{Spazio non allocato / Shadow Copies}: copie precedenti dei file \texttt{.evtx} possono essere recuperate da Volume Shadow Copies (se non eliminate) o tramite carving su spazio non allocato.
+\end{itemize}
+
+\begin{profbox}{Nota Accademica}
+\textbf{Trappola d'esame}: L'Event ID \textbf{1102} compare \textbf{solo} nel log \texttt{Security} quando viene svuotato il log \texttt{Security}. Se un attaccante svuota il log \texttt{System} o \texttt{Windows PowerShell}, l'evento registrato sarà l'Event ID \textbf{104} nel log \texttt{System}.
+\end{profbox}
+
+\section{2. Timestomping \& Cancellazione Sicura di File}
+
+\subsection{Rilevazione del Timestomping (Riepilogo Operativo)}
+
+Come approfondito nel Dominio 3, la manipolazione delle date di un file si smaschera incrociando più sorgenti temporali indipendenti:
+
+\begin{enumerate}
+  \item **\texttt{\$MFT} \texttt{\$SI} vs \texttt{\$FN}**: timestamp \texttt{\$SI} retrodatato rispetto a \texttt{\$FN} (che richiede privilegi kernel per essere modificato).
+  \item \textbf{Precisione sub-secondo}: nanosecondi azzerati (\texttt{.0000000}) nel campo \texttt{\$SI}.
+  \item \textbf{Cross-Artifact Correlation}: confronto con \texttt{\$UsnJrnl:\$J}, Prefetch (prima/ultima esecuzione) e Amcache/Shimcache.
+\end{enumerate}
+
+\subsection{Cancellazione di Artefatti e Tooling}
+
+Quando un attaccante elimina i propri strumenti al termine dell'intrusione, l'analista FOR508 verifica:
+
+\begin{itemize}
+  \item **\texttt{\$UsnJrnl:\$J}**: registra \texttt{FILE\_DELETE} e \texttt{CLOSE} con il nome del file e il timestamp esatto della rimozione.
+  \item **\texttt{\$I30} Slack Space**: può ancora contenere la voce del file eliminato nella directory in cui era stato depositato.
+  \item \textbf{Prefetch \& Amcache}: mantengono prove dell'avvenuta esecuzione (percorso, hash SHA-1 in Amcache, run count in Prefetch) anche dopo che l'eseguibile è stato cancellato dal disco.
+\end{itemize}
+
+\section{3. Volume Shadow Copy Deletion (Indicatore Chiave Ransomware)}
+
+Prima di avviare la cifratura dei file, gli operatori ransomware eliminano sistematicamente le \textbf{Volume Shadow Copies (VSS)} per impedire il ripristino rapido senza pagare il riscatto.
+
+\subsection{Tracce Forensi Principali}
+
+\begin{itemize}
+  \item \textbf{Comandi tipici osservati nei log di processo / Prefetch / PowerShell}:
+  \item \texttt{vssadmin.exe delete shadows /all /quiet}
+  \item \texttt{wmic.exe shadowcopy delete}
+  \item \texttt{wbadmin.exe delete catalog -quiet}
+  \item \texttt{bcdedit.exe /set \{default\} recoveryenabled No}
+  \item \textbf{Eventi di sistema correlati}: arresto del servizio \texttt{VSS} (Volume Shadow Copy), eventi nel log \texttt{Application}/\texttt{System} relativi alla rimozione degli snapshot e modifica delle impostazioni di avvio.
+\end{itemize}
+
+\section{4. Case Study Integrato: Ricostruzione Kill Chain Ransomware / APT}
+
+Un tipico scenario d'esame GCFA richiede di mettere in sequenza temporale artefatti provenienti da più host per ricostruire l'intera intrusione:
+
+\begin{lstlisting}
+[Fase 1: Accesso Iniziale]
+   Compromissione VPN / RDP esposto o phishing -> Primo foothold su Workstation (Patient Zero)
+          
+          
+[Fase 2: Discovery & Credential Access]
+   Enumerazione AD -> Estrazione credenziali in memoria (LSASS) o DCSync sul Domain Controller
+          
+          
+[Fase 3: Lateral Movement & Staging]
+   Accesso RDP (1149 / 4624 Type 10) e SMB/WMI verso File Server e Backup Server
+          
+          
+[Fase 4: Anti-Forensics & Impact]
+   Cancellazione Shadow Copies (vssadmin) -> Log Clearing (1102 / 104) -> Cifratura massa (Ransomware)
+\end{lstlisting}
+
+\subsection{Come Rispondere alle Domande di Case Study all'Esame}
+
+\begin{enumerate}
+  \item \textbf{Ancora sempre la timeline in UTC}: tutti gli artefatti (\texttt{\$MFT}, Event Logs, Prefetch) devono essere normalizzati allo stesso fuso orario (UTC) prima di correlare eventi tra host diversi.
+  \item \textbf{Distingui esecuzione da presenza}: trovare un file in \texttt{\$MFT} prova la presenza su disco; trovare una voce in \textbf{Prefetch}, \textbf{Amcache} o \textbf{Memory (Volatility)} prova l'esecuzione.
+  \item \textbf{Corrobora sempre con almeno due artefatti}: se i log sono stati svuotati (1102/104), affidati alla combinazione \texttt{\$MFT} + \texttt{\$UsnJrnl} + Prefetch + Memory Dump per chiudere i buchi temporali.
+\end{enumerate}
+
+\section{5. Checklist Rapida Dominio 5}
+
+\begin{itemize}
+  \item Distinguere \textbf{Event ID 1102} (\texttt{Security} cleared) da \textbf{Event ID 104} (altri log cleared).
+  \item Riconoscere i comandi di distruzione backup/ripristino (\texttt{vssadmin}, \texttt{wmic shadowcopy}, \texttt{wbadmin}, \texttt{bcdedit}).
+  \item Saper compensare il log clearing usando artefatti di file system (\texttt{\$MFT}, \texttt{\$UsnJrnl}, \texttt{\$I30}) e di esecuzione (Prefetch, Amcache).
+  \item Normalizzare sempre i timestamp in \textbf{UTC} durante la ricostruzione della kill chain multi-host.
+\end{itemize}
+
+
+\end{document}

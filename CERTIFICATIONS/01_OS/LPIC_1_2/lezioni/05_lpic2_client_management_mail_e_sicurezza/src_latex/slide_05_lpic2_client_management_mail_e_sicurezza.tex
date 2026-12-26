@@ -1,0 +1,342 @@
+\documentclass[aspectratio=169,10pt]{beamer}
+\usetheme{Madrid}
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage[italian]{babel}
+\usepackage{lmodern}
+\usepackage{booktabs}
+\usepackage{tabularx}
+\usepackage{array}
+\usepackage{xcolor}
+\usepackage{listings}
+
+\definecolor{navy}{HTML}{0F172A}
+\definecolor{academicblue}{HTML}{1D4ED8}
+\definecolor{tealaccent}{HTML}{0F766E}
+\definecolor{warmorange}{HTML}{C2410C}
+\definecolor{softbg}{HTML}{F1F5F9}
+
+\setbeamercolor{palette primary}{bg=navy,fg=white}
+\setbeamercolor{palette secondary}{bg=academicblue,fg=white}
+\setbeamercolor{palette tertiary}{bg=tealaccent,fg=white}
+\setbeamercolor{structure}{fg=academicblue}
+\setbeamercolor{frametitle}{bg=navy,fg=white}
+\setbeamercolor{title}{bg=navy,fg=white}
+\setbeamercolor{block title}{bg=academicblue,fg=white}
+\setbeamercolor{block body}{bg=softbg,fg=black}
+\setbeamercolor{block title example}{bg=tealaccent,fg=white}
+\setbeamercolor{block title alerted}{bg=warmorange,fg=white}
+\setbeamertemplate{navigation symbols}{}
+
+\lstset{
+    basicstyle=\ttfamily\scriptsize,
+    backgroundcolor=\color{softbg},
+    frame=single,
+    rulecolor=\color{navy!25},
+    breaklines=true,
+    columns=fullflexible
+}
+
+\title[LPIC 1 2 --- Lez. 05]{Lezione 05: 05 --- LPIC-2 (202-450): Network Client Management, E-Mail Services e System Security}
+\subtitle{Corso Universitario --- LPIC 1 2}
+\author[Accademia LEARN]{Accademia LEARN}
+\institute[LEARN]{Materiale Didattico Ufficiale}
+\date{A.A. 2026/2027}
+
+\begin{document}
+
+\begin{frame}
+    \titlepage
+\end{frame}
+
+\begin{frame}{Agenda della Lezione 05}
+    \begin{enumerate}
+        \item 1. DHCP e IPv6 Router Advertisement (Topic 210.1)
+        \item 2. PAM --- Pluggable Authentication Modules (Topic 210.2 --- Peso 3)
+        \item 3. OpenLDAP e Client di Directory (Topic 210.3 \& 210.4 --- Peso 6)
+        \item 4. E-Mail Services: Postfix, Dovecot e Sieve (Topic 211 --- Peso 8)
+        \item 5. System Security: Firewall, VPN, OpenSSH, PKI e Audit (Topic 212 --- Peso 14!)
+        \item 6. Trappole d'Esame LPI (210--212)
+    \end{enumerate}
+\end{frame}
+
+\begin{frame}[fragile,allowframebreaks]{Inquadramento e Obiettivi}
+Questo capitolo copre integralmente i \textbf{Topic 210, 211 e 212} dell'esame \textbf{LPIC-2 202-450}: configurazione server DHCP/IPv6 (\texttt{dhcpd}, \texttt{radvd}), autenticazione \textbf{PAM}, directory \textbf{OpenLDAP} e client SSSD, servizi \textbf{E-Mail} (Postfix, Dovecot, Sieve), firewall/routing (\texttt{iptables}/\texttt{nftables}), \textbf{OpenVPN}, \textbf{Fail2ban}, OpenSSH avanzato e PKI/OpenSSL.\par\smallskip
+\end{frame}
+
+\begin{frame}[fragile,allowframebreaks]{1. DHCP e IPv6 Router Advertisement (Topic 210.1)}
+\medskip\textbf{\textcolor{academicblue}{1.1 ISC DHCP Server (\texttt{dhcpd})}}\par\smallskip
+Flusso \textbf{DORA} (UDP 67 server / UDP 68 client): \textbf{D}iscover (broadcast) $\rightarrow$ \textbf{O}ffer $\rightarrow$ \textbf{R}equest $\rightarrow$ \textbf{A}cknowledge.\par\smallskip
+\begin{itemize}
+  \item Configurazione principale: **\texttt{/etc/dhcp/dhcpd.conf}\textbf{; database dei lease attivi: }\texttt{/var/lib/dhcp/dhcpd.leases}** (o \texttt{/var/lib/dhcpd/dhcpd.leases}).
+\end{itemize}
+\begin{lstlisting}
+# /etc/dhcp/dhcpd.conf
+default-lease-time 3600;
+max-lease-time 86400;
+authoritative;
+
+option domain-name "esempio.lab";
+option domain-name-servers 192.168.10.10, 192.168.10.11;
+
+subnet 192.168.10.0 netmask 255.255.255.0 {
+    range 192.168.10.100 192.168.10.200;
+    option routers 192.168.10.1;
+    option broadcast-address 192.168.10.255;
+}
+
+# Assegnazione statica (reservation) tramite MAC address
+host stampante-ufficio {
+# ...
+\end{lstlisting}
+\begin{itemize}
+  \item **DHCP Relay (\texttt{dhcrelay})**: inoltra le richieste DHCP broadcast attraverso router verso un server DHCP situato in un'altra subnet (\texttt{dhcrelay -i eth0 10.0.0.10}).
+  \item **IPv6 (\texttt{radvd} \& SLAAC / DHCPv6)\textbf{: }\texttt{radvd}** (\texttt{/etc/radvd.conf}) invia messaggi \textit{Router Advertisement (RA)} ICMPv6 per l'autoconfigurazione \textbf{SLAAC} (e flag \texttt{AdvManagedFlag on} per delegare a DHCPv6 stateful \texttt{dhcpd -6}).
+\end{itemize}
+\end{frame}
+
+\begin{frame}[fragile,allowframebreaks]{2. PAM --- Pluggable Authentication Modules (Topic 210.2 --- Peso 3)}
+PAM disaccoppia le applicazioni (\texttt{sshd}, \texttt{login}, \texttt{sudo}, \texttt{su}, \texttt{passwd}) dai meccanismi reali di autenticazione (\texttt{pam\_unix.so}, \texttt{pam\_sss.so}, \texttt{pam\_ldap.so}, \texttt{pam\_faillock.so}). I file di configurazione per singolo servizio sono in **\texttt{/etc/pam.d/<servizio>}** (es. \texttt{/etc/pam.d/sshd}, \texttt{/etc/pam.d/system-auth}, \texttt{/etc/pam.d/common-auth}).\par\smallskip
+\medskip\textbf{\textcolor{academicblue}{2.1 Sintassi di una Riga PAM: \texttt{type  control  module-path  [module-arguments]}}}\par\smallskip
+\medskip\textbf{\textcolor{academicblue}{1. I 4 \texttt{module-type} (Management Groups)}}\par\smallskip
+\par\vspace{4pt}
+{\scriptsize
+\begin{tabularx}{\textwidth}{>{\raggedright\arraybackslash}p{0.32\textwidth} >{\raggedright\arraybackslash}X}
+\toprule
+\textbf{Type} & \textbf{Funzione} \\
+\midrule
+**\texttt{auth}** & Verifica l'identità dell'utente (password, token, chiavi) e imposta credenziali/gruppi \\
+**\texttt{account}** & Verifica se l'account è autorizzato in questo momento (scadenza, orari, accesso host, lock) \\
+**\texttt{password}** & Gestisce il cambio password e i requisiti di complessità (\texttt{pam\_pwquality.so}) \\
+**\texttt{session}** & Azioni di setup/teardown prima e dopo la sessione (creazione home \texttt{pam\_mkhomedir.so}, limiti \texttt{pam\_limits.so}, mount) \\
+\bottomrule
+\end{tabularx}}
+\par\vspace{4pt}
+\medskip\textbf{\textcolor{academicblue}{2. I 4 \texttt{control} flag fondamentali (CRITICI ALL'ESAME!)}}\par\smallskip
+\par\vspace{4pt}
+{\scriptsize
+\begin{tabularx}{\textwidth}{>{\raggedright\arraybackslash}p{0.24\textwidth} >{\raggedright\arraybackslash}p{0.28\textwidth} >{\raggedright\arraybackslash}X}
+\toprule
+\textbf{Control} & \textbf{Comportamento in caso di \textbf{SUCCESSO}} & \textbf{Comportamento in caso di \textbf{FALLIMENTO}} \\
+\midrule
+**\texttt{required}** & Continua a valutare i moduli successivi & Segna lo stack come fallito, ma \textbf{continua} a valutare gli altri moduli (per non rivelare quale controllo è fallito) \\
+**\texttt{requisite}** & Continua a valutare i moduli successivi & \textbf{Interrompe immediatamente} lo stack e restituisce fallimento \\
+**\texttt{sufficient}** & Se nessun modulo \texttt{required} precedente è fallito, \textbf{termina subito con successo} & Ignorato (non fa fallire lo stack), continua \\
+**\texttt{optional}** & Risultato considerato solo se è l'unico modulo del gruppo & Ignorato (usato spesso per \texttt{pam\_motd.so} o logging) \\
+**\texttt{include} / \texttt{@include}** & Include regole da un altro file PAM (es. \texttt{common-auth}) & --- \\
+\bottomrule
+\end{tabularx}}
+\par\vspace{4pt}
+\begin{lstlisting}
+# Esempio /etc/pam.d/sshd (estratto)
+auth      required     pam_env.so
+auth      required     pam_faillock.so preauth silent deny=5 unlock_time=600
+auth      sufficient   pam_unix.so nullok try_first_pass
+auth      required     pam_deny.so
+
+account   required     pam_nologin.so
+account   required     pam_unix.so
+
+password  requisite    pam_pwquality.so retry=3 minlen=12 dcredit=-1 ucredit=-1
+password  sufficient   pam_unix.so sha512 shadow use_authtok
+
+session   required     pam_limits.so
+session   optional     pam_mkhomedir.so skel=/etc/skel umask=0027
+\end{lstlisting}
+\begin{itemize}
+  \item Altri moduli chiave: \texttt{pam\_listfile.so} (whitelist/blacklist da file), \texttt{pam\_time.so} (\texttt{/etc/security/time.conf}), \texttt{pam\_access.so} (\texttt{/etc/security/access.conf}), \texttt{pam\_wheel.so} (limita \texttt{su} ai membri del gruppo \texttt{wheel}).
+  \item **Sintassi estesa PAM (\texttt{[value1=action1 value2=action2 ...]})**: nelle distro moderne (es. Debian \texttt{/etc/pam.d/common-auth}) si incontra spesso la sintassi a parentesi quadre per saltare un numero esatto di righe:
+\end{itemize}
+\begin{lstlisting}
+  auth  [success=1 default=ignore]  pam_unix.so nullok
+  auth  requisite                   pam_deny.so
+  auth  required                    pam_permit.so
+\end{lstlisting}
+Significato: se \texttt{pam\_unix.so} ha successo, \textbf{salta 1 riga} (scavalcando \texttt{pam\_deny.so} e arrivando a \texttt{pam\_permit.so}); in caso contrario (\texttt{default=ignore}) prosegue alla riga successiva (\texttt{pam\_deny.so}) che termina immediatamente lo stack con fallimento.\par\smallskip
+\end{frame}
+
+\begin{frame}[fragile,allowframebreaks]{3. OpenLDAP e Client di Directory (Topic 210.3 \& 210.4 --- Peso 6)}
+LDAP (\textit{Lightweight Directory Access Protocol}, porta \textbf{TCP 389} / STARTTLS, \textbf{TCP 636} LDAPS) organizza gli oggetti in un albero gerarchico detto \textbf{DIT} (\textit{Directory Information Tree}). Ogni voce ha un identificatore univoco detto \textbf{DN} (\textit{Distinguished Name}), composto da attributi \textbf{RDN} (es. \texttt{uid=mario,ou=People,dc=esempio,dc=lab}).\par\smallskip
+\medskip\textbf{\textcolor{academicblue}{3.1 Architettura \texttt{slapd} e Formato LDIF}}\par\smallskip
+\begin{itemize}
+  \item Demone server: **\texttt{slapd}**.
+  \item Configurazione moderna dinamica (**OLC / \texttt{cn=config}\textbf{): memorizzata come directory LDAP stessa in }\texttt{/etc/ldap/slapd.d/}** (o \texttt{/etc/openldap/slapd.d/}), modificabile a caldo con \texttt{ldapmodify -Y EXTERNAL -H ldapi:/// -f modifica.ldif} (configurazione legacy: \texttt{/etc/openldap/slapd.conf}).
+  \item **Esempio file LDIF (\texttt{utente.ldif})**:
+\end{itemize}
+\begin{lstlisting}
+  dn: uid=mario,ou=People,dc=esempio,dc=lab
+  objectClass: inetOrgPerson
+  objectClass: posixAccount
+  objectClass: shadowAccount
+  uid: mario
+  cn: Mario Rossi
+  sn: Rossi
+  uidNumber: 10001
+  gidNumber: 10001
+  homeDirectory: /home/mario
+  loginShell: /bin/bash
+  userPassword: {SSHA}aBcDeFgHiJkLmNoPqRsTuVwXyZ123456
+\end{lstlisting}
+\medskip\textbf{\textcolor{academicblue}{3.2 Comandi OpenLDAP (Client e Manutenzione Offline)}}\par\smallskip
+\begin{lstlisting}
+# Ricerca nella directory (client online)
+ldapsearch -x -LLL -H ldap://ldap.esempio.lab -b "dc=esempio,dc=lab" "(uid=mario)" cn mail
+
+# Aggiunta, modifica, cancellazione e cambio password (online)
+ldapadd -x -D "cn=admin,dc=esempio,dc=lab" -W -f utente.ldif
+ldapmodify -x -D "cn=admin,dc=esempio,dc=lab" -W -f modifica.ldif
+ldapdelete -x -D "cn=admin,dc=esempio,dc=lab" -W "uid=mario,ou=People,dc=esempio,dc=lab"
+ldappasswd -x -D "cn=admin,dc=esempio,dc=lab" -W -S "uid=mario,ou=People,dc=esempio,dc=lab"
+slappasswd -h {SSHA}                  # Genera hash password per LDIF
+
+# Backup/Restore OFFLINE del database LDAP (con slapd fermo o tramite MDB)
+slapcat -n 1 -l backup_dati.ldif      # Esporta il database 1 (DIT) in LDIF
+slapadd -n 1 -l backup_dati.ldif      # Importa offline
+\end{lstlisting}
+\begin{itemize}
+  \item \textbf{Integrazione Client Linux}: **\texttt{SSSD}** (\texttt{/etc/sssd/sssd.conf}, permessi \texttt{600}, con caching offline delle credenziali) o \texttt{nslcd} + \texttt{nss-pam-ldapd}, configurando \texttt{/etc/nsswitch.conf} (\texttt{passwd: files sss}, \texttt{group: files sss}) e lo stack PAM (\texttt{pam\_sss.so}).
+\end{itemize}
+\end{frame}
+
+\begin{frame}[fragile,allowframebreaks]{4. E-Mail Services: Postfix, Dovecot e Sieve (Topic 211 --- Peso 8)}
+\medskip\textbf{\textcolor{academicblue}{4.1 Architettura del Flusso Email}}\par\smallskip
+\medskip\textbf{\textcolor{academicblue}{4.2 Postfix (MTA)}}\par\smallskip
+\begin{itemize}
+  \item **\texttt{/etc/postfix/main.cf}**: parametri globali principali.
+  \item **\texttt{/etc/postfix/master.cf}**: definisce i demoni Postfix e le porte in ascolto (\texttt{smtp} porta 25, \texttt{submission} porta 587 con STARTTLS e SASL auth, \texttt{smtps} porta 465).
+\end{itemize}
+\begin{lstlisting}
+# /etc/postfix/main.cf (estratto essenziale)
+myhostname = mail.esempio.lab
+mydomain = esempio.lab
+myorigin = $mydomain
+inet_interfaces = all
+mydestination = $myhostname, localhost.$mydomain, localhost, $mydomain
+mynetworks = 127.0.0.0/8, 192.168.10.0/24
+home_mailbox = Maildir/
+
+# Protezione anti-open-relay
+smtpd_relay_restrictions = permit_mynetworks, permit_sasl_authenticated, reject_unauth_destination
+
+# TLS
+smtpd_tls_cert_file = /etc/ssl/certs/mail.crt
+smtpd_tls_key_file = /etc/ssl/private/mail.key
+smtpd_tls_security_level = may
+\end{lstlisting}
+\begin{itemize}
+  \item \textbf{Tabelle Lookup \& Comandi Postfix}:
+  \item Dopo ogni modifica a mappe hash (\texttt{/etc/postfix/virtual}, \texttt{transport}, \texttt{access}) eseguire **\texttt{postmap /etc/postfix/virtual}** (e \texttt{newaliases} / \texttt{postalias} per \texttt{/etc/aliases}).
+  \item \texttt{postconf -n}: stampa solo i parametri modificati rispetto al default (ottimo per debug!).
+  \item \texttt{postqueue -p} (o \texttt{mailq}): elenca la coda email.
+  \item \texttt{postqueue -f}: forza il flush immediato della coda.
+  \item \texttt{postcat -q <QUEUE\_ID>}: ispeziona header e corpo di un messaggio in coda.
+  \item \texttt{postsuper -d <QUEUE\_ID>} (\texttt{-d ALL} cancella tutto; \texttt{-h} mette in hold; \texttt{-r} riaccoda).
+\end{itemize}
+\medskip\textbf{\textcolor{academicblue}{4.3 Dovecot (IMAP/POP3) e Sieve (Delivery Filtering)}}\par\smallskip
+\begin{itemize}
+  \item \textbf{Formati Mailbox}:
+  \item **\texttt{mbox}**: singolo file monolitico (\texttt{/var/mail/utente}), soggetto a problemi di locking.
+  \item **\texttt{Maildir}**: directory (\texttt{\textasciitilde{}/Maildir/} con sottodirectory \texttt{cur/}, \texttt{new/}, \texttt{tmp/}), un file per ogni email --- lock-free, ideale su NFS e sistemi concorrenti.
+  \item \textbf{Dovecot} (\texttt{/etc/dovecot/dovecot.conf} e \texttt{/etc/dovecot/conf.d/}):
+  \item \texttt{10-mail.conf}: \texttt{mail\_location = maildir:\textasciitilde{}/Maildir}
+  \item \texttt{10-auth.conf}: \texttt{disable\_plaintext\_auth = yes}, \texttt{auth\_mechanisms = plain login}
+  \item \texttt{10-ssl.conf}: \texttt{ssl = required}, \texttt{ssl\_cert = </etc/ssl/certs/mail.crt}, \texttt{ssl\_key = </etc/ssl/private/mail.key}
+  \item Diagnostica: \texttt{doveconf -n}, \texttt{doveadm user mario}.
+  \item \textbf{Sieve (RFC 5228)}: linguaggio standard server-side (integrato in Dovecot con Pigeonhole/ManageSieve porta 4190) per filtrare email in arrivo (sostituisce il legacy \texttt{procmail} \texttt{\textasciitilde{}/.procmailrc}):
+\end{itemize}
+\begin{lstlisting}
+  require ["fileinto"];
+  if header :contains "X-Spam-Flag" "YES" {
+      fileinto "Junk";
+      stop;
+  }
+\end{lstlisting}
+\end{frame}
+
+\begin{frame}[fragile,allowframebreaks]{5. System Security: Firewall, VPN, OpenSSH, PKI e Audit (Topic 212 --- Peso 14!)}
+\medskip\textbf{\textcolor{academicblue}{5.1 Firewall Linux: \texttt{iptables} / \texttt{ip6tables} e \texttt{nftables} (Topic 212.1)}}\par\smallskip
+\medskip\textbf{\textcolor{academicblue}{Architettura \texttt{iptables} (Netfilter)}}\par\smallskip
+Tabelle principali: **\texttt{filter}** (default: \texttt{INPUT}, \texttt{FORWARD}, \texttt{OUTPUT}), **\texttt{nat}** (\texttt{PREROUTING}, \texttt{OUTPUT}, \texttt{POSTROUTING}), **\texttt{mangle}\textbf{, }\texttt{raw}**.\par\smallskip
+\begin{lstlisting}
+# Policy restrittiva di default (impostare prima la regola SSH su server remoti!)
+iptables -P INPUT DROP
+iptables -P FORWARD DROP
+iptables -P OUTPUT ACCEPT
+
+# Consenti loopback e connessioni gia stabilite/correlate (Stateful Firewall)
+iptables -A INPUT -i lo -j ACCEPT
+iptables -A INPUT -m conntrack --ctstate ESTABLISHED,RELATED -j ACCEPT
+
+# Consenti SSH dalla LAN e HTTP/HTTPS da chiunque
+iptables -A INPUT -p tcp -s 192.168.10.0/24 --dport 22 -j ACCEPT
+iptables -A INPUT -p tcp -m multiport --dports 80,443 -j ACCEPT
+
+# NAT / Masquerading (Router LAN -> WAN)
+iptables -t nat -A POSTROUTING -s 192.168.10.0/24 -o eth0 -j MASQUERADE
+
+# ...
+\end{lstlisting}
+\medskip\textbf{\textcolor{academicblue}{\texttt{nftables} (Sostituto moderno unificato IPv4+IPv6)}}\par\smallskip
+Configurazione in \texttt{/etc/nftables.conf}, gestione con \texttt{nft list ruleset}:\par\smallskip
+\begin{lstlisting}
+table inet filter {
+    chain input {
+        type filter hook input priority 0; policy drop;
+        iifname "lo" accept
+        ct state established,related accept
+        tcp dport { 22, 80, 443 } accept
+    }
+}
+\end{lstlisting}
+\medskip\textbf{\textcolor{academicblue}{5.2 FTP Sicuro, OpenSSH Avanzato, OpenVPN, Fail2ban e PKI}}\par\smallskip
+\begin{itemize}
+  \item **FTP (\texttt{vsftpd} --- \texttt{/etc/vsftpd.conf})**:
+  \item \textit{Active mode}: client apre porta random, server si connette dalla porta dati 20.
+  \item \textit{Passive mode} (\texttt{pasv\_enable=YES}, \texttt{pasv\_min\_port}, \texttt{pasv\_max\_port}): client apre entrambe le connessioni (compatibile con NAT/firewall).
+  \item Hardening: \texttt{anonymous\_enable=NO}, \texttt{chroot\_local\_user=YES}, \texttt{ssl\_enable=YES} (FTPS).
+  \item \textbf{OpenSSH Avanzato (Topic 212.3 --- Peso 4)}:
+  \item Autenticazione basata su certificati CA SSH (\texttt{TrustedUserCAKeys}), \texttt{Match Group sftpusers} + \texttt{ChrootDirectory \%h} + \texttt{ForceCommand internal-sftp}, restrizioni in \texttt{\textasciitilde{}/.ssh/authorized\_keys} (\texttt{from="192.168.10.0/24",no-port-forwarding,command="/usr/local/bin/backup" ssh-ed25519 ...}).
+  \item \textbf{OpenVPN (Topic 212.5)}:
+  \item Porta default \textbf{UDP 1194}; interfaccia **\texttt{tun}\textbf{ (Layer 3 routing IP, consigliata e leggera) vs }\texttt{tap}** (Layer 2 bridging Ethernet, trasporta broadcast).
+  \item Configurazione: \texttt{/etc/openvpn/server.conf} (\texttt{dev tun}, \texttt{proto udp}, \texttt{server 10.8.0.0 255.255.255.0}, \texttt{ca}, \texttt{cert}, \texttt{key}, \texttt{dh}, \texttt{tls-auth}/\texttt{tls-crypt}).
+  \item \textbf{Fail2ban (Topic 212.4)}:
+  \item Monitora i log (\texttt{/var/log/auth.log}, \texttt{/var/log/nginx/error.log}) tramite regex (\texttt{filter.d/}) e banna dinamicamente IP abusivi tramite \texttt{iptables}/\texttt{nftables} (\texttt{action.d/}).
+  \item \textbf{Regola d'oro}: non modificare mai \texttt{/etc/fail2ban/jail.conf} (sovrascritto dagli aggiornamenti); creare sempre **\texttt{/etc/fail2ban/jail.local}** (\texttt{bantime}, \texttt{findtime}, \texttt{maxretry}). Controllo: \texttt{fail2ban-client status sshd}.
+\end{itemize}
+\begin{lstlisting}
+  # Generare chiave privata RSA 4096 + CSR (Certificate Signing Request)
+  openssl req -newkey rsa:4096 -nodes -keyout server.key -out server.csr -subj "/CN=web.esempio.lab"
+
+  # Generare certificato self-signed X.509 valido 365 giorni
+  openssl req -x509 -newkey rsa:2048 -nodes -keyout self.key -out self.crt -days 365 -subj "/CN=web.es...
+
+  # Ispezionare scadenza e Subject/SAN di un certificato
+  openssl x509 -in server.crt -noout -text
+  openssl s_client -connect web.esempio.lab:443 -servername web.esempio.lab
+\end{lstlisting}
+\end{frame}
+
+\begin{frame}[fragile,allowframebreaks]{6. Trappole d'Esame LPI (210--212)}
+\begin{enumerate}
+  \item **\texttt{required} vs \texttt{requisite} in PAM**: entrambi fanno fallire lo stack in caso di errore, ma \texttt{required} \textbf{continua} a eseguire i moduli rimanenti (evitando di rivelare all'attaccante quale controllo ha respinto il login), mentre \texttt{requisite} \textbf{esce subito}.
+  \item **\texttt{sufficient} dopo un \texttt{required} fallito**: se un modulo \texttt{required} precedente è fallito, un successivo \texttt{sufficient} che riesce \textbf{NON} salva lo stack --- l'autenticazione fallirà comunque!
+  \item **\texttt{postmap} vs \texttt{newaliases} in Postfix**: modificare \texttt{/etc/postfix/virtual} o \texttt{/etc/postfix/transport} non ha effetto finché non esegui \texttt{postmap <file>} (crea il \texttt{.db}). Per \texttt{/etc/aliases} si usa \texttt{newaliases} (o \texttt{postalias /etc/aliases}).
+  \item \textbf{Open Relay in Postfix}: impostare \texttt{mynetworks = 0.0.0.0/0} o omettere \texttt{reject\_unauth\_destination} in \texttt{smtpd\_relay\_restrictions} trasforma il server in un open relay (blacklist immediata).
+  \item **\texttt{iptables} tabella \texttt{nat} vs \texttt{filter}**: \texttt{MASQUERADE} e \texttt{DNAT}/\texttt{SNAT} funzionano \textbf{solo} nella tabella \texttt{-t nat} (\texttt{POSTROUTING} per SNAT/MASQUERADE, \texttt{PREROUTING} per DNAT), mai nella tabella \texttt{filter}! Inoltre per il routing tra interfacce va abilitato \texttt{net.ipv4.ip\_forward=1}.
+  \item **Fail2ban \texttt{jail.conf} vs \texttt{jail.local}**: personalizzare sempre \texttt{jail.local} (o \texttt{jail.d/*.local}), mai \texttt{jail.conf}.
+  \item **OpenVPN \texttt{tun} vs \texttt{tap}**: \texttt{tun} = Layer 3 (pacchetti IP, routing); \texttt{tap} = Layer 2 (frame Ethernet, bridging).
+  \item **Permessi \texttt{sssd.conf}**: \texttt{sssd} rifiuta categoricamente di avviarsi se \texttt{/etc/sssd/sssd.conf} non ha permessi **\texttt{0600}** di proprietà \texttt{root:root}.
+\end{enumerate}
+\end{frame}
+
+\begin{frame}{Riepilogo e Prossimi Passi}
+    \begin{exampleblock}{Metodo di Studio Universitario}
+        \begin{enumerate}
+            \item Rileggi la \textbf{Dispensa PDF} completa e gli appunti Markdown del capitolo.
+            \item Esegui i laboratori pratici nella cartella \texttt{labs/} del corso.
+            \item Mettiti alla prova con i quesiti in \texttt{exam\_prep/} (se presenti) e consulta i testi in \texttt{BOOKS\_FREE\_PDF/}.
+        \end{enumerate}
+    \end{exampleblock}
+\end{frame}
+
+\end{document}

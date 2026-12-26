@@ -1,0 +1,213 @@
+\documentclass[aspectratio=169,10pt]{beamer}
+\usetheme{Madrid}
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage[italian]{babel}
+\usepackage{lmodern}
+\usepackage{booktabs}
+\usepackage{tabularx}
+\usepackage{array}
+\usepackage{xcolor}
+\usepackage{listings}
+
+\definecolor{navy}{HTML}{0F172A}
+\definecolor{academicblue}{HTML}{1D4ED8}
+\definecolor{tealaccent}{HTML}{0F766E}
+\definecolor{warmorange}{HTML}{C2410C}
+\definecolor{softbg}{HTML}{F1F5F9}
+
+\setbeamercolor{palette primary}{bg=navy,fg=white}
+\setbeamercolor{palette secondary}{bg=academicblue,fg=white}
+\setbeamercolor{palette tertiary}{bg=tealaccent,fg=white}
+\setbeamercolor{structure}{fg=academicblue}
+\setbeamercolor{frametitle}{bg=navy,fg=white}
+\setbeamercolor{title}{bg=navy,fg=white}
+\setbeamercolor{block title}{bg=academicblue,fg=white}
+\setbeamercolor{block body}{bg=softbg,fg=black}
+\setbeamercolor{block title example}{bg=tealaccent,fg=white}
+\setbeamercolor{block title alerted}{bg=warmorange,fg=white}
+\setbeamertemplate{navigation symbols}{}
+
+\lstset{
+    basicstyle=\ttfamily\scriptsize,
+    backgroundcolor=\color{softbg},
+    frame=single,
+    rulecolor=\color{navy!25},
+    breaklines=true,
+    columns=fullflexible
+}
+
+\title[CISCO CCNA 200 301 --- Lez. 06]{Lezione 06: Dominio 6: Automation and Programmability (10\%)}
+\subtitle{Corso Universitario --- CISCO CCNA 200 301}
+\author[Accademia LEARN]{Accademia LEARN}
+\institute[LEARN]{Materiale Didattico Ufficiale}
+\date{A.A. 2026/2027}
+
+\begin{document}
+
+\begin{frame}
+    \titlepage
+\end{frame}
+
+\begin{frame}{Agenda della Lezione 06}
+    \begin{enumerate}
+        \item 1. Reti Tradizionali vs Controller-Based (SDN)
+        \item 2. REST API, HTTP e Codifica Dati (JSON, YAML, XML)
+        \item 3. Strumenti di Configuration Management: Ansible, Puppet, Chef, Terraform
+        \item 4. AI (Intelligenza Artificiale) e Machine Learning nelle Operazioni di Rete (CCNA v1.1)
+        \item Riepilogo Rapido per l'Esame (Dominio 6)
+    \end{enumerate}
+\end{frame}
+
+\begin{frame}[fragile,allowframebreaks]{Inquadramento e Obiettivi}
+Il Dominio 6 riflette la trasformazione delle reti moderne verso il \textbf{Software-Defined Networking (SDN)}, le API REST, i formati di serializzazione dati (JSON) e gli strumenti di gestione della configurazione (Ansible, Puppet, Chef, Terraform).\par\smallskip
+\end{frame}
+
+\begin{frame}[fragile,allowframebreaks]{1. Reti Tradizionali vs Controller-Based (SDN)}
+\medskip\textbf{\textcolor{academicblue}{I 3 Piani di un Dispositivo di Rete}}\par\smallskip
+\begin{enumerate}
+  \item \textbf{Data Plane (Forwarding Plane):} Inoltra fisicamente i pacchetti/frame da un'interfaccia all'altra usando tabelle hardware (CAM Table, CEF/FIB).
+  \item \textbf{Control Plane:} Il "cervello" che costruisce le tabelle di inoltro (OSPF, BGP, STP, ARP).
+  \item \textbf{Management Plane:} Gestione e monitoraggio del dispositivo (SSH, SNMP, Syslog, RESTCONF, NETCONF).
+\end{enumerate}
+\medskip\textbf{\textcolor{academicblue}{Confronto Architetturale}}\par\smallskip
+\par\vspace{4pt}
+{\scriptsize
+\begin{tabularx}{\textwidth}{>{\raggedright\arraybackslash}p{0.24\textwidth} >{\raggedright\arraybackslash}p{0.28\textwidth} >{\raggedright\arraybackslash}X}
+\toprule
+\textbf{Aspetto} & \textbf{Rete Tradizionale (Distribuita)} & \textbf{Rete SDN / Controller-Based (Centralizzata)} \\
+\midrule
+\textbf{Control Plane} & Distribuito su ogni singolo router/switch & \textbf{Centralizzato} (o coordinato) nel \textbf{Controller SDN} \\
+\textbf{Configurazione} & Dispositivo per dispositivo via CLI SSH & Policy centralizzate via GUI o \textbf{API} \\
+\textbf{Errori Umani / Coerenza} & Elevato rischio di configuration drift & Uniforme, automatizzata e ripetibile \\
+\textbf{Esempi Cisco} & IOS / IOS-XE gestiti manualmente & \textbf{Cisco Catalyst Center (DNA Center)} (Campus SD-Access), \textbf{Cisco ACI} (Data Center), \textbf{Cisco SD-WAN} \\
+\bottomrule
+\end{tabularx}}
+\par\vspace{4pt}
+\medskip\textbf{\textcolor{academicblue}{Northbound Interface (NBI) vs Southbound Interface (SBI)}}\par\smallskip
+\begin{itemize}
+  \item \textbf{Northbound API (NBI):} Tra il Controller SDN e le applicazioni esterne / script / utenti (quasi sempre \textbf{REST API} su HTTPS con payload \textbf{JSON}).
+  \item \textbf{Southbound API (SBI):} Tra il Controller SDN e i dispositivi di rete sottostanti (es. \textbf{OpenFlow}, \textbf{NETCONF}, \textbf{RESTCONF}, \textbf{OpFlex}, SSH/CLI).
+\end{itemize}
+\medskip\textbf{\textcolor{academicblue}{Overlay, Underlay e Fabric (Cisco SD-Access / Catalyst Center)}}\par\smallskip
+\begin{itemize}
+  \item \textbf{Underlay:} La rete fisica reale (switch, router, cavi, OSPF/IS-IS) che fornisce connettività IP tra i nodi.
+  \item \textbf{Overlay:} La rete virtuale logica costruita sopra l'underlay tramite tunnel (\textbf{VXLAN} per il Data Plane, \textbf{LISP} per il Control Plane, \textbf{Cisco TrustSec / SGT} per la micro-segmentazione).
+  \item \textbf{Fabric:} L'insieme integrato di Underlay + Overlay gestito da \textbf{Cisco Catalyst Center} (che offre Design, Policy, Provision e \textbf{Assurance} con telemetria e AI/ML).
+\end{itemize}
+\end{frame}
+
+\begin{frame}[fragile,allowframebreaks]{2. REST API, HTTP e Codifica Dati (JSON, YAML, XML)}
+\medskip\textbf{\textcolor{academicblue}{Caratteristiche delle REST API (Representational State Transfer)}}\par\smallskip
+Architettura Client-Server, \textbf{Stateless} (ogni richiesta contiene tutte le informazioni necessarie, inclusi token/credenziali), Cacheable, Uniform Interface tramite \textbf{URI} e verbi \textbf{HTTP/HTTPS}.\par\smallskip
+\medskip\textbf{\textcolor{academicblue}{Verbi HTTP vs Operazioni CRUD}}\par\smallskip
+\par\vspace{4pt}
+{\scriptsize
+\begin{tabularx}{\textwidth}{>{\raggedright\arraybackslash}p{0.24\textwidth} >{\raggedright\arraybackslash}p{0.28\textwidth} >{\raggedright\arraybackslash}X}
+\toprule
+\textbf{Operazione CRUD} & \textbf{Verbo HTTP} & \textbf{Comportamento} \\
+\midrule
+\textbf{Create} & \texttt{POST} & Crea una nuova risorsa \\
+\textbf{Read} & \texttt{GET} & Recupera lo stato o la configurazione (sola lettura) \\
+\textbf{Update (Replace)} & \texttt{PUT} & Sostituisce completamente una risorsa esistente \\
+\textbf{Update (Partial)} & \texttt{PATCH} & Modifica solo alcuni campi di una risorsa \\
+\textbf{Delete} & \texttt{DELETE} & Elimina una risorsa \\
+\bottomrule
+\end{tabularx}}
+\par\vspace{4pt}
+\medskip\textbf{\textcolor{academicblue}{Codici di Stato HTTP da Conoscere all'Esame}}\par\smallskip
+\begin{itemize}
+  \item **\texttt{200 OK} / \texttt{201 Created}:** Richiesta riuscita (201 = risorsa creata con POST).
+  \item **\texttt{400 Bad Request}:** Sintassi JSON o parametri errati nella richiesta del client.
+  \item **\texttt{401 Unauthorized}:** Autenticazione mancante o token/password errati.
+  \item **\texttt{403 Forbidden}:** Autenticato, ma privo dei permessi necessari.
+  \item **\texttt{404 Not Found}:** URI o risorsa inesistente.
+  \item **\texttt{500 Internal Server Error} / \texttt{503 Service Unavailable}:** Errore lato server.
+\end{itemize}
+\medskip\textbf{\textcolor{academicblue}{Interpretare JSON (JavaScript Object Notation)}}\par\smallskip
+Formato leggero e standard per le API REST. Regole sintattiche fondamentali:\par\smallskip
+\begin{itemize}
+  \item \textbf{Oggetti:} Racchiusi tra parentesi graffe \texttt{\{ "chiave": valore \}}.
+  \item \textbf{Array (Liste):} Racchiusi tra parentesi quadre \texttt{[ elemento1, elemento2 ]}.
+  \item \textbf{Tipi di valore:} Stringhe (sempre tra doppi apici \texttt{"GigabitEthernet0/0"}), Numeri (\texttt{1000} senza apici), Booleani (\texttt{true}/\texttt{false} minuscoli), \texttt{null}, oggetti nidificati, array.
+\end{itemize}
+\begin{lstlisting}
+{
+  "device": {
+    "hostname": "R1-CORE",
+    "uptime_seconds": 86400,
+    "ospf_enabled": true,
+    "interfaces": [
+      {
+        "name": "GigabitEthernet0/0",
+        "ip": "10.0.12.1",
+        "mask": "255.255.255.252",
+        "up": true
+      },
+      {
+        "name": "Loopback0",
+        "ip": "1.1.1.1",
+        "mask": "255.255.255.255",
+# ...
+\end{lstlisting}
+\begin{itemize}
+  \item \textbf{XML:} Usa tag di apertura e chiusura (\texttt{<hostname>R1-CORE</hostname>}), più verboso (usato da NETCONF).
+  \item \textbf{YAML:} Basato su indentazione con spazi (niente parentesi graffe, usato dai Playbook \textbf{Ansible}).
+\end{itemize}
+\end{frame}
+
+\begin{frame}[fragile,allowframebreaks]{3. Strumenti di Configuration Management: Ansible, Puppet, Chef, Terraform}
+Tabella comparativa \textbf{tra le più chieste in assoluto nel Dominio 6 del CCNA}:\par\smallskip
+\par\vspace{4pt}
+{\scriptsize
+\begin{tabularx}{\textwidth}{>{\raggedright\arraybackslash}p{0.16\textwidth} >{\raggedright\arraybackslash}X >{\raggedright\arraybackslash}X >{\raggedright\arraybackslash}X >{\raggedright\arraybackslash}X}
+\toprule
+\textbf{Caratteristica} & \textbf{\textbf{Ansible}} & \textbf{\textbf{Puppet}} & \textbf{\textbf{Chef}} & \textbf{\textbf{Terraform}} \\
+\midrule
+\textbf{Architettura} & \textbf{Agentless} & Agent-based (Puppet Agent) & Agent-based (Chef Client) & \textbf{Agentless} \\
+\textbf{Modello} & \textbf{Push} & \textbf{Pull} & \textbf{Pull} & \textbf{Push} \\
+\textbf{Protocollo} & \textbf{SSH} / NETCONF / REST & TCP 8140 (HTTPS/REST) & HTTPS/REST & API Cloud / Provider \\
+\textbf{Linguaggio Config} & \textbf{YAML} (Playbook) & Puppet DSL (Manifest) & \textbf{Ruby} (Recipe / Cookbook) & \textbf{HCL} (HashiCorp Config Lang) \\
+\textbf{Scritto in} & Python & Ruby & Ruby & Go \\
+\textbf{Focus Principale} & Automazione \& Config Mgmt & Configuration Management & Configuration Management & \textbf{IaC Provisioning} (Cloud/Infra) \\
+\bottomrule
+\end{tabularx}}
+\par\vspace{4pt}
+\begin{exampleblock}{Nota Accademica}
+\textbf{Nota chiave CCNA:} \textbf{Ansible} è lo strumento preferito per dispositivi di rete Cisco perché è \textbf{Agentless} (non richiede l'installazione di alcun software agente su router/switch) e usa \textbf{SSH} e \textbf{YAML} (\textit{Playbook} + \textit{Inventory} + \textit{Templates Jinja2}).
+\end{exampleblock}
+\medskip\textbf{\textcolor{academicblue}{NETCONF vs RESTCONF}}\par\smallskip
+\begin{itemize}
+  \item \textbf{NETCONF (RFC 6241):} Usa \textbf{SSH (TCP 830)} e dati codificati in \textbf{XML}, modellati con \textbf{YANG} (Yet Another Next Generation).
+  \item \textbf{RESTCONF (RFC 8040):} Versione RESTful su \textbf{HTTPS (TCP 443)} che usa modelli \textbf{YANG} e dati in \textbf{JSON} (o XML).
+\end{itemize}
+\end{frame}
+
+\begin{frame}[fragile,allowframebreaks]{4. AI (Intelligenza Artificiale) e Machine Learning nelle Operazioni di Rete (CCNA v1.1)}
+L'aggiornamento \textbf{CCNA 200-301 v1.1} introduce i concetti di \textbf{AI/ML (AIOps)}:\par\smallskip
+\begin{itemize}
+  \item \textbf{Predictive AI / Machine Learning:} Analizza la telemetria storica (baseline) per rilevare anomalie prima che causino disservizi (es. degrado progressivo di un AP Wi-Fi o saturazione di un link WAN in Cisco Catalyst Center Assurance).
+  \item \textbf{Generative AI (GenAI):} Assistenti conversazionali per generare configurazioni, analizzare log, scrivere script Python/Ansible e accelerare il troubleshooting (richiede sempre validazione umana per prevenire allucinazioni o errori di sicurezza).
+\end{itemize}
+\end{frame}
+
+\begin{frame}[fragile,allowframebreaks]{Riepilogo Rapido per l'Esame (Dominio 6)}
+\begin{itemize}
+  \item \textbf{Control Plane} = decisioni di routing/switching; \textbf{Data Plane} = inoltro pacchetti; \textbf{Management Plane} = SSH/SNMP/API.
+  \item \textbf{NBI} = tra Controller e App (REST/JSON); \textbf{SBI} = tra Controller e Dispositivi (OpenFlow, NETCONF, OpFlex).
+  \item \textbf{REST HTTP:} \texttt{GET} (leggi), \texttt{POST} (crea), \texttt{PUT} (sostituisci), \texttt{PATCH} (aggiorna parzialmente), \texttt{DELETE} (elimina). \texttt{401} = non autenticato; \texttt{403} = vietato.
+  \item \textbf{Ansible} = Agentless, Push, SSH, YAML. \textbf{Puppet} = Agent, Pull, Manifest. \textbf{Chef} = Agent, Pull, Ruby/Cookbook. \textbf{Terraform} = Agentless, HCL, Provisioning IaC.
+\end{itemize}
+\end{frame}
+
+\begin{frame}{Riepilogo e Prossimi Passi}
+    \begin{exampleblock}{Metodo di Studio Universitario}
+        \begin{enumerate}
+            \item Rileggi la \textbf{Dispensa PDF} completa e gli appunti Markdown del capitolo.
+            \item Esegui i laboratori pratici nella cartella \texttt{labs/} del corso.
+            \item Mettiti alla prova con i quesiti in \texttt{exam\_prep/} (se presenti) e consulta i testi in \texttt{BOOKS\_FREE\_PDF/}.
+        \end{enumerate}
+    \end{exampleblock}
+\end{frame}
+
+\end{document}

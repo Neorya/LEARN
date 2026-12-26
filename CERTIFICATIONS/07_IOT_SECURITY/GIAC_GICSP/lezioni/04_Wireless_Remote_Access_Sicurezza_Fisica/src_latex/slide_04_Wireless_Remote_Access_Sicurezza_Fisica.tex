@@ -1,0 +1,172 @@
+\documentclass[aspectratio=169,10pt]{beamer}
+\usetheme{Madrid}
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage[italian]{babel}
+\usepackage{lmodern}
+\usepackage{booktabs}
+\usepackage{tabularx}
+\usepackage{array}
+\usepackage{xcolor}
+\usepackage{listings}
+
+\definecolor{navy}{HTML}{0F172A}
+\definecolor{academicblue}{HTML}{1D4ED8}
+\definecolor{tealaccent}{HTML}{0F766E}
+\definecolor{warmorange}{HTML}{C2410C}
+\definecolor{softbg}{HTML}{F1F5F9}
+
+\setbeamercolor{palette primary}{bg=navy,fg=white}
+\setbeamercolor{palette secondary}{bg=academicblue,fg=white}
+\setbeamercolor{palette tertiary}{bg=tealaccent,fg=white}
+\setbeamercolor{structure}{fg=academicblue}
+\setbeamercolor{frametitle}{bg=navy,fg=white}
+\setbeamercolor{title}{bg=navy,fg=white}
+\setbeamercolor{block title}{bg=academicblue,fg=white}
+\setbeamercolor{block body}{bg=softbg,fg=black}
+\setbeamercolor{block title example}{bg=tealaccent,fg=white}
+\setbeamercolor{block title alerted}{bg=warmorange,fg=white}
+\setbeamertemplate{navigation symbols}{}
+
+\lstset{
+    basicstyle=\ttfamily\scriptsize,
+    backgroundcolor=\color{softbg},
+    frame=single,
+    rulecolor=\color{navy!25},
+    breaklines=true,
+    columns=fullflexible
+}
+
+\title[GIAC GICSP --- Lez. 04]{Lezione 04: Modulo 04 --- Wireless Industriale, Remote Access \& Sicurezza Fisica}
+\subtitle{Corso Universitario --- GIAC GICSP}
+\author[Accademia LEARN]{Accademia LEARN}
+\institute[LEARN]{Materiale Didattico Ufficiale}
+\date{A.A. 2026/2027}
+
+\begin{document}
+
+\begin{frame}
+    \titlepage
+\end{frame}
+
+\begin{frame}{Agenda della Lezione 04}
+    \begin{enumerate}
+        \item 1. Wireless Industriale (IWSN --- Industrial Wireless Sensor Networks)
+        \item 2. Architettura di Remote Access Sicuro per OT
+        \item 3. Gestione dei Fornitori Terzi (Vendor Management)
+        \item 4. Sicurezza Fisica negli Impianti Industriali
+    \end{enumerate}
+\end{frame}
+
+\begin{frame}[fragile,allowframebreaks]{Inquadramento e Obiettivi}
+Questo modulo tratta i protocolli wireless impiegati negli impianti (\textbf{ISA100.11a}, \textbf{WirelessHART}, \textbf{LoRaWAN}, \textbf{Wi-Fi industriale}), la progettazione di un \textbf{Remote Access sicuro} (Jump Host, MFA, Vendor Management) e i controlli di \textbf{Sicurezza Fisica} negli impianti critici.\par\smallskip
+\end{frame}
+
+\begin{frame}[fragile,allowframebreaks]{1. Wireless Industriale (IWSN --- Industrial Wireless Sensor Networks)}
+Il wireless è utilizzato in OT per monitoraggio remoto, sensori in aree difficili da cablare (serbatoi, aree rotanti) e manutenzione mobile. \textbf{Regola generale}: non usare wireless per \textbf{loop di controllo critici o sistemi SIS (Safety)}, poiché il mezzo radio è esposto a interferenze EMI e jamming.\par\smallskip
+\medskip\textbf{\textcolor{academicblue}{1.1 Confronto Tecnologie Wireless Industriali}}\par\smallskip
+\par\vspace{4pt}
+{\scriptsize
+\begin{tabularx}{\textwidth}{>{\raggedright\arraybackslash}p{0.16\textwidth} >{\raggedright\arraybackslash}X >{\raggedright\arraybackslash}X >{\raggedright\arraybackslash}X >{\raggedright\arraybackslash}X}
+\toprule
+\textbf{Tecnologia} & \textbf{Standard Fisico / Banda} & \textbf{Topologia} & \textbf{Sicurezza Crittografica} & \textbf{Caso d'Uso Tipico} \\
+\midrule
+\textbf{WirelessHART} (IEC 62591) & IEEE 802.15.4 / 2.4 GHz (TDMA + Channel Hopping) & Mesh auto-riparante & \textbf{AES-128} obbligatoria (Join Key, Network Key, Session Key) & Monitoraggio processo (pressione, temperatura) in impianti con base HART esistente \\
+\textbf{ISA100.11a} (IEC 62734) & IEEE 802.15.4 / 2.4 GHz (TDMA + Frequency Hopping) & Mesh / Star-Mesh (IPv6 / 6LoWPAN) & \textbf{AES-128} (chiavi simmetriche/asimmetriche, Security Manager dedicato) & Automazione multiprotocollo moderna con flessibilità applicativa \\
+\textbf{LoRaWAN} & Chirp Spread Spectrum / Sub-GHz (868 MHz EU, 915 MHz US) & Star-of-Stars (lungo raggio: 2--15 km) & \textbf{AES-128} (due livelli: \texttt{NwkSKey} integrità rete, \texttt{AppSKey} cifratura payload E2E); preferire \textbf{OTAA} su ABP & Telemetria a bassissimo consumo su grandi distanze (smart metering, agricoltura, pipeline) \\
+\textbf{Wi-Fi Industriale} (802.11ax/ac) & 2.4 / 5 / 6 GHz & Infrastruttura (AP) & \textbf{WPA3-Enterprise} (802.1X + EAP-TLS con certificati X.509) & Tablet operatori, AGV (veicoli autonomi), manutenzione locale \\
+\bottomrule
+\end{tabularx}}
+\par\vspace{4pt}
+\medskip\textbf{\textcolor{academicblue}{1.2 Rischi Specifici Wireless in OT e Mitigazioni}}\par\smallskip
+\begin{itemize}
+  \item \textbf{RF Jamming (DoS fisico)}: impossibile da eliminare del tutto a livello software; mitigare con \textbf{Channel/Frequency Hopping} (nativo in WirelessHART/ISA100), monitoraggio dello spettro RF e design \textbf{fail-safe} del processo.
+  \item \textbf{Rogue Access Point / Evil Twin}: rilevare con WIDS (Wireless IDS) passivo, disabilitare porte switch non usate (802.1X / Port Security) per impedire a personale o vendor di collegare AP personali non autorizzati.
+  \item \textbf{LoRaWAN OTAA vs ABP}:
+  \item \textbf{OTAA (Over-The-Air Activation)} è fortemente preferito perché negozia chiavi di sessione dinamiche ad ogni join.
+  \item \textbf{ABP (Activation By Personalization)} usa chiavi statiche hardcodate nel dispositivo -> alto rischio in caso di estrazione fisica o replay.
+\end{itemize}
+\begin{exampleblock}{Nota Accademica}
+\textbf{Trappola d'esame}: Un ingegnere propone di collegare le valvole di blocco di emergenza del \textbf{SIS} tramite \textbf{WirelessHART} per ridurre i costi di cablaggio. Questa proposta va \textbf{rifiutata}: i sistemi di sicurezza (SIS) richiedono comunicazioni cablate deterministiche e immuni da interferenze RF o jamming.
+\end{exampleblock}
+\end{frame}
+
+\begin{frame}[fragile,allowframebreaks]{2. Architettura di Remote Access Sicuro per OT}
+L'accesso remoto è storicamente uno dei principali vettori di compromissione negli impianti ICS (credenziali rubate, RDP diretto da Internet, modem/router cellulari non censiti, software di controllo remoto consumer come TeamViewer/AnyDesk non gestiti).\par\smallskip
+\medskip\textbf{\textcolor{academicblue}{2.1 Architettura di Riferimento: Two-Stage Jump Host nella IDMZ}}\par\smallskip
+\begin{lstlisting}
+[Utente / Vendor]
+       |  1. VPN TLS/IPSec + MFA (Certificato + Token/TOTP)
+       v
+[Firewall Esterno (IT -> IDMZ)]
+       |
+       v
++-------------------------------------------------------------+
+| IDMZ (Livello 3.5)                                          |
+|  - PAM / Bastion / Jump Host (RDP/SSH Proxy + Recording)    |
+|  - Autenticazione con credenziali dedicate OT + MFA         |
++-------------------------------------------------------------+
+       |  2. Solo protocolli autorizzati, time-boxed
+       v
+[Firewall Interno (IDMZ -> OT)]  (Solo porte strettamente necessarie)
+       |
+       v
+# ...
+\end{lstlisting}
+\medskip\textbf{\textcolor{academicblue}{2.2 Requisiti Obbligatori del Remote Access OT}}\par\smallskip
+\begin{enumerate}
+  \item \textbf{Terminazione nella IDMZ (Livello 3.5)}: mai consentire VPN che atterrano direttamente su subnet di Livello 1, 2 o 3.
+  \item \textbf{MFA (Multi-Factor Authentication)}: obbligatoria sia sul gateway VPN esterno sia sul Jump Host/PAM, usando fattori indipendenti (es. smart card/certificato + OTP hardware).
+  \item \textbf{Accesso Just-In-Time (JIT) e Time-Boxed}: l'account remoto del vendor è \textbf{disabilitato di default}. Viene attivato solo a fronte di un ticket di manutenzione approvato, per una finestra temporale limitata (es. 2 ore), con supervisione dell'operatore di impianto (\textbf{"Over-the-shoulder" monitoring}).
+  \item \textbf{Session Recording \& Audit}: registrazione video e log dei comandi (keystroke/SSH/RDP recording) sul bastion host per conformità e analisi forense.
+  \item \textbf{Disabilitare Split Tunneling}: sulla VPN verso la IDMZ, lo split tunneling deve essere disabilitato per evitare che il laptop del vendor faccia da ponte (pivot) tra Internet e la rete OT.
+  \item \textbf{Eliminazione di Backdoor Non Gestite}: bandire modem cellulari 4G/5G installati direttamente nei quadri elettrici dai vendor senza passare dalla IDMZ (\textbf{Dual-Homed / Shadow Cellular Gateways}).
+\end{enumerate}
+\medskip\textbf{\textcolor{academicblue}{2.3 Verifica Configurazione Sicura (Esempio SSH Bastion / Jump Host)}}\par\smallskip
+\begin{lstlisting}
+# Configurazione /etc/ssh/sshd_config su Jump Host IDMZ (Livello 3.5)
+# Impedisce port forwarding arbitrario e tunneling non autorizzato
+AllowTcpForwarding no
+AllowAgentForwarding no
+X11Forwarding no
+PermitTunnel no
+AuthenticationMethods publickey,keyboard-interactive
+LogLevel VERBOSE
+\end{lstlisting}
+\end{frame}
+
+\begin{frame}[fragile,allowframebreaks]{3. Gestione dei Fornitori Terzi (Vendor Management)}
+I vendor OEM e i system integrator sono essenziali per mantenere gli impianti, ma rappresentano un vettore di rischio elevato:\par\smallskip
+\begin{itemize}
+  \item \textbf{Laptop dei Vendor (Transient Cyber Assets --- NERC CIP-010)}: un laptop che visita 20 stabilimenti diversi può trasportare malware.
+  \item \textbf{Controllo migliore}: fornire al vendor una \textbf{Engineering Workstation aziendale} già hardened, oppure richiedere scansione in una \textbf{Kiosk / Sanitization Station} prima dell'ingresso in area OT.
+  \item \textbf{Media Rimovibili (USB)}: implementare \textbf{USB Kiosk di sanitizzazione} (scansione multi-engine offline + trasferimento su chiavette cifrate e autorizzate aziendali; blocco hardware/GPO di tutte le altre USB sulle macchine OT).
+  \item \textbf{Clausole Contrattuali}: includere requisiti IEC 62443-2-4 nei contratti con gli integratori (notifica vulnerabilità, hardening di default, niente credenziali condivise o hardcodate).
+\end{itemize}
+\end{frame}
+
+\begin{frame}[fragile,allowframebreaks]{4. Sicurezza Fisica negli Impianti Industriali}
+In OT, la sicurezza fisica è inseparabile dalla cybersecurity: chi ha accesso fisico a un quadro PLC può estrarre la scheda SD, commutare il selettore a chiave in \texttt{PROG}, collegare un tap Ethernet o inserire una chiavetta USB nell'HMI.\par\smallskip
+\medskip\textbf{\textcolor{academicblue}{Difesa Fisica a Strati (Defense-in-Depth Fisico)}}\par\smallskip
+\begin{enumerate}
+  \item \textbf{Perimetro Esterno}: recinzioni, cancelli controllati, illuminazione, telecamere CCTV (su VLAN dedicata, non sulla rete PLC!), sensori antintrusione.
+  \item \textbf{Accesso Edifici e Sale Controllo (PSP --- Physical Security Perimeter)}: badge RFID/biometria, tornelli anti-tailgating, registro visitatori con scorta obbligatoria.
+  \item \textbf{Armadi di Controllo e Quadri Elettrici (Cabinets)}: - Chiusi a chiave (evitare chiavi universali di fabbrica uguali per tutti gli armadi!). - \textbf{Sensori di apertura sportello (Door Contact Switches)} collegati a un ingresso digitale monitorato dal sistema di sicurezza fisica/SCADA per generare un allarme in sala controllo.
+  \item \textbf{Livello Dispositivo / Porta}: - Blocchi fisici meccanici su porte Ethernet (RJ45) e USB inutilizzate. - Protezione fisica dei cavi seriali/fibra in canaline sigillate. - Controllo ambientale (UPS, ridondanza alimentazione, condizionamento, antincendio) per proteggere la \textbf{Availability}.
+\end{enumerate}
+\begin{exampleblock}{Nota Accademica}
+\textbf{Trappola d'esame}: Un sito remoto (es. stazione di pompaggio isolata) non ha personale in loco 24/7. La combinazione corretta di controlli per proteggere i PLC sul posto include: \textbf{armadi chiusi con sensori di intrusione (tamper/door switch) allarmati verso il centro controllo}, disabilitazione delle porte switch non usate, chiave PLC in posizione \texttt{RUN} e tunnel VPN cifrato verso la IDMZ centrale.
+\end{exampleblock}
+\end{frame}
+
+\begin{frame}{Riepilogo e Prossimi Passi}
+    \begin{exampleblock}{Metodo di Studio Universitario}
+        \begin{enumerate}
+            \item Rileggi la \textbf{Dispensa PDF} completa e gli appunti Markdown del capitolo.
+            \item Esegui i laboratori pratici nella cartella \texttt{labs/} del corso.
+            \item Mettiti alla prova con i quesiti in \texttt{exam\_prep/} (se presenti) e consulta i testi in \texttt{BOOKS\_FREE\_PDF/}.
+        \end{enumerate}
+    \end{exampleblock}
+\end{frame}
+
+\end{document}

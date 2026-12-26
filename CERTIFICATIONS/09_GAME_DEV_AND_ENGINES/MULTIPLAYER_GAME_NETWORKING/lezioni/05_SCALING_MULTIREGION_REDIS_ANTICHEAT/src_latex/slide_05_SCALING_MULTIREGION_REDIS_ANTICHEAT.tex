@@ -1,0 +1,137 @@
+\documentclass[aspectratio=169,10pt]{beamer}
+\usetheme{Madrid}
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage[italian]{babel}
+\usepackage{lmodern}
+\usepackage{booktabs}
+\usepackage{tabularx}
+\usepackage{array}
+\usepackage{xcolor}
+\usepackage{listings}
+
+\definecolor{navy}{HTML}{0F172A}
+\definecolor{academicblue}{HTML}{1D4ED8}
+\definecolor{tealaccent}{HTML}{0F766E}
+\definecolor{warmorange}{HTML}{C2410C}
+\definecolor{softbg}{HTML}{F1F5F9}
+
+\setbeamercolor{palette primary}{bg=navy,fg=white}
+\setbeamercolor{palette secondary}{bg=academicblue,fg=white}
+\setbeamercolor{palette tertiary}{bg=tealaccent,fg=white}
+\setbeamercolor{structure}{fg=academicblue}
+\setbeamercolor{frametitle}{bg=navy,fg=white}
+\setbeamercolor{title}{bg=navy,fg=white}
+\setbeamercolor{block title}{bg=academicblue,fg=white}
+\setbeamercolor{block body}{bg=softbg,fg=black}
+\setbeamercolor{block title example}{bg=tealaccent,fg=white}
+\setbeamercolor{block title alerted}{bg=warmorange,fg=white}
+\setbeamertemplate{navigation symbols}{}
+
+\lstset{
+    basicstyle=\ttfamily\scriptsize,
+    backgroundcolor=\color{softbg},
+    frame=single,
+    rulecolor=\color{navy!25},
+    breaklines=true,
+    columns=fullflexible
+}
+
+\title[MULTIPLAYER GAME NETWORKIN --- Lez. 05]{Lezione 05: Modulo 05 --- Scaling Multi-Region, Redis (Leaderboards \& Sessioni) \& Architettura Anti-Cheat}
+\subtitle{Corso Universitario --- MULTIPLAYER GAME NETWORKING}
+\author[Accademia LEARN]{Accademia LEARN}
+\institute[LEARN]{Materiale Didattico Ufficiale}
+\date{A.A. 2026/2027}
+
+\begin{document}
+
+\begin{frame}
+    \titlepage
+\end{frame}
+
+\begin{frame}{Agenda della Lezione 05}
+    \begin{enumerate}
+        \item 1. Redis nel Game Backend: Leaderboards, Sessioni \& Presence
+        \item 2. Scaling Globale Multi-Region
+        \item 3. Architettura Anti-Cheat Multi-Strato
+    \end{enumerate}
+\end{frame}
+
+\begin{frame}[fragile,allowframebreaks]{Inquadramento e Obiettivi}
+Portare un gioco multiplayer al lancio globale (\textit{Launch Day Thundering Herd}: 500.000 login simultanei al minuto 0) richiede pattern cloud resilienti per stato persistente, instradamento geografico a bassa latenza e difesa multi-strato contro i cheater.\par\smallskip
+\end{frame}
+
+\begin{frame}[fragile,allowframebreaks]{1. Redis nel Game Backend: Leaderboards, Sessioni \& Presence}
+Redis (in configurazione \textbf{Redis Cluster} con replicazione e persistence AOF/RDB) è il cuore in-memory dei servizi di metagame grazie a latenze sub-millisecondo.\par\smallskip
+\medskip\textbf{\textcolor{academicblue}{1.1 Leaderboards Globali con Sorted Sets (\texttt{ZSET})}}\par\smallskip
+Un \texttt{ZSET} combina una hash table e una \textbf{Skip List}, garantendo operazioni \$O(\textbackslash{}log N)\$ anche su \textbf{10 milioni di giocatori}:\par\smallskip
+\begin{itemize}
+  \item Aggiorna punteggio: \texttt{ZADD lb:season5 2450 "player:8821"} --- \$O(\textbackslash{}log N)\$.
+  \item Incrementa punteggio atomicamente: \texttt{ZINCRBY lb:season5 25 "player:8821"} --- \$O(\textbackslash{}log N)\$.
+  \item Top 10 globale: \texttt{ZREVRANGE lb:season5 0 9 WITHSCORES} --- \$O(\textbackslash{}log N + 10)\$.
+  \item Posizione esatta (rank) del giocatore: \texttt{ZREVRANK lb:season5 "player:8821"} --- \$O(\textbackslash{}log N)\$.
+  \item \textbf{Tie-Breaking deterministico} (a parità di punti vince chi li ha raggiunti prima): codifica lo score come \texttt{score = punti + (1.0 - timestamp / 1e13)} (sfruttando i 53 bit di precisione della mantissa \texttt{double} IEEE-754).
+\end{itemize}
+\medskip\textbf{\textcolor{academicblue}{1.2 Gestione Sessioni, Presence e Distributed Locking}}\par\smallskip
+\begin{itemize}
+  \item \textbf{Sessione + TTL}: \texttt{SET session:<playerId> <jwt\_metadata> EX 1800} rinnovata tramite heartbeat periodico; se il client crasha, la sessione scade automaticamente senza record orfani.
+  \item \textbf{Prevenzione Double-Login / Item Duplication}: usare \textbf{Lua Script atomici} su Redis (o transazioni \texttt{SET key val NX PX 5000}) per garantire che un giocatore non possa spendere la stessa valuta o aprire lo stesso inventario su due server contemporaneamente.
+  \item \textbf{Pub/Sub \& Redis Streams}: notifiche real-time di inviti party, stato amici (\textit{Online / In Match}) e code eventi asincrone verso il database SQL persistente (PostgreSQL/Spanner) per non bloccare il Game Server su scritture disco.
+\end{itemize}
+\end{frame}
+
+\begin{frame}[fragile,allowframebreaks]{2. Scaling Globale Multi-Region}
+Un giocatore a Tokyo non può giocare su un server a Francoforte (RTT \textasciitilde{}240 ms). L'architettura globale separa il \textbf{Control Plane} dal \textbf{Data Plane}:\par\smallskip
+\medskip\textbf{\textcolor{academicblue}{Pattern Chiave per il Multi-Region}}\par\smallskip
+\begin{enumerate}
+  \item \textbf{Client-Side QoS Ping Probes}: Prima di entrare in coda su Open Match, il client invia 3--5 pacchetti UDP ping leggeri agli endpoint \textit{Beacon} di ogni regione e allega al proprio \texttt{Ticket} la mappa delle latenze reali (\texttt{eu-west: 18ms, us-east: 95ms, ap-east: 240ms}). \textbf{Non fidarsi solo del GeoIP} (VPN e routing ISP anomali possono falsare la distanza geografica!).
+  \item \textbf{Agones Multi-Cluster Allocation}: Se il cluster \texttt{eu-west} raggiunge il 95\% di capacità durante il prime-time europeo, il \texttt{GameServerAllocation} esegue \textbf{spillover automatico} verso il cluster secondario con latenza accettabile (es. \texttt{eu-north} o \texttt{eu-central}) tramite policy \texttt{Priorities} e connessione mTLS tra cluster.
+  \item \textbf{Protezione dal Thundering Herd (Login Queue)}: Al lancio o dopo un patch, usare un \textbf{Token Bucket / Waiting Room} davanti all'Auth Service + \textbf{Jitter esponenziale} nei retry del client per evitare che i client disconnessi generino un DDoS involontario al riavvio.
+\end{enumerate}
+\end{frame}
+
+\begin{frame}[fragile,allowframebreaks]{3. Architettura Anti-Cheat Multi-Strato}
+Nessuna singola misura ferma tutti i cheater. La sicurezza nei giochi competitivi segue il principio di \textbf{Defense in Depth} su 4 livelli:\par\smallskip
+\medskip\textbf{\textcolor{academicblue}{Livello 1 --- Server-Side Authority (Fondamentale, non negoziabile)}}\par\smallskip
+\begin{itemize}
+  \item \textbf{Validazione di Movimento}: Il server controlla velocità massima, accelerazione, salto e collisioni (blocca \textit{Speedhack}, \textit{Teleport}, \textit{Fly Hack}, \textit{NoClip}).
+  \item \textbf{Validazione Risorse \& Cooldown}: Munizioni, rateo di fuoco, danno, cooldown abilità ed economia sono calcolati esclusivamente sul server (blocca \textit{Infinite Ammo}, \textit{God Mode}, \textit{One-Shot Kill}).
+  \item \textbf{Information Hiding (Fog of War / PVS)}: Il server non replica le entità che il giocatore non può vedere o sentire (mitiga fortemente \textit{Wallhack / ESP}).
+\end{itemize}
+\medskip\textbf{\textcolor{academicblue}{Livello 2 --- Server-Side Statistical \& Behavioral Analytics (AI / Heuristics)}}\par\smallskip
+Alcuni cheat (es. \textbf{Aimbot} umano-simulato, \textbf{Triggerbot}, \textbf{DMA Hardware Cheat} su scheda PCIe esterna) non violano le regole fisiche del server. Si rilevano analizzando telemetria aggregata lato server (es. \textit{Valve VACnet}):\par\smallskip
+\begin{itemize}
+  \item Percentuale di headshot anomala rispetto alla distribuzione del rank.
+  \item Velocità angolare di snap al target (\textit{flick}) con accelerazione costante non umana e tempo di reazione \$< 80\textbackslash{}text\{ ms\}\$ (Triggerbot).
+  \item \textit{Crosshair placement} che traccia nemici dietro i muri con correlazione statisticamente impossibile.
+\end{itemize}
+\medskip\textbf{\textcolor{academicblue}{Livello 3 --- Client-Side Anti-Cheat (User-Mode vs Kernel-Mode)}}\par\smallskip
+\par\vspace{4pt}
+{\scriptsize
+\begin{tabularx}{\textwidth}{>{\raggedright\arraybackslash}p{0.20\textwidth} >{\raggedright\arraybackslash}p{0.22\textwidth} >{\raggedright\arraybackslash}p{0.24\textwidth} >{\raggedright\arraybackslash}X}
+\toprule
+\textbf{Approccio} & \textbf{Esempi} & \textbf{Cosa rileva} & \textbf{Trade-off} \\
+\midrule
+\textbf{User-Mode (Ring 3)} & VAC, BattleEye (base) & Scansione firme memoria, rilevamento debugger, DLL injection base & Facile da aggirare con driver cheat in Ring 0 \\
+\textbf{Kernel-Mode (Ring 0)} & Riot Vanguard, EAC, BattlEye Kernel & Protegge \texttt{ReadProcessMemory} / handle sul processo di gioco, rileva driver non firmati e hook di sistema & Impatto privacy/stabilità OS (rischio BSOD), non ferma cheat \textbf{DMA hardware} o \textbf{CV/AI su secondo PC} \\
+\bottomrule
+\end{tabularx}}
+\par\vspace{4pt}
+\medskip\textbf{\textcolor{academicblue}{Livello 4 --- Ban Waves \& Friction Operativa}}\par\smallskip
+\begin{itemize}
+  \item \textbf{Delayed Ban Waves}: Non bannare il cheater nell'istante esatto in cui il cheat viene rilevato! Se il ban è immediato, gli sviluppatori di cheat possono fare \textit{A/B testing} rapido per capire quale funzione ha fatto scattare il rilevamento. Accumulare i rilevamenti e bannare a ondate (settimanali/mensili) distrugge il modello economico dei venditori di cheat.
+  \item \textbf{Hardware ID (HWID) + Phone/2FA Verification + Trust Factor}: Aumenta il costo di rientro dopo un ban nei giochi Free-to-Play.
+\end{itemize}
+\end{frame}
+
+\begin{frame}{Riepilogo e Prossimi Passi}
+    \begin{exampleblock}{Metodo di Studio Universitario}
+        \begin{enumerate}
+            \item Rileggi la \textbf{Dispensa PDF} completa e gli appunti Markdown del capitolo.
+            \item Esegui i laboratori pratici nella cartella \texttt{labs/} del corso.
+            \item Mettiti alla prova con i quesiti in \texttt{exam\_prep/} (se presenti) e consulta i testi in \texttt{BOOKS\_FREE\_PDF/}.
+        \end{enumerate}
+    \end{exampleblock}
+\end{frame}
+
+\end{document}

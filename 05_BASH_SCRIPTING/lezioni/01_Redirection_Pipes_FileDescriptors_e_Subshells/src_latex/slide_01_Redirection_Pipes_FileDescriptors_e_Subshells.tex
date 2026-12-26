@@ -1,0 +1,153 @@
+\documentclass[aspectratio=169,10pt]{beamer}
+\usetheme{Madrid}
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage[italian]{babel}
+\usepackage{lmodern}
+\usepackage{booktabs}
+\usepackage{tabularx}
+\usepackage{array}
+\usepackage{xcolor}
+\usepackage{listings}
+
+\definecolor{navy}{HTML}{0F172A}
+\definecolor{academicblue}{HTML}{1D4ED8}
+\definecolor{tealaccent}{HTML}{0F766E}
+\definecolor{warmorange}{HTML}{C2410C}
+\definecolor{softbg}{HTML}{F1F5F9}
+
+\setbeamercolor{palette primary}{bg=navy,fg=white}
+\setbeamercolor{palette secondary}{bg=academicblue,fg=white}
+\setbeamercolor{palette tertiary}{bg=tealaccent,fg=white}
+\setbeamercolor{structure}{fg=academicblue}
+\setbeamercolor{frametitle}{bg=navy,fg=white}
+\setbeamercolor{title}{bg=navy,fg=white}
+\setbeamercolor{block title}{bg=academicblue,fg=white}
+\setbeamercolor{block body}{bg=softbg,fg=black}
+\setbeamercolor{block title example}{bg=tealaccent,fg=white}
+\setbeamercolor{block title alerted}{bg=warmorange,fg=white}
+\setbeamertemplate{navigation symbols}{}
+
+\lstset{
+    basicstyle=\ttfamily\scriptsize,
+    backgroundcolor=\color{softbg},
+    frame=single,
+    rulecolor=\color{navy!25},
+    breaklines=true,
+    columns=fullflexible
+}
+
+\title[05 BASH SCRIPTING --- Lez. 02]{Lezione 02: Modulo 01: File Descriptors, Redirection, Pipes, Process Substitution e Subshells}
+\subtitle{Corso Universitario --- 05 BASH SCRIPTING}
+\author[Accademia LEARN]{Accademia LEARN}
+\institute[LEARN]{Materiale Didattico Ufficiale}
+\date{A.A. 2026/2027}
+
+\begin{document}
+
+\begin{frame}
+    \titlepage
+\end{frame}
+
+\begin{frame}{Agenda della Lezione 02}
+    \begin{enumerate}
+        \item 1. I Tre File Descriptors Standard di Ogni Processo Linux
+        \item 2. Tabella Completa delle Redirection (e la Trappola dell'Ordine!)
+        \item 3. Here-Documents (\texttt{<<'EOF'}), Here-Strings (\texttt{<<<}) e Process Substitution (\texttt{<(cmd)})
+        \item 4. La Trappola della Subshell (\texttt{(...)} vs \texttt{\{ ...; \}} e le Pipe!)
+    \end{enumerate}
+\end{frame}
+
+\begin{frame}[fragile,allowframebreaks]{Inquadramento e Obiettivi}
+\begin{exampleblock}{Nota Accademica}
+\textbf{Obiettivo per il System Administrator}: Padroneggiare il vero cuore della filosofia Unix: \textit{"Tutto è un file / stream di byte"}. Capire i **File Descriptors (\texttt{0}, \texttt{1}, \texttt{2})\textbf{ ti permette di separare i dati utili dagli errori, scrivere log puliti, combinare output di comandi al volo senza creare file temporanei su disco e non cadere nella trappola delle }Subshell**.
+\end{exampleblock}
+\end{frame}
+
+\begin{frame}[fragile,allowframebreaks]{1. I Tre File Descriptors Standard di Ogni Processo Linux}
+Quando il kernel Linux avvia un processo, apre automaticamente \textbf{3 canali (File Descriptors)} numerati:\par\smallskip
+\begin{itemize}
+  \item **Perché separare \texttt{stdout} (\texttt{1}) e \texttt{stderr} (\texttt{2}) è fondamentale?** Così quando scrivi uno script che produce un JSON o una lista di IP su \texttt{stdout} (che verrà passata in pipe a \texttt{jq} o \texttt{awk}), eventuali messaggi di avviso o errore inviati su \texttt{stderr} (\texttt{echo "WARN: retry..." >\&2}) \textbf{non corrompono i dati} nella pipe!
+\end{itemize}
+\end{frame}
+
+\begin{frame}[fragile,allowframebreaks]{2. Tabella Completa delle Redirection (e la Trappola dell'Ordine!)}
+\par\vspace{4pt}
+{\scriptsize
+\begin{tabularx}{\textwidth}{>{\raggedright\arraybackslash}p{0.24\textwidth} >{\raggedright\arraybackslash}p{0.28\textwidth} >{\raggedright\arraybackslash}X}
+\toprule
+\textbf{Sintassi} & \textbf{Cosa fa esattamente} & \textbf{Esempio SysAdmin} \\
+\midrule
+**\texttt{>}\textbf{ / }\texttt{>>}** & Redirige \texttt{stdout} (FD 1) su file: \texttt{>} \textbf{sovrascrive}, \texttt{>>} \textbf{accoda}. & \texttt{ls -la > elenco.txt} \\
+**\texttt{2> err.log}** & Redirige **solo \texttt{stderr} (FD 2)** nel file \texttt{err.log}. & \texttt{find / -name "*.conf" 2> /dev/null} \\
+**\texttt{> out.log 2>\&1}*\textit{ }(oppure \texttt{\&> out.log})* & Redirige **sia \texttt{stdout} che \texttt{stderr}** nello stesso file! & \texttt{./deploy.sh > deploy.log 2>\&1} \\
+**\texttt{>\&2}** & Invia un messaggio del tuo script verso \texttt{stderr} (buona pratica per i log di errore!). & \texttt{echo "[ERROR] File mancante" >\&2} \\
+**\texttt{/dev/null}** & Il "buco nero" del kernel Linux: scarta istantaneamente tutto ciò che ci scrivi. & \texttt{command -v docker >/dev/null 2>\&1} \\
+**`\textbackslash{} & tee file.log`** & \textbf{Sdoppiatore a T}: stampa lo stream sullo schermo \textbf{E} lo salva contemporaneamente nel file! (\texttt{tee -a} accoda). \\
+\bottomrule
+\end{tabularx}}
+\par\vspace{4pt}
+\begin{alertblock}{Attenzione \& Trappola di Produzione}
+**Perché l'ordine in \texttt{> file.log 2>\&1} conta?!**\\ Bash valuta le redirection \textbf{da sinistra a destra}:\\ \textit{ }*\texttt{cmd > file.log 2>\&1}** : Prima punta FD 1 (\texttt{stdout}) verso \texttt{file.log}, poi punta FD 2 (\texttt{stderr}) \textbf{dove punta in quel momento FD 1} (cioè \texttt{file.log}). Risultato: entrambi vanno in \texttt{file.log}.\\ \textit{ }*\texttt{cmd 2>\&1 > file.log}** : Prima punta FD 2 verso dove punta FD 1 in quel momento (lo schermo!), poi sposta FD 1 su \texttt{file.log}. Risultato: \texttt{stdout} va nel file, ma **\texttt{stderr} finisce comunque sullo schermo!**
+\end{alertblock}
+\end{frame}
+
+\begin{frame}[fragile,allowframebreaks]{3. Here-Documents (\texttt{<<'EOF'}), Here-Strings (\texttt{<<<}) e Process Substitution (\texttt{<(cmd)})}
+\medskip\textbf{\textcolor{academicblue}{3.1 Here-Document: Generare File di Configurazione Puliti dentro uno Script}}\par\smallskip
+\begin{itemize}
+  \item **\texttt{<<EOF}** (senza apici): Espande le variabili \texttt{\$VAR} dentro il blocco (perfetto per generare config dinamiche!).
+  \item **\texttt{<<'EOF'}** (con apici singoli attorno a \texttt{EOF}): **NON espande alcuna variabile \texttt{\$}** (perfetto per scrivere blocchi \texttt{nginx.conf} che contengono \texttt{\$host} o \texttt{\$remote\_addr} senza dover mettere \texttt{\textbackslash{}\$} ovunque!).
+\end{itemize}
+\begin{lstlisting}
+cat <<'EOF' > /etc/nginx/conf.d/app.conf
+server {
+    listen 80;
+    location / {
+        proxy_set_header Host $host;   # Protetto dagli apici su 'EOF'!
+    }
+}
+EOF
+\end{lstlisting}
+\medskip\textbf{\textcolor{academicblue}{3.2 Here-String (\texttt{<<<})}}\par\smallskip
+Passa una singola stringa direttamente nello \texttt{stdin} di un comando senza fare \texttt{echo "\$str" | cmd}:\par\smallskip
+\begin{lstlisting}
+read -r HOST PORT <<< "192.168.56.10 5432"
+\end{lstlisting}
+\medskip\textbf{\textcolor{academicblue}{3.3 Process Substitution (\texttt{<(comando)}) --- Il Superpotere del SysAdmin!}}\par\smallskip
+Alcuni comandi (come \texttt{diff}, \texttt{comm}, \texttt{paste}) richiedono \textbf{due file} come argomenti e non possono leggere da due pipe diverse. Con **\texttt{<(comando)}**, Bash crea una named pipe \texttt{/dev/fd/63} in memoria e la passa come se fosse un vero file!\par\smallskip
+\begin{lstlisting}
+# Confronta in tempo reale i pacchetti installati su due server diversi SENZA creare alcun file su disco!
+diff -u <(ssh server-a "dpkg -l | sort") <(ssh server-b "dpkg -l | sort")
+\end{lstlisting}
+\end{frame}
+
+\begin{frame}[fragile,allowframebreaks]{4. La Trappola della Subshell (\texttt{(...)} vs \texttt{\{ ...; \}} e le Pipe!)}
+Quando usi una pipe **\texttt{cmd1 | cmd2}**, Bash esegue \texttt{cmd1} e \texttt{cmd2} in \textbf{due processi figli separati (Subshell)}. Poiché un processo figlio Linux \textbf{non può mai modificare le variabili di ambiente del processo padre}, guarda cosa succede in questo bug classicissimo:\par\smallskip
+\begin{lstlisting}
+#  BUG DELLA SUBSHELL: COUNT restera 0 alla fine del ciclo!
+COUNT=0
+cat /etc/passwd | while IFS= read -r line; do
+    ((COUNT++))
+done
+echo "Righe contate: $COUNT"   # Stampa 0! Perche il while era in una subshell!
+
+#  SOLUZIONE: Usa la redirection '< file' (o Process Substitution '< <(cmd)')!
+COUNT=0
+while IFS= read -r line; do
+    ((COUNT++))
+done < /etc/passwd
+echo "Righe contate: $COUNT"   # Stampa il numero esatto!
+\end{lstlisting}
+\end{frame}
+
+\begin{frame}{Riepilogo e Prossimi Passi}
+    \begin{exampleblock}{Metodo di Studio Universitario}
+        \begin{enumerate}
+            \item Rileggi la \textbf{Dispensa PDF} completa e gli appunti Markdown del capitolo.
+            \item Esegui i laboratori pratici nella cartella \texttt{labs/} del corso.
+            \item Mettiti alla prova con i quesiti in \texttt{exam\_prep/} (se presenti) e consulta i testi in \texttt{BOOKS\_FREE\_PDF/}.
+        \end{enumerate}
+    \end{exampleblock}
+\end{frame}
+
+\end{document}

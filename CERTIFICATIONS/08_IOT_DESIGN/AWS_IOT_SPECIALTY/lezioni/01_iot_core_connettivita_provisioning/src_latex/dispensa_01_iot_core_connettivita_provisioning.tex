@@ -1,0 +1,291 @@
+\documentclass[11pt,a4paper]{article}
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage[italian]{babel}
+\usepackage{lmodern}
+\usepackage[margin=2.0cm, headheight=15pt]{geometry}
+\usepackage{xcolor}
+\usepackage[most]{tcolorbox}
+\usepackage{listings}
+\usepackage{fancyhdr}
+\usepackage{hyperref}
+\usepackage{booktabs}
+\usepackage{tabularx}
+\usepackage{array}
+\usepackage{enumitem}
+
+\definecolor{navy}{HTML}{0F172A}
+\definecolor{academicblue}{HTML}{1D4ED8}
+\definecolor{tealaccent}{HTML}{0F766E}
+\definecolor{warmorange}{HTML}{C2410C}
+\definecolor{dangerred}{HTML}{B91C1C}
+\definecolor{slate}{HTML}{334155}
+\definecolor{codebg}{HTML}{F8FAFC}
+\definecolor{bluebg}{HTML}{EFF6FF}
+\definecolor{tealbg}{HTML}{F0FDFA}
+\definecolor{warnbg}{HTML}{FFF7ED}
+\definecolor{redbg}{HTML}{FEF2F2}
+
+\hypersetup{colorlinks=true, linkcolor=academicblue, urlcolor=tealaccent}
+\lstset{
+    basicstyle=\ttfamily\footnotesize,
+    backgroundcolor=\color{codebg},
+    frame=single,
+    rulecolor=\color{slate!30},
+    breaklines=true,
+    columns=fullflexible,
+    keepspaces=true,
+    xleftmargin=4pt,
+    xrightmargin=4pt
+}
+
+\pagestyle{fancy}\fancyhf{}
+\fancyhead[L]{\textcolor{slate}{\small\textbf{AWS IOT SPECIALTY --- Lezione 01}}}
+\fancyhead[R]{\textcolor{slate}{\small Dominio 1 --- AWS IoT Core, Connettività \& Provisioning (...}}
+\fancyfoot[C]{\textcolor{slate}{\small Accademia LEARN --- Pagina \thepage}}
+\renewcommand{\headrulewidth}{0.4pt}
+
+\newtcolorbox{defbox}[1]{colback=bluebg, colframe=academicblue, fonttitle=\bfseries, title={#1}, arc=3pt, boxrule=0.8pt, breakable}
+\newtcolorbox{profbox}[1]{colback=tealbg, colframe=tealaccent, fonttitle=\bfseries, title={#1}, arc=3pt, boxrule=0.8pt, breakable}
+\newtcolorbox{trapbox}[1]{colback=redbg, colframe=dangerred, fonttitle=\bfseries, title={#1}, arc=3pt, boxrule=0.8pt, breakable}
+
+\setlength{\parskip}{0.5em}
+\setlength{\parindent}{0pt}
+\setlist[itemize]{leftmargin=1.4em, itemsep=2pt, topsep=3pt}
+\setlist[enumerate]{leftmargin=1.6em, itemsep=2pt, topsep=3pt}
+
+\begin{document}
+
+\begin{tcolorbox}[colback=navy, colframe=navy, coltext=white, arc=4pt, boxrule=0pt, top=11pt, bottom=11pt, left=14pt, right=14pt]
+    {\small\texttt{ACCADEMIA LEARN --- CORSO UNIVERSITARIO: AWS IOT SPECIALTY}}\\[0.25cm]
+    {\LARGE\bfseries Lezione 01: Dominio 1 --- AWS IoT Core, Connettività \& Provisioning (24\%)}\\[0.25cm]
+    {\small\textcolor{cyan!70!white}{Dispensa Accademica \LaTeX/PDF $\bullet$ Sorgente: \texttt{docs/01\_iot\_core\_connettivita\_provisioning.md}}}
+\end{tcolorbox}
+
+\tableofcontents
+\vspace{0.35cm}
+
+\section{1. Architettura di AWS IoT Core e Protocolli Supportati}
+
+\textbf{AWS IoT Core} è il servizio gestito e serverless che funge da \textbf{Device Gateway} e \textbf{Message Broker} scalabile a milioni di dispositivi e miliardi di messaggi.
+
+\begin{lstlisting}
++-------------------+        mTLS (X.509) / SigV4 / Custom Auth        +------------------------+
+|  Dispositivi IoT  | -----------------------------------------------> |   AWS IoT Core         |
+| (MCU, Linux, GW)  |   MQTT 3.1.1 / MQTT 5.0 / HTTPS / WSS (443/8883) |  +------------------+  |
++-------------------+                                                  |  |  Device Gateway  |  |
+                                                                       |  +--------+---------+  |
+                                                                       |           v            |
+                                                                       |  +------------------+  |
+                                                                       |  |  Message Broker  |  |
+                                                                       |  | (Pub/Sub Topics) |  |
+                                                                       |  +---+----------+---+  |
+                                                                       |      |          |      |
+                                                                       |      v          v      |
+                                                                       |  [Shadows]  [Rules Eng]|
+                                                                       +------------------------+
+\end{lstlisting}
+
+\subsection{Matrice Protocolli, Porte e Autenticazione}
+
+\par\vspace{4pt}
+{\footnotesize
+\begin{tabularx}{\textwidth}{>{\raggedright\arraybackslash}p{0.16\textwidth} >{\raggedright\arraybackslash}X >{\raggedright\arraybackslash}X >{\raggedright\arraybackslash}X >{\raggedright\arraybackslash}X}
+\toprule
+\textbf{Protocollo} & \textbf{Porta} & \textbf{Autenticazione Supportata} & \textbf{QoS / Semantica} & \textbf{Caso d'Uso Tipico} \\
+\midrule
+\textbf{MQTT 3.1.1 / MQTT 5.0 over TLS} & \texttt{8883} & X.509 mTLS, Custom Authorizer (via ALPN) & QoS 0 (at most once), QoS 1 (at least once). \textbf{QoS 2 NON supportato} & Comunicazione bidirezionale persistente a basso overhead \\
+\textbf{MQTT over TLS + ALPN} & \texttt{443} & X.509 mTLS (\texttt{ALPN: x-amzn-mqtt-ca}), Custom Auth (\texttt{ALPN: mqtt}) & QoS 0, QoS 1 & Reti aziendali/firewall che bloccano la porta 8883 \\
+\textbf{MQTT over WebSockets (WSS)} & \texttt{443} & IAM SigV4, Amazon Cognito, Custom Authorizer & QoS 0, QoS 1 & Browser web, mobile app, client senza stack X.509 \\
+\textbf{HTTPS (Publish-only)} & \texttt{443} & X.509 mTLS (porta 8443), IAM SigV4 (porta 443), Custom Auth & Solo \texttt{POST /topics/<topic>} (QoS 0/1) & Dispositivi ultra-semplici che inviano telemetria sporadica senza subscribe \\
+\bottomrule
+\end{tabularx}}
+\par\vspace{4pt}
+\begin{profbox}{Nota Accademica}
+\textbf{Trappola d'esame}: AWS IoT Core \textbf{non supporta MQTT QoS 2} (exactly once) né \textbf{Retained Messages} illimitati (i retained messages sono supportati con limiti precisi; in passato non lo erano, oggi sì, ma \textbf{QoS 2 causa disconnessione immediata del client}). Inoltre, con \textbf{HTTPS} un dispositivo può solo fare \textit{publish}, \textbf{mai} \textit{subscribe} (non può ricevere comandi push via HTTPS).
+\end{profbox}
+
+\subsection{Novità e Funzionalità Chiave MQTT 5.0 su AWS IoT Core}
+
+\begin{itemize}
+  \item \textbf{Session Expiry Interval} e \textbf{Message Expiry Interval} (TTL nativo sui messaggi).
+  \item \textbf{Topic Aliases} (riduzione bandwidth sostituendo topic lunghi con interi a 2 byte).
+  \item \textbf{User Properties} (metadati chiave-valore nell'header MQTT, accessibili nelle Rules Engine tramite \texttt{get\_user\_properties()}).
+  \item \textbf{Request/Response Pattern} (\texttt{Response Topic} + \texttt{Correlation Data}).
+  \item \textbf{Shared Subscriptions} (\texttt{\$share/<GroupName>/<topicFilter>}): distribuisce i messaggi in load-balancing tra più consumer di uno stesso gruppo (utile per microservizi/gateway di ingestione).
+\end{itemize}
+
+\subsection{Endpoint Types \& Custom Domains}
+
+\begin{itemize}
+  \item Endpoint dati gestito: \texttt{<prefix>-ats.iot.<region>.amazonaws.com} (usa certificati root \textbf{Amazon Trust Services - ATS}, obbligatori per nuovi deployment).
+  \item \textbf{Domain Configurations (Custom Domains)}: permettono di usare un dominio proprietario (es. \texttt{iot.azienda.com}) con certificato ACM (server cert) e configurare \textbf{TLS Security Policy} (es. \texttt{IoTSecurityPolicy\_TLS13\_1\_3\_2022\_10}), \textbf{Authorizer Config} e \textbf{Client Certificate Config} (es. validazione OCSP via Lambda per revoca certificati).
+\end{itemize}
+
+\begin{lstlisting}
+# Recuperare l'endpoint dati ATS dell'account
+aws iot describe-endpoint --endpoint-type iot:Data-ATS
+
+# Creare una Domain Configuration con Custom Domain e TLS 1.3
+aws iot create-domain-configuration \
+  --domain-configuration-name prod-iot-domain \
+  --domain-name iot.example.com \
+  --server-certificate-arns arn:aws:acm:eu-west-1:123456789012:certificate/abcd-1234 \
+  --service-type DATA \
+  --tls-config securityPolicy=IoTSecurityPolicy_TLS13_1_2_2022_10
+\end{lstlisting}
+
+\section{2. Identità X.509, Custom Authorizers e Provisioning su Larga Scala}
+
+Ogni dispositivo autenticato con X.509 utilizza \textbf{Mutual TLS (mTLS)}: il dispositivo verifica il server AWS tramite Amazon Root CA 1, e AWS IoT Core verifica il certificato client (emesso da AWS IoT CA o da una \textbf{CA privata/aziendale} registrata).
+
+\subsection{Confronto dei Metodi di Provisioning ("Quando usare X vs Y")}
+
+\par\vspace{4pt}
+{\footnotesize
+\begin{tabularx}{\textwidth}{>{\raggedright\arraybackslash}p{0.16\textwidth} >{\raggedright\arraybackslash}X >{\raggedright\arraybackslash}X >{\raggedright\arraybackslash}X >{\raggedright\arraybackslash}X}
+\toprule
+\textbf{Metodo} & \textbf{Requisito sul Dispositivo} & \textbf{CA Richiesta} & \textbf{Logica Custom (es. verifica ERP/DB)} & \textbf{Caso d'Uso Ideale} \\
+\midrule
+\textbf{Single Thing / Bulk Registration} (\texttt{StartThingRegistrationTask}) & Certificato pre-installato in fabbrica & AWS IoT CA o CA privata & Pre-generazione batch da S3 & Migrazione flotta esistente o piccoli lotti già dotati di cert \\
+\textbf{JITP (Just-in-Time Provisioning)} & Certificato firmato dalla CA aziendale registrata & CA privata registrata con \texttt{autoRegistrationStatus=ENABLE} & \textbf{No} (solo Provisioning Template JSON dichiarativo) & Onboarding automatico a zero-codice quando il dispositivo si connette la prima volta \\
+\textbf{JITR (Just-in-Time Registration)} & Certificato firmato dalla CA aziendale registrata & CA privata registrata (\texttt{autoRegistrationStatus=ENABLE}) & \textbf{Sì} (IoT Rule su \texttt{\$aws/events/certificates/registered/<caCertId>} -> Lambda) & Quando serve validare seriale su DB esterno, chiamare API ERP o assegnare gruppi dinamici \\
+\textbf{Fleet Provisioning by Claim} & \textbf{Claim Certificate} condiviso (limitato ai soli topic di provisioning) & AWS IoT CA (emette cert univoco al volo) & Sì, tramite \textbf{Pre-provisioning Hook (Lambda)} & Dispositivi fabbricati identici con immagine firmware unica; cert univoco generato al primo avvio \\
+\textbf{Fleet Provisioning by Trusted User} & Nessun cert; l'utente autentica via mobile app (Cognito/IAM) e passa token temporaneo & AWS IoT CA & Sì, tramite Pre-provisioning Hook & Consumer IoT (smart home, elettrodomestici) configurati via app mobile \\
+\textbf{Multi-Account Registration} & Certificato firmato da CA privata \textbf{senza} registrare la CA (SNI + \texttt{register-certificate-without-ca}) & CA privata (non necessariamente registrata su IoT Core) & Gestita esternamente & Flotte multi-account o con CA condivisa tra più account AWS \\
+\bottomrule
+\end{tabularx}}
+\par\vspace{4pt}
+\subsection{Flusso dettagliato: Fleet Provisioning by Claim}
+
+\begin{enumerate}
+  \item Il dispositivo si connette con il \textbf{Claim Certificate} (che ha una policy ristretta \textbf{solo} ai topic \texttt{\$aws/certificates/create/...} e \texttt{\$aws/provisioning-templates/<templateName>/provision/...}).
+  \item Il dispositivo pubblica su \texttt{\$aws/certificates/create/json} (o \texttt{create-from-csr/json} se la chiave privata resta nell'HSM/TPM del dispositivo --- \textbf{best practice sicurezza!}).
+  \item AWS IoT Core risponde su \texttt{.../accepted} con \texttt{certificatePem}, \texttt{privateKey} (se non CSR) e \texttt{certificateOwnershipToken}.
+  \item Il dispositivo pubblica su \texttt{\$aws/provisioning-templates/<templateName>/provision/json} passando \texttt{certificateOwnershipToken} e \texttt{parameters} (es. \texttt{SerialNumber}).
+  \item (Opzionale) AWS IoT Core invoca la \textbf{Pre-provisioning Hook Lambda} (\texttt{allowProvisioning: true/false}, può arricchire \texttt{parameterOverrides}).
+  \item Il Provisioning Template crea il \texttt{Thing}, associa la IoT Policy di produzione e attiva il nuovo certificato.
+  \item Il dispositivo si disconnette e si riconnette usando il \textbf{nuovo certificato univoco}.
+\end{enumerate}
+
+\begin{profbox}{Nota Accademica}
+\textbf{Trappola d'esame}: Se la domanda specifica che la \textbf{chiave privata non deve mai lasciare il dispositivo} (es. presenza di chip \textbf{TPM / Secure Element ATECC608A}), scegli **Fleet Provisioning con \texttt{CreateCertificateFromCsr}** (\texttt{\$aws/certificates/create-from-csr/json}), \textbf{NON} \texttt{CreateKeysAndCertificate}.
+\end{profbox}
+
+\subsection{Flusso JITP vs JITR --- Dettaglio Critico}
+
+Al primo tentativo di connessione TLS con un certificato firmato da una CA registrata:
+
+\begin{itemize}
+  \item AWS IoT Core registra il certificato in stato \texttt{PENDING\_ACTIVATION} e \textbf{chiude la prima connessione} (comportamento atteso: il client deve implementare retry con exponential backoff!).
+  \item Con \textbf{JITP}, AWS esegue automaticamente il \texttt{provisioningTemplate} collegato alla CA, attiva il certificato (\texttt{ACTIVE}), crea Thing e attach Policy.
+  \item Con \textbf{JITR}, AWS pubblica un evento sul topic \texttt{\$aws/events/certificates/registered/<caCertificateId>}. Una IoT Rule attiva una \textbf{Lambda} che verifica il dispositivo, chiama \texttt{UpdateCertificate(ACTIVE)}, \texttt{CreateThing}, \texttt{AttachThingPrincipal}, \texttt{AttachPolicy}.
+\end{itemize}
+
+\begin{lstlisting}
+# Registrare una CA privata con JITP abilitato
+aws iot register-ca-certificate \
+  --ca-certificate file://rootCA.pem \
+  --verification-certificate file://verificationCert.pem \
+  --set-as-active \
+  --allow-auto-registration \
+  --registration-config file://jitp-template.json
+
+# Creare un Fleet Provisioning Template con Pre-provisioning Hook Lambda
+aws iot create-provisioning-template \
+  --template-name prod-fleet-template \
+  --provisioning-role-arn arn:aws:iam::123456789012:role/IoTFleetProvisioningRole \
+  --template-body file://fleet-template.json \
+  --pre-provisioning-hook targetArn=arn:aws:lambda:eu-west-1:123456789012:function:ValidateSerial \
+  --enabled
+\end{lstlisting}
+
+\subsection{Custom Authorizers}
+
+Usati quando i dispositivi hanno meccanismi di autenticazione legacy (JWT custom, token proprietari, username/password MQTT):
+
+\begin{itemize}
+  \item Una \textbf{Lambda Authorizer} riceve token/credenziali e restituisce un documento con \texttt{isAuthenticated}, \texttt{principalId}, \texttt{policyDocuments} (IoT Policy dinamica) e \texttt{refreshAfterInSeconds} / \texttt{disconnectAfterInSeconds}.
+  \item Supportano la \textbf{verifica della firma digitale} del token (evitando di invocare la Lambda per token non firmati e riducendo costi DDoS).
+\end{itemize}
+
+\section{3. IoT Policies, Policy Variables, Thing Types e Thing Groups}
+
+\subsection{Least-Privilege IoT Policy con Policy Variables}
+
+Le IoT Policies governano le azioni sul data plane (\texttt{iot:Connect}, \texttt{iot:Publish}, \texttt{iot:Subscribe}, \texttt{iot:Receive}, \texttt{iot:RetainPublish}, \texttt{iot:UpdateThingShadow}, \texttt{iot:GetThingShadow}). Un errore gravissimo in produzione (e segnalato da Device Defender Audit) è usare wildcard \texttt{"Resource": "*"}. Si usano invece le \textbf{IoT Policy Variables}:
+
+\begin{lstlisting}
+{
+  "Version": "2012-10-17",
+  "Statement": [
+    {
+      "Effect": "Allow",
+      "Action": "iot:Connect",
+      "Resource": "arn:aws:iot:eu-west-1:123456789012:client/${iot:Connection.Thing.ThingName}",
+      "Condition": {
+        "Bool": {
+          "iot:Connection.Thing.IsAttached": "true"
+        }
+      }
+    },
+    {
+      "Effect": "Allow",
+      "Action": "iot:Publish",
+      "Resource": "arn:aws:iot:eu-west-1:123456789012:topic/telemetry/${iot:Connection.Thing.ThingName...
+    },
+    {
+      "Effect": "Allow",
+      "Action": "iot:Subscribe",
+      "Resource": "arn:aws:iot:eu-west-1:123456789012:topicfilter/commands/${iot:Connection.Thing.Thin...
+    },
+    {
+      "Effect": "Allow",
+      "Action": "iot:Receive",
+      "Resource": "arn:aws:iot:eu-west-1:123456789012:topic/commands/${iot:Connection.Thing.ThingName}/*"
+    }
+  ]
+}
+\end{lstlisting}
+
+\begin{profbox}{Nota Accademica}
+\textbf{Trappola d'esame}: Nota la differenza tra i prefissi ARN nelle IoT Policies:
+
+- \texttt{iot:Connect} usa \texttt{...:client/<clientId>}
+
+- \texttt{iot:Subscribe} usa **\texttt{...:topicfilter/<filter>}** (può contenere \texttt{+} e \texttt{\#})
+
+- \texttt{iot:Publish} e \texttt{iot:Receive} usano **\texttt{...:topic/<topic>}**
+
+- Inoltre, **\texttt{iot:Subscribe} richiede sempre anche \texttt{iot:Receive}** sullo stesso topic per consegnare effettivamente i messaggi al client!
+\end{profbox}
+
+\subsection{Thing Types, Static Thing Groups, Dynamic Thing Groups e Billing Groups}
+
+\begin{itemize}
+  \item \textbf{Thing Type}: definisce uno schema di attributi ricercabili (max 3 \texttt{searchableAttributes} per Thing Type) e descrizione comune. Un Thing può avere \textbf{al massimo 1 Thing Type}.
+  \item \textbf{Static Thing Group}: gerarchia fino a 7 livelli (parent -> child). Le IoT Policy allegate a un Thing Group vengono ereditate da tutti i Thing e sottogruppi. Un Thing può appartenere a più Static Thing Groups.
+  \item \textbf{Dynamic Thing Group}: gestito automaticamente da \textbf{Fleet Indexing} tramite query (es. \texttt{attributes.firmwareVersion:1.2.* AND connectivity.connected:true}). \textbf{Non supporta gerarchie né allegare IoT Policies direttamente}, ma è ideale come target di \textbf{AWS IoT Jobs} (es. OTA rollout automatico a tutti i device con firmware vecchio).
+  \item \textbf{Billing Group}: raggruppa Thing per cost allocation su AWS Cost Explorer (un Thing può appartenere a \textbf{1 solo Billing Group}).
+\end{itemize}
+
+\begin{lstlisting}
+# Creare un Dynamic Thing Group per dispositivi con batteria bassa o firmware obsoleto
+aws iot create-dynamic-thing-group \
+  --thing-group-name outdated-firmware-v1 \
+  --query-string "attributes.fwVersion:1.0.* AND connectivity.connected:true"
+\end{lstlisting}
+
+\subsection{Credential Provider (Role Aliases)}
+
+Per consentire a un dispositivo IoT dotato di certificato X.509 di chiamare direttamente servizi AWS (es. caricare log o video su \textbf{Amazon S3} senza credenziali IAM statiche):
+
+\begin{enumerate}
+  \item Si crea un \textbf{IAM Role} con policy \texttt{s3:PutObject} e trust policy verso \texttt{credentials.iot.amazonaws.com}.
+  \item Si crea un \textbf{IoT Role Alias} collegato a quel ruolo.
+  \item La IoT Policy del certificato concede \texttt{iot:AssumeRoleWithCertificate} sull'ARN del Role Alias.
+  \item Il dispositivo chiama l'endpoint \texttt{iot:CredentialProvider} via HTTPS mTLS e ottiene credenziali STS temporanee (\texttt{AccessKeyId}, \texttt{SecretAccessKey}, \texttt{SessionToken}).
+\end{enumerate}
+
+
+\end{document}

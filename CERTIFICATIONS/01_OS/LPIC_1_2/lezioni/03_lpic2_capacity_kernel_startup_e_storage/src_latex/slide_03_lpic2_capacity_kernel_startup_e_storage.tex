@@ -1,0 +1,384 @@
+\documentclass[aspectratio=169,10pt]{beamer}
+\usetheme{Madrid}
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage[italian]{babel}
+\usepackage{lmodern}
+\usepackage{booktabs}
+\usepackage{tabularx}
+\usepackage{array}
+\usepackage{xcolor}
+\usepackage{listings}
+
+\definecolor{navy}{HTML}{0F172A}
+\definecolor{academicblue}{HTML}{1D4ED8}
+\definecolor{tealaccent}{HTML}{0F766E}
+\definecolor{warmorange}{HTML}{C2410C}
+\definecolor{softbg}{HTML}{F1F5F9}
+
+\setbeamercolor{palette primary}{bg=navy,fg=white}
+\setbeamercolor{palette secondary}{bg=academicblue,fg=white}
+\setbeamercolor{palette tertiary}{bg=tealaccent,fg=white}
+\setbeamercolor{structure}{fg=academicblue}
+\setbeamercolor{frametitle}{bg=navy,fg=white}
+\setbeamercolor{title}{bg=navy,fg=white}
+\setbeamercolor{block title}{bg=academicblue,fg=white}
+\setbeamercolor{block body}{bg=softbg,fg=black}
+\setbeamercolor{block title example}{bg=tealaccent,fg=white}
+\setbeamercolor{block title alerted}{bg=warmorange,fg=white}
+\setbeamertemplate{navigation symbols}{}
+
+\lstset{
+    basicstyle=\ttfamily\scriptsize,
+    backgroundcolor=\color{softbg},
+    frame=single,
+    rulecolor=\color{navy!25},
+    breaklines=true,
+    columns=fullflexible
+}
+
+\title[LPIC 1 2 --- Lez. 03]{Lezione 03: 03 --- LPIC-2 (201-450): Capacity Planning, Kernel Linux, System Startup e Storage Avanzato}
+\subtitle{Corso Universitario --- LPIC 1 2}
+\author[Accademia LEARN]{Accademia LEARN}
+\institute[LEARN]{Materiale Didattico Ufficiale}
+\date{A.A. 2026/2027}
+
+\begin{document}
+
+\begin{frame}
+    \titlepage
+\end{frame}
+
+\begin{frame}{Agenda della Lezione 03}
+    \begin{enumerate}
+        \item 1. Capacity Planning e Analisi delle Prestazioni (Topic 200 --- Peso 8)
+        \item 2. Il Kernel Linux: Compilazione, Moduli e \texttt{udev} (Topic 201 --- Peso 9)
+        \item 3. System Startup Avanzato, Recovery e Bootloader Alternativi (Topic 202 --- Peso 9)
+        \item 4. Filesystem Avanzati, \texttt{autofs} e SMART (Topic 203 --- Peso 9)
+        \item 5. Storage Avanzato: RAID (\texttt{mdadm}), LVM, iSCSI, NVMe e Tuning (Topic 204 --- Peso 9)
+        \item 6. Trappole d'Esame LPI (201-450 --- Parte 1)
+    \end{enumerate}
+\end{frame}
+
+\begin{frame}[fragile,allowframebreaks]{Inquadramento e Obiettivi}
+Questo capitolo copre integralmente i \textbf{Topic 200, 201, 202, 203, 204 e 206} dell'esame \textbf{LPIC-2 201-450}: analisi delle prestazioni e capacity planning, compilazione e gestione avanzata del kernel Linux, regole \texttt{udev}, startup/recovery/PXE, filesystem avanzati (\texttt{ext4}, \texttt{XFS}, \texttt{Btrfs}, \texttt{autofs}, SMART), RAID software (\texttt{mdadm}), LVM, iSCSI, NVMe e compilazione da sorgente/backup.\par\smallskip
+\end{frame}
+
+\begin{frame}[fragile,allowframebreaks]{1. Capacity Planning e Analisi delle Prestazioni (Topic 200 --- Peso 8)}
+\medskip\textbf{\textcolor{academicblue}{1.1 Comprendere i Colli di Bottiglia (CPU, RAM, Disk I/O, Network)}}\par\smallskip
+Il \textbf{Load Average} (mostrato da \texttt{uptime}, \texttt{w}, \texttt{top}, \texttt{/proc/loadavg}) rappresenta la media su 1, 5 e 15 minuti del numero di processi in stato **\texttt{R} (Runnable --- in esecuzione o in coda per la CPU)\textbf{ }PIÙ\textbf{ i processi in stato }\texttt{D} (Uninterruptible Sleep --- tipicamente in attesa di I/O disco/NFS)\textbf{. Un load average alto con CPU idle indica quasi sempre un }collo di bottiglia I/O** (\texttt{wa} alto).\par\smallskip
+\medskip\textbf{\textcolor{academicblue}{Strumenti diagnostici di sistema (\texttt{sysstat} e procps)}}\par\smallskip
+\par\vspace{4pt}
+{\scriptsize
+\begin{tabularx}{\textwidth}{>{\raggedright\arraybackslash}p{0.20\textwidth} >{\raggedright\arraybackslash}p{0.22\textwidth} >{\raggedright\arraybackslash}p{0.24\textwidth} >{\raggedright\arraybackslash}X}
+\toprule
+\textbf{Comando} & \textbf{Pacchetto} & \textbf{Metriche Principali e Colonne Critiche} & \textbf{Esempio d'Uso} \\
+\midrule
+**\texttt{vmstat}** & \texttt{procps} & \texttt{r} (runnable), \texttt{b} (blocked I/O), \texttt{si}/\texttt{so} (\textbf{swap-in / swap-out}: se $\neq$ 0 costante $\rightarrow$ memory thrashing!), \texttt{us}/\texttt{sy}/\texttt{id}/\texttt{wa} (CPU \%) & \texttt{vmstat 2 10} (ogni 2 sec, 10 campioni) \\
+**\texttt{iostat}** & \texttt{sysstat} & \texttt{\%iowait}, \texttt{r/s}, \texttt{w/s}, \texttt{rkB/s}, \texttt{wkB/s}, \texttt{await} (latenza media I/O ms), **\texttt{\%util}** (saturazione disco) & \texttt{iostat -xz 2 5} \\
+**\texttt{mpstat}** & \texttt{sysstat} & Statistiche CPU \textbf{per singolo core} (identifica processi single-thread che saturano 1 core) & \texttt{mpstat -P ALL 2} \\
+**\texttt{sar}** & \texttt{sysstat} & Storico e real-time di CPU (\texttt{-u}), RAM (\texttt{-r}), Swap (\texttt{-W}), I/O (\texttt{-b}/\texttt{-d}), Rete (\texttt{-n DEV}), Load (\texttt{-q}). Legge \texttt{/var/log/sysstat/saXX} (o \texttt{/var/log/sa/saXX}) & \texttt{sar -u -f /var/log/sa/sa15} \\
+**\texttt{iotop}** & \texttt{iotop} & Mostra l'I/O disco in tempo reale \textbf{per singolo processo/PID} & \texttt{iotop -oPa} \\
+**\texttt{free}** & \texttt{procps} & RAM totale, usata, \texttt{buff/cache}, **\texttt{available}** (memoria realmente disponibile senza swappare) & \texttt{free -h} \\
+**\texttt{lsof} / \texttt{fuser}** & \texttt{lsof}/\texttt{psmisc} & File aperti, socket, processi che bloccano un mountpoint & \texttt{lsof +D /mnt/data}, \texttt{fuser -km /mnt/data} \\
+**\texttt{pstree}** & \texttt{psmisc} & Albero gerarchico dei processi & \texttt{pstree -p} \\
+\bottomrule
+\end{tabularx}}
+\par\vspace{4pt}
+\medskip\textbf{\textcolor{academicblue}{1.2 Monitoraggio Storico e Previsione (Topic 200.2)}}\par\smallskip
+Per prevedere la crescita delle risorse (\textit{Capacity Planning}) servono serie temporali storiche e grafici di trend:\par\smallskip
+\begin{itemize}
+  \item **\texttt{collectd}**: demone leggero scritto in C che raccoglie metriche di sistema (CPU, RAM, disco, rete, Apache, ecc.) tramite plugin (\texttt{/etc/collectd/collectd.conf}) e le scrive su \textbf{RRDtool}, Graphite o InfluxDB.
+  \item **\texttt{RRDtool}*\textit{ (}Round Robin Database*): database a dimensione fissa circolare (i dati vecchi vengono consolidati con funzioni \texttt{AVERAGE}, \texttt{MIN}, \texttt{MAX}) e generatore di grafici PNG usato da \textbf{Cacti}, \textbf{Munin}, \textbf{Nagios/PNP4Nagios}, \textbf{MRTG}.
+  \item \textbf{Icinga / Nagios / Zabbix / Prometheus}: piattaforme di monitoring e alerting enterprise.
+\end{itemize}
+\end{frame}
+
+\begin{frame}[fragile,allowframebreaks]{2. Il Kernel Linux: Compilazione, Moduli e \texttt{udev} (Topic 201 --- Peso 9)}
+\medskip\textbf{\textcolor{academicblue}{2.1 Componenti del Kernel e Gerarchia Sorgenti}}\par\smallskip
+\begin{itemize}
+  \item **\texttt{vmlinuz}** (o \texttt{bzImage} su x86): immagine compressa del kernel (\texttt{/boot/vmlinuz-<version>}).
+  \item **\texttt{System.map-<version>}**: tabella dei simboli del kernel (mappa nomi funzioni $\leftrightarrow$ indirizzi memoria, usata per debugging/oops).
+  \item **\texttt{config-<version>}**: copia del file \texttt{.config} usato per compilare il kernel corrente (disponibile spesso anche in \texttt{/proc/config.gz}).
+  \item **\texttt{initramfs} / \texttt{initrd}**: immagine compressa \texttt{cpio} montata in RAM prima di \texttt{/} reale.
+  \item I sorgenti del kernel vengono estratti convenzionalmente in **\texttt{/usr/src/linux-<version>/}** (spesso con symlink \texttt{/usr/src/linux}).
+\end{itemize}
+\medskip\textbf{\textcolor{academicblue}{2.2 Procedura Completa di Compilazione del Kernel Linux (Topic 201.2)}}\par\smallskip
+\medskip\textbf{\textcolor{academicblue}{Target \texttt{make} critici all'esame LPIC-2}}\par\smallskip
+\par\vspace{4pt}
+{\scriptsize
+\begin{tabularx}{\textwidth}{>{\raggedright\arraybackslash}p{0.32\textwidth} >{\raggedright\arraybackslash}X}
+\toprule
+\textbf{Target \texttt{make}} & \textbf{Effetto} \\
+\midrule
+\texttt{make clean} & Rimuove file oggetto \texttt{.o} e binari compilati, ma **mantiene \texttt{.config}** \\
+\texttt{make mrproper} & Pulizia profonda: rimuove anche **\texttt{.config}** e file generati \\
+\texttt{make distclean} & Come \texttt{mrproper} + rimuove patch e file di backup dell'editor \\
+\texttt{make oldconfig} & Parte da un \texttt{.config} esistente e chiede solo le \textbf{nuove opzioni} introdotte \\
+\texttt{make olddefconfig} & Come \texttt{oldconfig} ma accetta i default senza chiedere \\
+\texttt{make menuconfig} & Interfaccia TUI \texttt{ncurses} per selezionare opzioni (\texttt{*} = built-in, \texttt{M} = modulo \texttt{.ko}, vuoto = escluso) \\
+\texttt{make xconfig} / \texttt{gconfig} & Interfacce grafiche Qt / GTK \\
+\texttt{make localmodconfig} & Genera \texttt{.config} abilitando solo i moduli attualmente caricati (\texttt{lsmod}) \\
+\texttt{make bzImage} & Compila l'immagine compressa del kernel (\texttt{arch/x86/boot/bzImage}) \\
+\texttt{make modules} & Compila tutti i moduli selezionati con \texttt{M} \\
+\bottomrule
+\end{tabularx}}
+\par\vspace{4pt}
+\begin{itemize}
+  \item \textbf{Patching del kernel}: applicare una patch dalla root dei sorgenti con **\texttt{patch -p1 < ../patch-6.x.y}** (opzione \texttt{--dry-run} per simulare senza modificare; \texttt{-R} per revertire).
+  \item **Generazione \texttt{initramfs}**:
+  \item Debian/Ubuntu: \texttt{mkinitramfs -o /boot/initrd.img-6.x.y 6.x.y} oppure \texttt{update-initramfs -c -k 6.x.y} (\texttt{-u} per aggiornare).
+  \item RHEL/Fedora/SUSE: \texttt{dracut /boot/initramfs-6.x.y.img 6.x.y} (o \texttt{mkinitrd} su sistemi legacy).
+  \item \textbf{DKMS} (\textit{Dynamic Kernel Module Support}): ricompila automaticamente moduli out-of-tree (es. driver NVIDIA, ZFS, VirtualBox) a ogni aggiornamento del kernel (\texttt{dkms status}, \texttt{dkms build}, \texttt{dkms install}).
+\end{itemize}
+\medskip\textbf{\textcolor{academicblue}{2.3 Gestione Runtime (\texttt{sysctl}) e Regole \texttt{udev} (Topic 201.3)}}\par\smallskip
+\medskip\textbf{\textcolor{academicblue}{\texttt{sysctl}}}\par\smallskip
+Modifica i parametri del kernel esposti in \texttt{/proc/sys/}.\par\smallskip
+\begin{lstlisting}
+sysctl -a                                   # Mostra tutti i parametri
+sysctl -w net.ipv4.ip_forward=1             # Modifica temporanea (runtime)
+sysctl -p /etc/sysctl.d/99-router.conf      # Applica configurazione persistente
+\end{lstlisting}
+\medskip\textbf{\textcolor{academicblue}{Regole \texttt{udev} (\texttt{/etc/udev/rules.d/*.rules})}}\par\smallskip
+Le regole di sistema risiedono in \texttt{/usr/lib/udev/rules.d/} (o \texttt{/lib/udev/rules.d/}); quelle dell'amministratore in **\texttt{/etc/udev/rules.d/}** (priorità superiore, ordinate alfabeticamente per numero es. \texttt{99-custom-usb.rules}).\par\smallskip
+\begin{itemize}
+  \item \textbf{Operatori di confronto (match)}: \texttt{==} (uguale), \texttt{!=} (diverso).
+  \item \textbf{Operatori di assegnazione (azione)}: \texttt{=} (assegna), \texttt{+=} (aggiunge a una lista, es. \texttt{SYMLINK+=}), \texttt{:=} (assegna e impedisce sovrascritture successive).
+  \item \textbf{Chiavi comuni}: \texttt{ACTION} (\texttt{add}, \texttt{remove}, \texttt{change}), \texttt{SUBSYSTEM} (\texttt{block}, \texttt{net}, \texttt{usb}), \texttt{KERNEL}, \texttt{ATTR\{...\}} (attributo del dispositivo corrente), \texttt{ATTRS\{...\}} (attributo di qualsiasi dispositivo padre nella gerarchia \texttt{/sys}), \texttt{ENV\{...\}}, \texttt{SYMLINK+=}, \texttt{OWNER=}, \texttt{GROUP=}, \texttt{MODE=}, \texttt{RUN+=}.
+\end{itemize}
+\begin{lstlisting}
+# /etc/udev/rules.d/99-backup-disk.rules
+# Crea un symlink persistente /dev/backup_drive per uno specifico disco USB
+ACTION=="add", SUBSYSTEM=="block", ATTRS{idVendor}=="0781", ATTRS{idProduct}=="5581", \
+  ATTRS{serial}=="4C5300012345", SYMLINK+="backup_drive", GROUP="backup", MODE="0660"
+\end{lstlisting}
+\begin{lstlisting}
+# Comandi di ispezione e reload udev (FONDAMENTALI ALL'ESAME)
+udevadm info -a -n /dev/sdb1            # Mostra tutti gli attributi /sys risalendo i padri
+udevadm monitor --udev --property       # Osserva eventi udev in tempo reale
+udevadm control --reload-rules          # Ricarica i file .rules senza riavviare
+udevadm trigger --action=add /dev/sdb1  # Riapplica le regole al dispositivo
+udevadm test /sys/block/sdb/sdb1        # Simula l'applicazione delle regole
+\end{lstlisting}
+\end{frame}
+
+\begin{frame}[fragile,allowframebreaks]{3. System Startup Avanzato, Recovery e Bootloader Alternativi (Topic 202 --- Peso 9)}
+\medskip\textbf{\textcolor{academicblue}{3.1 Customizing SysVinit \& \texttt{systemd} Recovery}}\par\smallskip
+\begin{itemize}
+  \item \textbf{SysVinit}: \texttt{/etc/init.d/mioservizio} con commenti \textbf{LSB header} (\texttt{\#\#\# BEGIN INIT INFO} ... \texttt{Default-Start: 2 3 4 5} ... \texttt{\#\#\# END INIT INFO}), gestito da \texttt{update-rc.d} (Debian) o \texttt{chkconfig} (RHEL).
+  \item \textbf{System Recovery (chroot da Live ISO)}: Quando il sistema non avvia (GRUB rotto, \texttt{initramfs} corrotto, \texttt{/etc/fstab} errato):
+\end{itemize}
+\begin{lstlisting}
+  mount /dev/sda2 /mnt
+  mount /dev/sda1 /mnt/boot
+  mount --bind /dev /mnt/dev
+  mount --bind /proc /mnt/proc
+  mount --bind /sys /mnt/sys
+  chroot /mnt /bin/bash
+  # Ora siamo dentro il sistema danneggiato: possiamo rigenerare initramfs e GRUB!
+  grub-install /dev/sda && update-grub
+\end{lstlisting}
+\begin{itemize}
+  \item **GRUB2 Rescue Shell (\texttt{grub rescue>})**:
+\end{itemize}
+\begin{lstlisting}
+  ls
+  set prefix=(hd0,gpt2)/boot/grub
+  set root=(hd0,gpt2)
+  insmod normal
+  normal
+\end{lstlisting}
+\medskip\textbf{\textcolor{academicblue}{3.2 Bootloader Alternativi e Avvio di Rete PXE (Topic 202.3)}}\par\smallskip
+\begin{itemize}
+  \item \textbf{GRUB Legacy (0.97)}: configurazione in \texttt{/boot/grub/menu.lst} o \texttt{/boot/grub/grub.conf}. Attenzione alla numerazione delle partizioni: GRUB Legacy parte da \textbf{0} (\texttt{(hd0,0)} = \texttt{/dev/sda1}), mentre GRUB2 parte da \textbf{1} (\texttt{(hd0,1)} o \texttt{(hd0,gpt1)} = \texttt{/dev/sda1}).
+  \item \textbf{Famiglia SYSLINUX}: \texttt{syslinux} (FAT), **\texttt{extlinux}\textbf{ (ext2/3/4/btrfs), }\texttt{isolinux}\textbf{ (CD/DVD ISO9660), }\texttt{pxelinux}** (boot di rete PXE). File di configurazione: \texttt{pxelinux.cfg/default}.
+  \item *\textit{PXE (}Preboot Execution Environment\textit{)}\textit{: 1. Il client NIC invia broadcast }\textit{DHCP}* (UDP 67/68). 2. Il server DHCP risponde con IP, \texttt{next-server} (IP del server TFTP) e \texttt{filename "pxelinux.0"} (o \texttt{grubx64.efi} su UEFI). 3. Il client scarica il bootloader, il kernel e l'\texttt{initramfs} via \textbf{TFTP} (UDP \textbf{69}).
+\end{itemize}
+\end{frame}
+
+\begin{frame}[fragile,allowframebreaks]{4. Filesystem Avanzati, \texttt{autofs} e SMART (Topic 203 --- Peso 9)}
+\medskip\textbf{\textcolor{academicblue}{4.1 Confronto Filesystem Enterprise: \texttt{ext4}, \texttt{XFS}, \texttt{Btrfs}}}\par\smallskip
+\par\vspace{4pt}
+{\scriptsize
+\begin{tabularx}{\textwidth}{>{\raggedright\arraybackslash}p{0.20\textwidth} >{\raggedright\arraybackslash}p{0.22\textwidth} >{\raggedright\arraybackslash}p{0.24\textwidth} >{\raggedright\arraybackslash}X}
+\toprule
+\textbf{Caratteristica} & \textbf{\texttt{ext4}} & \textbf{\texttt{XFS}} & \textbf{\texttt{Btrfs}} \\
+\midrule
+\textbf{Architettura} & Extent-based, journaling & B+ tree, journaling metadati, altissime prestazioni I/O parallelo & \textbf{Copy-on-Write (CoW)} B-tree, checksum dati/metadati \\
+\textbf{Ridimensionamento} & Grow online (\texttt{resize2fs}); \textbf{Shrink solo offline} & Grow online (\texttt{xfs\_growfs /mountpoint}); \textbf{NON supporta shrink!} & Grow e shrink online (\texttt{btrfs filesystem resize}) \\
+\textbf{Riparazione / Verifica} & \texttt{e2fsck} (offline) & \texttt{xfs\_repair} (offline) & \texttt{btrfs scrub} (online), \texttt{btrfs check} \\
+\textbf{Backup / Metadati} & \texttt{tune2fs}, \texttt{dumpe2fs}, \texttt{debugfs} & \texttt{xfs\_admin}, \texttt{xfs\_info}, \texttt{xfs\_metadump}, \texttt{xfs\_dump}/\texttt{xfs\_restore} & Subvolume (\texttt{btrfs subvolume create}), Snapshot istantanei, RAID nativo \\
+\textbf{Swap} & File/partizione swap standard & File/partizione swap standard & Swapfile solo con \texttt{chattr +C} (NoCoW) \\
+\bottomrule
+\end{tabularx}}
+\par\vspace{4pt}
+\medskip\textbf{\textcolor{academicblue}{Gestione ISO e Swapfile}}\par\smallskip
+\begin{lstlisting}
+# Creare un'immagine ISO 9660 (con estensioni Rock Ridge -R e Joliet -J)
+mkisofs -o backup.iso -R -J /srv/files/      # oppure genisoimage
+mount -o loop backup.iso /mnt/iso
+
+# Creare un file di swap da 2 GiB
+dd if=/dev/zero of=/swapfile bs=1M count=2048
+chmod 600 /swapfile
+mkswap /swapfile
+swapon /swapfile
+\end{lstlisting}
+\medskip\textbf{\textcolor{academicblue}{4.2 \texttt{autofs} (Automount on-demand)}}\par\smallskip
+Monta automaticamente filesystem locali o remoti (NFS/SMB) \textbf{solo al momento dell'accesso} e li smonta dopo un timeout di inattività.\par\smallskip
+\begin{itemize}
+  \item File master: **\texttt{/etc/auto.master}**
+\end{itemize}
+\begin{lstlisting}
+  # <directory_base>  <file_mappa>        <opzioni>
+  /mnt/nfs            /etc/auto.nfs       --timeout=60
+  /-                  /etc/auto.direct    --timeout=120   # Mappa diretta (path assoluti)
+\end{lstlisting}
+\begin{itemize}
+  \item File mappa indiretta: **\texttt{/etc/auto.nfs}**
+\end{itemize}
+\begin{lstlisting}
+  # <chiave>   <opzioni_mount>                      <sorgente>
+  progetti     -fstype=nfs4,rw,soft,intr            192.168.1.20:/srv/progetti
+  *            -fstype=nfs4,rw                      192.168.1.20:/home/&   # Wildcard dinamico
+\end{lstlisting}
+\medskip\textbf{\textcolor{academicblue}{4.3 Monitoraggio Salute Dischi con SMART (\texttt{smartmontools})}}\par\smallskip
+\begin{lstlisting}
+smartctl -i /dev/sda          # Informazioni disco e supporto SMART
+smartctl -H /dev/sda          # Stato di salute sintetico (PASSED / FAILED)
+smartctl -A /dev/sda          # Attributi SMART (Reallocated_Sector_Ct, Current_Pending_Sector)
+smartctl -t short /dev/sda    # Avvia self-test breve (-t long per test esteso)
+\end{lstlisting}
+Demone di monitoraggio continuo: \texttt{smartd} (\texttt{/etc/smartd.conf}).\par\smallskip
+\end{frame}
+
+\begin{frame}[fragile,allowframebreaks]{5. Storage Avanzato: RAID (\texttt{mdadm}), LVM, iSCSI, NVMe e Tuning (Topic 204 --- Peso 9)}
+\medskip\textbf{\textcolor{academicblue}{5.1 RAID Software con \texttt{mdadm}}}\par\smallskip
+\par\vspace{4pt}
+{\scriptsize
+\begin{tabularx}{\textwidth}{>{\raggedright\arraybackslash}p{0.16\textwidth} >{\raggedright\arraybackslash}X >{\raggedright\arraybackslash}X >{\raggedright\arraybackslash}X >{\raggedright\arraybackslash}X}
+\toprule
+\textbf{Livello RAID} & \textbf{Min. Dischi} & \textbf{Ridondanza (Guasti tollerati)} & \textbf{Capacità Utile (\$N\$ dischi di taglia \$S\$)} & \textbf{Caratteristiche} \\
+\midrule
+\textbf{RAID 0} & 2 & 0 (nessuna!) & \$N \textbackslash{}times S\$ & Striping puro, massime prestazioni, zero fault tolerance \\
+\textbf{RAID 1} & 2 & \$N - 1\$ & \$1 \textbackslash{}times S\$ & Mirroring, lettura veloce, sicurezza massima \\
+\textbf{RAID 5} & 3 & 1 & \$(N - 1) \textbackslash{}times S\$ & Striping con parità distribuita \\
+\textbf{RAID 6} & 4 & 2 & \$(N - 2) \textbackslash{}times S\$ & Doppia parità distribuita \\
+\textbf{RAID 10} & 4 & 1 per coppia mirror & \$(N / 2) \textbackslash{}times S\$ & Stripe di mirror: ottime prestazioni e alta affidabilità \\
+\bottomrule
+\end{tabularx}}
+\par\vspace{4pt}
+\begin{lstlisting}
+# Creare un RAID 5 con 3 dischi + 1 hot spare
+mdadm --create /dev/md0 --level=5 --raid-devices=3 /dev/sdb1 /dev/sdc1 /dev/sdd1 --spare-devices=1 /de...
+
+# Verificare stato array (file del kernel e comando mdadm)
+cat /proc/mdstat
+mdadm --detail /dev/md0
+
+# Salvare la configurazione persistente
+mdadm --detail --scan >> /etc/mdadm/mdadm.conf    # (o /etc/mdadm.conf su RHEL)
+
+# Simulare guasto, rimuovere e sostituire un disco
+mdadm --manage /dev/md0 --fail /dev/sdc1
+mdadm --manage /dev/md0 --remove /dev/sdc1
+mdadm --manage /dev/md0 --add /dev/sdf1
+\end{lstlisting}
+\medskip\textbf{\textcolor{academicblue}{5.2 Logical Volume Manager (LVM2)}}\par\smallskip
+Architettura a 3 strati: \textbf{Physical Volumes (PV)} $\rightarrow$ \textbf{Volume Groups (VG)} $\rightarrow$ \textbf{Logical Volumes (LV)}.\par\smallskip
+\begin{lstlisting}
+# 1. Inizializzare Physical Volumes
+pvcreate /dev/sdb1 /dev/sdc1
+pvs / pvdisplay
+
+# 2. Creare Volume Group
+vgcreate vg_data /dev/sdb1 /dev/sdc1
+vgs / vgdisplay
+
+# 3. Creare Logical Volume (10 GiB oppure 100% dello spazio libero)
+lvcreate -L 10G -n lv_app vg_data
+lvcreate -l 100%FREE -n lv_logs vg_data
+
+# 4. Estendere LV E filesystem IN UN SOLO COMANDO (-r / --resizefs!)
+lvextend -r -L +5G /dev/vg_data/lv_app
+
+# 5. Creare uno Snapshot LVM (CoW per backup coerenti)
+# ...
+\end{lstlisting}
+\medskip\textbf{\textcolor{academicblue}{Ispezione \texttt{initramfs} e Parametri \texttt{sysctl} Critici per Performance/Storage}}\par\smallskip
+Per ispezionare o estrarre manualmente un \texttt{initramfs} durante il troubleshooting del boot (Topic 201/202):\par\smallskip
+\begin{lstlisting}
+# Elencare il contenuto dell'initramfs senza estrarlo
+lsinitramfs /boot/initrd.img-$(uname -r) | grep -E 'mdadm|lvm|nvme'   # Debian/Ubuntu
+lsinitrd /boot/initramfs-$(uname -r).img | grep -E 'mdadm|lvm|nvme'   # RHEL/Fedora
+
+# Parametri sysctl chiave per memoria, swap e storage (Topic 200/201.3)
+sysctl -w vm.swappiness=10              # Riduce propensione allo swap (0-100, default 60)
+sysctl -w vm.dirty_ratio=15             # % max RAM sporca prima di bloccare I/O sincrono
+sysctl -w vm.dirty_background_ratio=5   # % RAM sporca che attiva il flush asincrono pdflush/kworker
+sysctl -w fs.file-max=2097152           # Numero massimo globale di file descriptor aperti
+\end{lstlisting}
+\medskip\textbf{\textcolor{academicblue}{5.3 Tuning Dischi, iSCSI e NVMe (Topic 204.2)}}\par\smallskip
+\begin{itemize}
+  \item **\texttt{hdparm}** (dischi SATA/PATA): \texttt{hdparm -I /dev/sda} (info dettagliate), \texttt{hdparm -tT /dev/sda} (benchmark lettura cache e disco), \texttt{hdparm -W 1 /dev/sda} (write cache).
+  \item **\texttt{sdparm}** (dischi SCSI/SAS/SATA via layer SCSI): \texttt{sdparm -a /dev/sda}.
+  \item \textbf{I/O Scheduler}: configurabile per dispositivo in \texttt{/sys/block/<dev>/queue/scheduler} (es. \texttt{none} per NVMe/VM, \texttt{mq-deadline} per database/HDD, \texttt{bfq} per desktop).
+  \item \textbf{NVMe}: namespace \texttt{/dev/nvme0n1}, partizioni \texttt{/dev/nvme0n1p1}. Tool: \texttt{nvme list}, \texttt{nvme smart-log /dev/nvme0}.
+  \item \textbf{iSCSI} (SCSI su TCP/IP, porta \textbf{TCP 3260}):
+  \item \textbf{Target} (server storage, configurato con \texttt{targetcli}) vs \textbf{Initiator} (client, \texttt{open-iscsi}, configurazione \texttt{/etc/iscsi/iscsid.conf} e nome IQN in \texttt{/etc/iscsi/initiatorname.iscsi}).
+  \item Discovery e login da initiator:
+\end{itemize}
+\begin{lstlisting}
+    iscsiadm -m discovery -t sendtargets -p 192.168.1.50
+    iscsiadm -m node --login
+    iscsiadm -m session -P 3
+\end{lstlisting}
+\medskip\textbf{\textcolor{academicblue}{5.4 Compilazione da Sorgenti e Backup (Topic 206.1 \& 206.2)}}\par\smallskip
+\begin{itemize}
+  \item \textbf{Compilazione standard Autotools}:
+\end{itemize}
+\begin{lstlisting}
+  ./configure --prefix=/usr/local/myapp
+  make -j$(nproc)
+  make install
+\end{lstlisting}
+\begin{itemize}
+  \item \textbf{Strategie di Backup}:
+  \item \textit{Full}: copia tutto (ripristino veloce, backup lento/pesante).
+  \item \textit{Differenziale}: copia tutto ciò che è cambiato dall'ultimo \textbf{Full} (ripristino = Full + ultimo Differenziale).
+  \item \textit{Incrementale}: copia solo ciò che è cambiato dall'ultimo backup (Full o Incrementale; ripristino = Full + \textbf{tutti} gli incrementali in sequenza).
+  \item **\texttt{rsync}** (sincronizzazione delta-transfer efficiente):
+\end{itemize}
+\begin{lstlisting}
+  rsync -avz --delete -e ssh /srv/data/ backup@192.168.1.90:/backups/data/
+  # Attenzione allo slash finale '/': '/srv/data/' copia il CONTENUTO, '/srv/data' copia la DIRECTORY!
+\end{lstlisting}
+\begin{itemize}
+  \item Backup su nastro magnetico (\texttt{mt -f /dev/nst0 status}, \texttt{/dev/st0} riavvolge automaticamente, \texttt{/dev/nst0} \textbf{non} riavvolge) e backup enterprise (\texttt{Amanda}, \texttt{Bacula}, \texttt{BorgBackup}).
+\end{itemize}
+\end{frame}
+
+\begin{frame}[fragile,allowframebreaks]{6. Trappole d'Esame LPI (201-450 --- Parte 1)}
+\begin{enumerate}
+  \item **\texttt{make clean} vs \texttt{make mrproper}**: \texttt{make mrproper} **cancella \texttt{.config}**! Se vuoi preservare la tua configurazione del kernel usa \texttt{make clean}.
+  \item \textbf{XFS non si può ridurre (shrink)}: \texttt{xfs\_growfs} espande un filesystem XFS montato (passando il \textbf{mountpoint}, NON il device \texttt{/dev/...}!), ma per ridurre XFS l'unica strada è backup $\rightarrow$ ricreazione $\rightarrow$ restore.
+  \item **\texttt{ATTR\{\}} vs \texttt{ATTRS\{\}} nelle regole \texttt{udev}**: \texttt{ATTR\{\}} verifica solo l'attributo del dispositivo esatto; \texttt{ATTRS\{\}} risale i dispositivi genitori nell'albero \texttt{/sys} (es. \texttt{idVendor}/\texttt{idProduct} USB stanno sul device padre, non sulla partizione \texttt{sdb1}!). Non si possono mescolare \texttt{ATTRS\{\}} appartenenti a due dispositivi genitori diversi nella stessa regola.
+  \item \textbf{Numerazione GRUB Legacy vs GRUB2}: in GRUB Legacy \texttt{/dev/sda1} è \texttt{(hd0,0)}; in GRUB2 è \texttt{(hd0,1)} (o \texttt{(hd0,msdos1)} / \texttt{(hd0,gpt1)}).
+  \item **\texttt{vmstat} prima riga\textbf{: la }prima riga** dell'output di \texttt{vmstat 2 5} rappresenta sempre la \textbf{media dall'ultimo boot}, NON l'intervallo corrente di 2 secondi! Per l'analisi real-time guardare dalla seconda riga in poi.
+  \item **\texttt{lvextend} senza \texttt{-r}**: estendere il Logical Volume con \texttt{lvextend -L +5G} non espande automaticamente il filesystem interno; occorre aggiungere \texttt{-r} (\texttt{--resizefs}) oppure eseguire poi \texttt{resize2fs} / \texttt{xfs\_growfs}.
+  \item **Slash finale in \texttt{rsync}**: \texttt{rsync -a /src/ /dst/} copia i file \textit{dentro} \texttt{/dst/}; \texttt{rsync -a /src /dst/} crea \texttt{/dst/src/}.
+  \item **Device \texttt{/dev/st0} vs \texttt{/dev/nst0}**: con più archivi su uno stesso nastro usare sempre \texttt{/dev/nst0} (\textit{non-rewinding}) altrimenti ogni \texttt{tar} sovrascrive il precedente.
+\end{enumerate}
+\end{frame}
+
+\begin{frame}{Riepilogo e Prossimi Passi}
+    \begin{exampleblock}{Metodo di Studio Universitario}
+        \begin{enumerate}
+            \item Rileggi la \textbf{Dispensa PDF} completa e gli appunti Markdown del capitolo.
+            \item Esegui i laboratori pratici nella cartella \texttt{labs/} del corso.
+            \item Mettiti alla prova con i quesiti in \texttt{exam\_prep/} (se presenti) e consulta i testi in \texttt{BOOKS\_FREE\_PDF/}.
+        \end{enumerate}
+    \end{exampleblock}
+\end{frame}
+
+\end{document}

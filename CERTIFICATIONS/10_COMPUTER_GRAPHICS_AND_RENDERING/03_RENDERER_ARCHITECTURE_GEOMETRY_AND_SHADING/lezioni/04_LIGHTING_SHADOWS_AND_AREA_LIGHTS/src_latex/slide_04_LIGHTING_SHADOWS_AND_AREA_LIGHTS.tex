@@ -1,0 +1,175 @@
+\documentclass[aspectratio=169,10pt]{beamer}
+\usetheme{Madrid}
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage[italian]{babel}
+\usepackage{lmodern}
+\usepackage{booktabs}
+\usepackage{tabularx}
+\usepackage{array}
+\usepackage{xcolor}
+\usepackage{listings}
+
+\definecolor{navy}{HTML}{0F172A}
+\definecolor{academicblue}{HTML}{1D4ED8}
+\definecolor{tealaccent}{HTML}{0F766E}
+\definecolor{warmorange}{HTML}{C2410C}
+\definecolor{softbg}{HTML}{F1F5F9}
+
+\setbeamercolor{palette primary}{bg=navy,fg=white}
+\setbeamercolor{palette secondary}{bg=academicblue,fg=white}
+\setbeamercolor{palette tertiary}{bg=tealaccent,fg=white}
+\setbeamercolor{structure}{fg=academicblue}
+\setbeamercolor{frametitle}{bg=navy,fg=white}
+\setbeamercolor{title}{bg=navy,fg=white}
+\setbeamercolor{block title}{bg=academicblue,fg=white}
+\setbeamercolor{block body}{bg=softbg,fg=black}
+\setbeamercolor{block title example}{bg=tealaccent,fg=white}
+\setbeamercolor{block title alerted}{bg=warmorange,fg=white}
+\setbeamertemplate{navigation symbols}{}
+
+\lstset{
+    basicstyle=\ttfamily\scriptsize,
+    backgroundcolor=\color{softbg},
+    frame=single,
+    rulecolor=\color{navy!25},
+    breaklines=true,
+    columns=fullflexible
+}
+
+\title[03 RENDERER ARCHITECTURE G --- Lez. 04]{Lezione 04: 04 --- Lighting, Shadows \& Area Lights (LTC)}
+\subtitle{Corso Universitario --- 03 RENDERER ARCHITECTURE GEOMETRY AND SHADING}
+\author[Accademia LEARN]{Accademia LEARN}
+\institute[LEARN]{Materiale Didattico Ufficiale}
+\date{A.A. 2026/2027}
+
+\begin{document}
+
+\begin{frame}
+    \titlepage
+\end{frame}
+
+\begin{frame}{Agenda della Lezione 04}
+    \begin{enumerate}
+        \item 1. Shadow Mapping: Acne, Peter-Panning e Bias
+        \item 2. Cascaded Shadow Maps (CSM)
+        \item 3. Soft Shadows: PCF, PCSS \& Filtered Shadow Maps
+        \item 4. Area Lights \& Linearly Transformed Cosines (LTC)
+    \end{enumerate}
+\end{frame}
+
+\begin{frame}[fragile,allowframebreaks]{Inquadramento e Obiettivi}
+Le ombre ancorano gli oggetti nello spazio e definiscono la scala della scena. Tuttavia, lo Shadow Mapping classico soffre di aliasing di prospettiva, self-shadowing (\textit{Shadow Acne}) e bordi duri innaturali. Questo capitolo analizza le tecniche AAA moderne per ombre robuste e luci d'area fisicamente accurate.\par\smallskip
+\end{frame}
+
+\begin{frame}[fragile,allowframebreaks]{1. Shadow Mapping: Acne, Peter-Panning e Bias}
+\medskip\textbf{\textcolor{academicblue}{1.1 Cause del Shadow Acne}}\par\smallskip
+Ogni texel della Shadow Map copre un'area finita (un quadrilatero piano orientato perpendicolarmente alla luce) sulla superficie della scena. Quando una superficie è inclinata rispetto alla luce di un angolo \$\textbackslash{}theta\$, metà del texel si trova davanti alla superficie reale e metà dietro -> \textbf{auto-ombreggiatura a strisce (Shadow Acne)}.\par\smallskip
+\medskip\textbf{\textcolor{academicblue}{1.2 Tecniche di Bias}}\par\smallskip
+\begin{enumerate}
+  \item \textbf{Constant + Slope-Scale Depth Bias:} \$\$\textbackslash{}text\{bias\} = \textbackslash{}text\{bias\}\_\{\textbackslash{}text\{const\}\} + \textbackslash{}text\{bias\}\_\{\textbackslash{}text\{slope\}\} \textbackslash{}cdot \textbackslash{}tan(\textbackslash{}theta), \textbackslash{}qquad \textbackslash{}tan(\textbackslash{}theta) = \textbackslash{}frac\{\textbackslash{}sqrt\{1 - (\textbackslash{}mathbf\{n\}\textbackslash{}cdot\textbackslash{}mathbf\{l\})\^{}2\}\}\{\textbackslash{}mathbf\{n\}\textbackslash{}cdot\textbackslash{}mathbf\{l\}\}\$\$ \textit{Limite:} Un bias troppo alto stacca l'ombra dalla base dell'oggetto (\textbf{Peter-Panning}).
+  \item \textbf{Normal Offset Bias (Best Practice AAA):} Invece di spostare solo la profondità Z, si sposta il punto di campionamento 3D lungo la normale geometrica \$\textbackslash{}mathbf\{n\}\$ proporzionalmente alla dimensione di un texel in world-space \$s\_\{\textbackslash{}text\{texel\}\}\$ e a \$\textbackslash{}sin(\textbackslash{}theta)\$: \$\$\textbackslash{}mathbf\{P\}\_\{\textbackslash{}text\{shadow\}\} = \textbackslash{}mathbf\{P\}\_\{\textbackslash{}text\{world\}\} + \textbackslash{}mathbf\{n\} \textbackslash{}cdot \textbackslash{}left(s\_\{\textbackslash{}text\{texel\}\} \textbackslash{}cdot k \textbackslash{}cdot \textbackslash{}sqrt\{1 - (\textbackslash{}mathbf\{n\}\textbackslash{}cdot\textbackslash{}mathbf\{l\})\^{}2\}\textbackslash{}right)\$\$ Elimina quasi completamente il Peter-Panning anche su superfici radenti!
+  \item \textbf{Receiver Plane Depth Bias:} Calcola le derivate screen-space \texttt{ddx/ddy} della coordinata UV e Z in light-space per stimare l'inclinazione esatta del piano ricevente durante il PCF.
+\end{enumerate}
+\end{frame}
+
+\begin{frame}[fragile,allowframebreaks]{2. Cascaded Shadow Maps (CSM)}
+Per luci direzionali (il Sole in grandi mondi aperti), una singola proiezione ortografica spreca risoluzione. \textbf{CSM} suddivide il view frustum della camera lungo Z in \$N\$ sezioni (tipicamente 4 cascate), assegnando una shadow map dedicata (es. \texttt{2048x2048}) a ciascuna.\par\smallskip
+\medskip\textbf{\textcolor{academicblue}{2.1 Practical Split Scheme (PSSM --- Zhang et al.)}}\par\smallskip
+Combina una suddivisione \textbf{logaritmica} (massima densità vicino alla camera) e \textbf{uniforme} (evita sprechi estremi vicino al near plane) tramite un parametro \$\textbackslash{}lambda \textbackslash{}in [0, 1]\$ (tipicamente \$\textbackslash{}lambda = 0.75\$--\$0.85\$):\par\smallskip
+\$\$C\_i = \textbackslash{}lambda \textbackslash{}cdot \textbackslash{}left(n \textbackslash{}left(\textbackslash{}frac\{f\}\{n\}\textbackslash{}right)\^{}\{i/N\}\textbackslash{}right) + (1 - \textbackslash{}lambda) \textbackslash{}cdot \textbackslash{}left(n + (f - n)\textbackslash{}frac\{i\}\{N\}\textbackslash{}right)\$\$\par\smallskip
+\medskip\textbf{\textcolor{academicblue}{2.2 Texel Snapping (Eliminazione dello Shadow Swimming)}}\par\smallskip
+Quando la camera si muove, i texel della shadow map scivolano rispetto al mondo causando uno sfarfallio fastidioso sui bordi (\textit{shimmering/swimming}). \textbf{Soluzione:}\par\smallskip
+\begin{enumerate}
+  \item Calcola la \textbf{Bounding Sphere} (non l'AABB!) del sub-frustum della cascata -> il raggio \$R\$ è \textbf{invariante alla rotazione della camera} (nessuna variazione di scala dei texel ruotando la visuale!).
+  \item Arrotonda (\textit{snap}) il centro della proiezione ortografica in light-space a multipli esatti della dimensione di un texel \$s\_\{\textbackslash{}text\{texel\}\} = \textbackslash{}frac\{2R\}\{\textbackslash{}text\{shadowMapRes\}\}\$:
+\end{enumerate}
+\begin{lstlisting}
+   float texelSize = (2.0f * radius) / float(shadowMapRes);
+   lightCenter.x = std::floor(lightCenter.x / texelSize) * texelSize;
+   lightCenter.y = std::floor(lightCenter.y / texelSize) * texelSize;
+\end{lstlisting}
+\end{frame}
+
+\begin{frame}[fragile,allowframebreaks]{3. Soft Shadows: PCF, PCSS \& Filtered Shadow Maps}
+\medskip\textbf{\textcolor{academicblue}{3.1 PCF (Percentage Closer Filtering) con Vogel Disk \& IGN}}\par\smallskip
+Invece di una griglia regolare 3x3 o 5x5 (che produce artefatti a scacchiera), i motori moderni campionano un \textbf{Vogel Disk} (spirale aurea) ruotato per ogni pixel usando \textbf{Interleaved Gradient Noise (IGN)} di Jorge Jimenez (poi ripulito dal TAA):\par\smallskip
+\begin{lstlisting}
+float interleavedGradientNoise(vec2 screenPos) {
+    vec3 magic = vec3(0.06711056, 0.00583715, 52.9829189);
+    return fract(magic.z * fract(dot(screenPos, magic.xy)));
+}
+
+vec2 vogelDiskSample(int sampleIdx, int samplesCount, float phi) {
+    const float goldenAngle = 2.399963229728653;
+    float r = sqrt((float(sampleIdx) + 0.5) / float(samplesCount));
+    float theta = float(sampleIdx) * goldenAngle + phi;
+    return vec2(r * cos(theta), r * sin(theta));
+}
+\end{lstlisting}
+\medskip\textbf{\textcolor{academicblue}{3.2 PCSS (Percentage Closer Soft Shadows --- Fernando 2005)}}\par\smallskip
+Le ombre reali sono \textbf{nitide vicino al punto di contatto} e \textbf{sfocate lontano} (penombra variabile). PCSS simula ciò in 3 passi:\par\smallskip
+\begin{enumerate}
+  \item \textbf{Blocker Search:} Campiona la shadow map in un'area proporzionale alla dimensione della luce \$w\_\{\textbackslash{}text\{light\}\}\$ e calcola la profondità media dei soli texel che occludono il pixel (\texttt{avgBlockerDepth}). Se non ci sono blocker, termina subito (pixel completamente illuminato).
+  \item \textbf{Penumbra Estimation (Triangoli Simili):} \$\$w\_\{\textbackslash{}text\{penumbra\}\} = \textbackslash{}frac\{d\_\{\textbackslash{}text\{receiver\}\} - d\_\{\textbackslash{}text\{blocker\}\}\}\{d\_\{\textbackslash{}text\{blocker\}\}\} \textbackslash{}cdot w\_\{\textbackslash{}text\{light\}\}\$\$
+  \item \textbf{Variable-Radius PCF:} Esegue un PCF con raggio proporzionale a \$w\_\{\textbackslash{}text\{penumbra\}\}\$.
+\end{enumerate}
+\medskip\textbf{\textcolor{academicblue}{3.3 Filtered Shadow Maps: VSM, EVSM, MSM}}\par\smallskip
+Le Shadow Map standard non possono essere filtrate con mipmap o blur Gaussiano perché la funzione step \$z\_\{\textbackslash{}text\{rec\}\} < z\_\{\textbackslash{}text\{occ\}\}\$ è non-lineare. I metodi statistici memorizzano i \textbf{momenti} della distribuzione di profondità:\par\smallskip
+\par\vspace{4pt}
+{\scriptsize
+\begin{tabularx}{\textwidth}{>{\raggedright\arraybackslash}p{0.16\textwidth} >{\raggedright\arraybackslash}X >{\raggedright\arraybackslash}X >{\raggedright\arraybackslash}X >{\raggedright\arraybackslash}X}
+\toprule
+\textbf{Metodo} & \textbf{Canali} & \textbf{Matematica Core} & \textbf{Pro} & \textbf{Contro} \\
+\midrule
+\textbf{VSM} (Variance) & \texttt{RG32F} (\$E[z], E[z\^{}2]\$) & Disuguaglianza di Chebyshev: \$P(z \textbackslash{}ge t) \textbackslash{}le \textbackslash{}frac\{\textbackslash{}sigma\^{}2\}\{\textbackslash{}sigma\^{}2 + (t - \textbackslash{}mu)\^{}2\}\$ & Mipmap, MSAA, Blur Gaussiano O(1) & \textbf{Light Bleeding} severo con più occluder sovrapposti \\
+\textbf{EVSM} (Exponential) & \texttt{RGBA32F} (\$e\^{}\{c\_+ z\}, -e\^{}\{-c\_- z\}\$) & Warp esponenziale della profondità + Chebyshev & Riduce drasticamente il light bleeding & Precisione FP32 limitata (\$c \textbackslash{}le 40\$) \\
+\textbf{MSM} (Moment, Peters 2015) & \texttt{RGBA16\_UNORM} (\$z, z\^{}2, z\^{}3, z\^{}4\$) & Problema dei momenti di Hamburger (4 momenti) & Quasi zero light bleeding, 64 bit/px & Algebra più pesante in shader (Cholesky 3x3) \\
+\bottomrule
+\end{tabularx}}
+\par\vspace{4pt}
+\medskip\textbf{\textcolor{academicblue}{3.4 Virtual Shadow Maps (VSM in Unreal Engine 5)}}\par\smallskip
+Non va confusa con \textit{Variance} Shadow Maps! \textbf{Virtual Shadow Maps} di UE5 usa clipmap virtuali ad altissima risoluzione (\textbf{16K x 16K}) suddivise in pagine fisiche \texttt{128x128} allocate on-demand solo per le aree visibili dal depth buffer della camera. Le pagine statiche vengono \textbf{cachate tra i frame} (zero costo finché luce o geometria non si muovono), fornendo ombre a risoluzione sub-pixel perfette per Nanite.\par\smallskip
+\end{frame}
+
+\begin{frame}[fragile,allowframebreaks]{4. Area Lights \& Linearly Transformed Cosines (LTC)}
+Le luci puntiformi (Dirac delta) creano riflessi speculari irrealistici e puntiformi. Le luci reali hanno un'area finita (rettangoli, dischi, tubi, finestre). Integrare la BRDF GGX su un poligono luminoso analiticamente è impossibile... a meno di usare \textbf{Linearly Transformed Cosines (LTC)} (Heitz, Dupuy, Hill, Neubelt --- SIGGRAPH 2016, usata in UE5, Unity HDRP, Frostbite, Filament).\par\smallskip
+\medskip\textbf{\textcolor{academicblue}{4.1 Idea Geniale di LTC}}\par\smallskip
+Una distribuzione coseno clampata \$D\_0(\textbackslash{}omega\_0) = \textbackslash{}frac\{1\}\{\textbackslash{}pi\}\textbackslash{}max(0, \textbackslash{}cos\textbackslash{}theta\_0)\$ ha una proprietà magica: il suo integrale su un poligono sferico \$P\$ ha una \textbf{soluzione analitica chiusa} (formula di Lambert / Baum 1989).\par\smallskip
+Heitz et al. dimostrano che, applicando una \textbf{trasformazione lineare invertibile} \$M\$ (matrice \$3\textbackslash{}times 3\$) alla distribuzione coseno \$D\_0\$, si ottiene una nuova distribuzione sferica \$D(\textbackslash{}omega)\$ che approssima con precisione straordinaria il lobo GGX per qualsiasi coppia \$(\textbackslash{}text\{roughness\}, \textbackslash{}theta\_v)\$:\par\smallskip
+\$\$\textbackslash{}omega = \textbackslash{}frac\{M \textbackslash{}omega\_0\}\{\textbackslash{}|M \textbackslash{}omega\_0\textbackslash{}|\}, \textbackslash{}qquad D(\textbackslash{}omega) = D\_0\textbackslash{}left(\textbackslash{}frac\{M\^{}\{-1\}\textbackslash{}omega\}\{\textbackslash{}|M\^{}\{-1\}\textbackslash{}omega\textbackslash{}|\}\textbackslash{}right) \textbackslash{}frac\{|M\^{}\{-1\}|\}\{\textbackslash{}|M\^{}\{-1\}\textbackslash{}omega\textbackslash{}|\^{}3\}\$\$\par\smallskip
+\medskip\textbf{\textcolor{academicblue}{4.2 Valutazione in Runtime (Costante O(1) per Poligono!)}}\par\smallskip
+Grazie al cambio di variabile, l'integrale del lobo GGX sul poligono della luce \$P\$ equivale all'integrale del \textbf{coseno semplice} \$D\_0\$ sul poligono trasformato \$P\_0 = M\^{}\{-1\} P\$:\par\smallskip
+\begin{enumerate}
+  \item **Lookup in 2 Texture LUT 2D (64x64 \texttt{RGBA16F}):** indicizzate da \texttt{(roughness, sqrt(1 - NoV))}: - \texttt{LTC1}: memorizza i 4 parametri non banali della matrice inversa \$M\^{}\{-1\}\$. - \texttt{LTC2}: memorizza la norma della BRDF (ampiezza speculare + termine Fresnel).
+  \item \textbf{Trasformazione vertici:} Porta i 4 vertici del rettangolo luminoso nello spazio tangente della superficie e moltiplicali per \$M\^{}\{-1\}\$.
+  \item \textbf{Clipping:} Taglia il poligono rispetto al piano dell'orizzonte (\$z \textbackslash{}ge 0\$).
+  \item \textbf{Integrazione di Baum (Edge Integration):} Somma il contributo di ciascun lato \$(v\_i, v\_\{i+1\})\$ proiettato sulla sfera unitaria: \$\$E = \textbackslash{}frac\{1\}\{2\textbackslash{}pi\} \textbackslash{}sum\_\{i=0\}\^{}\{k-1\} \textbackslash{}frac\{\textbackslash{}arccos(v\_i \textbackslash{}cdot v\_\{i+1\})\}\{\textbackslash{}|v\_i \textbackslash{}times v\_\{i+1\}\textbackslash{}|\} (v\_i \textbackslash{}times v\_\{i+1\})\_z\$\$
+  \item \textbf{Textured Area Lights (es. Schermi TV, Finestre):} Filtrando la texture della luce in un mipmap Gaussiano e campionando il punto più vicino lungo la direzione media del poligono trasformato, LTC supporta persino luci d'area texturizzate!
+\end{enumerate}
+\begin{lstlisting}
+// Edge integration core per LTC (Heitz et al. 2016)
+vec3 integrateEdgeVec(vec3 v1, vec3 v2) {
+    float x = dot(v1, v2);
+    float y = abs(x);
+    // Approssimazione polinomiale veloce di acos(x)/sin(acos(x))
+    float a = 0.8543985 + (0.4965155 + 0.0145206 * y) * y;
+    float b = 3.4175940 + (4.1616724 + y) * y;
+    float v = a / b;
+    float theta_sintheta = (x > 0.0) ? v : 0.5 * inversesqrt(max(1.0 - x * x, 1e-7)) - v;
+    return cross(v1, v2) * theta_sintheta;
+}
+\end{lstlisting}
+\end{frame}
+
+\begin{frame}{Riepilogo e Prossimi Passi}
+    \begin{exampleblock}{Metodo di Studio Universitario}
+        \begin{enumerate}
+            \item Rileggi la \textbf{Dispensa PDF} completa e gli appunti Markdown del capitolo.
+            \item Esegui i laboratori pratici nella cartella \texttt{labs/} del corso.
+            \item Mettiti alla prova con i quesiti in \texttt{exam\_prep/} (se presenti) e consulta i testi in \texttt{BOOKS\_FREE\_PDF/}.
+        \end{enumerate}
+    \end{exampleblock}
+\end{frame}
+
+\end{document}

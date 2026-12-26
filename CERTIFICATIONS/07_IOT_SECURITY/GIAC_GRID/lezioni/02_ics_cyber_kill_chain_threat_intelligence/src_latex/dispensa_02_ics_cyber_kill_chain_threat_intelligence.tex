@@ -1,0 +1,179 @@
+\documentclass[11pt,a4paper]{article}
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage[italian]{babel}
+\usepackage{lmodern}
+\usepackage[margin=2.0cm, headheight=15pt]{geometry}
+\usepackage{xcolor}
+\usepackage[most]{tcolorbox}
+\usepackage{listings}
+\usepackage{fancyhdr}
+\usepackage{hyperref}
+\usepackage{booktabs}
+\usepackage{tabularx}
+\usepackage{array}
+\usepackage{enumitem}
+
+\definecolor{navy}{HTML}{0F172A}
+\definecolor{academicblue}{HTML}{1D4ED8}
+\definecolor{tealaccent}{HTML}{0F766E}
+\definecolor{warmorange}{HTML}{C2410C}
+\definecolor{dangerred}{HTML}{B91C1C}
+\definecolor{slate}{HTML}{334155}
+\definecolor{codebg}{HTML}{F8FAFC}
+\definecolor{bluebg}{HTML}{EFF6FF}
+\definecolor{tealbg}{HTML}{F0FDFA}
+\definecolor{warnbg}{HTML}{FFF7ED}
+\definecolor{redbg}{HTML}{FEF2F2}
+
+\hypersetup{colorlinks=true, linkcolor=academicblue, urlcolor=tealaccent}
+\lstset{
+    basicstyle=\ttfamily\footnotesize,
+    backgroundcolor=\color{codebg},
+    frame=single,
+    rulecolor=\color{slate!30},
+    breaklines=true,
+    columns=fullflexible,
+    keepspaces=true,
+    xleftmargin=4pt,
+    xrightmargin=4pt
+}
+
+\pagestyle{fancy}\fancyhf{}
+\fancyhead[L]{\textcolor{slate}{\small\textbf{GIAC GRID --- Lezione 02}}}
+\fancyhead[R]{\textcolor{slate}{\small 02 --- ICS Cyber Kill Chain \& Threat Intelligence}}
+\fancyfoot[C]{\textcolor{slate}{\small Accademia LEARN --- Pagina \thepage}}
+\renewcommand{\headrulewidth}{0.4pt}
+
+\newtcolorbox{defbox}[1]{colback=bluebg, colframe=academicblue, fonttitle=\bfseries, title={#1}, arc=3pt, boxrule=0.8pt, breakable}
+\newtcolorbox{profbox}[1]{colback=tealbg, colframe=tealaccent, fonttitle=\bfseries, title={#1}, arc=3pt, boxrule=0.8pt, breakable}
+\newtcolorbox{trapbox}[1]{colback=redbg, colframe=dangerred, fonttitle=\bfseries, title={#1}, arc=3pt, boxrule=0.8pt, breakable}
+
+\setlength{\parskip}{0.5em}
+\setlength{\parindent}{0pt}
+\setlist[itemize]{leftmargin=1.4em, itemsep=2pt, topsep=3pt}
+\setlist[enumerate]{leftmargin=1.6em, itemsep=2pt, topsep=3pt}
+
+\begin{document}
+
+\begin{tcolorbox}[colback=navy, colframe=navy, coltext=white, arc=4pt, boxrule=0pt, top=11pt, bottom=11pt, left=14pt, right=14pt]
+    {\small\texttt{ACCADEMIA LEARN --- CORSO UNIVERSITARIO: GIAC GRID}}\\[0.25cm]
+    {\LARGE\bfseries Lezione 02: 02 --- ICS Cyber Kill Chain \& Threat Intelligence}\\[0.25cm]
+    {\small\textcolor{cyan!70!white}{Dispensa Accademica \LaTeX/PDF $\bullet$ Sorgente: \texttt{docs/02\_ics\_cyber\_kill\_chain\_threat\_intelligence.md}}}
+\end{tcolorbox}
+
+\tableofcontents
+\vspace{0.35cm}
+
+\section{1. L'ICS Cyber Kill Chain (Assante \& Lee --- SANS)}
+
+I modelli tradizionali IT non descrivono adeguatamente come un avversario causi un effetto fisico in un impianto industriale. L'\textbf{ICS Cyber Kill Chain} estende il modello classico in \textbf{due stadi distinti}:
+
+\begin{lstlisting}
+===================== STAGE 1: ICS INTRUSION =====================
+1. Reconnaissance   --> Raccolta info su IT, vendor OT, personale
+2. Delivery         --> Ingresso in rete (phishing, supply chain, VPN)
+3. Exploitation     --> Accesso iniziale su host IT / IDMZ
+4. Installation     --> Persistenza e movimento laterale verso OT
+5. Command & Control--> Canale di gestione verso l'ambiente target
+6. Act on Objectives--> Scoperta rete OT, raccolta documentazione ICS
+==================================================================
+                                |
+                                v
+============= STAGE 2: ICS ATTACK DEVELOPMENT & EXECUTION ========
+7. Develop          --> Creazione capacita specifiche per il processo
+8. Test             --> Validazione in laboratorio su PLC/HMI reali
+9. Deliver          --> Trasferimento della capacita in rete OT
+10. Install/Modify  --> Modifica logica, firmware o comandi di controllo
+11. Execute ICS     --> Esecuzione dell'impatto fisico sul processo
+==================================================================
+\end{lstlisting}
+
+\subsection{Principi Chiave per la Difesa}
+
+\begin{itemize}
+  \item \textbf{Stage 1 prepara il terreno}: l'avversario entra tipicamente in IT (Level 4--5), attraversa l'IDMZ e raccoglie schemi elettrici, progetti PLC e configurazioni HMI per capire il processo fisico.
+  \item \textbf{Stage 2 richiede competenza ingegneristica}: colpire un processo fisico in modo affidabile richiede tempo, sviluppo dedicato e test. Proprio questa complessità offre ai difensori una \textbf{finestra temporale di rilevamento} preziosa tra Stage 1 e Stage 2.
+  \item \textbf{Interrompere Stage 1} impedisce all'avversario di comprendere l'impianto; \textbf{monitorare Stage 2} (es. modifiche inattese su EWS/PLC o comandi di controllo anomali) protegge direttamente l'integrità fisica.
+\end{itemize}
+
+\begin{profbox}{Nota Accademica}
+\textbf{Trappola d'esame}: Un attacco che colpisce solo server IT di un'azienda energetica (es. ransomware su sistemi di fatturazione) senza interagire con dispositivi di controllo OT \textbf{non} ha raggiunto lo Stage 2 dell'ICS Cyber Kill Chain, anche se l'azienda ferma l'impianto per precauzione.
+\end{profbox}
+
+\section{2. Threat Intelligence Orientata all'OT}
+
+La Cyber Threat Intelligence (CTI) in ambito GRID si concentra su \textbf{capacità, infrastrutture e obiettivi industriali} piuttosto che su semplici indicatori volatili (hash o IP).
+
+\subsection{Il Diamond Model applicato agli ICS}
+
+Il \textbf{Diamond Model} collega quattro vertici:
+
+\begin{itemize}
+  \item \textbf{Adversary}: gruppo o attività cluster (es. gruppi focalizzati sul settore energetico o manifatturiero).
+  \item \textbf{Capability}: strumenti o conoscenze di protocollo industriale utilizzati.
+  \item \textbf{Infrastructure}: server intermedi, VPN compromesse, host ponte in IDMZ.
+  \item \textbf{Victim}: settore critico, vendor di controllo e architettura di processo.
+\end{itemize}
+
+\subsection{Allineamento ad Alto Livello con MITRE ATT\&CK for ICS}
+
+In ambito difensivo GRID, le azioni ostili di Stage 2 ricadono principalmente in tre macro-tattiche ad alto livello:
+
+\begin{enumerate}
+  \item \textbf{Initial Access \& Lateral Movement verso OT}: abuso di relazioni di fiducia tra IT, IDMZ e workstation ingegneristiche.
+  \item \textbf{Inhibit Response Function}: soppressione o alterazione di allarmi HMI, funzioni di protezione o sistemi di sicurezza (SIS) per impedire l'intervento dell'operatore.
+  \item \textbf{Impair Process Control}: invio di comandi non autorizzati o alterazione della logica dei controller per portare il processo fisico fuori dai limiti operativi sicuri.
+\end{enumerate}
+
+\section{3. Casi Reali Fondamentali per l'Esame GIAC GRID}
+
+La comprensione storica degli incidenti ICS è centrale in SANS ICS515 / GIAC GRID perché mostra l'evoluzione delle capacità avversarie.
+
+\par\vspace{4pt}
+{\footnotesize
+\begin{tabularx}{\textwidth}{>{\raggedright\arraybackslash}p{0.16\textwidth} >{\raggedright\arraybackslash}X >{\raggedright\arraybackslash}X >{\raggedright\arraybackslash}X >{\raggedright\arraybackslash}X}
+\toprule
+\textbf{Caso Storico} & \textbf{Anno} & \textbf{Settore / Target} & \textbf{Caratteristica Distintiva (Stage 2)} & \textbf{Lezione Difensiva Principale} \\
+\midrule
+\textbf{Stuxnet} & 2010 & Nucleare (centrifughe) & Modifica mirata della logica PLC con falsificazione simultanea della telemetria verso l'HMI ("man-in-the-middle" sul processo). & Air-gap non equivale a sicurezza; validare l'integrità della logica PLC rispetto ai backup offline. \\
+\textbf{Ukraine 2015} & 2015 & Rete elettrica & Abuso di accessi remoti legittimi su HMI per aprire interruttori di sottostazione e ostacolare il ripristino. & MFA sull'accesso remoto, segmentazione rigorosa IDMZ, esercitazioni di operatività manuale. \\
+\textbf{Industroyer / CrashOverride} & 2016 & Trasmissione elettrica & Framework modulare capace di parlare nativamente protocolli di sottostazione (IEC 104, IEC 61850, DNP3, OPC DA) senza bisogno di HMI. & Monitoraggio NSM dei protocolli industriali (Level 1--2) e rilevamento di master non autorizzati. \\
+\textbf{TRITON / TRISIS} & 2017 & Petrolchimico (SIS) & Primo attacco mirato direttamente a un \textbf{Safety Instrumented System} (Triconex) per disabilitare le protezioni di sicurezza fisica. & Isolamento fisico/logico del SIS dal BPCS; selettore hardware del SIS mantenuto in modalità \texttt{RUN}. \\
+\textbf{Pipedream / INCONTROLLER} & 2022 & Multi-settore (ICS generico) & Toolkit modulare riutilizzabile progettato per interagire con PLC e protocolli industriali diffusi (OPC UA, Modbus, CODESYS) in modo trasversale ai settori. & Difesa basata sui comportamenti di rete e sui controlli di integrità (non solo su firme note). \\
+\bottomrule
+\end{tabularx}}
+\par\vspace{4pt}
+\subsection{Confronto Concettuale: Attacco Opportunistico vs Attacco Mirato ICS}
+
+\begin{itemize}
+  \item \textbf{Attacco IT con ricaduta OT} (es. ransomware aziendale): si ferma tipicamente a Level 4/3, colpisce sistemi Windows generici, può indurre un fermo precauzionale per perdita di visibilità gestionale.
+  \item \textbf{Attacco ICS Stage 2} (es. Industroyer, TRITON, Pipedream): comprende la semantica dei protocolli industriali o dei controller, punta a manipolare direttamente lo stato fisico o i sistemi di sicurezza.
+\end{itemize}
+
+\section{4. Operationalizing Threat Intelligence (Dal CTI alla Difesa)}
+
+Per rendere utile la Threat Intelligence in un impianto, l'analista deve tradurla in \textbf{ipotesi di hunting} e \textbf{requisiti di visibilità}:
+
+\begin{enumerate}
+  \item \textbf{Mappare i propri asset}: quali vendor (Siemens, Rockwell, Schneider, ABB) e protocolli (Modbus, DNP3, IEC 104, OPC UA) sono effettivamente presenti?
+  \item \textbf{Valutare i controlli preventivi e di rilevamento}: se un avversario abusasse di una EWS per inviare un nuovo progetto a un PLC, quali log o sensori NSM lo rileverebbero oggi?
+  \item \textbf{Prioritizzare i gap}: usare la CTI per giustificare l'inserimento di TAP passivi in Level 2/3 o la rimozione di percorsi diretti tra IT e SIS.
+\end{enumerate}
+
+\subsection{Esempio Pratico: Verifica Rapida di Esposizione Architetturale}
+
+\begin{lstlisting}
+# Estrarre l'inventario degli host che comunicano su porte ICS standard da un PCAP di baseline
+tshark -r plant_baseline.pcap -Y "tcp.port in {102,502,2404,20000,44818,4840}" \
+  -T fields -e ip.src -e ip.dst -e tcp.dstport | sort | uniq -c | sort -rn
+\end{lstlisting}
+
+Questo inventario permette di verificare immediatamente se esistono host non autorizzati (es. provenienti da subnet IT) che parlano direttamente con i livelli bassi del Purdue Model.
+
+\begin{profbox}{Nota Accademica}
+\textbf{Trappola d'esame}: La Threat Intelligence di maggior valore per un difensore OT non è una lunga lista di indirizzi IP o hash (facili da cambiare per l'avversario), ma la comprensione dei \textbf{comportamenti e delle capacità di Stage 2} rispetto ai propri processi critici.
+\end{profbox}
+
+
+\end{document}

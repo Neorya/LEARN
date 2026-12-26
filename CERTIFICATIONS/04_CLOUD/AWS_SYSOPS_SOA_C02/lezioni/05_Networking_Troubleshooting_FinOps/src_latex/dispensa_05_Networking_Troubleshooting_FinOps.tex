@@ -1,0 +1,235 @@
+\documentclass[11pt,a4paper]{article}
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage[italian]{babel}
+\usepackage{lmodern}
+\usepackage[margin=2.0cm, headheight=15pt]{geometry}
+\usepackage{xcolor}
+\usepackage[most]{tcolorbox}
+\usepackage{listings}
+\usepackage{fancyhdr}
+\usepackage{hyperref}
+\usepackage{booktabs}
+\usepackage{tabularx}
+\usepackage{array}
+\usepackage{enumitem}
+
+\definecolor{navy}{HTML}{0F172A}
+\definecolor{academicblue}{HTML}{1D4ED8}
+\definecolor{tealaccent}{HTML}{0F766E}
+\definecolor{warmorange}{HTML}{C2410C}
+\definecolor{dangerred}{HTML}{B91C1C}
+\definecolor{slate}{HTML}{334155}
+\definecolor{codebg}{HTML}{F8FAFC}
+\definecolor{bluebg}{HTML}{EFF6FF}
+\definecolor{tealbg}{HTML}{F0FDFA}
+\definecolor{warnbg}{HTML}{FFF7ED}
+\definecolor{redbg}{HTML}{FEF2F2}
+
+\hypersetup{colorlinks=true, linkcolor=academicblue, urlcolor=tealaccent}
+\lstset{
+    basicstyle=\ttfamily\footnotesize,
+    backgroundcolor=\color{codebg},
+    frame=single,
+    rulecolor=\color{slate!30},
+    breaklines=true,
+    columns=fullflexible,
+    keepspaces=true,
+    xleftmargin=4pt,
+    xrightmargin=4pt
+}
+
+\pagestyle{fancy}\fancyhf{}
+\fancyhead[L]{\textcolor{slate}{\small\textbf{AWS SYSOPS SOA C02 --- Lezione 05}}}
+\fancyhead[R]{\textcolor{slate}{\small Capitolo 05 --- Networking Troubleshooting, Content Deliv...}}
+\fancyfoot[C]{\textcolor{slate}{\small Accademia LEARN --- Pagina \thepage}}
+\renewcommand{\headrulewidth}{0.4pt}
+
+\newtcolorbox{defbox}[1]{colback=bluebg, colframe=academicblue, fonttitle=\bfseries, title={#1}, arc=3pt, boxrule=0.8pt, breakable}
+\newtcolorbox{profbox}[1]{colback=tealbg, colframe=tealaccent, fonttitle=\bfseries, title={#1}, arc=3pt, boxrule=0.8pt, breakable}
+\newtcolorbox{trapbox}[1]{colback=redbg, colframe=dangerred, fonttitle=\bfseries, title={#1}, arc=3pt, boxrule=0.8pt, breakable}
+
+\setlength{\parskip}{0.5em}
+\setlength{\parindent}{0pt}
+\setlist[itemize]{leftmargin=1.4em, itemsep=2pt, topsep=3pt}
+\setlist[enumerate]{leftmargin=1.6em, itemsep=2pt, topsep=3pt}
+
+\begin{document}
+
+\begin{tcolorbox}[colback=navy, colframe=navy, coltext=white, arc=4pt, boxrule=0pt, top=11pt, bottom=11pt, left=14pt, right=14pt]
+    {\small\texttt{ACCADEMIA LEARN --- CORSO UNIVERSITARIO: AWS SYSOPS SOA C02}}\\[0.25cm]
+    {\LARGE\bfseries Lezione 05: Capitolo 05 --- Networking Troubleshooting, Content Delivery e Cost/Performance Optimization}\\[0.25cm]
+    {\small\textcolor{cyan!70!white}{Dispensa Accademica \LaTeX/PDF $\bullet$ Sorgente: \texttt{docs/05\_Networking\_Troubleshooting\_FinOps.md}}}
+\end{tcolorbox}
+
+\tableofcontents
+\vspace{0.35cm}
+
+\begin{profbox}{Nota Accademica}
+\textbf{Domini coperti}: Dominio 5 -- \textit{Networking and Content Delivery} (\textbf{18\%}) e Dominio 6 -- \textit{Cost and Performance Optimization} (\textbf{12\%}).
+\end{profbox}
+
+\section{1. Troubleshooting Sistematico di Rete su AWS}
+
+Quando un'applicazione in VPC non riesce a comunicare, un SysOps Administrator segue un metodo diagnostico strutturato.
+
+\subsection{Strumenti Diagnostici Chiave}
+
+\begin{enumerate}
+  \item \textbf{VPC Reachability Analyzer}: Analisi \textbf{statica} (non invia pacchetti reali!) del percorso tra una sorgente (es. IGW o ENI) e una destinazione (es. ENI EC2 o RDS). Identifica istantaneamente quale \textbf{Security Group, NACL o Route Table} sta bloccando la connessione!
+  \item \textbf{VPC Flow Logs}: Catturano i metadati del traffico IP (\texttt{ACCEPT} / \texttt{REJECT}) a livello VPC, Subnet o ENI. - \textit{Sintomo classico}: Traffico in ingresso \texttt{ACCEPT}, traffico di ritorno \texttt{REJECT} $\rightarrow$ \textbf{NACL Stateless} a cui mancano le \textbf{porte effimere (1024--65535)} in uscita!
+  \item \textbf{Route 53 Resolver Query Logs}: Registra tutte le query DNS fatte dalle istanze dentro la VPC (utile per diagnosticare errori di risoluzione privata/ibrida).
+\end{enumerate}
+
+\subsection{Checklist di Troubleshooting Rapido}
+
+\par\vspace{4pt}
+{\footnotesize
+\begin{tabularx}{\textwidth}{>{\raggedright\arraybackslash}p{0.24\textwidth} >{\raggedright\arraybackslash}p{0.28\textwidth} >{\raggedright\arraybackslash}X}
+\toprule
+\textbf{Sintomo / Errore} & \textbf{Causa Più Probabile} & \textbf{Soluzione} \\
+\midrule
+Connessione in timeout verso EC2 in subnet pubblica & Manca rotta \texttt{0.0.0.0/0 -> igw} nella Route Table, oppure manca IP pubblico, oppure SG blocca la porta & Verificare Route Table, IP pubblico/EIP, SG e NACL \\
+Istanza in subnet privata non scarica aggiornamenti Internet & Manca rotta \texttt{0.0.0.0/0 -> nat-gw} nella Route Table privata, oppure il NAT GW è stato creato per errore in una subnet privata! & Posizionare NAT GW in \textbf{Public Subnet} con EIP e puntare la Route Table privata al NAT GW \\
+ALB restituisce \textbf{HTTP 502 Bad Gateway} & Risposta malformata dal backend EC2 o reset TCP improvviso / timeout keep-alive & Verificare keep-alive app (> idle timeout ALB 60s) e log applicativi \\
+ALB restituisce \textbf{HTTP 503 Service Unavailable} & \textbf{Nessun target sano} nel Target Group (tutti \texttt{Unhealthy}) & Controllare path/porta/codice HTTP dell'Health Check e SG tra ALB e Target \\
+ALB restituisce \textbf{HTTP 504 Gateway Timeout} & Il backend EC2 impiega più dell'Idle Timeout dell'ALB (default 60s) a rispondere & Ottimizzare backend/query DB o aumentare l'Idle Timeout dell'ALB \\
+Risorsa privata in VPC non raggiunge DNS on-premises & Manca integrazione DNS ibrida & Configurare \textbf{Route 53 Resolver Outbound Endpoint} + Forwarding Rules \\
+\bottomrule
+\end{tabularx}}
+\par\vspace{4pt}
+\section{2. Route 53 Failover \& Health Checks}
+
+\subsection{Tipi di Route 53 Health Check}
+
+\begin{enumerate}
+  \item \textbf{Endpoint Health Check}: Controlla IP pubblico o dominio HTTP/HTTPS/TCP ogni 10s o 30s da checker globali. \textit{Nota}: per funzionare, l'endpoint deve essere raggiungibile pubblicamente (o aprire SG/firewall agli IP dei Route 53 Health Checker).
+  \item \textbf{Calculated Health Check}: Combina fino a 256 health check figli (es. "sano se almeno 2 su 3 sono sani").
+  \item \textbf{CloudWatch Alarm Health Check}: Unico modo per fare health check su \textbf{risorse private dentro una VPC} (es. stato di un RDS privato o metrica custom), poiché i checker esterni di Route 53 non possono raggiungere IP privati!
+\end{enumerate}
+
+\section{3. Amazon CloudFront: Caching, Invalidazioni e Troubleshooting}
+
+\begin{itemize}
+  \item \textbf{Cache Hit Ratio basso}: Causato spesso dall'inclusione di troppi header (es. \texttt{User-Agent}, \texttt{Accept-Language}), cookie o query string nella \textbf{Cache Policy}. Soluzione: inoltrare solo i parametri strettamente necessari nella Cache Key!
+  \item \textbf{Aggiornare contenuti statici in cache}:
+  \item \textbf{Best practice (gratuita)}: \textbf{Versionamento dei file} (es. \texttt{app-v2.js}, \texttt{logo-2026.png}).
+  \item \textbf{Emergenza}: \textbf{CloudFront Invalidation} (\texttt{/*} o \texttt{/images/*}; prime 1.000 path/mese gratuite).
+  \item \textbf{CloudFront Signed URLs vs Signed Cookies}:
+  \item \textbf{Signed URL}: accesso a un \textbf{singolo file} privato (es. download software/PDF).
+  \item \textbf{Signed Cookies}: accesso a \textbf{molti file} contemporaneamente (es. streaming HLS a segmenti o area abbonati) senza cambiare gli URL.
+  \item \textbf{Errore 403 AccessDenied da S3 Origin}: Verificare che \textbf{OAC} sia configurato, che la Bucket Policy consenta \texttt{cloudfront.amazonaws.com} e --- se il file non esiste --- che CloudFront abbia \texttt{s3:ListBucket} (altrimenti S3 restituisce 403 invece di 404).
+\end{itemize}
+
+\section{4. Cost \& Performance Optimization (Dominio 6 --- 12\%)}
+
+\subsection{Ottimizzazione Prestazioni Compute \& Storage}
+
+\par\vspace{4pt}
+{\footnotesize
+\begin{tabularx}{\textwidth}{>{\raggedright\arraybackslash}p{0.24\textwidth} >{\raggedright\arraybackslash}p{0.28\textwidth} >{\raggedright\arraybackslash}X}
+\toprule
+\textbf{Sintomo Prestazionale} & \textbf{Metrica CloudWatch da Controllare} & \textbf{Azione Correttiva} \\
+\midrule
+Istanza \texttt{t3.medium} improvvisamente lentissima dopo picco prolungato & **\texttt{CPUCreditBalance} vicino a 0** & Abilitare \textbf{T3 Unlimited} (temporaneo) oppure cambiare famiglia verso \textbf{M6i/C6i} (non burstable) \\
+Volume EBS \texttt{gp2} satura I/O durante picchi & **\texttt{VolumeQueueLength} alta\textbf{ e }\texttt{BurstBalance} a 0** & Migrare online (zero downtime!) a **\texttt{gp3}\textbf{ (3.000 IOPS base indipendenti dalla taglia) o }\texttt{io2}** \\
+File system EFS rallenta drasticamente & **\texttt{BurstCreditBalance} a 0** o \texttt{PercentIOLimit} al 100\% & Passare da \textit{Bursting} a \textbf{Elastic Throughput} (o Provisioned Throughput) e abilitare \textbf{EFS Lifecycle} verso IA \\
+Query RDS lente con picchi CPU & \textbf{RDS Performance Insights} (\texttt{DBLoad}, Top SQL, Wait Events) & Aggiungere indici SQL, creare \textbf{Read Replicas} per traffico di lettura, o inserire \textbf{ElastiCache Redis} \\
+\bottomrule
+\end{tabularx}}
+\par\vspace{4pt}
+\subsection{FinOps Operativo per SysOps}
+
+\begin{itemize}
+  \item \textbf{AWS Compute Optimizer}: Identifica istanze EC2 sovradimensionate (\textit{Over-provisioned}), volumi EBS e funzioni Lambda con RAM eccessiva. \textit{Tip}: installa il \textbf{CloudWatch Agent} per includere anche l'utilizzo della \textbf{RAM} nelle raccomandazioni di Compute Optimizer!
+  \item \textbf{AWS Budgets Actions}: Non solo alert email/SNS, ma può eseguire azioni automatiche al superamento della soglia (es. applicare una IAM Policy \texttt{Deny} per impedire il lancio di nuove EC2 o fermare istanze Dev).
+  \item \textbf{Cost Anomaly Detection}: Usa Machine Learning per segnalare picchi di spesa imprevisti (es. un loop infinito Lambda o un attacco crypto-mining) prima di fine mese.
+  \item \textbf{AWS Trusted Advisor}: Verifica risorse idle (Load Balancer senza target, Elastic IP non associati, volumi EBS non collegati, RDS inattivi) e Service Quotas prossime al limite (> 80\%).
+  \item \textbf{Tagging Policy (AWS Organizations)}: Enforce automatico dei tag obbligatori (\texttt{Environment}, \texttt{Owner}, \texttt{CostCenter}) per attivare i \textbf{Cost Allocation Tags} nel Billing.
+\end{itemize}
+
+\section{5. Internals di Rete: VPC Flow Logs v2/v5, DNS Ibrido e ALB Keep-Alive}
+
+\subsection{Anatomia di una Riga VPC Flow Log (Formato Default v2)}
+
+\begin{lstlisting}
+<version> <account-id> <interface-id> <srcaddr> <dstaddr> <srcport> <dstport> <protocol> <packets> <by...
+2 111122223333 eni-0a1b2c3d4e5f 203.0.113.45 10.0.1.25 51432 443 6 12 1840 1733240000 1733240060 ACCEP...
+2 111122223333 eni-0a1b2c3d4e5f 10.0.1.25 203.0.113.45 443 51432 6 4 240 1733240000 1733240060 REJECT OK
+\end{lstlisting}
+
+\begin{itemize}
+  \item \texttt{protocol = 6} (TCP), \texttt{17} (UDP), \texttt{1} (ICMP).
+  \item \texttt{log-status}: \texttt{OK} (normale), \texttt{NODATA} (nessun traffico nella finestra), \texttt{SKIPDATA} (alcuni record omessi per capacità interna).
+  \item \textbf{Diagnosi istantanea}: la prima riga (\texttt{203.0.113.45:51432 -> 10.0.1.25:443}) è \texttt{ACCEPT}, mentre la risposta (\texttt{10.0.1.25:443 -> 203.0.113.45:51432}) è \texttt{REJECT} $\rightarrow$ \textbf{NACL Stateless} senza regola Outbound \texttt{ALLOW TCP 1024-65535}!
+\end{itemize}
+
+\subsection{Architettura DNS Ibrida: Route 53 Resolver Inbound vs Outbound (ASCII)}
+
+\begin{lstlisting}
+  [On-Premises Data Center]                 [AWS VPC (10.0.0.0/16)]
+  DNS Server (corp.local)                   Route 53 Private Hosted Zone (aws.internal)
+       |                                         ^
+       | (1) Risolve app.aws.internal            |
+       +---- VPN/DX ---> [Inbound Endpoint] -----+
+                              (ENI in VPC)
+
+  [EC2 in VPC] ---> [Route 53 Resolver (.2)]
+                         |
+                         | (2) Forwarding Rule: corp.local
+                         v
+                    [Outbound Endpoint] ---- VPN/DX ---> [On-Premises DNS]
+\end{lstlisting}
+
+\subsection{Comandi AWS CLI Essenziali (Networking, CloudFront, EBS/FinOps)}
+
+\begin{lstlisting}
+# 1. Creare e avviare un'analisi statica con VPC Reachability Analyzer (zero pacchetti live!)
+PATH_ID=$(aws ec2 create-network-insights-path \
+  --source eni-0aaa1111222233334 \
+  --destination eni-0bbb5555666677778 \
+  --protocol tcp \
+  --destination-port 3306 \
+  --query 'NetworkInsightsPath.NetworkInsightsPathId' --output text)
+
+ANALYSIS_ID=$(aws ec2 start-network-insights-analysis \
+  --network-insights-path-id "$PATH_ID" \
+  --query 'NetworkInsightsAnalysis.NetworkInsightsAnalysisId' --output text)
+
+aws ec2 describe-network-insights-analyses \
+  --network-insights-analysis-ids "$ANALYSIS_ID" \
+  --query 'NetworkInsightsAnalyses[0].{Status:Status,PathFound:NetworkPathFound,Explanations:Explanati...
+
+# 2. Migrare online (zero downtime) un volume EBS da gp2 a gp3 con 6000 IOPS e 250 MB/s
+aws ec2 modify-volume \
+  --volume-id vol-0123456789abcdef0 \
+  --volume-type gp3 \
+  --iops 6000 \
+  --throughput 250
+
+# 3. Abilitare T3 Unlimited su un'istanza EC2 in sofferenza di CPUCreditBalance
+aws ec2 modify-instance-credit-specification \
+  --instance-credit-specifications '[{"InstanceId":"i-0123456789abcdef0","CpuCredits":"unlimited"}]'
+
+# 4. Invalidare un percorso specifico su CloudFront (emergenza)
+aws cloudfront create-invalidation \
+  --distribution-id E1A2B3C4D5E6F7 \
+  --paths "/static/app.js" "/index.html"
+
+# 5. Recuperare raccomandazioni EC2 over-provisioned da AWS Compute Optimizer
+aws compute-optimizer get-ec2-instance-recommendations \
+  --filters name=Finding,values=OVER_PROVISIONED \
+  --query 'instanceRecommendations[].{Id:instanceArn,Current:currentInstanceType,Recommended:recommend...
+\end{lstlisting}
+
+\section{6. Trappole d'Esame Frequenti (Domini 5 \& 6)}
+
+\begin{enumerate}
+  \item \textbf{ALB HTTP 502 intermittenti sotto carico}: Spesso causati da \textbf{Keep-Alive Timeout race condition}: il backend chiude la connessione TCP \textit{prima} dell'Idle Timeout dell'ALB (60s). Regola d'oro: imposta il \textbf{Keep-Alive Timeout del backend (Nginx/Node/Apache) più alto} dell'Idle Timeout dell'ALB (es. 65s vs 60s).
+  \item \textbf{Gateway Endpoint vs Interface Endpoint (PrivateLink)}: Solo \textbf{S3} e \textbf{DynamoDB} supportano \textbf{Gateway Endpoints} (gratuiti, funzionano tramite entry nella Route Table, \textbf{non} raggiungibili da on-premises via VPN/DX). Per accedere a S3 da on-premises in modo privato serve un \textbf{S3 Interface Endpoint} (PrivateLink).
+  \item **EBS \texttt{modify-volume} limiti**: Dopo aver modificato un volume EBS (\texttt{gp2} $\rightarrow$ \texttt{gp3} o resize), AWS impone un \textbf{cooldown di 6 ore} prima di poter eseguire una nuova modifica sullo stesso volume; inoltre, dopo un aumento di dimensione, è necessario estendere partizione e filesystem nell'OS (\texttt{growpart} + \texttt{resize2fs}/\texttt{xfs\_growfs}).
+  \item \textbf{S3 Intelligent-Tiering vs Lifecycle Policies}: Se il pattern di accesso è \textbf{imprevedibile o variabile}, usa \textbf{S3 Intelligent-Tiering} (nessuna retrieval fee, sposta automaticamente tra Frequent/Infrequent/Archive Instant Access). Se il pattern è \textbf{prevedibile} (es. archivio dopo 30 giorni, Glacier Deep Archive dopo 180 giorni), usa \textbf{S3 Lifecycle Policies}.
+\end{enumerate}
+
+
+\end{document}

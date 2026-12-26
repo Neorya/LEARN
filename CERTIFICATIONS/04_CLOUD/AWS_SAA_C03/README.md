@@ -63,3 +63,20 @@ Corso completo, approfondito e autosufficiente in italiano per la preparazione a
 2. **Esegui i 3 laboratori** (tutti testabili in locale con Terraform, LocalStack e `/tmp/saa-lab03`) per consolidare la sintassi pratica di VPC, IAM/KMS, S3 WORM/Lifecycle, SQS, Lambda e audit FinOps.
 3. **Svolgi il Mock Exam (26 domande)** cronometrandoti (massimo 2 minuti a domanda) e studia attentamente la spiegazione di *tutte* le opzioni.
 4. **Ripassa con la Study Guide PDF** negli ultimi giorni prima dell'esame.
+
+---
+
+<!-- UNIVERSITY_LECTURES_START -->
+## 🎓 Lezioni Universitarie (Dispense LaTeX→PDF & Slide Beamer 16:9)
+
+Ogni capitolo del corso dispone di **Dispensa Universitaria PDF** e **Slide Beamer 16:9 PDF** (con sorgenti `.tex` in `lezioni/<capitolo>/src_latex/`):
+
+| Lez. | Argomento | Appunti MD | Dispensa PDF | Slide Beamer 16:9 |
+| :---: | :--- | :---: | :---: | :---: |
+| **01** | Capitolo 01 — IAM, Sicurezza, Governance e Crittografia | [MD](./docs/01_IAM_Sicurezza_Crittografia.md) | [Dispensa PDF](./lezioni/01_IAM_Sicurezza_Crittografia/dispensa_01_IAM_Sicurezza_Crittografia.pdf) | [Slide PDF](./lezioni/01_IAM_Sicurezza_Crittografia/slide_01_IAM_Sicurezza_Crittografia.pdf) |
+| **02** | Capitolo 02 — Networking, VPC, Connettività Ibrida e Edge | [MD](./docs/02_Networking_VPC_Connettivita.md) | [Dispensa PDF](./lezioni/02_Networking_VPC_Connettivita/dispensa_02_Networking_VPC_Connettivita.pdf) | [Slide PDF](./lezioni/02_Networking_VPC_Connettivita/slide_02_Networking_VPC_Connettivita.pdf) |
+| **03** | Capitolo 03 — Compute, Load Balancing, Serverless e Container | [MD](./docs/03_Compute_Serverless_Container_Scalabilita.md) | [Dispensa PDF](./lezioni/03_Compute_Serverless_Container_Scalabilita/dispensa_03_Compute_Serverless_Container_Scalabilita.pdf) | [Slide PDF](./lezioni/03_Compute_Serverless_Container_Scalabilita/slide_03_Compute_Serverless_Container_Scalabilita.pdf) |
+| **04** | Capitolo 04 — Storage, Database e Analytics | [MD](./docs/04_Storage_Database_Analytics.md) | [Dispensa PDF](./lezioni/04_Storage_Database_Analytics/dispensa_04_Storage_Database_Analytics.pdf) | [Slide PDF](./lezioni/04_Storage_Database_Analytics/slide_04_Storage_Database_Analytics.pdf) |
+| **05** | Capitolo 05 — Disaccoppiamento, Disaster Recovery e Cost Optimization | [MD](./docs/05_Disaccoppiamento_DR_Cost_Optimization.md) | [Dispensa PDF](./lezioni/05_Disaccoppiamento_DR_Cost_Optimization/dispensa_05_Disaccoppiamento_DR_Cost_Optimization.pdf) | [Slide PDF](./lezioni/05_Disaccoppiamento_DR_Cost_Optimization/slide_05_Disaccoppiamento_DR_Cost_Optimization.pdf) |
+| **06** | Capitolo 99 — Deep Dive Tecnico, Internals, CLI v2, Trappole d'Esame e Playbook di Troubleshooting (SAA-C03) | [MD](./docs/99_DEEP_DIVE_TECNICO_E_SCENARI_ESAME.md) | [Dispensa PDF](./lezioni/99_DEEP_DIVE_TECNICO_E_SCENARI_ESAME/dispensa_99_DEEP_DIVE_TECNICO_E_SCENARI_ESAME.pdf) | [Slide PDF](./lezioni/99_DEEP_DIVE_TECNICO_E_SCENARI_ESAME/slide_99_DEEP_DIVE_TECNICO_E_SCENARI_ESAME.pdf) |
+<!-- UNIVERSITY_LECTURES_END -->

@@ -1,0 +1,222 @@
+\documentclass[11pt,a4paper]{article}
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage[italian]{babel}
+\usepackage{lmodern}
+\usepackage[margin=2.0cm, headheight=15pt]{geometry}
+\usepackage{xcolor}
+\usepackage[most]{tcolorbox}
+\usepackage{listings}
+\usepackage{fancyhdr}
+\usepackage{hyperref}
+\usepackage{booktabs}
+\usepackage{tabularx}
+\usepackage{array}
+\usepackage{enumitem}
+
+\definecolor{navy}{HTML}{0F172A}
+\definecolor{academicblue}{HTML}{1D4ED8}
+\definecolor{tealaccent}{HTML}{0F766E}
+\definecolor{warmorange}{HTML}{C2410C}
+\definecolor{dangerred}{HTML}{B91C1C}
+\definecolor{slate}{HTML}{334155}
+\definecolor{codebg}{HTML}{F8FAFC}
+\definecolor{bluebg}{HTML}{EFF6FF}
+\definecolor{tealbg}{HTML}{F0FDFA}
+\definecolor{warnbg}{HTML}{FFF7ED}
+\definecolor{redbg}{HTML}{FEF2F2}
+
+\hypersetup{colorlinks=true, linkcolor=academicblue, urlcolor=tealaccent}
+\lstset{
+    basicstyle=\ttfamily\footnotesize,
+    backgroundcolor=\color{codebg},
+    frame=single,
+    rulecolor=\color{slate!30},
+    breaklines=true,
+    columns=fullflexible,
+    keepspaces=true,
+    xleftmargin=4pt,
+    xrightmargin=4pt
+}
+
+\pagestyle{fancy}\fancyhf{}
+\fancyhead[L]{\textcolor{slate}{\small\textbf{02 GPU ARCHITECTURE SHADERS AND GRAPHICS APIS --- Lezione 02}}}
+\fancyhead[R]{\textcolor{slate}{\small 02 --- Shaders (GLSL/HLSL/WGSL), SDF, Raymarching, Deriva...}}
+\fancyfoot[C]{\textcolor{slate}{\small Accademia LEARN --- Pagina \thepage}}
+\renewcommand{\headrulewidth}{0.4pt}
+
+\newtcolorbox{defbox}[1]{colback=bluebg, colframe=academicblue, fonttitle=\bfseries, title={#1}, arc=3pt, boxrule=0.8pt, breakable}
+\newtcolorbox{profbox}[1]{colback=tealbg, colframe=tealaccent, fonttitle=\bfseries, title={#1}, arc=3pt, boxrule=0.8pt, breakable}
+\newtcolorbox{trapbox}[1]{colback=redbg, colframe=dangerred, fonttitle=\bfseries, title={#1}, arc=3pt, boxrule=0.8pt, breakable}
+
+\setlength{\parskip}{0.5em}
+\setlength{\parindent}{0pt}
+\setlist[itemize]{leftmargin=1.4em, itemsep=2pt, topsep=3pt}
+\setlist[enumerate]{leftmargin=1.6em, itemsep=2pt, topsep=3pt}
+
+\begin{document}
+
+\begin{tcolorbox}[colback=navy, colframe=navy, coltext=white, arc=4pt, boxrule=0pt, top=11pt, bottom=11pt, left=14pt, right=14pt]
+    {\small\texttt{ACCADEMIA LEARN --- CORSO UNIVERSITARIO: 02 GPU ARCHITECTURE SHADERS AND GRAPHICS APIS}}\\[0.25cm]
+    {\LARGE\bfseries Lezione 02: 02 --- Shaders (GLSL/HLSL/WGSL), SDF, Raymarching, Derivate \& Quad Overdraw}\\[0.25cm]
+    {\small\textcolor{cyan!70!white}{Dispensa Accademica \LaTeX/PDF $\bullet$ Sorgente: \texttt{docs/02\_SHADERS\_SDF\_RAYMARCHING\_AND\_QUADS.md}}}
+\end{tcolorbox}
+
+\tableofcontents
+\vspace{0.35cm}
+
+\section{1. Ecosistema dei Linguaggi Shader e Bytecode Intermedi}
+
+Nessun engine AAA spedisce codice sorgente shader in chiaro agli utenti finali: gli shader vengono precompilati in \textbf{IR (Intermediate Representation)} binarie verificate.
+
+\par\vspace{4pt}
+{\footnotesize
+\begin{tabularx}{\textwidth}{>{\raggedright\arraybackslash}p{0.20\textwidth} >{\raggedright\arraybackslash}p{0.22\textwidth} >{\raggedright\arraybackslash}p{0.24\textwidth} >{\raggedright\arraybackslash}X}
+\toprule
+\textbf{Linguaggio} & \textbf{API Native} & \textbf{Bytecode / IR} & \textbf{Note Architetturali} \\
+\midrule
+\textbf{GLSL} & OpenGL, Vulkan & \textbf{SPIR-V} (via \texttt{glslangValidator} / \texttt{shaderc}) & Sintassi C-like, \texttt{vec3}, \texttt{mat4}, \texttt{layout(binding=...)} \\
+\textbf{HLSL} & DirectX 11/12, Vulkan (via DXC) & \textbf{DXIL} (DX12), DXBC (DX11), \textbf{SPIR-V} & Standard AAA multipiattaforma grazie a \textbf{DXC} (LLVM-based) \\
+\textbf{WGSL} & \textbf{WebGPU} & Compilato dal browser in DXIL/SPIR-V/MSL & Sintassi Rust-like, memory-safe, zero UB \\
+\textbf{MSL} & Apple Metal & Metal AIR (LLVM IR) & C++14-based, puntatori espliciti \texttt{device}/\texttt{threadgroup} \\
+\bottomrule
+\end{tabularx}}
+\par\vspace{4pt}
+\textit{(Slang di NVIDIA sta emergendo come successore moderno di HLSL con generics, moduli e differenziazione automatica.)}
+
+\section{2. Signed Distance Fields (SDF) 2D \& 3D}
+
+Una \textbf{Signed Distance Function} \$f(\textbackslash{}mathbf\{p\}) : \textbackslash{}mathbb\{R\}\^{}3 \textbackslash{}to \textbackslash{}mathbb\{R\}\$ restituisce la \textbf{distanza euclidea minima} dal punto \$\textbackslash{}mathbf\{p\}\$ alla superficie di un oggetto, con segno:
+
+\begin{itemize}
+  \item \$f(\textbackslash{}mathbf\{p\}) > 0\$: punto all'\textbf{esterno}
+  \item \$f(\textbackslash{}mathbf\{p\}) = 0\$: esattamente sulla \textbf{superficie}
+  \item \$f(\textbackslash{}mathbf\{p\}) < 0\$: punto all'\textbf{interno}
+\end{itemize}
+
+\subsection{Primitive Esatte Fondamentali (Inigo Quilez)}
+
+\begin{lstlisting}
+// Sfera centrata in origine di raggio r
+float sdSphere(vec3 p, float r) {
+    return length(p) - r;
+}
+
+// Box di semi-dimensioni b
+float sdBox(vec3 p, vec3 b) {
+    vec3 q = abs(p) - b;
+    return length(max(q, 0.0)) + min(max(q.x, max(q.y, q.z)), 0.0);
+}
+
+// Toro di raggio maggiore t.x e raggio tubo t.y
+float sdTorus(vec3 p, vec2 t) {
+    vec2 q = vec2(length(p.xz) - t.x, p.y);
+    return length(q) - t.y;
+}
+\end{lstlisting}
+
+\subsection{Operatori CSG Booleani, Smooth Blending \& Domain Repetition}
+
+La vera magia delle SDF è combinare forme complesse con una sola riga di matematica:
+
+\begin{itemize}
+  \item \textbf{Unione:} \texttt{min(d1, d2)}
+  \item \textbf{Intersezione:} \texttt{max(d1, d2)}
+  \item **Sottrazione (\texttt{d1 - d2}):** \texttt{max(d1, -d2)}
+  \item **Smooth Minimum (\texttt{smin}, fusione organica polinomiale):**
+\end{itemize}
+
+\begin{lstlisting}
+  float smin(float a, float b, float k) {
+      float h = max(k - abs(a - b), 0.0) / k;
+      return min(a, b) - h * h * k * 0.25;
+  }
+\end{lstlisting}
+
+\begin{itemize}
+  \item \textbf{Domain Repetition (infiniti oggetti in \$O(1)\$!):}
+\end{itemize}
+
+\begin{lstlisting}
+  vec3 q = p - period * round(p / period); // ripete la scena all'infinito!
+\end{lstlisting}
+
+\section{3. Sphere Tracing (Raymarching)}
+
+Per renderizzare una scena SDF senza triangoli si usa lo \textbf{Sphere Tracing} (John C. Hart, 1996): poiché \$f(\textbackslash{}mathbf\{p\})\$ garantisce che non esiste alcuna superficie all'interno della sfera di raggio \$d = f(\textbackslash{}mathbf\{p\})\$, possiamo avanzare lungo il raggio esattamente di \$d\$ in completa sicurezza!
+
+\begin{lstlisting}
+float raymarch(vec3 ro, vec3 rd) {
+    float t = 0.0;
+    for (int i = 0; i < 128; ++i) {
+        vec3 p = ro + rd * t;
+        float d = mapScene(p);
+        if (d < 0.001) return t;   // Colpito!
+        t += d;
+        if (t > 100.0) break;      // Miss (sfondo)
+    }
+    return -1.0;
+}
+
+// Calcolo della normale tramite gradiente al tetraedro (solo 4 valutazioni SDF!)
+vec3 calcNormal(vec3 p) {
+    const float h = 0.0005;
+    const vec2 k = vec2(1.0, -1.0);
+    return normalize(
+        k.xyy * mapScene(p + k.xyy * h) +
+        k.yyx * mapScene(p + k.yyx * h) +
+        k.yxy * mapScene(p + k.yxy * h) +
+        k.xxx * mapScene(p + k.xxx * h)
+    );
+}
+
+// Soft Shadows gratuite con SDF (penombra realistica in un solo raggio!)
+float calcSoftShadow(vec3 ro, vec3 rd, float tmin, float tmax, float k) {
+    float res = 1.0;
+    float t = tmin;
+    for (int i = 0; i < 48 && t < tmax; ++i) {
+        float h = mapScene(ro + rd * t);
+        if (h < 0.001) return 0.0;
+        res = min(res, k * h / t);
+        t += clamp(h, 0.01, 0.25);
+    }
+    return clamp(res, 0.0, 1.0);
+}
+\end{lstlisting}
+
+\begin{profbox}{Nota Accademica}
+\textbf{Uso reale nei motori AAA:} le SDF non servono solo su Shadertoy! \textbf{Unreal Engine 5 (Lumen \& Distance Field Shadows)} usa Global e Mesh SDF 3D in texture volume per calcolare ombre morbide, ambient occlusion e raymarching della Global Illumination in tempo reale!
+\end{profbox}
+
+\section{4. Derivate Schermo (\texttt{dFdx}/\texttt{dFdy}), 2$\times$2 Quads e Quad Overdraw}
+
+Questa è una delle domande \textbf{più frequenti ai colloqui Senior Graphics Programmer}.
+
+\subsection{4.1 Come Funzionano \texttt{dFdx} e \texttt{dFdy} nell'Hardware GPU?}
+
+Le GPU \textbf{non rasterizzano mai singoli pixel isolati}: il rasterizer genera sempre blocchi atomici di \textbf{2$\times$2 pixel chiamati Quads}. I 4 pixel di un Quad risiedono in 4 lane adiacenti dello stesso Warp/Wavefront. Quando uno shader chiama \texttt{dFdx(v)} (o \texttt{ddx(v)} in HLSL) --- oppure implicitamente quando fa un \texttt{texture(tex, uv)} per scegliere il \textbf{Mipmap Level (LoD)}! --- l'hardware calcola la differenza finita tra lane adiacenti del Quad usando istruzioni shuffle intra-warp:
+
+\$\$\textbackslash{}text\{dFdx\}(v) = v\_\{(x+1, y)\} - v\_\{(x, y)\}, \textbackslash{}qquad \textbackslash{}text\{dFdy\}(v) = v\_\{(x, y+1)\} - v\_\{(x, y)\}\$\$
+
+\$\$\textbackslash{}text\{fwidth\}(v) = |\textbackslash{}text\{dFdx\}(v)| + |\textbackslash{}text\{dFdy\}(v)|\$\$
+
+\subsection{4.2 Trappola 1 --- Derivate dentro Branch Non-Uniformi (Undefined Behavior!)}
+
+Se scrivi:
+
+\begin{lstlisting}
+if (somePerPixelCondition) {
+    color = texture(myTex, uv); // PERICOLO! texture() usa dFdx/dFdy impliciti!
+}
+\end{lstlisting}
+
+Se un pixel del Quad 2$\times$2 entra nell'\texttt{if} e il suo vicino \textbf{no}, la lane inattiva non aggiorna \texttt{uv} e la derivata \texttt{dFdx(uv)} leggerà spazzatura producendo \textbf{artefatti a blocchi 2$\times$2 (mipmaps corrotti)}! \textbf{Soluzione:} calcolare le derivate \textit{fuori} dal branch e usare \texttt{textureGrad(myTex, uv, ddx, ddy)} o \texttt{textureLod(myTex, uv, 0.0)}.
+
+\subsection{4.3 Trappola 2 --- Helper Lanes e Quad Overdraw}
+
+Cosa accade sul bordo di un triangolo che copre solo \textbf{1 pixel} di un Quad 2$\times$2? La GPU lancia comunque il Fragment Shader su \textbf{tutti e 4 i pixel} del Quad! Gli altri 3 pixel sono \textbf{Helper Lanes} (eseguono lo shader solo per fornire valori validi a \texttt{dFdx}/\texttt{dFdy}, poi i loro risultati vengono scartati prima del ROP).
+
+\textbf{Conseguenza devastante (Quad Overdraw):} se renderizzi una mesh ad altissima densità lontana dalla camera senza \textbf{LOD} (triangoli grandi 1--2 pixel), fino al \textbf{75\% della potenza ALU della GPU viene sprecato in Helper Lanes}! Inoltre, se 4 micro-triangoli cadono nello stesso Quad 2$\times$2, quel Quad viene eseguito \textbf{4 volte} (overdraw 4$\times$). Ecco perché Unreal Engine 5 \textbf{Nanite} usa un \textit{Software Compute Rasterizer} per i micro-triangoli (evitando i Quad 2$\times$2 hardware!) e lascia alla pipeline hardware solo i triangoli grandi!
+
+
+\end{document}

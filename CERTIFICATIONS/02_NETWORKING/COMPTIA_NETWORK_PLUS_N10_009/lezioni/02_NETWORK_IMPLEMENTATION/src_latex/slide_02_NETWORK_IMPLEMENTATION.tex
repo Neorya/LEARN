@@ -1,0 +1,167 @@
+\documentclass[aspectratio=169,10pt]{beamer}
+\usetheme{Madrid}
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage[italian]{babel}
+\usepackage{lmodern}
+\usepackage{booktabs}
+\usepackage{tabularx}
+\usepackage{array}
+\usepackage{xcolor}
+\usepackage{listings}
+
+\definecolor{navy}{HTML}{0F172A}
+\definecolor{academicblue}{HTML}{1D4ED8}
+\definecolor{tealaccent}{HTML}{0F766E}
+\definecolor{warmorange}{HTML}{C2410C}
+\definecolor{softbg}{HTML}{F1F5F9}
+
+\setbeamercolor{palette primary}{bg=navy,fg=white}
+\setbeamercolor{palette secondary}{bg=academicblue,fg=white}
+\setbeamercolor{palette tertiary}{bg=tealaccent,fg=white}
+\setbeamercolor{structure}{fg=academicblue}
+\setbeamercolor{frametitle}{bg=navy,fg=white}
+\setbeamercolor{title}{bg=navy,fg=white}
+\setbeamercolor{block title}{bg=academicblue,fg=white}
+\setbeamercolor{block body}{bg=softbg,fg=black}
+\setbeamercolor{block title example}{bg=tealaccent,fg=white}
+\setbeamercolor{block title alerted}{bg=warmorange,fg=white}
+\setbeamertemplate{navigation symbols}{}
+
+\lstset{
+    basicstyle=\ttfamily\scriptsize,
+    backgroundcolor=\color{softbg},
+    frame=single,
+    rulecolor=\color{navy!25},
+    breaklines=true,
+    columns=fullflexible
+}
+
+\title[COMPTIA NETWORK PLUS N10 0 --- Lez. 02]{Lezione 02: Dominio 2: Network Implementation (20\%)}
+\subtitle{Corso Universitario --- COMPTIA NETWORK PLUS N10 009}
+\author[Accademia LEARN]{Accademia LEARN}
+\institute[LEARN]{Materiale Didattico Ufficiale}
+\date{A.A. 2026/2027}
+
+\begin{document}
+
+\begin{frame}
+    \titlepage
+\end{frame}
+
+\begin{frame}{Agenda della Lezione 02}
+    \begin{enumerate}
+        \item 1. Routing Statico, Dinamico, FHRP e NAT
+        \item 2. Switching Avanzato: VLAN, Trunking, STP, LACP, PoE e SPAN
+        \item 3. Reti Wireless (Wi-Fi --- IEEE 802.11)
+        \item 4. Installazioni Fisiche, Data Center e Infrastruttura
+    \end{enumerate}
+\end{frame}
+
+\begin{frame}[fragile,allowframebreaks]{Inquadramento e Obiettivi}
+Il Dominio 2 (20\% dell'esame N10-009) riguarda l'implementazione pratica delle tecnologie di routing, switching, wireless e installazione fisica delle infrastrutture di rete.\par\smallskip
+\end{frame}
+
+\begin{frame}[fragile,allowframebreaks]{1. Routing Statico, Dinamico, FHRP e NAT}
+\medskip\textbf{\textcolor{academicblue}{Categorie di Protocolli di Routing Dinamico}}\par\smallskip
+\begin{enumerate}
+  \item \textbf{Distance Vector (es. RIP):} Annuncia l'intera tabella ai vicini usando l'\textbf{Hop Count} (max 15 hop, 16 = irraggiungibile). Convergenza lenta, obsoleto.
+  \item \textbf{Advanced Distance Vector / Hybrid (EIGRP):} Usa metrica composita (Bandwidth + Delay), algoritmo \textbf{DUAL}, convergenza velocissima.
+  \item \textbf{Link-State (OSPF, IS-IS):} Ogni router conosce la topologia completa dell'area (\textbf{LSDB}) e calcola il percorso migliore con l'algoritmo \textbf{SPF (Dijkstra)} basandosi sul \textbf{Costo} (banda). Supporta architetture gerarchiche ad Aree (Area 0 = Backbone).
+  \item \textbf{Path Vector (BGP --- Border Gateway Protocol, TCP 179):} È l'unico \textbf{EGP (Exterior Gateway Protocol)} che fa funzionare Internet tra \textbf{Autonomous Systems (AS)}. Sceglie i percorsi in base ad attributi/policy (\textbf{AS-Path}, Local Preference, MED) anziché la sola velocità.
+\end{enumerate}
+\medskip\textbf{\textcolor{academicblue}{Administrative Distance, Route Selection e FHRP}}\par\smallskip
+\begin{itemize}
+  \item \textbf{Selezione percorso:} 1) \textbf{Longest Prefix Match} (subnet più specifica) $\rightarrow$ 2) \textbf{Administrative Distance} più bassa (Connected 0, Static 1, eBGP 20, EIGRP 90, OSPF 110, RIP 120) $\rightarrow$ 3) \textbf{Metrica} più bassa.
+  \item \textbf{Default Route:} \texttt{0.0.0.0/0} (IPv4) o \texttt{::/0} (IPv6) --- cattura tutto il traffico verso destinazioni sconosciute.
+  \item \textbf{FHRP (First Hop Redundancy Protocol):} Fornisce un \textbf{Virtual IP (VIP)} condiviso tra due o più router gateway:
+  \item \textbf{VRRP:} Standard aperto IETF (\texttt{Master / Backup}).
+  \item \textbf{HSRP:} Proprietario Cisco (\texttt{Active / Standby}).
+  \item \textbf{CARP:} Alternativa open-source (BSD/pfSense).
+  \item \textbf{NAT / PAT:}
+  \item \textbf{SNAT (Source NAT) / PAT (Overload):} Molti host privati escono su Internet condividendo 1 IP pubblico grazie alle porte sorgente.
+  \item \textbf{DNAT (Destination NAT / Port Forwarding):} Espone un servizio interno (es. porta 443 di un web server LAN) su un IP pubblico.
+\end{itemize}
+\end{frame}
+
+\begin{frame}[fragile,allowframebreaks]{2. Switching Avanzato: VLAN, Trunking, STP, LACP, PoE e SPAN}
+\medskip\textbf{\textcolor{academicblue}{VLAN e 802.1Q Trunking}}\par\smallskip
+\begin{itemize}
+  \item Una \textbf{VLAN} isola i \textbf{domini di broadcast} a Layer 2 migliorando sicurezza e prestazioni.
+  \item \textbf{Access Port:} Appartiene a una sola VLAN dati (più eventuale \textbf{Voice VLAN} per telefono IP); i frame verso il PC sono \textit{untagged}.
+  \item \textbf{Trunk Port (IEEE 802.1Q):} Trasporta più VLAN simultaneamente aggiungendo un tag di 4 byte. I frame della \textbf{Native VLAN} viaggiano \textit{untagged} (deve coincidere su entrambi gli estremi!).
+  \item \textbf{Inter-VLAN Routing:} Avviene tramite un \textbf{Router-on-a-Stick} (subinterface dot1Q) o uno \textbf{Switch Layer 3} con \textbf{SVI (Switched Virtual Interfaces)}.
+\end{itemize}
+\medskip\textbf{\textcolor{academicblue}{Spanning Tree Protocol (STP 802.1D / RSTP 802.1w)}}\par\smallskip
+Previene i \textbf{Switching Loop} (Broadcast Storm e MAC flapping) bloccando logicamente i percorsi ridondanti:\par\smallskip
+\begin{itemize}
+  \item Elegge un \textbf{Root Bridge} (Bridge ID più basso = Priority + MAC).
+  \item \textbf{RSTP (802.1w)} riduce la convergenza da 30--50s a \textbf{1--2 secondi} usando gli stati \textit{Discarding, Learning, Forwarding}.
+  \item \textbf{PortFast / Edge Port:} Porta verso endpoint che salta subito in Forwarding. \textbf{BPDU Guard:} Disabilita la porta se riceve un BPDU imprevisto. \textbf{Root Guard:} Impedisce che uno switch non autorizzato diventi Root Bridge.
+\end{itemize}
+\medskip\textbf{\textcolor{academicblue}{Link Aggregation (LACP --- IEEE 802.3ad / 802.1AX)}}\par\smallskip
+Combina più porte fisiche in un unico link logico (\textbf{LAG / Port-Channel}) per aumentare il throughput aggregato e fornire failover automatico senza blocchi STP. Modalità LACP: \texttt{Active} + \texttt{Active} oppure \texttt{Active} + \texttt{Passive}.\par\smallskip
+\medskip\textbf{\textcolor{academicblue}{Altre Funzioni Switch Essenziali}}\par\smallskip
+\begin{itemize}
+  \item \textbf{PoE (Power over Ethernet):} Alimenta AP, telefoni IP e telecamere sul cavo Ethernet:
+  \item \texttt{802.3af} (PoE): 15.4 W | \texttt{802.3at} (PoE+): 30 W | \texttt{802.3bt} (PoE++): 60 W (Type 3) / 90--100 W (Type 4).
+  \item \textbf{Budget PoE:} Verifica sempre che la potenza totale richiesta dai dispositivi non superi il budget dell'alimentatore dello switch!
+  \item \textbf{Port Mirroring (SPAN / RSPAN):} Copia il traffico di una o più porte/VLAN verso una porta collegata a un analizzatore (Wireshark) o un \textbf{IDS}.
+  \item \textbf{Jumbo Frames:} Aumentano l'MTU fino a \textbf{9000 byte} per ridurre l'overhead CPU nei Data Center/storage (devono essere abilitati \textbf{end-to-end} su tutti gli switch e NIC, altrimenti i pacchetti vengono scartati!).
+  \item \textbf{LLDP / CDP:} Protocolli Layer 2 di scoperta dei dispositivi vicini (LLDP = standard aperto 802.1AB; CDP = Cisco).
+\end{itemize}
+\end{frame}
+
+\begin{frame}[fragile,allowframebreaks]{3. Reti Wireless (Wi-Fi --- IEEE 802.11)}
+\medskip\textbf{\textcolor{academicblue}{Evoluzione degli Standard 802.11}}\par\smallskip
+\par\vspace{4pt}
+{\scriptsize
+\begin{tabularx}{\textwidth}{>{\raggedright\arraybackslash}p{0.16\textwidth} >{\raggedright\arraybackslash}X >{\raggedright\arraybackslash}X >{\raggedright\arraybackslash}X >{\raggedright\arraybackslash}X}
+\toprule
+\textbf{Standard} & \textbf{Nome Wi-Fi} & \textbf{Banda (GHz)} & \textbf{Velocità Teorica Max} & \textbf{Tecnologie Chiave} \\
+\midrule
+\textbf{802.11a} & Wi-Fi 2 & 5 GHz & 54 Mbps & OFDM \\
+\textbf{802.11b / g} & Wi-Fi 1 / 3 & 2.4 GHz & 11 / 54 Mbps & DSSS (b) / OFDM (g) \\
+\textbf{802.11n} & \textbf{Wi-Fi 4} & 2.4 \& 5 GHz & 600 Mbps & \textbf{MIMO}, Channel Bonding (40 MHz) \\
+\textbf{802.11ac} & \textbf{Wi-Fi 5} & \textbf{Solo 5 GHz} & \textasciitilde{}6.9 Gbps & \textbf{MU-MIMO} (downlink), 80/160 MHz \\
+\textbf{802.11ax} & \textbf{Wi-Fi 6 / 6E} & 2.4, 5 \& \textbf{6 GHz (6E)} & \textasciitilde{}9.6 Gbps & \textbf{OFDMA}, MU-MIMO bi-dir, BSS Coloring, WPA3 \\
+\textbf{802.11be} & \textbf{Wi-Fi 7} & 2.4, 5 \& 6 GHz & \textasciitilde{}46 Gbps & Canali 320 MHz, MLO (Multi-Link Operation) \\
+\bottomrule
+\end{tabularx}}
+\par\vspace{4pt}
+\medskip\textbf{\textcolor{academicblue}{Canali, Bande, Antenne e Progettazione RF}}\par\smallskip
+\begin{itemize}
+  \item \textbf{2.4 GHz:} Solo \textbf{3 canali non sovrapposti: 1, 6, 11} (20 MHz). Maggiore penetrazione muri, ma forte congestione (microonde, Bluetooth).
+  \item \textbf{5 GHz:} Oltre 20 canali non sovrapposti (alcuni \textbf{DFS} condivisi con radar meteo/aeroportuali). \textbf{6 GHz:} Spettro pulito per Wi-Fi 6E/7.
+  \item \textbf{Channel Bonding:} Unisce canali adiacenti (40/80/160 MHz) per raddoppiare la banda, ma riduce il numero di canali disponibili e aumenta il rischio di interferenza (\textit{Co-Channel} e \textit{Adjacent-Channel Interference}).
+  \item \textbf{Metriche RF:}
+  \item \textbf{RSSI (Received Signal Strength Indicator):} Potenza del segnale in dBm (es. \texttt{-55 dBm} è ottimo; \texttt{-80 dBm} è scarso).
+  \item \textbf{SNR (Signal-to-Noise Ratio):} Differenza tra segnale e rumore di fondo (es. segnale \texttt{-60 dBm}, rumore \texttt{-90 dBm} $\rightarrow$ SNR = \texttt{30 dB}, ottimo; sotto \texttt{20 dB} prestazioni degradate).
+  \item \textbf{Tipi di Antenne:}
+  \item \textbf{Omnidirezionale:} Irradia a 360\textdegree{} sul piano orizzontale (ideale per uffici aperti e soffitti).
+  \item \textbf{Direzionale (Yagi, Parabolica, Patch/Panel):} Concentra il segnale in un fascio stretto per link \textbf{Point-to-Point} tra edifici o corridoi lunghi.
+  \item \textbf{Sicurezza e Accesso Wi-Fi:} \textbf{WPA3-Personal (SAE)}, \textbf{WPA3-Enterprise (802.1X/RADIUS)}, \textbf{Captive Portal} (pagina web di login/accettazione per reti Guest), \textbf{Site Survey} (attivo/passivo/predittivo per mappare copertura e zone morte).
+\end{itemize}
+\end{frame}
+
+\begin{frame}[fragile,allowframebreaks]{4. Installazioni Fisiche, Data Center e Infrastruttura}
+\begin{itemize}
+  \item \textbf{MDF (Main Distribution Frame):} Sala server/armadio principale dove arrivano i collegamenti WAN dell'ISP (Demarcation Point) e risiedono i core switch/router.
+  \item \textbf{IDF (Intermediate Distribution Frame):} Armadi di piano collegati all'MDF tramite dorsali (\textit{backbone}) in fibra ottica.
+  \item \textbf{Demarcation Point (Demarc):} Confine fisico di responsabilità tra il provider (ISP) e la rete del cliente.
+  \item **Rack (Unità \texttt{1U} = 1.75 pollici / 4.45 cm):\textbf{ Patch panel, cable management, }PDU\textbf{ (Power Distribution Unit), }UPS\textbf{ (Uninterruptible Power Supply --- batteria tampone), }ATS** (Automatic Transfer Switch) per alimentatori ridondanti.
+  \item \textbf{Controllo Ambientale Data Center:} \textbf{HVAC} (temperatura 18--27\textdegree{}C, umidità relativa 40--60\% per evitare sia condensa sia scariche elettrostatiche \textbf{ESD}), corridoi caldi/freddi (\textbf{Hot Aisle / Cold Aisle Containment}), sensori di temperatura/allagamento, sistemi antincendio a gas inerte (es. FM-200 / Halon-free).
+\end{itemize}
+\end{frame}
+
+\begin{frame}{Riepilogo e Prossimi Passi}
+    \begin{exampleblock}{Metodo di Studio Universitario}
+        \begin{enumerate}
+            \item Rileggi la \textbf{Dispensa PDF} completa e gli appunti Markdown del capitolo.
+            \item Esegui i laboratori pratici nella cartella \texttt{labs/} del corso.
+            \item Mettiti alla prova con i quesiti in \texttt{exam\_prep/} (se presenti) e consulta i testi in \texttt{BOOKS\_FREE\_PDF/}.
+        \end{enumerate}
+    \end{exampleblock}
+\end{frame}
+
+\end{document}

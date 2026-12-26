@@ -1,0 +1,229 @@
+\documentclass[11pt,a4paper]{article}
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage[italian]{babel}
+\usepackage{lmodern}
+\usepackage[margin=2.0cm, headheight=15pt]{geometry}
+\usepackage{xcolor}
+\usepackage[most]{tcolorbox}
+\usepackage{listings}
+\usepackage{fancyhdr}
+\usepackage{hyperref}
+\usepackage{booktabs}
+\usepackage{tabularx}
+\usepackage{array}
+\usepackage{enumitem}
+
+\definecolor{navy}{HTML}{0F172A}
+\definecolor{academicblue}{HTML}{1D4ED8}
+\definecolor{tealaccent}{HTML}{0F766E}
+\definecolor{warmorange}{HTML}{C2410C}
+\definecolor{dangerred}{HTML}{B91C1C}
+\definecolor{slate}{HTML}{334155}
+\definecolor{codebg}{HTML}{F8FAFC}
+\definecolor{bluebg}{HTML}{EFF6FF}
+\definecolor{tealbg}{HTML}{F0FDFA}
+\definecolor{warnbg}{HTML}{FFF7ED}
+\definecolor{redbg}{HTML}{FEF2F2}
+
+\hypersetup{colorlinks=true, linkcolor=academicblue, urlcolor=tealaccent}
+\lstset{
+    basicstyle=\ttfamily\footnotesize,
+    backgroundcolor=\color{codebg},
+    frame=single,
+    rulecolor=\color{slate!30},
+    breaklines=true,
+    columns=fullflexible,
+    keepspaces=true,
+    xleftmargin=4pt,
+    xrightmargin=4pt
+}
+
+\pagestyle{fancy}\fancyhf{}
+\fancyhead[L]{\textcolor{slate}{\small\textbf{AWS IOT SPECIALTY --- Lezione 04}}}
+\fancyhead[R]{\textcolor{slate}{\small Dominio 4 --- Industrial IoT, Fleet Management \& Observab...}}
+\fancyfoot[C]{\textcolor{slate}{\small Accademia LEARN --- Pagina \thepage}}
+\renewcommand{\headrulewidth}{0.4pt}
+
+\newtcolorbox{defbox}[1]{colback=bluebg, colframe=academicblue, fonttitle=\bfseries, title={#1}, arc=3pt, boxrule=0.8pt, breakable}
+\newtcolorbox{profbox}[1]{colback=tealbg, colframe=tealaccent, fonttitle=\bfseries, title={#1}, arc=3pt, boxrule=0.8pt, breakable}
+\newtcolorbox{trapbox}[1]{colback=redbg, colframe=dangerred, fonttitle=\bfseries, title={#1}, arc=3pt, boxrule=0.8pt, breakable}
+
+\setlength{\parskip}{0.5em}
+\setlength{\parindent}{0pt}
+\setlist[itemize]{leftmargin=1.4em, itemsep=2pt, topsep=3pt}
+\setlist[enumerate]{leftmargin=1.6em, itemsep=2pt, topsep=3pt}
+
+\begin{document}
+
+\begin{tcolorbox}[colback=navy, colframe=navy, coltext=white, arc=4pt, boxrule=0pt, top=11pt, bottom=11pt, left=14pt, right=14pt]
+    {\small\texttt{ACCADEMIA LEARN --- CORSO UNIVERSITARIO: AWS IOT SPECIALTY}}\\[0.25cm]
+    {\LARGE\bfseries Lezione 04: Dominio 4 --- Industrial IoT, Fleet Management \& Observability (16\%)}\\[0.25cm]
+    {\small\textcolor{cyan!70!white}{Dispensa Accademica \LaTeX/PDF $\bullet$ Sorgente: \texttt{docs/04\_industrial\_iot\_fleet\_observability.md}}}
+\end{tcolorbox}
+
+\tableofcontents
+\vspace{0.35cm}
+
+\section{1. AWS IoT SiteWise (Industrial IoT \& OPC-UA)}
+
+\textbf{AWS IoT SiteWise} è il servizio gestito progettato per raccogliere, modellare, archiviare e visualizzare dati provenienti da impianti industriali (fabbriche, turbine eoliche, raffinerie, linee di assemblaggio) tramite protocolli OT come \textbf{OPC-UA}, \textbf{Modbus TCP} ed \textbf{EtherNet/IP}.
+
+\begin{lstlisting}
+[PLC / SCADA / Historian (OPC-UA)]
+               |
+               v
++---------------------------------------+
+|  AWS IoT SiteWise Edge Gateway        |  <-- gira come componente su Greengrass v2
+|  (Data Collector + Local Processing)  |      (buffer locale se WAN offline)
++------------------+--------------------+
+                   | HTTPS / MQTT (Stream Manager)
+                   v
++---------------------------------------+
+|         AWS IoT SiteWise Cloud        |
+|  - Asset Models & Hierarchies         |
+|  - Measurements, Attributes,          |
+|    Transforms & Metrics (OEE, Avg)    |
+|  - Hot / Cold Storage Tiering (S3)    |
++-------+-----------------------+-------+
+        |                       |
+        v                       v
+ [SiteWise Monitor /      [AWS IoT TwinMaker /
+  Amazon Managed Grafana]  IoT Events / IoT Core]
+\end{lstlisting}
+
+\subsection{I 4 Tipi di Proprietà negli Asset Models di SiteWise}
+
+\begin{enumerate}
+  \item \textbf{Attributes}: dati statici o raramente modificati (es. \texttt{SerialNumber}, \texttt{Manufacturer}, \texttt{RatedPowerKW}).
+  \item \textbf{Measurements}: flussi raw provenienti dai sensori/OPC-UA (es. \texttt{TempCelsius}, \texttt{MotorRPM}).
+  \item \textbf{Transforms}: formule matematiche punto-per-punto applicate in real-time ai measurement (es. conversione \texttt{temp\_f = temp\_c * 1.8 + 32}).
+  \item \textbf{Metrics}: aggregazioni su finestre temporali (es. \texttt{avg(TempCelsius)} ogni 5 minuti, calcolo \textbf{OEE --- Overall Equipment Effectiveness}) che possono aggregare anche i dati degli \textbf{asset figli} tramite \textbf{Hierarchies} (es. \texttt{Factory -> ProductionLine -> CNC\_Machine}).
+\end{enumerate}
+
+\begin{lstlisting}
+# Creare un Asset Model industriale in AWS IoT SiteWise
+aws iotsitewise create-asset-model \
+  --asset-model-name "WindTurbineModel" \
+  --asset-model-properties '[
+    {
+      "name": "BladeRPM",
+      "dataType": "DOUBLE",
+      "unit": "RPM",
+      "type": { "measurement": {} }
+    },
+    {
+      "name": "AvgRPM_5m",
+      "dataType": "DOUBLE",
+      "unit": "RPM",
+      "type": {
+        "metric": {
+          "expression": "avg(rpm)",
+          "variables": [{ "name": "rpm", "value": { "propertyId": "BladeRPM" } }],
+          "window": { "tumbling": { "interval": "5m" } }
+        }
+      }
+    }
+  ]'
+\end{lstlisting}
+
+\begin{profbox}{Nota Accademica}
+\textbf{Trappola d'esame}:
+
+- Per visualizzare dashboard industriali per operatori di stabilimento \textbf{senza scrivere codice frontend} e autenticati via IAM Identity Center (SSO), usa \textbf{AWS IoT SiteWise Monitor} (Portals) oppure \textbf{Amazon Managed Grafana} con plugin nativo SiteWise.
+
+- Per gemelli digitali \textbf{3D} che combinano dati SiteWise + video Kinesis Video Streams + modelli CAD/Matterport, la risposta è \textbf{AWS IoT TwinMaker}.
+\end{profbox}
+
+\section{2. AWS IoT FleetWise (Automotive \& Connected Vehicles)}
+
+\textbf{AWS IoT FleetWise} è specializzato per flotte di veicoli connessi (automotive, camion, flotte agricole) che generano enormi volumi di segnali sul bus \textbf{CAN (Controller Area Network) / OBD-II / SOME/IP}:
+
+\begin{itemize}
+  \item \textbf{Edge Agent for AWS IoT FleetWise}: gira sul gateway/telematica di bordo e \textbf{decodifica i frame binari CAN} usando file \textbf{DBC (Database CAN)} caricati nel cloud.
+  \item \textbf{Signal Catalog}: vocabolario standardizzato (basato su \textbf{COVESA VSS --- Vehicle Signal Specification}, es. \texttt{Vehicle.Speed}, \texttt{Vehicle.Powertrain.TractionBattery.StateOfCharge}).
+  \item \textbf{Campaigns (Intelligent Data Collection)}: invece di inviare tutta la telemetria CAN in continuo (costosissimo su rete cellulare 4G/5G!), definisce \textbf{raccolta condizionale (Condition-based)} --- es. "invia 30 secondi di dati ad alta frequenza \textit{solo quando} \texttt{BrakePressure > 80\% AND ABS\_Active == true}".
+  \item Destinazioni supportate: \textbf{Amazon Timestream}, \textbf{Amazon S3} (Parquet/JSON), \textbf{Amazon Managed Streaming for Apache Kafka (MSK)}.
+\end{itemize}
+
+\section{3. AWS IoT Device Management: Jobs, Fleet Indexing \& Secure Tunneling}
+
+\subsection{AWS IoT Jobs per Rollout OTA e Comandi Remoti su Scala}
+
+Un \textbf{IoT Job} definisce operazioni remote (es. aggiornamento firmware, riavvio, rotazione certificati, esecuzione script) verso singoli Thing o \textbf{Thing Groups} (Static o Dynamic).
+
+\par\vspace{4pt}
+{\footnotesize
+\begin{tabularx}{\textwidth}{>{\raggedright\arraybackslash}p{0.32\textwidth} >{\raggedright\arraybackslash}X}
+\toprule
+\textbf{Parametro Job} & \textbf{Opzioni \& Comportamento} \\
+\midrule
+**\texttt{targetSelection}** & \texttt{SNAPSHOT} (eseguito una volta sui membri attuali del gruppo, poi termina) vs **\texttt{CONTINUOUS}** (rimane attivo e si applica automaticamente anche a nuovi device che entrano nel Dynamic Thing Group!) \\
+**\texttt{jobExecutionsRolloutConfig}** & Controlla la velocità del rollout: \texttt{maximumPerMinute} oppure **\texttt{exponentialRate}** (\texttt{baseRatePerMinute}, \texttt{incrementFactor}, \texttt{rateIncreaseCriteria}) per \textbf{canary / phased rollout} \\
+**\texttt{abortConfig}** & Interrompe automaticamente l'intero rollout se la percentuale di fallimenti supera una soglia (es. \texttt{failureType: FAILED}, \texttt{thresholdPercentage: 5.0}, \texttt{minNumberOfExecutedThings: 20}) \\
+**\texttt{timeoutConfig}** & \texttt{inProgressTimeoutInMinutes}: marca l'esecuzione come \texttt{TIMED\_OUT} se il device non aggiorna lo stato entro N minuti \\
+\textbf{Presigned S3 URLs} & Inserendo \texttt{\$\{aws:iot:s3-presigned-url:https://s3.region.amazonaws.com/bucket/key\}} nel Job Document, AWS genera URL temporanei al volo per ogni dispositivo senza dare credenziali S3 permanenti \\
+\bottomrule
+\end{tabularx}}
+\par\vspace{4pt}
+\begin{lstlisting}
+# Creare un IoT Job CONTINUOUS con rollout esponenziale e abort automatico
+aws iot create-job \
+  --job-id firmware-rollout-2026-q4 \
+  --targets arn:aws:iot:eu-west-1:123456789012:thinggroup/outdated-firmware-v1 \
+  --document-source https://s3.eu-west-1.amazonaws.com/my-jobs-bucket/ota-doc.json \
+  --target-selection CONTINUOUS \
+  --job-executions-rollout-config '{
+    "exponentialRate": {
+      "baseRatePerMinute": 50,
+      "incrementFactor": 2.0,
+      "rateIncreaseCriteria": { "numberOfSucceededThings": 100 }
+    }
+  }' \
+  --abort-config '{
+    "criteriaList": [{
+      "failureType": "FAILED",
+      "action": "CANCEL",
+      "thresholdPercentage": 5.0,
+      "minNumberOfExecutedThings": 50
+    }]
+  }' \
+  --timeout-config '{"inProgressTimeoutInMinutes": 30}'
+\end{lstlisting}
+
+\subsection{Fleet Indexing \& Fleet Hub}
+
+\begin{itemize}
+  \item \textbf{Fleet Indexing}: indicizza in near real-time Registry (attributi, Thing Groups), Device Shadows, \textbf{Device Connectivity} (\texttt{connectivity.connected:true}), e \textbf{Device Defender violations}. Abilita ricerche complesse (\texttt{search-index}), aggregazioni (\texttt{get-statistics}, \texttt{get-cardinality}, \texttt{get-percentiles}) e i \textbf{Dynamic Thing Groups}.
+  \item \textbf{Secure Tunneling}: crea un tunnel bidirezionale cifrato TLS tramite un proxy gestito AWS per fare \textbf{SSH / RDP / VNC} su dispositivi dietro \textbf{firewall NAT aziendali} senza aprire porte in ingresso sul firewall locale! Il device riceve il token via topic riservato \texttt{\$aws/things/<thingName>/tunnels/notify} e apre una connessione in uscita sulla porta \texttt{443}.
+\end{itemize}
+
+\section{4. AWS IoT Events \& Observability (CloudWatch)}
+
+\subsection{AWS IoT Events (Macchine a Stati Finiti Gestite)}
+
+\textbf{AWS IoT Events} rileva pattern complessi e guasti provenienti da più sensori/sorgenti utilizzando \textbf{Detector Models} (macchine a stati finiti --- FSM):
+
+\begin{itemize}
+  \item \textbf{Inputs}: schemi JSON che ricevono dati da IoT Core Rules, SiteWise, o API \texttt{BatchPutMessage}.
+  \item \textbf{Detector Model}: definisce \textbf{States} (es. \texttt{Normal}, \texttt{Warning}, \texttt{Critical}), \textbf{Events} (\texttt{onEnter}, \texttt{onInput}, \texttt{onExit}), \textbf{Timers} (es. "se resta in stato \texttt{Warning} per > 10 minuti senza tornare normale, transita a \texttt{Critical}") e \textbf{Actions} (SNS, Lambda, IoT Core Republish, DynamoDB, SQS, \textbf{Alarm Models}).
+  \item Ogni \texttt{keyValue} (es. \texttt{motorId}) istanzia automaticamente un \textbf{Detector} isolato con il proprio stato e timer!
+\end{itemize}
+
+\begin{profbox}{Nota Accademica}
+\textbf{Trappola d'esame}: Quando lo scenario chiede di generare un allarme \textbf{solo se una condizione persiste per N minuti} (es. "temperatura > 90\textdegree{}C per 3 letture consecutive o per 15 minuti continui") o di tracciare transizioni di stato stateful (\texttt{Normal -> Overheating -> Shutdown}) per migliaia di macchinari, scegli \textbf{AWS IoT Events} (non una semplice IoT Core Rule, che è stateless!).
+\end{profbox}
+
+\subsection{Observability con Amazon CloudWatch}
+
+\begin{itemize}
+  \item \textbf{AWS IoT Core Logging} (\texttt{set-v2-logging-options}): invia log JSON strutturati a \textbf{CloudWatch Logs} (\texttt{AWSIotLogsV2}) con livelli \texttt{ERROR}, \texttt{WARN}, \texttt{INFO}, \texttt{DEBUG}. È possibile impostare un livello globale \texttt{WARN} e attivare \texttt{DEBUG} \textbf{solo per un singolo Thing Group} (\texttt{set-v2-logging-level --target-type THING\_GROUP}) per fare troubleshooting senza esplodere i costi CloudWatch!
+  \item \textbf{Metriche CloudWatch chiave}:
+  \item \texttt{Connect.AuthError} / \texttt{Connect.ClientError}: picchi indicano certificati scaduti/revocati o policy errate.
+  \item \texttt{RuleMessageThrottled} / \texttt{Failure}: indica downstream lento o permessi IAM mancanti sulla Rule.
+  \item \texttt{PublishIn.Throttle}: dispositivo che supera i limiti di rate per connessione (default 100 msg/sec per connessione).
+  \item \textbf{Lifecycle Events}: AWS IoT Core pubblica automaticamente su \texttt{\$aws/events/presence/connected/<clientId>} e \texttt{disconnected/<clientId>} (utile per audit o aggiornare lo stato di connettività in DynamoDB).
+\end{itemize}
+
+
+\end{document}

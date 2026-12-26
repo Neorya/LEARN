@@ -1,0 +1,266 @@
+\documentclass[11pt,a4paper]{article}
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage[italian]{babel}
+\usepackage{lmodern}
+\usepackage[margin=2.0cm, headheight=15pt]{geometry}
+\usepackage{xcolor}
+\usepackage[most]{tcolorbox}
+\usepackage{listings}
+\usepackage{fancyhdr}
+\usepackage{hyperref}
+\usepackage{booktabs}
+\usepackage{tabularx}
+\usepackage{array}
+\usepackage{enumitem}
+
+\definecolor{navy}{HTML}{0F172A}
+\definecolor{academicblue}{HTML}{1D4ED8}
+\definecolor{tealaccent}{HTML}{0F766E}
+\definecolor{warmorange}{HTML}{C2410C}
+\definecolor{dangerred}{HTML}{B91C1C}
+\definecolor{slate}{HTML}{334155}
+\definecolor{codebg}{HTML}{F8FAFC}
+\definecolor{bluebg}{HTML}{EFF6FF}
+\definecolor{tealbg}{HTML}{F0FDFA}
+\definecolor{warnbg}{HTML}{FFF7ED}
+\definecolor{redbg}{HTML}{FEF2F2}
+
+\hypersetup{colorlinks=true, linkcolor=academicblue, urlcolor=tealaccent}
+\lstset{
+    basicstyle=\ttfamily\footnotesize,
+    backgroundcolor=\color{codebg},
+    frame=single,
+    rulecolor=\color{slate!30},
+    breaklines=true,
+    columns=fullflexible,
+    keepspaces=true,
+    xleftmargin=4pt,
+    xrightmargin=4pt
+}
+
+\pagestyle{fancy}\fancyhf{}
+\fancyhead[L]{\textcolor{slate}{\small\textbf{AWS SYSOPS SOA C02 --- Lezione 04}}}
+\fancyhead[R]{\textcolor{slate}{\small Capitolo 04 --- Sicurezza, Audit e Compliance Operativa}}
+\fancyfoot[C]{\textcolor{slate}{\small Accademia LEARN --- Pagina \thepage}}
+\renewcommand{\headrulewidth}{0.4pt}
+
+\newtcolorbox{defbox}[1]{colback=bluebg, colframe=academicblue, fonttitle=\bfseries, title={#1}, arc=3pt, boxrule=0.8pt, breakable}
+\newtcolorbox{profbox}[1]{colback=tealbg, colframe=tealaccent, fonttitle=\bfseries, title={#1}, arc=3pt, boxrule=0.8pt, breakable}
+\newtcolorbox{trapbox}[1]{colback=redbg, colframe=dangerred, fonttitle=\bfseries, title={#1}, arc=3pt, boxrule=0.8pt, breakable}
+
+\setlength{\parskip}{0.5em}
+\setlength{\parindent}{0pt}
+\setlist[itemize]{leftmargin=1.4em, itemsep=2pt, topsep=3pt}
+\setlist[enumerate]{leftmargin=1.6em, itemsep=2pt, topsep=3pt}
+
+\begin{document}
+
+\begin{tcolorbox}[colback=navy, colframe=navy, coltext=white, arc=4pt, boxrule=0pt, top=11pt, bottom=11pt, left=14pt, right=14pt]
+    {\small\texttt{ACCADEMIA LEARN --- CORSO UNIVERSITARIO: AWS SYSOPS SOA C02}}\\[0.25cm]
+    {\LARGE\bfseries Lezione 04: Capitolo 04 --- Sicurezza, Audit e Compliance Operativa}\\[0.25cm]
+    {\small\textcolor{cyan!70!white}{Dispensa Accademica \LaTeX/PDF $\bullet$ Sorgente: \texttt{docs/04\_Security\_Compliance\_Governance.md}}}
+\end{tcolorbox}
+
+\tableofcontents
+\vspace{0.35cm}
+
+\begin{profbox}{Nota Accademica}
+\textbf{Dominio coperto}: Dominio 4 -- \textit{Security and Compliance} (\textbf{16\%} dell'esame).
+\end{profbox}
+
+\section{1. Governance e Compliance Continua: AWS Config e CloudTrail}
+
+\subsection{AWS Config}
+
+AWS Config registra la cronologia completa delle configurazioni delle risorse AWS (\textit{Configuration Items}) e ne valuta la conformità rispetto a \textbf{AWS Config Rules} (gestite o custom via Lambda).
+
+\begin{itemize}
+  \item \textbf{Triggers}: Valutazione \textit{Configuration Change} (immediata alla modifica) o \textit{Periodic} (es. ogni 24 ore).
+  \item \textbf{Auto-Remediation}: Quando una risorsa diventa \texttt{NON\_COMPLIANT}, Config esegue automaticamente un \textbf{SSM Automation Runbook} (es. chiudere porta SSH 22, abilitare versioning S3, cifrare bucket S3).
+  \item \textbf{Conformance Packs}: Raccolte pronte di Config Rules + Remediation (es. \textit{Operational Best Practices for PCI-DSS / HIPAA / CIS}) distribuibili su tutta l'Organization.
+  \item \textbf{Aggregator}: Aggrega dati di compliance da più account e più Region in un account centralizzato di Security.
+\end{itemize}
+
+\subsection{AWS CloudTrail}
+
+Registra \textbf{tutte le chiamate API} (Management Events gratuiti per 90 giorni in Event History; crea un \textbf{Trail} su S3 per retention a lungo termine e integrazione CloudWatch Logs / Athena).
+
+\begin{itemize}
+  \item \textbf{Data Events} (a pagamento, disattivati di default): Operazioni ad alto volume a livello oggetto su \textbf{S3} (\texttt{GetObject}, \texttt{PutObject}, \texttt{DeleteObject}), invocazioni \textbf{Lambda} e \textbf{DynamoDB} item-level.
+  \item \textbf{CloudTrail Insights}: Rileva automaticamente attività API anomale (es. picco improvviso di \texttt{TerminateInstances} o errori \texttt{AccessDenied}).
+  \item \textbf{Log File Integrity Validation}: Genera file digest SHA-256 firmati digitalmente per dimostrare che i log CloudTrail su S3 non sono stati manomessi dopo la consegna.
+  \item \textbf{Organization Trail}: Un singolo Trail nel Management Account registra automaticamente gli eventi di \textbf{tutti gli account membri} (impossibile da disabilitare dagli account membri).
+\end{itemize}
+
+\section{2. IAM Operativo: Troubleshooting e Least Privilege}
+
+\subsection{Strumenti di Audit IAM}
+
+\begin{itemize}
+  \item \textbf{IAM Access Analyzer}: Analizza le resource-based policy (S3, KMS, SQS, IAM Roles, Lambda, Secrets Manager) per individuare risorse condivise con \textbf{entità esterne} all'account o all'Organization. Offre anche \textbf{Policy Generation} basata sull'attività CloudTrail reale degli ultimi 90 giorni!
+  \item \textbf{IAM Policy Simulator}: Testa offline se un utente/ruolo può eseguire una specifica azione API prima di applicare modifiche in produzione.
+  \item \textbf{IAM Access Advisor / Last Accessed}: Mostra quali servizi AWS non sono mai stati utilizzati da un ruolo negli ultimi mesi per rimuovere permessi superflui.
+  \item \textbf{IAM Credential Report}: Report CSV scaricabile con stato password, età Access Key, stato MFA di tutti gli utenti IAM dell'account.
+\end{itemize}
+
+\subsection{Troubleshooting Rapido degli Errori \texttt{AccessDenied}}
+
+Quando un utente o un'app riceve \texttt{AccessDenied}, verifica questa checklist in ordine:
+
+\begin{enumerate}
+  \item \textbf{Explicit Deny} in qualsiasi policy (Identity, Resource, SCP)?
+  \item \textbf{SCP} di AWS Organizations blocca il servizio o la Region (\texttt{aws:RequestedRegion})?
+  \item \textbf{Permissions Boundary} sull'utente/ruolo taglia via il permesso?
+  \item \textbf{VPC Endpoint Policy} blocca l'accesso a quel bucket S3 o servizio?
+  \item \textbf{KMS Key Policy}: L'oggetto è cifrato con SSE-KMS e manca \texttt{kms:Decrypt} o \texttt{kms:GenerateDataKey}?
+  \item \textbf{S3 Bucket Policy}: Manca \texttt{s3:PutObject} con cifratura obbligatoria (\texttt{aws:SecureTransport: true} o \texttt{s3:x-amz-server-side-encryption})?
+\end{enumerate}
+
+\section{3. Data Protection: KMS, S3 Security e Secrets Manager}
+
+\subsection{AWS KMS Operativo}
+
+\begin{itemize}
+  \item \textbf{Key Policy} (obbligatoria): A differenza di altri servizi, in KMS una IAM Policy da sola \textbf{non funziona} se la KMS Key Policy non delega esplicitamente l'accesso all'account (\texttt{"Principal": \{"AWS": "arn:aws:iam::ACCOUNT\_ID:root"\}}).
+  \item \textbf{Cancellazione sicura di una CMK}: Non esiste cancellazione immediata! KMS impone un \textbf{Waiting Period} da \textbf{7 a 30 giorni} (default 30) durante il quale la chiave è \texttt{PendingDeletion} e può essere ripristinata (\texttt{CancelKeyDeletion}).
+  \item \textbf{EBS Encryption by Default}: Impostazione a livello di Region che garantisce che tutti i nuovi volumi EBS e snapshot vengano cifrati automaticamente con KMS.
+\end{itemize}
+
+\subsection{Protezione Avanzata di Amazon S3}
+
+\begin{itemize}
+  \item \textbf{S3 Block Public Access}: Va abilitato \textbf{a livello di Account} (oltre che di singolo Bucket) per impedire che qualsiasi ACL o Bucket Policy renda pubblico un bucket.
+  \item \textbf{Forzare HTTPS (crittografia in transito)}: Bucket Policy con \texttt{Effect: Deny} quando condizione \texttt{Bool: \{ "aws:SecureTransport": "false" \}}.
+  \item \textbf{S3 Access Points}: Semplificano la gestione dei permessi su bucket condivisi da decine di applicazioni (es. un Access Point per il team Finance ristretto a una specifica VPC, uno per il team Analytics).
+  \item \textbf{S3 Default Encryption}: Attiva di default su tutti i bucket (SSE-S3 o SSE-KMS). Usa \textbf{S3 Bucket Keys} per ridurre i costi API KMS fino al \textbf{99\%}.
+\end{itemize}
+
+\section{4. Sicurezza Continua e Risposta agli Incidenti}
+
+\par\vspace{4pt}
+{\footnotesize
+\begin{tabularx}{\textwidth}{>{\raggedright\arraybackslash}p{0.24\textwidth} >{\raggedright\arraybackslash}p{0.28\textwidth} >{\raggedright\arraybackslash}X}
+\toprule
+\textbf{Servizio} & \textbf{Cosa Monitora} & \textbf{Integrazione Operativa} \\
+\midrule
+\textbf{Amazon GuardDuty} & CloudTrail, VPC Flow Logs, DNS Logs, S3 Data Events, EKS, RDS Login, EBS Malware & Invia finding a \textbf{Security Hub} ed \textbf{EventBridge} per quarantena automatica \\
+\textbf{Amazon Inspector} & Vulnerabilità CVE (OS + pacchetti software) su \textbf{EC2} (via SSM Agent), \textbf{ECR} e \textbf{Lambda} + Network Reachability & Scansione continua automatica appena viene lanciata un'istanza o pushata un'immagine \\
+\textbf{AWS Security Hub} & Aggregatore centrale + standard automatici (CIS AWS Foundations, PCI-DSS, AWS FSBP) & Unica vista multi-account con punteggio di sicurezza e azioni custom via EventBridge \\
+\textbf{AWS WAF} & Traffico HTTP/S su CloudFront, ALB, API Gateway, AppSync & Regole gestite (OWASP Top 10, Bot Control, Rate-based rules contro flood) \\
+\textbf{AWS Certificate Manager (ACM)} & Rinnovo automatico certificati SSL/TLS (richiede validazione DNS con CNAME su Route 53) & Monitorare \texttt{DaysToExpiry} in CloudWatch per certificati importati manualmente \\
+\bottomrule
+\end{tabularx}}
+\par\vspace{4pt}
+\section{5. Trappole d'Esame Frequenti (Dominio 4)}
+
+\begin{enumerate}
+  \item \textbf{Ridurre i costi KMS su bucket S3 ad altissimo traffico}: Abilitare \textbf{S3 Bucket Keys} (riduce le chiamate \texttt{kms:GenerateDataKey} fino al 99\%).
+  \item \textbf{Auditing delle letture di singoli file sensibili in S3}: Abilitare \textbf{CloudTrail Data Events} sul bucket (i Management Events \textit{non} loggano \texttt{GetObject}/\texttt{PutObject}!).
+  \item \textbf{Certificato ACM importato in scadenza}: ACM rinnova automaticamente solo i certificati \textit{emessi} da ACM (con validazione DNS mantenuta), \textbf{non} i certificati esterni importati --- per questi ultimi configura un allarme CloudWatch su \texttt{DaysToExpiry} o una regola EventBridge su \texttt{ACM Certificate Approaching Expiration}.
+  \item \textbf{Bloccare l'accesso a S3 solo via HTTPS}: Bucket Policy con \texttt{Deny} e condizione \texttt{"aws:SecureTransport": "false"}.
+\end{enumerate}
+
+\section{6. Policy JSON Complete (Pronte per l'Esame e Produzione)}
+
+\subsection{A) S3 Bucket Policy: Enforce HTTPS + Enforce SSE-KMS + Block Unencrypted Uploads}
+
+\begin{lstlisting}
+{
+  "Version": "2012-10-17",
+  "Statement": [
+    {
+      "Sid": "DenyInsecureTransport",
+      "Effect": "Deny",
+      "Principal": "*",
+      "Action": "s3:*",
+      "Resource": [
+        "arn:aws:s3:::prod-sensitive-bucket",
+        "arn:aws:s3:::prod-sensitive-bucket/*"
+      ],
+      "Condition": {
+        "Bool": {
+          "aws:SecureTransport": "false"
+        }
+      }
+    },
+    {
+      "Sid": "DenyNonKMSEncryptedUploads",
+      "Effect": "Deny",
+      "Principal": "*",
+      "Action": "s3:PutObject",
+      "Resource": "arn:aws:s3:::prod-sensitive-bucket/*",
+      "Condition": {
+        "StringNotEquals": {
+          "s3:x-amz-server-side-encryption": "aws:kms"
+        }
+      }
+    }
+  ]
+}
+\end{lstlisting}
+
+\subsection{B) Flusso di Valutazione IAM \& Cross-Account KMS (ASCII)}
+
+Uno degli scenari di troubleshooting più frequenti in SOA-C02 è: *"Un ruolo nell'Account B legge un bucket S3 nell'Account A cifrato con SSE-KMS (CMK), ha \texttt{s3:GetObject} nella IAM Policy e nella Bucket Policy, ma riceve ancora \texttt{AccessDenied}. Perché?"*
+
+\begin{lstlisting}
+  [Account B: IAM Role]
+      |-- 1. Identity Policy: s3:GetObject + kms:Decrypt (su CMK di Account A)
+      v
+  [Account A: S3 Bucket]
+      |-- 2. Bucket Policy: Allow s3:GetObject a Account B Role
+      |-- 3. VPC Endpoint Policy (se da VPC privata): Allow bucket + Allow KMS
+      v
+  [Account A: KMS CMK]
+      |-- 4. KMS Key Policy: DEVE esplicitamente consentire kms:Decrypt a Account B!
+             (Le IAM Policy da sole NON bastano per accesso cross-account su CMK!)
+\end{lstlisting}
+
+\begin{profbox}{Nota Accademica}
+\textbf{Regola d'oro Cross-Account KMS}: Per decifrare un oggetto S3 cifrato con una \textbf{Customer Managed Key (CMK)} cross-account servono \textbf{4 permessi simultanei}: (1) IAM Policy di Account B (\texttt{s3:GetObject} + \texttt{kms:Decrypt}), (2) S3 Bucket Policy di Account A, (3) KMS Key Policy di Account A che autorizzi Account B, e (4) nessuno \texttt{Explicit Deny} (SCP / Permissions Boundary / VPC Endpoint Policy). Inoltre **le AWS Managed Key (\texttt{aws/s3}) NON possono essere condivise cross-account**!
+\end{profbox}
+
+\section{7. Comandi AWS CLI Essenziali (Security, Config, CloudTrail, KMS)}
+
+\begin{lstlisting}
+# 1. Verificare l'integrita crittografica dei log CloudTrail (SHA-256 Digest Chain)
+aws cloudtrail validate-logs \
+  --trail-arn arn:aws:cloudtrail:eu-west-1:111122223333:trail/org-security-trail \
+  --start-time "2026-11-01T00:00:00Z"
+
+# 2. Abilitare S3 Bucket Keys su un bucket cifrato SSE-KMS (taglia costi KMS fino al 99%)
+aws s3api put-bucket-encryption \
+  --bucket prod-high-traffic-bucket \
+  --server-side-encryption-configuration '{
+    "Rules": [{
+      "ApplyServerSideEncryptionByDefault": {
+        "SSEAlgorithm": "aws:kms",
+        "KMSMasterKeyID": "arn:aws:kms:eu-west-1:111122223333:key/1234abcd-12ab-34cd-56ef-1234567890ab"
+      },
+      "BucketKeyEnabled": true
+    }]
+  }'
+
+# 3. Abilitare EBS Encryption by Default sulla Region corrente
+aws ec2 enable-ebs-encryption-by-default --region eu-west-1
+
+# 4. Verificare le risorse NON_COMPLIANT per la regola AWS Config restricted-ssh
+aws configservice get-compliance-details-by-config-rule \
+  --config-rule-name restricted-ssh \
+  --compliance-types NON_COMPLIANT \
+  --query 'EvaluationResults[].EvaluationResultIdentifier.EvaluationResultQualifier.ResourceId'
+
+# 5. Simulare un permesso IAM prima di modificare la policy in produzione
+aws iam simulate-principal-policy \
+  --policy-source-arn arn:aws:iam::111122223333:role/AppBackendRole \
+  --action-names s3:GetObject kms:Decrypt \
+  --resource-arns arn:aws:s3:::prod-sensitive-bucket/report.pdf
+
+# 6. Schedulare e annullare la cancellazione di una KMS CMK (Waiting Period 7-30 giorni)
+aws kms schedule-key-deletion --key-id 1234abcd-12ab-34cd-56ef-1234567890ab --pending-window-in-days 7
+aws kms cancel-key-deletion --key-id 1234abcd-12ab-34cd-56ef-1234567890ab
+\end{lstlisting}
+
+
+\end{document}

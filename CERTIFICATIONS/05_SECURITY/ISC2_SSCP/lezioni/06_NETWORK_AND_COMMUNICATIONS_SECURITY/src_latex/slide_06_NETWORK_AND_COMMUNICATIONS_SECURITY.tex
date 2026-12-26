@@ -1,0 +1,158 @@
+\documentclass[aspectratio=169,10pt]{beamer}
+\usetheme{Madrid}
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage[italian]{babel}
+\usepackage{lmodern}
+\usepackage{booktabs}
+\usepackage{tabularx}
+\usepackage{array}
+\usepackage{xcolor}
+\usepackage{listings}
+
+\definecolor{navy}{HTML}{0F172A}
+\definecolor{academicblue}{HTML}{1D4ED8}
+\definecolor{tealaccent}{HTML}{0F766E}
+\definecolor{warmorange}{HTML}{C2410C}
+\definecolor{softbg}{HTML}{F1F5F9}
+
+\setbeamercolor{palette primary}{bg=navy,fg=white}
+\setbeamercolor{palette secondary}{bg=academicblue,fg=white}
+\setbeamercolor{palette tertiary}{bg=tealaccent,fg=white}
+\setbeamercolor{structure}{fg=academicblue}
+\setbeamercolor{frametitle}{bg=navy,fg=white}
+\setbeamercolor{title}{bg=navy,fg=white}
+\setbeamercolor{block title}{bg=academicblue,fg=white}
+\setbeamercolor{block body}{bg=softbg,fg=black}
+\setbeamercolor{block title example}{bg=tealaccent,fg=white}
+\setbeamercolor{block title alerted}{bg=warmorange,fg=white}
+\setbeamertemplate{navigation symbols}{}
+
+\lstset{
+    basicstyle=\ttfamily\scriptsize,
+    backgroundcolor=\color{softbg},
+    frame=single,
+    rulecolor=\color{navy!25},
+    breaklines=true,
+    columns=fullflexible
+}
+
+\title[ISC2 SSCP --- Lez. 06]{Lezione 06: Dominio 6 --- Network and Communications Security (16\%)}
+\subtitle{Corso Universitario --- ISC2 SSCP}
+\author[Accademia LEARN]{Accademia LEARN}
+\institute[LEARN]{Materiale Didattico Ufficiale}
+\date{A.A. 2026/2027}
+
+\begin{document}
+
+\begin{frame}
+    \titlepage
+\end{frame}
+
+\begin{frame}{Agenda della Lezione 06}
+    \begin{enumerate}
+        \item 6.1 Modello OSI e Sicurezza per Livello
+        \item 6.2 Difese di Rete Layer 2 e Segmentazione
+        \item 6.3 Accesso Remoto, VPN e Wireless Security
+        \item 6.4 Sicurezza dei Protocolli Infrastrutturali
+        \item 6.5 Comandi Diagnostici di Rete e Trappole d'Esame (Dominio 6)
+    \end{enumerate}
+\end{frame}
+
+\begin{frame}[fragile,allowframebreaks]{Inquadramento e Obiettivi}
+Il Dominio 6 (insieme al Dominio 1 il più pesante dell'esame SSCP) copre la sicurezza dei modelli OSI/TCP-IP, le difese contro attacchi Layer 2/3/4/7, la segmentazione, le VPN, le reti wireless e la protezione dei protocolli infrastrutturali.\par\smallskip
+\end{frame}
+
+\begin{frame}[fragile,allowframebreaks]{6.1 Modello OSI e Sicurezza per Livello}
+\par\vspace{4pt}
+{\scriptsize
+\begin{tabularx}{\textwidth}{>{\raggedright\arraybackslash}p{0.20\textwidth} >{\raggedright\arraybackslash}p{0.22\textwidth} >{\raggedright\arraybackslash}p{0.24\textwidth} >{\raggedright\arraybackslash}X}
+\toprule
+\textbf{Livello OSI} & \textbf{Unità / Protocolli} & \textbf{Minacce Tipiche} & \textbf{Contromisure Principali} \\
+\midrule
+\textbf{7 --- Application} & HTTP/S, DNS, SMTP, SSH & SQLi, XSS, DDoS L7, DNS Spoofing & WAF, TLS 1.3, DNSSEC, SPF/DKIM/DMARC \\
+\textbf{6 --- Presentation} & TLS, JSON, codifiche & Attacchi di parsing, SSL Stripping & Cifratura forte, HSTS, validazione formati \\
+\textbf{5 --- Session} & NetBIOS, RPC, sessioni web & Session Hijacking, Replay & Token casuali, timeout sessione, cookie Secure/HttpOnly \\
+\textbf{4 --- Transport} & TCP, UDP & SYN Flood, Port Scanning & SYN Cookies, Stateful Firewall, Rate Limiting \\
+\textbf{3 --- Network} & IP, ICMP, BGP, IPsec & IP Spoofing, Smurf, BGP Hijacking & IPsec, uRPF, ACL, RPKI, anti-spoofing ingress/egress \\
+\textbf{2 --- Data Link} & Ethernet, ARP, VLAN, 802.11 & ARP Spoofing, MAC Flooding, VLAN Hopping & \textbf{Port Security, DAI, DHCP Snooping, 802.1X, WPA3} \\
+\textbf{1 --- Physical} & Cavi, fibra, RF & Wiretapping, jamming, taglio cavi & Cablaggio schermato, armadi chiusi, IDS wireless \\
+\bottomrule
+\end{tabularx}}
+\par\vspace{4pt}
+\end{frame}
+
+\begin{frame}[fragile,allowframebreaks]{6.2 Difese di Rete Layer 2 e Segmentazione}
+\medskip\textbf{\textcolor{academicblue}{Hardening degli Switch (Layer 2)}}\par\smallskip
+\begin{itemize}
+  \item \textbf{MAC Flooding} (satura la tabella CAM trasformando lo switch in un hub): mitigato con \textbf{Port Security} (limite massimo di indirizzi MAC per porta).
+  \item \textbf{ARP Spoofing / Poisoning} (attacco On-Path / MITM locale): mitigato con \textbf{DAI (Dynamic ARP Inspection)} combinato con \textbf{DHCP Snooping}.
+  \item \textbf{Rogue DHCP Server}: mitigato con \textbf{DHCP Snooping} (solo le porte \textit{trusted} verso il vero server DHCP possono rispondere con \texttt{DHCP Offer}).
+  \item \textbf{VLAN Hopping} (switch spoofing / double tagging): mitigato disabilitando \textbf{DTP (Dynamic Trunking Protocol)}, impostando manualmente le porte di accesso e cambiando la \textbf{Native VLAN} da VLAN 1 a una VLAN inutilizzata.
+  \item \textbf{802.1X (NAC --- Network Access Control)}: autentica il \textit{Supplicant} (client) tramite l'\textit{Authenticator} (switch/AP) verso l'\textit{Authentication Server} (RADIUS) prima di aprire la porta di rete.
+\end{itemize}
+\medskip\textbf{\textcolor{academicblue}{Architetture di Segmentazione e Difesa Perimetrale}}\par\smallskip
+\begin{itemize}
+  \item \textbf{DMZ (Screened Subnet)}: ospita servizi esposti al pubblico (Web Server, Mail Relay, Reverse Proxy) isolati sia da Internet che dalla LAN interna (idealmente tramite due firewall di vendor diversi).
+  \item \textbf{VLAN \& Microsegmentazione}: separazione logica di reparti, server DB, rete di management (\textit{Out-of-Band}), Guest e IoT/OT per contenere il \textbf{movimento laterale (East-West)}.
+  \item \textbf{Firewall}: Stateless, Stateful, \textbf{NGFW} (DPI Layer 7, App-ID, IPS integrato), \textbf{WAF} (protezione app HTTP/API).
+  \item \textbf{IDS vs IPS}: IDS (passivo via SPAN/TAP, rileva) vs IPS (inline, rileva e blocca). \textit{Fail-Open} (favorisce Availability) vs \textit{Fail-Closed} (favorisce Security/Confidentiality).
+\end{itemize}
+\end{frame}
+
+\begin{frame}[fragile,allowframebreaks]{6.3 Accesso Remoto, VPN e Wireless Security}
+\medskip\textbf{\textcolor{academicblue}{VPN e Accesso Remoto Sicuro}}\par\smallskip
+\begin{itemize}
+  \item \textbf{IPsec VPN}: usa \textbf{IKEv2} per negoziare le Security Associations (SA) e \textbf{ESP} per cifrare e autenticare il traffico (modalità \textit{Tunnel} per site-to-site, \textit{Transport} per host-to-host).
+  \item \textbf{SSL/TLS VPN}: usa TCP 443 (attraversa facilmente firewall/NAT), ideale per utenti remoti (clientless o client-based).
+  \item \textbf{WireGuard}: VPN moderna basata su crittografia avanzata (ChaCha20-Poly1305, Curve25519), leggera e ad alte prestazioni.
+  \item \textbf{ZTNA (Zero Trust Network Access)}: sostituisce le VPN tradizionali concedendo accesso per-applicazione verificato continuamente invece dell'accesso all'intera rete LAN.
+  \item \textbf{Split Tunneling vs Full Tunneling}: il \textit{Full Tunnel} instrada tutto il traffico del client attraverso la VPN aziendale (più sicuro, ispezionabile dal firewall/DLP aziendale); lo \textit{Split Tunnel} invia direttamente su Internet il traffico non aziendale (rischio di bypass dei controlli).
+\end{itemize}
+\medskip\textbf{\textcolor{academicblue}{Sicurezza Wireless (Wi-Fi)}}\par\smallskip
+\begin{itemize}
+  \item \textbf{WPA3-Personal}: utilizza \textbf{SAE (Simultaneous Authentication of Equals)} con protezione contro attacchi dizionario offline e Forward Secrecy.
+  \item \textbf{WPA3-Enterprise}: utilizza \textbf{802.1X + EAP-TLS} (certificati digitali su client e server) con cifratura a 192 bit (Suite-B).
+  \item \textbf{Minacce Wireless}: \textit{Evil Twin} (AP falso con stesso SSID), \textit{Rogue AP} (AP non autorizzato collegato alla LAN), \textit{Deauthentication Attack} (mitigato da \textbf{802.11w Protected Management Frames}, obbligatorio in WPA3).
+  \item \textbf{WIDS / WIPS}: rilevano e contengono automaticamente Rogue AP ed Evil Twin.
+\end{itemize}
+\end{frame}
+
+\begin{frame}[fragile,allowframebreaks]{6.4 Sicurezza dei Protocolli Infrastrutturali}
+\begin{itemize}
+  \item \textbf{DNS Security}:
+  \item \textbf{DNSSEC}: firma crittograficamente i record DNS per prevenire \textbf{DNS Spoofing / Cache Poisoning} (garantisce integrità/autenticità, \textbf{non} confidenzialità).
+  \item \textbf{DoH (DNS over HTTPS --- porta 443)} e \textbf{DoT (DNS over TLS --- porta 853)}: cifrano le query DNS in transito per garantire la \textbf{confidenzialità}.
+  \item \textbf{Email Security}: \textbf{SPF} (IP mittenti autorizzati), \textbf{DKIM} (firma crittografica del messaggio), \textbf{DMARC} (allineamento, policy \texttt{reject/quarantine} e report), \textbf{STARTTLS / MTA-STS} (cifratura server-to-server).
+  \item \textbf{VoIP Security}: \textbf{SIPS/TLS} per proteggere la segnalazione SIP e \textbf{SRTP} per cifrare il flusso audio/video RTP; segmentare i telefoni IP in una \textbf{Voice VLAN} dedicata.
+  \item \textbf{Mitigazione DDoS}: Content Delivery Network (CDN), scrubbing center cloud, rate limiting, SYN Cookies, Anycast routing.
+\end{itemize}
+\end{frame}
+
+\begin{frame}[fragile,allowframebreaks]{6.5 Comandi Diagnostici di Rete e Trappole d'Esame (Dominio 6)}
+\begin{lstlisting}
+# Verifica firma crittografica DNSSEC (flag 'ad' = Authenticated Data)
+dig +dnssec +multi cloudflare.com A
+
+# Cattura traffico mirato (es. anomalie ARP o handshake TLS/IPsec) con tcpdump
+tcpdump -i eth0 -nn "arp or (udp port 500 or udp port 4500)" -c 50
+
+# Verifica porte TCP/UDP in ascolto e processi associati (Hardening host)
+ss -tulnp
+\end{lstlisting}
+\begin{exampleblock}{Nota Accademica}
+\textbf{Trappole d'Esame Dominio 6}:\\ - \textbf{DNSSEC} protegge l'\textbf{integrità} (anti-spoofing), ma \textbf{non cifra} le query; per la \textbf{confidenzialità} servono \textbf{DoH (443)} o \textbf{DoT (853)}.\\ - \textbf{IPsec AH} non funziona attraverso dispositivi \textbf{NAT} perché autentica anche l'header IP esterno; in presenza di NAT usare \textbf{ESP + NAT-T (UDP 4500)}.\\ - \textbf{VLAN Hopping}: non basta cambiare solo la Native VLAN, occorre anche disabilitare \textbf{DTP} (\texttt{switchport nonegotiate}) e forzare \texttt{switchport mode access} sulle porte utente. Configurazioni Cisco complete in 99\_DEEP\_DIVE\_TECNICO\_E\_SCENARI\_ESAME.md.
+\end{exampleblock}
+\end{frame}
+
+\begin{frame}{Riepilogo e Prossimi Passi}
+    \begin{exampleblock}{Metodo di Studio Universitario}
+        \begin{enumerate}
+            \item Rileggi la \textbf{Dispensa PDF} completa e gli appunti Markdown del capitolo.
+            \item Esegui i laboratori pratici nella cartella \texttt{labs/} del corso.
+            \item Mettiti alla prova con i quesiti in \texttt{exam\_prep/} (se presenti) e consulta i testi in \texttt{BOOKS\_FREE\_PDF/}.
+        \end{enumerate}
+    \end{exampleblock}
+\end{frame}
+
+\end{document}

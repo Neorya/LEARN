@@ -1,0 +1,238 @@
+\documentclass[11pt,a4paper]{article}
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage[italian]{babel}
+\usepackage{lmodern}
+\usepackage[margin=2.0cm, headheight=15pt]{geometry}
+\usepackage{xcolor}
+\usepackage[most]{tcolorbox}
+\usepackage{listings}
+\usepackage{fancyhdr}
+\usepackage{hyperref}
+\usepackage{booktabs}
+\usepackage{tabularx}
+\usepackage{array}
+\usepackage{enumitem}
+
+\definecolor{navy}{HTML}{0F172A}
+\definecolor{academicblue}{HTML}{1D4ED8}
+\definecolor{tealaccent}{HTML}{0F766E}
+\definecolor{warmorange}{HTML}{C2410C}
+\definecolor{dangerred}{HTML}{B91C1C}
+\definecolor{slate}{HTML}{334155}
+\definecolor{codebg}{HTML}{F8FAFC}
+\definecolor{bluebg}{HTML}{EFF6FF}
+\definecolor{tealbg}{HTML}{F0FDFA}
+\definecolor{warnbg}{HTML}{FFF7ED}
+\definecolor{redbg}{HTML}{FEF2F2}
+
+\hypersetup{colorlinks=true, linkcolor=academicblue, urlcolor=tealaccent}
+\lstset{
+    basicstyle=\ttfamily\footnotesize,
+    backgroundcolor=\color{codebg},
+    frame=single,
+    rulecolor=\color{slate!30},
+    breaklines=true,
+    columns=fullflexible,
+    keepspaces=true,
+    xleftmargin=4pt,
+    xrightmargin=4pt
+}
+
+\pagestyle{fancy}\fancyhf{}
+\fancyhead[L]{\textcolor{slate}{\small\textbf{ETSI EN 303 645 CRA --- Lezione 03}}}
+\fancyhead[R]{\textcolor{slate}{\small Dominio 3: Gestione Vulnerabilità, SBOM \& Obblighi di N...}}
+\fancyfoot[C]{\textcolor{slate}{\small Accademia LEARN --- Pagina \thepage}}
+\renewcommand{\headrulewidth}{0.4pt}
+
+\newtcolorbox{defbox}[1]{colback=bluebg, colframe=academicblue, fonttitle=\bfseries, title={#1}, arc=3pt, boxrule=0.8pt, breakable}
+\newtcolorbox{profbox}[1]{colback=tealbg, colframe=tealaccent, fonttitle=\bfseries, title={#1}, arc=3pt, boxrule=0.8pt, breakable}
+\newtcolorbox{trapbox}[1]{colback=redbg, colframe=dangerred, fonttitle=\bfseries, title={#1}, arc=3pt, boxrule=0.8pt, breakable}
+
+\setlength{\parskip}{0.5em}
+\setlength{\parindent}{0pt}
+\setlist[itemize]{leftmargin=1.4em, itemsep=2pt, topsep=3pt}
+\setlist[enumerate]{leftmargin=1.6em, itemsep=2pt, topsep=3pt}
+
+\begin{document}
+
+\begin{tcolorbox}[colback=navy, colframe=navy, coltext=white, arc=4pt, boxrule=0pt, top=11pt, bottom=11pt, left=14pt, right=14pt]
+    {\small\texttt{ACCADEMIA LEARN --- CORSO UNIVERSITARIO: ETSI EN 303 645 CRA}}\\[0.25cm]
+    {\LARGE\bfseries Lezione 03: Dominio 3: Gestione Vulnerabilità, SBOM \& Obblighi di Notifica ENISA/CSIRT}\\[0.25cm]
+    {\small\textcolor{cyan!70!white}{Dispensa Accademica \LaTeX/PDF $\bullet$ Sorgente: \texttt{docs/03\_Gestione\_Vulnerabilita\_SBOM\_e\_Notifiche\_ENISA.md}}}
+\end{tcolorbox}
+
+\tableofcontents
+\vspace{0.35cm}
+
+\section{1. Obblighi di Notifica CRA (Articolo 14) --- La Pipeline 24h / 72h / 14gg}
+
+L'Articolo 14 del Regolamento (UE) 2024/2847 impone ai fabbricanti un processo rigoroso e scadenzato per notificare \textbf{due categorie di eventi}:
+
+\begin{enumerate}
+  \item \textbf{Vulnerabilità attivamente sfruttate} (\textit{Actively Exploited Vulnerabilities}) contenute nel prodotto con elementi digitali;
+  \item \textbf{Incidenti gravi} (\textit{Severe Incidents}) che impattano la sicurezza del prodotto (es. compromissione della pipeline di build/signing OTA).
+\end{enumerate}
+
+Le notifiche vengono inviate tramite la \textbf{Single Reporting Platform (SRP)} gestita da \textbf{ENISA}, che inoltra simultaneamente la segnalazione al \textbf{CSIRT nazionale designato come coordinatore} (in Italia: \textbf{CSIRT Italia / ACN}) e a ENISA stessa.
+
+\subsection{Timeline Obbligatoria di Notifica (Art. 14 CRA)}
+
+\begin{lstlisting}
+T = 0 (Consapevolezza del fabbricante / "Becoming aware")
+  |
+  +---> [ Entro 24 ORE ]   EARLY WARNING (Preallarme)
+  |       - Stato membro in cui il prodotto e reso disponibile
+  |       - Indicazione se la vulnerabilita e attivamente sfruttata
+  |       - Informazioni preliminari su mitigazioni disponibili
+  |
+  +---> [ Entro 72 ORE ]   VULNERABILITY / INCIDENT NOTIFICATION
+  |       - Informazioni generali sul prodotto e natura della vulnerabilita
+  |       - Valutazione iniziale di gravita e impatto
+  |       - Misure correttive o di mitigazione intraprese / pianificate
+  |       - Informazioni per gli utenti (se applicabile)
+  |
+  +---> [ Entro 14 GIORNI ] FINAL REPORT (Relazione Finale)
+          * Per Vulnerabilita: entro 14 gg dalla disponibilita di una
+            misura correttiva/mitigativa (patch)
+          * Per Incidenti Gravi: entro 1 mese dalla notifica delle 72h
+          - Descrizione dettagliata + gravita/impatto + tipo di minaccia/root cause
+          - Misure di mitigazione applicate e stato della patch
+\end{lstlisting}
+
+\begin{profbox}{Nota Accademica}
+\textbf{Trappola d'esame}: Fai estrema attenzione alla differenza per il \textbf{Final Report}:
+
+- Per una \textbf{vulnerabilità attivamente sfruttata}: entro \textbf{14 giorni} dal momento in cui diventa disponibile una \textbf{misura correttiva o mitigativa} (non 14 giorni da T=0!).
+
+- Per un \textbf{incidente grave}: entro \textbf{1 mese} dalla notifica delle 72 ore.
+
+Inoltre, il fabbricante deve \textbf{informare anche gli utenti impattati} senza indebito ritardo (Art. 14(8)), indicando le azioni correttive da intraprendere.
+\end{profbox}
+
+\section{2. Software Bill of Materials (SBOM) nel CRA}
+
+L'Allegato I (Parte II, punto 1) e l'Allegato VII impongono al fabbricante di redigere e mantenere aggiornata una \textbf{SBOM} in formato \textbf{standardizzato e leggibile da macchina} (\textit{machine-readable}), che includa almeno le \textbf{dipendenze di primo livello (top-level dependencies)} del prodotto.
+
+\subsection{Confronto Formati SBOM Standard: CycloneDX vs SPDX}
+
+\par\vspace{4pt}
+{\footnotesize
+\begin{tabularx}{\textwidth}{>{\raggedright\arraybackslash}p{0.24\textwidth} >{\raggedright\arraybackslash}p{0.28\textwidth} >{\raggedright\arraybackslash}X}
+\toprule
+\textbf{Caratteristica} & \textbf{CycloneDX (OWASP / ECMA-424)} & \textbf{SPDX (Linux Foundation / ISO/IEC 5962)} \\
+\midrule
+\textbf{Focus primario} & Sicurezza applicativa, vulnerabilità, VEX integrato, supply chain IoT/firmware & Compliance licenze open-source, proprietà intellettuale e sicurezza (v3.0) \\
+\textbf{Formati supportati} & JSON, XML, Protobuf & JSON, YAML, RDF/XML, Tag-Value \\
+\textbf{Supporto VEX} & Nativo (\texttt{vulnerabilities} array in formato CycloneDX VEX/CDX) & Supportato via profilo Security/VEX (SPDX 3.0) o OpenVEX \\
+\textbf{Supporto Hardware/Firmware} & Eccellente (\texttt{bom.components} con \texttt{type: "firmware"}, \texttt{"device"}, \texttt{"library"}) & Buono (esteso in SPDX 3.0 con profili Hardware/Build) \\
+\textbf{Quando usarlo} & \textbf{Preferito per audit IoT/CRA} orientati a gestione CVE, VEX e pipeline CI/CD & \textbf{Preferito quando serve forte tracciabilità licenze OSS} + standard ISO \\
+\bottomrule
+\end{tabularx}}
+\par\vspace{4pt}
+\subsection{Esempio Reale di SBOM CycloneDX 1.5 (Estratto JSON)}
+
+\begin{lstlisting}
+{
+  "bomFormat": "CycloneDX",
+  "specVersion": "1.5",
+  "serialNumber": "urn:uuid:3e671687-395b-41f5-a30f-a58921a69b79",
+  "version": 1,
+  "metadata": {
+    "timestamp": "2026-11-15T10:00:00Z",
+    "component": {
+      "type": "firmware",
+      "name": "es-gw-400-firmware",
+      "version": "3.4.2",
+      "supplier": { "name": "EuroSmart IoT S.r.l." }
+    }
+  },
+  "components": [
+    {
+      "type": "library",
+      "name": "openssl",
+      "version": "3.0.14",
+      "purl": "pkg:generic/openssl@3.0.14",
+      "hashes": [
+        { "alg": "SHA-256", "content": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b8...
+      ],
+      "licenses": [{ "license": { "id": "Apache-2.0" } }]
+    },
+    {
+      "type": "operating-system",
+      "name": "busybox",
+      "version": "1.36.1",
+      "purl": "pkg:generic/busybox@1.36.1",
+      "licenses": [{ "license": { "id": "GPL-2.0-only" } }]
+    }
+  ]
+}
+\end{lstlisting}
+
+\subsection{Comandi CLI Reali per Generazione SBOM e Scansione CVE (CI/CD)}
+
+\begin{lstlisting}
+# Generare una SBOM CycloneDX JSON da un rootfs firmware IoT con Syft
+syft dir:/build/rootfs -o cyclonedx-json=sbom_es_gw_400_v3.4.2.cdx.json
+
+# Generare una SBOM SPDX JSON per compliance licenze + ISO/IEC 5962
+syft dir:/build/rootfs -o spdx-json=sbom_es_gw_400_v3.4.2.spdx.json
+
+# Scansionare la SBOM per vulnerabilita note con Grype (gate CI/CD CRA Allegato I)
+grype sbom:sbom_es_gw_400_v3.4.2.cdx.json --fail-on high -o json > cve_report.json
+
+# Validare lo schema CycloneDX con cyclonedx-cli
+cyclonedx validate --input-file sbom_es_gw_400_v3.4.2.cdx.json --input-version v1_5
+\end{lstlisting}
+
+\begin{profbox}{Nota Accademica}
+\textbf{Trappola d'esame}: Il CRA \textbf{NON obbliga} il fabbricante a rendere pubblica la SBOM al pubblico generale! La SBOM deve essere inserita nel \textbf{Fascicolo Tecnico} e messa a disposizione delle \textbf{Autorità di Vigilanza del Mercato (Market Surveillance Authorities)} su richiesta motivata (per proteggere la proprietà intellettuale e non esporre dettagli interni).
+\end{profbox}
+
+\section{3. VEX (Vulnerability Exploitability eXchange) e Gestione Falsi Positivi}
+
+Quando una scansione SBOM rileva una CVE (es. in \texttt{openssl} o \texttt{busybox}), la libreria potrebbe essere compilata senza la funzione vulnerabile o non raggiungibile sul dispositivo IoT. Un documento \textbf{VEX} (es. OpenVEX o CycloneDX VEX) consente al fabbricante di attestare formalmente lo stato della vulnerabilità:
+
+\begin{itemize}
+  \item \texttt{not\_affected} (con giustificazione standard, es. \texttt{vulnerable\_code\_not\_in\_execute\_path} o \texttt{component\_not\_present});
+  \item \texttt{affected} (patch in corso);
+  \item \texttt{fixed} (risolta nella versione X.Y.Z);
+  \item \texttt{under\_investigation}.
+\end{itemize}
+
+\section{4. Coordinated Vulnerability Disclosure (CVD) e RFC 9116}
+
+Sia \textbf{ETSI EN 303 645 (Provision 5.2-1)} sia il \textbf{CRA (Allegato I, Parte II)} sia \textbf{ISO/IEC 29147} richiedono una policy CVD chiara e un punto di contatto pubblico. Lo standard di fatto per il rilevamento automatico è \textbf{RFC 9116} (\texttt{/.well-known/security.txt}):
+
+\begin{lstlisting}
+Contact: mailto:psirt@eurosmart.example.eu
+Contact: https://eurosmart.example.eu/security/report
+Expires: 2027-12-31T23:59:59.000Z
+Encryption: https://eurosmart.example.eu/.well-known/psirt-pgp-key.asc
+Preferred-Languages: it, en
+Canonical: https://eurosmart.example.eu/.well-known/security.txt
+Policy: https://eurosmart.example.eu/security/cvd-policy
+\end{lstlisting}
+
+\subsection{Ciclo di Vita PSIRT (ISO/IEC 29147 + ISO/IEC 30111)}
+
+\begin{enumerate}
+  \item \textbf{Receipt \& Acknowledgement}: conferma di ricezione al ricercatore (tipicamente entro 2--5 giorni lavorativi).
+  \item \textbf{Triage \& Verification}: riproduzione interna, valutazione gravità e verifica se la vulnerabilità è \textit{attivamente sfruttata} (in tal caso scatta il timer delle \textbf{24h ENISA/CSIRT}!).
+  \item \textbf{Remediation \& Testing}: sviluppo della patch di sicurezza (separata da nuove feature ove possibile) e regression test.
+  \item \textbf{Coordinated Disclosure \& Advisory}: rilascio OTA firmato + pubblicazione Security Advisory (CSAF --- \textit{Common Security Advisory Framework} 2.0) e assegnazione CVE tramite CNA.
+\end{enumerate}
+
+\section{5. Periodo di Supporto (Support Period --- Art. 13(8) CRA)}
+
+Uno dei requisiti più impattanti del CRA riguarda la durata del supporto di sicurezza:
+
+\begin{itemize}
+  \item Il fabbricante determina il \textbf{periodo di supporto} in base alla durata d'uso prevista del prodotto, ma tale periodo deve essere \textbf{almeno di 5 anni} dalla data di immissione sul mercato.
+  \item \textbf{Eccezione unica}: se la durata d'uso prevista (\textit{expected product lifetime}) è \textbf{inferiore a 5 anni} (es. un dispositivo usa-e-getta o a batteria sigillata non sostituibile da 2 anni), il periodo di supporto può corrispondere a tale durata prevista, ma deve essere giustificato e dichiarato chiaramente.
+  \item La data di fine supporto (almeno \textbf{mese e anno}) deve essere indicata in modo chiaro e comprensibile all'utente al momento dell'acquisto (Allegato II).
+  \item Gli aggiornamenti di sicurezza devono rimanere \textbf{disponibili gratuitamente} per almeno \textbf{10 anni} dalla data di immissione sul mercato o per il resto del periodo di supporto (il periodo più lungo) in termini di archiviazione/accesso alle patch rilasciate.
+\end{itemize}
+
+
+\end{document}

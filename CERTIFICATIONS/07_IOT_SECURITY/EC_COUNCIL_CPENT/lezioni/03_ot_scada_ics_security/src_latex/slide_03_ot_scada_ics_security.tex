@@ -1,0 +1,172 @@
+\documentclass[aspectratio=169,10pt]{beamer}
+\usetheme{Madrid}
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage[italian]{babel}
+\usepackage{lmodern}
+\usepackage{booktabs}
+\usepackage{tabularx}
+\usepackage{array}
+\usepackage{xcolor}
+\usepackage{listings}
+
+\definecolor{navy}{HTML}{0F172A}
+\definecolor{academicblue}{HTML}{1D4ED8}
+\definecolor{tealaccent}{HTML}{0F766E}
+\definecolor{warmorange}{HTML}{C2410C}
+\definecolor{softbg}{HTML}{F1F5F9}
+
+\setbeamercolor{palette primary}{bg=navy,fg=white}
+\setbeamercolor{palette secondary}{bg=academicblue,fg=white}
+\setbeamercolor{palette tertiary}{bg=tealaccent,fg=white}
+\setbeamercolor{structure}{fg=academicblue}
+\setbeamercolor{frametitle}{bg=navy,fg=white}
+\setbeamercolor{title}{bg=navy,fg=white}
+\setbeamercolor{block title}{bg=academicblue,fg=white}
+\setbeamercolor{block body}{bg=softbg,fg=black}
+\setbeamercolor{block title example}{bg=tealaccent,fg=white}
+\setbeamercolor{block title alerted}{bg=warmorange,fg=white}
+\setbeamertemplate{navigation symbols}{}
+
+\lstset{
+    basicstyle=\ttfamily\scriptsize,
+    backgroundcolor=\color{softbg},
+    frame=single,
+    rulecolor=\color{navy!25},
+    breaklines=true,
+    columns=fullflexible
+}
+
+\title[EC COUNCIL CPENT --- Lez. 03]{Lezione 03: 03 --- OT/SCADA \& ICS Security Architecture}
+\subtitle{Corso Universitario --- EC COUNCIL CPENT}
+\author[Accademia LEARN]{Accademia LEARN}
+\institute[LEARN]{Materiale Didattico Ufficiale}
+\date{A.A. 2026/2027}
+
+\begin{document}
+
+\begin{frame}
+    \titlepage
+\end{frame}
+
+\begin{frame}{Agenda della Lezione 03}
+    \begin{enumerate}
+        \item 1. Obiettivi del Dominio CPENT
+        \item 2. Architettura Industriale: Il Modello Purdue (ISA-95 / IEC 62443)
+        \item 3. Protocolli Industriali Principali
+        \item 4. Sicurezza Fisica (Safety) e Approccio Passivo nelle Verifiche OT
+        \item 5. Controlli Difensivi e Hardening (IEC 62443)
+        \item 6. Checklist Rapida del Capitolo
+    \end{enumerate}
+\end{frame}
+
+\begin{frame}[fragile,allowframebreaks]{1. Obiettivi del Dominio CPENT}
+Il terzo dominio dell'esame CPENT riguarda gli ambienti \textbf{OT (Operational Technology)}, \textbf{SCADA} e \textbf{ICS (Industrial Control Systems)}. A differenza dell'IT tradizionale, nei sistemi industriali le priorità sono invertite: \textbf{Sicurezza Fisica (Safety)} e \textbf{Disponibilità (Availability)} precedono Integrità e Riservatezza.\par\smallskip
+\end{frame}
+
+\begin{frame}[fragile,allowframebreaks]{2. Architettura Industriale: Il Modello Purdue (ISA-95 / IEC 62443)}
+La segmentazione corretta di un impianto industriale segue il modello gerarchico \textbf{Purdue}, con una \textbf{IDMZ (Industrial DMZ)} che separa la rete aziendale IT dalla rete di controllo OT.\par\smallskip
+\begin{lstlisting}
++-------------------------------------------------------+
+| Livello 4/5 : Rete Enterprise IT (ERP, Email, Office) |
++---------------------------+---------------------------+
+                            |
++---------------------------v---------------------------+
+| Livello 3.5 : IDMZ (Jump Host, Historian Replica, AV) |
++---------------------------+---------------------------+
+                            |
++---------------------------v---------------------------+
+| Livello 3   : Site Operations (SCADA, Historian, EWS) |
++---------------------------+---------------------------+
+                            |
++---------------------------v---------------------------+
+| Livello 2   : Area Supervisory Control (HMI, Server)  |
++---------------------------+---------------------------+
+                            |
+# ...
+\end{lstlisting}
+\medskip\textbf{\textcolor{academicblue}{Componenti Principali}}\par\smallskip
+\begin{itemize}
+  \item \textbf{PLC (Programmable Logic Controller)}: controllore industriale real-time che legge sensori e comanda attuatori tramite logica ciclica (scan cycle).
+  \item \textbf{HMI (Human-Machine Interface)}: interfaccia grafica utilizzata dagli operatori per monitorare lo stato del processo e regolare i setpoint.
+  \item \textbf{EWS (Engineering Workstation)}: stazione di ingegneria usata per configurare e aggiornare i progetti sui PLC.
+  \item \textbf{Historian}: database time-series che archivia i dati di telemetria di processo.
+\end{itemize}
+\end{frame}
+
+\begin{frame}[fragile,allowframebreaks]{3. Protocolli Industriali Principali}
+Molti protocolli industriali legacy sono stati progettati in decenni passati privilegiando determinismo e bassa latenza rispetto alla crittografia nativa.\par\smallskip
+\par\vspace{4pt}
+{\scriptsize
+\begin{tabularx}{\textwidth}{>{\raggedright\arraybackslash}p{0.20\textwidth} >{\raggedright\arraybackslash}p{0.22\textwidth} >{\raggedright\arraybackslash}p{0.24\textwidth} >{\raggedright\arraybackslash}X}
+\toprule
+\textbf{Protocollo} & \textbf{Porta Default} & \textbf{Ambito Tipico} & \textbf{Caratteristiche di Sicurezza} \\
+\midrule
+\textbf{Modbus TCP} & 502/TCP & Manifatturiero, building automation & In chiaro senza autenticazione nativa (esiste estensione Modbus/TCP Security con TLS su porta 802) \\
+\textbf{DNP3} & 20000/TCP & Energia elettrica, distribuzione idrica & Supporta \textbf{Secure Authentication (DNP3-SA)} nelle versioni moderne per integrità e autenticazione \\
+\textbf{S7comm / S7commPlus} & 102/TCP & Automazione Siemens (S7-300/400/1200/1500) & S7comm legacy privo di cifratura; \textbf{S7commPlus} introduce protezione anti-replay e cifratura TLS sulle serie moderne \\
+\textbf{OPC-UA} & 4840/TCP & Interoperabilità moderna IT/OT & Progettato \textit{secure-by-design}: supporta certificati X.509, firma e cifratura (\texttt{SignAndEncrypt}) \\
+\bottomrule
+\end{tabularx}}
+\par\vspace{4pt}
+\medskip\textbf{\textcolor{academicblue}{Struttura Logica di Modbus TCP (Riferimento Architetturale)}}\par\smallskip
+Un frame Modbus TCP incapsula un header \textbf{MBAP} (7 byte: Transaction ID, Protocol ID, Length, Unit ID) seguito dalla \textbf{PDU} (Function Code + Data). I dati sono organizzati in quattro aree di memoria logiche:\par\smallskip
+\begin{itemize}
+  \item \textbf{Coils} (1 bit, lettura/scrittura)
+  \item \textbf{Discrete Inputs} (1 bit, sola lettura)
+  \item \textbf{Input Registers} (16 bit, sola lettura)
+  \item \textbf{Holding Registers} (16 bit, lettura/scrittura)
+\end{itemize}
+\end{frame}
+
+\begin{frame}[fragile,allowframebreaks]{4. Sicurezza Fisica (Safety) e Approccio Passivo nelle Verifiche OT}
+In un ambiente industriale reale, i dispositivi PLC/RTU hanno risorse di calcolo limitate e stack di rete sensibili: anche una scansione attiva convenzionale può provocare latenze critiche, riavvii imprevisti o interruzioni del processo fisico.\par\smallskip
+\medskip\textbf{\textcolor{academicblue}{Regole Fondamentali di Governance e Valutazione OT}}\par\smallskip
+\begin{enumerate}
+  \item \textbf{Preferenza per l'Analisi Passiva}: acquisizione del traffico tramite \textbf{SPAN port} o \textbf{network TAP} hardware (analisi di file PCAP con Wireshark/tshark) per mappare asset, protocolli e flussi senza inviare pacchetti sulla rete di processo.
+  \item \textbf{Test Attivi Solo in Laboratorio / Digital Twin}: qualsiasi verifica attiva o validazione di configurazione deve essere condotta su repliche di laboratorio (FAT/SAT testbed) o durante finestre di manutenzione programmate con supervisione degli ingegneri di impianto.
+  \item \textbf{Analisi delle Configurazioni Offline}: revisione delle regole firewall IDMZ, dei progetti PLC esportati e delle configurazioni HMI senza interagire con i controllori in esercizio.
+\end{enumerate}
+\medskip\textbf{\textcolor{academicblue}{Comandi di Analisi Passiva su Catture PCAP}}\par\smallskip
+\begin{lstlisting}
+# Filtrare traffico Modbus TCP da una cattura passiva di rete
+tshark -r ot_capture.pcap -Y "modbus" -T fields -e ip.src -e ip.dst -e modbus.func_code | sort | uniq -c
+
+# Identificare comunicazioni OPC-UA o DNP3 in un PCAP
+tshark -r ot_capture.pcap -Y "opcua || dnp3" -q -z io,phs
+\end{lstlisting}
+\end{frame}
+
+\begin{frame}[fragile,allowframebreaks]{5. Controlli Difensivi e Hardening (IEC 62443)}
+Per proteggere le infrastrutture OT/ICS si adottano strategie di \textbf{Defense-in-Depth}:\par\smallskip
+\begin{itemize}
+  \item \textbf{Segmentazione in Zone e Conduit}: isolare i livelli del modello Purdue tramite firewall industriali con Deep Packet Inspection (DPI) capace di validare i function code consentiti (es. consentire solo letture dallo Historian verso i PLC).
+  \item \textbf{Data Diode (Gateway Unidirezionali)}: utilizzare dispositivi hardware unidirezionali per esportare la telemetria dalla rete OT verso l'IT senza alcun percorso fisico di ritorno.
+  \item \textbf{Hardening PLC/HMI}: impostare i selettori fisici dei PLC in modalità \texttt{RUN} (non \texttt{REMOTE}/\texttt{PROGRAM}) durante l'esercizio ordinario, abilitare le protezioni di accesso su EWS e aggiornare a protocolli cifrati come **OPC-UA (\texttt{SignAndEncrypt})**.
+  \item \textbf{Monitoraggio Continuo}: impiegare sensori IDS/NSM passivi specifici per OT in grado di rilevare nuovi host, cambi di stato PLC o comunicazioni non previste tra livelli.
+\end{itemize}
+\begin{exampleblock}{Nota Accademica}
+\textbf{Trappola d'esame}: In uno scenario OT/ICS, la risposta corretta a una domanda di discovery su una rete di produzione attiva privilegia \textbf{sempre} il monitoraggio passivo (SPAN/TAP, analisi PCAP, inventario configurazioni) rispetto a scansioni attive aggressive, poiché la priorità assoluta in OT è preservare la \textbf{Safety} e la continuità operativa dell'impianto.
+\end{exampleblock}
+\end{frame}
+
+\begin{frame}[fragile,allowframebreaks]{6. Checklist Rapida del Capitolo}
+\begin{itemize}
+  \item [ ] Conoscere i livelli del modello Purdue (0-5) e il ruolo della IDMZ (3.5).
+  \item [ ] Distinguere porte e caratteristiche di sicurezza di Modbus TCP (502), DNP3 (20000), S7comm (102) e OPC-UA (4840).
+  \item [ ] Applicare l'analisi passiva del traffico come tecnica primaria di assessment in ambienti di produzione OT.
+  \item [ ] Raccomandare controlli IEC 62443 (zone/conduit, DPI industriale, data diode, modalità \texttt{RUN} sui PLC).
+\end{itemize}
+\end{frame}
+
+\begin{frame}{Riepilogo e Prossimi Passi}
+    \begin{exampleblock}{Metodo di Studio Universitario}
+        \begin{enumerate}
+            \item Rileggi la \textbf{Dispensa PDF} completa e gli appunti Markdown del capitolo.
+            \item Esegui i laboratori pratici nella cartella \texttt{labs/} del corso.
+            \item Mettiti alla prova con i quesiti in \texttt{exam\_prep/} (se presenti) e consulta i testi in \texttt{BOOKS\_FREE\_PDF/}.
+        \end{enumerate}
+    \end{exampleblock}
+\end{frame}
+
+\end{document}

@@ -1,0 +1,150 @@
+\documentclass[11pt,a4paper]{article}
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage[italian]{babel}
+\usepackage{lmodern}
+\usepackage[margin=2.0cm, headheight=15pt]{geometry}
+\usepackage{xcolor}
+\usepackage[most]{tcolorbox}
+\usepackage{listings}
+\usepackage{fancyhdr}
+\usepackage{hyperref}
+\usepackage{booktabs}
+\usepackage{tabularx}
+\usepackage{array}
+\usepackage{enumitem}
+
+\definecolor{navy}{HTML}{0F172A}
+\definecolor{academicblue}{HTML}{1D4ED8}
+\definecolor{tealaccent}{HTML}{0F766E}
+\definecolor{warmorange}{HTML}{C2410C}
+\definecolor{dangerred}{HTML}{B91C1C}
+\definecolor{slate}{HTML}{334155}
+\definecolor{codebg}{HTML}{F8FAFC}
+\definecolor{bluebg}{HTML}{EFF6FF}
+\definecolor{tealbg}{HTML}{F0FDFA}
+\definecolor{warnbg}{HTML}{FFF7ED}
+\definecolor{redbg}{HTML}{FEF2F2}
+
+\hypersetup{colorlinks=true, linkcolor=academicblue, urlcolor=tealaccent}
+\lstset{
+    basicstyle=\ttfamily\footnotesize,
+    backgroundcolor=\color{codebg},
+    frame=single,
+    rulecolor=\color{slate!30},
+    breaklines=true,
+    columns=fullflexible,
+    keepspaces=true,
+    xleftmargin=4pt,
+    xrightmargin=4pt
+}
+
+\pagestyle{fancy}\fancyhf{}
+\fancyhead[L]{\textcolor{slate}{\small\textbf{MULTIPLAYER GAME NETWORKING --- Lezione 02}}}
+\fancyhead[R]{\textcolor{slate}{\small Modulo 02 --- Serializzazione: Bit-Packing, Quantizzazion...}}
+\fancyfoot[C]{\textcolor{slate}{\small Accademia LEARN --- Pagina \thepage}}
+\renewcommand{\headrulewidth}{0.4pt}
+
+\newtcolorbox{defbox}[1]{colback=bluebg, colframe=academicblue, fonttitle=\bfseries, title={#1}, arc=3pt, boxrule=0.8pt, breakable}
+\newtcolorbox{profbox}[1]{colback=tealbg, colframe=tealaccent, fonttitle=\bfseries, title={#1}, arc=3pt, boxrule=0.8pt, breakable}
+\newtcolorbox{trapbox}[1]{colback=redbg, colframe=dangerred, fonttitle=\bfseries, title={#1}, arc=3pt, boxrule=0.8pt, breakable}
+
+\setlength{\parskip}{0.5em}
+\setlength{\parindent}{0pt}
+\setlist[itemize]{leftmargin=1.4em, itemsep=2pt, topsep=3pt}
+\setlist[enumerate]{leftmargin=1.6em, itemsep=2pt, topsep=3pt}
+
+\begin{document}
+
+\begin{tcolorbox}[colback=navy, colframe=navy, coltext=white, arc=4pt, boxrule=0pt, top=11pt, bottom=11pt, left=14pt, right=14pt]
+    {\small\texttt{ACCADEMIA LEARN --- CORSO UNIVERSITARIO: MULTIPLAYER GAME NETWORKING}}\\[0.25cm]
+    {\LARGE\bfseries Lezione 02: Modulo 02 --- Serializzazione: Bit-Packing, Quantizzazione, Delta Compression \& Interest Management}\\[0.25cm]
+    {\small\textcolor{cyan!70!white}{Dispensa Accademica \LaTeX/PDF $\bullet$ Sorgente: \texttt{docs/02\_SERIALIZZAZIONE\_BITPACKING\_DELTA\_COMPRESSION.md}}}
+\end{tcolorbox}
+
+\tableofcontents
+\vspace{0.35cm}
+
+In un Battle Royale da 100 giocatori a 30--60 Hz di tick rate, serializzare lo stato in JSON o persino in struct C++ raw (\texttt{float} a 32 bit) satura la banda del server e del client in pochi secondi. Un Senior Network Engineer ragiona \textbf{al singolo bit}.
+
+\section{1. Calcolo del Budget di Banda}
+
+Supponiamo un server con \$P = 100\$ giocatori, \$E = 200\$ entità dinamiche visibili, tick rate \$f = 30\textbackslash{}text\{ Hz\}\$:
+
+\begin{itemize}
+  \item \textbf{Senza ottimizzazione} (struct raw da 64 byte/entità): \$\$200 \textbackslash{}times 64\textbackslash{}text\{ B\} \textbackslash{}times 30\textbackslash{}text\{ Hz\} = 384\textbackslash{}text\{ KB/s\} \textbackslash{}approx 3.07\textbackslash{}text\{ Mbps per client\}\$\$ Egress totale del singolo server: \$3.07 \textbackslash{}times 100 = \textbackslash{}mathbf\{307\textbackslash{}text\{ Mbps\}\}\$ (insostenibile in cloud e su reti mobili!).
+  \item \textbf{Con Bit-Packing + Quantizzazione + Delta Compression + AoI} (\textasciitilde{}6 byte medi/entità attiva, \textasciitilde{}40 entità rilevanti): \$\$40 \textbackslash{}times 6\textbackslash{}text\{ B\} \textbackslash{}times 30\textbackslash{}text\{ Hz\} = 7.2\textbackslash{}text\{ KB/s\} \textbackslash{}approx \textbackslash{}mathbf\{58\textbackslash{}text\{ Kbps per client\}\}\$\$ Riduzione di oltre \textbf{50x} della banda e dei costi egress cloud!
+\end{itemize}
+
+\section{2. Bit-Packing e Quantizzazione}
+
+Un \texttt{bool} in C++ occupa 8 bit; un \texttt{enum} con 6 valori occupa 32 bit; un intero \texttt{health} in \$[0, 100]\$ occupa 32 bit. Un \textbf{Bitstream} scrive esattamente il numero minimo di bit necessari (\$\textbackslash{}lceil \textbackslash{}log\_2(\textbackslash{}text\{range\}) \textbackslash{}rceil\$):
+
+\begin{itemize}
+  \item \texttt{bool} -> \textbf{1 bit}
+  \item \texttt{enum} (6 valori) -> \textbf{3 bit}
+  \item \texttt{health} \$[0, 100]\$ -> \textbf{7 bit} (rappresenta 0..127)
+\end{itemize}
+
+\subsection{2.1 Quantizzazione di Valori in Virgola Mobile (Bounded Floats)}
+
+Se una coordinata \$x \textbackslash{}in [x\_\{\textbackslash{}min\}, x\_\{\textbackslash{}max\}]\$ richiede precisione \$\textbackslash{}Delta\$ (es. 1 mm = \texttt{0.001} su una mappa di \texttt{[-500, +500]} m): \$\$N\_\{\textbackslash{}text\{valori\}\} = \textbackslash{}left\textbackslash{}lceil \textbackslash{}frac\{x\_\{\textbackslash{}max\} - x\_\{\textbackslash{}min\}\}\{\textbackslash{}Delta\} \textbackslash{}right\textbackslash{}rceil, \textbackslash{}qquad B = \textbackslash{}lceil \textbackslash{}log\_2(N\_\{\textbackslash{}text\{valori\}\} + 1) \textbackslash{}rceil\$\$ Per \texttt{[-500, 500]} con risoluzione \texttt{0.01 m} (1 cm): \$100\{,\}000\$ valori \$\textbackslash{}implies\$ \textbf{17 bit} (invece di 32 bit!).
+
+\begin{itemize}
+  \item \textbf{Encode}: \$q = \textbackslash{}text\{round\}\textbackslash{}left(\textbackslash{}frac\{\textbackslash{}text\{clamp\}(x, x\_\{\textbackslash{}min\}, x\_\{\textbackslash{}max\}) - x\_\{\textbackslash{}min\}\}\{x\_\{\textbackslash{}max\} - x\_\{\textbackslash{}min\}\} \textbackslash{}cdot (2\^{}B - 1)\textbackslash{}right)\$
+  \item \textbf{Decode}: \$\textbackslash{}hat\{x\} = x\_\{\textbackslash{}min\} + \textbackslash{}frac\{q\}\{2\^{}B - 1\} \textbackslash{}cdot (x\_\{\textbackslash{}max\} - x\_\{\textbackslash{}min\})\$
+\end{itemize}
+
+\subsection{2.2 Compressione dei Quaternioni: "Smallest-Three" (128 bit -> 29--32 bit!)}
+
+Un quaternione unitario \$\textbackslash{}mathbf\{q\} = (x, y, z, w)\$ soddisfa \$x\^{}2 + y\^{}2 + z\^{}2 + w\^{}2 = 1\$ (e \$\textbackslash{}mathbf\{q\} \textbackslash{}equiv -\textbackslash{}mathbf\{q\}\$). \textbf{Algoritmo Smallest-Three}:
+
+\begin{enumerate}
+  \item Trova l'indice \texttt{largestIdx} (\$0..3\$) della componente con valore assoluto massimo (codificabile in \textbf{2 bit}).
+  \item Se quella componente è negativa, nega l'intero quaternione (così la componente omessa è garantita \$> 0\$!).
+  \item Poiché la componente maggiore è esclusa, le altre 3 componenti giacciono tutte nell'intervallo stretto \$\textbackslash{}left[-\textbackslash{}frac\{1\}\{\textbackslash{}sqrt\{2\}\}, +\textbackslash{}frac\{1\}\{\textbackslash{}sqrt\{2\}\}\textbackslash{}right] \textbackslash{}approx [-0.7071, +0.7071]\$.
+  \item Quantizza ciascuna delle 3 componenti rimanenti su \textbf{9 bit} (o \textbf{10 bit}): - Totale: \$2 + 3 \textbackslash{}times 9 = \textbackslash{}mathbf\{29\textbackslash{}text\{ bit\}\}\$ (o 32 bit con 10 bit per componente, precisione \$< 0.05\^{}\textbackslash{}circ\$!).
+  \item \textbf{Decodifica}: ricostruisci la componente omessa come: \$\$c\_\{\textbackslash{}text\{largest\}\} = \textbackslash{}sqrt\{\textbackslash{}max\textbackslash{}big(0, \textbackslash{}; 1 - (a\^{}2 + b\^{}2 + c\^{}2)\textbackslash{}big)\}\$\$
+\end{enumerate}
+
+\section{3. Delta Compression (Snapshot Diffing)}
+
+In un gioco multiplayer, la maggior parte degli oggetti in un dato tick \textbf{non cambia stato} (o cambia solo posizione e non inventario/salute). La \textbf{Delta Compression} invia solo le differenze rispetto a uno stato precedente (\textbf{Baseline}) che il client ha \textbf{già confermato di aver ricevuto}!
+
+\subsection{Regole Fondamentali della Delta Compression}
+
+\begin{enumerate}
+  \item \textbf{Mai calcolare il delta rispetto a uno snapshot non confermato}: se il pacchetto intermedio si perde, il client non potrebbe decodificare nessun pacchetto futuro!
+  \item Il server mantiene un \textbf{Ring Buffer} degli ultimi \$K\$ snapshot inviati a ciascun client (es. 64 snapshot \$\textbackslash{}approx\$ 1--2 secondi).
+  \item Se \texttt{LastAckedSnapshot} del client è troppo vecchio (uscito dal ring buffer), il server invia un \textbf{Full Snapshot} (baseline refresh).
+  \item \textbf{Bitmask di presenza}: ogni entità/campo ha 1 bit iniziale (\texttt{changed?}): se \texttt{0}, si saltano completamente tutti i bit di quel campo!
+\end{enumerate}
+
+\section{4. Interest Management (Area of Interest --- AoI) \& Prioritization}
+
+Un giocatore in un angolo della mappa non deve ricevere aggiornamenti sui giocatori a 2 km dietro una montagna (sia per risparmiare banda, sia per \textbf{prevenire i Wallhack/ESP}!).
+
+\subsection{Tecniche di Interest Management}
+
+\begin{enumerate}
+  \item \textbf{Spatial Grid / Cell-based AoI}: il mondo è diviso in celle; il client riceve solo le entità nella propria cella e nelle 8 celle adiacenti.
+  \item \textbf{Visibility / PVS (Potentially Visible Set)}: pre-calcolo delle zone visibili tra stanze/corridoi (usato da \textit{Counter-Strike} e \textit{Valorant} come difesa anti-wallhack: il server semplicemente \textbf{non invia} i pacchetti dei nemici non visibili!).
+  \item \textbf{Priority Accumulator (Bandwidth Budgeting)}: quando ci sono troppe entità dentro l'AoI per entrare in un singolo datagramma da 1200 byte: - Ogni entità accumula una priorità ogni tick: \texttt{priority += baseWeight / distance}. - Si ordinano le entità per priorità decrescente e si impacchettano nel datagramma fino a esaurimento del budget (es. 1100 byte). - Le entità inviate azzerano la propria priorità; quelle rimaste fuori continuano ad accumulare priorità così da garantire l'invio nei tick successivi (\textit{zero starvation}, frequenza adattiva con la distanza!).
+\end{enumerate}
+
+\section{5. Anti-Pattern nella Serializzazione}
+
+\par\vspace{4pt}
+{\footnotesize
+\begin{tabularx}{\textwidth}{>{\raggedright\arraybackslash}p{0.24\textwidth} >{\raggedright\arraybackslash}p{0.28\textwidth} >{\raggedright\arraybackslash}X}
+\toprule
+\textbf{Anti-Pattern} & \textbf{Conseguenza} & \textbf{Soluzione} \\
+\midrule
+\textbf{Inviare JSON / XML / Protobuf non compresso nel tick real-time} & Overhead enorme, allocazioni heap, latency spike & Bitstream binario custom con bit-packing e quantizzazione; riservare JSON/gRPC a lobby/matchmaking \\
+\textbf{Inviare la posizione di tutti i nemici al client} & Facilita \textbf{Wallhack / Radar Hack} (basta leggere la RAM del client) & \textbf{Server-Side Fog of War / PVS Interest Management} \\
+**Scrivere struct C++ direttamente con \texttt{memcpy} sul socket** & Bug di \textbf{Endianness}, \textbf{Struct Padding} diverso tra compilatori/architetture (x86 vs ARM) & Serializzatore esplicito campo-per-campo in Network Byte Order (o Little-Endian fisso) \\
+\bottomrule
+\end{tabularx}}
+\par\vspace{4pt}
+
+\end{document}

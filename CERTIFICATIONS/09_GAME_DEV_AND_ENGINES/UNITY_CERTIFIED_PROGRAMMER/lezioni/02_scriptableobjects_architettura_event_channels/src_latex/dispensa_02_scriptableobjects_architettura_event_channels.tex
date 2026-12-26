@@ -1,0 +1,315 @@
+\documentclass[11pt,a4paper]{article}
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage[italian]{babel}
+\usepackage{lmodern}
+\usepackage[margin=2.0cm, headheight=15pt]{geometry}
+\usepackage{xcolor}
+\usepackage[most]{tcolorbox}
+\usepackage{listings}
+\usepackage{fancyhdr}
+\usepackage{hyperref}
+\usepackage{booktabs}
+\usepackage{tabularx}
+\usepackage{array}
+\usepackage{enumitem}
+
+\definecolor{navy}{HTML}{0F172A}
+\definecolor{academicblue}{HTML}{1D4ED8}
+\definecolor{tealaccent}{HTML}{0F766E}
+\definecolor{warmorange}{HTML}{C2410C}
+\definecolor{dangerred}{HTML}{B91C1C}
+\definecolor{slate}{HTML}{334155}
+\definecolor{codebg}{HTML}{F8FAFC}
+\definecolor{bluebg}{HTML}{EFF6FF}
+\definecolor{tealbg}{HTML}{F0FDFA}
+\definecolor{warnbg}{HTML}{FFF7ED}
+\definecolor{redbg}{HTML}{FEF2F2}
+
+\hypersetup{colorlinks=true, linkcolor=academicblue, urlcolor=tealaccent}
+\lstset{
+    basicstyle=\ttfamily\footnotesize,
+    backgroundcolor=\color{codebg},
+    frame=single,
+    rulecolor=\color{slate!30},
+    breaklines=true,
+    columns=fullflexible,
+    keepspaces=true,
+    xleftmargin=4pt,
+    xrightmargin=4pt
+}
+
+\pagestyle{fancy}\fancyhf{}
+\fancyhead[L]{\textcolor{slate}{\small\textbf{UNITY CERTIFIED PROGRAMMER --- Lezione 02}}}
+\fancyhead[R]{\textcolor{slate}{\small 02 --- ScriptableObjects Architecture, Event Channels \& D...}}
+\fancyfoot[C]{\textcolor{slate}{\small Accademia LEARN --- Pagina \thepage}}
+\renewcommand{\headrulewidth}{0.4pt}
+
+\newtcolorbox{defbox}[1]{colback=bluebg, colframe=academicblue, fonttitle=\bfseries, title={#1}, arc=3pt, boxrule=0.8pt, breakable}
+\newtcolorbox{profbox}[1]{colback=tealbg, colframe=tealaccent, fonttitle=\bfseries, title={#1}, arc=3pt, boxrule=0.8pt, breakable}
+\newtcolorbox{trapbox}[1]{colback=redbg, colframe=dangerred, fonttitle=\bfseries, title={#1}, arc=3pt, boxrule=0.8pt, breakable}
+
+\setlength{\parskip}{0.5em}
+\setlength{\parindent}{0pt}
+\setlist[itemize]{leftmargin=1.4em, itemsep=2pt, topsep=3pt}
+\setlist[enumerate]{leftmargin=1.6em, itemsep=2pt, topsep=3pt}
+
+\begin{document}
+
+\begin{tcolorbox}[colback=navy, colframe=navy, coltext=white, arc=4pt, boxrule=0pt, top=11pt, bottom=11pt, left=14pt, right=14pt]
+    {\small\texttt{ACCADEMIA LEARN --- CORSO UNIVERSITARIO: UNITY CERTIFIED PROGRAMMER}}\\[0.25cm]
+    {\LARGE\bfseries Lezione 02: 02 --- ScriptableObjects Architecture, Event Channels \& Design Patterns}\\[0.25cm]
+    {\small\textcolor{cyan!70!white}{Dispensa Accademica \LaTeX/PDF $\bullet$ Sorgente: \texttt{docs/02\_scriptableobjects\_architettura\_event\_channels.md}}}
+\end{tcolorbox}
+
+\tableofcontents
+\vspace{0.35cm}
+
+\section{1. Che cos'è uno \texttt{ScriptableObject}}
+
+Uno \texttt{ScriptableObject} è una classe base fornita da Unity (\texttt{UnityEngine.ScriptableObject}, che eredita da \texttt{UnityEngine.Object}) progettata per creare **contenitori di dati e logica indipendenti dalle istanze di \texttt{GameObject} e dalle Scene**.
+
+A differenza dei \texttt{MonoBehaviour}:
+
+\begin{itemize}
+  \item Non può essere attaccato a un \texttt{GameObject}.
+  \item Vive come \textbf{asset} nel progetto (\texttt{.asset} nel folder \texttt{Assets/}) oppure può essere istanziato in memoria a runtime con \texttt{ScriptableObject.CreateInstance<T>()}.
+  \item \textbf{Condivisione di memoria}: se 500 nemici referenziano lo stesso \texttt{EnemyStatsSO}, i dati (HP massimi, velocità, mesh, audio clip) vengono salvati \textbf{una sola volta in memoria}, invece di essere duplicati 500 volte nei Prefab/istanze!
+\end{itemize}
+
+\subsection{Lifecycle di \texttt{ScriptableObject}}
+
+Uno \texttt{ScriptableObject} non ha \texttt{Update()}, \texttt{FixedUpdate()} o \texttt{Start()}. Ha solo:
+
+\begin{itemize}
+  \item \texttt{Awake()}: chiamato alla creazione dell'asset o prima istanziazione.
+  \item \texttt{OnEnable()}: chiamato quando l'asset viene caricato in memoria (o all'avvio del Play Mode).
+  \item \texttt{OnDisable()}: chiamato quando l'asset esce di scope o viene scaricato.
+  \item \texttt{OnDestroy()}: chiamato alla distruzione esplicita o chiusura dell'applicazione.
+  \item \texttt{OnValidate()}: chiamato nell'Editor ogni volta che un valore viene modificato nell'Inspector (ottimo per validare range e vincoli).
+\end{itemize}
+
+\begin{profbox}{Nota Accademica}
+\textbf{Trappola d'esame (Persistenza in Editor vs Build)}:
+
+- \textbf{In Unity Editor}: le modifiche fatte a runtime (in Play Mode) sui campi serializzati di uno \texttt{ScriptableObject} \textbf{persistono anche dopo aver premuto Stop}!
+
+- \textbf{In una Build standalone}: le modifiche a runtime sui campi di uno \texttt{ScriptableObject} \textbf{NON vengono salvate su disco} e si resettano al riavvio del gioco. Per la persistenza su disco in build servono \texttt{JsonUtility} / file / \texttt{PlayerPrefs} / SQLite.
+\end{profbox}
+
+\section{2. Architettura a \texttt{ScriptableObject}: Data Containers, Runtime Sets \& Event Channels}
+
+Resa celebre dal talk di Ryan Hipple (\textit{Unite Austin --- Game Architecture with Scriptable Objects}), questa architettura elimina le dipendenze rigide tra Scene e sostituisce l'abuso di Singleton globali.
+
+\subsection{Pattern 1: Shared Variable (\texttt{FloatVariableSO})}
+
+Consente al Player di scrivere la propria salute in un asset \texttt{PlayerHealth.asset} e alla UI (anche in una scena additiva separata!) di leggerla senza conoscere l'esistenza del \texttt{Player}.
+
+\begin{lstlisting}
+using System;
+using UnityEngine;
+
+[CreateAssetMenu(fileName = "NewFloatVariable", menuName = "Architecture/Variables/Float Variable")]
+public class FloatVariableSO : ScriptableObject
+{
+    [SerializeField] private float initialValue;
+
+    // NonSerialized evita che il valore modificato in Play Mode sporchi l'asset nell'Editor!
+    [NonSerialized] private float _runtimeValue;
+
+    public event Action<float> OnValueChanged;
+
+    public float Value
+    {
+        get => _runtimeValue;
+        set
+        {
+            if (Mathf.Approximately(_runtimeValue, value)) return;
+            _runtimeValue = value;
+            OnValueChanged?.Invoke(_runtimeValue);
+        }
+    }
+
+    private void OnEnable()
+    {
+        _runtimeValue = initialValue;
+    }
+}
+\end{lstlisting}
+
+\subsection{Pattern 2: Event Channels (Observer Pattern Disaccoppiato)}
+
+Invece di fare in modo che \texttt{PlayerHealth} conosca \texttt{HUDController}, \texttt{AudioManager} e \texttt{AchievementSystem}, tutti referenziano lo stesso asset \texttt{OnPlayerDamaged\_Event.asset}.
+
+\begin{lstlisting}
+using System;
+using UnityEngine;
+
+[CreateAssetMenu(fileName = "NewIntEventChannel", menuName = "Architecture/Events/Int Event Channel")]
+public class IntEventChannelSO : ScriptableObject
+{
+    public event Action<int> OnEventRaised;
+
+    public void RaiseEvent(int value)
+    {
+        OnEventRaised?.Invoke(value);
+    }
+}
+
+// Listener MonoBehaviour sicuro contro memory leak
+public class ScoreDisplay : MonoBehaviour
+{
+    [SerializeField] private IntEventChannelSO scoreChangedChannel;
+
+    private void OnEnable()
+    {
+        if (scoreChangedChannel != null)
+            scoreChangedChannel.OnEventRaised += HandleScoreChanged;
+    }
+
+    private void OnDisable()
+    {
+        if (scoreChangedChannel != null)
+            scoreChangedChannel.OnEventRaised -= HandleScoreChanged;
+    }
+
+    private void HandleScoreChanged(int newScore)
+    {
+        Debug.Log($"Nuovo punteggio UI: {newScore}");
+    }
+}
+\end{lstlisting}
+
+\subsection{Pattern 3: Runtime Set (\texttt{RuntimeSetSO<T>})}
+
+Permette di tracciare dinamicamente tutti gli oggetti attivi di un certo tipo (es. tutti i nemici nella scena) senza usare \texttt{FindObjectsByType<Enemy>()} (lentissimo e generatore di allocazioni).
+
+\begin{lstlisting}
+using System.Collections.Generic;
+using UnityEngine;
+
+public abstract class RuntimeSetSO<T> : ScriptableObject
+{
+    private readonly List<T> _items = new();
+    public IReadOnlyList<T> Items => _items;
+
+    public void Add(T item)
+    {
+        if (!_items.Contains(item)) _items.Add(item);
+    }
+
+    public void Remove(T item)
+    {
+        _items.Remove(item);
+    }
+}
+\end{lstlisting}
+
+\section{3. Confronto Meccanismi di Comunicazione ed Eventi in Unity}
+
+\par\vspace{4pt}
+{\footnotesize
+\begin{tabularx}{\textwidth}{>{\raggedright\arraybackslash}p{0.16\textwidth} >{\raggedright\arraybackslash}X >{\raggedright\arraybackslash}X >{\raggedright\arraybackslash}X >{\raggedright\arraybackslash}X}
+\toprule
+\textbf{Meccanismo} & \textbf{Performance} & \textbf{Visibile in Inspector} & \textbf{Disaccoppiamento} & \textbf{Rischi Principali} \\
+\midrule
+**C\# \texttt{event Action<T>}** & Massima (zero boxing) & No & Medio (serve ref al publisher) & Memory leak se non si fa \texttt{-=} in \texttt{OnDisable} \\
+**\texttt{UnityEvent<T>}** & Media (usa Reflection/invocazione lenta) & Sì (drag-and-drop) & Alto tra oggetti stessa scena & Allocazioni GC, refactoring difficile \\
+\textbf{SO Event Channel} & Alta (basato su \texttt{Action<T>}) & Sì (asset drag-and-drop) & Massimo (anche cross-scene) & Proliferazione di asset se non organizzati \\
+**\texttt{SendMessage()} / \texttt{BroadcastMessage()}** & Pessima (Reflection basata su stringhe) & No & Alto ma fragile & Errori silenti per typo, lento: \textbf{evitare in produzione} \\
+\bottomrule
+\end{tabularx}}
+\par\vspace{4pt}
+\section{4. Design Pattern Fondamentali in Unity}
+
+\subsection{4.1 Singleton vs Service Locator vs Dependency Injection}
+
+Il \textbf{Singleton} è spesso usato per manager persistenti (\texttt{DontDestroyOnLoad}), ma introduce accoppiamento globale, difficoltà nei test unitari e problemi di ordine di inizializzazione.
+
+\begin{lstlisting}
+// Singleton minimale sicuro per Unity (quando strettamente giustificato)
+public class AudioManager : MonoBehaviour
+{
+    public static AudioManager Instance { get; private set; }
+
+    private void Awake()
+    {
+        if (Instance != null && Instance != this)
+        {
+            Destroy(gameObject);
+            return;
+        }
+        Instance = this;
+        DontDestroyOnLoad(gameObject);
+    }
+}
+\end{lstlisting}
+
+\begin{profbox}{Nota Accademica}
+\textbf{Nota d'esame}: \texttt{DontDestroyOnLoad(gameObject)} funziona \textbf{solo su GameObject radice} (senza parent). Se chiamato su un figlio, Unity emette un warning e l'oggetto verrà comunque distrutto al cambio scena.
+\end{profbox}
+
+\subsection{4.2 Finite State Machine (State Pattern)}
+
+Invece di catene \texttt{if/else} o \texttt{switch} giganteschi in \texttt{Update()}, si incapsula ogni stato in una classe che implementa un'interfaccia \texttt{IState}.
+
+\begin{lstlisting}
+public interface IState
+{
+    void Enter();
+    void Tick(float deltaTime);
+    void FixedTick(float fixedDeltaTime);
+    void Exit();
+}
+
+public class StateMachine
+{
+    public IState CurrentState { get; private set; }
+
+    public void ChangeState(IState nextState)
+    {
+        if (CurrentState == nextState) return;
+        CurrentState?.Exit();
+        CurrentState = nextState;
+        CurrentState?.Enter();
+    }
+
+    public void Tick(float dt) => CurrentState?.Tick(dt);
+    public void FixedTick(float fdt) => CurrentState?.FixedTick(fdt);
+}
+\end{lstlisting}
+
+\subsection{4.3 Command Pattern (Undo/Redo, Input Buffering, Replay)}
+
+Incapsula un'azione come oggetto (\texttt{ICommand} con \texttt{Execute()} e \texttt{Undo()}). Usatissimo in giochi tattici a turni, editor in-game e sistemi di replay.
+
+\subsection{4.4 Strategy Pattern con \texttt{ScriptableObject}}
+
+Puoi definire una classe astratta \texttt{WeaponFireStrategySO : ScriptableObject} con metodo \texttt{public abstract void Fire(Transform muzzle);} e creare asset concreti \texttt{HitscanStrategySO}, \texttt{ProjectileStrategySO}, \texttt{ShotgunSpreadStrategySO}. I game designer possono cambiare il comportamento di un'arma semplicemente trascinando un asset nell'Inspector senza toccare il codice!
+
+\section{5. Gestione delle Scene (\texttt{SceneManager})}
+
+\begin{itemize}
+  \item **Single Mode (\texttt{LoadSceneMode.Single})**: scarica tutte le scene correnti e carica la nuova.
+  \item **Additive Mode (\texttt{LoadSceneMode.Additive})**: carica la nuova scena in aggiunta a quelle attive. Fondamentale per architetture moderne: una scena \texttt{PersistentCore} (Audio, Input, EventSystem, Camera), una \texttt{UI\_HUD}, e scene di livello caricate/scaricate dinamicamente.
+  \item \textbf{Caricamento Asincrono}: \texttt{SceneManager.LoadSceneAsync("Level2")} restituisce un \texttt{AsyncOperation} che permette barre di caricamento (\texttt{op.progress} arriva fino a \texttt{0.9f} se \texttt{op.allowSceneActivation = false}, poi attiva la scena quando viene impostato a \texttt{true}).
+\end{itemize}
+
+\section{6. Riepilogo Trappole d'Esame (Capitolo 02)}
+
+\par\vspace{4pt}
+{\footnotesize
+\begin{tabularx}{\textwidth}{>{\raggedright\arraybackslash}p{0.24\textwidth} >{\raggedright\arraybackslash}p{0.28\textwidth} >{\raggedright\arraybackslash}X}
+\toprule
+\textbf{Trappola} & \textbf{Comportamento Reale} & \textbf{Soluzione Corretta} \\
+\midrule
+Modificare campi serializzati di uno \texttt{ScriptableObject} in Play Mode & In Editor la modifica rimane salvata sull'asset; in Build si perde al riavvio & Usare \texttt{[NonSerialized]} per lo stato runtime e inizializzarlo in \texttt{OnEnable()} \\
+\texttt{DontDestroyOnLoad} su un GameObject figlio & Fallisce con warning; viene distrutto al cambio scena & Chiamare solo su root GameObject (o fare \texttt{transform.SetParent(null)} prima) \\
+Dimenticare \texttt{-=} su un Event Channel in \texttt{OnDisable} & L'asset SO mantiene vivo il delegato $\rightarrow$ memory leak e \texttt{MissingReferenceException} & Accoppiare sempre \texttt{+=} in \texttt{OnEnable} e \texttt{-=} in \texttt{OnDisable} \\
+Usare \texttt{GameObject.Find} o \texttt{FindObjectOfType} in \texttt{Update} & Scansione lineare di tutta la scena $\rightarrow$ crollo del framerate & Usare \texttt{[SerializeField]}, Runtime Sets SO o caching in \texttt{Awake()} \\
+Usare \texttt{SendMessage} per notificare danni & Lento (reflection), nessuna verifica a compile-time & Usare interfacce (\texttt{IDamageable}) o Event Channels \\
+\bottomrule
+\end{tabularx}}
+\par\vspace{4pt}
+
+\end{document}

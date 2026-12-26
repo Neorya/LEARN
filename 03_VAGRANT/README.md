@@ -52,3 +52,20 @@ flowchart LR
 | **Lab 00: Padronanza della CLI Vagrant & Prima VM** | [`labs/lab00-cli-e-prima-vm/README.md`](./labs/lab00-cli-e-prima-vm/README.md) | Scrivere il tuo primo `Vagrantfile`, avviare una VM Linux, esplorare il kernel isolato via `vagrant ssh`, usare gli **Snapshot** (`save`/`restore`) per tornare indietro nel tempo in 2 secondi e gestire il ciclo di vita. |
 | **Lab 01: Networking Privato, Synced Folders & Provisioning Idempotente** | [`labs/lab01-provisioning-e-networking/README.md`](./labs/lab01-provisioning-e-networking/README.md) | Configurare CPU/RAM, Port Forwarding, IP statico su rete privata, Synced Folder e scrivere uno script di **Provisioning Idempotente** che installa e configura un web server senza rompersi se rieseguito. |
 | **Lab 02: Architettura Multi-Macchina (Load Balancer VM + 2 App VM + DB VM)** | [`labs/lab02-multi-machine-cluster/README.md`](./labs/lab02-multi-machine-cluster/README.md) | Progettare in un unico `Vagrantfile` (usando un loop Ruby!) un intero mini-datacenter di **4 Macchine Virtuali** su rete privata `192.168.56.0/24` con bilanciamento del carico e isolamento del database. |
+
+---
+
+<!-- UNIVERSITY_LECTURES_START -->
+## 🎓 Lezioni Universitarie (Dispense LaTeX→PDF & Slide Beamer 16:9)
+
+Ogni capitolo del corso dispone di **Dispensa Universitaria PDF** e **Slide Beamer 16:9 PDF** (con sorgenti `.tex` in `lezioni/<capitolo>/src_latex/`):
+
+| Lez. | Argomento | Appunti MD | Dispensa PDF | Slide Beamer 16:9 |
+| :---: | :--- | :---: | :---: | :---: |
+| **01** | Modulo 00: Guida Completa ai Comandi CLI di Vagrant e al tuo Primo `Vagrantfile` | [MD](./docs/00_Comandi_CLI_e_Vagrantfile_Base.md) | [Dispensa PDF](./lezioni/00_Comandi_CLI_e_Vagrantfile_Base/dispensa_00_Comandi_CLI_e_Vagrantfile_Base.pdf) | [Slide PDF](./lezioni/00_Comandi_CLI_e_Vagrantfile_Base/slide_00_Comandi_CLI_e_Vagrantfile_Base.pdf) |
+| **02** | Modulo 01: Hypervisor Internals — Tipo 1 vs Tipo 2, KVM/QEMU/libvirt vs VirtualBox e MicroVMs | [MD](./docs/01_Hypervisor_Internals_KVM_vs_VirtualBox.md) | [Dispensa PDF](./lezioni/01_Hypervisor_Internals_KVM_vs_VirtualBox/dispensa_01_Hypervisor_Internals_KVM_vs_VirtualBox.pdf) | [Slide PDF](./lezioni/01_Hypervisor_Internals_KVM_vs_VirtualBox/slide_01_Hypervisor_Internals_KVM_vs_VirtualBox.pdf) |
+| **03** | Modulo 02: Ingegneria del `Vagrantfile` (Ruby DSL), Gestione Box e Performance delle Synced Folders | [MD](./docs/02_Vagrantfile_DSL_Boxes_e_Synced_Folders.md) | [Dispensa PDF](./lezioni/02_Vagrantfile_DSL_Boxes_e_Synced_Folders/dispensa_02_Vagrantfile_DSL_Boxes_e_Synced_Folders.pdf) | [Slide PDF](./lezioni/02_Vagrantfile_DSL_Boxes_e_Synced_Folders/slide_02_Vagrantfile_DSL_Boxes_e_Synced_Folders.pdf) |
+| **04** | Modulo 03: Networking Virtuale — NAT Engine, Port Forwarding, Host-Only Private Networks e Bridged | [MD](./docs/03_Networking_Virtuale_e_Topologie_Rete.md) | [Dispensa PDF](./lezioni/03_Networking_Virtuale_e_Topologie_Rete/dispensa_03_Networking_Virtuale_e_Topologie_Rete.pdf) | [Slide PDF](./lezioni/03_Networking_Virtuale_e_Topologie_Rete/slide_03_Networking_Virtuale_e_Topologie_Rete.pdf) |
+| **05** | Modulo 04: Provisioning Idempotente — Automatizzare la Configurazione con Shell, Ansible e Docker | [MD](./docs/04_Provisioning_Idempotente_Ansible_e_Docker.md) | [Dispensa PDF](./lezioni/04_Provisioning_Idempotente_Ansible_e_Docker/dispensa_04_Provisioning_Idempotente_Ansible_e_Docker.pdf) | [Slide PDF](./lezioni/04_Provisioning_Idempotente_Ansible_e_Docker/slide_04_Provisioning_Idempotente_Ansible_e_Docker.pdf) |
+| **06** | Modulo 05: Multi-Machine System Design, Simulazione Data Center e Golden Images (Packer) | [MD](./docs/05_Multi_Machine_Clusters_e_System_Design.md) | [Dispensa PDF](./lezioni/05_Multi_Machine_Clusters_e_System_Design/dispensa_05_Multi_Machine_Clusters_e_System_Design.pdf) | [Slide PDF](./lezioni/05_Multi_Machine_Clusters_e_System_Design/slide_05_Multi_Machine_Clusters_e_System_Design.pdf) |
+<!-- UNIVERSITY_LECTURES_END -->

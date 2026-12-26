@@ -1,0 +1,204 @@
+\documentclass[11pt,a4paper]{article}
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage[italian]{babel}
+\usepackage{lmodern}
+\usepackage[margin=2.0cm, headheight=15pt]{geometry}
+\usepackage{xcolor}
+\usepackage[most]{tcolorbox}
+\usepackage{listings}
+\usepackage{fancyhdr}
+\usepackage{hyperref}
+\usepackage{booktabs}
+\usepackage{tabularx}
+\usepackage{array}
+\usepackage{enumitem}
+
+\definecolor{navy}{HTML}{0F172A}
+\definecolor{academicblue}{HTML}{1D4ED8}
+\definecolor{tealaccent}{HTML}{0F766E}
+\definecolor{warmorange}{HTML}{C2410C}
+\definecolor{dangerred}{HTML}{B91C1C}
+\definecolor{slate}{HTML}{334155}
+\definecolor{codebg}{HTML}{F8FAFC}
+\definecolor{bluebg}{HTML}{EFF6FF}
+\definecolor{tealbg}{HTML}{F0FDFA}
+\definecolor{warnbg}{HTML}{FFF7ED}
+\definecolor{redbg}{HTML}{FEF2F2}
+
+\hypersetup{colorlinks=true, linkcolor=academicblue, urlcolor=tealaccent}
+\lstset{
+    basicstyle=\ttfamily\footnotesize,
+    backgroundcolor=\color{codebg},
+    frame=single,
+    rulecolor=\color{slate!30},
+    breaklines=true,
+    columns=fullflexible,
+    keepspaces=true,
+    xleftmargin=4pt,
+    xrightmargin=4pt
+}
+
+\pagestyle{fancy}\fancyhf{}
+\fancyhead[L]{\textcolor{slate}{\small\textbf{GIAC GRID --- Lezione 01}}}
+\fancyhead[R]{\textcolor{slate}{\small 01 --- Architettura ICS/OT \& Purdue Model}}
+\fancyfoot[C]{\textcolor{slate}{\small Accademia LEARN --- Pagina \thepage}}
+\renewcommand{\headrulewidth}{0.4pt}
+
+\newtcolorbox{defbox}[1]{colback=bluebg, colframe=academicblue, fonttitle=\bfseries, title={#1}, arc=3pt, boxrule=0.8pt, breakable}
+\newtcolorbox{profbox}[1]{colback=tealbg, colframe=tealaccent, fonttitle=\bfseries, title={#1}, arc=3pt, boxrule=0.8pt, breakable}
+\newtcolorbox{trapbox}[1]{colback=redbg, colframe=dangerred, fonttitle=\bfseries, title={#1}, arc=3pt, boxrule=0.8pt, breakable}
+
+\setlength{\parskip}{0.5em}
+\setlength{\parindent}{0pt}
+\setlist[itemize]{leftmargin=1.4em, itemsep=2pt, topsep=3pt}
+\setlist[enumerate]{leftmargin=1.6em, itemsep=2pt, topsep=3pt}
+
+\begin{document}
+
+\begin{tcolorbox}[colback=navy, colframe=navy, coltext=white, arc=4pt, boxrule=0pt, top=11pt, bottom=11pt, left=14pt, right=14pt]
+    {\small\texttt{ACCADEMIA LEARN --- CORSO UNIVERSITARIO: GIAC GRID}}\\[0.25cm]
+    {\LARGE\bfseries Lezione 01: 01 --- Architettura ICS/OT \& Purdue Model}\\[0.25cm]
+    {\small\textcolor{cyan!70!white}{Dispensa Accademica \LaTeX/PDF $\bullet$ Sorgente: \texttt{docs/01\_architettura\_ics\_ot\_purdue\_model.md}}}
+\end{tcolorbox}
+
+\tableofcontents
+\vspace{0.35cm}
+
+\section{1. Introduzione agli Ambienti ICS/OT}
+
+Gli \textbf{Industrial Control Systems (ICS)} e la \textbf{Operational Technology (OT)} gestiscono processi fisici critici: generazione e distribuzione elettrica, trattamento acque, petrolchimico, manifattura e trasporti. A differenza dell'IT aziendale, dove i dati rappresentano il bene primario, in OT un'anomalia informatica può produrre conseguenze fisiche dirette su persone, ambiente e macchinari.
+
+\subsection{Differenze Chiave: IT vs OT}
+
+\par\vspace{4pt}
+{\footnotesize
+\begin{tabularx}{\textwidth}{>{\raggedright\arraybackslash}p{0.24\textwidth} >{\raggedright\arraybackslash}p{0.28\textwidth} >{\raggedright\arraybackslash}X}
+\toprule
+\textbf{Dimensione} & \textbf{Ambiente IT (Enterprise)} & \textbf{Ambiente OT / ICS} \\
+\midrule
+\textbf{Priorità CIA / Safety} & Confidentiality > Integrity > Availability & \textbf{Safety} > \textbf{Availability / Reliability} > Integrity > Confidentiality \\
+\textbf{Ciclo di vita asset} & 3--5 anni & 15--30 anni (sistemi legacy spesso non patchabili) \\
+\textbf{Tolleranza a latenza / jitter} & Moderata (ritrasmissioni accettabili) & Critica (controllo real-time deterministico) \\
+\textbf{Finestre di manutenzione} & Mensili o settimanali & Annuali o pluriennali (fermi impianto programmati) \\
+\textbf{Scansioni attive (es. nmap)} & Pratica standard & \textbf{Rischiose}: possono bloccare PLC/RTU con stack TCP/IP fragili \\
+\textbf{Impatto di un incidente} & Perdita dati, fermo applicativo & Danni fisici, interruzione servizi essenziali, rischi per la vita \\
+\bottomrule
+\end{tabularx}}
+\par\vspace{4pt}
+\begin{profbox}{Nota Accademica}
+\textbf{Trappola d'esame}: Se una domanda propone di eseguire immediatamente una scansione attiva delle vulnerabilità o di applicare patch di emergenza su un PLC in produzione, la risposta è quasi sempre errata. In OT la continuità e la sicurezza fisica prevalgono sempre.
+\end{profbox}
+
+\section{2. Il Purdue Enterprise Reference Architecture (PERA / Purdue Model)}
+
+Il \textbf{Purdue Model} (standardizzato in ISA-99 / IEC 62443) segmenta la rete industriale in livelli gerarchici per isolare il controllo di processo dalla rete aziendale.
+
+\begin{lstlisting}
++-------------------------------------------------------------------+
+| LEVEL 5: Enterprise Network (Internet, Email, ERP Corporate)      |
++-------------------------------------------------------------------+
+| LEVEL 4: Site Business Planning & Logistics (IT locale, MES/ERP)  |
++===================================================================+
+| LEVEL 3.5: Industrial DMZ (IDMZ) -- Jump Host, Historian Mirror,   |
+|            Patch Server, AV Relay, Broker di dati unidirezionale  |
++===================================================================+
+| LEVEL 3: Site Operations & Control (Historian primario, AD OT,    |
+|          Engineering Workstations, Asset Management, NSM Sensor)  |
++-------------------------------------------------------------------+
+| LEVEL 2: Area Supervisory Control (HMI, SCADA Server, OPC Server) |
++-------------------------------------------------------------------+
+| LEVEL 1: Basic Control (PLC, RTU, DCS Controller, IED)            |
++-------------------------------------------------------------------+
+| LEVEL 0: Physical Process (Sensori, Attuatori, Valvole, Motori)   |
++-------------------------------------------------------------------+
+   [ SIS -- Safety Instrumented System: isolato tra Level 0 e 1 ]
+\end{lstlisting}
+
+\subsection{Ruolo dei Livelli e Zone di Fiducia}
+
+\begin{itemize}
+  \item \textbf{Level 0 (Process)}: trasduttori, sensori di temperatura/pressione, pompe, valvole e motori. Comunicano via segnali analogici (4--20 mA), discreti o bus di campo (PROFIBUS, HART).
+  \item \textbf{Level 1 (Basic Control)}: dispositivi che leggono gli input dal Level 0 ed eseguono logica deterministica (es. Ladder Logic, Structured Text) per pilotare gli attuatori.
+  \item \textbf{Level 2 (Supervisory Control)}: interfacce operatore (\textbf{HMI}) e server \textbf{SCADA} che aggregano telemetria, mostrano allarmi e inviano setpoint ai controller di Level 1.
+  \item \textbf{Level 3 (Operations)}: servizi centralizzati di impianto --- \textbf{Historian} (archivio time-series), \textbf{Engineering Workstations (EWS)} usate per programmare i PLC, server di autenticazione OT e sensori di monitoraggio.
+  \item \textbf{Level 3.5 (Industrial DMZ / IDMZ)}: barriera architettonica fondamentale. Nessuna connessione diretta deve attraversare l'IDMZ da Level 4 a Level 2/1; ogni flusso (es. replica dello Historian o trasferimento patch) deve terminare su un intermediario nella DMZ.
+  \item \textbf{Level 4--5 (Enterprise)}: infrastruttura IT classica. È il punto d'ingresso più comune negli incidenti ICS.
+\end{itemize}
+
+\section{3. Componenti Core ICS/OT}
+
+\subsection{PLC, RTU, DCS e IED}
+
+\par\vspace{4pt}
+{\footnotesize
+\begin{tabularx}{\textwidth}{>{\raggedright\arraybackslash}p{0.24\textwidth} >{\raggedright\arraybackslash}p{0.28\textwidth} >{\raggedright\arraybackslash}X}
+\toprule
+\textbf{Componente} & \textbf{Ambito Tipico} & \textbf{Caratteristiche Principali} \\
+\midrule
+\textbf{PLC} (Programmable Logic Controller) & Manifattura, impianti locali & Ciclo di scansione deterministico (Read Input $\rightarrow$ Execute Logic $\rightarrow$ Write Output). \\
+\textbf{RTU} (Remote Terminal Unit) & Reti geografiche (elettrico, acqua, gas) & Progettato per siti remoti, comunicazioni a bassa banda (radio, cellulare, seriale), tollerante a disconnessioni. \\
+\textbf{DCS} (Distributed Control System) & Impianti continui complessi (chimico, raffinerie) & Controllori distribuiti gestiti da un'architettura integrata di supervisione. \\
+\textbf{IED} (Intelligent Electronic Device) & Sottostazioni elettriche & Relè di protezione e misura che operano su protocolli dedicati (IEC 61850, DNP3). \\
+\bottomrule
+\end{tabularx}}
+\par\vspace{4pt}
+\subsection{HMI, Historian ed Engineering Workstation (EWS)}
+
+\begin{itemize}
+  \item \textbf{HMI (Human-Machine Interface)}: pannello o workstation Windows/Linux che traduce i registri dei PLC in schermate grafiche per gli operatori. Un'HMI compromessa può mostrare valori falsificati ("blindness") mentre il processo reale deriva fuori specifica.
+  \item \textbf{Historian}: database ottimizzato per serie temporali (es. OSIsoft PI). Rappresenta una fonte preziosa per l'analisi forense OT perché registra lo storico delle variabili fisiche (pressione, giri motore, stato valvole).
+  \item \textbf{Engineering Workstation (EWS)}: l'asset ad alto valore critico per eccellenza. Contiene il software proprietario di programmazione (es. TIA Portal, Studio 5000), i file di progetto originali e spesso credenziali o accesso diretto a tutti i PLC di impianto.
+\end{itemize}
+
+\subsection{SIS --- Safety Instrumented Systems}
+
+Il \textbf{SIS} è un sistema di sicurezza indipendente progettato per riportare l'impianto in \textbf{stato sicuro} (fail-safe shutdown) quando il sistema di controllo primario (\textbf{BPCS --- Basic Process Control System}) fallisce o viene manipolato.
+
+\begin{itemize}
+  \item \textbf{Principio di indipendenza}: sensori, logica (Safety PLC) e attuatori finali del SIS dovrebbero essere fisicamente e logicamente separati dal BPCS.
+  \item \textbf{Chiave fisica (Run / Program / Remote)}: molti controller di sicurezza e PLC dispongono di un selettore fisico. In produzione normale deve rimanere in posizione \textbf{RUN} (sola esecuzione), impedendo modifiche remote alla logica.
+\end{itemize}
+
+\begin{profbox}{Nota Accademica}
+\textbf{Trappola d'esame}: La condivisione della rete o della EWS tra BPCS e SIS viola il principio di indipendenza della sicurezza funzionale. In uno scenario d'esame, lasciare la chiave del SIS in modalità \texttt{PROGRAM} o \texttt{REMOTE} è una criticità di massima priorità.
+\end{profbox}
+
+\section{4. Architetture Difensive e Controlli di Rete OT}
+
+\subsection{Data Diodes vs Firewall Industriali}
+
+\par\vspace{4pt}
+{\footnotesize
+\begin{tabularx}{\textwidth}{>{\raggedright\arraybackslash}p{0.24\textwidth} >{\raggedright\arraybackslash}p{0.28\textwidth} >{\raggedright\arraybackslash}X}
+\toprule
+\textbf{Tecnologia} & \textbf{Funzionamento} & \textbf{Quando Usarla} \\
+\midrule
+\textbf{Data Diode (Unidirectional Gateway)} & Trasmissione fisica a senso unico (LED $\rightarrow$ fotodiodo in fibra, assenza di canale di ritorno). & Esportazione telemetria/log da Level 3 a Level 4 senza alcuna possibilità di traffico entrante verso l'OT. \\
+\textbf{Industrial Firewall (DPI-aware)} & Filtraggio stateful e ispezione applicativa (es. bloccare function code di scrittura Modbus da host non autorizzati). & Segmentazione tra zone interne (Level 3 $\leftrightarrow$ Level 2) dove serve comunicazione bidirezionale controllata. \\
+\bottomrule
+\end{tabularx}}
+\par\vspace{4pt}
+\subsection{Verifica della Segmentazione (Approccio Passivo)}
+
+Per verificare l'architettura senza impattare la produzione, gli analisti GRID usano raccolta passiva di configurazioni firewall, tabelle ARP/routing dagli switch gestiti e catture passive su porte SPAN:
+
+\begin{lstlisting}
+# Esportare l'elenco delle conversazioni IP/porte da una cattura passiva (PCAP)
+tshark -r ot_capture.pcap -q -z conv,tcp
+
+# Identificare traffico inatteso che attraversa la subnet OT (es. SMB o RDP)
+tshark -r ot_capture.pcap -Y "tcp.port == 445 or tcp.port == 3389" -T fields -e ip.src -e ip.dst -e tc...
+\end{lstlisting}
+
+\subsection{Checklist Architetturale per l'Analista GRID}
+
+\begin{enumerate}
+  \item \textbf{Conoscere il processo fisico}: identificare i \textit{Crown Jewels} (processi il cui fermo o danneggiamento causa impatto grave).
+  \item \textbf{Mappare i confini IT/OT}: verificare l'esistenza di connessioni dual-homed, modem cellulari non censiti o accessi remoti vendor che bypassano l'IDMZ.
+  \item \textbf{Verificare l'indipendenza del SIS}: confermare separazione di rete, stato del selettore fisico e procedure di gestione modifiche (Management of Change --- MoC).
+  \item \textbf{Collaborare con gli ingegneri di processo}: nessuna azione di contenimento in rete OT va eseguita senza validazione congiunta con l'Operations Manager.
+\end{enumerate}
+
+
+\end{document}

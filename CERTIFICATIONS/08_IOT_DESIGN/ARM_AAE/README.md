@@ -67,3 +67,19 @@ Tutti i laboratori sono progettati per essere eseguiti localmente in `/tmp/` uti
 2. **Distingui sempre Armv7-M da Armv8-M:** l'MPU in Armv7-M richiede dimensioni potenza di 2 e allineamento alla dimensione (con 8 sub-region disable bit); in Armv8-M usa indirizzi `RBAR`/`RLAR` allineati a 32 byte senza vincolo di potenza di 2 e senza overlap consentito.
 3. **Bit 0 del PC / Vector Table (Thumb bit):** tutti gli indirizzi di funzione e handler nella Vector Table Cortex-M devono avere il bit `[0] = 1` (indirizzo dispari) per indicare stato Thumb; un salto a indirizzo pari genera `UsageFault` (`INVSTATE`).
 4. **Barriere di memoria:** ricorda la regola d'oro — `DMB` ordina gli accessi in memoria, `DSB` attende il completamento degli accessi prima di eseguire l'istruzione successiva, `ISB` svuota la pipeline (obbligatoria dopo modifica di `CONTROL`, `MPU`, `VTOR`, `CPSID`/`MSR` critici).
+
+---
+
+<!-- UNIVERSITY_LECTURES_START -->
+## 🎓 Lezioni Universitarie (Dispense LaTeX→PDF & Slide Beamer 16:9)
+
+Ogni capitolo del corso dispone di **Dispensa Universitaria PDF** e **Slide Beamer 16:9 PDF** (con sorgenti `.tex` in `lezioni/<capitolo>/src_latex/`):
+
+| Lez. | Argomento | Appunti MD | Dispensa PDF | Slide Beamer 16:9 |
+| :---: | :--- | :---: | :---: | :---: |
+| **01** | 01 — Architettura Arm & Famiglie Cortex | [MD](./docs/01_architettura_arm_famiglie_cortex.md) | [Dispensa PDF](./lezioni/01_architettura_arm_famiglie_cortex/dispensa_01_architettura_arm_famiglie_cortex.pdf) | [Slide PDF](./lezioni/01_architettura_arm_famiglie_cortex/slide_01_architettura_arm_famiglie_cortex.pdf) |
+| **02** | 02 — Eccezioni, Interrupt & NVIC | [MD](./docs/02_eccezioni_interrupt_nvic.md) | [Dispensa PDF](./lezioni/02_eccezioni_interrupt_nvic/dispensa_02_eccezioni_interrupt_nvic.pdf) | [Slide PDF](./lezioni/02_eccezioni_interrupt_nvic/slide_02_eccezioni_interrupt_nvic.pdf) |
+| **03** | 03 — Memoria, Cache, MPU & TrustZone-M | [MD](./docs/03_memoria_cache_mpu_trustzone.md) | [Dispensa PDF](./lezioni/03_memoria_cache_mpu_trustzone/dispensa_03_memoria_cache_mpu_trustzone.pdf) | [Slide PDF](./lezioni/03_memoria_cache_mpu_trustzone/slide_03_memoria_cache_mpu_trustzone.pdf) |
+| **04** | 04 — Software Development, CMSIS, Boot Sequence & ABI | [MD](./docs/04_software_cmsis_boot_abi.md) | [Dispensa PDF](./lezioni/04_software_cmsis_boot_abi/dispensa_04_software_cmsis_boot_abi.pdf) | [Slide PDF](./lezioni/04_software_cmsis_boot_abi/slide_04_software_cmsis_boot_abi.pdf) |
+| **05** | 05 — Debug, Trace, Low-Power & Ottimizzazione | [MD](./docs/05_debug_trace_low_power_ottimizzazione.md) | [Dispensa PDF](./lezioni/05_debug_trace_low_power_ottimizzazione/dispensa_05_debug_trace_low_power_ottimizzazione.pdf) | [Slide PDF](./lezioni/05_debug_trace_low_power_ottimizzazione/slide_05_debug_trace_low_power_ottimizzazione.pdf) |
+<!-- UNIVERSITY_LECTURES_END -->

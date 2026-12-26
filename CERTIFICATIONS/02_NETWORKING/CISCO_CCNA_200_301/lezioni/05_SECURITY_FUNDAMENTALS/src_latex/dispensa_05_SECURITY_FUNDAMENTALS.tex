@@ -1,0 +1,265 @@
+\documentclass[11pt,a4paper]{article}
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage[italian]{babel}
+\usepackage{lmodern}
+\usepackage[margin=2.0cm, headheight=15pt]{geometry}
+\usepackage{xcolor}
+\usepackage[most]{tcolorbox}
+\usepackage{listings}
+\usepackage{fancyhdr}
+\usepackage{hyperref}
+\usepackage{booktabs}
+\usepackage{tabularx}
+\usepackage{array}
+\usepackage{enumitem}
+
+\definecolor{navy}{HTML}{0F172A}
+\definecolor{academicblue}{HTML}{1D4ED8}
+\definecolor{tealaccent}{HTML}{0F766E}
+\definecolor{warmorange}{HTML}{C2410C}
+\definecolor{dangerred}{HTML}{B91C1C}
+\definecolor{slate}{HTML}{334155}
+\definecolor{codebg}{HTML}{F8FAFC}
+\definecolor{bluebg}{HTML}{EFF6FF}
+\definecolor{tealbg}{HTML}{F0FDFA}
+\definecolor{warnbg}{HTML}{FFF7ED}
+\definecolor{redbg}{HTML}{FEF2F2}
+
+\hypersetup{colorlinks=true, linkcolor=academicblue, urlcolor=tealaccent}
+\lstset{
+    basicstyle=\ttfamily\footnotesize,
+    backgroundcolor=\color{codebg},
+    frame=single,
+    rulecolor=\color{slate!30},
+    breaklines=true,
+    columns=fullflexible,
+    keepspaces=true,
+    xleftmargin=4pt,
+    xrightmargin=4pt
+}
+
+\pagestyle{fancy}\fancyhf{}
+\fancyhead[L]{\textcolor{slate}{\small\textbf{CISCO CCNA 200 301 --- Lezione 05}}}
+\fancyhead[R]{\textcolor{slate}{\small Dominio 5: Security Fundamentals (15\%)}}
+\fancyfoot[C]{\textcolor{slate}{\small Accademia LEARN --- Pagina \thepage}}
+\renewcommand{\headrulewidth}{0.4pt}
+
+\newtcolorbox{defbox}[1]{colback=bluebg, colframe=academicblue, fonttitle=\bfseries, title={#1}, arc=3pt, boxrule=0.8pt, breakable}
+\newtcolorbox{profbox}[1]{colback=tealbg, colframe=tealaccent, fonttitle=\bfseries, title={#1}, arc=3pt, boxrule=0.8pt, breakable}
+\newtcolorbox{trapbox}[1]{colback=redbg, colframe=dangerred, fonttitle=\bfseries, title={#1}, arc=3pt, boxrule=0.8pt, breakable}
+
+\setlength{\parskip}{0.5em}
+\setlength{\parindent}{0pt}
+\setlist[itemize]{leftmargin=1.4em, itemsep=2pt, topsep=3pt}
+\setlist[enumerate]{leftmargin=1.6em, itemsep=2pt, topsep=3pt}
+
+\begin{document}
+
+\begin{tcolorbox}[colback=navy, colframe=navy, coltext=white, arc=4pt, boxrule=0pt, top=11pt, bottom=11pt, left=14pt, right=14pt]
+    {\small\texttt{ACCADEMIA LEARN --- CORSO UNIVERSITARIO: CISCO CCNA 200 301}}\\[0.25cm]
+    {\LARGE\bfseries Lezione 05: Dominio 5: Security Fundamentals (15\%)}\\[0.25cm]
+    {\small\textcolor{cyan!70!white}{Dispensa Accademica \LaTeX/PDF $\bullet$ Sorgente: \texttt{docs/05\_SECURITY\_FUNDAMENTALS.md}}}
+\end{tcolorbox}
+
+\tableofcontents
+\vspace{0.35cm}
+
+Il Dominio 5 affronta la sicurezza della rete a 360 gradi: concetti di rischio e minacce, AAA, VPN IPsec, Access Control List (ACL) con Wildcard Mask, protezione Layer 2 (Port Security, DHCP Snooping, DAI) e sicurezza Wireless (WPA2/WPA3).
+
+\section{1. Concetti Fondamentali di Sicurezza, Minacce e AAA}
+
+\subsection{Triade CIA e Terminologia}
+
+\begin{itemize}
+  \item \textbf{Confidentiality (Riservatezza):} Solo gli autorizzati accedono ai dati (cifratura, ACL).
+  \item \textbf{Integrity (Integrità):} I dati non vengono alterati in transito o a riposo (hashing SHA-256, HMAC).
+  \item \textbf{Availability (Disponibilità):} Servizi sempre raggiungibili (ridondanza, FHRP, protezione DDoS).
+  \item \textbf{Terminologia:} \textit{Vulnerability} (debolezza) $\rightarrow$ \textit{Exploit} (tecnica/codice che la sfrutta) $\rightarrow$ \textit{Threat} (potenziale pericolo) $\rightarrow$ \textit{Risk} (probabilità $\times$ impatto).
+  \item \textbf{Principi chiave:} \textit{Least Privilege} (privilegio minimo), \textit{Defense in Depth} (difesa a strati), \textit{MFA} (Multi-Factor Authentication: qualcosa che sai, qualcosa che hai, qualcosa che sei).
+\end{itemize}
+
+\subsection{AAA (Authentication, Authorization, Accounting): TACACS+ vs RADIUS}
+
+\par\vspace{4pt}
+{\footnotesize
+\begin{tabularx}{\textwidth}{>{\raggedright\arraybackslash}p{0.24\textwidth} >{\raggedright\arraybackslash}p{0.28\textwidth} >{\raggedright\arraybackslash}X}
+\toprule
+\textbf{Caratteristica} & \textbf{TACACS+ (Cisco)} & \textbf{RADIUS (Standard IETF)} \\
+\midrule
+\textbf{Protocollo / Porta} & \textbf{TCP 49} & \textbf{UDP 1812} (Auth) / \textbf{UDP 1813} (Acct) \textit{(legacy 1645/1646)} \\
+\textbf{Cifratura Pacchetto} & \textbf{Intero payload cifrato} & \textbf{Solo la password} è cifrata \\
+\textbf{Separazione A-A-A} & \textbf{Separati} (controllo granulare per singolo comando CLI!) & Autenticazione e Autorizzazione \textbf{combinate} \\
+\textbf{Uso Tipico} & \textbf{Device Administration} (accesso CLI admin a router/switch) & \textbf{Network Access} (802.1X Wi-Fi, VPN utenti remoti) \\
+\bottomrule
+\end{tabularx}}
+\par\vspace{4pt}
+\section{2. VPN: Site-to-Site IPsec e Remote Access}
+
+Una \textbf{VPN (Virtual Private Network)} crea un tunnel cifrato su una rete pubblica (Internet) garantendo riservatezza, integrità e autenticazione.
+
+\begin{itemize}
+  \item \textbf{Site-to-Site VPN (IPsec):} Collega due reti aziendali tramite gateway (router/firewall). Trasparente agli utenti finali.
+  \item \textbf{IKE (Internet Key Exchange, UDP 500 / 4500 NAT-T):} Negozia le chiavi e le Security Association (SA) in 2 fasi (Phase 1 tunnel di controllo, Phase 2 tunnel dati IPsec).
+  \item \textbf{ESP (Encapsulating Security Payload --- IP Proto 50):} Fornisce \textbf{cifratura (AES)} + integrità + autenticazione. \textit{(AH, Proto 51, fornisce solo integrità, niente cifratura!)}
+  \item \textbf{Remote Access VPN (SSL/TLS o IPsec):} Collega un singolo utente remoto (es. tramite \textbf{Cisco Secure Client / AnyConnect}) alla rete aziendale usando \textbf{TLS/HTTPS (TCP 443)} o DTLS (UDP 443).
+\end{itemize}
+
+\section{3. Access Control Lists (ACL) IPv4 e Calcolo della Wildcard Mask}
+
+Una ACL è una lista ordinata di regole (\textit{ACE --- Access Control Entries}) valutata \textbf{dall'alto verso il basso (Top-Down)} fino al \textbf{primo match}!
+
+\begin{itemize}
+  \item \textbf{Implicit Deny Any:} Alla fine di ogni ACL esiste una regola invisibile **\texttt{deny any}**! Se una ACL contiene solo regole \texttt{deny}, bloccherà \textbf{tutto} il traffico!
+\end{itemize}
+
+\subsection{Calcolo Rapido della Wildcard Mask}
+
+Nella Wildcard Mask, **\texttt{0} = il bit DEVE coincidere*\textit{ (}match\textit{), }*\texttt{1} = ignora il bit*\textit{ (}don't care*). \$\$\textbackslash{}text\{Wildcard Mask\} = 255.255.255.255 - \textbackslash{}text\{Subnet Mask\}\$\$
+
+\begin{itemize}
+  \item \texttt{/24} (\texttt{255.255.255.0}) $\rightarrow$ Wildcard **\texttt{0.0.0.255}**
+  \item \texttt{/26} (\texttt{255.255.255.192}) $\rightarrow$ Wildcard **\texttt{0.0.0.63}**
+  \item \texttt{/20} (\texttt{255.255.240.0}) $\rightarrow$ Wildcard **\texttt{0.0.15.255}**
+  \item Singolo host (\texttt{/32}): \texttt{0.0.0.0} (keyword **\texttt{host 10.1.1.5}**)
+  \item Qualsiasi IP (\texttt{/0}): \texttt{255.255.255.255} (keyword **\texttt{any}**)
+\end{itemize}
+
+\subsection{Standard ACL vs Extended ACL (Regole di Posizionamento!)}
+
+\par\vspace{4pt}
+{\footnotesize
+\begin{tabularx}{\textwidth}{>{\raggedright\arraybackslash}p{0.24\textwidth} >{\raggedright\arraybackslash}p{0.28\textwidth} >{\raggedright\arraybackslash}X}
+\toprule
+\textbf{Caratteristica} & \textbf{Standard ACL} & \textbf{Extended ACL} \\
+\midrule
+\textbf{Numeri} & \texttt{1--99} e \texttt{1300--1999} (o Named) & \texttt{100--199} e \texttt{2000--2699} (o Named) \\
+\textbf{Cosa Filtra} & \textbf{Solo IP Sorgente} & Protocollo (IP/TCP/UDP/ICMP), IP Sorgente, IP Destinazione, \textbf{Porte Sorgente/Destinazione} \\
+\textbf{Posizionamento} & \textbf{Il più vicino possibile alla DESTINAZIONE} (per non bloccare traffico legittimo verso altre reti) & \textbf{Il più vicino possibile alla SORGENTE} (per scartare subito il traffico indesiderato senza fargli attraversare la rete) \\
+\bottomrule
+\end{tabularx}}
+\par\vspace{4pt}
+\subsection{Configurazione Cisco IOS --- Extended Named ACL}
+
+\begin{lstlisting}
+! Bloccare solo HTTP (80) dalla subnet 192.168.10.0/24 verso il server 10.0.50.10, permettere tutto il...
+Router(config)# ip access-list extended BLOCK_WEB
+Router(config-ext-nacl)# 10 deny tcp 192.168.10.0 0.0.0.255 host 10.0.50.10 eq 80
+Router(config-ext-nacl)# 20 permit ip any any
+
+! Applicazione sull'interfaccia (1 ACL per interfaccia, per protocollo, per direzione in/out):
+Router(config)# interface GigabitEthernet0/0
+Router(config-if)# ip access-group BLOCK_WEB in
+
+! Applicazione di una Standard ACL sulle linee VTY (gestione SSH):
+Router(config)# access-list 10 permit 10.0.99.0 0.0.0.255
+Router(config)# line vty 0 15
+Router(config-line)# access-class 10 in
+
+Router# show access-lists
+\end{lstlisting}
+
+\section{4. Sicurezza Layer 2: Port Security, DHCP Snooping e DAI}
+
+Le reti switched Layer 2 sono vulnerabili a MAC Flooding, Rogue DHCP Server e ARP Spoofing (Man-in-the-Middle). Ecco le 3 difese Cisco fondamentali per l'esame:
+
+\subsection{1. Port Security (Difesa contro MAC Flooding / Dispositivi non autorizzati)}
+
+Limita il numero di indirizzi MAC consentiti su una porta \textbf{Access} (default max = \textbf{1}, default violation = \textbf{Shutdown}).
+
+\par\vspace{4pt}
+{\footnotesize
+\begin{tabularx}{\textwidth}{>{\raggedright\arraybackslash}p{0.16\textwidth} >{\raggedright\arraybackslash}X >{\raggedright\arraybackslash}X >{\raggedright\arraybackslash}X >{\raggedright\arraybackslash}X}
+\toprule
+\textbf{Modalità di Violazione} & \textbf{Scarta Frame?} & \textbf{Invia Syslog/SNMP?} & \textbf{Incrementa Contatore?} & \textbf{Mette Porta in \texttt{err-disabled}?} \\
+\midrule
+\textbf{Protect} & Sì & No & No & No \\
+\textbf{Restrict} & Sì & \textbf{Sì} & \textbf{Sì} & No \\
+\textbf{Shutdown} \textit{(default)} & Sì & \textbf{Sì} & \textbf{Sì} & \textbf{Sì} (richiede \texttt{shutdown} / \texttt{no shutdown}) \\
+\bottomrule
+\end{tabularx}}
+\par\vspace{4pt}
+\begin{lstlisting}
+Switch(config)# interface GigabitEthernet0/1
+Switch(config-if)# switchport mode access
+Switch(config-if)# switchport port-security
+Switch(config-if)# switchport port-security maximum 2
+Switch(config-if)# switchport port-security mac-address sticky
+Switch(config-if)# switchport port-security violation restrict
+
+Switch# show port-security interface GigabitEthernet0/1
+\end{lstlisting}
+
+\subsection{2. DHCP Snooping (Difesa contro Rogue DHCP Server \& DHCP Starvation)}
+
+Divide le porte dello switch in:
+
+\begin{itemize}
+  \item \textbf{Untrusted (default su TUTTE le porte):} Blocca i messaggi server DHCP (\textbf{Offer, ACK, NAK}); accetta solo richieste client (Discover, Request).
+  \item \textbf{Trusted:} Configurata esplicitamente verso il vero server DHCP (e sugli uplink trunk verso gli altri switch).
+  \item \textbf{DHCP Snooping Binding Table:} Registra automaticamente \texttt{MAC + IP + VLAN + Interfaccia + Lease} per ogni client legittimo.
+\end{itemize}
+
+\begin{lstlisting}
+Switch(config)# ip dhcp snooping
+Switch(config)# ip dhcp snooping vlan 10,20
+Switch(config)# no ip dhcp snooping information option   ! importante se non c'e Option 82
+Switch(config)# interface GigabitEthernet0/24
+Switch(config-if)# ip dhcp snooping trust
+Switch(config)# interface range GigabitEthernet0/1 - 12
+Switch(config-if-range)# ip dhcp snooping limit rate 15
+
+Switch# show ip dhcp snooping binding
+\end{lstlisting}
+
+\subsection{3. Dynamic ARP Inspection --- DAI (Difesa contro ARP Spoofing / MitM)}
+
+Intercetta ogni pacchetto ARP sulle porte \textbf{Untrusted} e verifica che la coppia \texttt{IP Sorgente $\leftrightarrow$ MAC Sorgente} corrisponda esattamente alla \textbf{DHCP Snooping Binding Table} (o a una ARP ACL statica per host con IP statico). Se non coincide, \textbf{scarta il pacchetto ARP}!
+
+\begin{lstlisting}
+Switch(config)# ip arp inspection vlan 10,20
+Switch(config)# interface GigabitEthernet0/24
+Switch(config-if)# ip arp inspection trust
+Switch# show ip arp inspection statistics
+\end{lstlisting}
+
+\begin{profbox}{Nota Accademica}
+\textbf{Edge-Case DAI \& Port Security (Trappole d'Esame):}
+
+- \textbf{Host con IP statico sotto DAI:} Non comparendo nella DHCP Snooping Binding Table, DAI scarterà i suoi pacchetti ARP. Soluzione: configurare una **\texttt{arp access-list}** statica (\texttt{permit ip host <IP> mac host <MAC>}) e applicarla con \texttt{ip arp inspection filter <NOME\_ACL> vlan <ID>}.
+
+- **Ripristino automatico \texttt{err-disabled}:** Oltre al reset manuale (\texttt{shutdown} / \texttt{no shutdown}), è possibile abilitare il recupero automatico: \texttt{errdisable recovery cause psecure-violation} (o \texttt{bpduguard}) e \texttt{errdisable recovery interval 300}.
+
+- \textbf{Ordine ACL + NAT:} In uscita (\texttt{inside} $\rightarrow$ \texttt{outside}), la \textbf{Input ACL} sulla LAN vede l'IP \textbf{privato}, mentre la \textbf{Output ACL} sulla WAN vede già l'IP \textbf{pubblico tradotto} dal NAT! Applicare sempre le Extended ACL in ingresso (\texttt{in}) sull'interfaccia LAN.
+\end{profbox}
+
+\section{5. Sicurezza Wireless: WPA2, WPA3 e 802.1X}
+
+\par\vspace{4pt}
+{\footnotesize
+\begin{tabularx}{\textwidth}{>{\raggedright\arraybackslash}p{0.20\textwidth} >{\raggedright\arraybackslash}p{0.22\textwidth} >{\raggedright\arraybackslash}p{0.24\textwidth} >{\raggedright\arraybackslash}X}
+\toprule
+\textbf{Standard} & \textbf{Cifratura / Integrità} & \textbf{Modalità Personal (PSK/SAE)} & \textbf{Modalità Enterprise (802.1X)} \\
+\midrule
+\textbf{WEP / WPA (TKIP)} & RC4 (Obsoleti/Compromessi) & Mai usare & Mai usare \\
+\textbf{WPA2} (802.11i) & \textbf{AES-CCMP} & Pre-Shared Key (vulnerabile a offline dictionary attack) & \textbf{802.1X / EAP} + server \textbf{RADIUS} (credenziali individuali/certificati) \\
+\textbf{WPA3} (Attuale) & \textbf{AES-GCMP} (192-bit in Enterprise) & \textbf{SAE (Simultaneous Authentication of Equals / Dragonfly)}: blocca attacchi offline + \textbf{Forward Secrecy} + \textbf{PMF obbligatorio} & 802.1X / EAP con suite crittografica 192-bit \\
+\bottomrule
+\end{tabularx}}
+\par\vspace{4pt}
+\begin{itemize}
+  \item \textbf{802.1X Ruoli:} \textbf{Supplicant} (client/PC) $\rightarrow$ \textbf{Authenticator} (Switch o AP/WLC) $\rightarrow$ \textbf{Authentication Server} (Server \textbf{RADIUS}, es. Cisco ISE).
+\end{itemize}
+
+\section{Riepilogo Rapido per l'Esame (Dominio 5)}
+
+\begin{itemize}
+  \item \textbf{TACACS+} = TCP 49, cifra tutto, separa AAA, ideale per \textbf{Device Admin}; \textbf{RADIUS} = UDP 1812/1813, cifra solo password, ideale per \textbf{802.1X / Network Access}.
+  \item \textbf{Standard ACL} = vicino alla \textbf{Destinazione}; \textbf{Extended ACL} = vicino alla \textbf{Sorgente}; sempre \texttt{implicit deny any} alla fine.
+  \item \textbf{Port Security:} \texttt{Protect} (scarta silenziosamente), \texttt{Restrict} (scarta + log + contatore), \texttt{Shutdown} (default, porta in \texttt{err-disabled}).
+  \item \textbf{DHCP Snooping} costruisce la \textbf{Binding Table} che viene poi usata da \textbf{DAI} per bloccare l'ARP Spoofing; le porte verso il server DHCP e gli uplink vanno marcate \texttt{trust}.
+  \item \textbf{WPA3 Personal} usa \textbf{SAE} (protegge da attacchi a dizionario offline) e richiede \textbf{PMF} (Protected Management Frames).
+\end{itemize}
+
+
+\end{document}

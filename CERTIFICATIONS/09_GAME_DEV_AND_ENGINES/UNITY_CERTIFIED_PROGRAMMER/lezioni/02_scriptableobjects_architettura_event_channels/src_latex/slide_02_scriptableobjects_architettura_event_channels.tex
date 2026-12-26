@@ -1,0 +1,254 @@
+\documentclass[aspectratio=169,10pt]{beamer}
+\usetheme{Madrid}
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage[italian]{babel}
+\usepackage{lmodern}
+\usepackage{booktabs}
+\usepackage{tabularx}
+\usepackage{array}
+\usepackage{xcolor}
+\usepackage{listings}
+
+\definecolor{navy}{HTML}{0F172A}
+\definecolor{academicblue}{HTML}{1D4ED8}
+\definecolor{tealaccent}{HTML}{0F766E}
+\definecolor{warmorange}{HTML}{C2410C}
+\definecolor{softbg}{HTML}{F1F5F9}
+
+\setbeamercolor{palette primary}{bg=navy,fg=white}
+\setbeamercolor{palette secondary}{bg=academicblue,fg=white}
+\setbeamercolor{palette tertiary}{bg=tealaccent,fg=white}
+\setbeamercolor{structure}{fg=academicblue}
+\setbeamercolor{frametitle}{bg=navy,fg=white}
+\setbeamercolor{title}{bg=navy,fg=white}
+\setbeamercolor{block title}{bg=academicblue,fg=white}
+\setbeamercolor{block body}{bg=softbg,fg=black}
+\setbeamercolor{block title example}{bg=tealaccent,fg=white}
+\setbeamercolor{block title alerted}{bg=warmorange,fg=white}
+\setbeamertemplate{navigation symbols}{}
+
+\lstset{
+    basicstyle=\ttfamily\scriptsize,
+    backgroundcolor=\color{softbg},
+    frame=single,
+    rulecolor=\color{navy!25},
+    breaklines=true,
+    columns=fullflexible
+}
+
+\title[UNITY CERTIFIED PROGRAMMER --- Lez. 02]{Lezione 02: 02 --- ScriptableObjects Architecture, Event Channels \& Design Patterns}
+\subtitle{Corso Universitario --- UNITY CERTIFIED PROGRAMMER}
+\author[Accademia LEARN]{Accademia LEARN}
+\institute[LEARN]{Materiale Didattico Ufficiale}
+\date{A.A. 2026/2027}
+
+\begin{document}
+
+\begin{frame}
+    \titlepage
+\end{frame}
+
+\begin{frame}{Agenda della Lezione 02}
+    \begin{enumerate}
+        \item 1. Che cos'è uno \texttt{ScriptableObject}
+        \item 2. Architettura a \texttt{ScriptableObject}: Data Containers, Runtime Sets \& Event Channels
+        \item 3. Confronto Meccanismi di Comunicazione ed Eventi in Unity
+        \item 4. Design Pattern Fondamentali in Unity
+        \item 5. Gestione delle Scene (\texttt{SceneManager})
+        \item 6. Riepilogo Trappole d'Esame (Capitolo 02)
+    \end{enumerate}
+\end{frame}
+
+\begin{frame}[fragile,allowframebreaks]{1. Che cos'è uno \texttt{ScriptableObject}}
+Uno \texttt{ScriptableObject} è una classe base fornita da Unity (\texttt{UnityEngine.ScriptableObject}, che eredita da \texttt{UnityEngine.Object}) progettata per creare **contenitori di dati e logica indipendenti dalle istanze di \texttt{GameObject} e dalle Scene**.\par\smallskip
+A differenza dei \texttt{MonoBehaviour}:\par\smallskip
+\begin{itemize}
+  \item Non può essere attaccato a un \texttt{GameObject}.
+  \item Vive come \textbf{asset} nel progetto (\texttt{.asset} nel folder \texttt{Assets/}) oppure può essere istanziato in memoria a runtime con \texttt{ScriptableObject.CreateInstance<T>()}.
+  \item \textbf{Condivisione di memoria}: se 500 nemici referenziano lo stesso \texttt{EnemyStatsSO}, i dati (HP massimi, velocità, mesh, audio clip) vengono salvati \textbf{una sola volta in memoria}, invece di essere duplicati 500 volte nei Prefab/istanze!
+\end{itemize}
+\medskip\textbf{\textcolor{academicblue}{Lifecycle di \texttt{ScriptableObject}}}\par\smallskip
+Uno \texttt{ScriptableObject} non ha \texttt{Update()}, \texttt{FixedUpdate()} o \texttt{Start()}. Ha solo:\par\smallskip
+\begin{itemize}
+  \item \texttt{Awake()}: chiamato alla creazione dell'asset o prima istanziazione.
+  \item \texttt{OnEnable()}: chiamato quando l'asset viene caricato in memoria (o all'avvio del Play Mode).
+  \item \texttt{OnDisable()}: chiamato quando l'asset esce di scope o viene scaricato.
+  \item \texttt{OnDestroy()}: chiamato alla distruzione esplicita o chiusura dell'applicazione.
+  \item \texttt{OnValidate()}: chiamato nell'Editor ogni volta che un valore viene modificato nell'Inspector (ottimo per validare range e vincoli).
+\end{itemize}
+\begin{exampleblock}{Nota Accademica}
+\textbf{Trappola d'esame (Persistenza in Editor vs Build)}:\\ - \textbf{In Unity Editor}: le modifiche fatte a runtime (in Play Mode) sui campi serializzati di uno \texttt{ScriptableObject} \textbf{persistono anche dopo aver premuto Stop}!\\ - \textbf{In una Build standalone}: le modifiche a runtime sui campi di uno \texttt{ScriptableObject} \textbf{NON vengono salvate su disco} e si resettano al riavvio del gioco. Per la persistenza su disco in build servono \texttt{JsonUtility} / file / \texttt{PlayerPrefs} / SQLite.
+\end{exampleblock}
+\end{frame}
+
+\begin{frame}[fragile,allowframebreaks]{2. Architettura a \texttt{ScriptableObject}: Data Containers, Runtime Sets \& Event Channels}
+Resa celebre dal talk di Ryan Hipple (\textit{Unite Austin --- Game Architecture with Scriptable Objects}), questa architettura elimina le dipendenze rigide tra Scene e sostituisce l'abuso di Singleton globali.\par\smallskip
+\medskip\textbf{\textcolor{academicblue}{Pattern 1: Shared Variable (\texttt{FloatVariableSO})}}\par\smallskip
+Consente al Player di scrivere la propria salute in un asset \texttt{PlayerHealth.asset} e alla UI (anche in una scena additiva separata!) di leggerla senza conoscere l'esistenza del \texttt{Player}.\par\smallskip
+\begin{lstlisting}
+using System;
+using UnityEngine;
+
+[CreateAssetMenu(fileName = "NewFloatVariable", menuName = "Architecture/Variables/Float Variable")]
+public class FloatVariableSO : ScriptableObject
+{
+    [SerializeField] private float initialValue;
+
+    // NonSerialized evita che il valore modificato in Play Mode sporchi l'asset nell'Editor!
+    [NonSerialized] private float _runtimeValue;
+
+    public event Action<float> OnValueChanged;
+
+    public float Value
+    {
+        get => _runtimeValue;
+# ...
+\end{lstlisting}
+\medskip\textbf{\textcolor{academicblue}{Pattern 2: Event Channels (Observer Pattern Disaccoppiato)}}\par\smallskip
+Invece di fare in modo che \texttt{PlayerHealth} conosca \texttt{HUDController}, \texttt{AudioManager} e \texttt{AchievementSystem}, tutti referenziano lo stesso asset \texttt{OnPlayerDamaged\_Event.asset}.\par\smallskip
+\begin{lstlisting}
+using System;
+using UnityEngine;
+
+[CreateAssetMenu(fileName = "NewIntEventChannel", menuName = "Architecture/Events/Int Event Channel")]
+public class IntEventChannelSO : ScriptableObject
+{
+    public event Action<int> OnEventRaised;
+
+    public void RaiseEvent(int value)
+    {
+        OnEventRaised?.Invoke(value);
+    }
+}
+
+// Listener MonoBehaviour sicuro contro memory leak
+public class ScoreDisplay : MonoBehaviour
+# ...
+\end{lstlisting}
+\medskip\textbf{\textcolor{academicblue}{Pattern 3: Runtime Set (\texttt{RuntimeSetSO<T>})}}\par\smallskip
+Permette di tracciare dinamicamente tutti gli oggetti attivi di un certo tipo (es. tutti i nemici nella scena) senza usare \texttt{FindObjectsByType<Enemy>()} (lentissimo e generatore di allocazioni).\par\smallskip
+\begin{lstlisting}
+using System.Collections.Generic;
+using UnityEngine;
+
+public abstract class RuntimeSetSO<T> : ScriptableObject
+{
+    private readonly List<T> _items = new();
+    public IReadOnlyList<T> Items => _items;
+
+    public void Add(T item)
+    {
+        if (!_items.Contains(item)) _items.Add(item);
+    }
+
+    public void Remove(T item)
+    {
+        _items.Remove(item);
+# ...
+\end{lstlisting}
+\end{frame}
+
+\begin{frame}[fragile,allowframebreaks]{3. Confronto Meccanismi di Comunicazione ed Eventi in Unity}
+\par\vspace{4pt}
+{\scriptsize
+\begin{tabularx}{\textwidth}{>{\raggedright\arraybackslash}p{0.16\textwidth} >{\raggedright\arraybackslash}X >{\raggedright\arraybackslash}X >{\raggedright\arraybackslash}X >{\raggedright\arraybackslash}X}
+\toprule
+\textbf{Meccanismo} & \textbf{Performance} & \textbf{Visibile in Inspector} & \textbf{Disaccoppiamento} & \textbf{Rischi Principali} \\
+\midrule
+**C\# \texttt{event Action<T>}** & Massima (zero boxing) & No & Medio (serve ref al publisher) & Memory leak se non si fa \texttt{-=} in \texttt{OnDisable} \\
+**\texttt{UnityEvent<T>}** & Media (usa Reflection/invocazione lenta) & Sì (drag-and-drop) & Alto tra oggetti stessa scena & Allocazioni GC, refactoring difficile \\
+\textbf{SO Event Channel} & Alta (basato su \texttt{Action<T>}) & Sì (asset drag-and-drop) & Massimo (anche cross-scene) & Proliferazione di asset se non organizzati \\
+**\texttt{SendMessage()} / \texttt{BroadcastMessage()}** & Pessima (Reflection basata su stringhe) & No & Alto ma fragile & Errori silenti per typo, lento: \textbf{evitare in produzione} \\
+\bottomrule
+\end{tabularx}}
+\par\vspace{4pt}
+\end{frame}
+
+\begin{frame}[fragile,allowframebreaks]{4. Design Pattern Fondamentali in Unity}
+\medskip\textbf{\textcolor{academicblue}{4.1 Singleton vs Service Locator vs Dependency Injection}}\par\smallskip
+Il \textbf{Singleton} è spesso usato per manager persistenti (\texttt{DontDestroyOnLoad}), ma introduce accoppiamento globale, difficoltà nei test unitari e problemi di ordine di inizializzazione.\par\smallskip
+\begin{lstlisting}
+// Singleton minimale sicuro per Unity (quando strettamente giustificato)
+public class AudioManager : MonoBehaviour
+{
+    public static AudioManager Instance { get; private set; }
+
+    private void Awake()
+    {
+        if (Instance != null && Instance != this)
+        {
+            Destroy(gameObject);
+            return;
+        }
+        Instance = this;
+        DontDestroyOnLoad(gameObject);
+    }
+}
+\end{lstlisting}
+\begin{exampleblock}{Nota Accademica}
+\textbf{Nota d'esame}: \texttt{DontDestroyOnLoad(gameObject)} funziona \textbf{solo su GameObject radice} (senza parent). Se chiamato su un figlio, Unity emette un warning e l'oggetto verrà comunque distrutto al cambio scena.
+\end{exampleblock}
+\medskip\textbf{\textcolor{academicblue}{4.2 Finite State Machine (State Pattern)}}\par\smallskip
+Invece di catene \texttt{if/else} o \texttt{switch} giganteschi in \texttt{Update()}, si incapsula ogni stato in una classe che implementa un'interfaccia \texttt{IState}.\par\smallskip
+\begin{lstlisting}
+public interface IState
+{
+    void Enter();
+    void Tick(float deltaTime);
+    void FixedTick(float fixedDeltaTime);
+    void Exit();
+}
+
+public class StateMachine
+{
+    public IState CurrentState { get; private set; }
+
+    public void ChangeState(IState nextState)
+    {
+        if (CurrentState == nextState) return;
+        CurrentState?.Exit();
+# ...
+\end{lstlisting}
+\medskip\textbf{\textcolor{academicblue}{4.3 Command Pattern (Undo/Redo, Input Buffering, Replay)}}\par\smallskip
+Incapsula un'azione come oggetto (\texttt{ICommand} con \texttt{Execute()} e \texttt{Undo()}). Usatissimo in giochi tattici a turni, editor in-game e sistemi di replay.\par\smallskip
+\medskip\textbf{\textcolor{academicblue}{4.4 Strategy Pattern con \texttt{ScriptableObject}}}\par\smallskip
+Puoi definire una classe astratta \texttt{WeaponFireStrategySO : ScriptableObject} con metodo \texttt{public abstract void Fire(Transform muzzle);} e creare asset concreti \texttt{HitscanStrategySO}, \texttt{ProjectileStrategySO}, \texttt{ShotgunSpreadStrategySO}. I game designer possono cambiare il comportamento di un'arma semplicemente trascinando un asset nell'Inspector senza toccare il codice!\par\smallskip
+\end{frame}
+
+\begin{frame}[fragile,allowframebreaks]{5. Gestione delle Scene (\texttt{SceneManager})}
+\begin{itemize}
+  \item **Single Mode (\texttt{LoadSceneMode.Single})**: scarica tutte le scene correnti e carica la nuova.
+  \item **Additive Mode (\texttt{LoadSceneMode.Additive})**: carica la nuova scena in aggiunta a quelle attive. Fondamentale per architetture moderne: una scena \texttt{PersistentCore} (Audio, Input, EventSystem, Camera), una \texttt{UI\_HUD}, e scene di livello caricate/scaricate dinamicamente.
+  \item \textbf{Caricamento Asincrono}: \texttt{SceneManager.LoadSceneAsync("Level2")} restituisce un \texttt{AsyncOperation} che permette barre di caricamento (\texttt{op.progress} arriva fino a \texttt{0.9f} se \texttt{op.allowSceneActivation = false}, poi attiva la scena quando viene impostato a \texttt{true}).
+\end{itemize}
+\end{frame}
+
+\begin{frame}[fragile,allowframebreaks]{6. Riepilogo Trappole d'Esame (Capitolo 02)}
+\par\vspace{4pt}
+{\scriptsize
+\begin{tabularx}{\textwidth}{>{\raggedright\arraybackslash}p{0.24\textwidth} >{\raggedright\arraybackslash}p{0.28\textwidth} >{\raggedright\arraybackslash}X}
+\toprule
+\textbf{Trappola} & \textbf{Comportamento Reale} & \textbf{Soluzione Corretta} \\
+\midrule
+Modificare campi serializzati di uno \texttt{ScriptableObject} in Play Mode & In Editor la modifica rimane salvata sull'asset; in Build si perde al riavvio & Usare \texttt{[NonSerialized]} per lo stato runtime e inizializzarlo in \texttt{OnEnable()} \\
+\texttt{DontDestroyOnLoad} su un GameObject figlio & Fallisce con warning; viene distrutto al cambio scena & Chiamare solo su root GameObject (o fare \texttt{transform.SetParent(null)} prima) \\
+Dimenticare \texttt{-=} su un Event Channel in \texttt{OnDisable} & L'asset SO mantiene vivo il delegato $\rightarrow$ memory leak e \texttt{MissingReferenceException} & Accoppiare sempre \texttt{+=} in \texttt{OnEnable} e \texttt{-=} in \texttt{OnDisable} \\
+Usare \texttt{GameObject.Find} o \texttt{FindObjectOfType} in \texttt{Update} & Scansione lineare di tutta la scena $\rightarrow$ crollo del framerate & Usare \texttt{[SerializeField]}, Runtime Sets SO o caching in \texttt{Awake()} \\
+Usare \texttt{SendMessage} per notificare danni & Lento (reflection), nessuna verifica a compile-time & Usare interfacce (\texttt{IDamageable}) o Event Channels \\
+\bottomrule
+\end{tabularx}}
+\par\vspace{4pt}
+\end{frame}
+
+\begin{frame}{Riepilogo e Prossimi Passi}
+    \begin{exampleblock}{Metodo di Studio Universitario}
+        \begin{enumerate}
+            \item Rileggi la \textbf{Dispensa PDF} completa e gli appunti Markdown del capitolo.
+            \item Esegui i laboratori pratici nella cartella \texttt{labs/} del corso.
+            \item Mettiti alla prova con i quesiti in \texttt{exam\_prep/} (se presenti) e consulta i testi in \texttt{BOOKS\_FREE\_PDF/}.
+        \end{enumerate}
+    \end{exampleblock}
+\end{frame}
+
+\end{document}

@@ -1,0 +1,311 @@
+\documentclass[11pt,a4paper]{article}
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage[italian]{babel}
+\usepackage{lmodern}
+\usepackage[margin=2.0cm, headheight=15pt]{geometry}
+\usepackage{xcolor}
+\usepackage[most]{tcolorbox}
+\usepackage{listings}
+\usepackage{fancyhdr}
+\usepackage{hyperref}
+\usepackage{booktabs}
+\usepackage{tabularx}
+\usepackage{array}
+\usepackage{enumitem}
+
+\definecolor{navy}{HTML}{0F172A}
+\definecolor{academicblue}{HTML}{1D4ED8}
+\definecolor{tealaccent}{HTML}{0F766E}
+\definecolor{warmorange}{HTML}{C2410C}
+\definecolor{dangerred}{HTML}{B91C1C}
+\definecolor{slate}{HTML}{334155}
+\definecolor{codebg}{HTML}{F8FAFC}
+\definecolor{bluebg}{HTML}{EFF6FF}
+\definecolor{tealbg}{HTML}{F0FDFA}
+\definecolor{warnbg}{HTML}{FFF7ED}
+\definecolor{redbg}{HTML}{FEF2F2}
+
+\hypersetup{colorlinks=true, linkcolor=academicblue, urlcolor=tealaccent}
+\lstset{
+    basicstyle=\ttfamily\footnotesize,
+    backgroundcolor=\color{codebg},
+    frame=single,
+    rulecolor=\color{slate!30},
+    breaklines=true,
+    columns=fullflexible,
+    keepspaces=true,
+    xleftmargin=4pt,
+    xrightmargin=4pt
+}
+
+\pagestyle{fancy}\fancyhf{}
+\fancyhead[L]{\textcolor{slate}{\small\textbf{CISCO CYBEROPS IOT --- Lezione 01}}}
+\fancyhead[R]{\textcolor{slate}{\small Modulo 01 --- Security Concepts \& Security Monitoring (45...}}
+\fancyfoot[C]{\textcolor{slate}{\small Accademia LEARN --- Pagina \thepage}}
+\renewcommand{\headrulewidth}{0.4pt}
+
+\newtcolorbox{defbox}[1]{colback=bluebg, colframe=academicblue, fonttitle=\bfseries, title={#1}, arc=3pt, boxrule=0.8pt, breakable}
+\newtcolorbox{profbox}[1]{colback=tealbg, colframe=tealaccent, fonttitle=\bfseries, title={#1}, arc=3pt, boxrule=0.8pt, breakable}
+\newtcolorbox{trapbox}[1]{colback=redbg, colframe=dangerred, fonttitle=\bfseries, title={#1}, arc=3pt, boxrule=0.8pt, breakable}
+
+\setlength{\parskip}{0.5em}
+\setlength{\parindent}{0pt}
+\setlist[itemize]{leftmargin=1.4em, itemsep=2pt, topsep=3pt}
+\setlist[enumerate]{leftmargin=1.6em, itemsep=2pt, topsep=3pt}
+
+\begin{document}
+
+\begin{tcolorbox}[colback=navy, colframe=navy, coltext=white, arc=4pt, boxrule=0pt, top=11pt, bottom=11pt, left=14pt, right=14pt]
+    {\small\texttt{ACCADEMIA LEARN --- CORSO UNIVERSITARIO: CISCO CYBEROPS IOT}}\\[0.25cm]
+    {\LARGE\bfseries Lezione 01: Modulo 01 --- Security Concepts \& Security Monitoring (45\% CBROPS)}\\[0.25cm]
+    {\small\textcolor{cyan!70!white}{Dispensa Accademica \LaTeX/PDF $\bullet$ Sorgente: \texttt{docs/01\_security\_concepts\_monitoring.md}}}
+\end{tcolorbox}
+
+\tableofcontents
+\vspace{0.35cm}
+
+Questo modulo copre i due domini più pesanti dell'esame \textbf{Cisco 200-201 CBROPS}: \textbf{Security Concepts (20\%)} e \textbf{Security Monitoring (25\%)}. L'obiettivo è padroneggiare i principi di difesa, le tecniche d'attacco a livello di rete e applicazione, l'acquisizione della telemetria (TAP, SPAN, NetFlow, PCAP) e l'interpretazione dei log di sicurezza (Firewall, IPS, DNS, Proxy, Web, Syslog).
+
+\section{1. Principi di Sicurezza, Controlli e AAA}
+
+\subsection{1.1 Triade CIA, Non-Ripudio e Risk Management}
+
+\begin{itemize}
+  \item \textbf{Confidentiality (Riservatezza)}: garantisce che i dati siano leggibili solo da entità autorizzate (strumenti: crittografia AES-256-GCM, TLS 1.3, IPsec, ACL, controllo accessi).
+  \item \textbf{Integrity (Integrità)}: garantisce che i dati non siano stati alterati in transito o a riposo (strumenti: hash crittografici SHA-256/SHA-512, HMAC, firme digitali, File Integrity Monitoring - FIM).
+  \item \textbf{Availability (Disponibilità)}: garantisce l'accesso continuo a sistemi e dati (strumenti: ridondanza HSRP/VRRP, RAID, load balancing, DDoS mitigation, backup immutabili).
+  \item \textbf{Non-repudiation}: impedisce a un mittente di negare di aver eseguito un'azione (firme digitali con chiave privata PKI + timestamping + audit log immutabili).
+\end{itemize}
+
+Formule di Risk Management:
+
+\begin{itemize}
+  \item \texttt{Risk = Threat $\times$ Vulnerability $\times$ Asset Value} (o \texttt{Likelihood $\times$ Impact})
+  \item \textbf{ALE} (Annualized Loss Expectancy) = \texttt{SLE $\times$ ARO} (Single Loss Expectancy $\times$ Annualized Rate of Occurrence), dove \texttt{SLE = Asset Value $\times$ Exposure Factor (EF)}.
+\end{itemize}
+
+\subsection{1.2 Controlli di Sicurezza e Difesa in Profondità (Defense in Depth)}
+
+\par\vspace{4pt}
+{\footnotesize
+\begin{tabularx}{\textwidth}{>{\raggedright\arraybackslash}p{0.24\textwidth} >{\raggedright\arraybackslash}p{0.28\textwidth} >{\raggedright\arraybackslash}X}
+\toprule
+\textbf{Categoria} & \textbf{Funzione} & \textbf{Esempi Concreti} \\
+\midrule
+\textbf{Preventive} & Blocca l'attacco prima che avvenga & Firewall ACL, IPS in modalità inline, MFA, RBAC, 802.1X \\
+\textbf{Detective} & Rileva e registra un'attività sospetta & IDS passivo, SIEM, NetFlow collector, CCTV, FIM \\
+\textbf{Corrective} & Ripristina lo stato normale dopo un incidente & Patching, restore da backup, quarantena endpoint, blocco IP \\
+\textbf{Deterrent} & Scoraggia l'attaccante & Login banner legale, telecamere visibili, policy disciplinari \\
+\textbf{Compensating} & Sostituisce un controllo primario non applicabile & Virtual patching su WAF/IPS per un PLC non aggiornabile \\
+\bottomrule
+\end{tabularx}}
+\par\vspace{4pt}
+\subsection{1.3 AAA: RADIUS vs TACACS+}
+
+\par\vspace{4pt}
+{\footnotesize
+\begin{tabularx}{\textwidth}{>{\raggedright\arraybackslash}p{0.24\textwidth} >{\raggedright\arraybackslash}p{0.28\textwidth} >{\raggedright\arraybackslash}X}
+\toprule
+\textbf{Caratteristica} & \textbf{RADIUS (RFC 2865/2866)} & \textbf{TACACS+ (RFC 8907 - Cisco)} \\
+\midrule
+\textbf{Trasporto \& Porte} & \textbf{UDP} \texttt{1812} (Auth), \texttt{1813} (Acct) --- legacy \texttt{1645}/\texttt{1646} & \textbf{TCP} \texttt{49} \\
+\textbf{Crittografia} & Cifra \textbf{solo la password} nel pacchetto Access-Request & Cifra \textbf{l'intero payload} del pacchetto \\
+\textbf{Separazione AAA} & Combina Authentication + Authorization in un unico scambio & \textbf{Separa} Authentication, Authorization e Accounting \\
+\textbf{Caso d'uso tipico} & Accesso utenti di rete (802.1X, Wi-Fi, VPN, Cisco ISE) & \textbf{Device Administration} (CLI router/switch, controllo per singolo comando) \\
+\bottomrule
+\end{tabularx}}
+\par\vspace{4pt}
+\begin{profbox}{Nota Accademica}
+\textbf{Trappola d'esame}: Se una domanda chiede quale protocollo usare per autorizzare \textit{singoli comandi CLI} su uno switch Cisco o cifrare l'intero pacchetto AAA su TCP, la risposta è sempre \textbf{TACACS+}. Per accesso di rete client (802.1X/MAB/VPN), la risposta è \textbf{RADIUS}.
+\end{profbox}
+
+\section{2. Tipologie di Attacchi di Rete e Applicativi}
+
+\subsection{2.1 Attacchi a Livello 2, 3 e 4}
+
+\begin{itemize}
+  \item \textbf{ARP Spoofing / Poisoning (L2)}: l'attaccante invia \textit{Gratuitous ARP} falsificati per associare il proprio MAC all'IP del default gateway (Man-in-the-Middle). Difesa: \textbf{Dynamic ARP Inspection (DAI)} + \textbf{DHCP Snooping}.
+  \item \textbf{MAC Flooding (L2)}: satura la tabella CAM dello switch trasformandolo in un hub. Difesa: \textbf{Port Security} (\texttt{switchport port-security maximum}).
+  \item \textbf{DHCP Starvation / Rogue DHCP (L2)}: esaurisce il pool IP o distribuisce un gateway/DNS malevolo. Difesa: \textbf{DHCP Snooping} (porte \textit{trusted} vs \textit{untrusted}).
+  \item \textbf{IP Spoofing \& Smurf / Fraggle / DNS Amplification (L3/L4)}: richieste con IP sorgente falsificato (IP vittima) verso reflector (DNS \texttt{ANY}, NTP \texttt{monlist}, memcached) per amplificazione DDoS. Difesa: \textbf{uRPF} (Unicast Reverse Path Forwarding), BCP 38.
+  \item \textbf{SYN Flood (L4)}: invio massivo di pacchetti TCP \texttt{SYN} senza completare il 3-way handshake, esaurendo la tabella delle connessioni half-open. Difesa: \textbf{SYN Cookies}, TCP Intercept.
+\end{itemize}
+
+\subsection{2.2 Attacchi Applicativi e Web (OWASP Top 10)}
+
+\begin{itemize}
+  \item \textbf{SQL Injection (SQLi)}: iniezione di sintassi SQL nei campi input (\texttt{' OR '1'='1' --}, \texttt{UNION SELECT username,password FROM users--}). Difesa: \textbf{Parameterized Queries / Prepared Statements} (non semplice blacklist!).
+  \item \textbf{Cross-Site Scripting (XSS)}: iniezione di JavaScript eseguito nel browser della vittima (\textit{Reflected}, \textit{Stored}, \textit{DOM-based}). Difesa: Output Encoding + \texttt{Content-Security-Policy} (CSP) + cookie \texttt{HttpOnly}.
+  \item \textbf{Cross-Site Request Forgery (CSRF)}: induce il browser autenticato della vittima a inviare richieste indesiderate. Difesa: \textbf{Anti-CSRF Token} sincrono + flag cookie \texttt{SameSite=Strict/Lax}.
+  \item \textbf{Command Injection / Path Traversal}: esecuzione di comandi OS (\texttt{; cat /etc/passwd}) o accesso a file fuori dalla webroot (\texttt{../../../../etc/shadow} o codificato \texttt{\%2e\%2e\%2f}).
+  \item \textbf{DNS Tunneling}: incapsulamento di dati C2 o esfiltrazione dentro query/risposte DNS (es. sottodomini lunghi e ad alta entropia \texttt{4a7f9c2e8b1d.exfil.attacker.com}, record \texttt{TXT}, \texttt{NULL}, \texttt{CNAME}).
+\end{itemize}
+
+\section{3. Architettura di Network Security Monitoring (NSM)}
+
+\subsection{3.1 Acquisizione del Traffico: Network TAP vs SPAN/RSPAN/ERSPAN}
+
+\begin{lstlisting}
+                  [ Network TAP (Passivo) ]
+  Switch A <=========[ Optical/Copper TAP ]=========> Router
+                        |              |
+                     (TX)            (RX)
+                        \              /
+                         v            v
+                      [ Aggregator / NSM Sensor ]
+
+                  [ Switch SPAN (Mirroring) ]
+  Host A ---(Gi0/1)---[ Switch ]---(Gi0/24: Dest SPAN)---> Sensor
+                         |
+                      (Gi0/2)--- Host B
+\end{lstlisting}
+
+\par\vspace{4pt}
+{\footnotesize
+\begin{tabularx}{\textwidth}{>{\raggedright\arraybackslash}p{0.24\textwidth} >{\raggedright\arraybackslash}p{0.28\textwidth} >{\raggedright\arraybackslash}X}
+\toprule
+\textbf{Criterio} & \textbf{Network TAP (Test Access Point)} & \textbf{SPAN / RSPAN / ERSPAN} \\
+\midrule
+\textbf{Perdita pacchetti} & Nessuna (hardware dedicato, full-duplex reale) & Possibile drop se la porta destinazione è oversubscribed \\
+\textbf{Errori Layer 1/2} & Inoltra anche frame corrotti (CRC error, runt, giant) & Lo switch \textbf{scarta} i frame corrotti prima del mirroring \\
+\textbf{Impatto CPU/Switch} & Zero impatto sullo switch & Usa risorse interne (backplane/ASIC) dello switch \\
+\textbf{Costo \& Flessibilità} & Costo hardware aggiuntivo, richiede interruzione fisica per installazione & Gratuito su switch esistenti, configurabile da remoto (\texttt{monitor session}) \\
+\textbf{Varianti Cisco} & Copper TAP (fail-open), Optical Splitter TAP & \textbf{SPAN} (locale), \textbf{RSPAN} (via VLAN dedicata su L2), \textbf{ERSPAN} (incapsulato \textbf{GRE} su rete L3) \\
+\bottomrule
+\end{tabularx}}
+\par\vspace{4pt}
+Configurazione Cisco IOS reale di una sessione SPAN locale:
+
+\begin{lstlisting}
+Switch(config)# monitor session 1 source interface GigabitEthernet0/1 - 2 both
+Switch(config)# monitor session 1 destination interface GigabitEthernet0/24 encapsulation replicate
+Switch# show monitor session 1
+\end{lstlisting}
+
+\subsection{3.2 Le 5 Categorie di Dati NSM (Fondamentale per l'Esame!)}
+
+\par\vspace{4pt}
+{\footnotesize
+\begin{tabularx}{\textwidth}{>{\raggedright\arraybackslash}p{0.20\textwidth} >{\raggedright\arraybackslash}p{0.22\textwidth} >{\raggedright\arraybackslash}p{0.24\textwidth} >{\raggedright\arraybackslash}X}
+\toprule
+\textbf{Tipo di Dato} & \textbf{Descrizione} & \textbf{Strumenti / Formati Tipici} & \textbf{Pro \& Contro} \\
+\midrule
+\textbf{Full Packet Capture (FPC)} & Cattura integrale di header + payload di ogni pacchetto & \texttt{tcpdump}, \texttt{Wireshark}, \texttt{netsniff-ng}, \texttt{.pcap}/\texttt{.pcapng} & Massima evidenza forense; enorme consumo di storage e banda \\
+\textbf{Session Data} & Riepilogo della conversazione (5-tuple, byte, pacchetti, durata, flag TCP) \textbf{senza payload} & \textbf{NetFlow v5/v9}, \textbf{IPFIX}, \texttt{SiLK}, \texttt{Argus}, \texttt{Zeek conn.log} & Compatto, scalabile, ottimo per C2 beaconing e data exfiltration; nessun payload \\
+\textbf{Transaction Data} & Dettagli di richieste/risposte a livello applicativo & Proxy logs (Squid/WSA), DNS logs, Apache/Nginx access log, \texttt{Zeek http.log}/\texttt{dns.log} & Mostra URL, User-Agent, DNS query, codici HTTP; leggero \\
+\textbf{Alert Data} & Notifiche generate da motori basati su firme o anomalie & Snort, Suricata, Cisco Secure Firewall (FTD), Zeek \texttt{notice.log} & Punto di partenza per il triage; soggetto a False Positive/Negative \\
+\textbf{Statistical Data} & Metriche aggregate e baseline comportamentali & \texttt{Capinfos}, grafici SIEM, Cisco Secure Network Analytics (Stealthwatch) & Identifica deviazioni da baseline (es. picco traffico notturno) \\
+\bottomrule
+\end{tabularx}}
+\par\vspace{4pt}
+\begin{profbox}{Nota Accademica}
+\textbf{Trappola d'esame}: \textbf{NetFlow / IPFIX è Session Data}, MAI Full Packet Capture e MAI Transaction Data. Non contiene payload, non contiene URL HTTP completi e non contiene query DNS.
+\end{profbox}
+
+\section{4. NetFlow v5, NetFlow v9 e IPFIX}
+
+Un \textbf{flusso (flow)} è una sequenza unidirezionale di pacchetti che condividono la \textbf{7-tuple} classica di NetFlow v5:
+
+\begin{enumerate}
+  \item Source IP address
+  \item Destination IP address
+  \item Source Port
+  \item Destination Port
+  \item Layer 3 Protocol Type (es. \texttt{6} = TCP, \texttt{17} = UDP, \texttt{1} = ICMP)
+  \item Type of Service (ToS / DSCP)
+  \item Input Logical Interface
+\end{enumerate}
+
+Differenze chiave:
+
+\begin{itemize}
+  \item \textbf{NetFlow v5}: formato \textbf{fisso}, solo IPv4, trasporto UDP (porta tipica \texttt{2055} o \texttt{9995}).
+  \item \textbf{NetFlow v9}: basato su \textbf{template} estensibili (supporta IPv6, MPLS, VLAN, MAC, Cisco TrustSec SGT), trasporto UDP.
+  \item \textbf{IPFIX (RFC 7011)}: standard IETF evoluto da NetFlow v9; supporta \textbf{SCTP, TCP o UDP} (porta \texttt{4739}), campi enterprise personalizzabili.
+\end{itemize}
+
+Configurazione Cisco IOS Flexible NetFlow:
+
+\begin{lstlisting}
+Router(config)# flow record RECORD-SOC
+Router(config-flow-record)# match ipv4 source address
+Router(config-flow-record)# match ipv4 destination address
+Router(config-flow-record)# match transport source-port
+Router(config-flow-record)# match transport destination-port
+Router(config-flow-record)# match ipv4 protocol
+Router(config-flow-record)# collect counter bytes long
+Router(config-flow-record)# collect counter packets long
+Router(config-flow-record)# collect transport tcp flags
+Router(config)# flow exporter EXP-SIEM
+Router(config-flow-exporter)# destination 10.10.50.10
+Router(config-flow-exporter)# transport udp 2055
+Router(config-flow-exporter)# export-protocol netflow-v9
+Router(config)# flow monitor MON-SOC
+Router(config-flow-monitor)# record RECORD-SOC
+Router(config-flow-monitor)# exporter EXP-SIEM
+Router(config)# interface GigabitEthernet0/0
+Router(config-if)# ip flow monitor MON-SOC input
+\end{lstlisting}
+
+\section{5. Analisi dei Log di Sicurezza (Firewall, Proxy, DNS, Syslog)}
+
+\subsection{5.1 Syslog Severity Levels (RFC 5424)}
+
+Memorizza la scala \textbf{0--7} (0 = più grave): \texttt{0 Emergency} | \texttt{1 Alert} | \texttt{2 Critical} | \texttt{3 Error} | \texttt{4 Warning} | \texttt{5 Notice} | \texttt{6 Informational} | \texttt{7 Debug} \textit{(Mnemonico: }\textit{E}\textit{very }\textit{A}\textit{wesome }\textit{C}\textit{isco }\textit{E}\textit{ngineer }\textit{W}\textit{ill }\textit{N}\textit{eed }\textit{I}\textit{cecream }\textit{D}\textit{aily)}
+
+\subsection{5.2 Log Firewall Cisco ASA / FTD}
+
+\begin{lstlisting}
+%ASA-4-106023: Deny tcp src outside:198.51.100.44/51234 dst dmz:192.0.2.10/445 by access-group "OUTSID...
+%ASA-6-302013: Built outbound TCP connection 482910 for outside:203.0.113.99/443 (203.0.113.99/443) to...
+\end{lstlisting}
+
+\begin{itemize}
+  \item \texttt{\%ASA-4-106023}: Facility \texttt{ASA}, Severity \texttt{4} (Warning), Message ID \texttt{106023} (pacchetto negato da ACL).
+  \item \texttt{\%ASA-6-302013}: Severity \texttt{6} (Informational), nuova connessione TCP outbound stabilita (nota la traduzione NAT tra parentesi).
+\end{itemize}
+
+\subsection{5.3 Web Proxy Logs (Squid / Cisco Secure Web Appliance - WSA)}
+
+\begin{lstlisting}
+1710421802.114   238 10.10.20.45 TCP_MISS/200 18432 GET http://update-check.badsite.xyz/gate.php?id=99...
+\end{lstlisting}
+
+Campi chiave: Epoch timestamp (\texttt{1710421802.114}), durata ms (\texttt{238}), Client IP (\texttt{10.10.20.45}), risultato cache/HTTP status (\texttt{TCP\_MISS/200}), byte trasferiti (\texttt{18432}), metodo (\texttt{GET}), URL, MIME type (\texttt{application/octet-stream} --- sospetto per un \texttt{.php}, indica download binario/eseguibile!).
+
+\subsection{5.4 Comandi Essenziali di Triage su Pacchetti (\texttt{tcpdump} \& \texttt{tshark})}
+
+\begin{lstlisting}
+# Cattura traffico HTTP/DNS su eth0 senza risoluzione DNS, salvando su PCAP
+tcpdump -i eth0 -nn -s 0 -w /tmp/capture.pcap 'tcp port 80 or udp port 53'
+
+# Mostra soli pacchetti TCP con flag SYN=1 e ACK=0 (rilevamento SYN scan / flood)
+tcpdump -r /tmp/capture.pcap -nn 'tcp[tcpflags] & (tcp-syn|tcp-ack) == tcp-syn'
+
+# Estrai query DNS uniche e conteggio con tshark
+tshark -r /tmp/capture.pcap -Y "dns.flags.response == 0" -T fields -e ip.src -e dns.qry.name | sort | ...
+
+# Estrai richieste HTTP con host, URI e User-Agent
+tshark -r /tmp/capture.pcap -Y "http.request" -T fields -e frame.time -e ip.src -e http.host -e http.r...
+
+# Statistiche conversazioni TCP (stile session data)
+tshark -r /tmp/capture.pcap -q -z conv,tcp
+\end{lstlisting}
+
+\section{6. Visibilità del Traffico Cifrato (TLS 1.3 \& Encrypted Traffic Analytics)}
+
+Con TLS 1.3 il payload applicativo e persino il certificato del server sono cifrati. Un analista SOC mantiene visibilità tramite:
+
+\begin{enumerate}
+  \item \textbf{TLS/SSL Decryption (MITM Proxy / FTD)}: ispezione attiva tramite CA aziendale (richiede attenzione a privacy/compliance e certificate pinning).
+  \item \textbf{Metadati in chiaro del ClientHello}: \textbf{SNI} (Server Name Indication), cipher suites, estensioni TLS e \textbf{JA3 / JA3S fingerprint} (hash MD5 dei parametri del handshake TLS, utile per identificare client malware come Cobalt Strike o TrickBot senza decifrare il traffico).
+  \item \textbf{Cisco Encrypted Traffic Analytics (ETA)}: usa telemetria estesa (SPLT --- \textit{Sequence of Packet Lengths and Times}, IDP --- \textit{Initial Data Packet}) esportata da switch/router Catalyst verso Cisco Secure Network Analytics per rilevare malware nel traffico cifrato tramite machine learning senza decifrarlo.
+\end{enumerate}
+
+\begin{profbox}{Nota Accademica}
+\textbf{Trappola d'esame}: \textbf{TLS 1.3} cifra il certificato del server (a differenza di TLS 1.2) e rimuove gli algoritmi di scambio chiavi statici RSA (impone \textit{Perfect Forward Secrecy} tramite ECDHE). Pertanto, la vecchia decifratura passiva con la sola chiave privata del server \textbf{non funziona più con TLS 1.3}.
+\end{profbox}
+
+
+\end{document}

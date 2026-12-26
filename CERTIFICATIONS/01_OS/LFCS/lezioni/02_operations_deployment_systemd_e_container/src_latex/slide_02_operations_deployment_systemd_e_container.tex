@@ -1,0 +1,427 @@
+\documentclass[aspectratio=169,10pt]{beamer}
+\usetheme{Madrid}
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage[italian]{babel}
+\usepackage{lmodern}
+\usepackage{booktabs}
+\usepackage{tabularx}
+\usepackage{array}
+\usepackage{xcolor}
+\usepackage{listings}
+
+\definecolor{navy}{HTML}{0F172A}
+\definecolor{academicblue}{HTML}{1D4ED8}
+\definecolor{tealaccent}{HTML}{0F766E}
+\definecolor{warmorange}{HTML}{C2410C}
+\definecolor{softbg}{HTML}{F1F5F9}
+
+\setbeamercolor{palette primary}{bg=navy,fg=white}
+\setbeamercolor{palette secondary}{bg=academicblue,fg=white}
+\setbeamercolor{palette tertiary}{bg=tealaccent,fg=white}
+\setbeamercolor{structure}{fg=academicblue}
+\setbeamercolor{frametitle}{bg=navy,fg=white}
+\setbeamercolor{title}{bg=navy,fg=white}
+\setbeamercolor{block title}{bg=academicblue,fg=white}
+\setbeamercolor{block body}{bg=softbg,fg=black}
+\setbeamercolor{block title example}{bg=tealaccent,fg=white}
+\setbeamercolor{block title alerted}{bg=warmorange,fg=white}
+\setbeamertemplate{navigation symbols}{}
+
+\lstset{
+    basicstyle=\ttfamily\scriptsize,
+    backgroundcolor=\color{softbg},
+    frame=single,
+    rulecolor=\color{navy!25},
+    breaklines=true,
+    columns=fullflexible
+}
+
+\title[LFCS --- Lez. 02]{Lezione 02: Capitolo 2 --- Operations Deployment, systemd, Virtualizzazione e Container}
+\subtitle{Corso Universitario --- LFCS}
+\author[Accademia LEARN]{Accademia LEARN}
+\institute[LEARN]{Materiale Didattico Ufficiale}
+\date{A.A. 2026/2027}
+
+\begin{document}
+
+\begin{frame}
+    \titlepage
+\end{frame}
+
+\begin{frame}{Agenda della Lezione 02}
+    \begin{enumerate}
+        \item 1. Parametri Kernel a Runtime (\texttt{sysctl} e \texttt{/proc/sys})
+        \item 2. Processo di Boot Linux e Configurazione GRUB2
+        \item 3. Architettura \texttt{systemd}: Unit, Drop-In Override, Target, Timer e \texttt{journalctl}
+        \item 4. Package Management: \texttt{apt}/\texttt{dpkg} (Ubuntu) vs \texttt{dnf}/\texttt{rpm} (RHEL)
+        \item 5. Pianificazione (\texttt{cron} e \texttt{at}) e Logging (\texttt{rsyslog} e \texttt{logrotate})
+        \item 6. Git Essenziale per Sysadmin
+        \item 7. Container (Docker / Podman) e Macchine Virtuali (KVM / \texttt{virsh})
+        \item 8. Trappole d'Esame LFCS (Capitolo 2)
+    \end{enumerate}
+\end{frame}
+
+\begin{frame}[fragile,allowframebreaks]{Inquadramento e Obiettivi}
+\begin{exampleblock}{Nota Accademica}
+\textbf{Dominio LFCS}: \textit{Operations Deployment} --- \textbf{Peso d'esame: 25\%}\\ \textbf{Obiettivo}: gestire l'intero ciclo di vita del sistema operativo Linux: parametri del kernel a runtime, processo di boot e GRUB2, orchestrazione dei servizi e dei timer con \texttt{systemd}, logging centralizzato, package management cross-distro, Git, container (Docker/Podman), macchine virtuali KVM/\texttt{virsh} e pianificazione (\texttt{cron}/\texttt{at}).
+\end{exampleblock}
+\end{frame}
+
+\begin{frame}[fragile,allowframebreaks]{1. Parametri Kernel a Runtime (\texttt{sysctl} e \texttt{/proc/sys})}
+Il kernel Linux espone centinaia di parametri modificabili a caldo tramite lo pseudo-filesystem \texttt{/proc/sys/}. Il comando \texttt{sysctl} fornisce un'interfaccia coerente che traduce i separatori di directory \texttt{/} in punti \texttt{.} (es. \texttt{/proc/sys/net/ipv4/ip\_forward} \$\textbackslash{}leftrightarrow\$ \texttt{net.ipv4.ip\_forward}).\par\smallskip
+\medskip\textbf{\textcolor{academicblue}{Lettura e Modifica Temporanea vs Persistente}}\par\smallskip
+\begin{lstlisting}
+# Leggere un parametro singolo o cercare per pattern
+sysctl net.ipv4.ip_forward
+sysctl -a | grep swappiness
+
+# Modifica TEMPORANEA (persa al reboot)
+sudo sysctl -w vm.swappiness=10
+# Equivalente diretto: echo 10 | sudo tee /proc/sys/vm/swappiness
+\end{lstlisting}
+Per rendere i parametri \textbf{persistenti al riavvio}, si creano file \texttt{.conf} in \texttt{/etc/sysctl.d/} (preferibile a modificare direttamente \texttt{/etc/sysctl.conf}, poiché i drop-in vengono letti in ordine lessicografico, ad es. \texttt{99-custom.conf} vince sui default di distribuzione in \texttt{/usr/lib/sysctl.d/}):\par\smallskip
+\begin{lstlisting}
+# /etc/sysctl.d/99-lfcs-tuning.conf
+net.ipv4.ip_forward = 1
+vm.swappiness = 10
+fs.file-max = 2097152
+net.ipv4.icmp_echo_ignore_broadcasts = 1
+\end{lstlisting}
+\begin{lstlisting}
+# Applicare subito tutti i file in /etc/sysctl.d/ e /etc/sysctl.conf senza riavviare
+sudo sysctl --system
+
+# Oppure applicare un singolo file specifico
+sudo sysctl -p /etc/sysctl.d/99-lfcs-tuning.conf
+\end{lstlisting}
+\end{frame}
+
+\begin{frame}[fragile,allowframebreaks]{2. Processo di Boot Linux e Configurazione GRUB2}
+\begin{enumerate}
+  \item \textbf{UEFI/BIOS}: inizializza l'hardware e carica il bootloader dalla EFI System Partition (\texttt{/boot/efi/EFI/ubuntu/grubx64.efi}) o dall'MBR.
+  \item \textbf{GRUB2}: legge \texttt{/boot/grub/grub.cfg} (file \textbf{generato automaticamente}, mai editarlo a mano!), carica in RAM il kernel (\texttt{vmlinuz}) e l'\texttt{initramfs} (\texttt{initrd.img}, filesystem temporaneo con i driver per montare \texttt{/} reale, LVM, RAID, LUKS).
+  \item \textbf{Kernel \& PID 1}: il kernel monta la root reale in sola lettura, esegue \texttt{/sbin/init} (symlink a \texttt{/lib/systemd/systemd}), che rimonta \texttt{/} in lettura-scrittura e avvia i target.
+\end{enumerate}
+\medskip\textbf{\textcolor{academicblue}{Modifica Persistente di GRUB2 (Ubuntu LTS vs RHEL)}}\par\smallskip
+I parametri si configurano in \texttt{/etc/default/grub}:\par\smallskip
+\begin{lstlisting}
+# /etc/default/grub (estratto)
+GRUB_DEFAULT=0
+GRUB_TIMEOUT_STYLE=menu
+GRUB_TIMEOUT=5
+GRUB_CMDLINE_LINUX_DEFAULT="quiet splash"
+GRUB_CMDLINE_LINUX="net.ifnames=0 biosdevname=0"
+\end{lstlisting}
+Dopo ogni modifica a \texttt{/etc/default/grub}, \textbf{rigenerare} \texttt{grub.cfg}:\par\smallskip
+\begin{lstlisting}
+# Su Ubuntu / Debian
+sudo update-grub
+# Equivalente cross-distro (BIOS):
+sudo grub-mkconfig -o /boot/grub/grub.cfg
+
+# Su RHEL / Rocky / CentOS
+sudo grub2-mkconfig -o /boot/grub2/grub.cfg
+\end{lstlisting}
+\medskip\textbf{\textcolor{academicblue}{Recupero di Sistema al Boot}}\par\smallskip
+\begin{itemize}
+  \item \textbf{Rescue target}: aggiungere \texttt{systemd.unit=rescue.target} alla riga \texttt{linux} di GRUB (equivale a single-user mode con \texttt{/} montata).
+  \item \textbf{Emergency target}: \texttt{systemd.unit=emergency.target} (solo shell di root, \texttt{/} in read-only; rimontare con \texttt{mount -o remount,rw /}).
+  \item \textbf{Reset password root}: \texttt{init=/bin/bash} nella riga \texttt{linux} di GRUB \$\textbackslash{}rightarrow\$ \texttt{mount -o remount,rw /} \$\textbackslash{}rightarrow\$ \texttt{passwd root} \$\textbackslash{}rightarrow\$ \texttt{exec /sbin/init}.
+\end{itemize}
+\end{frame}
+
+\begin{frame}[fragile,allowframebreaks]{3. Architettura \texttt{systemd}: Unit, Drop-In Override, Target, Timer e \texttt{journalctl}}
+\texttt{systemd} gestisce risorse di sistema chiamate \textbf{unit} (\texttt{.service}, \texttt{.socket}, \texttt{.timer}, \texttt{.mount}, \texttt{.target}, \texttt{.path}).\par\smallskip
+\medskip\textbf{\textcolor{academicblue}{Gerarchia di Precedenza dei File Unit}}\par\smallskip
+\begin{enumerate}
+  \item \texttt{/etc/systemd/system/} --- \textbf{massima priorità} (unit custom e override dell'amministratore).
+  \item \texttt{/run/systemd/system/} --- unit generate a runtime.
+  \item \texttt{/lib/systemd/system/} (o \texttt{/usr/lib/systemd/system/}) --- unit fornite dai pacchetti (mai modificare direttamente!).
+\end{enumerate}
+\medskip\textbf{\textcolor{academicblue}{Comandi Fondamentali \texttt{systemctl}}}\par\smallskip
+\begin{lstlisting}
+systemctl status nginx --no-pager      # Stato, PID, memoria e ultime righe di log
+systemctl start|stop|restart|reload nginx
+systemctl enable --now nginx           # Abilita al boot E avvia immediatamente
+systemctl disable --now nginx          # Disabilita al boot E ferma
+systemctl mask nginx                   # Symlink a /dev/null: impedisce avvio anche manuale o da dipen...
+systemctl unmask nginx
+systemctl list-units --type=service --state=failed
+systemctl list-unit-files --type=service
+systemctl daemon-reload                # OBBLIGATORIO dopo aver creato o modificato unit a mano!
+\end{lstlisting}
+\medskip\textbf{\textcolor{academicblue}{Creazione di una Custom Service Unit}}\par\smallskip
+File \texttt{/etc/systemd/system/webapp.service}:\par\smallskip
+\begin{lstlisting}
+[Unit]
+Description=Custom Python Web Application
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=appuser
+Group=appuser
+WorkingDirectory=/opt/webapp
+Environment="APP_ENV=production"
+ExecStart=/usr/bin/python3 /opt/webapp/server.py
+Restart=on-failure
+RestartSec=5s
+LimitNOFILE=65536
+
+# ...
+\end{lstlisting}
+Attivazione:\par\smallskip
+\begin{lstlisting}
+sudo systemctl daemon-reload
+sudo systemctl enable --now webapp.service
+\end{lstlisting}
+\medskip\textbf{\textcolor{academicblue}{Drop-In Overrides (\texttt{systemctl edit})}}\par\smallskip
+Per personalizzare un servizio di sistema (es. cambiare \texttt{Restart=always} o aggiungere una variabile d'ambiente) senza copiare l'intera unit:\par\smallskip
+\begin{lstlisting}
+# Crea automaticamente /etc/systemd/system/nginx.service.d/override.conf ed esegue daemon-reload
+sudo systemctl edit nginx.service
+
+# Verifica la configurazione effettiva fusa (unit base + tutti i drop-in)
+systemctl cat nginx.service
+\end{lstlisting}
+\begin{exampleblock}{Nota Accademica}
+\textbf{Nota}: se in un drop-in vuoi sostituire una direttiva accumulabile come \texttt{ExecStart=}, devi prima svuotarla con una riga \texttt{ExecStart=} vuota, poi scrivere il nuovo \texttt{ExecStart=/nuovo/comando}.
+\end{exampleblock}
+\medskip\textbf{\textcolor{academicblue}{Target (ex Runlevel)}}\par\smallskip
+\par\vspace{4pt}
+{\scriptsize
+\begin{tabularx}{\textwidth}{>{\raggedright\arraybackslash}p{0.24\textwidth} >{\raggedright\arraybackslash}p{0.28\textwidth} >{\raggedright\arraybackslash}X}
+\toprule
+\textbf{Target \texttt{systemd}} & \textbf{Ex Runlevel} & \textbf{Descrizione} \\
+\midrule
+\texttt{poweroff.target} & \texttt{0} & Spegnimento del sistema \\
+\texttt{rescue.target} & \texttt{1} & Modalità single-user con filesystem montati \\
+\texttt{multi-user.target} & \texttt{3} & Multi-utente con rete, senza GUI (standard server) \\
+\texttt{graphical.target} & \texttt{5} & Multi-utente con ambiente grafico \\
+\texttt{reboot.target} & \texttt{6} & Riavvio del sistema \\
+\bottomrule
+\end{tabularx}}
+\par\vspace{4pt}
+\begin{lstlisting}
+systemctl get-default
+sudo systemctl set-default multi-user.target
+sudo systemctl isolate rescue.target   # Cambia target immediatamente
+\end{lstlisting}
+\medskip\textbf{\textcolor{academicblue}{\texttt{systemd} Timers (Alternativa Moderna a \texttt{cron})}}\par\smallskip
+Un timer richiede \textbf{due file} con lo stesso prefisso: \texttt{backup.service} (\texttt{Type=oneshot}) e \texttt{backup.timer}:\par\smallskip
+\begin{lstlisting}
+# /etc/systemd/system/backup.service
+[Unit]
+Description=Backup giornaliero configurazioni
+
+[Service]
+Type=oneshot
+ExecStart=/usr/bin/tar -czf /var/backups/etc.tar.gz /etc
+\end{lstlisting}
+\begin{lstlisting}
+# /etc/systemd/system/backup.timer
+[Unit]
+Description=Esegue backup.service ogni giorno alle 02:30
+
+[Timer]
+OnCalendar=*-*-* 02:30:00
+Persistent=true
+
+[Install]
+WantedBy=timers.target
+\end{lstlisting}
+\begin{lstlisting}
+sudo systemctl daemon-reload
+sudo systemctl enable --now backup.timer
+systemctl list-timers --all
+systemd-analyze calendar "Mon..Fri 09:00"   # Verifica la sintassi OnCalendar!
+\end{lstlisting}
+\medskip\textbf{\textcolor{academicblue}{Resource Control (\texttt{cgroups v2}) e Sandboxing in \texttt{systemd}}}\par\smallskip
+Su Ubuntu 22.04/24.04 LTS \texttt{systemd} gestisce i limiti di CPU, memoria e I/O direttamente tramite \textbf{cgroups v2}, senza dipendere da \texttt{/etc/security/limits.conf}:\par\smallskip
+\begin{lstlisting}
+[Service]
+# Limiti risorse cgroups v2
+CPUQuota=50%              # Max 50% di 1 core CPU
+MemoryHigh=256M           # Soglia di throttling dolce
+MemoryMax=512M            # Limite rigido (oltre il quale interviene OOM killer nel cgroup)
+TasksMax=128              # Numero massimo di thread/processi
+
+# Sandboxing & Hardening
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=strict
+ReadWritePaths=/var/lib/webapp
+AmbientCapabilities=CAP_NET_BIND_SERVICE   # Permette bind su porta < 1024 senza root
+\end{lstlisting}
+Comandi di ispezione e diagnostica \texttt{systemd}:\par\smallskip
+\begin{lstlisting}
+systemctl set-property webapp.service CPUQuota=50% MemoryMax=512M   # Applica subito + persistente
+systemd-cgtop -n 1                         # Utilizzo risorse per cgroup/slice
+systemd-analyze blame | head -n 10         # Tempi di avvio per servizio
+systemd-analyze verify /etc/systemd/system/webapp.service
+systemd-analyze security webapp.service    # Audit di hardening (0.0 = max isolamento)
+\end{lstlisting}
+\medskip\textbf{\textcolor{academicblue}{\texttt{journalctl} --- Analisi Log di \texttt{systemd-journald}}}\par\smallskip
+\begin{lstlisting}
+journalctl -u nginx.service --since "1 hour ago"
+journalctl -u ssh -p err..emerg        # Solo priorita da error a emergency
+journalctl -b -1                       # Log del boot precedente (richiede storage persistente)
+journalctl -f -u webapp.service        # Follow in tempo reale
+journalctl --disk-usage
+\end{lstlisting}
+\textbf{Rendere persistente il journal}: di default su alcune installazioni \texttt{/var/log/journal} potrebbe non esistere e i log vivono solo in \texttt{/run/log/journal} (RAM). Per renderlo persistente:\par\smallskip
+\begin{lstlisting}
+sudo mkdir -p /var/log/journal
+sudo sed -i 's/^#Storage=.*/Storage=persistent/' /etc/systemd/journald.conf
+sudo systemctl restart systemd-journald
+\end{lstlisting}
+\end{frame}
+
+\begin{frame}[fragile,allowframebreaks]{4. Package Management: \texttt{apt}/\texttt{dpkg} (Ubuntu) vs \texttt{dnf}/\texttt{rpm} (RHEL)}
+\par\vspace{4pt}
+{\scriptsize
+\begin{tabularx}{\textwidth}{>{\raggedright\arraybackslash}p{0.24\textwidth} >{\raggedright\arraybackslash}p{0.28\textwidth} >{\raggedright\arraybackslash}X}
+\toprule
+\textbf{Operazione} & \textbf{Ubuntu / Debian (\texttt{apt} / \texttt{dpkg})} & \textbf{RHEL / Rocky (\texttt{dnf} / \texttt{rpm})} \\
+\midrule
+Aggiornare indice repository & \texttt{apt update} & \texttt{dnf check-update} / \texttt{dnf makecache} \\
+Installare un pacchetto & \texttt{apt install -y nginx} & \texttt{dnf install -y nginx} \\
+Rimuovere pacchetto + config & \texttt{apt purge -y nginx} & \texttt{dnf remove -y nginx} \\
+Rimuovere dipendenze orfane & \texttt{apt autoremove -y} & \texttt{dnf autoremove -y} \\
+Cercare pacchetto & \texttt{apt search htop} & \texttt{dnf search htop} \\
+Info dettagliate pacchetto & \texttt{apt show nginx} & \texttt{dnf info nginx} \\
+Installare pacchetto locale & \texttt{apt install ./pkg.deb} (o \texttt{dpkg -i}) & \texttt{dnf install ./pkg.rpm} (o \texttt{rpm -ivh}) \\
+Elencare file di un pacchetto & \texttt{dpkg -L nginx} & \texttt{rpm -ql nginx} \\
+Quale pacchetto fornisce un file? & \texttt{dpkg -S /usr/sbin/sshd} & \texttt{rpm -qf /usr/sbin/sshd} (o \texttt{dnf provides}) \\
+Bloccare versione (hold) & \texttt{apt-mark hold nginx} & \texttt{dnf versionlock add nginx} \\
+\bottomrule
+\end{tabularx}}
+\par\vspace{4pt}
+\end{frame}
+
+\begin{frame}[fragile,allowframebreaks]{5. Pianificazione (\texttt{cron} e \texttt{at}) e Logging (\texttt{rsyslog} e \texttt{logrotate})}
+\medskip\textbf{\textcolor{academicblue}{\texttt{cron} --- Job Ricorrenti}}\par\smallskip
+Formato dei 5 campi temporali:\par\smallskip
+\begin{lstlisting}
+ minuto (0 - 59)
+  ora (0 - 23)
+   giorno del mese (1 - 31)
+    mese (1 - 12)
+     giorno della settimana (0 - 7, dove 0 e 7 = Domenica)
+* * * * *  comando
+\end{lstlisting}
+\begin{itemize}
+  \item \textbf{Crontab utente}: \texttt{crontab -e} (per un altro utente: \texttt{sudo crontab -u alice -e}, lista: \texttt{crontab -l}). Salvati in \texttt{/var/spool/cron/crontabs/}.
+  \item \textbf{Crontab di sistema}: \texttt{/etc/crontab} e \texttt{/etc/cron.d/*} --- \textbf{ATTENZIONE}: includono un **6\textdegree{} campo \texttt{USER}** prima del comando!
+\end{itemize}
+\begin{lstlisting}
+  # /etc/cron.d/db_cleanup
+  30 3 * * 0 root /usr/local/bin/cleanup.sh >> /var/log/cleanup.log 2>&1
+\end{lstlisting}
+\begin{itemize}
+  \item \textbf{Controllo accessi}: se \texttt{/etc/cron.allow} esiste, \textbf{solo} gli utenti elencati possono usare \texttt{cron}. Altrimenti tutti tranne quelli in \texttt{/etc/cron.deny}.
+\end{itemize}
+\medskip\textbf{\textcolor{academicblue}{\texttt{at} --- Esecuzione Una Tantum}}\par\smallskip
+\begin{lstlisting}
+echo "/usr/local/bin/report.sh" | at 23:00
+echo "systemctl restart nginx" | at now + 15 minutes
+atq           # Elenca i job in coda
+atrm 3        # Rimuove il job 3
+\end{lstlisting}
+\medskip\textbf{\textcolor{academicblue}{\texttt{rsyslog} e \texttt{logrotate}}}\par\smallskip
+\begin{itemize}
+  \item **\texttt{rsyslog}** (\texttt{/etc/rsyslog.conf}, \texttt{/etc/rsyslog.d/*.conf}) instrada i messaggi per \texttt{facility.severity} (es. \texttt{authpriv.*}, \texttt{local0.info}). Test con \texttt{logger -p local0.warn "Test LFCS"}.
+  \item **\texttt{logrotate}** (\texttt{/etc/logrotate.conf}, \texttt{/etc/logrotate.d/*}) ruota, comprime ed elimina vecchi log:
+\end{itemize}
+\begin{lstlisting}
+# /etc/logrotate.d/webapp
+/var/log/webapp/*.log {
+    daily
+    rotate 14
+    compress
+    delaycompress
+    missingok
+    notifempty
+    create 0640 appuser adm
+    postrotate
+        systemctl reload webapp.service > /dev/null 2>&1 || true
+    endscript
+}
+\end{lstlisting}
+Verifica dry-run: \texttt{sudo logrotate -d /etc/logrotate.d/webapp} (debug) oppure \texttt{sudo logrotate -f /etc/logrotate.d/webapp} (forza rotazione).\par\smallskip
+\end{frame}
+
+\begin{frame}[fragile,allowframebreaks]{6. Git Essenziale per Sysadmin}
+\begin{lstlisting}
+git config --global user.name "SysAdmin"
+git config --global user.email "admin@example.com"
+
+git clone https://repo.local/infra.git
+git status
+git checkout -b fix/nginx-timeout     # Crea e passa a un nuovo branch
+git add nginx.conf
+git commit -m "Increase proxy_read_timeout to 120s"
+git log --oneline -n 5
+git diff HEAD~1
+git checkout main && git merge fix/nginx-timeout
+\end{lstlisting}
+\end{frame}
+
+\begin{frame}[fragile,allowframebreaks]{7. Container (Docker / Podman) e Macchine Virtuali (KVM / \texttt{virsh})}
+\medskip\textbf{\textcolor{academicblue}{Gestione Container (Docker e Podman sono CLI-compatibili)}}\par\smallskip
+\begin{lstlisting}
+# Eseguire un container Nginx in background, mappando porta host 8080 -> 80, volume persistente e rest...
+docker run -d --name web-lfcs \
+  -p 8080:80 \
+  -v /srv/www:/usr/share/nginx/html:ro \
+  --restart unless-stopped \
+  nginx:alpine
+
+docker ps -a                      # Elenca container attivi e fermi
+docker logs -f --tail 50 web-lfcs # Log del container
+docker exec -it web-lfcs /bin/sh  # Shell interattiva dentro il container
+docker inspect web-lfcs           # Metadati JSON (IP, mount, env)
+docker stats --no-stream          # Uso CPU/RAM live
+docker build -t myapp:1.0 .       # Costruire immagine da Dockerfile
+docker stop web-lfcs && docker rm web-lfcs
+\end{lstlisting}
+\textit{Nota su Podman}: è daemonless e supporta container rootless; i comandi (\texttt{podman run}, \texttt{podman ps}, \texttt{podman build}) sono identici a Docker.\par\smallskip
+\medskip\textbf{\textcolor{academicblue}{Virtualizzazione KVM / \texttt{libvirt} (\texttt{virsh})}}\par\smallskip
+\begin{lstlisting}
+virsh list --all                  # Elenca tutte le VM (attive e spente)
+virsh start vm-web01              # Avvia VM
+virsh shutdown vm-web01           # Spegnimento pulito (ACPI)
+virsh destroy vm-web01            # Spegnimento forzato (stacca la spina)
+virsh autostart vm-web01          # Avvio automatico al boot dell'host
+virsh dominfo vm-web01            # Risorse (vCPU, RAM, stato)
+virsh setvcpus vm-web01 2 --config
+virsh setmaxmem vm-web01 2G --config
+virsh dumpxml vm-web01 > /tmp/vm-web01.xml
+virsh define /tmp/vm-web01.xml    # Registra una VM da definizione XML
+\end{lstlisting}
+\end{frame}
+
+\begin{frame}[fragile,allowframebreaks]{8. Trappole d'Esame LFCS (Capitolo 2)}
+\begin{enumerate}
+  \item **Dimenticare \texttt{systemctl daemon-reload}**: dopo aver creato una unit in \texttt{/etc/systemd/system/} (o modificata con \texttt{vim}), \texttt{systemctl start} potrebbe fallire o usare la vecchia definizione finché non lanci \texttt{daemon-reload}.
+  \item **Dimenticare \texttt{systemctl enable} (o \texttt{--now})**: \texttt{systemctl start} avvia il servizio \textbf{solo ora}, non al reboot. Usa sempre \texttt{systemctl enable --now <unit>}.
+  \item **\texttt{/etc/cron.d/} senza campo utente**: dimenticare \texttt{root} tra i 5 campi temporali e il comando in \texttt{/etc/cron.d/miojob} fa fallire silenziosamente il cron job!
+  \item **Percentuali \texttt{\%} in crontab**: il carattere \texttt{\%} in \texttt{cron} è interpretato come newline! In un comando \texttt{date +\%F} dentro crontab va sempre fatto l'escape: \texttt{date +\textbackslash{}\%F}.
+  \item **\texttt{sysctl -w} senza file in \texttt{/etc/sysctl.d/}**: modifica solo la RAM e viene perso al reboot. Verifica sempre con \texttt{sysctl --system}.
+  \item **Modificare \texttt{/boot/grub/grub.cfg} direttamente**: verrà sovrascritto al prossimo aggiornamento kernel. Edita \texttt{/etc/default/grub} e lancia \texttt{update-grub}.
+\end{enumerate}
+\end{frame}
+
+\begin{frame}{Riepilogo e Prossimi Passi}
+    \begin{exampleblock}{Metodo di Studio Universitario}
+        \begin{enumerate}
+            \item Rileggi la \textbf{Dispensa PDF} completa e gli appunti Markdown del capitolo.
+            \item Esegui i laboratori pratici nella cartella \texttt{labs/} del corso.
+            \item Mettiti alla prova con i quesiti in \texttt{exam\_prep/} (se presenti) e consulta i testi in \texttt{BOOKS\_FREE\_PDF/}.
+        \end{enumerate}
+    \end{exampleblock}
+\end{frame}
+
+\end{document}

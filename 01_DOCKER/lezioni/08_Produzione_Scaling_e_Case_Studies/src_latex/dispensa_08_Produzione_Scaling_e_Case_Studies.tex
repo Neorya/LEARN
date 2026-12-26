@@ -1,0 +1,195 @@
+\documentclass[11pt,a4paper]{article}
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage[italian]{babel}
+\usepackage{lmodern}
+\usepackage[margin=2.0cm, headheight=15pt]{geometry}
+\usepackage{xcolor}
+\usepackage[most]{tcolorbox}
+\usepackage{listings}
+\usepackage{fancyhdr}
+\usepackage{hyperref}
+\usepackage{booktabs}
+\usepackage{tabularx}
+\usepackage{array}
+\usepackage{enumitem}
+
+\definecolor{navy}{HTML}{0F172A}
+\definecolor{academicblue}{HTML}{1D4ED8}
+\definecolor{tealaccent}{HTML}{0F766E}
+\definecolor{warmorange}{HTML}{C2410C}
+\definecolor{dangerred}{HTML}{B91C1C}
+\definecolor{slate}{HTML}{334155}
+\definecolor{codebg}{HTML}{F8FAFC}
+\definecolor{bluebg}{HTML}{EFF6FF}
+\definecolor{tealbg}{HTML}{F0FDFA}
+\definecolor{warnbg}{HTML}{FFF7ED}
+\definecolor{redbg}{HTML}{FEF2F2}
+
+\hypersetup{colorlinks=true, linkcolor=academicblue, urlcolor=tealaccent}
+\lstset{
+    basicstyle=\ttfamily\footnotesize,
+    backgroundcolor=\color{codebg},
+    frame=single,
+    rulecolor=\color{slate!30},
+    breaklines=true,
+    columns=fullflexible,
+    keepspaces=true,
+    xleftmargin=4pt,
+    xrightmargin=4pt
+}
+
+\pagestyle{fancy}\fancyhf{}
+\fancyhead[L]{\textcolor{slate}{\small\textbf{01 DOCKER --- Lezione 09}}}
+\fancyhead[R]{\textcolor{slate}{\small Modulo 08: Produzione, Observability, Scaling e Case St...}}
+\fancyfoot[C]{\textcolor{slate}{\small Accademia LEARN --- Pagina \thepage}}
+\renewcommand{\headrulewidth}{0.4pt}
+
+\newtcolorbox{defbox}[1]{colback=bluebg, colframe=academicblue, fonttitle=\bfseries, title={#1}, arc=3pt, boxrule=0.8pt, breakable}
+\newtcolorbox{profbox}[1]{colback=tealbg, colframe=tealaccent, fonttitle=\bfseries, title={#1}, arc=3pt, boxrule=0.8pt, breakable}
+\newtcolorbox{trapbox}[1]{colback=redbg, colframe=dangerred, fonttitle=\bfseries, title={#1}, arc=3pt, boxrule=0.8pt, breakable}
+
+\setlength{\parskip}{0.5em}
+\setlength{\parindent}{0pt}
+\setlist[itemize]{leftmargin=1.4em, itemsep=2pt, topsep=3pt}
+\setlist[enumerate]{leftmargin=1.6em, itemsep=2pt, topsep=3pt}
+
+\begin{document}
+
+\begin{tcolorbox}[colback=navy, colframe=navy, coltext=white, arc=4pt, boxrule=0pt, top=11pt, bottom=11pt, left=14pt, right=14pt]
+    {\small\texttt{ACCADEMIA LEARN --- CORSO UNIVERSITARIO: 01 DOCKER}}\\[0.25cm]
+    {\LARGE\bfseries Lezione 09: Modulo 08: Produzione, Observability, Scaling e Case Studies di System Design}\\[0.25cm]
+    {\small\textcolor{cyan!70!white}{Dispensa Accademica \LaTeX/PDF $\bullet$ Sorgente: \texttt{docs/08\_Produzione\_Scaling\_e\_Case\_Studies.md}}}
+\end{tcolorbox}
+
+\tableofcontents
+\vspace{0.35cm}
+
+\begin{profbox}{Nota Accademica}
+\textbf{Obiettivo per il System Designer}: Nell'ultimo modulo uniamo tutti i pezzi per progettare sistemi containerizzati pronti per la produzione: costruiamo lo stack di \textbf{Observability} (Logging, Metriche, Tracing), comprendiamo esattamente dove finisce il compito di Docker su singolo nodo e dove inizia quello degli orchestratori distribuiti (\textbf{Docker Swarm}, \textbf{Kubernetes}, \textbf{Serverless Containers}), e risolviamo \textbf{3 Case Studies completi di System Design} come in un colloquio di architettura senior.
+\end{profbox}
+
+\section{1. Observability Architecture per Sistemi Containerizzati}
+
+In un sistema a microservizi con decine di container effimeri che nascono e muoiono, non puoi fare SSH sul server ed eseguire \texttt{tail -f /var/log/syslog}. L'osservabilità si fonda su \textbf{tre pilastri disaccoppiati dai container applicativi}:
+
+\subsection{1.1 Pillar 1: Structured Logging (Perché il testo libero è inutile su larga scala)}
+
+\begin{itemize}
+  \item \textbf{Anti-Pattern}: Stampare stringhe non strutturate come \texttt{print(f"User \{uid\} failed payment for order \{oid\}")}. Quando hai 50 container che scrivono 10.000 righe al secondo, cercare e aggregare con regex è lentissimo e fragile.
+  \item \textbf{Best Practice}: Emettere **1 riga JSON per evento su \texttt{stdout}** con campi standardizzati:
+\end{itemize}
+
+\begin{lstlisting}
+  {"ts":"2026-11-28T20:15:02Z","level":"ERROR","service":"orders-api","trace_id":"4bf92f3577b34da6","u...
+\end{lstlisting}
+
+Grazie al campo \texttt{trace\_id} comune a tutti i container attraversati dalla richiesta, puoi ricostruire in 1 secondo l'intero flusso attraverso API Gateway -> Orders API -> Payment Worker!
+
+\subsection{1.2 Pillar 2: Metriche di Sistema (\texttt{cAdvisor}) + Metriche Applicative (\texttt{Prometheus})}
+
+Un System Designer monitora due livelli distinti di metriche:
+
+\begin{enumerate}
+  \item **Metriche del Kernel / Cgroup (via \texttt{cAdvisor})*\textit{: } \texttt{container\_memory\_working\_set\_bytes} rispetto a \texttt{container\_spec\_memory\_limit\_bytes} (quanto siamo vicini all'OOM Kill a 137?). * \texttt{container\_cpu\_cfs\_throttled\_periods\_total} (\textbf{Metrica d'oro spesso ignorata!}): indica quante volte il kernel ha bloccato il tuo container perché ha saturato la quota \texttt{--cpus} nel periodo di 100ms. Un container può avere un utilizzo CPU medio del 60\%, ma soffrire di latenze \texttt{p99} altissime perché ha micro-picchi che vengono throttlati dal cgroup!
+  \item **Metriche RED dell'Applicazione (via endpoint \texttt{/metrics})*\textit{: } \textbf{R}ate (richieste al secondo), \textit{ }\textit{E}*rrors (tasso di errori HTTP \texttt{5xx} o job falliti), \textit{ }\textit{D}*uration (istogramma delle latenze: \texttt{p50}, \texttt{p95}, \texttt{p99}).
+\end{enumerate}
+
+\section{2. Dal Singolo Nodo al Cluster: Quando Docker Compose Basta e Quando Serve Kubernetes?}
+
+Una delle domande più importanti per un System Designer è: \textbf{"Qual è la complessità infrastrutturale minima necessaria per soddisfare i nostri SLA?"}
+
+Non tutti i sistemi hanno bisogno di Kubernetes dal Giorno 1. Tuttavia, Docker Compose su singolo nodo ha limiti fisici invalicabili:
+
+\subsection{Cosa Docker Compose su Singolo Nodo NON può fare da solo:}
+
+\begin{enumerate}
+  \item \textbf{Single Point of Failure (SPOF) Hardware}: Se l'unico server fisico/VM su cui gira Docker Compose ha un guasto hardware o viene riavviato per un aggiornamento del kernel host, l'intero sistema va offline.
+  \item \textbf{Self-Healing Multi-Nodo}: Se un nodo muore, Docker Compose non può riprogrammare automaticamente i container su un altro server.
+  \item \textbf{Horizontal Auto-Scaling Multi-Nodo}: Puoi scalare i container solo fino al limite di RAM/CPU dell'unico server host.
+  \item \textbf{Zero-Downtime Rolling Updates Nativi con Traffic Shifting}: Docker Compose non ha un control plane integrato per fare canary deployments o drainage graduale del traffico L7 tra versioni diverse.
+\end{enumerate}
+
+\subsection{Matrice di Evoluzione Architetturale (Decision Framework)}
+
+\par\vspace{4pt}
+{\footnotesize
+\begin{tabularx}{\textwidth}{>{\raggedright\arraybackslash}p{0.20\textwidth} >{\raggedright\arraybackslash}p{0.22\textwidth} >{\raggedright\arraybackslash}p{0.24\textwidth} >{\raggedright\arraybackslash}X}
+\toprule
+\textbf{Criterio} & \textbf{Docker Compose (1 Nodo)} & \textbf{Docker Swarm / AWS ECS} & \textbf{Kubernetes (K8s)} \\
+\midrule
+\textbf{Complessità Operativa} & \textbf{Minima} (1 file \texttt{compose.yaml}) & \textbf{Bassa} (usa la stessa sintassi \texttt{compose.yaml} con \texttt{docker stack deploy}!) & \textbf{Molto Alta} (Control Plane, CNI, CSI, Ingress, RBAC, Helm, Upgrades) \\
+\textbf{Tolleranza al Guasto di un Nodo (HA)} &  No (1 nodo = SPOF) &  Sì (Raft Consensus tra Manager nodes, rischedulazione automatica) &  Sì (etcd + Scheduler avanzato con Pod Anti-Affinity e Topology Spread) \\
+\textbf{Zero-Downtime Rolling Updates} & Limitato (richiede script/proxy) &  Nativo (\texttt{update\_config}: \texttt{parallelism}, \texttt{delay}, \texttt{order: start-first}, \texttt{failure\_action: rollback}) &  Nativo e avanzato (RollingUpdate, Argo Rollouts Canary / Blue-Green) \\
+\textbf{Networking Multi-Host} &  Solo locale (\texttt{bridge}) &  Rete \texttt{overlay} VXLAN integrata (con opzione \texttt{encrypted} IPsec in 1 flag) &  CNI Plugin avanzati (Cilium eBPF, Calico, NetworkPolicies granulari) \\
+\bottomrule
+\end{tabularx}}
+\par\vspace{4pt}
+\begin{profbox}{Nota del Professore}
+\textbf{La Lezione per il System Designer}:
+
+Tutto ciò che hai imparato in questo corso (**Immagini Multi-Stage OCI, PID 1 \& Graceful Shutdown su \texttt{SIGTERM}, Healthchecks Readiness/Liveness, Statelessness, Volumi, Cgroup limits, Security Hardening non-root/read-only, Pattern Sidecar/Ambassador\textbf{) si trasferisce }1:1 senza modifiche a Kubernetes, AWS ECS, Nomad o Cloud Run**! Kubernetes non esegue altro che gli stessi container OCI tramite \texttt{containerd} e \texttt{runc}.
+\end{profbox}
+
+\section{3. Tre Case Studies Completi di System Design (Pronti per Colloquio / Produzione)}
+
+Vediamo come combinare tutti i moduli del corso per rispondere a tre scenari classici di progettazione architetturale.
+
+\subsection{Case Study 1: Piattaforma E-Commerce / SaaS su Singolo Nodo Robusto (Budget-Conscious, High Throughput)}
+
+\begin{itemize}
+  \item \textbf{Requisito}: Progettare l'infrastruttura containerizzata per una startup B2B SaaS con 2.000 utenti attivi simultanei, budget contenuto (1 server dedicato da 16 vCPU, 64 GB RAM, NVMe in RAID-1), garantendo sicurezza, zero perdita dati e deploy senza interruzioni.
+  \item \textbf{Soluzione Architetturale del System Designer}: 1. \textbf{Topologia di Rete Dual-Tier}:
+  \item \texttt{dmz\_net} (\texttt{bridge}): ospita un reverse proxy \textbf{Traefik} o \textbf{Nginx} (unico container con porte \texttt{80}/\texttt{443} esposte sull'host, gestisce TLS Let's Encrypt e HTTP/2).
+  \item \texttt{core\_internal\_net} (\texttt{bridge}, \texttt{internal: true}): ospita le repliche dell'API, i worker, PostgreSQL e Redis. Nessun accesso diretto da o verso Internet. 2. \textbf{Compute \& Zero-Downtime Deploy}:
+  \item L'API stateless gira con \textbf{4 repliche container} (\texttt{cpus: 2.0, memory: 2G} ciascuna), \texttt{init: true}, \texttt{read\_only: true}, e handler \texttt{SIGTERM} (\texttt{stop\_grace\_period: 20s}).
+  \item Durante il deploy di una nuova versione, si avviano prima i nuovi container (\texttt{--scale api=8}), si attende che il loro \texttt{healthcheck} diventi \texttt{healthy}, Traefik li aggiunge automaticamente al pool di load balancing, e poi si invia \texttt{SIGTERM} ai 4 vecchi container (**Pattern \texttt{start-first} / Rolling Replacement\textbf{). 3. }Data Layer \& Backup**:
+  \item PostgreSQL gira con Named Volume su disco NVMe (\texttt{shm\_size: 2gb}, \texttt{cpus: 4.0}, \texttt{memory: 16G}).
+  \item Un container **Sidecar di Backup (\texttt{pg-backup-worker})** sulla rete \texttt{backup\_egress\_net} esegue ogni ora \texttt{pg\_dump} compresso + shipping continuo dei file WAL verso un bucket S3/Backblaze esterno cifrato (garantendo Point-In-Time Recovery se l'intero server andasse distrutto).
+\end{itemize}
+
+\subsection{Case Study 2: Pipeline di Elaborazione Video / Documenti ad Alto Carico CPU/RAM (Protection from Noisy Neighbors \& OOM)}
+
+\begin{itemize}
+  \item \textbf{Requisito}: Gli utenti caricano file PDF o video che devono essere convertiti/analizzati con OCR/AI. Ogni elaborazione consuma 100\% di 2 core CPU per 30 secondi e fino a 1.5 GB di RAM. Se 50 utenti caricano un file contemporaneamente, l'API web non deve rallentare né andare in crash per esaurimento memoria (OOM).
+  \item \textbf{Soluzione Architetturale del System Designer}: 1. \textbf{Disaccoppiamento Totale con Coda e Object Storage}:
+  \item Il container \texttt{upload-api} non elabora mai il file in memoria: streamma il file direttamente su un container \textbf{MinIO (S3-compatible)} o volume condiviso, pubblica un messaggio JSON \texttt{\{job\_id, file\_key\}} su \textbf{Redis / RabbitMQ} e restituisce subito \texttt{202 Accepted} con un endpoint di polling/WebSocket. 2. \textbf{Isolamento Cgroup Rigido tra API e Worker}:
+  \item \texttt{upload-api} ha una \textbf{prenotazione garantita} (\texttt{reservations: cpus: 2.0, memory: 1G}).
+  \item I container \texttt{ocr-worker} hanno un \textbf{tetto rigido} (\texttt{limits: cpus: 2.0, memory: 2G}, \texttt{pids\_limit: 128}) e girano con un numero fisso di repliche (es. 4 worker che processano 1 messaggio alla volta dalla coda = concorrenza massima controllata di 4 job pesanti in parallelo!). 3. \textbf{Sicurezza Air-Gapped per il Parsing di File Untrusted}:
+  \item Poiché i parser PDF/Video (\texttt{ffmpeg}, \texttt{ghostscript}, \texttt{ImageMagick}) sono storicamente soggetti a vulnerabilità RCE nei file caricati dagli utenti, i container \texttt{ocr-worker} vengono eseguiti su una rete **\texttt{internal: true}\textbf{, con }\texttt{read\_only: true}\textbf{, }\texttt{cap\_drop: [ALL]}\textbf{, }\texttt{security\_opt: [no-new-privileges:true]}** e utente non-root (\texttt{USER 10001}). Anche se un PDF malevolo sfruttasse un bug nel parser C, l'attaccante si troverebbe intrappolato in un container senza rete Internet, senza permessi di root, con filesystem in sola lettura e senza shell!
+\end{itemize}
+
+\subsection{Case Study 3: Migrazione Graduale di un Monolite Legacy verso Microservizi (\textit{Strangler Fig Pattern})}
+
+\begin{itemize}
+  \item \textbf{Requisito}: Un'azienda ha un vecchio monolite PHP/Java di 10 anni fa che deve essere progressivamente sostituito da nuovi microservizi in Go/Python senza mai spegnere il sistema e mantenendo lo stesso dominio \texttt{api.company.com}.
+  \item *\textit{Soluzione Architetturale del System Designer (}Strangler Fig con Container Gateway\textit{)}*:
+\end{itemize}
+
+\begin{enumerate}
+  \item \textbf{Fase 1 (Containerize the Monolith \& Put a Gateway in Front)}: Si incapsula il monolite in un'immagine Docker e si posiziona davanti un container \textbf{API Gateway} (Nginx/Envoy). Inizialmente il 100\% delle rotte (\texttt{/*}) viene inoltrato al container \texttt{legacy-monolith}.
+  \item \textbf{Fase 2 (Extract \& Intercept per Bounded Context)}: Si estrae il primo dominio (es. \texttt{/api/v1/payments}), lo si distribuisce come nuovo container \texttt{payment-service} sulla stessa rete Docker del Gateway, e si aggiorna la regola di routing L7 del Gateway per inviare \texttt{/api/v1/payments/*} al nuovo container mentre tutte le altre rotte continuano ad andare al monolite.
+  \item \textbf{Fase 3 (Canary \& Rollback Istantaneo)}: Grazie al Gateway containerizzato, se il nuovo \texttt{payment-service} mostra errori, basta cambiare il peso nel Gateway (o ripristinare la rotta verso \texttt{legacy-monolith}) in meno di 1 secondo senza toccare il DNS dei clienti!
+\end{enumerate}
+
+\section{4. Checklist Finale di Produzione del System Designer}
+
+Prima di portare qualsiasi architettura Docker in produzione, verifica questi \textbf{12 punti}:
+
+\begin{itemize}
+  \item [ ] \textbf{Immagine}: Multi-stage build, base image minimale (\texttt{slim}/\texttt{alpine}/\texttt{distroless}), tag immutabile (mai \texttt{:latest}), \texttt{.dockerignore} presente.
+  \item [ ] \textbf{Processo PID 1}: \texttt{ENTRYPOINT} in \textit{Exec Form} (\texttt{["cmd", "arg"]}), \texttt{init: true} abilitato, gestione di \texttt{SIGTERM} per il Graceful Shutdown testata.
+  \item [ ] \textbf{Sicurezza Utente}: Il container gira come utente non-root (\texttt{USER 10001:10001}), \texttt{cap\_drop: [ALL]} e \texttt{no-new-privileges:true}.
+  \item [ ] \textbf{Filesystem}: \texttt{read\_only: true} sui servizi stateless con \texttt{tmpfs} su \texttt{/tmp} (\texttt{noexec,nosuid,nodev}).
+  \item [ ] \textbf{Stato \& Storage}: Nessun dato persistente scritto nell'OverlayFS; Named Volumes dedicati per i DB; \texttt{shm\_size} adeguato per PostgreSQL.
+  \item [ ] \textbf{Networking}: Reti segmentate (\texttt{frontend\_dmz} vs \texttt{backend\_internal} con \texttt{internal: true}); nessuna porta \texttt{-p} esposta sull'host per DB, cache o code.
+  \item [ ] \textbf{Ordine di Avvio}: \texttt{healthcheck} configurato su ogni servizio + \texttt{depends\_on} con \texttt{service\_healthy} / \texttt{service\_completed\_successfully}.
+  \item [ ] **Risorse (\texttt{cgroups})**: Limiti \texttt{memory} e \texttt{cpus} impostati su ogni singolo container per prevenire il problema del \textit{Noisy Neighbor}.
+  \item [ ] \textbf{Segreti}: Password e chiavi montate tramite \texttt{secrets:} (\texttt{/run/secrets/*}) e non esposte in chiaro nelle variabili d'ambiente o nei layer dell'immagine.
+  \item [ ] \textbf{Log Management}: Log strutturati JSON su \texttt{stdout}/\texttt{stderr} + rotazione obbligatoria configurata (\texttt{max-size: "10m"}, \texttt{max-file: "3"}).
+  \item [ ] \textbf{Restart Policy}: \texttt{restart: unless-stopped} (o \texttt{on-failure}) sui servizi long-running; \texttt{restart: "no"} sui job di migrazione one-shot.
+  \item [ ] \textbf{Backup \& Disaster Recovery}: Procedura testata di dump atomico (\texttt{pg\_dump} / snapshot) dei volumi stateful e test di restore su un container pulito.
+\end{itemize}
+
+
+\end{document}

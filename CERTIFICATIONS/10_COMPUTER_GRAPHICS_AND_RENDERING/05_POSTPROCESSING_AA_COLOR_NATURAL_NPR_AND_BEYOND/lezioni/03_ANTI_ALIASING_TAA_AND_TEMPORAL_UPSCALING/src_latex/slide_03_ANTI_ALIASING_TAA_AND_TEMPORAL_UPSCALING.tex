@@ -1,0 +1,204 @@
+\documentclass[aspectratio=169,10pt]{beamer}
+\usetheme{Madrid}
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage[italian]{babel}
+\usepackage{lmodern}
+\usepackage{booktabs}
+\usepackage{tabularx}
+\usepackage{array}
+\usepackage{xcolor}
+\usepackage{listings}
+
+\definecolor{navy}{HTML}{0F172A}
+\definecolor{academicblue}{HTML}{1D4ED8}
+\definecolor{tealaccent}{HTML}{0F766E}
+\definecolor{warmorange}{HTML}{C2410C}
+\definecolor{softbg}{HTML}{F1F5F9}
+
+\setbeamercolor{palette primary}{bg=navy,fg=white}
+\setbeamercolor{palette secondary}{bg=academicblue,fg=white}
+\setbeamercolor{palette tertiary}{bg=tealaccent,fg=white}
+\setbeamercolor{structure}{fg=academicblue}
+\setbeamercolor{frametitle}{bg=navy,fg=white}
+\setbeamercolor{title}{bg=navy,fg=white}
+\setbeamercolor{block title}{bg=academicblue,fg=white}
+\setbeamercolor{block body}{bg=softbg,fg=black}
+\setbeamercolor{block title example}{bg=tealaccent,fg=white}
+\setbeamercolor{block title alerted}{bg=warmorange,fg=white}
+\setbeamertemplate{navigation symbols}{}
+
+\lstset{
+    basicstyle=\ttfamily\scriptsize,
+    backgroundcolor=\color{softbg},
+    frame=single,
+    rulecolor=\color{navy!25},
+    breaklines=true,
+    columns=fullflexible
+}
+
+\title[05 POSTPROCESSING AA COLOR --- Lez. 03]{Lezione 03: 03 --- Anti-Aliasing \& Temporal Upscaling: SSAA, MSAA, SMAA, TAA, FSR 2, DLSS \& XeSS}
+\subtitle{Corso Universitario --- 05 POSTPROCESSING AA COLOR NATURAL NPR AND BEYOND}
+\author[Accademia LEARN]{Accademia LEARN}
+\institute[LEARN]{Materiale Didattico Ufficiale}
+\date{A.A. 2026/2027}
+
+\begin{document}
+
+\begin{frame}
+    \titlepage
+\end{frame}
+
+\begin{frame}{Agenda della Lezione 03}
+    \begin{enumerate}
+        \item 1. Anatomia dell'Aliasing nel Rendering Real-Time
+        \item 2. Anti-Aliasing Spaziale \& Hardware: SSAA, MSAA e Alpha-to-Coverage
+        \item 3. Post-Process Morphological AA: FXAA e SMAA
+        \item 4. Temporal Anti-Aliasing (TAA) --- Lo Standard AAA Moderno
+        \item 5. Temporal Upscaling: FSR 2/3, DLSS 2/3/3.5 e XeSS
+    \end{enumerate}
+\end{frame}
+
+\begin{frame}[fragile,allowframebreaks]{1. Anatomia dell'Aliasing nel Rendering Real-Time}
+L'aliasing in grafica 3D non ha una sola causa; i motori moderni devono combattere \textbf{tre forme distinte}:\par\smallskip
+\begin{enumerate}
+  \item \textbf{Geometric (Edge) Aliasing}: le celebri "scalettature" (\textit{jaggies}) lungo le silhouette dei triangoli, causate dalla funzione a gradino discontinua della copertura di un triangolo.
+  \item \textbf{Shader / Specular Aliasing}: scintillio (\textit{shimmering}) su superfici metalliche o curve con normal map ad alta frequenza e bassa roughness, dove il lobo GGX è più stretto di un pixel.
+  \item \textbf{Alpha-Test Aliasing}: bordi frastagliati su fogliame, recinzioni e fili d'erba che usano \texttt{discard} (clipping binario 0/1).
+\end{enumerate}
+\end{frame}
+
+\begin{frame}[fragile,allowframebreaks]{2. Anti-Aliasing Spaziale \& Hardware: SSAA, MSAA e Alpha-to-Coverage}
+\medskip\textbf{\textcolor{academicblue}{2.1 SSAA (Supersampling Anti-Aliasing)}}\par\smallskip
+Renderizza l'intera scena a risoluzione moltiplicata (es. \texttt{2x2} = 4x pixel, \texttt{4x4} = 16x pixel) eseguendo il \textbf{Fragment Shader completo} per ogni sottocampione, poi applica un filtro di downsampling (es. Lanczos/Box).\par\smallskip
+\begin{itemize}
+  \item \textbf{Pro}: elimina \textit{tutti} i tipi di aliasing (geometrico, speculare, alpha-test).
+  \item \textbf{Contro}: costo computazionale e di banda proibitivo (\$4\textbackslash{}times\$ o \$16\textbackslash{}times\$).
+\end{itemize}
+\medskip\textbf{\textcolor{academicblue}{2.2 MSAA (Multisample Anti-Aliasing)}}\par\smallskip
+L'intuizione geniale di MSAA è separare la \textbf{frequenza di visibilità/copertura} (es. 4x o 8x per pixel) dalla \textbf{frequenza di shading} (1x per pixel):\par\smallskip
+\begin{itemize}
+  \item Il \textbf{Depth/Stencil buffer} e il \textbf{Color buffer} allocano \$N\$ sottocampioni per pixel (disposti in pattern ruotati come \textit{Rotated Grid} per ottimizzare i bordi quasi orizzontali/verticali).
+  \item Il \textbf{Fragment Shader} viene eseguito \textbf{una sola volta per pixel per triangolo} (al centro del pixel, o al \textbf{centroide} dei campioni coperti se qualificato con \texttt{centroid} per evitare estrapolazioni fuori dal triangolo).
+  \item Il colore risultante viene scritto solo nei sottocampioni coperti che superano il depth test.
+  \item Alla fine, una passata di \textbf{Resolve} media gli \$N\$ sottocampioni.
+\end{itemize}
+\medskip\textbf{\textcolor{academicblue}{Due Trappole Critiche di MSAA nei Motori Moderni}}\par\smallskip
+\begin{enumerate}
+  \item \textbf{HDR Resolve Bug}: in HDR, fare la media lineare dei sottocampioni \textit{prima} del tone mapping fa fallire l'anti-aliasing su bordi ad altissimo contrasto! Esempio: 1 sottocampione luminoso (\texttt{100.0}) e 3 scuri (\texttt{0.0}) $\rightarrow$ media = \texttt{25.0} $\rightarrow$ dopo tone mapping è ancora \texttt{\textasciitilde{}0.98} (bianco pieno anziché grigio 25\%!). \textbf{Soluzione}: applicare un \textbf{tone-map-before-resolve} (es. Karis operator \$c/(1+\textbackslash{}text\{luma\}(c))\$), mediare, e poi invertire l'operatore!
+  \item \textbf{Incompatibilità con Deferred Shading}: in un G-Buffer differito, il lighting shader gira in screen-space \textit{dopo} la rasterizzazione. Eseguire il lighting su tutti gli \$N\$ campioni del G-Buffer trasforma MSAA in un costoso \textbf{SSAA}, annullandone il vantaggio (servono complesse maschere di \textit{edge detection} per eseguire il lighting per-sample solo sui bordi, rendendo il G-Buffer 4x più pesante in VRAM e banda). Inoltre MSAA \textbf{non combatte lo specular aliasing} interno ai triangoli.
+\end{enumerate}
+\medskip\textbf{\textcolor{academicblue}{2.3 Alpha-to-Coverage (A2C)}}\par\smallskip
+Per il fogliame (\texttt{alpha test}), invece di un \texttt{discard} binario che distrugge MSAA, \textbf{Alpha-to-Coverage} converte il valore \texttt{alpha} continuo \texttt{[0, 1]} prodotto dal fragment shader in una \textbf{maschera di copertura dei sottocampioni MSAA} (es. \texttt{alpha = 0.5} attiva 2 campioni su 4, con dithering spaziale). Risultato: fogliame trasparente order-independent e perfettamente anti-aliased!\par\smallskip
+\end{frame}
+
+\begin{frame}[fragile,allowframebreaks]{3. Post-Process Morphological AA: FXAA e SMAA}
+Nati per risolvere il problema del Deferred Shading, lavorano sull'immagine finale (in spazio \textbf{sRGB / percettivo}, \textit{dopo} il tone mapping) in meno di 0.5--1.0 ms.\par\smallskip
+\medskip\textbf{\textcolor{academicblue}{3.1 FXAA (Fast Approximate Anti-Aliasing --- Timothy Lottes, NVIDIA)}}\par\smallskip
+\begin{enumerate}
+  \item Calcola la luminanza locale (spesso nel canale Alpha o approssimata col verde \texttt{G}).
+  \item Confronta il contrasto locale (\texttt{lumaMax - lumaMin}) con una soglia; se basso, esce subito (\textit{early exit}).
+  \item Determina se il bordo è orizzontale o verticale tramite derivate \texttt{3x3}.
+  \item Cammina lungo il bordo in entrambe le direzioni per trovarne gli estremi e stimare l'offset sub-pixel, quindi applica un campionamento bilineare spostato lungo la normale al bordo.
+\end{enumerate}
+\begin{itemize}
+  \item \textbf{Pro}: velocissimo (\textasciitilde{}0.3 ms), zero memoria extra.
+  \item \textbf{Contro}: \textbf{sfoca le texture} ad alto contrasto e il testo, non elimina lo \textit{shimmering} temporale.
+\end{itemize}
+\medskip\textbf{\textcolor{academicblue}{3.2 SMAA (Subpixel Morphological Anti-Aliasing --- Jorge Jimenez)}}\par\smallskip
+Evoluzione ad alta precisione di MLAA:\par\smallskip
+\begin{enumerate}
+  \item \textbf{Pass 1 --- Edge Detection}: rileva bordi con precisione superiore (usando Luma, Color o Depth).
+  \item \textbf{Pass 2 --- Blending Weights}: classifica pattern geometrici precisi (\texttt{L}, \texttt{Z}, \texttt{U}, diagonali) consultando due \textbf{Look-Up Table (LUT) precalcolate}: \texttt{AreaTex} e \texttt{SearchTex}.
+  \item \textbf{Pass 3 --- Neighborhood Blending}: miscela i pixel preservando drasticamente meglio la nitidezza di testi e texture rispetto a FXAA.
+\end{enumerate}
+\begin{itemize}
+  \item \textbf{SMAA T2x}: combina SMAA spaziale con un frame precedente jitterato (un precursore del TAA).
+\end{itemize}
+\end{frame}
+
+\begin{frame}[fragile,allowframebreaks]{4. Temporal Anti-Aliasing (TAA) --- Lo Standard AAA Moderno}
+Il \textbf{TAA} è l'architettura dominante nell'industria videoludica contemporanea (Unreal Engine, Decima, Frostbite, id Tech, RE Engine) perché risolve contemporaneamente \textbf{aliasing geometrico}, \textbf{specular aliasing} e \textbf{alpha-test aliasing} in Deferred Rendering, ammortizzando il costo del supersampling \textbf{nel tempo} invece che nello spazio.\par\smallskip
+\medskip\textbf{\textcolor{academicblue}{I 5 Pilastri Fondamentali di un TAA Production-Ready}}\par\smallskip
+\medskip\textbf{\textcolor{academicblue}{1. Sub-Pixel Camera Jittering (Sequenza di Halton)}}\par\smallskip
+A ogni frame \$t\$, la matrice di proiezione viene traslata di un offset sub-pixel \$(\textbackslash{}Delta x\_t, \textbackslash{}Delta y\_t) \textbackslash{}in [-0.5, +0.5]\$ pixel (in NDC: \$\textbackslash{}pm 1/\textbackslash{}text\{Width\}, \textbackslash{}pm 1/\textbackslash{}text\{Height\}\$):\par\smallskip
+\begin{lstlisting}
+// Sequenza di Halton base 2 e base 3 (8 o 16 campioni ciclici, bassa discrepanza)
+float halton(uint32_t index, uint32_t base) {
+    float f = 1.0f, r = 0.0f;
+    while (index > 0) {
+        f /= float(base);
+        r += f * float(index % base);
+        index /= base;
+    }
+    return r;
+}
+// Applicazione alla matrice di proiezione (column-major)
+proj[2][0] += (halton(frameIdx % 16 + 1, 2) - 0.5f) * (2.0f / width);
+proj[2][1] += (halton(frameIdx % 16 + 1, 3) - 0.5f) * (2.0f / height);
+\end{lstlisting}
+\begin{exampleblock}{Nota Accademica}
+\textbf{Importante}: per compensare il leggero blur del TAA sulle texture, i motori applicano un \textbf{MipMap Bias negativo} (es. \texttt{mipBias = -0.5} o \texttt{-log2(upscaleRatio)}).
+\end{exampleblock}
+\medskip\textbf{\textcolor{academicblue}{2. Velocity Vectors (Motion Vectors)}}\par\smallskip
+Per trovare dove si trovava il pixel corrente nel frame precedente \$t-1\$, durante il G-Buffer pass si calcola per ogni vertice la posizione \textbf{unjittered} in clip space al frame corrente \$\textbackslash{}mathbf\{p\}\_t\$ e al frame precedente \$\textbackslash{}mathbf\{p\}\_\{t-1\}\$ (usando la \texttt{prevModelMatrix} per oggetti rigidi e i \texttt{prevBoneMatrices} per mesh skippate/animate):\par\smallskip
+\$\$\textbackslash{}mathbf\{v\}\_\{\textbackslash{}text\{uv\}\} = \textbackslash{}text\{NDCtoUV\}\textbackslash{}left(\textbackslash{}frac\{\textbackslash{}mathbf\{p\}\_t.\textbackslash{}text\{xy\}\}\{\textbackslash{}mathbf\{p\}\_t.w\}\textbackslash{}right) - \textbackslash{}text\{NDCtoUV\}\textbackslash{}left(\textbackslash{}frac\{\textbackslash{}mathbf\{p\}\_\{t-1\}.\textbackslash{}text\{xy\}\}\{\textbackslash{}mathbf\{p\}\_\{t-1\}.w\}\textbackslash{}right)\$\$\par\smallskip
+\begin{exampleblock}{Nota Accademica}
+\textbf{Velocity Dilation}: per evitare bordi seghettati su oggetti in movimento, durante il TAA si seleziona il vettore velocità del pixel \textbf{più vicino alla camera} (min depth / max reverse-Z) nella finestra \texttt{3x3} circostante!
+\end{exampleblock}
+\medskip\textbf{\textcolor{academicblue}{3. History Reprojection con Filtro Bicubico Catmull-Rom (5-Tap)}}\par\smallskip
+Campionare il buffer di storia \texttt{historyTex} a \texttt{uv - velocity} con filtraggio \textbf{bilineare} introduce una sfocatura cumulativa devastante a ogni frame in movimento (perché la media bilineare ripetuta converge a una gaussiana sempre più larga). Per preservare la nitidezza, la storia viene campionata con un \textbf{filtro bicubico Catmull-Rom} (ottimizzato in \textbf{5 texture fetch bilineari} invece di 16 tap scalari, trucco di \textit{Filmic SMAA / Jorge Jimenez}).\par\smallskip
+\medskip\textbf{\textcolor{academicblue}{4. Neighborhood Clamping \& Variance Clipping in Spazio YCoCg (Anti-Ghosting)}}\par\smallskip
+Cosa succede se un oggetto si sposta rivelando uno sfondo che nel frame \$t-1\$ era nascosto (\textbf{disocclusione}), oppure cambia luce all'improvviso? La storia riproiettata conterrà il colore del vecchio oggetto, creando una scia chiamata \textbf{Ghosting}.\par\smallskip
+Soluzione (Brian Karis --- UE4 \& Marco Salvi --- NVIDIA GDC 2016):\par\smallskip
+\begin{enumerate}
+  \item Converte i 9 pixel dell'intorno \texttt{3x3} del frame corrente in spazio \textbf{YCoCg} (luminanza + crominanza ortogonale, molto più stretto di RGB).
+  \item Calcola media \$\textbackslash{}boldsymbol\{\textbackslash{}mu\}\$ e deviazione standard \$\textbackslash{}boldsymbol\{\textbackslash{}sigma\}\$ dell'intorno \texttt{3x3}: \$\$\textbackslash{}boldsymbol\{\textbackslash{}mu\} = \textbackslash{}frac\{1\}\{9\}\textbackslash{}sum\_\{i=1\}\^{}9 \textbackslash{}mathbf\{c\}\_i, \textbackslash{}qquad \textbackslash{}boldsymbol\{\textbackslash{}sigma\} = \textbackslash{}sqrt\{\textbackslash{}frac\{1\}\{9\}\textbackslash{}sum\_\{i=1\}\^{}9 \textbackslash{}mathbf\{c\}\_i\^{}2 - \textbackslash{}boldsymbol\{\textbackslash{}mu\}\^{}2\}\$\$
+  \item Costruisce il bounding box statistico (\textit{Variance Clipping}, \$\textbackslash{}gamma \textbackslash{}in [1.0, 1.25]\$): \$\$\textbackslash{}mathbf\{c\}\_\{\textbackslash{}min\} = \textbackslash{}boldsymbol\{\textbackslash{}mu\} - \textbackslash{}gamma \textbackslash{}boldsymbol\{\textbackslash{}sigma\}, \textbackslash{}qquad \textbackslash{}mathbf\{c\}\_\{\textbackslash{}max\} = \textbackslash{}boldsymbol\{\textbackslash{}mu\} + \textbackslash{}gamma \textbackslash{}boldsymbol\{\textbackslash{}sigma\}\$\$
+  \item Invece di un semplice \texttt{clamp(history, cMin, cMax)} (che schiaccia i colori sugli spigoli del cubo), esegue un \textbf{Clip lungo il segmento} tra \texttt{history} e \$\textbackslash{}boldsymbol\{\textbackslash{}mu\}\$ fino alla superficie dell'AABB. Questo elimina quasi del tutto il ghosting preservando la stabilità temporale.
+\end{enumerate}
+\medskip\textbf{\textcolor{academicblue}{5. Accumulation \& Luminance Weighting (HDR)}}\par\smallskip
+Per prevenire il \textit{flickering} su pixel HDR luminosi, il blending finale (\texttt{alpha $\approx$ 0.05 -- 0.1}, ovvero 90--95\% storia + 5--10\% frame corrente) viene eseguito in spazio \textbf{Reinhard-tonemapped} (o Karis-weighted) e poi riconvertito in HDR lineare:\par\smallskip
+\begin{lstlisting}
+vec3 tonemapKaris(vec3 c) { return c / (1.0 + max(c.r, max(c.g, c.b))); }
+vec3 invTonemapKaris(vec3 c) { return c / max(1e-4, 1.0 - max(c.r, max(c.g, c.b))); }
+
+vec3 resolved = invTonemapKaris(mix(tonemapKaris(clippedHistory), tonemapKaris(current), blendFactor));
+\end{lstlisting}
+\end{frame}
+
+\begin{frame}[fragile,allowframebreaks]{5. Temporal Upscaling: FSR 2/3, DLSS 2/3/3.5 e XeSS}
+Se il TAA accumula campioni sub-pixel jitterati su più frame a risoluzione nativa, cosa succede se renderizziamo il frame corrente a risoluzione inferiore (es. \texttt{1280x720}) e accumuliamo i campioni jitterati direttamente in un \textbf{History Buffer a risoluzione nativa} (\texttt{2560x1440} o \texttt{3840x2160})?\par\smallskip
+Nasce il \textbf{Temporal Upscaling (Super Resolution)}: ricostruzione di immagini ad alta risoluzione sfruttando l'informazione temporale sub-pixel di più frame!\par\smallskip
+\par\vspace{4pt}
+{\scriptsize
+\begin{tabularx}{\textwidth}{>{\raggedright\arraybackslash}p{0.16\textwidth} >{\raggedright\arraybackslash}X >{\raggedright\arraybackslash}X >{\raggedright\arraybackslash}X >{\raggedright\arraybackslash}X}
+\toprule
+\textbf{Tecnologia} & \textbf{Vendor / Hardware} & \textbf{Algoritmo Core} & \textbf{Maschere \& Input Richiesti} & \textbf{Funzionalità Extra} \\
+\midrule
+\textbf{AMD FSR 2 / 3} & Cross-vendor (tutto: AMD, NVIDIA, Intel, Console) & Analitico (Compute Shaders): accumulo Lanczos-like, disocclusion detection basata su depth/velocity, locking temporale & Color (HDR), Depth, Motion Vectors, \textbf{Reactive Mask} (particelle/trasparenze), \textbf{Transparency \& Composition Mask} & \textbf{RCAS} (Robust Contrast Adaptive Sharpening), \textbf{FSR 3 Optical Flow Frame Generation} \\
+\textbf{NVIDIA DLSS 2 / 3 / 3.5} & NVIDIA RTX (Tensor Cores) & Rete Neurale Convoluzionale / Autoencoder addestrata offline su frame 16K SSAA & Color (HDR), Depth, Motion Vectors, Exposure & \textbf{DLSS 3}: Frame Generation (Optical Flow Accelerator + AI); \textbf{DLSS 3.5}: \textbf{Ray Reconstruction} (Neural Denoiser RT) \\
+\textbf{Intel XeSS} & Intel Arc (\textbf{XMX} hardware) + fallback \textbf{DP4a} (tutto) & Rete Neurale (autoencoder) con kernel accelerati XMX o istruzioni int8 \texttt{DP4a} & Color (HDR), Depth, Motion Vectors, Exposure & Supporto multi-vendor con qualità superiore su Intel Arc \\
+\textbf{Unreal TSR} & Cross-vendor (built-in UE5) & Analitico avanzato (evoluzione di TAAU) con tracking anti-flicker dedicato & Color, Depth, Velocity, Translucency & Integrato nativamente nella pipeline Nanite/Lumen \\
+\bottomrule
+\end{tabularx}}
+\par\vspace{4pt}
+\medskip\textbf{\textcolor{academicblue}{Perché la \textit{Reactive Mask} è Essenziale nell'Upscaling Temporale?}}\par\smallskip
+Effetti privi di vettori di moto affidabili --- come \textbf{particelle trasparenti}, \textbf{acqua animata da UV scrolling}, \textbf{schermi TV/ologrammi animati} o \textbf{riflessi planari} --- non scrivono nel depth/velocity buffer. Senza una \textbf{Reactive Mask} (che indica all'upscaler di ridurre drasticamente il peso della storia su quei pixel), particelle e schermi animati lascerebbero scie di ghosting inaccettabili.\par\smallskip
+\medskip\textbf{\textcolor{academicblue}{Regola d'Oro per il MipMap Bias con Upscaling}}\par\smallskip
+Quando si renderizza a risoluzione interna \$R\_\{\textbackslash{}text\{render\}\}\$ per upscalare a \$R\_\{\textbackslash{}text\{display\}\}\$, le derivate screen-space \texttt{dFdx}/\texttt{dFdy} sono più grandi di un fattore \$R\_\{\textbackslash{}text\{display\}\} / R\_\{\textbackslash{}text\{render\}\}\$, facendo scegliere mipmap troppo sfocati. È obbligatorio applicare:\par\smallskip
+\$\$\textbackslash{}text\{MipBias\} = -\textbackslash{}log\_2\textbackslash{}left(\textbackslash{}frac\{R\_\{\textbackslash{}text\{display\}\}\}\{R\_\{\textbackslash{}text\{render\}\}\}\textbackslash{}right)\$\$\par\smallskip
+(es. per Performance Mode 2x: \$\textbackslash{}text\{MipBias\} = -1.0\$), così le texture mantengono il dettaglio della risoluzione target che l'upscaler ricostruirà nel tempo.\par\smallskip
+\end{frame}
+
+\begin{frame}{Riepilogo e Prossimi Passi}
+    \begin{exampleblock}{Metodo di Studio Universitario}
+        \begin{enumerate}
+            \item Rileggi la \textbf{Dispensa PDF} completa e gli appunti Markdown del capitolo.
+            \item Esegui i laboratori pratici nella cartella \texttt{labs/} del corso.
+            \item Mettiti alla prova con i quesiti in \texttt{exam\_prep/} (se presenti) e consulta i testi in \texttt{BOOKS\_FREE\_PDF/}.
+        \end{enumerate}
+    \end{exampleblock}
+\end{frame}
+
+\end{document}

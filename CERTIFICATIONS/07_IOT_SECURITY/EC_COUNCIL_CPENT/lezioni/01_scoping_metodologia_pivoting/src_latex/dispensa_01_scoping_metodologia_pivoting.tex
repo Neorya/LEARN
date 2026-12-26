@@ -1,0 +1,230 @@
+\documentclass[11pt,a4paper]{article}
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage[italian]{babel}
+\usepackage{lmodern}
+\usepackage[margin=2.0cm, headheight=15pt]{geometry}
+\usepackage{xcolor}
+\usepackage[most]{tcolorbox}
+\usepackage{listings}
+\usepackage{fancyhdr}
+\usepackage{hyperref}
+\usepackage{booktabs}
+\usepackage{tabularx}
+\usepackage{array}
+\usepackage{enumitem}
+
+\definecolor{navy}{HTML}{0F172A}
+\definecolor{academicblue}{HTML}{1D4ED8}
+\definecolor{tealaccent}{HTML}{0F766E}
+\definecolor{warmorange}{HTML}{C2410C}
+\definecolor{dangerred}{HTML}{B91C1C}
+\definecolor{slate}{HTML}{334155}
+\definecolor{codebg}{HTML}{F8FAFC}
+\definecolor{bluebg}{HTML}{EFF6FF}
+\definecolor{tealbg}{HTML}{F0FDFA}
+\definecolor{warnbg}{HTML}{FFF7ED}
+\definecolor{redbg}{HTML}{FEF2F2}
+
+\hypersetup{colorlinks=true, linkcolor=academicblue, urlcolor=tealaccent}
+\lstset{
+    basicstyle=\ttfamily\footnotesize,
+    backgroundcolor=\color{codebg},
+    frame=single,
+    rulecolor=\color{slate!30},
+    breaklines=true,
+    columns=fullflexible,
+    keepspaces=true,
+    xleftmargin=4pt,
+    xrightmargin=4pt
+}
+
+\pagestyle{fancy}\fancyhf{}
+\fancyhead[L]{\textcolor{slate}{\small\textbf{EC COUNCIL CPENT --- Lezione 01}}}
+\fancyhead[R]{\textcolor{slate}{\small 01 --- Scoping, Metodologia \& Multi-Zone Pivoting}}
+\fancyfoot[C]{\textcolor{slate}{\small Accademia LEARN --- Pagina \thepage}}
+\renewcommand{\headrulewidth}{0.4pt}
+
+\newtcolorbox{defbox}[1]{colback=bluebg, colframe=academicblue, fonttitle=\bfseries, title={#1}, arc=3pt, boxrule=0.8pt, breakable}
+\newtcolorbox{profbox}[1]{colback=tealbg, colframe=tealaccent, fonttitle=\bfseries, title={#1}, arc=3pt, boxrule=0.8pt, breakable}
+\newtcolorbox{trapbox}[1]{colback=redbg, colframe=dangerred, fonttitle=\bfseries, title={#1}, arc=3pt, boxrule=0.8pt, breakable}
+
+\setlength{\parskip}{0.5em}
+\setlength{\parindent}{0pt}
+\setlist[itemize]{leftmargin=1.4em, itemsep=2pt, topsep=3pt}
+\setlist[enumerate]{leftmargin=1.6em, itemsep=2pt, topsep=3pt}
+
+\begin{document}
+
+\begin{tcolorbox}[colback=navy, colframe=navy, coltext=white, arc=4pt, boxrule=0pt, top=11pt, bottom=11pt, left=14pt, right=14pt]
+    {\small\texttt{ACCADEMIA LEARN --- CORSO UNIVERSITARIO: EC COUNCIL CPENT}}\\[0.25cm]
+    {\LARGE\bfseries Lezione 01: 01 --- Scoping, Metodologia \& Multi-Zone Pivoting}\\[0.25cm]
+    {\small\textcolor{cyan!70!white}{Dispensa Accademica \LaTeX/PDF $\bullet$ Sorgente: \texttt{docs/01\_scoping\_metodologia\_pivoting.md}}}
+\end{tcolorbox}
+
+\tableofcontents
+\vspace{0.35cm}
+
+\section{1. Obiettivi del Dominio CPENT}
+
+Il primo dominio dell'esame \textbf{CPENT (Certified Penetration Testing Professional)} valuta la capacità di pianificare un'attività di valutazione della sicurezza in ambienti aziendali complessi e multi-rete, rispettando i limiti contrattuali (Rules of Engagement) e navigando correttamente tra zone segmentate (DMZ, reti interne, VLAN di gestione, segmenti OT).
+
+\section{2. Scoping, Rules of Engagement (RoE) e Metodologia}
+
+Prima di eseguire qualsiasi attività tecnica su un'infrastruttura, il professionista deve definire in modo inequivocabile il perimetro e i vincoli operativi.
+
+\subsection{Elementi Essenziali delle Rules of Engagement (RoE)}
+
+\begin{itemize}
+  \item \textbf{Scope \& Out-of-Scope}: indirizzi IP, subnet CIDR, domini, applicazioni e sistemi esplicitamente esclusi (es. sistemi critici di produzione o dispositivi di sicurezza fisica).
+  \item \textbf{Tipologia di test}: Black-Box, Gray-Box o White-Box, in base al livello di conoscenza condiviso dal committente.
+  \item \textbf{Finestre operative e contatti di emergenza}: fasce orarie consentite, procedure di escalation e canale di comunicazione diretto con il SOC/NOC.
+  \item \textbf{Gestione dei dati sensibili}: cifratura delle evidenze raccolte, periodo di conservazione (retention) e distruzione sicura a fine ingaggio.
+\end{itemize}
+
+\subsection{Fasi della Metodologia Operativa}
+
+\begin{lstlisting}
++-----------------+     +--------------------+     +--------------------+
+| 1. Pre-Engagement| --> | 2. Discovery &     | --> | 3. Assessment &    |
+| (Scoping / RoE) |     |    Architecture Map|     |    Validation      |
++-----------------+     +--------------------+     +--------------------+
+                                                            |
++-----------------+     +--------------------+              v
+| 5. Remediation  | <-- | 4. Executive &     | <------------+
+|    & Retest     |     |    Technical Report|
++-----------------+     +--------------------+
+\end{lstlisting}
+
+\section{3. Architettura Multi-Zone e Segmentazione di Rete}
+
+Nel cyber range CPENT le reti sono suddivise in più livelli isolati da firewall stateful, router e dispositivi NAT. Un host dual-homed (dotato di due o più interfacce di rete) funge spesso da punto di transizione tra una zona esterna e una rete interna non instradabile direttamente.
+
+\begin{lstlisting}
+[Workstation Analista]
+        |
+   (Zona Esterna / VPN)
+        |
+  +-----+------+
+  | Jump Host 1|  eth0: 10.10.0.10  |  eth1: 172.16.10.5
+  +-----+------+
+        |
+   (Zona Interna A - 172.16.10.0/24)
+        |
+  +-----+------+
+  | Jump Host 2|  eth0: 172.16.10.20 |  eth1: 192.168.50.2
+  +-----+------+
+        |
+   (Zona Segregata B - 192.168.50.0/24 - es. Management / OT)
+        |
+  [Target Finale: 192.168.50.100]
+\end{lstlisting}
+
+\subsection{Verifica della Topologia Locale (Comandi Standard di Diagnostica)}
+
+Su un host autorizzato, la comprensione della topologia di rete parte dall'ispezione delle interfacce, della tabella di routing e delle porte in ascolto:
+
+\begin{lstlisting}
+# Visualizzare interfacce di rete e indirizzi IP assegnati
+ip -br addr show
+
+# Ispezionare la tabella di routing e i gateway predefiniti
+ip route show
+
+# Verificare i socket TCP/UDP attivi e i servizi locali in ascolto
+ss -tulpn
+
+# Controllare la tabella ARP (vicini raggiungibili sul segmento L2)
+ip neigh show
+\end{lstlisting}
+
+\section{4. Concetti di Multi-Zone Pivoting e Tunneling}
+
+Il \textbf{pivoting} consiste nell'utilizzare un nodo intermedio autorizzato per raggiungere segmenti di rete non direttamente accessibili dalla workstation di partenza. Quando sono presenti più barriere di segmentazione consecutive si parla di \textbf{double pivoting} o \textbf{triple pivoting}.
+
+\subsection{Tipologie Principali di Tunneling}
+
+\begin{enumerate}
+  \item **Local Port Forwarding (SSH \texttt{-L})**: espone una porta locale sulla workstation dell'analista inoltrando il traffico verso un servizio raggiungibile dall'host intermedio.
+  \item **Remote Port Forwarding (SSH \texttt{-R})**: espone una porta sull'host remoto inoltrando il traffico verso la workstation locale (utile quando il firewall consente solo connessioni in uscita).
+  \item **Dynamic Port Forwarding (SSH \texttt{-D})**: crea un proxy SOCKS5 locale per instradare dinamicamente più connessioni applicative attraverso il tunnel.
+  \item **ProxyJump (SSH \texttt{-J})**: permette di concatenare più hop SSH in modo nativo e trasparente.
+  \item \textbf{Tunneling Layer 3 (es. Ligolo-ng)}: crea un'interfaccia virtuale \texttt{tun} lato analista, consentendo l'uso di strumenti di rete standard senza wrapper SOCKS.
+  \item \textbf{Tunneling HTTP/WebSocket (es. Chisel)}: incapsula il traffico di tunneling su protocolli HTTP/HTTPS per attraversare proxy applicativi e firewall restrittivi.
+\end{enumerate}
+
+\subsection{Esempi di Configurazione SSH Standard}
+
+\begin{lstlisting}
+# Local Port Forwarding: mappa la porta locale 8443 verso 172.16.10.50:443 tramite jump1
+ssh -N -L 127.0.0.1:8443:172.16.10.50:443 analyst@10.10.0.10
+
+# Dynamic SOCKS5 Proxy sulla porta locale 1080
+ssh -N -D 127.0.0.1:1080 analyst@10.10.0.10
+
+# Multi-hop trasparente con ProxyJump (double jump)
+ssh -J analyst@10.10.0.10,analyst@172.16.10.20 analyst@192.168.50.100
+\end{lstlisting}
+
+\subsection{Esempio di Configurazione \texttt{\textasciitilde{}/.ssh/config} per Multi-Hop}
+
+\begin{lstlisting}
+Host jump1
+    HostName 10.10.0.10
+    User analyst
+
+Host jump2
+    HostName 172.16.10.20
+    User analyst
+    ProxyJump jump1
+
+Host internal-target
+    HostName 192.168.50.100
+    User analyst
+    ProxyJump jump2
+\end{lstlisting}
+
+\section{5. Tabella Comparativa: Quando Usare SSH vs Chisel vs Ligolo-ng}
+
+\par\vspace{4pt}
+{\footnotesize
+\begin{tabularx}{\textwidth}{>{\raggedright\arraybackslash}p{0.20\textwidth} >{\raggedright\arraybackslash}p{0.22\textwidth} >{\raggedright\arraybackslash}p{0.24\textwidth} >{\raggedright\arraybackslash}X}
+\toprule
+\textbf{Criterio} & \textbf{SSH Tunneling (\texttt{-L/-D/-J})} & \textbf{Chisel (HTTP/WS Tunnel)} & \textbf{Ligolo-ng (TUN Interface)} \\
+\midrule
+\textbf{Livello Operativo} & Applicativo / SOCKS5 & Applicativo / SOCKS5 su HTTP & Layer 3 (Interfaccia \texttt{tun}) \\
+\textbf{Dipendenze sull'Host} & Demone/client SSH disponibile & Binario standalone statico & Agente leggero senza privilegi root sul target \\
+\textbf{Supporto ICMP / UDP} & No (solo TCP via SOCKS) & Limitato (principalmente TCP) & Supporto nativo di instradamento IP (TCP/UDP/ICMP) \\
+\textbf{Attraversamento Proxy HTTP} & Richiede configurazioni aggiuntive & Nativo tramite WebSocket/HTTP & Ottimizzato su TLS \\
+\textbf{Caso d'Uso Ideale} & Accesso amministrativo rapido e multi-hop standard & Reti con egress filtering severo su porte 80/443 & Scansioni e verifiche multi-subnet complesse (double/triple pivot) \\
+\bottomrule
+\end{tabularx}}
+\par\vspace{4pt}
+\section{6. Gestione Firewall, NAT e Controlli Difensivi}
+
+Nel valutare architetture segmentate è essenziale comprendere sia i meccanismi di filtraggio sia le mitigazioni architetturali:
+
+\begin{itemize}
+  \item \textbf{Stateful Packet Inspection}: il firewall traccia lo stato delle sessioni TCP/UDP; le connessioni in ingresso non richieste vengono scartate, mentre il traffico di ritorno di una sessione autorizzata viene consentito.
+  \item \textbf{NAT / PAT (Network/Port Address Translation)}: maschera gli indirizzi privati interni dietro un indirizzo pubblico o di transito, rendendo necessaria una mappatura accurata degli endpoint interni.
+  \item \textbf{Hardening e Difesa}:
+  \item Implementare \textbf{egress filtering} rigoroso (whitelist di porte e destinazioni consentite in uscita).
+  \item Applicare \textbf{micro-segmentazione} e autenticazione reciproca (mTLS) tra servizi interni.
+  \item Monitorare anomalie di rete (sessioni SSH prolungate, traffico TLS atipico verso porte non standard, connessioni da jump host verso subnet non previste).
+\end{itemize}
+
+\begin{profbox}{Nota Accademica}
+\textbf{Trappola d'esame}: Un errore frequente nel multi-zone pivoting è dimenticare che un proxy \textbf{SOCKS5} instrada tipicamente solo traffico \textbf{TCP} (non ICMP \texttt{ping} né scansioni SYN raw). Se si tenta di verificare la raggiungibilità di un host in una zona interna tramite \texttt{ping} attraverso un proxy SOCKS, il test fallirà anche se l'host è attivo. Inoltre, nel double pivoting, occorre sempre verificare la tabella di routing locale per evitare sovrapposizioni di subnet (IP overlapping) tra la rete della workstation e le zone interne del cyber range.
+\end{profbox}
+
+\section{7. Checklist Rapida del Capitolo}
+
+\begin{itemize}
+  \item [ ] Verificare perimetro, esclusioni e finestra operativa nelle RoE prima di iniziare.
+  \item [ ] Mappare tutte le interfacce (\texttt{ip -br addr}) e le rotte (\texttt{ip route}) su ogni nodo di transizione.
+  \item [ ] Scegliere il meccanismo di tunneling più adatto (SSH ProxyJump, SOCKS5, o interfaccia TUN).
+  \item [ ] Documentare la topologia scoperta con indirizzi, porte e relazioni tra zone per il report finale.
+\end{itemize}
+
+
+\end{document}

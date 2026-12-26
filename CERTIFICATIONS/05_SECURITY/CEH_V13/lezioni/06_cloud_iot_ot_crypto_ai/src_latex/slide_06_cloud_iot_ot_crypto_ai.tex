@@ -1,0 +1,213 @@
+\documentclass[aspectratio=169,10pt]{beamer}
+\usetheme{Madrid}
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage[italian]{babel}
+\usepackage{lmodern}
+\usepackage{booktabs}
+\usepackage{tabularx}
+\usepackage{array}
+\usepackage{xcolor}
+\usepackage{listings}
+
+\definecolor{navy}{HTML}{0F172A}
+\definecolor{academicblue}{HTML}{1D4ED8}
+\definecolor{tealaccent}{HTML}{0F766E}
+\definecolor{warmorange}{HTML}{C2410C}
+\definecolor{softbg}{HTML}{F1F5F9}
+
+\setbeamercolor{palette primary}{bg=navy,fg=white}
+\setbeamercolor{palette secondary}{bg=academicblue,fg=white}
+\setbeamercolor{palette tertiary}{bg=tealaccent,fg=white}
+\setbeamercolor{structure}{fg=academicblue}
+\setbeamercolor{frametitle}{bg=navy,fg=white}
+\setbeamercolor{title}{bg=navy,fg=white}
+\setbeamercolor{block title}{bg=academicblue,fg=white}
+\setbeamercolor{block body}{bg=softbg,fg=black}
+\setbeamercolor{block title example}{bg=tealaccent,fg=white}
+\setbeamercolor{block title alerted}{bg=warmorange,fg=white}
+\setbeamertemplate{navigation symbols}{}
+
+\lstset{
+    basicstyle=\ttfamily\scriptsize,
+    backgroundcolor=\color{softbg},
+    frame=single,
+    rulecolor=\color{navy!25},
+    breaklines=true,
+    columns=fullflexible
+}
+
+\title[CEH V13 --- Lez. 06]{Lezione 06: 06 --- Cloud Computing, IoT/OT, Cryptography \& AI-Assisted Hacking (Moduli 18--20 + CEH v13 AI)}
+\subtitle{Corso Universitario --- CEH V13}
+\author[Accademia LEARN]{Accademia LEARN}
+\institute[LEARN]{Materiale Didattico Ufficiale}
+\date{A.A. 2026/2027}
+
+\begin{document}
+
+\begin{frame}
+    \titlepage
+\end{frame}
+
+\begin{frame}{Agenda della Lezione 06}
+    \begin{enumerate}
+        \item 1. IoT \& OT / ICS / SCADA Security (Modulo 18)
+        \item 2. Cloud Computing \& Container Security (Modulo 19)
+        \item 3. Cryptography \& PKI (Modulo 20)
+        \item 4. AI-Assisted Ethical Hacking \& AI Security (Novità CEH v13)
+        \item 5. Checklist Finale di Conformità ed Etica (Modulo 01/20)
+    \end{enumerate}
+\end{frame}
+
+\begin{frame}[fragile,allowframebreaks]{Inquadramento e Obiettivi}
+Questo capitolo conclusivo copre gli ambienti moderni di infrastruttura (\textbf{IoT/OT}, \textbf{Cloud \& Container}), i fondamenti di \textbf{Crittografia e PKI} e la grande novità della versione \textbf{CEH v13}: l'uso dell'\textbf{Intelligenza Artificiale} sia a supporto delle attività di ethical hacking sia come nuova superficie d'attacco da proteggere.\par\smallskip
+\end{frame}
+
+\begin{frame}[fragile,allowframebreaks]{1. IoT \& OT / ICS / SCADA Security (Modulo 18)}
+\medskip\textbf{\textcolor{academicblue}{1.1 Differenze Critiche: IT vs OT (Operational Technology)}}\par\smallskip
+\par\vspace{4pt}
+{\scriptsize
+\begin{tabularx}{\textwidth}{>{\raggedright\arraybackslash}p{0.24\textwidth} >{\raggedright\arraybackslash}p{0.28\textwidth} >{\raggedright\arraybackslash}X}
+\toprule
+\textbf{Dimensione} & \textbf{Ambiente IT (Enterprise)} & \textbf{Ambiente OT / ICS / SCADA} \\
+\midrule
+\textbf{Priorità CIA} & \textbf{C}onfidentiality -> \textbf{I}ntegrity -> \textbf{A}vailability & \textbf{A}vailability \& \textbf{Safety} -> \textbf{I}ntegrity -> \textbf{C}onfidentiality \\
+\textbf{Patch Management} & Frequente e automatizzato & Raro (finestre di fermo impianto pianificate, sistemi legacy) \\
+\textbf{Scansione Attiva} & Standard (\texttt{nmap}, Nessus) & \textbf{Pericolosa!} Può bloccare PLC/RTU; preferire \textbf{monitoring passivo} \\
+\textbf{Ciclo di Vita Asset} & 3--5 anni & 15--25 anni \\
+\bottomrule
+\end{tabularx}}
+\par\vspace{4pt}
+\medskip\textbf{\textcolor{academicblue}{1.2 Protocolli IoT e OT Chiave per l'Esame}}\par\smallskip
+\begin{itemize}
+  \item **Modbus TCP (Porta \texttt{502})\textbf{: Protocollo industriale legacy ampiamente usato nei PLC; }privo di autenticazione e crittografia** native.
+  \item **DNP3 (Porta \texttt{20000})**: Usato in reti elettriche e utility; supporta estensioni di autenticazione sicura (Secure Authentication).
+  \item **MQTT (Porte \texttt{1883} in chiaro / \texttt{8883} TLS)*\textit{: Protocollo leggero }Publish/Subscribe* tramite broker, standard de facto nell'IoT.
+  \item **CoAP (Porta \texttt{5683} UDP / \texttt{5684} DTLS)**: Protocollo RESTful leggero per sensori vincolati.
+  \item \textbf{Zigbee / Z-Wave / BLE}: Protocolli wireless a corto raggio e basso consumo per domotica e sensori industriali.
+\end{itemize}
+\medskip\textbf{\textcolor{academicblue}{1.3 Architettura Difensiva OT: Modello Purdue}}\par\smallskip
+\begin{lstlisting}
+ [ Livello 4-5: Enterprise IT Network (ERP, Email, Internet) ]
+ ====================== IT/OT DMZ (Firewall + Jump Host) ======================
+ [ Livello 3:   Site Operations (Historian, Patch Server, AD OT) ]
+ [ Livello 2:   Supervisory Control (SCADA, HMI) ]
+ [ Livello 1:   Basic Control (PLC, RTU, IED) ]
+ [ Livello 0:   Physical Process (Sensori, Valvole, Attuatori) ]
+\end{lstlisting}
+\begin{itemize}
+  \item \textbf{Contromisure IoT/OT}: Segmentazione rigorosa con \textbf{DMZ IT/OT} (o \textit{Data Diode} unidirezionali in impianti critici), cambio credenziali di default, firma digitale del firmware (\textit{Secure Boot}), disabilitazione interfacce fisiche di debug (UART/JTAG) in produzione, IDS passivo OT-aware (Nozomi, Claroty).
+\end{itemize}
+\end{frame}
+
+\begin{frame}[fragile,allowframebreaks]{2. Cloud Computing \& Container Security (Modulo 19)}
+\medskip\textbf{\textcolor{academicblue}{2.1 Modello di Responsabilità Condivisa (Shared Responsibility Model)}}\par\smallskip
+\par\vspace{4pt}
+{\scriptsize
+\begin{tabularx}{\textwidth}{>{\raggedright\arraybackslash}p{0.16\textwidth} >{\raggedright\arraybackslash}X >{\raggedright\arraybackslash}X >{\raggedright\arraybackslash}X >{\raggedright\arraybackslash}X}
+\toprule
+\textbf{Livello} & \textbf{On-Premises} & \textbf{IaaS (EC2/VM)} & \textbf{PaaS (App Engine/RDS)} & \textbf{SaaS (M365/Workspace)} \\
+\midrule
+\textbf{Dati, Identità (IAM), Configurazione Client} & Cliente & Cliente & Cliente & Cliente \\
+\textbf{Applicazioni e Codice} & Cliente & Cliente & Cliente & Provider \\
+\textbf{Sistema Operativo, Patch, Firewall OS} & Cliente & Cliente & Provider & Provider \\
+\textbf{Hypervisor, Rete Fisica, Datacenter} & Cliente & Provider & Provider & Provider \\
+\bottomrule
+\end{tabularx}}
+\par\vspace{4pt}
+\begin{exampleblock}{Nota Accademica}
+\textbf{Trappola d'esame}: In \textbf{tutti} i modelli cloud (incluso \textbf{SaaS}), il \textbf{Cliente resta sempre responsabile dei propri dati, della classificazione, della gestione degli accessi utente (IAM/MFA) e della configurazione corretta dei permessi}.
+\end{exampleblock}
+\medskip\textbf{\textcolor{academicblue}{2.2 Rischi Cloud \& Container Principali e Contromisure}}\par\smallskip
+\begin{itemize}
+  \item \textbf{Misconfigurazioni Storage (S3 Bucket / Azure Blob / GCS)}: Bucket esposti pubblicamente senza cifratura o con ACL permissive. \textit{Difesa}: \texttt{Block Public Access} a livello di account, cifratura at-rest (KMS), audit continuo con \textbf{CSPM} (Cloud Security Posture Management).
+  \item \textbf{IAM Over-Privileged \& Metadata Service}: Ruoli con permessi wildcard (\texttt{*:*}) o accesso non protetto al servizio metadati (\texttt{169.254.169.254}) via SSRF. \textit{Difesa}: Principio del minimo privilegio, credenziali temporanee (STS), \textbf{IMDSv2} (richiede token di sessione PUT).
+  \item \textbf{Sicurezza Container \& Kubernetes}:
+  \item \textbf{Container Escape}: Esecuzione di container con flag \texttt{--privileged}, mount di \texttt{/var/run/docker.sock} o utente \texttt{root} nel container.
+  \item \textbf{Difese}: Immagini minimali (distroless/Alpine), esecuzione non-root (\texttt{USER 1000}), filesystem read-only, scansione immagini CI/CD (\texttt{trivy}), \textbf{Kubernetes RBAC}, \textbf{NetworkPolicies} (isolamento pod-to-pod) e \textbf{Pod Security Standards}.
+\end{itemize}
+\end{frame}
+
+\begin{frame}[fragile,allowframebreaks]{3. Cryptography \& PKI (Modulo 20)}
+La crittografia garantisce \textbf{Confidenzialità}, \textbf{Integrità}, \textbf{Autenticazione} e \textbf{Non Ripudio}.\par\smallskip
+\medskip\textbf{\textcolor{academicblue}{3.1 Algoritmi Simmetrici vs Asimmetrici vs Hashing}}\par\smallskip
+\par\vspace{4pt}
+{\scriptsize
+\begin{tabularx}{\textwidth}{>{\raggedright\arraybackslash}p{0.16\textwidth} >{\raggedright\arraybackslash}X >{\raggedright\arraybackslash}X >{\raggedright\arraybackslash}X >{\raggedright\arraybackslash}X}
+\toprule
+\textbf{Categoria} & \textbf{Chiavi} & \textbf{Velocità} & \textbf{Algoritmi Moderni Raccomandati} & \textbf{Algoritmi Obsoleti / Insicuri} \\
+\midrule
+\textbf{Simmetrica} & 1 chiave condivisa & Molto alta & \textbf{AES-128/256 (GCM)}, \textbf{ChaCha20-Poly1305} & DES, 3DES, RC4, Blowfish \\
+\textbf{Asimmetrica} & Coppia Pubblica / Privata & Lenta & \textbf{RSA (2048/4096-bit)}, \textbf{ECC (ECDSA/ECDH)}, \textbf{Diffie-Hellman (ECDHE)} & RSA < 2048-bit \\
+\textbf{Hashing} & Nessuna (unidirezionale) & Molto alta & \textbf{SHA-256}, \textbf{SHA-3}, \textbf{Argon2 / bcrypt} (password) & \textbf{MD5}, \textbf{SHA-1} (collisioni) \\
+\bottomrule
+\end{tabularx}}
+\par\vspace{4pt}
+\begin{itemize}
+  \item \textbf{Firma Digitale}: Il mittente calcola l'hash del messaggio e lo firma con la propria \textbf{chiave privata}; il destinatario verifica con la \textbf{chiave pubblica} del mittente (garantisce \textbf{Integrità, Autenticazione e Non Ripudio}, non confidenzialità).
+  \item \textbf{Crittografia Ibrida (es. TLS 1.3)}: Usa crittografia asimmetrica (\textbf{ECDHE}) per negoziare in modo sicuro una chiave di sessione temporanea (garantendo \textbf{Perfect Forward Secrecy}) e crittografia simmetrica (\textbf{AES-GCM}) per cifrare i dati ad alta velocità.
+\end{itemize}
+\medskip\textbf{\textcolor{academicblue}{3.2 PKI (Public Key Infrastructure) e Revoca Certificati}}\par\smallskip
+\begin{itemize}
+  \item \textbf{Componenti}: \textbf{CA} (Certificate Authority --- emette certificati X.509), \textbf{RA} (Registration Authority --- verifica identità), \textbf{CSR} (Certificate Signing Request).
+  \item \textbf{Revoca}:
+  \item \textbf{CRL (Certificate Revocation List)}: Lista periodica dei certificati revocati (può risultare non aggiornata in tempo reale).
+  \item \textbf{OCSP (Online Certificate Status Protocol)}: Interrogazione in tempo reale sullo stato di un certificato.
+  \item \textbf{OCSP Stapling}: Il web server allega direttamente la risposta OCSP firmata dalla CA nell'handshake TLS (migliora privacy e latenza).
+  \item \textbf{Attacchi Crittografici Concettuali}:
+  \item \textbf{Birthday Attack}: Sfrutta il paradosso del compleanno per trovare \textbf{collisioni} di hash (riduce la complessità da \$2\^{}n\$ a \$2\^{}\{n/2\}\$).
+  \item \textbf{Downgrade Attack (es. POODLE, BEAST)}: Forza client e server a negoziare una versione SSL/TLS obsoleta. \textit{Difesa}: Disabilitare SSLv3, TLS 1.0 e TLS 1.1; usare \textbf{TLS 1.2/1.3} con cifrari AEAD.
+  \item \textbf{Post-Quantum Cryptography (PQC)}: Standard NIST (ML-KEM / Kyber, ML-DSA / Dilithium) per resistere a futuri computer quantistici (\textit{Harvest Now, Decrypt Later}).
+\end{itemize}
+\begin{lstlisting}
+# Comandi OpenSSL utili per audit certificati e cifratura (CEH Practical)
+openssl s_client -connect example.org:443 -tls1_3 < /dev/null 2>/dev/null | openssl x509 -noout -subje...
+openssl dgst -sha256 documento.txt
+openssl enc -aes-256-cbc -pbkdf2 -salt -in segreto.txt -out segreto.enc
+\end{lstlisting}
+\end{frame}
+
+\begin{frame}[fragile,allowframebreaks]{4. AI-Assisted Ethical Hacking \& AI Security (Novità CEH v13)}
+\textbf{CEH v13} integra l'Intelligenza Artificiale in due direzioni complementari: l'uso dell'AI per potenziare le fasi dell'ethical hacking e la difesa dei sistemi basati su modelli AI/LLM.\par\smallskip
+\medskip\textbf{\textcolor{academicblue}{4.1 AI a Supporto delle Fasi dell'Ethical Hacking (Uso Autorizzato)}}\par\smallskip
+\par\vspace{4pt}
+{\scriptsize
+\begin{tabularx}{\textwidth}{>{\raggedright\arraybackslash}p{0.24\textwidth} >{\raggedright\arraybackslash}p{0.28\textwidth} >{\raggedright\arraybackslash}X}
+\toprule
+\textbf{Fase} & \textbf{Applicazione AI-Assisted in CEH v13} & \textbf{Beneficio Principale} \\
+\midrule
+\textbf{Reconnaissance} & Correlazione automatizzata di dati OSINT, sintesi di superfici d'attacco e classificazione domini/asset & Riduzione drastica dei tempi di aggregazione manuale \\
+\textbf{Scanning \& Analysis} & Analisi di log Nmap/PCAP di grandi dimensioni, prioritizzazione contestuale di vulnerabilità & Riduzione falsi positivi e individuazione rapida anomalie \\
+\textbf{Code \& Config Audit} & Revisione assistita di codice sorgente (SAST), policy IAM cloud e regole firewall/Suricata & Identificazione rapida di pattern insicuri e remediation \\
+\textbf{Reporting} & Generazione strutturata di Executive Summary, mappatura conformità e piani di mitigazione & Reportistica coerente e comprensibile al management \\
+\bottomrule
+\end{tabularx}}
+\par\vspace{4pt}
+\medskip\textbf{\textcolor{academicblue}{4.2 Sicurezza dei Modelli AI / LLM (OWASP Top 10 for LLM)}}\par\smallskip
+Gli ethical hacker v13 valutano anche le vulnerabilità specifiche delle applicazioni AI aziendali:\par\smallskip
+\begin{itemize}
+  \item \textbf{Prompt Injection (Diretta e Indiretta)}: Input malevoli (o nascosti in documenti/pagine lette da un sistema RAG) che alterano le istruzioni di sistema del modello. \textit{Difesa}: Separazione netta tra istruzioni e dati non fidati, validazione output, principio del minimo privilegio sui tool collegati all'LLM.
+  \item \textbf{Sensitive Information Disclosure}: Rilascio accidentale di PII, segreti o dati di training nelle risposte del modello. \textit{Difesa}: Data sanitization prima del training/RAG, filtri DLP in ingresso e uscita.
+  \item \textbf{Data \& Model Poisoning}: Contaminazione del dataset di addestramento o fine-tuning per introdurre backdoor o bias. \textit{Difesa}: Provenienza verificata dei dataset, controllo integrità modelli (firma/hash).
+  \item \textbf{Excessive Agency}: Concessione di permessi eccessivi a un agente AI che chiama API/database senza conferma umana (\textit{Human-in-the-Loop}).
+\end{itemize}
+\end{frame}
+
+\begin{frame}[fragile,allowframebreaks]{5. Checklist Finale di Conformità ed Etica (Modulo 01/20)}
+\begin{itemize}
+  \item \textbf{Normative chiave citate all'esame}: \textbf{GDPR} (protezione dati UE, notifica breach entro 72h), \textbf{PCI-DSS} (dati carte di pagamento), \textbf{HIPAA} (dati sanitari USA), \textbf{ISO/IEC 27001} (ISMS), \textbf{SOX} (integrità finanziaria).
+  \item \textbf{Regola d'oro CEH}: Prima di qualunque test, verificare sempre \textbf{autorizzazione scritta}, \textbf{scope esatto}, \textbf{finestra temporale} e \textbf{piano di comunicazione incidenti}.
+\end{itemize}
+\end{frame}
+
+\begin{frame}{Riepilogo e Prossimi Passi}
+    \begin{exampleblock}{Metodo di Studio Universitario}
+        \begin{enumerate}
+            \item Rileggi la \textbf{Dispensa PDF} completa e gli appunti Markdown del capitolo.
+            \item Esegui i laboratori pratici nella cartella \texttt{labs/} del corso.
+            \item Mettiti alla prova con i quesiti in \texttt{exam\_prep/} (se presenti) e consulta i testi in \texttt{BOOKS\_FREE\_PDF/}.
+        \end{enumerate}
+    \end{exampleblock}
+\end{frame}
+
+\end{document}

@@ -1,0 +1,305 @@
+\documentclass[11pt,a4paper]{article}
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage[italian]{babel}
+\usepackage{lmodern}
+\usepackage[margin=2.0cm, headheight=15pt]{geometry}
+\usepackage{xcolor}
+\usepackage[most]{tcolorbox}
+\usepackage{listings}
+\usepackage{fancyhdr}
+\usepackage{hyperref}
+\usepackage{booktabs}
+\usepackage{tabularx}
+\usepackage{array}
+\usepackage{enumitem}
+
+\definecolor{navy}{HTML}{0F172A}
+\definecolor{academicblue}{HTML}{1D4ED8}
+\definecolor{tealaccent}{HTML}{0F766E}
+\definecolor{warmorange}{HTML}{C2410C}
+\definecolor{dangerred}{HTML}{B91C1C}
+\definecolor{slate}{HTML}{334155}
+\definecolor{codebg}{HTML}{F8FAFC}
+\definecolor{bluebg}{HTML}{EFF6FF}
+\definecolor{tealbg}{HTML}{F0FDFA}
+\definecolor{warnbg}{HTML}{FFF7ED}
+\definecolor{redbg}{HTML}{FEF2F2}
+
+\hypersetup{colorlinks=true, linkcolor=academicblue, urlcolor=tealaccent}
+\lstset{
+    basicstyle=\ttfamily\footnotesize,
+    backgroundcolor=\color{codebg},
+    frame=single,
+    rulecolor=\color{slate!30},
+    breaklines=true,
+    columns=fullflexible,
+    keepspaces=true,
+    xleftmargin=4pt,
+    xrightmargin=4pt
+}
+
+\pagestyle{fancy}\fancyhf{}
+\fancyhead[L]{\textcolor{slate}{\small\textbf{GAME ENGINE ARCHITECTURE GRAPHICS --- Lezione 02}}}
+\fancyhead[R]{\textcolor{slate}{\small Modulo 02 --- Architettura Engine: Fixed Timestep, Data-O...}}
+\fancyfoot[C]{\textcolor{slate}{\small Accademia LEARN --- Pagina \thepage}}
+\renewcommand{\headrulewidth}{0.4pt}
+
+\newtcolorbox{defbox}[1]{colback=bluebg, colframe=academicblue, fonttitle=\bfseries, title={#1}, arc=3pt, boxrule=0.8pt, breakable}
+\newtcolorbox{profbox}[1]{colback=tealbg, colframe=tealaccent, fonttitle=\bfseries, title={#1}, arc=3pt, boxrule=0.8pt, breakable}
+\newtcolorbox{trapbox}[1]{colback=redbg, colframe=dangerred, fonttitle=\bfseries, title={#1}, arc=3pt, boxrule=0.8pt, breakable}
+
+\setlength{\parskip}{0.5em}
+\setlength{\parindent}{0pt}
+\setlist[itemize]{leftmargin=1.4em, itemsep=2pt, topsep=3pt}
+\setlist[enumerate]{leftmargin=1.6em, itemsep=2pt, topsep=3pt}
+
+\begin{document}
+
+\begin{tcolorbox}[colback=navy, colframe=navy, coltext=white, arc=4pt, boxrule=0pt, top=11pt, bottom=11pt, left=14pt, right=14pt]
+    {\small\texttt{ACCADEMIA LEARN --- CORSO UNIVERSITARIO: GAME ENGINE ARCHITECTURE GRAPHICS}}\\[0.25cm]
+    {\LARGE\bfseries Lezione 02: Modulo 02 --- Architettura Engine: Fixed Timestep, Data-Oriented Design, ECS \& Custom Memory Allocators}\\[0.25cm]
+    {\small\textcolor{cyan!70!white}{Dispensa Accademica \LaTeX/PDF $\bullet$ Sorgente: \texttt{docs/02\_ARCHITETTURA\_ENGINE\_DOD\_ECS\_MEMORIA.md}}}
+\end{tcolorbox}
+
+\tableofcontents
+\vspace{0.35cm}
+
+Un Game Engine AAA moderno non è una collezione di oggetti OOP che si scambiano metodi virtuali, ma una \textbf{pipeline ad alto throughput di trasformazione dati} soggetta a vincoli \textit{soft real-time} rigorosi (16.67 ms per 60 FPS, 8.33 ms per 120 FPS).
+
+\section{1. Fixed Timestep Game Loop con Accumulator}
+
+\subsection{1.1 Perché il Variable Timestep (\texttt{update(dt)}) fallisce}
+
+Passare il tempo di frame variabile \texttt{dt} direttamente al motore fisico provoca:
+
+\begin{itemize}
+  \item \textbf{Non-determinismo}: la stessa sequenza di input produce traiettorie diverse a 30 FPS vs 144 FPS.
+  \item \textbf{Instabilità numerica}: un singolo frame stall (es. 250 ms) fa esplodere l'integratore fisico (\textit{tunneling} attraverso i muri o forze elastiche divergenti).
+\end{itemize}
+
+\subsection{1.2 Architettura "Fix Your Timestep!" (Glenn Fiedler)}
+
+La simulazione avanza a passi fissi \texttt{FIXED\_DT} (es. \texttt{1/60 s} o \texttt{1/120 s}) consumando un \texttt{accumulator}, mentre il rendering interpola linearmente tra lo stato precedente e quello corrente usando \$\textbackslash{}alpha = \textbackslash{}text\{accumulator\} / \textbackslash{}text\{FIXED\textbackslash{}\_DT\} \textbackslash{}in [0, 1)\$.
+
+\begin{lstlisting}
+constexpr double FIXED_DT = 1.0 / 60.0;
+constexpr double MAX_FRAME_TIME = 0.25; // Protezione contro "Spiral of Death"
+
+double accumulator = 0.0;
+double currentTime = getHighResSeconds();
+
+State previousState{}, currentState{};
+
+while (engineRunning) {
+    double newTime = getHighResSeconds();
+    double frameTime = std::min(newTime - currentTime, MAX_FRAME_TIME);
+    currentTime = newTime;
+
+    pollInputEvents();
+    accumulator += frameTime;
+
+    while (accumulator >= FIXED_DT) {
+        previousState = currentState;
+        integratePhysics(currentState, FIXED_DT);
+        accumulator -= FIXED_DT;
+    }
+
+    const double alpha = accumulator / FIXED_DT;
+    State renderState = interpolate(previousState, currentState, alpha);
+    renderFrame(renderState);
+}
+\end{lstlisting}
+
+\begin{profbox}{Nota Accademica}
+\textbf{Spiral of Death}: Se \texttt{integratePhysics()} impiega più di \texttt{FIXED\_DT} per essere eseguita, \texttt{accumulator} cresce all'infinito e il gioco si blocca. Il clamp \texttt{std::min(frameTime, MAX\_FRAME\_TIME)} (o un cap a max 4-5 substep per frame) impedisce il freeze irreversibile, degradando con grazia in \textit{slow-motion}.
+\end{profbox}
+
+\section{2. Data-Oriented Design (DOD) \& Cache Locality}
+
+\subsection{2.1 Il Memory Wall}
+
+Sulle CPU moderne la latenza della RAM è ordini di grandezza superiore ai cicli di calcolo:
+
+\par\vspace{4pt}
+{\footnotesize
+\begin{tabularx}{\textwidth}{>{\raggedright\arraybackslash}p{0.20\textwidth} >{\raggedright\arraybackslash}p{0.22\textwidth} >{\raggedright\arraybackslash}p{0.24\textwidth} >{\raggedright\arraybackslash}X}
+\toprule
+\textbf{Livello Memoria} & \textbf{Latenza Tipica} & \textbf{Cicli CPU (\textasciitilde{}4 GHz)} & \textbf{Dimensione Tipica} \\
+\midrule
+Registri CPU & \textasciitilde{}0.25 ns & 1 ciclo & \textasciitilde{}KB \\
+\textbf{Cache L1} (per core) & \textasciitilde{}1 ns & 4 cicli & 32--64 KB \\
+\textbf{Cache L2} (per core) & \textasciitilde{}4 ns & 12--16 cicli & 256 KB -- 2 MB \\
+\textbf{Cache L3} (shared) & \textasciitilde{}15 ns & 40--60 cicli & 16--96 MB \\
+\textbf{RAM (DDR5)} & \textbf{\textasciitilde{}80--100 ns} & \textbf{300--400 cicli} & 16--128 GB \\
+\bottomrule
+\end{tabularx}}
+\par\vspace{4pt}
+La CPU trasferisce dati dalla RAM in blocchi contigui chiamati \textbf{Cache Line} (tipicamente \textbf{64 byte}). Quando un oggetto OOP (\texttt{GameObject*}) risiede sparso sull'heap (\texttt{pointer chasing}), ogni dereferenziazione può causare un \textbf{L3 Cache Miss} da \textasciitilde{}350 cicli di stallo.
+
+\subsection{2.2 AoS (Array of Structures) vs SoA (Structure of Arrays)}
+
+\begin{lstlisting}
+// ANTI-PATTERN (AoS): 128 byte per entita -> per aggiornare pos += vel*dt
+// carichiamo in L1 anche health, aiState, name, meshHandle (spreco di banda!)
+struct EntityAoS {
+    float x, y, z;         // 12 B (Hot)
+    float vx, vy, vz;      // 12 B (Hot)
+    float health, armor;   // 8 B  (Cold in physics)
+    char name[64];         // 64 B (Cold)
+    uint64_t meshHandle;   // 8 B  (Cold)
+    uint32_t flags[6];     // 24 B (Cold)
+};
+
+// DOD (SoA): Array contigui separati per campo -> 100% utilizzo Cache Line
+// + Auto-vettorizzazione SIMD (AVX2 processa 8 float per singola istruzione!)
+struct PhysicsSoA {
+    std::vector<float> posX, posY, posZ;
+    std::vector<float> velX, velY, velZ;
+};
+\end{lstlisting}
+
+\begin{itemize}
+  \item \textbf{Hardware Prefetcher}: Scorrendo linearmente array SoA, il prefetcher della CPU predice gli accessi futuri e porta in L1 le cache line prima ancora che il loop le richieda.
+  \item \textbf{False Sharing (Multi-threading)}: Se due thread scrivono su variabili diverse che però giacciono nella \textbf{stessa cache line da 64 byte}, il protocollo di coerenza cache (MESI/MOESI) invalida continuamente la linea tra i core. Soluzione: \texttt{alignas(64)} sui contatori/stati per-thread.
+\end{itemize}
+
+\section{3. Entity-Component-System (ECS): Archetype vs Sparse-Set}
+
+L'ECS separa nettamente:
+
+\begin{itemize}
+  \item \textbf{Entity}: un semplice ID intero (\texttt{uint32\_t}, tipicamente diviso in \texttt{index} + \texttt{generation} per rilevare \textit{dangling handles}).
+  \item \textbf{Component}: dati puri (POD struct senza logica).
+  \item \textbf{System}: funzioni che iterano su tuple di componenti.
+\end{itemize}
+
+Esistono due architetture dominanti in produzione:
+
+\subsection{3.1 Archetype-Based ECS (es. Unity DOTS, Flecs, Bevy)}
+
+Tutte le entità con lo \textbf{stesso esatto insieme di componenti} (firma / \textit{Archetype}) vengono immagazzinate insieme in \textbf{Chunk} di memoria fissa (es. 16 KB) in formato SoA.
+
+\begin{itemize}
+  \item \textbf{Vantaggi}: Iterazione teoricamente perfetta (zero salti di indice, massima banda RAM, ideale per SIMD).
+  \item \textbf{Svantaggi}: \textbf{Structural Changes costosi}: aggiungere o rimuovere un componente sposta l'intera entità in un altro Archetype (copia di tutti i componenti + swap-and-pop). Soffre di \textit{Archetype Fragmentation} se si usano molti tag booleani dinamici.
+\end{itemize}
+
+\subsection{3.2 Sparse-Set ECS (es. EnTT)}
+
+Ogni tipo di componente ha una propria coppia di array:
+
+\begin{itemize}
+  \item \texttt{dense[]}: contiene i componenti impacchettati contiguamente + \texttt{denseEntities[]}.
+  \item \texttt{sparse[]}: indicizzato per \texttt{entityID}, contiene la posizione in \texttt{dense[]}.
+  \item \textbf{Operazioni \$O(1)\$}:
+  \item Lookup: \texttt{dense[sparse[entity]]}.
+  \item Rimozione: \textit{Swap-and-Pop} dell'ultimo elemento di \texttt{dense[]} e aggiornamento di \texttt{sparse[]}.
+  \item \textbf{Vantaggi}: Aggiunta/rimozione di componenti istantanea (\$O(1)\$, nessuna copia di altri componenti), zero frammentazione da tag.
+  \item \textbf{Svantaggi}: Iterare su più componenti (\texttt{View<Pos, Vel>}) richiede di scorrere il pool più piccolo e fare un lookup \texttt{sparse[entity]} negli altri pool (un livello di indirezione in più rispetto agli Archetype).
+\end{itemize}
+
+\subsection{3.3 Tabella Comparativa}
+
+\par\vspace{4pt}
+{\footnotesize
+\begin{tabularx}{\textwidth}{>{\raggedright\arraybackslash}p{0.24\textwidth} >{\raggedright\arraybackslash}p{0.28\textwidth} >{\raggedright\arraybackslash}X}
+\toprule
+\textbf{Criterio} & \textbf{Archetype ECS} & \textbf{Sparse-Set ECS} \\
+\midrule
+\textbf{Velocità iterazione multi-componente} & Massima (100\% sequenziale) & Alta (1 indirection per componente extra) \\
+\textbf{Add / Remove Component} & Costoso (migrazione tra chunk) & \textbf{\$O(1)\$} (solo sul singolo pool) \\
+\textbf{Gestione Tag / Stati temporanei} & Rischio frammentazione chunk & Naturale ed economica \\
+\textbf{Esempi industriali} & Unity DOTS, Bevy, Flecs & EnTT (Minecraft Bedrock), Overwatch \\
+\bottomrule
+\end{tabularx}}
+\par\vspace{4pt}
+\section{4. Custom Memory Allocators}
+
+Chiamare \texttt{new} / \texttt{malloc} dentro il Game Loop è uno dei principali anti-pattern nei motori real-time:
+
+\begin{enumerate}
+  \item Latenza non deterministica (lock globali sull'heap, ricerche in free-list, possibili syscall \texttt{mmap}/\texttt{brk}).
+  \item \textbf{Frammentazione esterna}: dopo ore di gioco, l'heap ha memoria libera ma non blocchi contigui abbastanza grandi.
+  \item Scarsa località spaziale.
+\end{enumerate}
+
+Un Game Engine pre-alloca un grande blocco di memoria all'avvio e lo gestisce con \textbf{allocatori specializzati per lifetime}:
+
+\subsection{4.1 Linear / Arena Allocator (Bump Allocator)}
+
+Un singolo puntatore \texttt{offset} avanza ad ogni allocazione. **Non supporta \texttt{free()} individuale\textbf{, ma solo un }\texttt{reset()} istantaneo in \$O(1)\$** (\texttt{offset = 0}).
+
+\begin{itemize}
+  \item \textbf{Caso d'uso perfetto}: \textbf{Frame Allocator} (allocazioni temporanee di un singolo frame: command list, risultati query fisiche, stringhe UI) azzerato alla fine di ogni frame.
+\end{itemize}
+
+\subsection{4.2 Stack Allocator}
+
+Simile all'Arena, ma supporta il rilascio in ordine rigoroso \textbf{LIFO} tramite \texttt{Marker} salvati (\texttt{freeToMarker(marker)}).
+
+\begin{itemize}
+  \item \textbf{Caso d'uso}: Caricamento di livelli/sottosistemi annidati (carico Livello 1 -> salvo marker -> carico Sub-Area -> libero Sub-Area).
+\end{itemize}
+
+\subsection{4.3 Pool Allocator (Fixed-Size Free-List)}
+
+Pre-alloca \$N\$ blocchi di dimensione fissa \$B\$ (es. 64 byte) e usa i primi 8 byte di ogni blocco libero come puntatore \texttt{next} (\textit{Intrusive Free-List}).
+
+\begin{itemize}
+  \item \textbf{Allocazione e Deallocazione}: \$O(1)\$ (2 istruzioni), \textbf{zero frammentazione esterna}.
+  \item \textbf{Caso d'uso}: Particelle, proiettili, nodi di alberi (BVH/Quadtree), pacchetti di rete.
+\end{itemize}
+
+\subsection{Implementazione C++20 di un Arena Allocator Allineato}
+
+\begin{lstlisting}
+#include <cstddef>
+#include <cstdint>
+#include <cassert>
+
+class ArenaAllocator {
+    uint8_t* m_buffer;
+    size_t   m_capacity;
+    size_t   m_offset = 0;
+
+public:
+    ArenaAllocator(void* backingMemory, size_t capacity)
+        : m_buffer(static_cast<uint8_t*>(backingMemory)), m_capacity(capacity) {}
+
+    void* alloc(size_t size, size_t alignment = alignof(std::max_align_t)) {
+        uintptr_t currentPtr = reinterpret_cast<uintptr_t>(m_buffer + m_offset);
+        // Allineamento veloce per potenze di 2: (ptr + align - 1) & ~(align - 1)
+        uintptr_t alignedPtr = (currentPtr + (alignment - 1)) & ~(alignment - 1);
+        size_t padding = alignedPtr - currentPtr;
+
+        if (m_offset + padding + size > m_capacity) {
+            return nullptr; // Out of arena memory
+        }
+
+        m_offset += padding + size;
+        return reinterpret_cast<void*>(alignedPtr);
+    }
+
+    void reset() noexcept { m_offset = 0; }
+    size_t used() const noexcept { return m_offset; }
+};
+\end{lstlisting}
+
+\section{5. Anti-Pattern Architetturali}
+
+\par\vspace{4pt}
+{\footnotesize
+\begin{tabularx}{\textwidth}{>{\raggedright\arraybackslash}p{0.24\textwidth} >{\raggedright\arraybackslash}p{0.28\textwidth} >{\raggedright\arraybackslash}X}
+\toprule
+\textbf{Anti-Pattern} & \textbf{Perché è dannoso} & \textbf{Rimedio} \\
+\midrule
+**Deep OOP Inheritance (\texttt{Actor -> Pawn -> Character -> Boss})** & \textit{Diamond Problem}, vtable miss, cache thrashing & Composizione tramite \textbf{ECS} \\
+\textbf{Virtual calls per-entity nel tight loop} & Impedisce inlining, blocca SIMD, branch misprediction & Batching per tipo / sistemi DOD su array omogenei \\
+**\texttt{std::shared\_ptr} su ogni entità o nodo di scena** & Contatore atomico (bus lock / cache ping-pong) + heap fragmentation & Generational Handles (\texttt{uint32\_t index + generation}) \\
+**Allocazioni \texttt{std::vector} / \texttt{std::string} per frame** & Stutter imprevedibili da allocator OS & Pre-allocazione (\texttt{reserve()}) + \textbf{Frame Arena Allocator} \\
+\bottomrule
+\end{tabularx}}
+\par\vspace{4pt}
+
+\end{document}

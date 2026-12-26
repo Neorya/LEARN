@@ -72,3 +72,19 @@ Tutti i laboratori sono riproducibili localmente in `/tmp/...` su Linux con stru
 3. **Analisi Snort & Regex**: controlla sempre **direzione** (`->` vs `<>`), **porte**, **opzioni `flow:to_server,established`** e se i modificatori `nocase`, `offset`, `depth` corrispondono esattamente al payload mostrato.
 4. **Distingui i tipi di dato NSM**: ricorda la differenza netta tra *Full Packet Capture (PCAP)*, *Session Data (NetFlow/IPFIX)*, *Transaction Data (HTTP/DNS/Proxy logs)*, *Alert Data (IDS/IPS)* e *Statistical Data*.
 5. **Focus OT/IoT**: nei contesti industriali la priorità è **Availability & Safety** prima della Confidentiality; mai usare scansioni attive aggressive (es. `nmap -sV -A`) su PLC legacy — usa sempre **passive DPI** (Cisco Cyber Vision).
+
+---
+
+<!-- UNIVERSITY_LECTURES_START -->
+## 🎓 Lezioni Universitarie (Dispense LaTeX→PDF & Slide Beamer 16:9)
+
+Ogni capitolo del corso dispone di **Dispensa Universitaria PDF** e **Slide Beamer 16:9 PDF** (con sorgenti `.tex` in `lezioni/<capitolo>/src_latex/`):
+
+| Lez. | Argomento | Appunti MD | Dispensa PDF | Slide Beamer 16:9 |
+| :---: | :--- | :---: | :---: | :---: |
+| **01** | Modulo 01 — Security Concepts & Security Monitoring (45% CBROPS) | [MD](./docs/01_security_concepts_monitoring.md) | [Dispensa PDF](./lezioni/01_security_concepts_monitoring/dispensa_01_security_concepts_monitoring.pdf) | [Slide PDF](./lezioni/01_security_concepts_monitoring/slide_01_security_concepts_monitoring.pdf) |
+| **02** | Modulo 02 — Host-Based Analysis (20% CBROPS) | [MD](./docs/02_host_based_analysis.md) | [Dispensa PDF](./lezioni/02_host_based_analysis/dispensa_02_host_based_analysis.pdf) | [Slide PDF](./lezioni/02_host_based_analysis/slide_02_host_based_analysis.pdf) |
+| **03** | Modulo 03 — Network Intrusion Analysis (25% CBROPS) | [MD](./docs/03_network_intrusion_analysis.md) | [Dispensa PDF](./lezioni/03_network_intrusion_analysis/dispensa_03_network_intrusion_analysis.pdf) | [Slide PDF](./lezioni/03_network_intrusion_analysis/slide_03_network_intrusion_analysis.pdf) |
+| **04** | Modulo 04 — Security Policies, Procedures & Incident Response (10% CBROPS) | [MD](./docs/04_security_policies_incident_response.md) | [Dispensa PDF](./lezioni/04_security_policies_incident_response/dispensa_04_security_policies_incident_response.pdf) | [Slide PDF](./lezioni/04_security_policies_incident_response/slide_04_security_policies_incident_response.pdf) |
+| **05** | Modulo 05 — Cisco IoT & OT Security Architecture | [MD](./docs/05_cisco_iot_ot_security_architecture.md) | [Dispensa PDF](./lezioni/05_cisco_iot_ot_security_architecture/dispensa_05_cisco_iot_ot_security_architecture.pdf) | [Slide PDF](./lezioni/05_cisco_iot_ot_security_architecture/slide_05_cisco_iot_ot_security_architecture.pdf) |
+<!-- UNIVERSITY_LECTURES_END -->

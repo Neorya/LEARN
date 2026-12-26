@@ -1,0 +1,259 @@
+\documentclass[aspectratio=169,10pt]{beamer}
+\usetheme{Madrid}
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage[italian]{babel}
+\usepackage{lmodern}
+\usepackage{booktabs}
+\usepackage{tabularx}
+\usepackage{array}
+\usepackage{xcolor}
+\usepackage{listings}
+
+\definecolor{navy}{HTML}{0F172A}
+\definecolor{academicblue}{HTML}{1D4ED8}
+\definecolor{tealaccent}{HTML}{0F766E}
+\definecolor{warmorange}{HTML}{C2410C}
+\definecolor{softbg}{HTML}{F1F5F9}
+
+\setbeamercolor{palette primary}{bg=navy,fg=white}
+\setbeamercolor{palette secondary}{bg=academicblue,fg=white}
+\setbeamercolor{palette tertiary}{bg=tealaccent,fg=white}
+\setbeamercolor{structure}{fg=academicblue}
+\setbeamercolor{frametitle}{bg=navy,fg=white}
+\setbeamercolor{title}{bg=navy,fg=white}
+\setbeamercolor{block title}{bg=academicblue,fg=white}
+\setbeamercolor{block body}{bg=softbg,fg=black}
+\setbeamercolor{block title example}{bg=tealaccent,fg=white}
+\setbeamercolor{block title alerted}{bg=warmorange,fg=white}
+\setbeamertemplate{navigation symbols}{}
+
+\lstset{
+    basicstyle=\ttfamily\scriptsize,
+    backgroundcolor=\color{softbg},
+    frame=single,
+    rulecolor=\color{navy!25},
+    breaklines=true,
+    columns=fullflexible
+}
+
+\title[AZURE IOT DEVELOPER AZ220 --- Lez. 02]{Lezione 02: Capitolo 2 --- Device Provisioning Service (DPS) \& Gestione del Ciclo di Vita}
+\subtitle{Corso Universitario --- AZURE IOT DEVELOPER AZ220}
+\author[Accademia LEARN]{Accademia LEARN}
+\institute[LEARN]{Materiale Didattico Ufficiale}
+\date{A.A. 2026/2027}
+
+\begin{document}
+
+\begin{frame}
+    \titlepage
+\end{frame}
+
+\begin{frame}{Agenda della Lezione 02}
+    \begin{enumerate}
+        \item 1. Flusso di Provisioning Zero-Touch
+        \item 2. Meccanismi di Attestation (Autenticazione)
+        \item 3. Individual Enrollment vs Group Enrollment
+        \item 4. Allocation Policies (Politiche di Allocazione)
+        \item 5. Reprovisioning Policies
+        \item 6. Automatic Device Management (ADM) su IoT Hub
+        \item 7. Riepilogo Rapido per l'Esame
+    \end{enumerate}
+\end{frame}
+
+\begin{frame}[fragile,allowframebreaks]{Inquadramento e Obiettivi}
+\begin{exampleblock}{Nota Accademica}
+\textbf{Peso d'esame AZ-220}: \textasciitilde{}20--25\% (Provision and Manage Devices)
+\end{exampleblock}
+\textbf{Azure IoT Hub Device Provisioning Service (DPS)} è un servizio helper per IoT Hub che abilita il \textbf{zero-touch, just-in-time provisioning} verso il giusto IoT Hub senza intervento umano, permettendo di distribuire milioni di dispositivi in modo sicuro e multi-region.\par\smallskip
+\end{frame}
+
+\begin{frame}[fragile,allowframebreaks]{1. Flusso di Provisioning Zero-Touch}
+\begin{lstlisting}
+[1. Produzione]   Il produttore inserisce nel device: ID Scope + Credenziali (X.509 / TPM EK / SymKey)
+       |
+       v
+[2. Avvio Campo]  Il device contatta Global Device Endpoint: global.azure-devices-provisioning.net
+                  inviando: ID Scope + Registration ID + Prova crittografica (Attestation)
+       |
+       v
+[3. DPS Verifica] DPS controlla Enrollment List (Individual o Group) e valida l'identita
+       |
+       v
+[4. Allocazione]  DPS applica l'Allocation Policy -> sceglie IoT Hub di destinazione
+                  Crea Device Identity + Initial Twin State nell'IoT Hub target
+       |
+       v
+[5. Risposta]     DPS restituisce al device: Assigned IoT Hub Hostname + Device ID
+       |
+# ...
+\end{lstlisting}
+\begin{exampleblock}{Nota Accademica}
+\textbf{Trappola d'esame}: DPS \textbf{non} è un proxy di telemetria! Il dispositivo contatta DPS solo al primo avvio (o in caso di reprovisioning). Una volta ricevuto l'hostname dell'IoT Hub assegnato, il dispositivo dovrebbe \textbf{salvare localmente (cache)} la connessione dell'IoT Hub e connettersi direttamente ad esso per evitare throttling su DPS.
+\end{exampleblock}
+\end{frame}
+
+\begin{frame}[fragile,allowframebreaks]{2. Meccanismi di Attestation (Autenticazione)}
+DPS supporta tre meccanismi di attestation per verificare l'identità del dispositivo. La scelta è un classico tema d'esame.\par\smallskip
+\par\vspace{4pt}
+{\scriptsize
+\begin{tabularx}{\textwidth}{>{\raggedright\arraybackslash}p{0.16\textwidth} >{\raggedright\arraybackslash}X >{\raggedright\arraybackslash}X >{\raggedright\arraybackslash}X >{\raggedright\arraybackslash}X}
+\toprule
+\textbf{Meccanismo} & \textbf{Livello Sicurezza} & \textbf{Hardware Richiesto} & \textbf{Enrollment Supportati} & \textbf{Caso d'Uso Tipico} \\
+\midrule
+\textbf{X.509 Certificates} & \textbf{Molto Alto} (Consigliato produzione) & HSM / Secure Element (consigliato) & Individual (leaf cert) e \textbf{Group} (CA Root/Intermediate) & Produzione di massa con catena PKI aziendale \\
+\textbf{TPM 2.0 (Trusted Platform Module)} & \textbf{Molto Alto} & Chip hardware TPM 2.0 (Endorsement Key \texttt{EK}) & \textbf{Solo Individual Enrollment} & Hardware industriale con TPM integrato (es. gateway Windows/Linux IoT) \\
+\textbf{Symmetric Key (SAS)} & Medio (sviluppo / legacy) & Nessuno & Individual e Group (chiave derivata via HMAC-SHA256) & Prototipazione, dispositivi legacy senza HSM/TPM \\
+\bottomrule
+\end{tabularx}}
+\par\vspace{4pt}
+\begin{exampleblock}{Nota Accademica}
+\textbf{Trappola d'esame}: \textbf{TPM 2.0 NON supporta Group Enrollment!} Ogni chip TPM possiede una Endorsement Key (EK) univoca generata in fabbrica, quindi i dispositivi TPM devono essere registrati \textbf{esclusivamente} tramite \textbf{Individual Enrollment}. Al contrario, i certificati \textbf{X.509} sono lo standard per \textbf{Group Enrollment} tramite certificato CA (Root o Intermediate) verificato.
+\end{exampleblock}
+\medskip\textbf{\textcolor{academicblue}{Verifica del Certificato CA su DPS (Proof-of-Possession --- PoP)}}\par\smallskip
+Quando si carica un certificato Root o Intermediate CA su DPS per un \textbf{Group Enrollment X.509}, occorre dimostrare il possesso della chiave privata della CA:\par\smallskip
+\begin{enumerate}
+  \item Caricare il certificato pubblico CA (\texttt{.cer}/\texttt{.pem}) su DPS (\texttt{az iot dps certificate create}).
+  \item Generare un \textbf{Verification Code} univoco tramite DPS (\texttt{az iot dps certificate generate-verification-code}).
+  \item Creare un certificato di verifica il cui **Subject Common Name (\texttt{CN})** sia esattamente uguale al Verification Code, firmato con la chiave privata della CA.
+  \item Caricare il certificato firmato su DPS (\texttt{az iot dps certificate verify}). Da quel momento la CA è \textbf{Verified} e qualsiasi dispositivo con un certificato leaf firmato da quella CA (dove il \texttt{CN} diventa il \texttt{registrationId} e \texttt{deviceId}) potrà fare provisioning automaticamente.
+\end{enumerate}
+\medskip\textbf{\textcolor{academicblue}{Derivazione della Chiave per Symmetric Key Group Enrollment}}\par\smallskip
+In un \textbf{Group Enrollment} con Symmetric Key, il dispositivo \textbf{non} deve mai ricevere la Primary/Secondary Key del gruppo! Si calcola invece una \textbf{Device Derived Key} unica per ogni \texttt{registrationId}:\par\smallskip
+\begin{lstlisting}
+DerivedKey = Base64( HMAC-SHA256( key = Base64Decode(GroupPrimaryKey), message = UTF8(RegistrationId) ) )
+\end{lstlisting}
+\begin{lstlisting}
+# Calcolo della chiave derivata con Azure CLI (o openssl)
+az iot dps enrollment-group compute-device-key \
+  --dps-name dps-prod-global-01 \
+  --resource-group rg-iot-prod \
+  --enrollment-id grp-sensors-eu \
+  --registration-id sensor-temp-042
+\end{lstlisting}
+\end{frame}
+
+\begin{frame}[fragile,allowframebreaks]{3. Individual Enrollment vs Group Enrollment}
+\par\vspace{4pt}
+{\scriptsize
+\begin{tabularx}{\textwidth}{>{\raggedright\arraybackslash}p{0.24\textwidth} >{\raggedright\arraybackslash}p{0.28\textwidth} >{\raggedright\arraybackslash}X}
+\toprule
+\textbf{Aspetto} & \textbf{Individual Enrollment} & \textbf{Group Enrollment} \\
+\midrule
+\textbf{Scope} & Singolo dispositivo specifico & Intera flotta di dispositivi che condividono una CA X.509 o una Symmetric Key \\
+\textbf{Attestation} & X.509 (leaf), \textbf{TPM 2.0}, Symmetric Key & \textbf{X.509 (CA)}, Symmetric Key \\
+\textbf{Precedenza} & \textbf{Priorità più alta}: se un dispositivo corrisponde sia a un Individual che a un Group Enrollment, vince sempre l'Individual Enrollment! & Applicato se non esiste un Individual Enrollment per quel \texttt{registrationId} \\
+\textbf{Revoca singolo device in un gruppo} & Disabilitare o eliminare l'Individual Enrollment & Creare un \textbf{Individual Enrollment disabilitato} (\texttt{--provisioning-status disabled}) per il certificato leaf/registrationId di quel singolo dispositivo! \\
+\bottomrule
+\end{tabularx}}
+\par\vspace{4pt}
+\begin{exampleblock}{Nota Accademica}
+\textbf{Trappola d'esame}: Come revocare l'accesso a un \textbf{singolo dispositivo compromesso} appartenente a un \textbf{Group Enrollment X.509} senza revocare l'intera CA? La risposta esatta è: **creare un Individual Enrollment per il certificato leaf del dispositivo e impostarlo su \texttt{Disabled}**, quindi disabilitare/rimuovere il dispositivo nell'IoT Hub. Poiché l'Individual Enrollment ha precedenza sul Group Enrollment, il dispositivo non potrà più fare provisioning.
+\end{exampleblock}
+\end{frame}
+
+\begin{frame}[fragile,allowframebreaks]{4. Allocation Policies (Politiche di Allocazione)}
+Quando DPS è collegato a più IoT Hub (es. \texttt{ih-eu}, \texttt{ih-us}, \texttt{ih-asia}), l'\textbf{Allocation Policy} decide quale IoT Hub assegnare al dispositivo. Può essere definita a livello di servizio DPS oppure sovrascritta a livello di singolo Enrollment.\par\smallskip
+\begin{enumerate}
+  \item \textbf{Lowest Latency (Latenza minima --- default)}: assegna il dispositivo all'IoT Hub collegato con la latenza di rete più bassa rispetto al dispositivo.
+  \item \textbf{Evenly Weighted Distribution (Distribuzione bilanciata)}: distribuisce i dispositivi in modo uniforme tra tutti gli IoT Hub collegati (ideale per load balancing nella stessa region o disaster recovery).
+  \item \textbf{Static Configuration (Configurazione statica)}: assegna tutti i dispositivi di quell'enrollment a uno specifico IoT Hub fisso (supportata a livello di enrollment).
+  \item \textbf{Custom Allocation Policy (Azure Function Webhook)}: DPS invoca una \textbf{Azure Function HTTP trigger} passando il payload del dispositivo (incluse eventuali \texttt{customPayload} inviate dal device durante la registrazione, come \texttt{\{"model":"pump-v2","tenant":"acme"\}}) e la Function restituisce l'IoT Hub scelto e l'Initial Device Twin dinamico!
+\end{enumerate}
+\medskip\textbf{\textcolor{academicblue}{Esempio di Payload di Risposta di una Custom Allocation Policy (Azure Function)}}\par\smallskip
+\begin{lstlisting}
+{
+  "iotHubHostName": "ih-acme-eu-01.azure-devices.net",
+  "initialTwin": {
+    "tags": {
+      "tenant": "acme",
+      "deviceModel": "pump-v2"
+    },
+    "properties": {
+      "desired": {
+        "telemetryIntervalSec": 60
+      }
+    }
+  }
+}
+\end{lstlisting}
+\begin{lstlisting}
+# Creazione DPS e collegamento a un IoT Hub
+az iot dps create \
+  --name dps-prod-global-01 \
+  --resource-group rg-iot-prod \
+  --location westeurope
+
+az iot dps linked-hub create \
+  --dps-name dps-prod-global-01 \
+  --resource-group rg-iot-prod \
+  --connection-string "$IOTHUB_OWNER_CONN_STR" \
+  --location westeurope \
+  --allocation-weight 10
+
+# Creazione Group Enrollment X.509 con Custom Allocation Policy (Webhook)
+az iot dps enrollment-group create \
+  --dps-name dps-prod-global-01 \
+# ...
+\end{lstlisting}
+\end{frame}
+
+\begin{frame}[fragile,allowframebreaks]{5. Reprovisioning Policies}
+Quando un dispositivo si sposta geograficamente, cambia tenant o richiede un ribilanciamento, può effettuare nuovamente la chiamata di registrazione a DPS. Il comportamento dipende dalla \textbf{Reprovisioning Policy} configurata sull'enrollment:\par\smallskip
+\par\vspace{4pt}
+{\scriptsize
+\begin{tabularx}{\textwidth}{>{\raggedright\arraybackslash}p{0.24\textwidth} >{\raggedright\arraybackslash}p{0.28\textwidth} >{\raggedright\arraybackslash}X}
+\toprule
+\textbf{Policy} & \textbf{Comportamento} & \textbf{Stato Device Twin} \\
+\midrule
+**\texttt{reprovisionandmigratedata}** (Default) & Riassegna il dispositivo a un nuovo IoT Hub se l'Allocation Policy lo decide & \textbf{Migra} \texttt{tags}, \texttt{desired} e \texttt{reported} properties dal vecchio IoT Hub al nuovo \\
+**\texttt{reprovisionandresetdata}** & Riassegna il dispositivo a un nuovo IoT Hub & \textbf{Azzera} il Device Twin e applica l'\texttt{initialTwin} definito nell'enrollment (es. cambio cliente/proprietario) \\
+**\texttt{never}** & Non riassegna mai il dispositivo a un IoT Hub diverso & Mantiene l'assegnazione originale nell'IoT Hub esistente \\
+\bottomrule
+\end{tabularx}}
+\par\vspace{4pt}
+\begin{exampleblock}{Nota Accademica}
+\textbf{Trappola d'esame}: Se un dispositivo viene \textbf{venduto o trasferito a un altro cliente (multi-tenant)} e non deve conservare configurazioni o dati del vecchio cliente, la policy corretta è **\texttt{reprovisionandresetdata}** (Re-provision and reset to initial config).
+\end{exampleblock}
+\end{frame}
+
+\begin{frame}[fragile,allowframebreaks]{6. Automatic Device Management (ADM) su IoT Hub}
+Una volta che i dispositivi sono stati provisionati via DPS, IoT Hub permette di gestire configurazioni e aggiornamenti firmware su larga scala tramite \textbf{Automatic Device Configurations}:\par\smallskip
+\begin{itemize}
+  \item \textbf{Target Condition}: query sui \texttt{tags} o \texttt{reported} properties del Twin (es. \texttt{tags.location.plant = 'Milan-01' AND tags.os = 'linux'}).
+  \item \textbf{Priority}: intero positivo; in caso di conflitto tra due configurazioni sullo stesso dispositivo, \textbf{vince il numero di priorità PIÙ ALTO} (es. Priority \texttt{20} sovrascrive Priority \texttt{10}).
+  \item \textbf{Metrics}: query SQL per monitorare \texttt{targetedCount}, \texttt{appliedCount} e metriche custom (es. \texttt{SELECT deviceId FROM devices WHERE properties.reported.firmwareVersion = '3.0.0'}).
+\end{itemize}
+\begin{lstlisting}
+# Creazione configurazione ADM per aggiornare desired properties su tutti i device di Milan-01
+az iot hub configuration create \
+  --hub-name ih-prod-eu-01 \
+  --config-id cfg-firmware-v3 \
+  --target-condition "tags.location.plant = 'Milan-01'" \
+  --priority 20 \
+  --content '{"deviceContent":{"properties.desired.firmwareTarget":"3.0.0"}}'
+\end{lstlisting}
+\end{frame}
+
+\begin{frame}[fragile,allowframebreaks]{7. Riepilogo Rapido per l'Esame}
+\begin{itemize}
+  \item \textbf{Global Device Endpoint DPS}: \texttt{global.azure-devices-provisioning.net} (porte: MQTT 8883, AMQP 5671, HTTPS 443).
+  \item \textbf{TPM 2.0}: solo Individual Enrollment (mai Group Enrollment).
+  \item \textbf{X.509 Group Enrollment}: richiede verifica PoP della CA (certificato firmato con \texttt{CN = Verification Code}).
+  \item \textbf{Revoca singolo device in Group Enrollment}: Individual Enrollment con stato \texttt{Disabled}.
+  \item \textbf{Custom Allocation Policy}: usa Azure Function HTTP; permette logica custom basata su \texttt{customPayload} e impostazione dinamica di \texttt{initialTwin}.
+  \item \textbf{ADM Priority}: il valore numerico \textbf{più alto} ha precedenza maggiore.
+\end{itemize}
+\end{frame}
+
+\begin{frame}{Riepilogo e Prossimi Passi}
+    \begin{exampleblock}{Metodo di Studio Universitario}
+        \begin{enumerate}
+            \item Rileggi la \textbf{Dispensa PDF} completa e gli appunti Markdown del capitolo.
+            \item Esegui i laboratori pratici nella cartella \texttt{labs/} del corso.
+            \item Mettiti alla prova con i quesiti in \texttt{exam\_prep/} (se presenti) e consulta i testi in \texttt{BOOKS\_FREE\_PDF/}.
+        \end{enumerate}
+    \end{exampleblock}
+\end{frame}
+
+\end{document}

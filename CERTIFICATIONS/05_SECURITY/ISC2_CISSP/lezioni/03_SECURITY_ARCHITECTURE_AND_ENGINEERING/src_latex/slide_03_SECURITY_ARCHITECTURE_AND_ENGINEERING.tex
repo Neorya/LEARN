@@ -1,0 +1,187 @@
+\documentclass[aspectratio=169,10pt]{beamer}
+\usetheme{Madrid}
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage[italian]{babel}
+\usepackage{lmodern}
+\usepackage{booktabs}
+\usepackage{tabularx}
+\usepackage{array}
+\usepackage{xcolor}
+\usepackage{listings}
+
+\definecolor{navy}{HTML}{0F172A}
+\definecolor{academicblue}{HTML}{1D4ED8}
+\definecolor{tealaccent}{HTML}{0F766E}
+\definecolor{warmorange}{HTML}{C2410C}
+\definecolor{softbg}{HTML}{F1F5F9}
+
+\setbeamercolor{palette primary}{bg=navy,fg=white}
+\setbeamercolor{palette secondary}{bg=academicblue,fg=white}
+\setbeamercolor{palette tertiary}{bg=tealaccent,fg=white}
+\setbeamercolor{structure}{fg=academicblue}
+\setbeamercolor{frametitle}{bg=navy,fg=white}
+\setbeamercolor{title}{bg=navy,fg=white}
+\setbeamercolor{block title}{bg=academicblue,fg=white}
+\setbeamercolor{block body}{bg=softbg,fg=black}
+\setbeamercolor{block title example}{bg=tealaccent,fg=white}
+\setbeamercolor{block title alerted}{bg=warmorange,fg=white}
+\setbeamertemplate{navigation symbols}{}
+
+\lstset{
+    basicstyle=\ttfamily\scriptsize,
+    backgroundcolor=\color{softbg},
+    frame=single,
+    rulecolor=\color{navy!25},
+    breaklines=true,
+    columns=fullflexible
+}
+
+\title[ISC2 CISSP --- Lez. 03]{Lezione 03: Dominio 3 --- Security Architecture and Engineering (13\%)}
+\subtitle{Corso Universitario --- ISC2 CISSP}
+\author[Accademia LEARN]{Accademia LEARN}
+\institute[LEARN]{Materiale Didattico Ufficiale}
+\date{A.A. 2026/2027}
+
+\begin{document}
+
+\begin{frame}
+    \titlepage
+\end{frame}
+
+\begin{frame}{Agenda della Lezione 03}
+    \begin{enumerate}
+        \item 3.1 Principi di Progettazione Sicura
+        \item 3.2 Modelli Formali di Sicurezza (Classicissimo CISSP!)
+        \item 3.3 Criteri di Valutazione e Architettura Hardware
+        \item 3.4 Crittografia Avanzata, PKI e TLS 1.3
+        \item 3.5 Sicurezza Fisica, CPTED e Sistemi Antincendio
+    \end{enumerate}
+\end{frame}
+
+\begin{frame}[fragile,allowframebreaks]{Inquadramento e Obiettivi}
+Il Dominio 3 è il cuore tecnico-architetturale del CISSP: modelli formali di sicurezza, criteri di valutazione, architettura hardware sicura, crittografia avanzata, PKI, sicurezza dei siti fisici e sistemi antincendio.\par\smallskip
+\end{frame}
+
+\begin{frame}[fragile,allowframebreaks]{3.1 Principi di Progettazione Sicura}
+\begin{itemize}
+  \item \textbf{Least Privilege \& Separation of Duties}
+  \item \textbf{Defense in Depth} (difesa a strati indipendenti)
+  \item \textbf{Fail Secure (Fail Closed)} vs \textbf{Fail Open}: in caso di guasto, i controlli di sicurezza devono negare l'accesso (\textit{fail closed}), tranne quando è in gioco la \textbf{vita umana} (es. porte di emergenza antincendio devono essere \textbf{fail open / fail safe}!).
+  \item \textbf{Economy of Mechanism} (semplicità = meno bug) e \textbf{Complete Mediation} (verificare \textit{ogni} accesso, senza fidarsi di cache non validate).
+  \item \textbf{Open Design} (Principio di Kerckhoffs: no Security through Obscurity).
+  \item \textbf{Zero Trust} e \textbf{Privacy by Design}.
+\end{itemize}
+\end{frame}
+
+\begin{frame}[fragile,allowframebreaks]{3.2 Modelli Formali di Sicurezza (Classicissimo CISSP!)}
+\par\vspace{4pt}
+{\scriptsize
+\begin{tabularx}{\textwidth}{>{\raggedright\arraybackslash}p{0.24\textwidth} >{\raggedright\arraybackslash}p{0.28\textwidth} >{\raggedright\arraybackslash}X}
+\toprule
+\textbf{Modello} & \textbf{Obiettivo Primario} & \textbf{Regole Chiave (da memorizzare!)} \\
+\midrule
+\textbf{Bell-LaPadula (BLP)} & \textbf{Confidentiality} (MAC, militare) & \textbf{Simple Security Property ("No Read Up")}: non puoi leggere livelli superiori.<br>*\textit{\textbackslash{}}-Property ("No Write Down")\textbf{: non puoi scrivere verso livelli inferiori (evita leak).<br>}Strong \textbackslash{}\textit{-Property}*: lettura/scrittura solo allo stesso livello \\
+\textbf{Biba} & \textbf{Integrity} (commerciale/dati) & Esatto opposto di BLP:<br>\textbf{Simple Integrity ("No Read Down")}: non leggere dati meno affidabili.<br>*\textit{\textbackslash{}}-Integrity ("No Write Up")**: non corrompere dati di livello superiore \\
+\textbf{Clark-Wilson} & \textbf{Integrity} (transazioni business) & Usa \textbf{Well-Formed Transactions} (es. partita doppia), \textbf{Separation of Duties} e \textbf{Transformation Procedures (TP)} per modificare \textbf{Constrained Data Items (CDI)}; separa utenti da dati tramite programmi fidati \\
+\textbf{Brewer-Nash (Chinese Wall)} & \textbf{Conflitto di Interessi} (Consulenza/Finanza) & Controllo dinamico: se un consulente accede ai dati della Banca A, gli viene dinamicamente bloccato l'accesso ai dati della concorrente Banca B \\
+\textbf{State Machine} & Transizioni sicure & Se il sistema parte in uno stato sicuro e ogni transizione preserva la sicurezza, il sistema resta sempre sicuro \\
+\textbf{Non-Interference} & Isolamento flussi & Le azioni di soggetti a livello alto non devono produrre alcun effetto osservabile (neanche via \textit{covert channels}) sui soggetti a livello basso \\
+\textbf{Information Flow / Lattice} & Controllo flussi & Basato su un reticolo matematico di etichette di sicurezza \\
+\bottomrule
+\end{tabularx}}
+\par\vspace{4pt}
+\end{frame}
+
+\begin{frame}[fragile,allowframebreaks]{3.3 Criteri di Valutazione e Architettura Hardware}
+\medskip\textbf{\textcolor{academicblue}{Common Criteria (ISO/IEC 15408)}}\par\smallskip
+Sostituisce gli storici TCSEC (\textit{Orange Book}) e ITSEC:\par\smallskip
+\begin{itemize}
+  \item \textbf{TOE (Target of Evaluation)}: il prodotto valutato.
+  \item \textbf{PP (Protection Profile)}: requisiti di sicurezza generici per una classe di prodotti (es. firewall).
+  \item \textbf{ST (Security Target)}: dichiarazione del vendor sulle funzionalità di sicurezza specifiche del proprio prodotto.
+  \item \textbf{EAL (Evaluation Assurance Level --- da EAL1 a EAL7)}: livello di rigore della verifica (EAL1 = test funzionale base; EAL4 = progettazione metodica/commerciale; EAL7 = progettazione formalmente verificata matematicamente).
+\end{itemize}
+\medskip\textbf{\textcolor{academicblue}{Architettura di Sistema e Sicurezza Hardware}}\par\smallskip
+\begin{itemize}
+  \item \textbf{TCB (Trusted Computing Base)}: l'insieme di hardware, firmware e software critico responsabile dell'applicazione della security policy.
+  \item \textbf{Security Perimeter}: confine che separa la TCB dal resto del sistema.
+  \item \textbf{Reference Monitor}: concetto astratto che media ogni accesso tra soggetti e oggetti (deve essere \textit{tamperproof}, \textit{always invoked} e \textit{small enough to be verified}); la sua implementazione concreta è il \textbf{Security Kernel}.
+  \item \textbf{CPU Protection Rings}: Ring 0 (Kernel --- massimo privilegio), Ring 1--2 (Driver/servizi), Ring 3 (User Mode --- applicazioni).
+  \item \textbf{TPM} (chip motherboard per chiavi/measured boot), \textbf{HSM} (appliance FIPS 140-3 per chiavi critiche), \textbf{TEE / Secure Enclave} (Intel SGX, ARM TrustZone per \textit{Data in Use}).
+  \item \textbf{Side-Channel Attacks}: estrazione di segreti osservando consumo elettrico (DPA), tempo di esecuzione (\textit{Timing Attack}), emissioni elettromagnetiche (\textbf{TEMPEST} --- mitigato con gabbia di Faraday) o speculazione CPU (Spectre/Meltdown).
+  \item \textbf{Covert Channels}: canali nascosti per esfiltrare dati violando la policy (\textit{Covert Storage Channel} vs \textit{Covert Timing Channel}).
+\end{itemize}
+\end{frame}
+
+\begin{frame}[fragile,allowframebreaks]{3.4 Crittografia Avanzata, PKI e TLS 1.3}
+\begin{itemize}
+  \item \textbf{Simmetrica}: \textbf{AES-256-GCM} (AEAD), ChaCha20-Poly1305. Evitare ECB, DES, 3DES, RC4.
+  \item \textbf{Asimmetrica}: RSA (fattorizzazione), \textbf{ECC} (logaritmo discreto su curve ellittiche --- chiavi molto più corte a parità di sicurezza), \textbf{ECDHE} (garantisce \textbf{Perfect Forward Secrecy}).
+  \item \textbf{Integrità \& Firme}: SHA-256/SHA-3, HMAC (integrità+autenticità), Firma Digitale (+ non-ripudio), Argon2id/bcrypt + Salt per password.
+  \item \textbf{PKI}: Root CA (offline in HSM), Intermediate CA, RA, X.509 v3, CRL, OCSP, \textbf{OCSP Stapling}, Certificate Transparency.
+  \item \textbf{TLS 1.3}: 1-RTT handshake, rimozione cipher deboli/statici, solo PFS e AEAD.
+  \item \textbf{Attacchi Crittografici}: Known-Plaintext, Chosen-Plaintext, Meet-in-the-Middle (motivo per cui 2DES è debole e nacque 3DES), Birthday Attack (collisioni hash), Padding Oracle, Quantum (algoritmo di \textbf{Shor} rompe RSA/ECC; algoritmo di \textbf{Grover} dimezza la forza effettiva delle chiavi simmetriche \$\textbackslash{}rightarrow\$ usare \textbf{AES-256} e \textbf{PQC} come ML-KEM/ML-DSA).
+\end{itemize}
+\medskip\textbf{\textcolor{academicblue}{Matrice Rapida Algoritmi Crittografici \& Resistenza Post-Quantum}}\par\smallskip
+\par\vspace{4pt}
+{\scriptsize
+\begin{tabularx}{\textwidth}{>{\raggedright\arraybackslash}p{0.20\textwidth} >{\raggedright\arraybackslash}p{0.22\textwidth} >{\raggedright\arraybackslash}p{0.24\textwidth} >{\raggedright\arraybackslash}X}
+\toprule
+\textbf{Categoria} & \textbf{Algoritmi Raccomandati Oggi} & \textbf{Deprecati / Vietati} & \textbf{Impatto Quantum \& Migrazione PQC} \\
+\midrule
+\textbf{Simmetrica (AEAD)} & \texttt{AES-256-GCM}, \texttt{ChaCha20-Poly1305} & DES, 3DES, RC4, AES-ECB & Grover dimezza bit effettivi \$\textbackslash{}rightarrow\$ \textbf{AES-256} (128-bit effettivi) resta sicuro \\
+\textbf{Key Exchange / Firma} & \texttt{ECDHE (X25519/P-384)}, \texttt{Ed25519}, \texttt{ECDSA} & RSA-1024, static RSA, DSA & Shor rompe RSA/ECC \$\textbackslash{}rightarrow\$ migrare a \textbf{ML-KEM (FIPS 203)} e \textbf{ML-DSA (FIPS 204)} \\
+\textbf{Hash \& Password KDF} & \texttt{SHA-256}, \texttt{SHA-3}, \texttt{Argon2id} + Salt & MD5, SHA-1, unsalted hash & Usare SHA-384/512 per lunga durata; Argon2id resiste ad ASIC/GPU \\
+\bottomrule
+\end{tabularx}}
+\par\vspace{4pt}
+\begin{exampleblock}{Nota Accademica}
+\textbf{Approfondimento tecnico}: per comandi \texttt{openssl} reali, configurazione NGINX TLS 1.3 hardened e matrici decisionali complete vedi 99\_DEEP\_DIVE\_TECNICO\_E\_SCENARI\_ESAME.md.
+\end{exampleblock}
+\end{frame}
+
+\begin{frame}[fragile,allowframebreaks]{3.5 Sicurezza Fisica, CPTED e Sistemi Antincendio}
+\medskip\textbf{\textcolor{academicblue}{CPTED (Crime Prevention Through Environmental Design)}}\par\smallskip
+Progettazione architettonica per scoraggiare intrusioni tramite: \textit{Natural Surveillance} (visibilità, illuminazione), \textit{Natural Access Control} (percorsi guidati, recinzioni, bollards, mantrap) e \textit{Territorial Reinforcement} (confini chiari).\par\smallskip
+\medskip\textbf{\textcolor{academicblue}{Controlli Ambientali (HVAC \& Energia)}}\par\smallskip
+\begin{itemize}
+  \item \textbf{Umidità relativa ideale nel data center}: \textbf{40\%--60\%} (troppo bassa \$\textbackslash{}rightarrow\$ elettricità statica ESD; troppo alta \$\textbackslash{}rightarrow\$ condensa e corrosione).
+  \item \textbf{Pressione positiva} nella sala server (impedisce l'ingresso di polvere/fumo dall'esterno).
+  \item \textbf{Anomalie Elettriche}: \textit{Blackout} (assenza totale prolungata), \textit{Fault} (assenza momentanea), \textit{Brownout} (calo prolungato tensione), \textit{Sag} (calo breve), \textit{Surge} (picco prolungato), \textit{Spike} (picco istantaneo). Mitigazione: \textbf{UPS} + \textbf{Generatore}.
+\end{itemize}
+\medskip\textbf{\textcolor{academicblue}{Classi di Incendio e Sistemi di Estinzione (Classico CISSP!)}}\par\smallskip
+\par\vspace{4pt}
+{\scriptsize
+\begin{tabularx}{\textwidth}{>{\raggedright\arraybackslash}p{0.24\textwidth} >{\raggedright\arraybackslash}p{0.28\textwidth} >{\raggedright\arraybackslash}X}
+\toprule
+\textbf{Classe} & \textbf{Combustibile} & \textbf{Estinguente Corretto} \\
+\midrule
+\textbf{A} & Materiali solidi comuni (carta, legno) & Acqua, Soda-Acid \\
+\textbf{B} & Liquidi infiammabili (carburanti, oli) & CO, Schiuma, Halon/Clean Agents \\
+\textbf{C} & \textbf{Apparecchiature elettriche sotto tensione} & \textbf{CO} (attenzione: soffoca le persone in locali presidiati!), \textbf{FM-200 / Halon-substitutes (Clean Agents)} \\
+\textbf{D} & Metalli combustibili & Polveri secche speciali \\
+\textbf{K} & Oli e grassi da cucina & Agenti chimici umidi \\
+\bottomrule
+\end{tabularx}}
+\par\vspace{4pt}
+\begin{itemize}
+  \item \textbf{Tipi di Sprinkler ad Acqua}:
+  \item \textit{Wet Pipe}: tubi sempre pieni d'acqua (rischio congelamento/perdite accidentali).
+  \item \textit{Dry Pipe}: tubi riempiti d'aria pressurizzata; l'acqua entra solo all'apertura della testina.
+  \item \textit{Deluge}: testine aperte, rilascia enormi volumi d'acqua (mai nei data center!).
+  \item \textbf{Pre-Action (Raccomandato per Data Center)}: combina dry pipe + doppio trigger (rilevatore di fumo riempie i tubi, ma l'acqua esce solo se il calore fonde la testina sprinkler \$\textbackslash{}rightarrow\$ previene allagamenti accidentali!).
+\end{itemize}
+\end{frame}
+
+\begin{frame}{Riepilogo e Prossimi Passi}
+    \begin{exampleblock}{Metodo di Studio Universitario}
+        \begin{enumerate}
+            \item Rileggi la \textbf{Dispensa PDF} completa e gli appunti Markdown del capitolo.
+            \item Esegui i laboratori pratici nella cartella \texttt{labs/} del corso.
+            \item Mettiti alla prova con i quesiti in \texttt{exam\_prep/} (se presenti) e consulta i testi in \texttt{BOOKS\_FREE\_PDF/}.
+        \end{enumerate}
+    \end{exampleblock}
+\end{frame}
+
+\end{document}

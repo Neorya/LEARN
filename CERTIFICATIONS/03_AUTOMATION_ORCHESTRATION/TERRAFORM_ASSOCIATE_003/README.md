@@ -69,3 +69,20 @@ Tutti i laboratori utilizzano provider locali (`local`, `random`, `null`, `tls`,
 3. **Giorni 7–9**: Esegui il **Lab 03** (State manipulation, `import`, `moved`, `TF_LOG`) e studia il Capitolo `05` (HCP Terraform, Sentinel, OPA, piani).
 4. **Giorni 10–12**: Studia il **Deep Dive Tecnico (`99_DEEP_DIVE_TECNICO_E_SCENARI_ESAME.md`)**, esegui il **Lab 04** in `/tmp/tf-lab04`, ripassa tutte le sezioni **"Trappole d'Esame"** e stampa/leggi il PDF `Terraform_Associate_003_Study_Guide.pdf`.
 5. **Giorni 13–14**: Svolgi il **Mock Exam** cronometrato (35 minuti max per 28 domande) e rivedi gli errori fino a ottenere almeno **24/28 (~86%)**.
+
+---
+
+<!-- UNIVERSITY_LECTURES_START -->
+## 🎓 Lezioni Universitarie (Dispense LaTeX→PDF & Slide Beamer 16:9)
+
+Ogni capitolo del corso dispone di **Dispensa Universitaria PDF** e **Slide Beamer 16:9 PDF** (con sorgenti `.tex` in `lezioni/<capitolo>/src_latex/`):
+
+| Lez. | Argomento | Appunti MD | Dispensa PDF | Slide Beamer 16:9 |
+| :---: | :--- | :---: | :---: | :---: |
+| **01** | Capitolo 01 — Concetti IaC, Scopo di Terraform, Architettura e Providers | [MD](./docs/01_iac_concetti_terraform_basics_providers.md) | [Dispensa PDF](./lezioni/01_iac_concetti_terraform_basics_providers/dispensa_01_iac_concetti_terraform_basics_providers.pdf) | [Slide PDF](./lezioni/01_iac_concetti_terraform_basics_providers/slide_01_iac_concetti_terraform_basics_providers.pdf) |
+| **02** | Capitolo 02 — Core Workflow, Uso Fuori dal Core Workflow e Debugging CLI | [MD](./docs/02_core_workflow_outside_workflow_cli.md) | [Dispensa PDF](./lezioni/02_core_workflow_outside_workflow_cli/dispensa_02_core_workflow_outside_workflow_cli.pdf) | [Slide PDF](./lezioni/02_core_workflow_outside_workflow_cli/slide_02_core_workflow_outside_workflow_cli.pdf) |
+| **03** | Capitolo 03 — State Management, Backend Remoti, Locking, Workspaces e Segreti | [MD](./docs/03_state_backends_locking_workspaces.md) | [Dispensa PDF](./lezioni/03_state_backends_locking_workspaces/dispensa_03_state_backends_locking_workspaces.pdf) | [Slide PDF](./lezioni/03_state_backends_locking_workspaces/slide_03_state_backends_locking_workspaces.pdf) |
+| **04** | Capitolo 04 — Configurazione HCL, Espressioni Avanzate, Meta-Arguments e Moduli | [MD](./docs/04_configurazione_hcl_espressioni_moduli.md) | [Dispensa PDF](./lezioni/04_configurazione_hcl_espressioni_moduli/dispensa_04_configurazione_hcl_espressioni_moduli.pdf) | [Slide PDF](./lezioni/04_configurazione_hcl_espressioni_moduli/slide_04_configurazione_hcl_espressioni_moduli.pdf) |
+| **05** | Capitolo 05 — HCP Terraform (Terraform Cloud), Governance, Sentinel e OPA | [MD](./docs/05_hcp_terraform_cloud_governance_sentinel.md) | [Dispensa PDF](./lezioni/05_hcp_terraform_cloud_governance_sentinel/dispensa_05_hcp_terraform_cloud_governance_sentinel.pdf) | [Slide PDF](./lezioni/05_hcp_terraform_cloud_governance_sentinel/slide_05_hcp_terraform_cloud_governance_sentinel.pdf) |
+| **06** | 99 — Deep Dive Tecnico, Internals, Matrici Decisionali e Playbook di Troubleshooting | [MD](./docs/99_DEEP_DIVE_TECNICO_E_SCENARI_ESAME.md) | [Dispensa PDF](./lezioni/99_DEEP_DIVE_TECNICO_E_SCENARI_ESAME/dispensa_99_DEEP_DIVE_TECNICO_E_SCENARI_ESAME.pdf) | [Slide PDF](./lezioni/99_DEEP_DIVE_TECNICO_E_SCENARI_ESAME/slide_99_DEEP_DIVE_TECNICO_E_SCENARI_ESAME.pdf) |
+<!-- UNIVERSITY_LECTURES_END -->

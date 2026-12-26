@@ -1,0 +1,542 @@
+\documentclass[aspectratio=169,10pt]{beamer}
+\usetheme{Madrid}
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage[italian]{babel}
+\usepackage{lmodern}
+\usepackage{booktabs}
+\usepackage{tabularx}
+\usepackage{array}
+\usepackage{xcolor}
+\usepackage{listings}
+
+\definecolor{navy}{HTML}{0F172A}
+\definecolor{academicblue}{HTML}{1D4ED8}
+\definecolor{tealaccent}{HTML}{0F766E}
+\definecolor{warmorange}{HTML}{C2410C}
+\definecolor{softbg}{HTML}{F1F5F9}
+
+\setbeamercolor{palette primary}{bg=navy,fg=white}
+\setbeamercolor{palette secondary}{bg=academicblue,fg=white}
+\setbeamercolor{palette tertiary}{bg=tealaccent,fg=white}
+\setbeamercolor{structure}{fg=academicblue}
+\setbeamercolor{frametitle}{bg=navy,fg=white}
+\setbeamercolor{title}{bg=navy,fg=white}
+\setbeamercolor{block title}{bg=academicblue,fg=white}
+\setbeamercolor{block body}{bg=softbg,fg=black}
+\setbeamercolor{block title example}{bg=tealaccent,fg=white}
+\setbeamercolor{block title alerted}{bg=warmorange,fg=white}
+\setbeamertemplate{navigation symbols}{}
+
+\lstset{
+    basicstyle=\ttfamily\scriptsize,
+    backgroundcolor=\color{softbg},
+    frame=single,
+    rulecolor=\color{navy!25},
+    breaklines=true,
+    columns=fullflexible
+}
+
+\title[RHCSA EX200 --- Lez. 06]{Lezione 06: Deep Dive Tecnico RHEL 9 \& Playbook Scenari d'Esame (RHCSA EX200)}
+\subtitle{Corso Universitario --- RHCSA EX200}
+\author[Accademia LEARN]{Accademia LEARN}
+\institute[LEARN]{Materiale Didattico Ufficiale}
+\date{A.A. 2026/2027}
+
+\begin{document}
+
+\begin{frame}
+    \titlepage
+\end{frame}
+
+\begin{frame}{Agenda della Lezione 06}
+    \begin{enumerate}
+        \item 1. Architetture e Internals RHEL 9 (Diagrammi ASCII)
+        \item 2. Matrici Decisionali ("Quando Usare X vs Y")
+        \item 3. File di Configurazione Completi di Riferimento (RHEL 9)
+        \item 4. Playbook di Troubleshooting Passo-Passo (Scenari d'Esame)
+        \item 5. Edge-Case e Trappole d'Esame EX200 (Tabella Riassuntiva Avanzata)
+    \end{enumerate}
+\end{frame}
+
+\begin{frame}[fragile,allowframebreaks]{Inquadramento e Obiettivi}
+Questo documento integra i capitoli 01--05 con gli \textbf{internals del kernel e di systemd su RHEL 9}, le \textbf{matrici decisionali ("Quando usare X vs Y")}, i \textbf{file di configurazione completi}, gli \textbf{edge-case ad alta frequenza d'esame} e i \textbf{playbook di troubleshooting passo-passo} per sbloccare rapidamente situazioni critiche durante le 3 ore dell'EX200.\par\smallskip
+\end{frame}
+
+\begin{frame}[fragile,allowframebreaks]{1. Architetture e Internals RHEL 9 (Diagrammi ASCII)}
+\medskip\textbf{\textcolor{academicblue}{1.1 Catena di Boot RHEL 9 (UEFI/BLS $\rightarrow$ \texttt{dracut} $\rightarrow$ \texttt{systemd} PID 1) e Punti di Interruzione}}\par\smallskip
+\begin{lstlisting}
++-----------------------------------------------------------------------------+
+| 1. Firmware UEFI (/boot/efi/EFI/redhat/grubx64.efi) o BIOS MBR              |
++--------------------------------------+--------------------------------------+
+                                       |
+                                       v
++-----------------------------------------------------------------------------+
+| 2. GRUB2 + BLS (/boot/grub2/grub.cfg + /boot/loader/entries/*.conf)         |
+|    Modifica permanente: grubby --update-kernel=ALL --args="..."             |
+|    Modifica temporanea: tasto 'e' sulla riga linux -> Ctrl+x                |
++---+--------------------+-----------------------------+----------------------+
+    |                    |                             |
+    | [rd.break]         | [init=/bin/sh]              | [avvio normale]
+    v                    v                             v
++----------------+ +-------------------+ +------------------------------------+
+| Initramfs      | | Kernel monta /    | | 3. vmlinuz + initramfs-*.img       |
+| switch_root:/# | | ed esegue /bin/sh | |    (systemd in RAM + driver LVM)   |
+# ...
+\end{lstlisting}
+\textbf{Parametri kernel critici da conoscere a memoria in GRUB2:}\par\smallskip
+\begin{itemize}
+  \item \texttt{rd.break}: ferma l'initramfs immediatamente prima dello \texttt{switch-root} verso \texttt{/sysroot} (usato per reset password di \texttt{root}).
+  \item \texttt{init=/bin/sh}: bypassa completamente \texttt{systemd} avviando direttamente una shell come PID 1 (fallback se \texttt{rd.break} richiede \texttt{sulogin} o se \texttt{systemd} è danneggiato).
+  \item \texttt{systemd.unit=rescue.target}: avvia in modalità single-user con filesystem montati e servizi base (richiede password di \texttt{root}).
+  \item \texttt{systemd.unit=emergency.target}: shell minimale con \texttt{/} montato \texttt{ro} e \textbf{senza} montare \texttt{/etc/fstab} (ideale per riparare un \texttt{/etc/fstab} rotto conoscendo la password di \texttt{root}).
+  \item \texttt{enforcing=0}: avvia temporaneamente SELinux in modalità \textbf{Permissive} per il solo boot corrente (salvavita se hai dimenticato \texttt{touch /.autorelabel} dopo \texttt{rd.break}!).
+\end{itemize}
+\medskip\textbf{\textcolor{academicblue}{1.2 Pipeline di Controllo Accessi del Kernel: DAC $\rightarrow$ ACL $\rightarrow$ SELinux MAC}}\par\smallskip
+Ogni volta che un processo (es. \texttt{httpd}, UID \texttt{48}, domain \texttt{httpd\_t}) tenta una syscall (\texttt{open()}, \texttt{bind()}, \texttt{execve()}), il kernel valuta i controlli \textbf{in sequenza stretta} --- basta \textbf{un solo DENY} per bloccare l'operazione:\par\smallskip
+\begin{lstlisting}
+  Processo (UID=48, GID=48, SELinux Domain=httpd_t)
+         |
+         v
+  [1. DAC -- Permessi POSIX UGO + ACL]
+      |-- Se UID processo == UID file -> controlla SOLO i bit Owner (ferma qui!)
+      |-- Altrimenti se esiste Named User ACL -> controlla (Named User & ACL mask)
+      |-- Altrimenti se GID/supp. matchano Group/Named Group -> controlla (Group & mask)
+      |-- Altrimenti -> controlla bit Others
+      |--> SE NEGATO: EACCES (Permission denied) -- SELinux NON viene nemmeno interrogato!
+         | (se CONSENTITO)
+         v
+  [2. SELinux LSM Hook (Access Vector Cache -> Policy DB)]
+      |-- Controlla regola TE: allow httpd_t httpd_sys_content_t:file { read open getattr };
+      |-- Controlla Booleani attivi (es. httpd_enable_homedirs, httpd_can_network_connect)
+      |-- Controlla Categorie MCS (es. container_t:s0:c12,c45 vs container_file_t:s0:c12,c45)
+      |--> SE NEGATO:
+# ...
+\end{lstlisting}
+\begin{block}{Concetto Fondamentale}
+\textbf{Conseguenza pratica per il troubleshooting}: se un utente o servizio riceve \texttt{Permission denied} ma \texttt{ausearch -m AVC -ts recent} è \textbf{vuoto}, il problema \textbf{NON è SELinux} (a meno di una rara regola \texttt{dontaudit}), bensì \textbf{DAC} (permessi UGO, bit \texttt{x} mancante su una directory padre, \texttt{mask} ACL ristretta, o attributo \texttt{chattr +i}).
+\end{block}
+\medskip\textbf{\textcolor{academicblue}{1.3 Stack Storage \& Device Mapper in RHEL 9}}\par\smallskip
+\begin{lstlisting}
+  Disco Fisico/Virtuale:  /dev/vdb (es. 10 GiB)
+            |
+            v  [parted -s /dev/vdb mklabel gpt && mkpart ...]
+  Partizione GPT:         /dev/vdb1 (flag: lvm)     /dev/vdb2 (linux-swap)
+            |                                                |
+            v  [pvcreate /dev/vdb1]                          v [mkswap]
+  Physical Volume (PV):   Header LVM (MDA) + Area PE      Swap Area
+            |
+            v  [vgcreate -s 16M vg_data /dev/vdb1]
+  Volume Group (VG):      Pool di Physical Extents (PE = 16 MiB ciascuno)
+            |
+            v  [lvcreate -n lv_app -l 50 vg_data]  (50 * 16 MiB = 800 MiB)
+  Device Mapper (DM):     /dev/dm-2  <-- symlink --  /dev/vg_data/lv_app
+                                     <-- symlink --  /dev/mapper/vg_data-lv_app
+            |
+            v  [mkfs.xfs /dev/vg_data/lv_app]
+# ...
+\end{lstlisting}
+\medskip\textbf{\textcolor{academicblue}{1.4 Architettura Podman Rootless + Systemd User + User Namespaces}}\par\smallskip
+\begin{lstlisting}
+  [Host RHEL 9 -- PID 1 systemd]
+        |
+        | (al boot, SENZA login interattivo grazie a: loginctl enable-linger walhalla)
+        v
+  user@1005.service  (systemd --user per walhalla, UID=1005)
+        |  Legge: ~/.config/systemd/user/*.service
+        |         ~/.config/containers/systemd/*.container  (generatore Quadlet!)
+        v
+  conmon (Container Monitor, processo leggero per singolo container)
+        |
+        v
+  crun (OCI Runtime) -> Crea Namespaces isolati:
+     +--------------------------------------------------------------------+
+     | User Namespace (/etc/subuid & /etc/subgid):                        |
+     |   Container UID 0 (root)     ---> Host UID 1005 (walhalla)         |
+     |   Container UID 1..65536     ---> Host UID 100000..165535          |
+# ...
+\end{lstlisting}
+\end{frame}
+
+\begin{frame}[fragile,allowframebreaks]{2. Matrici Decisionali ("Quando Usare X vs Y")}
+\medskip\textbf{\textcolor{academicblue}{2.1 Boot Recovery: Quale Parametro Kernel Scegliere?}}\par\smallskip
+\par\vspace{4pt}
+{\scriptsize
+\begin{tabularx}{\textwidth}{>{\raggedright\arraybackslash}p{0.16\textwidth} >{\raggedright\arraybackslash}X >{\raggedright\arraybackslash}X >{\raggedright\arraybackslash}X >{\raggedright\arraybackslash}X}
+\toprule
+\textbf{Metodo} & \textbf{Richiede Password \texttt{root}?} & \textbf{\texttt{/} montato?} & \textbf{\texttt{/etc/fstab} montato?} & \textbf{Quando usarlo all'EX200} \\
+\midrule
+**\texttt{rd.break}** & \textbf{No} & \texttt{/sysroot} (\texttt{ro}) & No & \textbf{Scelta \#1} per resettare la password di \texttt{root} sconosciuta \\
+**\texttt{init=/bin/sh}** & \textbf{No} & \texttt{/} (\texttt{ro}) & No & Fallback se \texttt{rd.break} si blocca su \texttt{sulogin} o console seriale problematica \\
+**\texttt{systemd.unit=emergency.target}** & \textbf{Sì} & \texttt{/} (\texttt{ro}) & \textbf{No} & Riparare \texttt{/etc/fstab} corrotto quando \textbf{conosci} la password di \texttt{root} \\
+**\texttt{systemd.unit=rescue.target}** & \textbf{Sì} & \texttt{/} (\texttt{rw}) & \textbf{Sì} & Riparare servizi/rete/SELinux quando \texttt{/etc/fstab} è sano \\
+**\texttt{enforcing=0}** & --- & Normale & Normale & Recuperare un nodo bloccato dopo \texttt{rd.break} senza \texttt{/.autorelabel} (poi \texttt{restorecon} + \texttt{setenforce 1}) \\
+\bottomrule
+\end{tabularx}}
+\par\vspace{4pt}
+\medskip\textbf{\textcolor{academicblue}{2.2 Storage \& Filesystem: XFS vs ext4 vs Stratis vs LVM-VDO}}\par\smallskip
+\par\vspace{4pt}
+{\scriptsize
+\begin{tabularx}{\textwidth}{>{\raggedright\arraybackslash}p{0.16\textwidth} >{\raggedright\arraybackslash}X >{\raggedright\arraybackslash}X >{\raggedright\arraybackslash}X >{\raggedright\arraybackslash}X}
+\toprule
+\textbf{Criterio} & \textbf{\textbf{XFS}} & \textbf{\textbf{ext4}} & \textbf{\textbf{Stratis}} & \textbf{\textbf{LVM Thin / VDO}} \\
+\midrule
+\textbf{Default RHEL 9} & Sì & No (supportato) & Opzionale (\texttt{stratisd}) & Opzionale (\texttt{vdo}/\texttt{kmod-kvdo}) \\
+\textbf{Estensione online} & Sì (\texttt{lvextend -r} / \texttt{xfs\_growfs <mnt>}) & Sì (\texttt{lvextend -r} / \texttt{resize2fs <dev>}) & Automatica (pool-backed) & Sì (thin-pool + LV) \\
+\textbf{Riduzione (Shrink)} & \textbf{NO (impossibile!)} & \textbf{Sì} (offline: \texttt{umount} + \texttt{lvreduce -r}) & No & No (XFS interno) \\
+\textbf{Riparazione offline} & \texttt{xfs\_repair /dev/vg/lv} & \texttt{e2fsck -f /dev/vg/lv} & \texttt{xfs\_repair} & Dipende dal FS interno \\
+**Opzione \texttt{fstab} critica** & \texttt{defaults 0 0} & \texttt{defaults 0 2} & \texttt{defaults,x-systemd.requires=stratisd.service 0 0} & \texttt{defaults 0 0} \\
+\textbf{Quando sceglierlo} & Default per nuovi volumi e prestazioni alte & Obbligatorio se il task richiede \textbf{riduzione} o specifica \texttt{ext4} & Solo se richiesto esplicitamente dal task & Deduplicazione/compressione (VDO) o over-provisioning (Thin) \\
+\bottomrule
+\end{tabularx}}
+\par\vspace{4pt}
+\medskip\textbf{\textcolor{academicblue}{2.3 Automount \& NFS: \texttt{/etc/fstab} vs \texttt{autofs} Indiretta vs \texttt{autofs} Diretta}}\par\smallskip
+\par\vspace{4pt}
+{\scriptsize
+\begin{tabularx}{\textwidth}{>{\raggedright\arraybackslash}p{0.20\textwidth} >{\raggedright\arraybackslash}p{0.22\textwidth} >{\raggedright\arraybackslash}p{0.24\textwidth} >{\raggedright\arraybackslash}X}
+\toprule
+\textbf{Meccanismo} & \textbf{File Configurazione} & \textbf{Comportamento} & \textbf{Quando usarlo} \\
+\midrule
+**\texttt{/etc/fstab} (NFS)** & \texttt{/etc/fstab} con \texttt{\_netdev,nofail} & Montato permanentemente al boot & Condivisione statica sempre attiva per servizi di sistema \\
+**\texttt{autofs} Mappa Indiretta** & \texttt{/etc/auto.master.d/rhome.autofs} (\texttt{/rhome /etc/auto.rhome}) + wildcard \texttt{*} e \texttt{\&} & \texttt{autofs} gestisce l'intera directory padre \texttt{/rhome}; monta \texttt{/rhome/<user>} on-demand & \textbf{Home directory NFS} (\texttt{/rhome/*}) o più export sotto lo stesso prefisso \\
+**\texttt{autofs} Mappa Diretta** & \texttt{/etc/auto.master.d/direct.autofs} (\texttt{/- /etc/auto.direct}) & Monta un \textbf{singolo percorso assoluto} (\texttt{/mnt/docs/proj}) senza oscurare altri file in \texttt{/mnt/docs} & Singoli mountpoint on-demand dentro directory che contengono altri file locali \\
+\bottomrule
+\end{tabularx}}
+\par\vspace{4pt}
+\medskip\textbf{\textcolor{academicblue}{2.4 Scheduling: \texttt{cron} vs \texttt{at} vs \texttt{systemd.timer}}}\par\smallskip
+\par\vspace{4pt}
+{\scriptsize
+\begin{tabularx}{\textwidth}{>{\raggedright\arraybackslash}p{0.16\textwidth} >{\raggedright\arraybackslash}X >{\raggedright\arraybackslash}X >{\raggedright\arraybackslash}X >{\raggedright\arraybackslash}X}
+\toprule
+\textbf{Strumento} & \textbf{Frequenza} & \textbf{Recupera job persi a macchina spenta?} & \textbf{Logging} & \textbf{Quando usarlo} \\
+\midrule
+**\texttt{at}** & Una tantum (\textit{one-shot}) & No & Mail/stdout & Esecuzione singola futura (\texttt{at now + 30 minutes}) \\
+**\texttt{cron}** (\texttt{crontab -u} / \texttt{/etc/cron.d/}) & Ricorrente (minuto..mese) & No (solo \texttt{anacron} per daily/weekly) & \texttt{/var/log/cron} & Task ricorrenti classici utente o sistema \\
+**\texttt{systemd.timer}** & Ricorrente o relativo al boot (\texttt{OnBootSec}, \texttt{OnCalendar}) & \textbf{Sì} con \texttt{Persistent=true} & \texttt{journalctl -u <unit>} & Precisione al secondo, dipendenze systemd, logging integrato \\
+\bottomrule
+\end{tabularx}}
+\par\vspace{4pt}
+\medskip\textbf{\textcolor{academicblue}{2.5 SELinux: \texttt{semanage fcontext} vs \texttt{-e} (Equivalence) vs \texttt{restorecon} vs \texttt{chcon}}}\par\smallskip
+\par\vspace{4pt}
+{\scriptsize
+\begin{tabularx}{\textwidth}{>{\raggedright\arraybackslash}p{0.24\textwidth} >{\raggedright\arraybackslash}p{0.28\textwidth} >{\raggedright\arraybackslash}X}
+\toprule
+\textbf{Comando} & \textbf{Persistente a \texttt{restorecon} / reboot?} & \textbf{Caso d'Uso Esatto} \\
+\midrule
+\texttt{semanage fcontext -a -t <type> "/dir(/.*)?"} & \textbf{Sì} (scrive in \texttt{/etc/selinux/targeted/contexts/files/file\_contexts.local}) & Assegnare un tipo specifico a una directory custom \\
+\texttt{semanage fcontext -a -e /var/www /srv/www} & \textbf{Sì} (regola di \textbf{equivalenza}) & Clonare \textbf{tutte} le sotto-regole di \texttt{/var/www} (es. \texttt{html}, \texttt{cgi-bin}) su \texttt{/srv/www} in un colpo solo! \\
+\texttt{restorecon -Rv /srv/www} & Applica le regole su disco & \textbf{Sempre obbligatorio} dopo \texttt{semanage fcontext} o dopo un \texttt{mv} \\
+\texttt{chcon -t <type> file} & \textbf{NO} (solo temporaneo sull'inode) & \textbf{Evitare all'esame}, usare solo per test rapidissimi \\
+\texttt{semanage port -a -t http\_port\_t -p tcp 82} & \textbf{Sì} & Aggiungere una porta non ancora assegnata a nessun tipo SELinux \\
+\texttt{semanage port -m -t http\_port\_t -p tcp 8000} & \textbf{Sì} & \textbf{Modificare} (\texttt{-m}) una porta già assegnata a un altro tipo (es. \texttt{soundd\_port\_t} $\rightarrow$ \texttt{http\_port\_t}) \\
+\bottomrule
+\end{tabularx}}
+\par\vspace{4pt}
+\medskip\textbf{\textcolor{academicblue}{2.6 Podman Persistenza: \texttt{podman generate systemd} vs Quadlet (\texttt{.container})}}\par\smallskip
+\par\vspace{4pt}
+{\scriptsize
+\begin{tabularx}{\textwidth}{>{\raggedright\arraybackslash}p{0.24\textwidth} >{\raggedright\arraybackslash}p{0.28\textwidth} >{\raggedright\arraybackslash}X}
+\toprule
+\textbf{Criterio} & \textbf{\texttt{podman generate systemd --files --new}} & \textbf{\textbf{Quadlet} (\texttt{\textasciitilde{}/.config/containers/systemd/*.container})} \\
+\midrule
+\textbf{Compatibilità RHEL 9} & RHEL 9.0--9.x (deprecato ma funzionante) & Nativo da RHEL 9.2+ (Podman \$\textbackslash{}ge\$ 4.4) \\
+\textbf{Nome unit generato} & \texttt{container-<nome>.service} & \texttt{<nomefile>.service} (generato in \texttt{/run/user/<UID>/systemd/generator/}) \\
+\textbf{Attivazione} & \texttt{systemctl --user daemon-reload} + \texttt{enable --now} & \texttt{systemctl --user daemon-reload} + **\texttt{start}** (NON \texttt{enable}!) \\
+\textbf{Container manuale preesistente} & Va \textbf{creato prima}, poi \textbf{fermato e rimosso} & Non serve creare alcun container manuale prima \\
+\textbf{Scelta d'esame} & Se il task richiede esplicitamente \texttt{container-<nome>.service} & Se il task lascia libera scelta o cita Quadlet (più pulito e rapido) \\
+\bottomrule
+\end{tabularx}}
+\par\vspace{4pt}
+\end{frame}
+
+\begin{frame}[fragile,allowframebreaks]{3. File di Configurazione Completi di Riferimento (RHEL 9)}
+\medskip\textbf{\textcolor{academicblue}{3.1 \texttt{/etc/fstab} Completo Multi-Scenario}}\par\smallskip
+\begin{lstlisting}
+# <device/UUID>                             <mountpoint>  <type>  <options>                           ...
+UUID=6c4a12ef-98b2-4e11-a001-123456789abc   /             xfs     defaults                            ...
+UUID=a1b2c3d4-1111-2222-3333-444455556666   /mnt/db       ext4    defaults,noatime                    ...
+UUID=99887766-aaaa-bbbb-cccc-ddddeeeeffff   none          swap    defaults,pri=10                     ...
+UUID=11223344-5566-7788-99aa-bbccddeeff00   /mnt/stratis  xfs     defaults,x-systemd.requires=stratisd...
+nfs.example.com:/exports/shared             /mnt/shared   nfs4    defaults,_netdev,nofail             ...
+\end{lstlisting}
+\textit{Verifica obbligatoria prima di qualsiasi reboot:}\par\smallskip
+\begin{lstlisting}
+systemctl daemon-reload
+findmnt --verify --verbose
+mount -a
+swapon -a
+\end{lstlisting}
+\medskip\textbf{\textcolor{academicblue}{3.2 Keyfile NetworkManager (\texttt{/etc/NetworkManager/system-connections/eth0.nmconnection})}}\par\smallskip
+\begin{lstlisting}
+[connection]
+id=eth0
+type=ethernet
+interface-name=eth0
+autoconnect=true
+
+[ipv4]
+method=manual
+address1=192.168.122.10/24,192.168.122.1
+address2=192.168.122.20/24
+route1=10.50.0.0/16,192.168.122.254
+dns=192.168.122.1;8.8.8.8;
+dns-search=example.com;
+
+[ipv6]
+method=auto
+\end{lstlisting}
+\textit{Applicazione dopo modifica manuale:}\par\smallskip
+\begin{lstlisting}
+chmod 600 /etc/NetworkManager/system-connections/eth0.nmconnection
+chown root:root /etc/NetworkManager/system-connections/eth0.nmconnection
+nmcli connection reload
+nmcli connection up eth0
+\end{lstlisting}
+\medskip\textbf{\textcolor{academicblue}{3.3 Quadlet Avanzato con Volume Gestito e Dipendenze (\texttt{\textasciitilde{}/.config/containers/systemd/})}}\par\smallskip
+\begin{lstlisting}
+# ~/.config/containers/systemd/webapp.volume
+[Volume]
+Label=app=ex200
+\end{lstlisting}
+\begin{lstlisting}
+# ~/.config/containers/systemd/webapp.container
+[Unit]
+Description=WebApp Rootless Container (Quadlet)
+After=network-online.target
+
+[Container]
+Image=registry.example.com/ubi9/httpd-24:latest
+ContainerName=webapp
+PublishPort=8080:8080
+Environment=APP_MODE=production
+# Volume host con :Z (SELinux privato) e :U (chown automatico sull'UID interno del container!)
+Volume=/home/walhalla/webdata:/var/www/html:Z,U
+# Oppure volume Quadlet gestito:
+Volume=webapp.volume:/var/log/httpd:Z
+
+[Service]
+# ...
+\end{lstlisting}
+\textit{Verifica sintassi Quadlet senza avviare nulla (dry-run del generatore!):}\par\smallskip
+\begin{lstlisting}
+/usr/libexec/podman/quadlet -dryrun -user
+\end{lstlisting}
+\medskip\textbf{\textcolor{academicblue}{3.4 \texttt{/etc/systemd/journald.conf.d/persistent.conf}}}\par\smallskip
+\begin{lstlisting}
+[Journal]
+Storage=persistent
+Compress=yes
+SystemMaxUse=500M
+MaxRetentionSec=1month
+\end{lstlisting}
+\end{frame}
+
+\begin{frame}[fragile,allowframebreaks]{4. Playbook di Troubleshooting Passo-Passo (Scenari d'Esame)}
+\medskip\textbf{\textcolor{academicblue}{Playbook 1 --- Nodo in \texttt{Emergency Mode} al Boot (\texttt{/etc/fstab} Rotto)}}\par\smallskip
+\textbf{Sintomo}: al riavvio appare \texttt{You are in emergency mode. Give root password for maintenance}.\par\smallskip
+\begin{enumerate}
+  \item Inserisci la password di \texttt{root} (se non la conosci, riavvia con \texttt{rd.break} o \texttt{init=/bin/sh}).
+  \item Identifica l'errore esatto nei log del boot corrente:
+\end{enumerate}
+\begin{lstlisting}
+   journalctl -xb -p err
+\end{lstlisting}
+\begin{enumerate}
+  \item Rimonta \texttt{/} in scrittura (in emergency mode è spesso \texttt{ro}):
+\end{enumerate}
+\begin{lstlisting}
+   mount -o remount,rw /
+\end{lstlisting}
+\begin{enumerate}
+  \item Controlla dispositivi reali e UUID:
+\end{enumerate}
+\begin{lstlisting}
+   lsblk -f
+   blkid
+\end{lstlisting}
+\begin{enumerate}
+  \item Correggi \texttt{/etc/fstab} (es. UUID errato, typo in \texttt{defaults}, mountpoint inesistente, mancanza di \texttt{\_netdev,nofail} su NFS o \texttt{x-systemd.requires=stratisd.service} su Stratis).
+  \item Valida \textbf{prima} di riavviare:
+\end{enumerate}
+\begin{lstlisting}
+   systemctl daemon-reload
+   findmnt --verify
+   mount -a
+\end{lstlisting}
+\begin{enumerate}
+  \item Esci o riavvia: \texttt{systemctl default} oppure \texttt{systemctl reboot}.
+\end{enumerate}
+\medskip\textbf{\textcolor{academicblue}{Playbook 2 --- Servizio Web (\texttt{httpd}) Fallisce Start o Restituisce \texttt{403 Forbidden}}}\par\smallskip
+\textbf{Segui esattamente questi 6 passi in ordine:}\par\smallskip
+\begin{enumerate}
+  \item \textbf{Errore systemd/sintassi Apache}:
+\end{enumerate}
+\begin{lstlisting}
+   httpd -t
+   systemctl status httpd --no-pager -l
+\end{lstlisting}
+\begin{enumerate}
+  \item \textbf{Controllo porta SELinux} (se errore \texttt{Permission denied: could not bind to address [::]:PORT}):
+\end{enumerate}
+\begin{lstlisting}
+   semanage port -l | grep -w http_port_t
+   # Se porta libera:
+   semanage port -a -t http_port_t -p tcp <PORTA>
+   # Se porta gia assegnata a un altro tipo (es. "ValueError: Port tcp/8000 already defined"):
+   semanage port -m -t http_port_t -p tcp <PORTA>
+\end{lstlisting}
+\begin{enumerate}
+  \item \textbf{Controllo contesti file SELinux} (se \texttt{403 Forbidden}):
+\end{enumerate}
+\begin{lstlisting}
+   ls -Zd /srv/myweb /srv/myweb/index.html
+   semanage fcontext -a -t httpd_sys_content_t "/srv/myweb(/.*)?"
+   restorecon -Rv /srv/myweb
+\end{lstlisting}
+\begin{enumerate}
+  \item \textbf{Controllo AVC e Booleani} (es. Apache che accede a home directory, NFS o backend DB):
+\end{enumerate}
+\begin{lstlisting}
+   ausearch -m AVC,USER_AVC -ts recent
+   sealert -a /var/log/audit/audit.log | grep -E "SELinux is preventing|setsebool|semanage"
+   # Esempi comuni:
+   setsebool -P httpd_enable_homedirs on
+   setsebool -P httpd_can_network_connect on
+\end{lstlisting}
+\begin{enumerate}
+  \item \textbf{Controllo permessi DAC sull'intero albero di directory}:
+\end{enumerate}
+\begin{lstlisting}
+   namei -l /srv/myweb/index.html
+\end{lstlisting}
+*(Ogni directory padre deve avere il bit \texttt{x} per \texttt{others} o per il gruppo \texttt{apache}!)*\par\smallskip
+\begin{enumerate}
+  \item **Controllo rete e \texttt{firewalld}**:
+\end{enumerate}
+\begin{lstlisting}
+   ss -tulpn | grep httpd
+   firewall-cmd --list-all
+   firewall-cmd --permanent --add-port=<PORTA>/tcp && firewall-cmd --reload
+   curl -i http://localhost:<PORTA>/
+\end{lstlisting}
+\medskip\textbf{\textcolor{academicblue}{Playbook 3 --- Container Rootless Podman Fallisce o Non Ripartirà al Reboot}}\par\smallskip
+**Checklist diagnostica rapida (accedendo SEMPRE via \texttt{ssh <utente>@localhost}):**\par\smallskip
+\begin{enumerate}
+  \item **\texttt{Failed to connect to bus}**: sei entrato con \texttt{su -} o \texttt{sudo -u}. Esci e riconnettiti con \texttt{ssh <utente>@localhost}. Verifica \texttt{echo \$XDG\_RUNTIME\_DIR} (deve essere \texttt{/run/user/<UID>}).
+  \item \textbf{Non parte dopo il reboot}:
+\end{enumerate}
+\begin{lstlisting}
+   loginctl show-user <utente> -p Linger
+   # Se Linger=no:
+   loginctl enable-linger <utente>
+   ls -l /var/lib/systemd/linger/
+\end{lstlisting}
+\begin{enumerate}
+  \item **Errore \texttt{name is already in use}**: avevi lasciato il container manuale attivo prima di avviare \texttt{container-<nome>.service}:
+\end{enumerate}
+\begin{lstlisting}
+   podman rm -f <nome>
+   systemctl --user restart container-<nome>.service
+\end{lstlisting}
+\begin{enumerate}
+  \item **\texttt{Permission denied} dentro il container sul bind mount**: - Controlla \texttt{:Z} nel mount (\texttt{ls -Zd \textasciitilde{}/dir} deve mostrare \texttt{container\_file\_t}). - Controlla se il processo nel container gira con UID != 0 (es. \texttt{1001} o \texttt{48}): usa \texttt{:Z,U} nel volume oppure \texttt{podman unshare chown -R <UID\_CONTAINER>:<GID\_CONTAINER> \textasciitilde{}/dir}.
+  \item \textbf{Unit Quadlet non vista da systemd}:
+\end{enumerate}
+\begin{lstlisting}
+   /usr/libexec/podman/quadlet -dryrun -user
+   systemctl --user daemon-reload
+   journalctl --user -u <nome>.service -b
+\end{lstlisting}
+\medskip\textbf{\textcolor{academicblue}{Playbook 4 --- \texttt{autofs} Non Monta le Home Directory NFS}}\par\smallskip
+\begin{enumerate}
+  \item Controlla che il file in \texttt{/etc/auto.master.d/} termini esattamente con **\texttt{.autofs}** (es. \texttt{rhome.autofs}, MAI \texttt{.conf}!).
+  \item Verifica sintassi e debug live di \texttt{autofs} in foreground:
+\end{enumerate}
+\begin{lstlisting}
+   systemctl stop autofs
+   automount -f -v
+   # In un altro terminale accedi a /rhome/remoteuser1 e osserva l'errore esatto!
+   # Poi premi Ctrl+c e riavvia normalmente:
+   systemctl enable --now autofs
+\end{lstlisting}
+\begin{enumerate}
+  \item Verifica raggiungibilità server NFS ed export:
+\end{enumerate}
+\begin{lstlisting}
+   showmount -e nfs.example.com
+   # Test mount manuale temporaneo per isolare problemi NFS da problemi autofs:
+   mount -t nfs4 nfs.example.com:/rhome/remoteuser1 /mnt && umount /mnt
+\end{lstlisting}
+\begin{enumerate}
+  \item Se il mount funziona ma l'utente non può accedere alla propria home via SSH con SELinux \texttt{Enforcing}:
+\end{enumerate}
+\begin{lstlisting}
+   setsebool -P use_nfs_home_dirs on
+\end{lstlisting}
+\medskip\textbf{\textcolor{academicblue}{Playbook 5 --- Login Bloccato Dopo \texttt{rd.break} (Dimenticato \texttt{/.autorelabel})}}\par\smallskip
+\textbf{Sintomo}: hai resettato la password di \texttt{root} con \texttt{rd.break}, hai riavviato, ma il login rifiuta la password o torna immediatamente al prompt. \textbf{Recupero rapido in 30 secondi (senza aspettare un secondo autorelabel completo!):}\par\smallskip
+\begin{enumerate}
+  \item Al menu GRUB2 premi \texttt{e}, aggiungi **\texttt{enforcing=0}** alla fine della riga \texttt{linux} e premi \texttt{Ctrl+x}.
+  \item Il sistema si avvia in modalità \texttt{Permissive}: accedi come \texttt{root} con la nuova password.
+  \item Ripristina il contesto di \texttt{/etc/shadow} e riattiva subito \texttt{Enforcing}:
+\end{enumerate}
+\begin{lstlisting}
+   ls -Z /etc/shadow          # Mostrera unlabeled_t!
+   restorecon -v /etc/shadow  # Ripristina shadow_t!
+   setenforce 1
+   getenforce                 # Verifica: Enforcing
+\end{lstlisting}
+\medskip\textbf{\textcolor{academicblue}{Playbook 6 --- Permessi/ACL Apparentemente Corretti Ma \texttt{Permission denied}}}\par\smallskip
+\begin{enumerate}
+  \item Ispeziona l'intera catena di directory con \texttt{namei -l /percorso/completo/file}.
+  \item Ispeziona le ACL e cerca il commento \texttt{\#effective:}:
+\end{enumerate}
+\begin{lstlisting}
+   getfacl /percorso/completo/file
+   # Se vedi: user:natasha:rw-   #effective:r--
+   # significa che la mask e r-- (spesso dopo un chmod g-w)!
+   setfacl -m m::rw- /percorso/completo/file
+\end{lstlisting}
+\begin{enumerate}
+  \item Controlla se sul file sono attivi attributi estesi filesystem (\texttt{i} = immutable, \texttt{a} = append-only):
+\end{enumerate}
+\begin{lstlisting}
+   lsattr /percorso/file
+   # Se presente 'i':
+   chattr -i /percorso/file
+\end{lstlisting}
+\end{frame}
+
+\begin{frame}[fragile,allowframebreaks]{5. Edge-Case e Trappole d'Esame EX200 (Tabella Riassuntiva Avanzata)}
+\par\vspace{4pt}
+{\scriptsize
+\begin{tabularx}{\textwidth}{>{\raggedright\arraybackslash}p{0.24\textwidth} >{\raggedright\arraybackslash}p{0.28\textwidth} >{\raggedright\arraybackslash}X}
+\toprule
+\textbf{Area} & \textbf{Trappola / Edge-Case} & \textbf{Soluzione Esatta} \\
+\midrule
+\textbf{NetworkManager} & \texttt{nmcli con mod} su una connessione attiva non cambia l'IP fino al riavvio/riattivazione & Esegui sempre \texttt{nmcli con up <nome>} (o \texttt{nmcli dev reapply <iface>}) \\
+\textbf{DNF / RPM} & Errore \texttt{Failed to download metadata} per cache corrotta o \texttt{gpgcheck=1} senza \texttt{gpgkey} & Controlla \texttt{baseurl} con \texttt{curl -I}, imposta \texttt{gpgcheck=0} (o \texttt{gpgkey=}), poi \texttt{dnf clean all \&\& dnf repolist} \\
+\textbf{LVM} & \texttt{vgcreate} ha PE default \texttt{4 MiB}; se il task chiede \texttt{50 extents} con \texttt{PE 16 MiB} e usi \texttt{-L 800M} con PE default, il grader controlla \texttt{PE Size = 16.00 MiB} e fallisce! & Usa sempre \texttt{vgcreate -s 16M <vg> <pv>} e \texttt{lvcreate -l 50 -n <lv> <vg>} \\
+**SELinux \texttt{mv} vs \texttt{cp}** & Spostare un file da \texttt{/root/index.html} a \texttt{/var/www/html/} con \texttt{mv} mantiene \texttt{admin\_home\_t} $\rightarrow$ \texttt{403 Forbidden} & Usa \texttt{cp} oppure esegui sempre \texttt{restorecon -Rv /var/www/html} dopo \texttt{mv} \\
+\textbf{SELinux Port} & \texttt{semanage port -a} fallisce con \texttt{Port tcp/8000 already defined} & Usa \texttt{-m} (\texttt{semanage port -m -t http\_port\_t -p tcp 8000}) \\
+\textbf{Firewalld} & Modifiche fatte senza \texttt{--permanent} spariscono al reboot & Se le hai già applicate a runtime e funzionano, salvale con \texttt{firewall-cmd --runtime-to-permanent}! \\
+**Utenti \& \texttt{autofs}** & Creare un utente la cui home è su NFS con \texttt{useradd -d /rhome/u1 u1} crea la dir locale e interferisce con \texttt{autofs} & Usa \texttt{-M} (\texttt{--no-create-home}): \texttt{useradd -M -d /rhome/u1 u1} \\
+\textbf{Cron} & Variabile \texttt{\%} non escapata in \texttt{crontab} (cron interpreta \texttt{\%} come newline!) & Escapa sempre \texttt{\textbackslash{}\%} nei comandi cron (es. \texttt{date +\textbackslash{}\%Y-\textbackslash{}\%m-\textbackslash{}\%d}) \\
+\textbf{Podman} & Immagine tirata da \texttt{root} non è visibile dall'utente rootless \texttt{walhalla} & Ogni utente ha il proprio storage in \texttt{\textasciitilde{}/.local/share/containers/storage/}: esegui \texttt{podman pull}/\texttt{build} come \texttt{walhalla} \\
+\textbf{Grubby} & Modificare \texttt{/etc/default/grub} su RHEL 9 \textbf{non} aggiorna i file BLS senza \texttt{grub2-mkconfig} & Su RHEL 9 usa direttamente \texttt{grubby --update-kernel=ALL --args="..."} (aggiorna immediatamente \texttt{/boot/loader/entries/*.conf}) \\
+\bottomrule
+\end{tabularx}}
+\par\vspace{4pt}
+\end{frame}
+
+\begin{frame}{Riepilogo e Prossimi Passi}
+    \begin{exampleblock}{Metodo di Studio Universitario}
+        \begin{enumerate}
+            \item Rileggi la \textbf{Dispensa PDF} completa e gli appunti Markdown del capitolo.
+            \item Esegui i laboratori pratici nella cartella \texttt{labs/} del corso.
+            \item Mettiti alla prova con i quesiti in \texttt{exam\_prep/} (se presenti) e consulta i testi in \texttt{BOOKS\_FREE\_PDF/}.
+        \end{enumerate}
+    \end{exampleblock}
+\end{frame}
+
+\end{document}

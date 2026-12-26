@@ -1,0 +1,140 @@
+\documentclass[aspectratio=169,10pt]{beamer}
+\usetheme{Madrid}
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage[italian]{babel}
+\usepackage{lmodern}
+\usepackage{booktabs}
+\usepackage{tabularx}
+\usepackage{array}
+\usepackage{xcolor}
+\usepackage{listings}
+
+\definecolor{navy}{HTML}{0F172A}
+\definecolor{academicblue}{HTML}{1D4ED8}
+\definecolor{tealaccent}{HTML}{0F766E}
+\definecolor{warmorange}{HTML}{C2410C}
+\definecolor{softbg}{HTML}{F1F5F9}
+
+\setbeamercolor{palette primary}{bg=navy,fg=white}
+\setbeamercolor{palette secondary}{bg=academicblue,fg=white}
+\setbeamercolor{palette tertiary}{bg=tealaccent,fg=white}
+\setbeamercolor{structure}{fg=academicblue}
+\setbeamercolor{frametitle}{bg=navy,fg=white}
+\setbeamercolor{title}{bg=navy,fg=white}
+\setbeamercolor{block title}{bg=academicblue,fg=white}
+\setbeamercolor{block body}{bg=softbg,fg=black}
+\setbeamercolor{block title example}{bg=tealaccent,fg=white}
+\setbeamercolor{block title alerted}{bg=warmorange,fg=white}
+\setbeamertemplate{navigation symbols}{}
+
+\lstset{
+    basicstyle=\ttfamily\scriptsize,
+    backgroundcolor=\color{softbg},
+    frame=single,
+    rulecolor=\color{navy!25},
+    breaklines=true,
+    columns=fullflexible
+}
+
+\title[MULTIPLAYER GAME NETWORKIN --- Lez. 04]{Lezione 04: Modulo 04 --- Cloud Game Backend: Dedicated Game Servers con Agones \& Matchmaking con Open Match}
+\subtitle{Corso Universitario --- MULTIPLAYER GAME NETWORKING}
+\author[Accademia LEARN]{Accademia LEARN}
+\institute[LEARN]{Materiale Didattico Ufficiale}
+\date{A.A. 2026/2027}
+
+\begin{document}
+
+\begin{frame}
+    \titlepage
+\end{frame}
+
+\begin{frame}{Agenda della Lezione 04}
+    \begin{enumerate}
+        \item 1. Perché Kubernetes \texttt{Deployment} standard non basta per i Game Server
+        \item 2. Architettura e Lifecycle di Agones
+        \item 3. Matchmaking Distribuito con Open Match
+        \item 4. Anti-Pattern nel Cloud Game Backend
+    \end{enumerate}
+\end{frame}
+
+\begin{frame}[fragile,allowframebreaks]{Inquadramento e Obiettivi}
+Orchestrare \textbf{Dedicated Game Servers (DGS)} nel cloud è radicalmente diverso dal deployare microservizi web stateless: un Game Server tiene \textbf{stato in RAM} per 10--45 minuti, comunica su \textbf{porte UDP dirette} senza load balancer L7 e \textbf{non può mai essere ucciso} a metà partita da uno scale-down o da un rolling update!\par\smallskip
+\end{frame}
+
+\begin{frame}[fragile,allowframebreaks]{1. Perché Kubernetes \texttt{Deployment} standard non basta per i Game Server}
+\par\vspace{4pt}
+{\scriptsize
+\begin{tabularx}{\textwidth}{>{\raggedright\arraybackslash}p{0.24\textwidth} >{\raggedright\arraybackslash}p{0.28\textwidth} >{\raggedright\arraybackslash}X}
+\toprule
+\textbf{Requisito Game Server} & \textbf{Kubernetes \texttt{Deployment} Standard} & \textbf{\textbf{Agones} (CNCF / Google + Ubisoft)} \\
+\midrule
+\textbf{Kill Protection} & Lo scale-down termina pod arbitrari (distruggendo partite live!) & I pod in stato \texttt{Allocated} sono \textbf{protetti} dallo scale-down e dagli upgrade \\
+\textbf{Networking} & Service/Ingress HTTP(S) L7 (overhead + no UDP stateful diretto) & Espone direttamente \textbf{IP Pubblico del Nodo + HostPort UDP} dinamica \\
+\textbf{Warm Pool} & Cold start di 20--60 s al picco di traffico & \textbf{Fleet} mantiene un buffer caldo di pod in stato \texttt{Ready} (allocazione < 50 ms) \\
+\textbf{Bin-Packing} & Spread uniforme sui nodi (difficile liberare VM cloud!) & Strategia \texttt{Packed} concentra i pod su pochi nodi per massimizzare il \textbf{Cluster Autoscaler} downscale \\
+\bottomrule
+\end{tabularx}}
+\par\vspace{4pt}
+\end{frame}
+
+\begin{frame}[fragile,allowframebreaks]{2. Architettura e Lifecycle di Agones}
+Agones estende Kubernetes tramite Custom Resource Definitions (\textbf{CRD}): \texttt{GameServer}, \texttt{Fleet}, \texttt{FleetAutoscaler} e \texttt{GameServerAllocation}.\par\smallskip
+Ogni Pod esegue il binario del Game Server affiancato da un \textbf{Agones SDK Sidecar} (gRPC/HTTP su \texttt{localhost:9357}):\par\smallskip
+\medskip\textbf{\textcolor{academicblue}{2.1 Manifest YAML di Produzione: \texttt{Fleet} + \texttt{FleetAutoscaler}}}\par\smallskip
+\begin{lstlisting}
+apiVersion: "agones.dev/v1"
+kind: Fleet
+metadata:
+  name: fps-arena-fleet
+  namespace: gameservers
+spec:
+  replicas: 20
+  scheduling: Packed # Concentra i server su meno nodi -> risparmio VM Cloud!
+  strategy:
+    type: RollingUpdate
+    rollingUpdate:
+      maxSurge: 25%
+      maxUnavailable: 0 # Non uccide mai server Allocated!
+  template:
+    spec:
+      ports:
+# ...
+\end{lstlisting}
+\begin{exampleblock}{Nota Accademica}
+\textbf{Integration Pattern nel Game Server (C++/Go)}:\\ 1. All'avvio carica la mappa in RAM -> chiama \texttt{sdk.Ready()}.\\ 2. Avvia un timer periodico ogni 2--3 secondi -> chiama \texttt{sdk.Health()}.\\ 3. Quando il match finisce e i giocatori si disconnettono -> salva le statistiche e chiama \texttt{sdk.Shutdown()} (il pod muore pulito, zero memory leak accumulati tra match!).
+\end{exampleblock}
+\end{frame}
+
+\begin{frame}[fragile,allowframebreaks]{3. Matchmaking Distribuito con Open Match}
+\textbf{Open Match} (Google + Unity) è un framework open-source modulare per costruire matchmaker su misura ad alta scala, disaccoppiando completamente l'infrastruttura (code di ticket in Redis, concurrency, deduplicazione) dalla \textbf{logica di gioco} (MMR/Elo, ruoli, latenza regionale).\par\smallskip
+\medskip\textbf{\textcolor{academicblue}{3.1 Architettura End-to-End (Open Match + Agones)}}\par\smallskip
+\medskip\textbf{\textcolor{academicblue}{3.2 Componenti Chiave di Open Match}}\par\smallskip
+\begin{enumerate}
+  \item \textbf{Frontend}: crea/cancella \texttt{Ticket} (contenenti \texttt{SearchFields}: \texttt{doubleArgs} per MMR/latency, \texttt{stringArgs} per modalità, \texttt{tags} per regione) e osserva le \texttt{Assignment}.
+  \item \textbf{State Storage (Redis)}: indicizza i ticket attivi per query rapide da parte dei \texttt{MatchProfile}.
+  \item \textbf{Director} \textit{(scritto dal team di gioco)}: invoca periodicamente \texttt{FetchMatches} per ogni profilo (es. \texttt{Ranked-5v5-EU}), riceve i match approvati, alloca un Dedicated Game Server tramite \textbf{Agones}, e chiama \texttt{AssignTickets}.
+  \item \textbf{Match Function (MMF)} \textit{(scritto dal team di gioco)}: microservizio stateless che implementa l'algoritmo di abbinamento (es. \textit{Skill-Based Matchmaking} con \textbf{finestra MMR espansiva}: \texttt{$\pm$50 MMR} nei primi 15 s, \texttt{$\pm$150} dopo 30 s, \texttt{$\pm$300} dopo 60 s per bilanciare qualità del match e tempo di attesa).
+  \item \textbf{Evaluator}: se due \texttt{MatchProfile} sovrapposti propongono entrambi lo stesso giocatore in due match diversi, l'Evaluator sceglie la proposta con \textbf{score di qualità più alto} e scarta le collisioni, garantendo atomicità.
+\end{enumerate}
+\end{frame}
+
+\begin{frame}[fragile,allowframebreaks]{4. Anti-Pattern nel Cloud Game Backend}
+\begin{itemize}
+  \item \textbf{Riutilizzare all'infinito lo stesso processo GameServer tra 500 partite senza riavvio}: Memory leak, frammentazione heap e drift di stato si accumulano fino a crash in partita. Con Agones, il pattern standard è **1 Match = 1 Lifecycle (\texttt{Shutdown} a fine partita)**, oppure al massimo \texttt{N} match con reset completo.
+  \item **Usare \texttt{ClusterIP} + \texttt{kube-proxy} iptables per migliaia di porte UDP**: L'overhead di \texttt{conntrack} su Linux per traffico UDP ad alto pps causa packet drop silenziosi! Agones usa \textbf{HostPort} dirette bypassando \texttt{kube-proxy}.
+  \item *\textit{Assenza di }Backfill\textit{ nel Matchmaking}\textit{: Se un giocatore abbandona una partita casual 10v10 a metà, il Director deve poter creare un }Backfill Ticket* su Open Match per inserire un sostituto senza allocare un nuovo server.
+\end{itemize}
+\end{frame}
+
+\begin{frame}{Riepilogo e Prossimi Passi}
+    \begin{exampleblock}{Metodo di Studio Universitario}
+        \begin{enumerate}
+            \item Rileggi la \textbf{Dispensa PDF} completa e gli appunti Markdown del capitolo.
+            \item Esegui i laboratori pratici nella cartella \texttt{labs/} del corso.
+            \item Mettiti alla prova con i quesiti in \texttt{exam\_prep/} (se presenti) e consulta i testi in \texttt{BOOKS\_FREE\_PDF/}.
+        \end{enumerate}
+    \end{exampleblock}
+\end{frame}
+
+\end{document}

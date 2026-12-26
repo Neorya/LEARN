@@ -1,0 +1,344 @@
+\documentclass[aspectratio=169,10pt]{beamer}
+\usetheme{Madrid}
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage[italian]{babel}
+\usepackage{lmodern}
+\usepackage{booktabs}
+\usepackage{tabularx}
+\usepackage{array}
+\usepackage{xcolor}
+\usepackage{listings}
+
+\definecolor{navy}{HTML}{0F172A}
+\definecolor{academicblue}{HTML}{1D4ED8}
+\definecolor{tealaccent}{HTML}{0F766E}
+\definecolor{warmorange}{HTML}{C2410C}
+\definecolor{softbg}{HTML}{F1F5F9}
+
+\setbeamercolor{palette primary}{bg=navy,fg=white}
+\setbeamercolor{palette secondary}{bg=academicblue,fg=white}
+\setbeamercolor{palette tertiary}{bg=tealaccent,fg=white}
+\setbeamercolor{structure}{fg=academicblue}
+\setbeamercolor{frametitle}{bg=navy,fg=white}
+\setbeamercolor{title}{bg=navy,fg=white}
+\setbeamercolor{block title}{bg=academicblue,fg=white}
+\setbeamercolor{block body}{bg=softbg,fg=black}
+\setbeamercolor{block title example}{bg=tealaccent,fg=white}
+\setbeamercolor{block title alerted}{bg=warmorange,fg=white}
+\setbeamertemplate{navigation symbols}{}
+
+\lstset{
+    basicstyle=\ttfamily\scriptsize,
+    backgroundcolor=\color{softbg},
+    frame=single,
+    rulecolor=\color{navy!25},
+    breaklines=true,
+    columns=fullflexible
+}
+
+\title[LFCS --- Lez. 04]{Lezione 04: Capitolo 4 --- Storage, Partizionamento, LVM, Software RAID e Cifratura LUKS}
+\subtitle{Corso Universitario --- LFCS}
+\author[Accademia LEARN]{Accademia LEARN}
+\institute[LEARN]{Materiale Didattico Ufficiale}
+\date{A.A. 2026/2027}
+
+\begin{document}
+
+\begin{frame}
+    \titlepage
+\end{frame}
+
+\begin{frame}{Agenda della Lezione 04}
+    \begin{enumerate}
+        \item 1. Architettura dello Stack Storage Linux
+        \item 2. Partizionamento: MBR vs GPT (\texttt{fdisk}, \texttt{gdisk}, \texttt{parted})
+        \item 3. Filesystem (\texttt{ext4}, \texttt{xfs}, \texttt{btrfs}, \texttt{vfat}) e Manutenzione
+        \item 4. Mount Persistenti: \texttt{/etc/fstab} e \texttt{systemd} \texttt{.mount} Units
+        \item 5. Logical Volume Manager (LVM) Completo
+        \item 6. Software RAID con \texttt{mdadm}
+        \item 7. Cifratura Dischi con LUKS / \texttt{dm-crypt} (\texttt{cryptsetup})
+        \item 8. Swap, NFS/Samba e Quote Disco
+        \item 9. Trappole d'Esame LFCS (Capitolo 4)
+    \end{enumerate}
+\end{frame}
+
+\begin{frame}[fragile,allowframebreaks]{Inquadramento e Obiettivi}
+\begin{exampleblock}{Nota Accademica}
+\textbf{Dominio LFCS}: \textit{Storage} --- \textbf{Peso d'esame: 20\%}\\ \textbf{Obiettivo}: progettare e amministrare lo stack storage Linux completo: partizionamento MBR/GPT, filesystem (\texttt{ext4}, \texttt{xfs}, \texttt{btrfs}, \texttt{vfat}), mount persistenti (\texttt{/etc/fstab} e unit \texttt{.mount}), Logical Volume Manager (LVM) incluso resize e snapshot, Software RAID (\texttt{mdadm}) con gestione guasti e rebuild, cifratura a blocchi con LUKS (\texttt{cryptsetup}), swap, NFS/Samba e quote disco.
+\end{exampleblock}
+\end{frame}
+
+\begin{frame}[fragile,allowframebreaks]{1. Architettura dello Stack Storage Linux}
+\medskip\textbf{\textcolor{academicblue}{Ispezione dei Dispositivi a Blocchi}}\par\smallskip
+\begin{lstlisting}
+lsblk -f                  # Albero dischi, partizioni, FSTYPE, LABEL, UUID e MOUNTPOINT
+blkid                     # Stampa UUID e TYPE di ogni blocco formattato
+df -hT                    # Spazio disco occupato/libero per filesystem montato
+df -i                     # Utilizzo inode
+du -sh /var/log/*         # Dimensione effettiva delle directory
+\end{lstlisting}
+\end{frame}
+
+\begin{frame}[fragile,allowframebreaks]{2. Partizionamento: MBR vs GPT (\texttt{fdisk}, \texttt{gdisk}, \texttt{parted})}
+\par\vspace{4pt}
+{\scriptsize
+\begin{tabularx}{\textwidth}{>{\raggedright\arraybackslash}p{0.24\textwidth} >{\raggedright\arraybackslash}p{0.28\textwidth} >{\raggedright\arraybackslash}X}
+\toprule
+\textbf{Caratteristica} & \textbf{MBR (\texttt{msdos})} & \textbf{GPT (\texttt{gpt})} \\
+\midrule
+\textbf{Dimensione massima disco} & \textbf{2 TiB} & \textbf{9.4 ZiB} (praticamente illimitata) \\
+\textbf{Numero partizioni primarie} & Max 4 (o 3 primarie + 1 estesa con logiche) & \textbf{128} partizioni native (nessuna estesa) \\
+\textbf{Ridondanza tabella} & Singola copia nel settore 0 & Copia primaria all'inizio + backup a fine disco + CRC32 \\
+\textbf{Strumenti} & \texttt{fdisk}, \texttt{parted} & \texttt{gdisk}, \texttt{fdisk} (moderno), \texttt{parted} \\
+\bottomrule
+\end{tabularx}}
+\par\vspace{4pt}
+\begin{lstlisting}
+# Partizionamento non-interattivo con parted (ideale e velocissimo all'esame!)
+sudo parted -s /dev/sdb mklabel gpt
+sudo parted -s /dev/sdb mkpart primary 1MiB 2GiB
+sudo parted -s /dev/sdb set 1 lvm on       # oppure 'raid on' per mdadm
+
+# Notificare al kernel la nuova tabella partizioni senza riavviare
+sudo partprobe /dev/sdb
+\end{lstlisting}
+\end{frame}
+
+\begin{frame}[fragile,allowframebreaks]{3. Filesystem (\texttt{ext4}, \texttt{xfs}, \texttt{btrfs}, \texttt{vfat}) e Manutenzione}
+\par\vspace{4pt}
+{\scriptsize
+\begin{tabularx}{\textwidth}{>{\raggedright\arraybackslash}p{0.16\textwidth} >{\raggedright\arraybackslash}X >{\raggedright\arraybackslash}X >{\raggedright\arraybackslash}X >{\raggedright\arraybackslash}X}
+\toprule
+\textbf{Filesystem} & \textbf{Creazione} & \textbf{Estensione Online} & \textbf{Riduzione Offline} & \textbf{Riparazione (smontato!)} \\
+\midrule
+**\texttt{ext4}** & \texttt{mkfs.ext4 -L data /dev/vg/lv} & \textbf{Sì} (\texttt{resize2fs}) & \textbf{Sì} (\texttt{e2fsck -f} + \texttt{resize2fs}) & \texttt{e2fsck -f /dev/...} \\
+**\texttt{xfs}** & \texttt{mkfs.xfs -L data /dev/vg/lv} & \textbf{Sì} (\texttt{xfs\_growfs /mnt}) & \textbf{NO!} (mai riducibile) & \texttt{xfs\_repair /dev/...} \\
+**\texttt{btrfs}** & \texttt{mkfs.btrfs -L data /dev/...} & \textbf{Sì} (\texttt{btrfs fs resize}) & \textbf{Sì} (anche online) & \texttt{btrfs check} \\
+**\texttt{vfat}** & \texttt{mkfs.vfat -F 32 /dev/...} & Limitata & No & \texttt{fsck.vfat} \\
+\bottomrule
+\end{tabularx}}
+\par\vspace{4pt}
+\begin{exampleblock}{Nota Accademica}
+**Differenza fondamentale tra \texttt{resize2fs} e \texttt{xfs\_growfs}**:\\ - \texttt{resize2fs /dev/vg\_data/lv\_app} prende il \textbf{device} come argomento.\\ - \texttt{xfs\_growfs /mnt/data} prende il \textbf{mount point} (e il filesystem deve essere \textbf{montato}!).
+\end{exampleblock}
+\end{frame}
+
+\begin{frame}[fragile,allowframebreaks]{4. Mount Persistenti: \texttt{/etc/fstab} e \texttt{systemd} \texttt{.mount} Units}
+\medskip\textbf{\textcolor{academicblue}{\texttt{/etc/fstab} (6 campi)}}\par\smallskip
+\begin{lstlisting}
+# <file system>                         <mount point>  <type>  <options>              <dump> <pass>
+UUID=5a8b3f10-4c2d-4a91-9e1f-1234567890 /mnt/data      ext4    defaults,noatime       0      2
+/dev/vg_data/lv_logs                    /var/log/app   xfs     defaults,nodev,nosuid  0      0
+\end{lstlisting}
+\begin{itemize}
+  \item \textbf{Campo 1}: preferisci sempre \texttt{UUID=...} (da \texttt{blkid}), \texttt{LABEL=...} o \texttt{/dev/mapper/...} (per LVM/LUKS), mai \texttt{/dev/sdb1} che può cambiare ordine al boot.
+  \item \textbf{Campo 4 (Opzioni)}: \texttt{defaults} (\texttt{rw,suid,dev,exec,auto,nouser,async}), \texttt{noatime}, \texttt{noexec}, \texttt{nosuid}, \texttt{nodev}, \texttt{\_netdev} (per NFS/iSCSI: attende la rete), \texttt{nofail} (non blocca il boot se il disco manca).
+  \item **Campo 6 (\texttt{pass})**: \texttt{1} solo per \texttt{/}, \texttt{2} per altri FS locali (\texttt{ext4}), \texttt{0} per \texttt{xfs}, \texttt{swap}, \texttt{nfs}, \texttt{tmpfs}.
+\end{itemize}
+**Verifica OBBLIGATORIA dopo ogni modifica a \texttt{/etc/fstab}**:\par\smallskip
+\begin{lstlisting}
+sudo systemctl daemon-reload
+sudo mount -a
+sudo findmnt --verify
+\end{lstlisting}
+\medskip\textbf{\textcolor{academicblue}{\texttt{systemd} \texttt{.mount} Unit (Alternativa a \texttt{/etc/fstab})}}\par\smallskip
+Il nome del file \textbf{deve corrispondere esattamente al percorso di mount} con \texttt{/} sostituiti da \texttt{-} (es. \texttt{/mnt/backup} \$\textbackslash{}rightarrow\$ \texttt{/etc/systemd/system/mnt-backup.mount}):\par\smallskip
+\begin{lstlisting}
+[Unit]
+Description=Mount Backup Volume
+
+[Mount]
+What=/dev/disk/by-uuid/5a8b3f10-4c2d-4a91-9e1f-1234567890
+Where=/mnt/backup
+Type=ext4
+Options=defaults,noatime
+
+[Install]
+WantedBy=multi-user.target
+\end{lstlisting}
+\begin{lstlisting}
+sudo systemctl daemon-reload && sudo systemctl enable --now mnt-backup.mount
+\end{lstlisting}
+\end{frame}
+
+\begin{frame}[fragile,allowframebreaks]{5. Logical Volume Manager (LVM) Completo}
+LVM introduce tre livelli di astrazione:\par\smallskip
+\begin{enumerate}
+  \item \textbf{PV (Physical Volume)}: disco o partizione inizializzata (\texttt{pvcreate}, \texttt{pvs}, \texttt{pvdisplay}).
+  \item \textbf{VG (Volume Group)}: pool di spazio aggregato da uno o più PV, diviso in \textbf{Physical Extents (PE)} (default 4 MiB) (\texttt{vgcreate}, \texttt{vgs}, \texttt{vgextend}, \texttt{vgreduce}).
+  \item \textbf{LV (Logical Volume)}: partizione virtuale allocata dal VG (\texttt{lvcreate}, \texttt{lvs}, \texttt{lvextend}, \texttt{lvreduce}).
+\end{enumerate}
+\medskip\textbf{\textcolor{academicblue}{Creazione Standard}}\par\smallskip
+\begin{lstlisting}
+sudo pvcreate /dev/sdb1 /dev/sdc1
+sudo vgcreate -s 8M vg_data /dev/sdb1 /dev/sdc1    # -s 8M imposta Physical Extent a 8 MiB
+sudo lvcreate -L 2G -n lv_app vg_data              # Dimensione fissa 2 GiB
+sudo lvcreate -l 100%FREE -n lv_logs vg_data       # Usa tutto lo spazio residuo
+sudo mkfs.ext4 /dev/vg_data/lv_app
+\end{lstlisting}
+\medskip\textbf{\textcolor{academicblue}{Estensione a Caldo (Online) --- Sicura per \texttt{ext4} e \texttt{xfs}}}\par\smallskip
+Il flag **\texttt{-r} (\texttt{--resizefs})** ridimensiona automaticamente anche il filesystem sottostante (evita errori!):\par\smallskip
+\begin{lstlisting}
+# Aggiungere un nuovo disco al VG se serve spazio
+sudo pvcreate /dev/sdd1
+sudo vgextend vg_data /dev/sdd1
+
+# Estendere di +1 GiB (oppure a dimensione totale 4G senza '+') e ridimensionare il FS
+sudo lvextend -r -L +1G /dev/vg_data/lv_app
+\end{lstlisting}
+\medskip\textbf{\textcolor{academicblue}{Riduzione (Solo \texttt{ext4}, MAI \texttt{xfs}, OBBLIGATORIAMENTE Smontato!)}}\par\smallskip
+\begin{lstlisting}
+sudo umount /mnt/data
+sudo lvreduce -r -L 1G /dev/vg_data/lv_app   # -r esegue e2fsck + resize2fs prima di ridurre l'LV!
+sudo mount /mnt/data
+\end{lstlisting}
+\medskip\textbf{\textcolor{academicblue}{LVM Snapshot (Backup Coerente Point-in-Time)}}\par\smallskip
+\begin{lstlisting}
+# Creare uno snapshot Copy-on-Write da 512 MiB di lv_app
+sudo lvcreate -s -L 512M -n lv_app_snap /dev/vg_data/lv_app
+
+# Ripristinare (merge) lo snapshot sul volume originale (richiede umount)
+sudo umount /mnt/data
+sudo lvconvert --merge /dev/vg_data/lv_app_snap
+sudo mount /mnt/data
+\end{lstlisting}
+\medskip\textbf{\textcolor{academicblue}{LVM Thin Provisioning (Over-Allocation)}}\par\smallskip
+\begin{lstlisting}
+sudo lvcreate -T -L 5G vg_data/thin_pool                   # Crea thin pool fisico da 5 GiB
+sudo lvcreate -T -V 20G -n lv_thin1 vg_data/thin_pool      # Volume virtuale da 20 GiB
+\end{lstlisting}
+\end{frame}
+
+\begin{frame}[fragile,allowframebreaks]{6. Software RAID con \texttt{mdadm}}
+\par\vspace{4pt}
+{\scriptsize
+\begin{tabularx}{\textwidth}{>{\raggedright\arraybackslash}p{0.16\textwidth} >{\raggedright\arraybackslash}X >{\raggedright\arraybackslash}X >{\raggedright\arraybackslash}X >{\raggedright\arraybackslash}X}
+\toprule
+\textbf{Livello RAID} & \textbf{Min Dischi} & \textbf{Ridondanza (Fault Tolerance)} & \textbf{Capacità Utile (\$N\$ dischi)} & \textbf{Uso Tipico} \\
+\midrule
+\textbf{RAID 0} & 2 & Nessuna (1 guasto = perdita totale) & \$100\textbackslash{}\%\$ (\$N \textbackslash{}times S\$) & Scratch/cache ad alte prestazioni \\
+\textbf{RAID 1} & 2 & \$N - 1\$ dischi (mirroring) & \$S\$ (1 disco) & \texttt{/boot}, OS, database critici \\
+\textbf{RAID 5} & 3 & 1 disco (striping con parità distribuita) & \$(N - 1) \textbackslash{}times S\$ & File server, equilibrio capacità/costo \\
+\textbf{RAID 10} & 4 & 1 disco per coppia mirrored & \$50\textbackslash{}\%\$ (\$(N/2) \textbackslash{}times S\$) & Database ad alto IOPS + ridondanza \\
+\bottomrule
+\end{tabularx}}
+\par\vspace{4pt}
+\medskip\textbf{\textcolor{academicblue}{Creazione e Persistenza di un Array RAID 1 con Spare}}\par\smallskip
+\begin{lstlisting}
+sudo mdadm --create /dev/md0 --level=1 --raid-devices=2 /dev/sdb1 /dev/sdc1 --spare-devices=1 /dev/sdd1
+
+# Monitorare stato e sincronizzazione
+cat /proc/mdstat
+sudo mdadm --detail /dev/md0
+
+# Salvare la configurazione persistente e aggiornare initramfs!
+sudo mdadm --detail --scan | sudo tee -a /etc/mdadm/mdadm.conf
+sudo update-initramfs -u
+\end{lstlisting}
+\medskip\textbf{\textcolor{academicblue}{Simulazione Guasto, Rimozione e Rebuild}}\par\smallskip
+\begin{lstlisting}
+# 1. Marcare un disco come guasto (faulty)
+sudo mdadm --manage /dev/md0 --fail /dev/sdc1
+
+# 2. Rimuovere il disco guasto dall'array
+sudo mdadm --manage /dev/md0 --remove /dev/sdc1
+
+# 3. Aggiungere il disco sostitutivo (avvia rebuild automatico!)
+sudo mdadm --manage /dev/md0 --add /dev/sde1
+watch -n 1 cat /proc/mdstat
+\end{lstlisting}
+\end{frame}
+
+\begin{frame}[fragile,allowframebreaks]{7. Cifratura Dischi con LUKS / \texttt{dm-crypt} (\texttt{cryptsetup})}
+LUKS (\textit{Linux Unified Key Setup}) cifra un intero block device (partizione, LV o RAID) con AES-XTS, memorizzando un header con fino a 8 keyslot (passphrase o keyfile).\par\smallskip
+\begin{lstlisting}
+# 1. Formattare il device con header LUKS2 (ATTENZIONE: cancella i dati!)
+sudo cryptsetup luksFormat /dev/md0
+
+# 2. Aprire (sbloccare) il volume -> crea /dev/mapper/crypt_data
+sudo cryptsetup open /dev/md0 crypt_data
+
+# 3. Creare il filesystem e montare
+sudo mkfs.ext4 /dev/mapper/crypt_data
+sudo mkdir -p /mnt/secure
+sudo mount /dev/mapper/crypt_data /mnt/secure
+
+# Ispezione header e aggiunta di un keyfile per sblocco automatico al boot
+sudo cryptsetup luksDump /dev/md0
+sudo dd if=/dev/urandom of=/root/luks.key bs=4096 count=1
+sudo chmod 400 /root/luks.key
+sudo cryptsetup luksAddKey /dev/md0 /root/luks.key
+\end{lstlisting}
+\medskip\textbf{\textcolor{academicblue}{Persistenza al Boot (\texttt{/etc/crypttab} + \texttt{/etc/fstab})}}\par\smallskip
+In \texttt{/etc/crypttab}:\par\smallskip
+\begin{lstlisting}
+# <target name>  <source device>                         <key file>      <options>
+crypt_data       UUID=a1b2c3d4-e5f6-7890-abcd-ef12345678 /root/luks.key  luks
+\end{lstlisting}
+*(Usa \texttt{none} al posto del keyfile se vuoi che venga chiesta la passphrase interattiva al boot, e usa l'UUID del device cifrato ottenuto con \texttt{blkid /dev/md0}, \textbf{non} quello del filesystem interno!)* Poi aggiungi \texttt{/dev/mapper/crypt\_data /mnt/secure ext4 defaults 0 2} in \texttt{/etc/fstab}.\par\smallskip
+\end{frame}
+
+\begin{frame}[fragile,allowframebreaks]{8. Swap, NFS/Samba e Quote Disco}
+\medskip\textbf{\textcolor{academicblue}{Swap (Partizione o Swap File)}}\par\smallskip
+\begin{lstlisting}
+# Creare uno swap file persistente da 1 GiB
+sudo fallocate -l 1G /swapfile
+sudo chmod 600 /swapfile
+sudo mkswap /swapfile
+sudo swapon /swapfile
+echo '/swapfile none swap sw 0 0' | sudo tee -a /etc/fstab
+swapon --show && free -h
+\end{lstlisting}
+\medskip\textbf{\textcolor{academicblue}{NFS Server e Client}}\par\smallskip
+\begin{itemize}
+  \item \textbf{Server} (\texttt{nfs-kernel-server}): configurare \texttt{/etc/exports}:
+\end{itemize}
+\begin{lstlisting}
+  /srv/nfs_share  192.168.50.0/24(rw,sync,no_subtree_check,no_root_squash)
+\end{lstlisting}
+Applicare con \texttt{sudo exportfs -ra \&\& sudo exportfs -v}.\par\smallskip
+\begin{itemize}
+  \item \textbf{Client} (\texttt{nfs-common}):
+\end{itemize}
+\begin{lstlisting}
+  sudo mount -t nfs 192.168.50.10:/srv/nfs_share /mnt/nfs
+  # In /etc/fstab: 192.168.50.10:/srv/nfs_share /mnt/nfs nfs defaults,_netdev 0 0
+\end{lstlisting}
+\medskip\textbf{\textcolor{academicblue}{Samba (SMB/CIFS) Client}}\par\smallskip
+\begin{lstlisting}
+# Pacchetto cifs-utils
+sudo mount -t cifs //192.168.50.10/shared /mnt/smb -o username=bob,password=Secret123
+# In produzione/esame usa credentials=/etc/smb.creds (chmod 600)
+\end{lstlisting}
+\medskip\textbf{\textcolor{academicblue}{Quote Disco (\texttt{ext4})}}\par\smallskip
+\begin{enumerate}
+  \item Aggiungere \texttt{usrquota,grpquota} alle opzioni in \texttt{/etc/fstab} e rimontare: \texttt{sudo mount -o remount /mnt/data}.
+  \item Inizializzare i database delle quote: \texttt{sudo quotacheck -cugm /mnt/data}.
+  \item Attivare le quote: \texttt{sudo quotaon -v /mnt/data}.
+  \item Impostare limiti (soft/hard in KiB o inode): \texttt{sudo setquota -u alice 102400 122880 0 0 /mnt/data} (oppure interattivo \texttt{sudo edquota -u alice}).
+  \item Report: \texttt{sudo repquota -a}.
+\end{enumerate}
+\end{frame}
+
+\begin{frame}[fragile,allowframebreaks]{9. Trappole d'Esame LFCS (Capitolo 4)}
+\begin{enumerate}
+  \item **Ridurre un filesystem \texttt{xfs}\textbf{: }impossibile!** Se il task chiede di ridurre un volume XFS, l'unico modo è fare backup dei dati, ricreare LV + \texttt{mkfs.xfs} più piccolo e ripristinare i dati.
+  \item **Dimenticare \texttt{resize2fs} o \texttt{xfs\_growfs} dopo \texttt{lvextend}**: estendere il Logical Volume senza estendere il filesystem lascia \texttt{df -h} invariato! Usa sempre \texttt{lvextend -r} per far fare entrambi in un solo passo atomico.
+  \item **\texttt{/etc/fstab} rotto blocca il boot\textbf{: testa }sempre** con \texttt{umount /mnt/target \&\& mount -a \&\& findmnt --verify}.
+  \item **UUID sbagliato in \texttt{/etc/crypttab}**: \texttt{/etc/crypttab} vuole l'UUID del container LUKS (\texttt{blkid /dev/md0}, \texttt{TYPE="crypto\_LUKS"}), mentre \texttt{/etc/fstab} vuole \texttt{/dev/mapper/crypt\_data} (o l'UUID del FS interno).
+  \item **Dimenticare \texttt{mdadm.conf} + \texttt{update-initramfs -u}**: dopo aver creato un RAID \texttt{mdadm}, senza aggiornare \texttt{/etc/mdadm/mdadm.conf} l'array potrebbe essere riassemblato come \texttt{/dev/md127} al riavvio.
+\end{enumerate}
+\end{frame}
+
+\begin{frame}{Riepilogo e Prossimi Passi}
+    \begin{exampleblock}{Metodo di Studio Universitario}
+        \begin{enumerate}
+            \item Rileggi la \textbf{Dispensa PDF} completa e gli appunti Markdown del capitolo.
+            \item Esegui i laboratori pratici nella cartella \texttt{labs/} del corso.
+            \item Mettiti alla prova con i quesiti in \texttt{exam\_prep/} (se presenti) e consulta i testi in \texttt{BOOKS\_FREE\_PDF/}.
+        \end{enumerate}
+    \end{exampleblock}
+\end{frame}
+
+\end{document}

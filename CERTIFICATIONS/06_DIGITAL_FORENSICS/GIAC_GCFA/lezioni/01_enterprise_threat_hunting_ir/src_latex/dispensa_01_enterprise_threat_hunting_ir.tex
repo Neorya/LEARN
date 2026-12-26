@@ -1,0 +1,200 @@
+\documentclass[11pt,a4paper]{article}
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage[italian]{babel}
+\usepackage{lmodern}
+\usepackage[margin=2.0cm, headheight=15pt]{geometry}
+\usepackage{xcolor}
+\usepackage[most]{tcolorbox}
+\usepackage{listings}
+\usepackage{fancyhdr}
+\usepackage{hyperref}
+\usepackage{booktabs}
+\usepackage{tabularx}
+\usepackage{array}
+\usepackage{enumitem}
+
+\definecolor{navy}{HTML}{0F172A}
+\definecolor{academicblue}{HTML}{1D4ED8}
+\definecolor{tealaccent}{HTML}{0F766E}
+\definecolor{warmorange}{HTML}{C2410C}
+\definecolor{dangerred}{HTML}{B91C1C}
+\definecolor{slate}{HTML}{334155}
+\definecolor{codebg}{HTML}{F8FAFC}
+\definecolor{bluebg}{HTML}{EFF6FF}
+\definecolor{tealbg}{HTML}{F0FDFA}
+\definecolor{warnbg}{HTML}{FFF7ED}
+\definecolor{redbg}{HTML}{FEF2F2}
+
+\hypersetup{colorlinks=true, linkcolor=academicblue, urlcolor=tealaccent}
+\lstset{
+    basicstyle=\ttfamily\footnotesize,
+    backgroundcolor=\color{codebg},
+    frame=single,
+    rulecolor=\color{slate!30},
+    breaklines=true,
+    columns=fullflexible,
+    keepspaces=true,
+    xleftmargin=4pt,
+    xrightmargin=4pt
+}
+
+\pagestyle{fancy}\fancyhf{}
+\fancyhead[L]{\textcolor{slate}{\small\textbf{GIAC GCFA --- Lezione 01}}}
+\fancyhead[R]{\textcolor{slate}{\small Dominio 1: Enterprise Threat Hunting \& Incident Respons...}}
+\fancyfoot[C]{\textcolor{slate}{\small Accademia LEARN --- Pagina \thepage}}
+\renewcommand{\headrulewidth}{0.4pt}
+
+\newtcolorbox{defbox}[1]{colback=bluebg, colframe=academicblue, fonttitle=\bfseries, title={#1}, arc=3pt, boxrule=0.8pt, breakable}
+\newtcolorbox{profbox}[1]{colback=tealbg, colframe=tealaccent, fonttitle=\bfseries, title={#1}, arc=3pt, boxrule=0.8pt, breakable}
+\newtcolorbox{trapbox}[1]{colback=redbg, colframe=dangerred, fonttitle=\bfseries, title={#1}, arc=3pt, boxrule=0.8pt, breakable}
+
+\setlength{\parskip}{0.5em}
+\setlength{\parindent}{0pt}
+\setlist[itemize]{leftmargin=1.4em, itemsep=2pt, topsep=3pt}
+\setlist[enumerate]{leftmargin=1.6em, itemsep=2pt, topsep=3pt}
+
+\begin{document}
+
+\begin{tcolorbox}[colback=navy, colframe=navy, coltext=white, arc=4pt, boxrule=0pt, top=11pt, bottom=11pt, left=14pt, right=14pt]
+    {\small\texttt{ACCADEMIA LEARN --- CORSO UNIVERSITARIO: GIAC GCFA}}\\[0.25cm]
+    {\LARGE\bfseries Lezione 01: Dominio 1: Enterprise Threat Hunting \& Incident Response}\\[0.25cm]
+    {\small\textcolor{cyan!70!white}{Dispensa Accademica \LaTeX/PDF $\bullet$ Sorgente: \texttt{docs/01\_enterprise\_threat\_hunting\_ir.md}}}
+\end{tcolorbox}
+
+\tableofcontents
+\vspace{0.35cm}
+
+Questo modulo copre il ciclo di risposta agli incidenti su scala enterprise, lo scoping rapido delle compromissioni, la raccolta selettiva di artefatti tramite \textbf{KAPE} e \textbf{Velociraptor}, la mappatura ad alto livello su \textbf{MITRE ATT\&CK} e le tecniche di \textbf{Threat Hunting} orientate al movimento laterale.
+
+\section{1. Metodologia di Incident Response \& Scoping su Scala}
+
+In un incidente enterprise, l'acquisizione forense completa del disco (\texttt{dd}/\texttt{E01}) su centinaia di host è spesso impraticabile nelle fasi iniziali. Il framework SANS FOR508 privilegia il \textbf{Rapid Triage \& Scoping}:
+
+\begin{lstlisting}
++--------------------+     +--------------------+     +---------------------+     +--------------------+
+| 1. Identification  | --> | 2. Rapid Triage    | --> | 3. Enterprise Scope | --> | 4. Containment &   |
+| (Alert / Hypothesis|     | (KAPE / Velocirapt)|     | (Hunt IOC / Pivot)  |     |    Remediation     |
++--------------------+     +--------------------+     +---------------------+     +--------------------+
+\end{lstlisting}
+
+\subsection{Principi Chiave dello Scoping}
+
+\begin{enumerate}
+  \item \textbf{Partire dal Patient Zero (o primo host noto)} per estrarre indicatori comportamentali (account compromessi, host sorgente/destinazione, artefatti di esecuzione).
+  \item \textbf{Pivoting orizzontale}: usare gli indicatori trovati per interrogare l'intera flotta endpoint e identificare tutti i sistemi toccati prima di avviare il contenimento.
+  \item \textbf{Contenimento coordinato}: isolare un singolo host troppo presto può allertare l'attaccante, spingendolo ad attivare meccanismi di distruzione o a spostarsi su canali secondari.
+\end{enumerate}
+
+\begin{profbox}{Nota Accademica}
+\textbf{Trappola d'esame}: L'errore più frequente nei quesiti di IR scoping è scegliere l'isolamento immediato o il reimaging del primo host compromesso prima di aver determinato l'estensione (scope) dell'intrusione nell'ambiente Active Directory.
+\end{profbox}
+
+\section{2. Raccolta Artefatti: KAPE vs Velociraptor}
+
+La scelta dello strumento dipende dalla scala, dall'accesso di rete e dalla necessità di interrogare dati live rispetto alla raccolta di file bloccati dal sistema operativo.
+
+\par\vspace{4pt}
+{\footnotesize
+\begin{tabularx}{\textwidth}{>{\raggedright\arraybackslash}p{0.24\textwidth} >{\raggedright\arraybackslash}p{0.28\textwidth} >{\raggedright\arraybackslash}X}
+\toprule
+\textbf{Caratteristica} & \textbf{\textbf{KAPE} (Kroll Artifact Parser and Extractor)} & \textbf{\textbf{Velociraptor}} \\
+\midrule
+\textbf{Architettura} & Eseguibile standalone (CLI/GUI), ideale per triage locale o via script/EDR & Client-Server scalabile su migliaia di endpoint con query VQL live \\
+\textbf{Meccanismo chiave} & \textbf{Targets} (raccolta file raw, bypass file lock NTFS) + \textbf{Modules} (parsing automatizzato) & \textbf{Artifacts} basati su \textbf{VQL} (Velociraptor Query Language) per hunting e triage \\
+\textbf{Caso d'uso ideale} & Triage rapido su singolo host o piccoli gruppi, output già parsato in CSV/JSON & Threat hunting su larga scala, ricerca IOC live, raccolta distribuita su tutta la flotta \\
+\textbf{Punto di forza} & Velocità estrema su NTFS (\texttt{\$MFT}, \texttt{\$UsnJrnl}, Event Logs, Registry Hives) & Visibilità real-time, automazione di hunt centralizzati e raccolta offline collector \\
+\bottomrule
+\end{tabularx}}
+\par\vspace{4pt}
+\subsection{Comandi CLI Principali --- KAPE}
+
+Raccolta dei principali artefatti triage Windows (\texttt{KapeTriage}) e parsing automatico con i moduli di Eric Zimmerman (\texttt{!EZParser}):
+
+\begin{lstlisting}
+# Raccolta e parsing combinato su directory di destinazione
+kape.exe --tsource C: --tdest D:\Cases\HOST01\tout --target KapeTriage ^
+         --msource D:\Cases\HOST01\tout --mdest D:\Cases\HOST01\mout --module !EZParser ^
+         --vhdx HOST01_triage
+\end{lstlisting}
+
+Flag critici da conoscere per l'esame:
+
+\begin{itemize}
+  \item \texttt{--tsource} / \texttt{--tdest}: sorgente e destinazione per i \textbf{Targets} (raccolta raw).
+  \item \texttt{--msource} / \texttt{--mdest}: sorgente e destinazione per i \textbf{Modules} (elaborazione/parsing).
+  \item \texttt{--tflush} / \texttt{--mflush}: pulisce le cartelle di destinazione prima dell'esecuzione.
+  \item \texttt{--vhdx} o \texttt{--zip}: incapsula la raccolta in un contenitore preservando l'integrità.
+\end{itemize}
+
+\subsection{Query VQL di Base --- Velociraptor}
+
+Velociraptor utilizza \textbf{VQL} (simile a SQL) per interrogare artefatti endpoint in tempo reale:
+
+\begin{lstlisting}
+-- Ricerca processi attivi con linea di comando sospetta su tutta la flotta
+SELECT Pid, Ppid, Name, CommandLine, Exe
+FROM pslist()
+WHERE CommandLine =~ "(?i)(encodedcommand|bypass|rundll32)"
+\end{lstlisting}
+
+\begin{lstlisting}
+-- Generazione di un Offline Collector Velociraptor via CLI
+velociraptor config generate -i
+velociraptor artifacts collect Windows.KapeFiles.Targets --output HOST01_collection.zip
+\end{lstlisting}
+
+\section{3. Threat Hunting \& Mappatura MITRE ATT\&CK}
+
+Il \textbf{Threat Hunting} è un processo proattivo basato su ipotesi (\textit{hypothesis-driven}), non reattivo su alert.
+
+\subsection{Ciclo Operativo di Threat Hunting}
+
+\begin{enumerate}
+  \item \textbf{Formulazione dell'ipotesi}: basata su threat intelligence, anomalie architetturali o comportamenti tipici degli avversari.
+  \item \textbf{Raccolta e normalizzazione}: estrazione mirata tramite Velociraptor, EDR o SIEM.
+  \item \textbf{Analisi per frequenza (Stacking / Least Frequency of Occurrence)}: raggruppare i dati di tutta la flotta (es. servizi installati, binary path, scheduled tasks) e ispezionare gli elementi più rari (outlier).
+  \item \textbf{Arricchimento e conversione in detection}: trasformare i pattern confermati in regole di monitoraggio continuo.
+\end{enumerate}
+
+\subsection{Tattiche MITRE ATT\&CK Prioritarie in FOR508}
+
+Per l'analisi di compromissioni enterprise, FOR508 concentra l'attenzione su tre macro-tattiche ad alto impatto investigativo:
+
+\begin{itemize}
+  \item \textbf{Initial Access \& Execution}: punto di ingresso e meccanismi di avvio di codice non autorizzato.
+  \item \textbf{Credential Access \& Lateral Movement}: acquisizione di credenziali di dominio e spostamento tra sistemi della rete interna.
+  \item \textbf{Persistence \& Defense Evasion}: mantenimento dell'accesso nel tempo e occultamento delle tracce forensi.
+\end{itemize}
+
+\section{4. Lateral Movement Hunting: Indicatori ad Alto Segnale}
+
+Quando si esegue hunting per movimento laterale in un ambiente Windows/AD, la correlazione avviene tra \textbf{host sorgente} (da cui parte la connessione) e \textbf{host destinazione} (su cui avviene l'esecuzione):
+
+\par\vspace{4pt}
+{\footnotesize
+\begin{tabularx}{\textwidth}{>{\raggedright\arraybackslash}p{0.24\textwidth} >{\raggedright\arraybackslash}p{0.28\textwidth} >{\raggedright\arraybackslash}X}
+\toprule
+\textbf{Prospettiva} & \textbf{Cosa cercare durante l'Hunt} & \textbf{Scopo Analitico} \\
+\midrule
+\textbf{Sorgente (Source Host)} & Artefatti di esecuzione recente (Prefetch, Amcache, Shimcache), connessioni in uscita verso porte amministrative interne, sessioni remote avviate & Dimostrare chi ha originato lo spostamento e quali utility sono state invocate \\
+\textbf{Destinazione (Target Host)} & Logon remoti anomali, creazione di servizi o task temporanei, nuovi processi figli di servizi di sistema & Confermare l'avvenuta esecuzione remota e identificare l'account utilizzato \\
+\textbf{Rete / Active Directory} & Ticket Kerberos anomali, picchi di autenticazione di un singolo account verso più workstation & Misurare lo scope globale della compromissione (pivoting) \\
+\bottomrule
+\end{tabularx}}
+\par\vspace{4pt}
+\begin{profbox}{Nota Accademica}
+\textbf{Trappola d'esame}: Il metodo di \textbf{Frequency Analysis (Stacking)} funziona su insiemi di dati omogenei (es. tutte le workstation dello stesso reparto). Se applicato a un singolo host isolato, perde efficacia perché non esiste una baseline con cui confrontare gli outlier.
+\end{profbox}
+
+\section{5. Checklist Rapida Dominio 1}
+
+\begin{itemize}
+  \item Distinguere quando usare \textbf{KAPE} (triage rapido su disco/host) rispetto a \textbf{Velociraptor} (hunting distribuito e query VQL live).
+  \item Ricordare la sequenza: \textbf{Identifica -> Raccogli -> Scope Enterprise -> Contieni in modo coordinato}.
+  \item Comprendere la differenza tra \textbf{Target} (copia file raw) e \textbf{Module} (esecuzione parser) in KAPE.
+  \item Applicare il \textbf{Least Frequency of Occurrence (Stacking)} per individuare outlier in servizi, processi e artefatti di esecuzione su scala.
+\end{itemize}
+
+
+\end{document}

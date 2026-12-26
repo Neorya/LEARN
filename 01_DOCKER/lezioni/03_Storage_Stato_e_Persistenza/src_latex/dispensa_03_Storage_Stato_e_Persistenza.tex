@@ -1,0 +1,169 @@
+\documentclass[11pt,a4paper]{article}
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage[italian]{babel}
+\usepackage{lmodern}
+\usepackage[margin=2.0cm, headheight=15pt]{geometry}
+\usepackage{xcolor}
+\usepackage[most]{tcolorbox}
+\usepackage{listings}
+\usepackage{fancyhdr}
+\usepackage{hyperref}
+\usepackage{booktabs}
+\usepackage{tabularx}
+\usepackage{array}
+\usepackage{enumitem}
+
+\definecolor{navy}{HTML}{0F172A}
+\definecolor{academicblue}{HTML}{1D4ED8}
+\definecolor{tealaccent}{HTML}{0F766E}
+\definecolor{warmorange}{HTML}{C2410C}
+\definecolor{dangerred}{HTML}{B91C1C}
+\definecolor{slate}{HTML}{334155}
+\definecolor{codebg}{HTML}{F8FAFC}
+\definecolor{bluebg}{HTML}{EFF6FF}
+\definecolor{tealbg}{HTML}{F0FDFA}
+\definecolor{warnbg}{HTML}{FFF7ED}
+\definecolor{redbg}{HTML}{FEF2F2}
+
+\hypersetup{colorlinks=true, linkcolor=academicblue, urlcolor=tealaccent}
+\lstset{
+    basicstyle=\ttfamily\footnotesize,
+    backgroundcolor=\color{codebg},
+    frame=single,
+    rulecolor=\color{slate!30},
+    breaklines=true,
+    columns=fullflexible,
+    keepspaces=true,
+    xleftmargin=4pt,
+    xrightmargin=4pt
+}
+
+\pagestyle{fancy}\fancyhf{}
+\fancyhead[L]{\textcolor{slate}{\small\textbf{01 DOCKER --- Lezione 04}}}
+\fancyhead[R]{\textcolor{slate}{\small Modulo 03: Storage, Gestione dello Stato e Persistenza ...}}
+\fancyfoot[C]{\textcolor{slate}{\small Accademia LEARN --- Pagina \thepage}}
+\renewcommand{\headrulewidth}{0.4pt}
+
+\newtcolorbox{defbox}[1]{colback=bluebg, colframe=academicblue, fonttitle=\bfseries, title={#1}, arc=3pt, boxrule=0.8pt, breakable}
+\newtcolorbox{profbox}[1]{colback=tealbg, colframe=tealaccent, fonttitle=\bfseries, title={#1}, arc=3pt, boxrule=0.8pt, breakable}
+\newtcolorbox{trapbox}[1]{colback=redbg, colframe=dangerred, fonttitle=\bfseries, title={#1}, arc=3pt, boxrule=0.8pt, breakable}
+
+\setlength{\parskip}{0.5em}
+\setlength{\parindent}{0pt}
+\setlist[itemize]{leftmargin=1.4em, itemsep=2pt, topsep=3pt}
+\setlist[enumerate]{leftmargin=1.6em, itemsep=2pt, topsep=3pt}
+
+\begin{document}
+
+\begin{tcolorbox}[colback=navy, colframe=navy, coltext=white, arc=4pt, boxrule=0pt, top=11pt, bottom=11pt, left=14pt, right=14pt]
+    {\small\texttt{ACCADEMIA LEARN --- CORSO UNIVERSITARIO: 01 DOCKER}}\\[0.25cm]
+    {\LARGE\bfseries Lezione 04: Modulo 03: Storage, Gestione dello Stato e Persistenza I/O}\\[0.25cm]
+    {\small\textcolor{cyan!70!white}{Dispensa Accademica \LaTeX/PDF $\bullet$ Sorgente: \texttt{docs/03\_Storage\_Stato\_e\_Persistenza.md}}}
+\end{tcolorbox}
+
+\tableofcontents
+\vspace{0.35cm}
+
+\begin{profbox}{Nota Accademica}
+\textbf{Obiettivo per il System Designer}: Uno dei principi cardine del Cloud-Native System Design è che \textbf{i container sono unità di calcolo effimere e sostituibili, ma lo stato (i dati) ha una gravità propria}. Capire come il kernel gestisce l'I/O su disco nei container è essenziale per evitare perdite di dati, colli di bottiglia prestazionali del Copy-on-Write e problemi di permessi (UID/GID) su database e storage condivisi.
+\end{profbox}
+
+\section{1. Perché non devi MAI scrivere dati importanti nel Layer del Container}
+
+Come abbiamo visto nel Modulo 01, ogni container dispone di un layer scrivibile (\texttt{upperdir} di \texttt{overlay2}). Perché scrivere database, log pesanti o upload degli utenti in questo layer è un \textbf{grave anti-pattern architetturale}?
+
+\begin{enumerate}
+  \item \textbf{Ciclo di vita accoppiato al container (Ephemerality)}: Quando aggiorni l'applicazione in produzione, il pattern corretto è **distruggere il vecchio container (\texttt{docker rm}) e avviarne uno nuovo** dalla nuova immagine. Tutto ciò che si trovava nell'\texttt{upperdir} viene \textbf{eliminato per sempre}.
+  \item **Penalità di Performance I/O del Copy-on-Write (\texttt{copy\_up} \& Metadata Overhead)**: \texttt{overlay2} è un filesystem \textit{unione} progettato per leggere file statici, non per carichi di lavoro transazionali intensivi (come i file WAL di PostgreSQL o gli SSTable di RocksDB/Cassandra). Ogni volta che modifichi per la prima volta un file preesistente, il kernel esegue \texttt{copy\_up} dell'intero file. Inoltre, le chiamate \texttt{fsync()} e la gestione degli inode su un UnionFS introducono latenza aggiuntiva rispetto al filesystem nativo (\texttt{ext4} o \texttt{xfs}) dell'host.
+  \item **Saturazione del Disco Host (\texttt{/var/lib/docker})**: Se un container scrive gigabyte di file temporanei o log nell'\texttt{upperdir}, consuma lo spazio della partizione di root dell'host (\texttt{/var/lib/docker/overlay2}), rischiando di mandare in crash l'intero nodo (\textbf{Disk Pressure Eviction}).
+\end{enumerate}
+
+\section{2. Le Tre Astrazioni di Storage in Docker: Volumes vs Bind Mounts vs \texttt{tmpfs}}
+
+Per bypassare completamente \texttt{overlay2} e ottenere prestazioni I/O \textbf{native (identiche al bare-metal)}, Docker offre tre meccanismi di mount che iniettano una directory o una porzione di RAM direttamente nel mount namespace del container:
+
+\subsection{Matrice Decisionale per System Designer}
+
+\par\vspace{4pt}
+{\footnotesize
+\begin{tabularx}{\textwidth}{>{\raggedright\arraybackslash}p{0.20\textwidth} >{\raggedright\arraybackslash}p{0.22\textwidth} >{\raggedright\arraybackslash}p{0.24\textwidth} >{\raggedright\arraybackslash}X}
+\toprule
+\textbf{Caratteristica} & \textbf{Named Volumes (\texttt{type=volume})} & \textbf{Bind Mounts (\texttt{type=bind})} & \textbf{\texttt{tmpfs} Mounts (\texttt{type=tmpfs})} \\
+\midrule
+\textbf{Dove risiedono i dati sull'host} & Gestiti da Docker in \texttt{/var/lib/docker/volumes/<name>/\_data} (o su storage remoto via Volume Plugin CSI/NFS/EBS). & Un percorso arbitrario specifico del filesystem host (es. \texttt{/etc/nginx/nginx.conf} o \texttt{./src}). & \textbf{Solo nella RAM dell'host} (non tocca mai l'SSD/disco fisico). \\
+\textbf{Accoppiamento con l'Host} & \textbf{Disaccoppiato}: il manifesto non dipende dalla struttura delle directory dell'host. & \textbf{Fortemente accoppiato}: richiede che quel path esista e abbia la struttura attesa sull'host. & Nessun accoppiamento col disco; consuma RAM del nodo. \\
+\textbf{Comportamento su Directory Pre-popolata nell'Immagine} & Se monti un \textbf{nuovo volume vuoto} su una directory dell'immagine che contiene già file, Docker \textbf{copia automaticamente} quei file nel volume! & \textbf{Sovrascrive/nasconde} sempre il contenuto della directory dell'immagine con quello della cartella host (anche se vuota!). & Nasconde sempre la directory sottostante con una cartella vuota in RAM. \\
+\textbf{Supporto Driver Remoti / Cloud} & \textbf{Sì} (driver per NFS, AWS EBS/EFS, Ceph, GlusterFS). & \textbf{No} (solo a livello di mount OS dell'host). & \textbf{No}. \\
+\textbf{Casi d'Uso Ideali in System Design} & \textbf{Database in produzione/staging} (\texttt{Postgres}, \texttt{MySQL}, \texttt{Redis}, \texttt{Kafka}), stato applicativo persistente, condivisione dati tra container (es. Sidecar). & \textbf{Sviluppo locale} (live-reload del codice sorgente), iniezione di singoli file di configurazione dall'host, accesso a socket specifici (\texttt{/var/run/docker.sock} con estrema cautela!). & \textbf{Segreti in memoria}, chiavi crittografiche temporanee, file \texttt{.pid}, socket Unix, scratch space ad altissima velocità, directory \texttt{/tmp} quando il container ha \texttt{--read-only}. \\
+\bottomrule
+\end{tabularx}}
+\par\vspace{4pt}
+\begin{profbox}{Nota del Professore}
+**Sintassi CLI/Compose Raccomandata (\texttt{--mount} vs \texttt{-v})**:
+
+Usa sempre la sintassi esplicita \texttt{--mount} (o la sintassi estesa in Compose) invece del vecchio \texttt{-v}.
+
+Perché? Se fai un errore di battitura con \texttt{-v /percorso/sbagliato:/app/config}, Docker \textbf{crea silenziosamente una directory vuota} \texttt{/percorso/sbagliato} sull'host (come utente \texttt{root}!) e la monta sopra \texttt{/app/config}, facendoti perdere ore di debugging. Con \texttt{--mount type=bind,source=/percorso/sbagliato,target=/app/config}, Docker restituisce immediatamente un errore chiaro se il file sorgente non esiste.
+\end{profbox}
+
+\section{3. Il Problema Critico dei Permessi (UID / GID Mismatch)}
+
+Uno dei problemi più frequenti quando si passa dallo sviluppo alla produzione riguarda i permessi sui volumi e sui bind mounts.
+
+\textbf{Come funziona sotto il cofano}: Il kernel Linux \textbf{non conosce i nomi utente} (\texttt{postgres}, \texttt{node}, \texttt{appuser}); il kernel controlla i permessi sui file esclusivamente tramite i numeri interi \textbf{UID (User ID)} e \textbf{GID (Group ID)} salvati nell'inode del file.
+
+\begin{itemize}
+  \item Se dentro il container la tua applicazione gira per sicurezza come utente non-root con \texttt{UID 1001} (\texttt{USER 1001:1001}),
+  \item Ma la directory montata dall'host (o il volume) appartiene a \texttt{root} (\texttt{UID 0:0}) con permessi \texttt{0755} (\texttt{rwxr-xr-x}),
+  \item Quando il container tenta di scrivere nel volume, il kernel restituisce **\texttt{EACCES: Permission denied}**!
+\end{itemize}
+
+\subsection{3 Soluzioni Architetturali per Risolvere i Permessi}
+
+\begin{enumerate}
+  \item **Inizializzazione tramite \texttt{chown} nel \texttt{Dockerfile} (Per Named Volumes)**: Ricorda che quando un Named Volume nuovo viene montato per la prima volta su una directory del container, eredita proprietario e permessi di quella directory nell'immagine!
+\end{enumerate}
+
+\begin{lstlisting}
+   RUN groupadd -g 10001 appgroup && useradd -u 10001 -g appgroup -m appuser \
+       && mkdir -p /var/lib/myapp/data \
+       && chown -R 10001:10001 /var/lib/myapp/data
+   USER 10001:10001
+\end{lstlisting}
+
+\begin{enumerate}
+  \item *\textit{Pattern }Init Container\textit{ (Il pattern standard in Docker Compose e Kubernetes)}*: Prima di avviare il servizio principale (che gira come utente non privilegiato \texttt{10001:10001}), un piccolo container effimero \texttt{init-permissions} monta lo stesso volume, imposta \texttt{chown -R 10001:10001 /data} ed esce con codice \texttt{0}. Il servizio principale parte solo dopo che l'init container ha completato (\texttt{condition: service\_completed\_successfully}).
+  \item \textbf{Allineamento UID/GID nei Bind Mounts di Sviluppo}: Passare \texttt{user: "\$\{UID:-1000\}:\$\{GID:-1000\}"} in \texttt{docker-compose.yml} durante lo sviluppo locale in modo che i file creati dal container nella cartella del progetto appartengano al tuo utente Linux locale e non a \texttt{root}.
+\end{enumerate}
+
+\section{4. Progettare Workload Stateful (Database) in Container}
+
+Una domanda classica nelle \textbf{System Design Interviews}: \textit{"Dobbiamo eseguire il nostro database PostgreSQL/MySQL dentro un container Docker o su un servizio gestito / VM dedicata?"}
+
+\subsection{Quando ha senso e come farlo correttamente}
+
+I database in container funzionano a prestazioni quasi identiche al bare-metal \textbf{a condizione di rispettare 5 regole ferree}:
+
+\begin{enumerate}
+  \item \textbf{Volume Dedicato Obbligatorio (Mai su OverlayFS)}: La \texttt{PGDATA} (\texttt{/var/lib/postgresql/data}) deve sempre risiedere su un Named Volume o Block Storage montato direttamente (\texttt{ext4} o \texttt{xfs} con \texttt{noatime}).
+  \item **Allineamento della Record Size / Block Size e Shared Memory (\texttt{/dev/shm})\textbf{: Di default, Docker assegna solo }64 MB** alla partizione di memoria condivisa \texttt{/dev/shm} di ogni container! PostgreSQL utilizza intensivamente \texttt{/dev/shm} per le query parallele (\textit{Parallel Hash Join}, \textit{Parallel Seq Scan}). Se una query complessa richiede più di 64 MB di shared memory in un container Docker con impostazioni di default, PostgreSQL fallisce con: \texttt{ERROR: could not resize shared memory segment "/PostgreSQL.xxx" to ...: No space left on device}. \textit{ }\textit{Fix Architetturale}*: In produzione per container Postgres, imposta sempre \texttt{shm\_size: '512mb'} (o superiore, in base a \texttt{shared\_buffers} e \texttt{work\_mem}) in Docker Compose / \texttt{docker run --shm-size=512m}!
+  \item **Gestione dei Segnali e Graceful Shutdown (\texttt{STOPSIGNAL})**: Un database deve effettuare il flush dei buffer in memoria e scrivere un checkpoint nel Write-Ahead Log (WAL) prima di chiudersi. Assicurati che \texttt{stop\_grace\_period} nel \texttt{docker-compose.yml} sia sufficientemente lungo (es. \texttt{30s} o \texttt{60s}) per evitare che Docker invii \texttt{SIGKILL} dopo 10 secondi durante un checkpoint pesante, costringendo il database a un lungo \textit{crash recovery} al riavvio.
+  \item \textbf{Concorrenza e Lock Exclusivo sul Volume}: I file di dati di un RDBMS (Postgres, MySQL) \textbf{non possono essere montati contemporaneamente in scrittura da due container diversi} (corruzione immediata del database!). Se vuoi scalare le letture, non avviare due container sullo stesso volume: avvia un secondo container con il \textbf{proprio volume separato} configurato in \textbf{Streaming Replication} (Primary -> Read Replica).
+  \item \textbf{Backup Atomici (Mai copiare i file grezzi a caldo!)}: Copiare i file di \texttt{/var/lib/docker/volumes/pg\_data/\_data} mentre il database è attivo produce un backup corrotto e inutilizzabile (perché parte delle transazioni è in RAM e nel WAL). \textit{ }\textit{Come fare backup corretti}\textit{: } \textit{Logico}: \texttt{docker exec db-postgres pg\_dump -U postgres -Fc mydb > backup.dump} \textit{ }Fisico a caldo*: \texttt{pg\_basebackup} o snapshot atomico a livello di Block Storage / LVM / ZFS.
+\end{enumerate}
+
+\section{5. Architettura Stateless vs Stateful: La Regola della Scalabilità Orizzontale}
+
+In qualità di System Designer, il tuo obiettivo è \textbf{spingere lo stato ai confini dell'architettura} (nei nodi Database, Object Storage compatibile S3 e Cache distribuita Redis), mantenendo i tuoi \textbf{container applicativi 100\% Stateless}.
+
+\subsection{Checklist "Stateless Container" per il System Designer}
+
+\begin{itemize}
+  \item  \textbf{Dove salvi le sessioni utente?} Non in memoria locale del processo o in \texttt{/tmp/sessions} del container (altrimenti se il load balancer manda la seconda richiesta al Container \#2, l'utente viene sloggato!). ->  Salvale in \textbf{Redis} o usa token \textbf{JWT stateless}.
+  \item  \textbf{Dove salvi i file caricati dagli utenti (avatar, fatture PDF)?} Non in una cartella \texttt{./uploads} dentro il container! ->  Inviali tramite API a un \textbf{Object Storage (S3 / MinIO)} o, su singolo nodo, monta un \textbf{Named Volume condiviso} dedicato solo agli upload.
+  \item  \textbf{Dove scrivi i log applicativi?} Non su file \texttt{/var/log/app.log} dentro il container! ->  Scrivi log strutturati (JSON) direttamente su **\texttt{stdout} / \texttt{stderr}*\textit{ (principio XI della }12-Factor App*), lasciando al logging driver o a un collector Sidecar/Daemon il compito di raccoglierli e ruotarli.
+\end{itemize}
+
+
+\end{document}

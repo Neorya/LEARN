@@ -1,0 +1,253 @@
+\documentclass[11pt,a4paper]{article}
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage[italian]{babel}
+\usepackage{lmodern}
+\usepackage[margin=2.0cm, headheight=15pt]{geometry}
+\usepackage{xcolor}
+\usepackage[most]{tcolorbox}
+\usepackage{listings}
+\usepackage{fancyhdr}
+\usepackage{hyperref}
+\usepackage{booktabs}
+\usepackage{tabularx}
+\usepackage{array}
+\usepackage{enumitem}
+
+\definecolor{navy}{HTML}{0F172A}
+\definecolor{academicblue}{HTML}{1D4ED8}
+\definecolor{tealaccent}{HTML}{0F766E}
+\definecolor{warmorange}{HTML}{C2410C}
+\definecolor{dangerred}{HTML}{B91C1C}
+\definecolor{slate}{HTML}{334155}
+\definecolor{codebg}{HTML}{F8FAFC}
+\definecolor{bluebg}{HTML}{EFF6FF}
+\definecolor{tealbg}{HTML}{F0FDFA}
+\definecolor{warnbg}{HTML}{FFF7ED}
+\definecolor{redbg}{HTML}{FEF2F2}
+
+\hypersetup{colorlinks=true, linkcolor=academicblue, urlcolor=tealaccent}
+\lstset{
+    basicstyle=\ttfamily\footnotesize,
+    backgroundcolor=\color{codebg},
+    frame=single,
+    rulecolor=\color{slate!30},
+    breaklines=true,
+    columns=fullflexible,
+    keepspaces=true,
+    xleftmargin=4pt,
+    xrightmargin=4pt
+}
+
+\pagestyle{fancy}\fancyhf{}
+\fancyhead[L]{\textcolor{slate}{\small\textbf{AZURE IOT DEVELOPER AZ220 --- Lezione 05}}}
+\fancyhead[R]{\textcolor{slate}{\small Capitolo 5 --- Sicurezza, Monitoraggio \& Troubleshooting ...}}
+\fancyfoot[C]{\textcolor{slate}{\small Accademia LEARN --- Pagina \thepage}}
+\renewcommand{\headrulewidth}{0.4pt}
+
+\newtcolorbox{defbox}[1]{colback=bluebg, colframe=academicblue, fonttitle=\bfseries, title={#1}, arc=3pt, boxrule=0.8pt, breakable}
+\newtcolorbox{profbox}[1]{colback=tealbg, colframe=tealaccent, fonttitle=\bfseries, title={#1}, arc=3pt, boxrule=0.8pt, breakable}
+\newtcolorbox{trapbox}[1]{colback=redbg, colframe=dangerred, fonttitle=\bfseries, title={#1}, arc=3pt, boxrule=0.8pt, breakable}
+
+\setlength{\parskip}{0.5em}
+\setlength{\parindent}{0pt}
+\setlist[itemize]{leftmargin=1.4em, itemsep=2pt, topsep=3pt}
+\setlist[enumerate]{leftmargin=1.6em, itemsep=2pt, topsep=3pt}
+
+\begin{document}
+
+\begin{tcolorbox}[colback=navy, colframe=navy, coltext=white, arc=4pt, boxrule=0pt, top=11pt, bottom=11pt, left=14pt, right=14pt]
+    {\small\texttt{ACCADEMIA LEARN --- CORSO UNIVERSITARIO: AZURE IOT DEVELOPER AZ220}}\\[0.25cm]
+    {\LARGE\bfseries Lezione 05: Capitolo 5 --- Sicurezza, Monitoraggio \& Troubleshooting IoT}\\[0.25cm]
+    {\small\textcolor{cyan!70!white}{Dispensa Accademica \LaTeX/PDF $\bullet$ Sorgente: \texttt{docs/05\_security\_monitoring\_troubleshooting.md}}}
+\end{tcolorbox}
+
+\tableofcontents
+\vspace{0.35cm}
+
+\begin{profbox}{Nota Accademica}
+\textbf{Peso d'esame AZ-220}: \textasciitilde{}15--20\% (Implement Security, Monitoring \& Troubleshooting)
+\end{profbox}
+
+La sicurezza nelle soluzioni IoT copre l'intero ciclo di vita: hardware del dispositivo, trasporto TLS, autenticazione e controllo accessi sul cloud, isolamento di rete, rilevamento minacce OT/IoT e diagnostica rapida degli errori di connessione.
+
+\section{1. Autenticazione e Autorizzazione su IoT Hub (SAS vs X.509 vs RBAC)}
+
+\subsection{A. Autenticazione dei Dispositivi (Data Plane)}
+
+\begin{enumerate}
+  \item \textbf{Symmetric Key (SAS Token)}: chiave condivisa (Primary/Secondary per rotazione zero-downtime). Il dispositivo genera un token SAS temporaneo (\texttt{SharedAccessSignature sr=...\&sig=...\&se=<expiry>}). Semplice, ma rischioso se la chiave viene estratta.
+  \item \textbf{X.509 Self-Signed (Thumbprint)}: il certificato del dispositivo è firmato autonomamente e il suo SHA-256 thumbprint è registrato in IoT Hub. Adatto a piccoli lotti/test.
+  \item \textbf{X.509 CA-Signed (Consigliato in produzione)}: il certificato leaf del dispositivo è firmato da una CA caricata e verificata (PoP) su IoT Hub/DPS. Permette la rotazione dei certificati senza aggiornare IoT Hub.
+\end{enumerate}
+
+\subsection{B. Autorizzazione del Backend Cloud (Service Plane): Shared Access Policies vs Microsoft Entra ID (RBAC)}
+
+IoT Hub definisce 5 permessi granulari:
+
+\begin{itemize}
+  \item \texttt{RegistryRead} / \texttt{RegistryWrite}: lettura/scrittura sull'Identity Registry e Device Twins.
+  \item \texttt{ServiceConnect}: invio C2D, invocazione Direct Methods, ricezione telemetria D2C.
+  \item \texttt{DeviceConnect}: connessione come dispositivo.
+\end{itemize}
+
+\par\vspace{4pt}
+{\footnotesize
+\begin{tabularx}{\textwidth}{>{\raggedright\arraybackslash}p{0.24\textwidth} >{\raggedright\arraybackslash}p{0.28\textwidth} >{\raggedright\arraybackslash}X}
+\toprule
+\textbf{Policy Predefinita IoT Hub} & \textbf{Permessi Inclusi} & \textbf{Uso Consigliato} \\
+\midrule
+**\texttt{iothubowner}** & Tutti (\texttt{RegistryRead}, \texttt{RegistryWrite}, \texttt{ServiceConnect}, \texttt{DeviceConnect}) & Solo amministrazione / setup iniziale \\
+**\texttt{service}** & \texttt{ServiceConnect} & Backend che invia C2D / Direct Methods \\
+**\texttt{device}** & \texttt{DeviceConnect} & Solo connessioni device (raramente usata; preferire credenziali per-device) \\
+**\texttt{registryRead}** & \texttt{RegistryRead} & Dashboard / audit in sola lettura \\
+**\texttt{registryReadWrite}** & \texttt{RegistryRead}, \texttt{RegistryWrite} & Servizi di provisioning/gestione flotta \\
+\bottomrule
+\end{tabularx}}
+\par\vspace{4pt}
+\begin{profbox}{Nota Accademica}
+\textbf{Trappola d'esame}: Per applicare il principio del \textbf{Least Privilege} eliminando del tutto le chiavi condivise (Shared Access Policies) per servizi cloud (es. Azure Functions, Stream Analytics, Web App), si usa \textbf{Microsoft Entra ID (Azure AD) RBAC} con \textbf{Managed Identity} (ruoli: \texttt{IoT Hub Data Contributor}, \texttt{IoT Hub Data Reader}, \texttt{IoT Hub Registry Contributor}) e si disabilita \texttt{disableLocalAuth = true} sull'IoT Hub!
+\end{profbox}
+
+\section{2. Isolamento di Rete: Private Endpoints, IP Filter \& VNet Integration}
+
+Per ambienti regolamentati dove il traffico IoT \textbf{non deve transitare su Internet pubblico}:
+
+\begin{itemize}
+  \item \textbf{Azure Private Link / Private Endpoint}: assegna un \textbf{IP privato} della propria Azure VNet all'IoT Hub (e a DPS). Il traffico da on-premises (via ExpressRoute o VPN Site-to-Site) raggiunge IoT Hub interamente sul backbone privato Microsoft.
+  \item Richiede \textbf{Private DNS Zone} \texttt{privatelink.azure-devices.net} (e \texttt{privatelink.servicebus.windows.net} per il built-in Event Hubs endpoint!).
+  \item Impostare \texttt{publicNetworkAccess = Disabled} per bloccare l'endpoint pubblico.
+  \item \textbf{IP Filter Rules}: whitelist/blacklist di range CIDR IPv4 (max 100 regole) sul firewall pubblico di IoT Hub (utile quando non si usa Private Link).
+  \item \textbf{Trusted Microsoft Services}: quando si blocca l'accesso pubblico su Storage Account o Event Hubs di destinazione del Message Routing, abilitare \textbf{Managed Identity} su IoT Hub + flag \textbf{"Allow trusted Microsoft services"} per consentire al routing di scrivere senza esporre lo Storage.
+\end{itemize}
+
+\begin{lstlisting}
+# Disabilitare l'accesso pubblico e abilitare Private Endpoint su IoT Hub
+az iot hub update \
+  --name ih-prod-eu-01 \
+  --resource-group rg-iot-prod \
+  --set properties.publicNetworkAccess=Disabled
+
+az network private-endpoint create \
+  --name pe-iothub-prod \
+  --resource-group rg-iot-prod \
+  --vnet-name vnet-ot-eu \
+  --subnet snet-private-endpoints \
+  --private-connection-resource-id "$IOTHUB_RESOURCE_ID" \
+  --group-id iotHub \
+  --connection-name conn-pe-iothub
+\end{lstlisting}
+
+\section{3. Microsoft Defender for IoT}
+
+\textbf{Microsoft Defender for IoT} offre protezione unificata sia per dispositivi \textbf{Enterprise IoT / OT} (impianti industriali, PLC, SCADA) sia per \textbf{IoT Device Builders} (dispositivi Linux/RTOS connessi a IoT Hub).
+
+\par\vspace{4pt}
+{\footnotesize
+\begin{tabularx}{\textwidth}{>{\raggedright\arraybackslash}p{0.24\textwidth} >{\raggedright\arraybackslash}p{0.28\textwidth} >{\raggedright\arraybackslash}X}
+\toprule
+\textbf{Modalità} & \textbf{Come funziona} & \textbf{Target} \\
+\midrule
+\textbf{Agentless (OT Network Sensor)} & Appliance fisica/virtuale collegata a una porta \textbf{SPAN / Mirror / TAP} dello switch industriale. Analisi \textbf{passiva} (zero impatto su PLC legacy) con Deep Packet Inspection (Modbus, DNP3, S7comm, BACnet, OPC-UA). & Impianti industriali brownfield / reti OT (Purdue Level 0--3) \\
+\textbf{Agent-Based (Micro Agent)} & Micro-agent leggero (\texttt{defender-iot-micro-agent} su Linux/RTOS o modulo Edge) che invia eventi di sicurezza tramite IoT Hub (login SSH falliti, porte aperte, processi anomali, baseline CIS). & Nuovi dispositivi IoT/Edge gestiti su Azure IoT Hub \\
+\bottomrule
+\end{tabularx}}
+\par\vspace{4pt}
+\begin{itemize}
+  \item \textbf{Custom Security Alerts}: configurabili nel \textbf{Device Twin} del modulo/agent (es. soglia massima di connessioni outbound, lista processi consentiti, fallimenti di login SSH).
+  \item \textbf{Integrazione SIEM}: connettore nativo verso \textbf{Microsoft Sentinel} per correlare incidenti IT + OT.
+\end{itemize}
+
+\section{4. Azure Monitor, Diagnostic Settings \& Distributed Tracing}
+
+\subsection{Metriche Chiave di IoT Hub da Monitorare}
+
+\begin{itemize}
+  \item \texttt{d2c.telemetry.ingress.success} vs \texttt{d2c.telemetry.ingress.allProtocol} (messaggi ricevuti).
+  \item \texttt{d2c.telemetry.egress.dropped} / \texttt{d2c.telemetry.egress.orphaned} (messaggi persi nel routing o senza rotta valida!).
+  \item \texttt{Total number of messages used} (monitorare rispetto alla quota giornaliera del tier S1/S2/S3 per prevenire \texttt{403002 IoTHubQuotaExceeded}).
+  \item \texttt{Connected devices} e \texttt{Total devices}.
+  \item \texttt{c2d.commands.egress.expired} (comandi C2D scaduti prima che il device tornasse online).
+\end{itemize}
+
+\subsection{Diagnostic Settings (Resource Logs)}
+
+Di default i log dettagliati di IoT Hub sono \textbf{disabilitati}. Per fare troubleshooting serio vanno abilitati tramite \textbf{Diagnostic Settings} verso \textbf{Log Analytics Workspace}, \textbf{Storage Account} o \textbf{Event Hubs}:
+
+\begin{itemize}
+  \item \texttt{Connections}: log di connessione/disconnessione dei dispositivi (fondamentale per errori \texttt{401003} / TLS).
+  \item \texttt{DeviceTelemetry}: errori di ingestion telemetria.
+  \item \texttt{Routes}: errori di valutazione query di routing o endpoint irraggiungibili.
+  \item \texttt{C2DCommands}, \texttt{DeviceStreams}, \texttt{FileUploadOperations}.
+\end{itemize}
+
+\begin{lstlisting}
+# Abilitare Diagnostic Logs di IoT Hub verso Log Analytics Workspace
+az monitor diagnostic-settings create \
+  --name diag-iothub-prod \
+  --resource "$IOTHUB_RESOURCE_ID" \
+  --workspace "$LOG_ANALYTICS_WS_ID" \
+  --logs '[
+    {"category":"Connections","enabled":true},
+    {"category":"DeviceTelemetry","enabled":true},
+    {"category":"Routes","enabled":true}
+  ]' \
+  --metrics '[{"category":"AllMetrics","enabled":true}]'
+\end{lstlisting}
+
+\subsection{Query KQL in Log Analytics per Analizzare Disconnessioni Dispositivi}
+
+\begin{lstlisting}
+AzureDiagnostics
+| where ResourceProvider == "MICROSOFT.DEVICES" and Category == "Connections"
+| where Level == "Error"
+| summarize ErrorCount = count() by ResultType, ResultDescription, OperationName, bin(TimeGenerated, 15m)
+| order by ErrorCount desc
+\end{lstlisting}
+
+\section{5. Azure IoT Hub Device Streams (Preview)}
+
+\textbf{Device Streams} crea un \textbf{tunnel TCP sicuro e bidirezionale} (su porta \texttt{443} WebSockets in uscita sia dal device che dal servizio client) attraverso IoT Hub, senza aprire alcuna porta inbound sul firewall del sito remoto!
+
+\begin{itemize}
+  \item \textbf{Caso d'uso}: accesso remoto \textbf{SSH (porta 22)} o \textbf{RDP (porta 3389)} su un dispositivo Edge/IoT dietro NAT/firewall aziendale per manutenzione e troubleshooting.
+  \item \textbf{Requisito}: disponibile solo su \textbf{IoT Hub Standard Tier} (no Basic).
+\end{itemize}
+
+\section{6. Tabella di Troubleshooting: Codici Errore MQTT / AMQP / IoT Hub}
+
+Questa tabella è oro puro per le domande di troubleshooting di AZ-220:
+
+\par\vspace{4pt}
+{\footnotesize
+\begin{tabularx}{\textwidth}{>{\raggedright\arraybackslash}p{0.20\textwidth} >{\raggedright\arraybackslash}p{0.22\textwidth} >{\raggedright\arraybackslash}p{0.24\textwidth} >{\raggedright\arraybackslash}X}
+\toprule
+\textbf{Codice Errore} & \textbf{Nome Ufficiale} & \textbf{Causa Principale} & \textbf{Risoluzione} \\
+\midrule
+**\texttt{401003}** & \texttt{IoTHubUnauthorized} & SAS token scaduto, clock skew > 15 min sul device, chiave/certificato errato o device disabilitato & Sincronizzare \textbf{NTP} sul device, rigenerare SAS token, verificare stato \texttt{enabled} nell'Identity Registry \\
+**\texttt{403002}** & \texttt{IoTHubQuotaExceeded} & Superata la quota giornaliera di messaggi del tier (es. > 400.000/giorno su S1 1 unità) & Aumentare il numero di \textbf{unità} (\texttt{--unit}) o fare upgrade del tier (S1$\rightarrow$S2); verificare loop di telemetria anomali \\
+**\texttt{404001}** & \texttt{DeviceNotFound} & Il \texttt{deviceId} non esiste nell'Identity Registry di questo IoT Hub & Registrare il dispositivo o verificare l'hostname IoT Hub assegnato da DPS \\
+**\texttt{404103}** & \texttt{DeviceNotOnline} & Invocato un \textbf{Direct Method} su un dispositivo offline o connesso solo via HTTPS & Verificare che il device sia connesso via \textbf{MQTT/AMQP} e abbia sottoscritto \texttt{\$iothub/methods/POST/\#} \\
+**\texttt{409001}** & \texttt{DeviceAlreadyExists} & Tentativo di creare un deviceId già presente & Usare update/upsert o verificare collisione \texttt{registrationId} \\
+**\texttt{412001}** & \texttt{PreconditionFailed} & Conflitto di \textbf{ETag} (concorrenza ottimistica) durante aggiornamento Device Twin & Rileggere il Twin aggiornato e riprovare l'update con il nuovo \texttt{etag} (o usare \texttt{*} per forzare) \\
+**\texttt{429001}** & \texttt{ThrottlingException} & Superati i limiti di throttling al secondo (operazioni/sec su Registry, Twin o D2C) & Implementare \textbf{Exponential Backoff with Jitter} nei retry SDK; scalare le unità IoT Hub \\
+**\texttt{504101}** & \texttt{GatewayTimeout} & Il dispositivo ha ricevuto il Direct Method ma non ha risposto entro il timeout (5--300s) & Ottimizzare l'handler del metodo sul device (operazioni lunghe vanno fatte asincrone + reported properties) \\
+\bottomrule
+\end{tabularx}}
+\par\vspace{4pt}
+\begin{profbox}{Nota Accademica}
+\textbf{Trappola d'esame}: Se un gruppo di dispositivi embedded in campo inizia improvvisamente a ricevere **\texttt{401003 IoTHubUnauthorized}\textbf{ dopo un riavvio senza batteria RTC, la causa più probabile è il }Clock Skew\textbf{ (orologio locale disallineato che rende i SAS token immediatamente scaduti). Soluzione: configurare }NTP** sul dispositivo.
+\end{profbox}
+
+\section{7. Riepilogo Rapido per l'Esame}
+
+\begin{itemize}
+  \item \textbf{Sicurezza produzione}: X.509 CA-Signed per i device; \textbf{Managed Identity + RBAC} (con \texttt{disableLocalAuth=true}) per i backend cloud.
+  \item \textbf{Traffico privato}: Private Endpoint + Private DNS Zone (\texttt{privatelink.azure-devices.net}) + \texttt{publicNetworkAccess=Disabled}.
+  \item \textbf{Defender for IoT}: \textbf{Agentless (SPAN/TAP)} per reti OT/PLC; \textbf{Micro Agent} per device Linux/Edge gestiti.
+  \item \textbf{SSH/RDP dietro NAT senza porte inbound}: \textbf{IoT Hub Device Streams} (porta 443 in uscita).
+  \item \textbf{Errori top}: \texttt{401003} (auth/NTP), \texttt{403002} (quota giornaliera), \texttt{404103} (Direct Method offline), \texttt{429001} (throttling $\rightarrow$ exponential backoff).
+\end{itemize}
+
+
+\end{document}

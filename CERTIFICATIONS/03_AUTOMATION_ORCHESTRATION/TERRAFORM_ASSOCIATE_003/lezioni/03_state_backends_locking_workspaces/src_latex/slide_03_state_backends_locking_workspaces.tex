@@ -1,0 +1,367 @@
+\documentclass[aspectratio=169,10pt]{beamer}
+\usetheme{Madrid}
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage[italian]{babel}
+\usepackage{lmodern}
+\usepackage{booktabs}
+\usepackage{tabularx}
+\usepackage{array}
+\usepackage{xcolor}
+\usepackage{listings}
+
+\definecolor{navy}{HTML}{0F172A}
+\definecolor{academicblue}{HTML}{1D4ED8}
+\definecolor{tealaccent}{HTML}{0F766E}
+\definecolor{warmorange}{HTML}{C2410C}
+\definecolor{softbg}{HTML}{F1F5F9}
+
+\setbeamercolor{palette primary}{bg=navy,fg=white}
+\setbeamercolor{palette secondary}{bg=academicblue,fg=white}
+\setbeamercolor{palette tertiary}{bg=tealaccent,fg=white}
+\setbeamercolor{structure}{fg=academicblue}
+\setbeamercolor{frametitle}{bg=navy,fg=white}
+\setbeamercolor{title}{bg=navy,fg=white}
+\setbeamercolor{block title}{bg=academicblue,fg=white}
+\setbeamercolor{block body}{bg=softbg,fg=black}
+\setbeamercolor{block title example}{bg=tealaccent,fg=white}
+\setbeamercolor{block title alerted}{bg=warmorange,fg=white}
+\setbeamertemplate{navigation symbols}{}
+
+\lstset{
+    basicstyle=\ttfamily\scriptsize,
+    backgroundcolor=\color{softbg},
+    frame=single,
+    rulecolor=\color{navy!25},
+    breaklines=true,
+    columns=fullflexible
+}
+
+\title[TERRAFORM ASSOCIATE 003 --- Lez. 03]{Lezione 03: Capitolo 03 --- State Management, Backend Remoti, Locking, Workspaces e Segreti}
+\subtitle{Corso Universitario --- TERRAFORM ASSOCIATE 003}
+\author[Accademia LEARN]{Accademia LEARN}
+\institute[LEARN]{Materiale Didattico Ufficiale}
+\date{A.A. 2026/2027}
+
+\begin{document}
+
+\begin{frame}
+    \titlepage
+\end{frame}
+
+\begin{frame}{Agenda della Lezione 03}
+    \begin{enumerate}
+        \item 1. Perché Esiste il State File (\texttt{terraform.tfstate})?
+        \item 2. Anatomia Interna di \texttt{terraform.tfstate}
+        \item 3. Local Backend vs Remote Backends
+        \item 4. State Locking e Risoluzione dei Blocchi Orfani
+        \item 5. Condividere Dati tra Configurazioni: \texttt{terraform\_remote\_state} Data Source
+        \item 6. CLI Workspaces
+        \item 7. Secret Management Best Practices
+        \item 8. Trappole d'Esame (Exam Traps --- Dominio 7)
+    \end{enumerate}
+\end{frame}
+
+\begin{frame}[fragile,allowframebreaks]{Inquadramento e Obiettivi}
+\begin{exampleblock}{Nota Accademica}
+\textbf{Dominio Ufficiale Coperto:}\\ - \textbf{Dominio 7:} Implement and maintain state
+\end{exampleblock}
+\end{frame}
+
+\begin{frame}[fragile,allowframebreaks]{1. Perché Esiste il State File (\texttt{terraform.tfstate})?}
+Il file di stato (\texttt{terraform.tfstate}) è il cuore operativo di Terraform. Senza stato, Terraform non saprebbe quali risorse reali appartengono alla configurazione corrente. Svolge \textbf{4 funzioni essenziali}:\par\smallskip
+\begin{enumerate}
+  \item \textbf{Mapping al Mondo Reale:} Collega gli indirizzi simbolici del tuo codice HCL (es. \texttt{aws\_vpc.main}) agli ID reali generati dalle API cloud (es. \texttt{vpc-0a1b2c3d4e5f67890}).
+  \item \textbf{Tracciamento di Metadati e Dipendenze:} Memorizza dipendenze tra risorse, provider associati e ordine di distruzione. Ad esempio, se rimuovi un blocco \texttt{resource} dal file \texttt{.tf}, Terraform sa come distruggerlo nel giusto ordine solo grazie alle dipendenze salvate nello state!
+  \item \textbf{Performance (Caching degli Attributi):} In infrastrutture con migliaia di risorse, Terraform può usare gli attributi memorizzati nello state come cache (es. con \texttt{-refresh=false} o per ridurre chiamate superflue).
+  \item \textbf{Collaborazione di Team (Syncing):} Quando lo state è archiviato in un \textbf{Remote Backend} condiviso con \textbf{State Locking}, più ingegneri e pipeline CI/CD lavorano su un'unica fonte di verità sincronizzata senza sovrascriversi a vicenda.
+\end{enumerate}
+\end{frame}
+
+\begin{frame}[fragile,allowframebreaks]{2. Anatomia Interna di \texttt{terraform.tfstate}}
+Lo state file è un documento \textbf{JSON} strutturato. Ecco un esempio realistico annotato:\par\smallskip
+\begin{lstlisting}
+{
+  "version": 4,
+  "terraform_version": "1.9.5",
+  "serial": 14,
+  "lineage": "a8c3f1d2-9b44-4e11-8c7a-2f019d3e5b12",
+  "outputs": {
+    "db_endpoint": {
+      "value": "prod-db.abc123.eu-west-1.rds.amazonaws.com:5432",
+      "type": "string",
+      "sensitive": false
+    }
+  },
+  "resources": [
+    {
+      "mode": "managed",
+      "type": "random_password",
+# ...
+\end{lstlisting}
+\medskip\textbf{\textcolor{academicblue}{Campi Critici da Conoscere per l'Esame}}\par\smallskip
+\begin{itemize}
+  \item **\texttt{version}**: Versione dello schema del formato state (attualmente \texttt{4}).
+  \item **\texttt{terraform\_version}**: Ultima versione di Terraform che ha scritto questo state.
+  \item **\texttt{serial}**: Contatore intero monotonicamente crescente (\texttt{1}, \texttt{2}, \texttt{3}, ...). Viene incrementato a ogni scrittura dello state per prevenire conflitti e sovrascritture accidentali (optimistic concurrency control).
+  \item **\texttt{lineage}**: UUID univoco generato alla creazione iniziale dello state. Impedisce di sovrascrivere accidentalmente lo state di un progetto con quello di un altro progetto diverso.
+  \item **\texttt{resources}**: Elenco di tutte le risorse \texttt{managed} (blocchi \texttt{resource}) e \texttt{data} (blocchi \texttt{data}) con i relativi attributi.
+  \item \textbf{CRITICO PER LA SICUREZZA --- Dati Sensibili in Chiaro!} Nota il campo \texttt{"result": "S3cr3t!P@ssw0rdInPlainText!"} nell'esempio sopra! Anche se una variabile, un attributo di risorsa o un output è marcato \texttt{sensitive = true}, **Terraform salva comunque il valore in chiaro (plaintext) dentro \texttt{terraform.tfstate}**! Il flag \texttt{sensitive = true} si limita a \textbf{mascherare l'output nel terminale CLI} (\texttt{(sensitive value)}).
+\end{itemize}
+\end{frame}
+
+\begin{frame}[fragile,allowframebreaks]{3. Local Backend vs Remote Backends}
+Un \textbf{Backend} definisce \textbf{dove viene memorizzato lo state file} (e, per alcuni backend speciali come \texttt{remote} / \texttt{cloud}, dove vengono eseguite le operazioni Terraform).\par\smallskip
+\medskip\textbf{\textcolor{academicblue}{3.1 Local Backend (Default)}}\par\smallskip
+Se non dichiari alcun blocco \texttt{backend} o \texttt{cloud}, Terraform usa automaticamente il \textbf{Local Backend}:\par\smallskip
+\begin{itemize}
+  \item Salva lo state localmente in \texttt{./terraform.tfstate} e il backup precedente in \texttt{./terraform.tfstate.backup}.
+  \item \textbf{Pro:} Zero setup iniziale, perfetto per test e laboratori individuali.
+  \item \textbf{Contro (inadatto per team/produzione):}
+  \item Nessuna condivisione sicura (MAI committare \texttt{terraform.tfstate} su Git!).
+  \item Nessun locking distribuito tra macchine diverse.
+  \item Dati sensibili salvati in chiaro sul disco locale dello sviluppatore.
+\end{itemize}
+\medskip\textbf{\textcolor{academicblue}{3.2 Remote Backends (Best Practice per Team e Produzione)}}\par\smallskip
+I backend remoti memorizzano lo state in uno storage centralizzato, cifrato (at-rest e in-transit), versionato e con \textbf{State Locking}.\par\smallskip
+\medskip\textbf{\textcolor{academicblue}{1. Backend AWS S3 (Il più chiesto all'esame!)}}\par\smallskip
+\begin{lstlisting}
+# backend.tf
+terraform {
+  backend "s3" {
+    bucket         = "my-company-tfstate-prod"
+    key            = "network/vpc/terraform.tfstate"
+    region         = "eu-west-1"
+    encrypt        = true                       # Crittografia at-rest (SSE-S3 o KMS)
+    kms_key_id     = "alias/terraform-state"    # Opzionale: chiave KMS dedicata
+    dynamodb_table = "terraform-state-locks"    # State Locking classico (Partition Key: LockID String)
+    # Nota Terraform 1.10+: supporta anche locking nativo S3 con `use_lockfile = true`!
+  }
+}
+\end{lstlisting}
+\begin{exampleblock}{Nota Accademica}
+\textbf{Attenzione esame 003:} Per il backend \texttt{s3}, la crittografia \textbf{in-transit} usa HTTPS/TLS, la crittografia \textbf{at-rest} si abilita con \texttt{encrypt = true} (o bucket default encryption), e lo \textbf{state locking} classico richiede una tabella \textbf{DynamoDB} con chiave primaria \texttt{LockID} di tipo \texttt{String} (mentre le versioni più recenti supportano anche il lockfile nativo S3). Abilitare sempre \textbf{S3 Versioning} sul bucket per poter recuperare versioni precedenti dello state!
+\end{exampleblock}
+\medskip\textbf{\textcolor{academicblue}{2. Backend Azure Blob Storage (\texttt{azurerm})}}\par\smallskip
+\begin{lstlisting}
+terraform {
+  backend "azurerm" {
+    resource_group_name  = "rg-tfstate"
+    storage_account_name = "sttfstateprod001"
+    container_name       = "tfstate"
+    key                  = "prod.terraform.tfstate"
+  }
+}
+# Locking nativo integrato tramite Azure Blob Leases! Crittografia nativa Azure Storage.
+\end{lstlisting}
+\medskip\textbf{\textcolor{academicblue}{3. Backend Google Cloud Storage (\texttt{gcs})}}\par\smallskip
+\begin{lstlisting}
+terraform {
+  backend "gcs" {
+    bucket = "my-gcp-tfstate-bucket"
+    prefix = "terraform/prod"
+  }
+}
+# Locking nativo integrato tramite GCS object generation preconditions!
+\end{lstlisting}
+\medskip\textbf{\textcolor{academicblue}{4. Backend Consul (\texttt{consul})}}\par\smallskip
+Supporta state storage distribuito nel KV store di HashiCorp Consul con locking nativo tramite sessioni Consul.\par\smallskip
+\medskip\textbf{\textcolor{academicblue}{5. HCP Terraform / Terraform Enterprise (\texttt{cloud} block --- Enhanced Backend)}}\par\smallskip
+\begin{lstlisting}
+terraform {
+  cloud {
+    organization = "acme-corp"
+
+    workspaces {
+      name = "networking-prod"
+    }
+  }
+}
+\end{lstlisting}
+\begin{exampleblock}{Nota Accademica}
+\textbf{Differenza fondamentale:} I backend come \texttt{s3}, \texttt{azurerm}, \texttt{gcs}, \texttt{consul} sono \textbf{Standard Backends} (gestiscono solo lo storage e il locking dello state; l'esecuzione avviene sulla tua macchina o CI). Il blocco \texttt{cloud} (e il precedente \texttt{backend "remote"}) è un \textbf{Enhanced Backend} che offre sia state management remoto sia \textbf{Remote Execution} su HCP Terraform!
+\end{exampleblock}
+\medskip\textbf{\textcolor{academicblue}{3.3 Regole di Configurazione del Blocco \texttt{backend}}}\par\smallskip
+\begin{itemize}
+  \item **Una configurazione può avere al massimo UN solo blocco \texttt{backend} (o un blocco \texttt{cloud}).**
+  \item **Nel blocco \texttt{backend} NON sono ammesse variabili, locals o interpolazioni!*\textit{ (Perché il backend viene inizializzato }prima* che Terraform carichi variabili ed espressioni).
+  \item Per parametrizzare un backend tra ambienti diversi, si usa la \textbf{Partial Configuration}:
+\end{itemize}
+\begin{lstlisting}
+  terraform {
+    backend "s3" {
+      encrypt = true
+    }
+  }
+\end{lstlisting}
+Passando i parametri a \texttt{terraform init}:\par\smallskip
+\begin{lstlisting}
+  terraform init \
+    -backend-config="bucket=my-tfstate-staging" \
+    -backend-config="key=app/terraform.tfstate" \
+    -backend-config="region=eu-west-1"
+  # Oppure da file dedicato:
+  terraform init -backend-config=backend-staging.hcl
+\end{lstlisting}
+\begin{itemize}
+  \item **Ogni volta che modifichi la configurazione del blocco \texttt{backend}**, devi rieseguire \texttt{terraform init} (con \texttt{-migrate-state} per spostare lo state esistente nel nuovo backend, oppure \texttt{-reconfigure} per partire da zero sul nuovo backend).
+\end{itemize}
+\end{frame}
+
+\begin{frame}[fragile,allowframebreaks]{4. State Locking e Risoluzione dei Blocchi Orfani}
+Lo \textbf{State Locking} impedisce che due operazioni che scrivono sullo state (es. due \texttt{terraform apply} simultanei) corrano in parallelo causando corruzione o race condition.\par\smallskip
+\begin{itemize}
+  \item \textbf{Quando si attiva:} Automaticamente su tutte le operazioni che potrebbero scrivere lo state (\texttt{plan}, \texttt{apply}, \texttt{destroy}, \texttt{state mv}, \texttt{state rm}, \texttt{import}), se supportato dal backend.
+  \item \textbf{Se lo state è già bloccato:} Terraform fallisce immediatamente (o attende se specificato \texttt{-lock-timeout=5m}) mostrando l'errore \texttt{Error acquiring the state lock} insieme al \textbf{Lock ID}, utente e timestamp.
+\end{itemize}
+\medskip\textbf{\textcolor{academicblue}{Comandi di Emergenza per il Locking}}\par\smallskip
+\begin{lstlisting}
+# Attende fino a 5 minuti che un altro processo rilasci il lock
+terraform apply -lock-timeout=5m
+
+# Forza lo sblocco di un lock orfano (es. dopo un crash improvviso di una pipeline CI)
+# VERIFICA PRIMA che nessun altro processo Terraform stia realmente girando!
+terraform force-unlock 3f7a2c1b-8d4e-4910-a123-9876543210ab
+
+# Disabilita il locking per una singola operazione (SOLO emergenze/read-only, ALTAMENTE SCONSIGLIATO!)
+terraform plan -lock=false
+\end{lstlisting}
+\begin{exampleblock}{Nota Accademica}
+\textbf{Attenzione d'esame:} \texttt{terraform force-unlock} rimuove solo il lock dello state, \textbf{non modifica la tua infrastruttura} e richiede il \texttt{LOCK\_ID} esatto (non sblocca automaticamente senza ID per evitare errori umani).
+\end{exampleblock}
+\end{frame}
+
+\begin{frame}[fragile,allowframebreaks]{5. Condividere Dati tra Configurazioni: \texttt{terraform\_remote\_state} Data Source}
+In architetture modulari multi-livello (es. un team gestisce la rete \texttt{networking}, un altro gestisce le applicazioni \texttt{app}), il progetto \texttt{app} può leggere gli \textbf{output root-level} pubblicati nello state del progetto \texttt{networking} tramite il data source \texttt{terraform\_remote\_state}:\par\smallskip
+\begin{lstlisting}
+# Legge lo state remoto del progetto networking (SOLA LETTURA!)
+data "terraform_remote_state" "network" {
+  backend = "s3"
+
+  config = {
+    bucket = "my-company-tfstate-prod"
+    key    = "network/vpc/terraform.tfstate"
+    region = "eu-west-1"
+  }
+}
+
+# Utilizzo degli output esposti dal progetto network
+resource "aws_instance" "app" {
+  ami           = "ami-0c55b159cbfafe1f0"
+  instance_type = "t3.micro"
+  subnet_id     = data.terraform_remote_state.network.outputs.private_subnet_ids[0]
+# ...
+\end{lstlisting}
+\medskip\textbf{\textcolor{academicblue}{Limitazioni e Considerazioni di Sicurezza (Domanda d'Esame!)}}\par\smallskip
+\begin{enumerate}
+  \item \textbf{Solo Root-Level Outputs:} \texttt{terraform\_remote\_state} può leggere \textbf{esclusivamente} gli \texttt{output} definiti nel root module del progetto remoto (non può accedere direttamente alle risorse interne).
+  \item \textbf{Accesso Completo allo State File (Rischio Sicurezza!):} Per leggere anche un solo output, il chiamante deve avere permessi di **lettura sull'intero file \texttt{terraform.tfstate} remoto**, che potrebbe contenere password o segreti di altre risorse!
+  \item \textbf{Alternative Best Practice:} - Usare \textbf{Data Sources nativi del provider} (es. \texttt{data "aws\_vpc"}, \texttt{data "aws\_subnet"}, \texttt{data "aws\_ssm\_parameter"}) che interrogano direttamente le API cloud con permessi granulari (least privilege). - Usare \textbf{HCP Terraform Remote State Sharing} o la risorsa/data source \texttt{tfe\_outputs} (che espone solo gli output senza dare accesso all'intero file JSON dello state).
+\end{enumerate}
+\end{frame}
+
+\begin{frame}[fragile,allowframebreaks]{6. CLI Workspaces}
+I \textbf{CLI Workspaces} permettono di associare \textbf{più state file indipendenti} alla \textbf{stessa directory di configurazione HCL}.\par\smallskip
+\begin{itemize}
+  \item Ogni configurazione Terraform inizia automaticamente con un workspace chiamato **\texttt{default}**.
+  \item Il workspace \texttt{default} \textbf{non può mai essere eliminato}.
+  \item Con il Local Backend:
+  \item Il workspace \texttt{default} salva lo state in \texttt{./terraform.tfstate}.
+  \item Tutti gli altri workspace (es. \texttt{dev}, \texttt{staging}) salvano lo state in \texttt{./terraform.tfstate.d/<WORKSPACE\_NAME>/terraform.tfstate}.
+  \item Con i Remote Backend (es. S3), i workspace usano prefissi separati nello stesso bucket (es. \texttt{env:/dev/key}).
+\end{itemize}
+\medskip\textbf{\textcolor{academicblue}{Comandi CLI per i Workspaces}}\par\smallskip
+\begin{lstlisting}
+# Mostra tutti i workspace (quello attivo ha un asterisco *)
+terraform workspace list
+
+# Mostra il nome del workspace attualmente selezionato
+terraform workspace show
+
+# Crea un nuovo workspace E lo seleziona automaticamente
+terraform workspace new staging
+
+# Cambia workspace attivo
+terraform workspace select default
+
+# Elimina un workspace (DEVE essere vuoto/distrutto e NON puo essere quello attivo ne "default")
+terraform workspace delete staging
+# (Esiste -force per forzare l'eliminazione anche con risorse nello state, ma lascia risorse orfane ne...
+\end{lstlisting}
+\medskip\textbf{\textcolor{academicblue}{Usare \texttt{terraform.workspace} dentro HCL}}\par\smallskip
+\begin{lstlisting}
+locals {
+  instance_type_by_env = {
+    default = "t3.micro"
+    staging = "t3.small"
+    prod    = "t3.large"
+  }
+
+  current_instance_type = lookup(local.instance_type_by_env, terraform.workspace, "t3.micro")
+}
+
+resource "aws_instance" "web" {
+  ami           = "ami-0c55b159cbfafe1f0"
+  instance_type = local.current_instance_type
+
+  tags = {
+    Name        = "web-${terraform.workspace}"
+# ...
+\end{lstlisting}
+\medskip\textbf{\textcolor{academicblue}{Quando Usare CLI Workspaces e Quando NO? (Domanda Classica d'Esame!)}}\par\smallskip
+\begin{itemize}
+  \item \textbf{Quando SÌ:} Per creare ambienti temporanei o copie parallele \textbf{identiche nella struttura} per testare un branch feature senza toccare l'ambiente principale, mantenendo le stesse credenziali e lo stesso backend.
+  \item \textbf{Quando NO (Limitazioni di Isolamento):} HashiCorp sconsiglia i CLI Workspaces come unico meccanismo per separare \texttt{dev} e \texttt{prod} in azienda, perché:
+  \item Tutti i CLI Workspaces condividono \textbf{lo stesso backend, le stesse credenziali e la stessa configurazione HCL} (rischio di errore umano: applicare in \texttt{prod} pensando di essere in \texttt{dev}).
+  \item Non permettono versioni diverse del codice o credenziali/account completamente isolati per ambiente.
+  \item \textbf{Soluzioni raccomandate per isolamento forte:} Directory separate con moduli condivisi (es. \texttt{envs/dev/}, \texttt{envs/prod/} con backend/credenziali diversi) oppure \textbf{HCP Terraform Workspaces} (che offrono RBAC, variabili, credenziali e VCS branch completamente isolati per ogni workspace --- vedi Capitolo 05).
+\end{itemize}
+\end{frame}
+
+\begin{frame}[fragile,allowframebreaks]{7. Secret Management Best Practices}
+\begin{enumerate}
+  \item \textbf{MAI committare segreti in Git:} Aggiungi sempre al \texttt{.gitignore}:
+\end{enumerate}
+\begin{lstlisting}
+   .terraform/
+   *.tfstate
+   *.tfstate.*
+   *.tfvars
+   *.tfvars.json
+   crash.log
+   override.tf
+   *.tfplan
+\end{lstlisting}
+*(Ricorda: NON ignorare \texttt{.terraform.lock.hcl}!)*\par\smallskip
+\begin{enumerate}
+  \item \textbf{Proteggi lo State File come un database di segreti:} Usa sempre un Remote Backend con \textbf{crittografia at-rest} (KMS/AES-256), \textbf{in-transit} (TLS), \textbf{versioning}, e \textbf{controllo accessi IAM rigoroso (least privilege)}.
+  \item \textbf{Usa un Secrets Manager esterno:} Recupera segreti dinamicamente a runtime da \textbf{HashiCorp Vault}, \textbf{AWS Secrets Manager}, \textbf{Azure Key Vault} o \textbf{GCP Secret Manager} tramite data source o provider dedicati (es. \texttt{vault\_generic\_secret}), evitando di passarli staticamente in file \texttt{.tfvars}.
+  \item **Usa \texttt{sensitive = true} su variabili e output:\textbf{ Impedisce la stampa accidentale nei log CI/CD e nel terminale CLI (ricordando però che }non cifra** il dato dentro \texttt{terraform.tfstate}).
+  \item \textbf{Ephemeral Values \& Write-Only Arguments (Terraform 1.10+ / 1.11+):} Le versioni più recenti di Terraform hanno introdotto risorse \texttt{ephemeral} e argomenti write-only (\texttt{*\_wo}) che esistono solo in memoria durante \texttt{plan}/\texttt{apply} e \textbf{non vengono mai scritti nello state file} --- un'evoluzione importante oltre il classico \texttt{sensitive = true}.
+\end{enumerate}
+\end{frame}
+
+\begin{frame}[fragile,allowframebreaks]{8. Trappole d'Esame (Exam Traps --- Dominio 7)}
+\begin{enumerate}
+  \item **"Impostare \texttt{sensitive = true} su una variabile o un output cifra il valore dentro \texttt{terraform.tfstate}."\textbf{ -> }FALSO!** \texttt{sensitive = true} nasconde il valore solo nell'output CLI (\texttt{(sensitive value)}). Il valore rimane in chiaro nello state file!
+  \item **"Quale meccanismo garantisce lo state locking nel backend \texttt{s3}?"\textbf{ -> Tradizionalmente }Amazon DynamoDB** (\texttt{dynamodb\_table}, con chiave primaria \texttt{LockID} di tipo \texttt{String}). *(In Terraform 1.10+ esiste anche \texttt{use\_lockfile = true} nativo su S3, ma all'esame 003 DynamoDB resta la risposta canonica standard).*
+  \item **"Puoi usare una variabile \texttt{\$\{var.bucket\_name\}} all'interno del blocco \texttt{backend \textbackslash{}"s3\textbackslash{}" \{ ... \}}?"\textbf{ -> }FALSO!** Il blocco \texttt{backend} non ammette variabili, locals o funzioni; usa la \textbf{partial configuration} (\texttt{-backend-config}).
+  \item **"Dopo aver modificato il blocco \texttt{backend} in \texttt{main.tf}, basta eseguire \texttt{terraform apply} per spostare lo state."\textbf{ -> }FALSO!\textbf{ Devi eseguire }\texttt{terraform init}** (con \texttt{-migrate-state} o \texttt{-reconfigure}).
+  \item **"Il comando \texttt{terraform workspace delete default} elimina il workspace di default."\textbf{ -> }FALSO!** Il workspace \texttt{default} non può mai essere eliminato.
+  \item **"Il data source \texttt{terraform\_remote\_state} può leggere qualsiasi risorsa definita nello state di un altro progetto."\textbf{ -> }FALSO!\textbf{ Può accedere }solo ai root-level \texttt{output}** esposti dallo state remoto (anche se tecnicamente scarica l'intero file di stato).
+  \item **"Quali due campi del JSON di \texttt{terraform.tfstate} proteggono da sovrascritture accidentali e mescolamenti tra progetti diversi?"\textbf{ -> }\texttt{serial}\textbf{ (contatore crescente delle versioni) e }\texttt{lineage}** (UUID univoco dello state).
+  \item \textbf{"CLI Workspaces e HCP Terraform Workspaces sono esattamente la stessa cosa."} -> \textbf{FALSO!} I CLI Workspaces sono solo state file alternativi nella stessa directory locale/backend; gli HCP Terraform Workspaces sono unità complete di gestione con RBAC, variabili, credenziali, cronologia run e connessione VCS indipendenti.
+\end{enumerate}
+\end{frame}
+
+\begin{frame}{Riepilogo e Prossimi Passi}
+    \begin{exampleblock}{Metodo di Studio Universitario}
+        \begin{enumerate}
+            \item Rileggi la \textbf{Dispensa PDF} completa e gli appunti Markdown del capitolo.
+            \item Esegui i laboratori pratici nella cartella \texttt{labs/} del corso.
+            \item Mettiti alla prova con i quesiti in \texttt{exam\_prep/} (se presenti) e consulta i testi in \texttt{BOOKS\_FREE\_PDF/}.
+        \end{enumerate}
+    \end{exampleblock}
+\end{frame}
+
+\end{document}

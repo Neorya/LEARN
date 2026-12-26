@@ -67,3 +67,19 @@ Ogni laboratorio è riproducibile in ambiente Linux (`/tmp/...`) utilizzando str
 ### Strategia per il Giorno dell'Esame
 1. **Prova Teorica**: Leggi con estrema attenzione i dettagli su *routing counter*, *flag `R` unico*, *distanze massime* (350 m alimentatore-dispositivo vs 700 m dispositivo-dispositivo vs 1000 m cavo totale) e *differenze tra Group Monitor e Bus Monitor*.
 2. **Prova Pratica ETS6**: Prima di toccare i parametri, costruisci una struttura pulita (Edificio -> Topologia -> Indirizzi Fisici -> Group Addresses a 3 livelli). **Dopo ogni modifica ai Group Addresses che attraversano due linee, scarica SEMPRE nuovamente i Line Coupler** per aggiornare le Filter Table!
+
+---
+
+<!-- UNIVERSITY_LECTURES_START -->
+## 🎓 Lezioni Universitarie (Dispense LaTeX→PDF & Slide Beamer 16:9)
+
+Ogni capitolo del corso dispone di **Dispensa Universitaria PDF** e **Slide Beamer 16:9 PDF** (con sorgenti `.tex` in `lezioni/<capitolo>/src_latex/`):
+
+| Lez. | Argomento | Appunti MD | Dispensa PDF | Slide Beamer 16:9 |
+| :---: | :--- | :---: | :---: | :---: |
+| **01** | 01 — Argomenti di Sistema & Topologia KNX | [MD](./docs/01_sistema_topologia_knx.md) | [Dispensa PDF](./lezioni/01_sistema_topologia_knx/dispensa_01_sistema_topologia_knx.pdf) | [Slide PDF](./lezioni/01_sistema_topologia_knx/slide_01_sistema_topologia_knx.pdf) |
+| **02** | 02 — Protocollo Bus TP1 & Telegrammi KNX | [MD](./docs/02_protocollo_bus_tp1_telegrammi.md) | [Dispensa PDF](./lezioni/02_protocollo_bus_tp1_telegrammi/dispensa_02_protocollo_bus_tp1_telegrammi.pdf) | [Slide PDF](./lezioni/02_protocollo_bus_tp1_telegrammi/slide_02_protocollo_bus_tp1_telegrammi.pdf) |
+| **03** | 03 — Installazione Fisica, Mezzi Trasmissivi & Sicurezza (KNX Secure) | [MD](./docs/03_installazione_mezzi_sicurezza.md) | [Dispensa PDF](./lezioni/03_installazione_mezzi_sicurezza/dispensa_03_installazione_mezzi_sicurezza.pdf) | [Slide PDF](./lezioni/03_installazione_mezzi_sicurezza/slide_03_installazione_mezzi_sicurezza.pdf) |
+| **04** | 04 — Progettazione & Programmazione con ETS6 | [MD](./docs/04_progettazione_programmazione_ets6.md) | [Dispensa PDF](./lezioni/04_progettazione_programmazione_ets6/dispensa_04_progettazione_programmazione_ets6.pdf) | [Slide PDF](./lezioni/04_progettazione_programmazione_ets6/slide_04_progettazione_programmazione_ets6.pdf) |
+| **05** | 05 — Diagnostica, Commissioning & Troubleshooting | [MD](./docs/05_diagnostica_commissioning_troubleshooting.md) | [Dispensa PDF](./lezioni/05_diagnostica_commissioning_troubleshooting/dispensa_05_diagnostica_commissioning_troubleshooting.pdf) | [Slide PDF](./lezioni/05_diagnostica_commissioning_troubleshooting/slide_05_diagnostica_commissioning_troubleshooting.pdf) |
+<!-- UNIVERSITY_LECTURES_END -->

@@ -64,3 +64,19 @@ flowchart LR
 - **Mock Exam (18 Domande di System Design & Architettura Avanzata con Soluzioni)**: [exam_prep/MOCK_EXAM_CON_SOLUZIONI.md](exam_prep/MOCK_EXAM_CON_SOLUZIONI.md)
 - **Guida di Studio Compilata in PDF**: [MULTIPLAYER_GAME_NETWORKING_Study_Guide.pdf](MULTIPLAYER_GAME_NETWORKING_Study_Guide.pdf)
 - **Sorgente LaTeX**: [src_pdf/study_guide.tex](src_pdf/study_guide.tex)
+
+---
+
+<!-- UNIVERSITY_LECTURES_START -->
+## 🎓 Lezioni Universitarie (Dispense LaTeX→PDF & Slide Beamer 16:9)
+
+Ogni capitolo del corso dispone di **Dispensa Universitaria PDF** e **Slide Beamer 16:9 PDF** (con sorgenti `.tex` in `lezioni/<capitolo>/src_latex/`):
+
+| Lez. | Argomento | Appunti MD | Dispensa PDF | Slide Beamer 16:9 |
+| :---: | :--- | :---: | :---: | :---: |
+| **01** | Modulo 01 — Architetture Multiplayer & Protocolli di Trasporto (TCP HoL vs Reliable UDP / ENet / QUIC) | [MD](./docs/01_ARCHITETTURE_MULTIPLAYER_E_PROTOCOLLI_TRASPORTO.md) | [Dispensa PDF](./lezioni/01_ARCHITETTURE_MULTIPLAYER_E_PROTOCOLLI_TRASPORTO/dispensa_01_ARCHITETTURE_MULTIPLAYER_E_PROTOCOLLI_TRASPORTO.pdf) | [Slide PDF](./lezioni/01_ARCHITETTURE_MULTIPLAYER_E_PROTOCOLLI_TRASPORTO/slide_01_ARCHITETTURE_MULTIPLAYER_E_PROTOCOLLI_TRASPORTO.pdf) |
+| **02** | Modulo 02 — Serializzazione: Bit-Packing, Quantizzazione, Delta Compression & Interest Management | [MD](./docs/02_SERIALIZZAZIONE_BITPACKING_DELTA_COMPRESSION.md) | [Dispensa PDF](./lezioni/02_SERIALIZZAZIONE_BITPACKING_DELTA_COMPRESSION/dispensa_02_SERIALIZZAZIONE_BITPACKING_DELTA_COMPRESSION.pdf) | [Slide PDF](./lezioni/02_SERIALIZZAZIONE_BITPACKING_DELTA_COMPRESSION/slide_02_SERIALIZZAZIONE_BITPACKING_DELTA_COMPRESSION.pdf) |
+| **03** | Modulo 03 — Real-Time Netcode: Client-Side Prediction, Server Reconciliation, Entity Interpolation & Lag Compensation | [MD](./docs/03_REALTIME_NETCODE_PREDICTION_RECONCILIATION_LAGCOMP.md) | [Dispensa PDF](./lezioni/03_REALTIME_NETCODE_PREDICTION_RECONCILIATION_LAGCOMP/dispensa_03_REALTIME_NETCODE_PREDICTION_RECONCILIATION_LAGCOMP.pdf) | [Slide PDF](./lezioni/03_REALTIME_NETCODE_PREDICTION_RECONCILIATION_LAGCOMP/slide_03_REALTIME_NETCODE_PREDICTION_RECONCILIATION_LAGCOMP.pdf) |
+| **04** | Modulo 04 — Cloud Game Backend: Dedicated Game Servers con Agones & Matchmaking con Open Match | [MD](./docs/04_CLOUD_GAME_BACKEND_AGONES_OPEN_MATCH.md) | [Dispensa PDF](./lezioni/04_CLOUD_GAME_BACKEND_AGONES_OPEN_MATCH/dispensa_04_CLOUD_GAME_BACKEND_AGONES_OPEN_MATCH.pdf) | [Slide PDF](./lezioni/04_CLOUD_GAME_BACKEND_AGONES_OPEN_MATCH/slide_04_CLOUD_GAME_BACKEND_AGONES_OPEN_MATCH.pdf) |
+| **05** | Modulo 05 — Scaling Multi-Region, Redis (Leaderboards & Sessioni) & Architettura Anti-Cheat | [MD](./docs/05_SCALING_MULTIREGION_REDIS_ANTICHEAT.md) | [Dispensa PDF](./lezioni/05_SCALING_MULTIREGION_REDIS_ANTICHEAT/dispensa_05_SCALING_MULTIREGION_REDIS_ANTICHEAT.pdf) | [Slide PDF](./lezioni/05_SCALING_MULTIREGION_REDIS_ANTICHEAT/slide_05_SCALING_MULTIREGION_REDIS_ANTICHEAT.pdf) |
+<!-- UNIVERSITY_LECTURES_END -->

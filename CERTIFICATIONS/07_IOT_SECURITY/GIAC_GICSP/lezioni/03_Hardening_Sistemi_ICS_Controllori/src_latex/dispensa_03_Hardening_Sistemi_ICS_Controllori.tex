@@ -1,0 +1,235 @@
+\documentclass[11pt,a4paper]{article}
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage[italian]{babel}
+\usepackage{lmodern}
+\usepackage[margin=2.0cm, headheight=15pt]{geometry}
+\usepackage{xcolor}
+\usepackage[most]{tcolorbox}
+\usepackage{listings}
+\usepackage{fancyhdr}
+\usepackage{hyperref}
+\usepackage{booktabs}
+\usepackage{tabularx}
+\usepackage{array}
+\usepackage{enumitem}
+
+\definecolor{navy}{HTML}{0F172A}
+\definecolor{academicblue}{HTML}{1D4ED8}
+\definecolor{tealaccent}{HTML}{0F766E}
+\definecolor{warmorange}{HTML}{C2410C}
+\definecolor{dangerred}{HTML}{B91C1C}
+\definecolor{slate}{HTML}{334155}
+\definecolor{codebg}{HTML}{F8FAFC}
+\definecolor{bluebg}{HTML}{EFF6FF}
+\definecolor{tealbg}{HTML}{F0FDFA}
+\definecolor{warnbg}{HTML}{FFF7ED}
+\definecolor{redbg}{HTML}{FEF2F2}
+
+\hypersetup{colorlinks=true, linkcolor=academicblue, urlcolor=tealaccent}
+\lstset{
+    basicstyle=\ttfamily\footnotesize,
+    backgroundcolor=\color{codebg},
+    frame=single,
+    rulecolor=\color{slate!30},
+    breaklines=true,
+    columns=fullflexible,
+    keepspaces=true,
+    xleftmargin=4pt,
+    xrightmargin=4pt
+}
+
+\pagestyle{fancy}\fancyhf{}
+\fancyhead[L]{\textcolor{slate}{\small\textbf{GIAC GICSP --- Lezione 03}}}
+\fancyhead[R]{\textcolor{slate}{\small Modulo 03 --- Hardening Sistemi Windows/Linux ICS \& Contr...}}
+\fancyfoot[C]{\textcolor{slate}{\small Accademia LEARN --- Pagina \thepage}}
+\renewcommand{\headrulewidth}{0.4pt}
+
+\newtcolorbox{defbox}[1]{colback=bluebg, colframe=academicblue, fonttitle=\bfseries, title={#1}, arc=3pt, boxrule=0.8pt, breakable}
+\newtcolorbox{profbox}[1]{colback=tealbg, colframe=tealaccent, fonttitle=\bfseries, title={#1}, arc=3pt, boxrule=0.8pt, breakable}
+\newtcolorbox{trapbox}[1]{colback=redbg, colframe=dangerred, fonttitle=\bfseries, title={#1}, arc=3pt, boxrule=0.8pt, breakable}
+
+\setlength{\parskip}{0.5em}
+\setlength{\parindent}{0pt}
+\setlist[itemize]{leftmargin=1.4em, itemsep=2pt, topsep=3pt}
+\setlist[enumerate]{leftmargin=1.6em, itemsep=2pt, topsep=3pt}
+
+\begin{document}
+
+\begin{tcolorbox}[colback=navy, colframe=navy, coltext=white, arc=4pt, boxrule=0pt, top=11pt, bottom=11pt, left=14pt, right=14pt]
+    {\small\texttt{ACCADEMIA LEARN --- CORSO UNIVERSITARIO: GIAC GICSP}}\\[0.25cm]
+    {\LARGE\bfseries Lezione 03: Modulo 03 --- Hardening Sistemi Windows/Linux ICS \& Controllori}\\[0.25cm]
+    {\small\textcolor{cyan!70!white}{Dispensa Accademica \LaTeX/PDF $\bullet$ Sorgente: \texttt{docs/03\_Hardening\_Sistemi\_ICS\_Controllori.md}}}
+\end{tcolorbox}
+
+\tableofcontents
+\vspace{0.35cm}
+
+Questo modulo approfondisce la messa in sicurezza degli endpoint e dei controllori industriali: \textbf{Engineering Workstations (EWS)}, \textbf{HMI}, \textbf{Historian}, sistemi \textbf{Windows/Linux OT}, \textbf{PLC/RTU}, gestione controllata delle patch e \textbf{Application Allowlisting}.
+
+\section{1. Principi di Hardening in Ambiente OT}
+
+L'hardening in OT segue il principio del \textbf{Least Functionality} (rimuovere servizi, porte e software non necessari), ma deve sempre rispettare i vincoli di \textbf{supporto del vendor} e \textbf{determinismo del processo}.
+
+\subsection{Asset Critici e Profilo di Rischio}
+
+\begin{enumerate}
+  \item \textbf{Engineering Workstation (EWS)}: - Contiene i software di programmazione (es. TIA Portal, Studio 5000), i file di progetto PLC e spesso credenziali amministrative. - \textbf{Hardening prioritario}: isolamento di rete (accesso solo via VLAN dedicata o fisicamente disconnessa quando non in uso), nessuna navigazione Internet/email, blocco porte USB (tranne media sanitizzati), MFA locale/di dominio OT, Application Allowlisting.
+  \item \textbf{Human-Machine Interface (HMI)}: - Spesso opera in modalità \textbf{Kiosk} (auto-login con account operatore a privilegi minimi). - \textbf{Hardening prioritario}: disabilitare combinazioni di uscita dal kiosk (\texttt{Ctrl+Alt+Del}, \texttt{Alt+Tab}, \texttt{Win+R}), bloccare accesso a PowerShell/CMD/Explorer per l'account operatore, disabilitare autorun USB, limitare comunicazioni di rete ai soli PLC di competenza.
+  \item \textbf{Data Historian}: - Ponte tipico tra Livello 3 e Livello 4. - \textbf{Hardening prioritario}: architettura \textbf{Tiered Historian} (Historian primario in Livello 3 che spinge i dati a un Historian Mirror nella IDMZ Livello 3.5; gli utenti IT interrogano solo il Mirror).
+\end{enumerate}
+
+\section{2. Hardening Sistemi Windows ICS}
+
+Molti HMI, EWS e server SCADA girano su Windows (inclusi sistemi legacy). I controlli chiave verificati in GICSP includono:
+
+\subsection{2.1 Application Allowlisting (Whitelisting) vs Antivirus Tradizionale}
+
+In ambiente OT, gli applicativi installati su HMI ed EWS cambiano raramente (\textbf{ambiente statico}). Per questo l'\textbf{Application Allowlisting} è generalmente superiore all'antivirus basato su firme:
+
+\par\vspace{4pt}
+{\footnotesize
+\begin{tabularx}{\textwidth}{>{\raggedright\arraybackslash}p{0.24\textwidth} >{\raggedright\arraybackslash}p{0.28\textwidth} >{\raggedright\arraybackslash}X}
+\toprule
+\textbf{Criterio} & \textbf{Antivirus Tradizionale (Denylist)} & \textbf{Application Allowlisting (Allowlist)} \\
+\midrule
+\textbf{Logica} & Blocca il malware noto tramite firme & Consente \textbf{solo} eseguibili/script esplicitamente autorizzati (hash, firma digitale, percorso) \\
+\textbf{Aggiornamenti} & Richiede aggiornamenti firme quotidiani (difficile in OT air-gapped) & Richiede aggiornamenti solo quando cambia il software autorizzato \\
+\textbf{Impatto CPU / I/O} & Scansioni in tempo reale possono introdurre latenze su HMI/SCADA & Overhead minimo e prevedibile \\
+\textbf{Protezione Zero-Day} & Bassa senza cloud/euristica invasiva & \textbf{Alta}: impedisce l'esecuzione di binari sconosciuti \\
+\textbf{Strumenti Tipici} & Defender (configurato con esclusioni vendor) & \textbf{Windows AppLocker}, \textbf{WDAC (Windows Defender Application Control)}, Trellix Application Control \\
+\bottomrule
+\end{tabularx}}
+\par\vspace{4pt}
+\subsection{2.2 Controlli Operativi Windows (PowerShell / GPO)}
+
+\begin{lstlisting}
+# 1. Verificare i servizi attivi non necessari (es. Spooler, RemoteRegistry, WinRM se non usato)
+Get-Service | Where-Object {$_.Status -eq 'Running'} | Select-Object Name, DisplayName
+
+# 2. Disabilitare SMBv1 (vettore critico di propagazione laterale in OT)
+Set-SmbServerConfiguration -EnableSMB1Protocol $false -Force
+
+# 3. Verificare la configurazione corrente delle policy AppLocker
+Get-AppLockerPolicy -Effective -Xml
+
+# 4. Abilitare PowerShell Script Block Logging (Event ID 4104) via registro per audit OT
+# HKLM\SOFTWARE\Policies\Microsoft\Windows\PowerShell\ScriptBlockLogging -> EnableScriptBlockLogging = 1
+\end{lstlisting}
+
+\begin{profbox}{Nota Accademica}
+\textbf{Trappola d'esame}: Prima di attivare un antivirus o una policy di allowlisting in modalità \textbf{Enforce} su un server SCADA/HMI in produzione, è obbligatorio eseguirlo in modalità \textbf{Audit-Only} durante un ciclo operativo completo (e consultare le esclusioni ufficiali del vendor ICS) per evitare che file di database real-time o processi HMI vengano bloccati o messi in quarantena.
+\end{profbox}
+
+\section{3. Hardening Sistemi Linux ICS (Gateway, RTU Linux-based, Server SCADA)}
+
+Molti gateway industriali, server SCADA moderni e RTU utilizzano Linux (RHEL, Debian, Ubuntu, Yocto embedded).
+
+\subsection{Controlli Fondamentali su Linux OT}
+
+\begin{enumerate}
+  \item \textbf{Minimizzazione dei servizi e porte in ascolto}:
+\end{enumerate}
+
+\begin{lstlisting}
+   # Elenco porte aperte e processi associati
+   ss -tulpn
+
+   # Disabilitare servizi non necessari (es. avahi-daemon, cups, telnet)
+   sudo systemctl disable --now avahi-daemon cups
+\end{lstlisting}
+
+\begin{enumerate}
+  \item **Hardening SSH (\texttt{/etc/ssh/sshd\_config})**:
+\end{enumerate}
+
+\begin{lstlisting}
+   PermitRootLogin no
+   PasswordAuthentication no
+   PubkeyAuthentication yes
+   AllowUsers otadmin@10.35.0.10
+   MaxAuthTries 3
+   ClientAliveInterval 300
+   ClientAliveCountMax 0
+\end{lstlisting}
+
+\begin{enumerate}
+  \item **Hardening Kernel (\texttt{sysctl})** in \texttt{/etc/sysctl.d/99-ot-hardening.conf}:
+\end{enumerate}
+
+\begin{lstlisting}
+   # Disabilitare IP forwarding se l'host non e un router
+   net.ipv4.ip_forward = 0
+   # Ignorare ICMP redirects
+   net.ipv4.conf.all.accept_redirects = 0
+   net.ipv4.conf.all.send_redirects = 0
+   # Protezione SYN flood
+   net.ipv4.tcp_syncookies = 1
+   # Protezione ASLR
+   kernel.randomize_va_space = 2
+\end{lstlisting}
+
+\begin{enumerate}
+  \item \textbf{Application Allowlisting su Linux}: utilizzo di \textbf{fapolicyd} (File Access Policy Daemon) o \textbf{IMA/EVM} (Integrity Measurement Architecture) per consentire l'esecuzione solo di binari firmati o presenti nel database RPM/dpkg verificato.
+  \item \textbf{Auditd per tracciare modifiche critiche}:
+\end{enumerate}
+
+\begin{lstlisting}
+   # Monitorare modifiche ai file di configurazione critici e autenticazione
+   sudo auditctl -w /etc/ssh/sshd_config -p wa -k ot_ssh_config
+   sudo auditctl -w /opt/ics/config/ -p wa -k ot_ics_config
+\end{lstlisting}
+
+\section{4. Hardening dei Controllori (PLC / RTU / IED)}
+
+I PLC e gli RTU hanno risorse limitate e spesso mancano di controlli di sicurezza moderni; l'hardening combina \textbf{controlli fisici, configurazione e controlli compensativi}.
+
+\subsection{Checklist di Hardening PLC/RTU}
+
+\begin{itemize}
+  \item \textbf{Selettore Fisico a Chiave (Key Switch)}: molti PLC (es. Rockwell ControlLogix) dispongono di una chiave fisica a 3 posizioni:
+  \item \texttt{RUN}: esegue la logica; \textbf{blocca} modifiche remote a logica e firmware (posizione raccomandata in esercizio normale!).
+  \item \texttt{REM} (Remote): consente modifiche e cambi di stato via rete (pericoloso se lasciato permanentemente in produzione).
+  \item \texttt{PROG}: arresta il processo per consentire la programmazione.
+  \item \textbf{Disabilitazione servizi inutilizzati}: spegnere server web integrati (HTTP/80), FTP (21), Telnet (23), SNMP v1/v2c se non strettamente indispensabili.
+  \item \textbf{Cambio credenziali di default e livelli di protezione}: impostare password di protezione lettura/scrittura del progetto PLC (es. Siemens Protection Levels) ove supportato.
+  \item \textbf{Integrità del Firmware}: scaricare firmware solo da portali ufficiali del vendor verificando sempre l'hash crittografico (\texttt{sha256sum}) prima dell'installazione offline.
+  \item \textbf{Chiusura porte fisiche}: utilizzare blocchi fisici (RJ45 port blockers, USB port locks) e disabilitare le porte switch non utilizzate (\texttt{shutdown} + VLAN parcheggio).
+\end{itemize}
+
+\begin{profbox}{Nota Accademica}
+\textbf{Trappola d'esame}: Lasciare il selettore a chiave di un PLC in posizione \textbf{REM (Remote)} in esercizio normale permette a chiunque raggiunga il PLC in rete (es. tramite una EWS compromessa) di modificare la logica ladder o fermare il controllore. In produzione normale, la chiave deve rimanere in posizione \textbf{RUN} (e rimossa fisicamente).
+\end{profbox}
+
+\section{5. Gestione delle Patch in Ambiente OT}
+
+Il patching automatico (es. WSUS con riavvio automatico) è \textbf{inaccettabile} in OT perché un riavvio improvviso o una regressione software può fermare l'impianto o compromettere il controllo.
+
+\subsection{Ciclo di Vita del Patch Management OT}
+
+\begin{enumerate}
+  \item \textbf{Inventario e Monitoraggio Advisory}: tracciare versioni OS/firmware e monitorare bollettini vendor e \textbf{CISA ICS-CERT Advisories}.
+  \item \textbf{Valutazione del Rischio e Applicabilità}: verificare se la vulnerabilità è realmente sfruttabile nel contesto segmentato dell'impianto.
+  \item \textbf{Approvazione del Vendor ICS}: confermare che la patch OS non invalidi la certificazione o il supporto del software SCADA/HMI.
+  \item \textbf{Test in Ambiente di Staging / Laboratorio (FAT/SAT)}: testare la patch su una replica dell'impianto per verificare assenza di regressioni.
+  \item \textbf{Backup Verificato Pre-Patch}: eseguire backup completo di configurazioni, immagini disco e progetti PLC prima dell'intervento.
+  \item \textbf{Applicazione in Finestra di Manutenzione Programmata}: installare tramite server di staging nella IDMZ durante un fermo pianificato (turnaround).
+  \item \textbf{Controlli Compensativi (se non patchabile)}: quando un sistema legacy non può essere patchato, applicare \textbf{Virtual Patching} (regole firewall/DPI), segmentazione stretta, allowlisting e monitoraggio passivo continuo.
+\end{enumerate}
+
+\begin{lstlisting}
+[Advisory CISA/Vendor] -> [Verifica Vendor ICS] -> [Test in Staging]
+                                                          |
+   +--- (Se NON patchabile) ---> [Controlli Compensativi] | (Se OK)
+   |                                                      v
+   |                               [Backup Offline] -> [Maintenance Window]
+   v                                                      |
+[Monitoraggio Passivo + Segmentazione] <------------------+
+\end{lstlisting}
+
+\begin{profbox}{Nota Accademica}
+\textbf{Trappola d'esame}: Alla domanda "Un PLC critico presenta una vulnerabilità nota, ma la prossima finestra di manutenzione è tra 6 mesi. Cosa devi fare subito?", la risposta corretta non è "patchare subito" né "ignorare", bensì \textbf{implementare controlli compensativi} (segmentazione di rete, restrizione ACL, monitoraggio passivo mirato) e pianificare la patch nella finestra di manutenzione approvata.
+\end{profbox}
+
+
+\end{document}

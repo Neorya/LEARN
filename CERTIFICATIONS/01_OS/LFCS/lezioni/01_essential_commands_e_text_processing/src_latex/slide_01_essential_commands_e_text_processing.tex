@@ -1,0 +1,427 @@
+\documentclass[aspectratio=169,10pt]{beamer}
+\usetheme{Madrid}
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage[italian]{babel}
+\usepackage{lmodern}
+\usepackage{booktabs}
+\usepackage{tabularx}
+\usepackage{array}
+\usepackage{xcolor}
+\usepackage{listings}
+
+\definecolor{navy}{HTML}{0F172A}
+\definecolor{academicblue}{HTML}{1D4ED8}
+\definecolor{tealaccent}{HTML}{0F766E}
+\definecolor{warmorange}{HTML}{C2410C}
+\definecolor{softbg}{HTML}{F1F5F9}
+
+\setbeamercolor{palette primary}{bg=navy,fg=white}
+\setbeamercolor{palette secondary}{bg=academicblue,fg=white}
+\setbeamercolor{palette tertiary}{bg=tealaccent,fg=white}
+\setbeamercolor{structure}{fg=academicblue}
+\setbeamercolor{frametitle}{bg=navy,fg=white}
+\setbeamercolor{title}{bg=navy,fg=white}
+\setbeamercolor{block title}{bg=academicblue,fg=white}
+\setbeamercolor{block body}{bg=softbg,fg=black}
+\setbeamercolor{block title example}{bg=tealaccent,fg=white}
+\setbeamercolor{block title alerted}{bg=warmorange,fg=white}
+\setbeamertemplate{navigation symbols}{}
+
+\lstset{
+    basicstyle=\ttfamily\scriptsize,
+    backgroundcolor=\color{softbg},
+    frame=single,
+    rulecolor=\color{navy!25},
+    breaklines=true,
+    columns=fullflexible
+}
+
+\title[LFCS --- Lez. 01]{Lezione 01: Capitolo 1 --- Essential Commands, Text Processing e Gestione Processi}
+\subtitle{Corso Universitario --- LFCS}
+\author[Accademia LEARN]{Accademia LEARN}
+\institute[LEARN]{Materiale Didattico Ufficiale}
+\date{A.A. 2026/2027}
+
+\begin{document}
+
+\begin{frame}
+    \titlepage
+\end{frame}
+
+\begin{frame}{Agenda della Lezione 01}
+    \begin{enumerate}
+        \item 1. Filesystem Hierarchy Standard (FHS) e Architettura VFS
+        \item 2. Inode, Hard Link e Symbolic (Soft) Link
+        \item 3. Ricerca File: \texttt{find} e \texttt{locate}
+        \item 4. Archiviazione e Compressione (\texttt{tar}, \texttt{gzip}, \texttt{bzip2}, \texttt{xz})
+        \item 5. Redirezione I/O, File Descriptor e Pipe
+        \item 6. Elaborazione Avanzata del Testo (\texttt{grep}, \texttt{sed}, \texttt{awk}, \texttt{cut}, \texttt{sort}, \texttt{uniq}, \texttt{tr})
+        \item 7. Editor di Testo: \texttt{vim} Essenziale per l'Esame
+        \item 8. Gestione Processi, Priorità e Segnali POSIX
+        \item 9. Documentazione Locale all'Esame
+        \item 10. Trappole d'Esame LFCS (Capitolo 1)
+    \end{enumerate}
+\end{frame}
+
+\begin{frame}[fragile,allowframebreaks]{Inquadramento e Obiettivi}
+\begin{exampleblock}{Nota Accademica}
+\textbf{Dominio LFCS}: \textit{Essential Commands} --- \textbf{Peso d'esame: 20\%}\\ \textbf{Obiettivo}: padroneggiare la navigazione e manipolazione del filesystem Linux, l'archiviazione e compressione, la redirezione I/O, l'elaborazione avanzata di flussi di testo con espressioni regolari (\texttt{grep}, \texttt{sed}, \texttt{awk}), l'editing con \texttt{vim} e il controllo completo dei processi e dei segnali POSIX.
+\end{exampleblock}
+\end{frame}
+
+\begin{frame}[fragile,allowframebreaks]{1. Filesystem Hierarchy Standard (FHS) e Architettura VFS}
+Su Linux tutto è rappresentato sotto un unico albero gerarchico radicato in \texttt{/} (\textit{root}). Il \textbf{Virtual File System (VFS)} del kernel astrae i filesystem reali (\texttt{ext4}, \texttt{xfs}, \texttt{tmpfs}, \texttt{procfs}, \texttt{sysfs}) dietro un'unica interfaccia POSIX (\texttt{open}, \texttt{read}, \texttt{write}, \texttt{stat}).\par\smallskip
+\par\vspace{4pt}
+{\scriptsize
+\begin{tabularx}{\textwidth}{>{\raggedright\arraybackslash}p{0.32\textwidth} >{\raggedright\arraybackslash}X}
+\toprule
+\textbf{Directory} & \textbf{Scopo Tecnico e Note Operative} \\
+\midrule
+\texttt{/bin}, \texttt{/sbin} & Su Ubuntu LTS moderni sono symlink a \texttt{/usr/bin} e \texttt{/usr/sbin} (\textit{usrmerge}). Contengono i binari essenziali e di amministrazione. \\
+\texttt{/boot} & Kernel (\texttt{vmlinuz-*}), immagine RAM iniziale (\texttt{initrd.img-*}), configurazione GRUB (\texttt{/boot/grub/grub.cfg}). \\
+\texttt{/dev} & Gestita da \texttt{udev}/\texttt{devtmpfs}. Contiene device a blocchi (\texttt{sda}, \texttt{nvme0n1}, \texttt{loop0}) e a caratteri (\texttt{null}, \texttt{zero}, \texttt{urandom}, \texttt{tty*}). \\
+\texttt{/etc} & File di configurazione di sistema (testo puro). Non dovrebbe contenere binari. \\
+\texttt{/home}, \texttt{/root} & Home directory degli utenti standard (\texttt{/home/<user>}) e dell'amministratore (\texttt{root} in \texttt{/root}). \\
+\texttt{/proc} & Filesystem virtuale in RAM: espone \texttt{/proc/<PID>/} per ogni processo e \texttt{/proc/sys/} per il tuning del kernel a runtime. \\
+\texttt{/sys} & Interfaccia \texttt{sysfs} verso il modello dispositivi del kernel (bus PCI, interfacce di rete, dischi, cgroups). \\
+\texttt{/run} & Montato in \texttt{tmpfs} (RAM): contiene file PID, socket di \texttt{systemd}, lockfile. Azzerato a ogni reboot. \\
+\texttt{/var} & Dati che crescono nel tempo: \texttt{/var/log}, \texttt{/var/spool/cron}, \texttt{/var/lib} (database, container, stato servizi), \texttt{/var/cache}. \\
+\texttt{/tmp}, \texttt{/var/tmp} & Directory temporanee scrivibili da tutti (\texttt{1777}, sticky bit attivo). \texttt{/tmp} viene ripulita al reboot; \texttt{/var/tmp} sopravvive al reboot. \\
+\bottomrule
+\end{tabularx}}
+\par\vspace{4pt}
+\end{frame}
+
+\begin{frame}[fragile,allowframebreaks]{2. Inode, Hard Link e Symbolic (Soft) Link}
+Ogni file in un filesystem POSIX è descritto da due strutture distinte:\par\smallskip
+\begin{enumerate}
+  \item \textbf{Inode} (\textit{Index Node}): struttura numerica univoca all'interno di un singolo filesystem che contiene metadati (UID, GID, permessi, dimensione, timestamp \texttt{atime}/\texttt{mtime}/\texttt{ctime}, link count, puntatori ai blocchi dati), \textbf{ma NON il nome del file}.
+  \item \textbf{Directory Entry (dentry)}: mappa un nome leggibile a un numero di inode.
+\end{enumerate}
+\par\vspace{4pt}
+{\scriptsize
+\begin{tabularx}{\textwidth}{>{\raggedright\arraybackslash}p{0.24\textwidth} >{\raggedright\arraybackslash}p{0.28\textwidth} >{\raggedright\arraybackslash}X}
+\toprule
+\textbf{Caratteristica} & \textbf{Hard Link (\texttt{ln src dst})} & \textbf{Symbolic / Soft Link (\texttt{ln -s src dst})} \\
+\midrule
+\textbf{Numero di inode} & Identico al file sorgente (\texttt{ls -i}) & Proprio inode distinto (tipo \texttt{l}) \\
+\textbf{Cross-filesystem} & \textbf{No} (gli inode sono locali al singolo FS) & \textbf{Sì} (punta a un percorso, non a un inode) \\
+\textbf{Link a directory} & \textbf{No} (vietato per evitare cicli nel grafo) & \textbf{Sì} \\
+\textbf{Eliminazione del sorgente} & I dati \textbf{sopravvivono} finché il \textit{link count} > 0 e nessun processo tiene aperto il FD & Diventa un \textbf{dangling/broken symlink} \\
+\textbf{Dimensione} & Condivide gli stessi blocchi del sorgente & Lunghezza in byte della stringa del percorso target \\
+\bottomrule
+\end{tabularx}}
+\par\vspace{4pt}
+\begin{lstlisting}
+# Verifica inode e link count
+touch /tmp/originale.txt
+ln /tmp/originale.txt /tmp/hardlink.txt
+ln -s /tmp/originale.txt /tmp/softlink.txt
+ls -li /tmp/originale.txt /tmp/hardlink.txt /tmp/softlink.txt
+\end{lstlisting}
+Output tipico:\par\smallskip
+\begin{lstlisting}
+524291 -rw-r--r-- 2 root root  0 Nov 30 10:15 /tmp/hardlink.txt
+524291 -rw-r--r-- 2 root root  0 Nov 30 10:15 /tmp/originale.txt
+524292 lrwxrwxrwx 1 root root 18 Nov 30 10:15 /tmp/softlink.txt -> /tmp/originale.txt
+\end{lstlisting}
+\begin{exampleblock}{Nota Accademica}
+\textbf{Nota critica sugli inode}: un filesystem può esaurire gli inode (\texttt{df -i} al 100\%) anche con gigabyte di spazio libero (\texttt{df -h}), tipicamente a causa di milioni di piccoli file in \texttt{/var/spool} o \texttt{/tmp}.
+\end{exampleblock}
+\end{frame}
+
+\begin{frame}[fragile,allowframebreaks]{3. Ricerca File: \texttt{find} e \texttt{locate}}
+\medskip\textbf{\textcolor{academicblue}{\texttt{find} --- Ricerca live sul filesystem}}\par\smallskip
+\texttt{find} percorre realmente l'albero delle directory in tempo reale e valuta espressioni booleane (AND implicito, \texttt{-o} OR, \texttt{!} o \texttt{-not} NOT, parentesi \texttt{\textbackslash{}(...\textbackslash{})}).\par\smallskip
+\par\vspace{4pt}
+{\scriptsize
+\begin{tabularx}{\textwidth}{>{\raggedright\arraybackslash}p{0.32\textwidth} >{\raggedright\arraybackslash}X}
+\toprule
+\textbf{Predicato / Azione} & \textbf{Significato ed Esempio} \\
+\midrule
+\texttt{-name} / \texttt{-iname} & Match sul nome (globbing), case-sensitive / case-insensitive: \texttt{-iname "*.conf"} \\
+\texttt{-type} & Tipo file: \texttt{f} (regular), \texttt{d} (directory), \texttt{l} (symlink), \texttt{b} (block), \texttt{c} (char), \texttt{s} (socket) \\
+\texttt{-size} & Dimensione: \texttt{+100M} (>100 MiB), \texttt{-50k} (<50 KiB), \texttt{0c} (vuoti). Attenzione: \texttt{-size 10M} cerca tra 9 e 10 MiB! \\
+\texttt{-mtime} / \texttt{-mmin} & Modifica dati in giorni / minuti: \texttt{-mtime -7} (ultimi 7 gg), \texttt{-mtime +30} (più vecchi di 30 gg) \\
+\texttt{-atime} / \texttt{-ctime} & Accesso / modifica metadati (permessi, ownership, link) \\
+\texttt{-user} / \texttt{-group} / \texttt{-nouser} & Proprietario, gruppo o file orfani (UID/GID non presenti in \texttt{/etc/passwd} o \texttt{/etc/group}) \\
+\texttt{-perm} & Permessi esatti (\texttt{0644}), tutti i bit (\texttt{-4000} SUID), almeno un bit (\texttt{/022} scrivibile da group o others) \\
+\texttt{-maxdepth N} & Limita la profondità di discesa (va messo \textbf{prima} dei predicati di filtro) \\
+\texttt{-exec cmd \{\} \textbackslash{};} & Esegue \texttt{cmd} una volta per ogni file trovato \\
+\texttt{-exec cmd \{\} +} & Passa i file in batch (come \texttt{xargs}), drasticamente più veloce \\
+\bottomrule
+\end{tabularx}}
+\par\vspace{4pt}
+Esempi d'esame reali:\par\smallskip
+\begin{lstlisting}
+# Trovare tutti i file con SUID o SGID attivi in /usr e salvare la lista ignorando gli errori di permesso
+find /usr -type f \( -perm -4000 -o -perm -2000 \) 2>/dev/null > /root/suid_sgid.txt
+
+# Copiare tutti i file .log modificati negli ultimi 2 giorni e piu grandi di 10 MiB preservando gli at...
+find /var/log -type f -name "*.log" -mtime -2 -size +10M -exec cp -a {} /backup/logs/ \;
+
+# Trovare file senza proprietario valido e assegnarli a root:root
+find / -xdev \( -nouser -o -nogroup \) -exec chown root:root {} +
+\end{lstlisting}
+*(Il flag \texttt{-xdev} o \texttt{-mount} impedisce a \texttt{find} di scendere in altri filesystem montati come \texttt{/proc}, \texttt{/sys}, NFS).*\par\smallskip
+\medskip\textbf{\textcolor{academicblue}{\texttt{locate} / \texttt{plocate} --- Ricerca su database indicizzato}}\par\smallskip
+\texttt{locate} interroga un database binario pre-indicizzato (\texttt{/var/lib/plocate/plocate.db}), quindi è istantaneo ma non vede i file creati dopo l'ultimo aggiornamento dell'indice.\par\smallskip
+\begin{lstlisting}
+sudo updatedb           # Aggiorna il database dell'indice
+locate -i sshd_config   # Ricerca case-insensitive
+locate -c "*.service"   # Conta le occorrenze
+\end{lstlisting}
+\end{frame}
+
+\begin{frame}[fragile,allowframebreaks]{4. Archiviazione e Compressione (\texttt{tar}, \texttt{gzip}, \texttt{bzip2}, \texttt{xz})}
+\texttt{tar} (\textit{Tape Archive}) aggrega file e metadati (permessi, ownership, timestamp, symlink, ACL/xattr con \texttt{--acls --xattrs}) in un singolo stream, delegando opzionalmente la compressione a un algoritmo esterno.\par\smallskip
+\par\vspace{4pt}
+{\scriptsize
+\begin{tabularx}{\textwidth}{>{\raggedright\arraybackslash}p{0.16\textwidth} >{\raggedright\arraybackslash}X >{\raggedright\arraybackslash}X >{\raggedright\arraybackslash}X >{\raggedright\arraybackslash}X}
+\toprule
+\textbf{Algoritmo} & \textbf{Estensione} & \textbf{Flag \texttt{tar}} & \textbf{Velocità} & \textbf{Rapporto Compressione} \\
+\midrule
+Nessuno & \texttt{.tar} & \textit{(nessuno)} & Massima & 1:1 (solo archivio) \\
+\textbf{gzip} & \texttt{.tar.gz} / \texttt{.tgz} & \texttt{-z} & Alta & Medio \\
+\textbf{bzip2} & \texttt{.tar.bz2} & \texttt{-j} & Media & Buono \\
+\textbf{xz} & \texttt{.tar.xz} & \texttt{-J} & Bassa (compressione) & \textbf{Massimo} \\
+\bottomrule
+\end{tabularx}}
+\par\vspace{4pt}
+\begin{lstlisting}
+# Creare un archivio compresso xz preservando permessi, escludendo cache
+tar -cJpf /backup/etc_backup.tar.xz --exclude='*.cache' /etc
+
+# Ispezionare il contenuto senza estrarre (-t = list, -v = verbose)
+tar -tvf /backup/etc_backup.tar.xz
+
+# Estrarre in una directory specifica (-C) -- tar auto-rileva la compressione in estrazione!
+mkdir -p /tmp/restore
+tar -xvf /backup/etc_backup.tar.xz -C /tmp/restore
+
+# Estrarre un singolo file dall'archivio (nota: tar rimuove lo '/' iniziale)
+tar -xvf /backup/etc_backup.tar.xz -C /tmp/restore etc/fstab
+
+# Comprimere un singolo file mantenendo l'originale (-k = keep)
+gzip -k -9 /var/log/syslog.1
+\end{lstlisting}
+\end{frame}
+
+\begin{frame}[fragile,allowframebreaks]{5. Redirezione I/O, File Descriptor e Pipe}
+Ogni processo Linux apre di default tre \textbf{File Descriptor (FD)}:\par\smallskip
+\begin{itemize}
+  \item \texttt{0} --- \texttt{stdin} (Standard Input)
+  \item \texttt{1} --- \texttt{stdout} (Standard Output)
+  \item \texttt{2} --- \texttt{stderr} (Standard Error)
+\end{itemize}
+\par\vspace{4pt}
+{\scriptsize
+\begin{tabularx}{\textwidth}{>{\raggedright\arraybackslash}p{0.32\textwidth} >{\raggedright\arraybackslash}X}
+\toprule
+\textbf{Operatore} & \textbf{Comportamento Tecnico} \\
+\midrule
+\texttt{> file} / \texttt{>> file} & Redirige \texttt{stdout} (FD 1) sovrascrivendo / accodando \\
+\texttt{2> file} / \texttt{2>> file} & Redirige \texttt{stderr} (FD 2) sovrascrivendo / accodando \\
+\texttt{> file 2>\&1} o \texttt{\&> file} & Redirige sia \texttt{stdout} che \texttt{stderr} sullo stesso file. \textbf{L'ordine conta}: \texttt{2>\&1 > file} manda \texttt{stderr} sul vecchio \texttt{stdout} (terminale) prima di redirigere \texttt{stdout}! \\
+\texttt{< file} & Usa \texttt{file} come \texttt{stdin} \\
+\texttt{<< 'EOF'} & \textit{Here-document} (con \texttt{'EOF'} quotato disabilita l'espansione di \texttt{\$VAR} e \texttt{\$(cmd)}) \\
+\texttt{<<< "stringa"} & \textit{Here-string} (passa una stringa come \texttt{stdin}) \\
+`cmd1 \textbackslash{} & cmd2` \\
+`cmd1 \textbackslash{} & \& cmd2` \\
+`cmd \textbackslash{} & tee -a file` \\
+`cmd \textbackslash{} & xargs -n1 ...` \\
+\bottomrule
+\end{tabularx}}
+\par\vspace{4pt}
+\end{frame}
+
+\begin{frame}[fragile,allowframebreaks]{6. Elaborazione Avanzata del Testo (\texttt{grep}, \texttt{sed}, \texttt{awk}, \texttt{cut}, \texttt{sort}, \texttt{uniq}, \texttt{tr})}
+\medskip\textbf{\textcolor{academicblue}{6.1 Espressioni Regolari (BRE vs ERE)}}\par\smallskip
+\begin{itemize}
+  \item \textbf{BRE} (\textit{Basic Regular Expressions}, default di \texttt{grep} e \texttt{sed}): metacaratteri \texttt{+}, \texttt{?}, \texttt{|}, \texttt{(}, \texttt{)}, \texttt{\{}, \texttt{\}} richiedono il backslash (\texttt{\textbackslash{}+}, \texttt{\textbackslash{}|}).
+  \item \textbf{ERE} (\textit{Extended Regular Expressions}, \texttt{grep -E}, \texttt{sed -E}, \texttt{awk}): metacaratteri attivi direttamente senza backslash.
+\end{itemize}
+Ancore e classi POSIX: \texttt{\^{}} (inizio riga), \texttt{\$} (fine riga), \texttt{.} (qualsiasi carattere), \texttt{*} (0+), \texttt{+} (1+), \texttt{?} (0 o 1), \texttt{\{n,m\}} (ripetizioni), \texttt{[[:digit:]]}, \texttt{[[:alpha:]]}, \texttt{[[:space:]]}, \texttt{\textbackslash{}<...\textbackslash{}>} o \texttt{\textbackslash{}b} (confine di parola).\par\smallskip
+\medskip\textbf{\textcolor{academicblue}{6.2 \texttt{grep} --- Filtraggio per pattern}}\par\smallskip
+\begin{lstlisting}
+# Ricerca ricorsiva, case-insensitive, con numero di riga, solo in file .conf
+grep -rin --include="*.conf" "PermitRootLogin" /etc/ssh/
+
+# Escludere commenti e righe vuote da un file di configurazione (fondamentale all'esame!)
+grep -Ev '^\s*(#|$)' /etc/ssh/sshd_config
+
+# Estrarre solo la parte che fa match (-o) con contesto (-A after, -B before, -C both)
+grep -Eo '([0-9]{1,3}\.){3}[0-9]{1,3}' /var/log/auth.log | sort -u
+grep -C 2 "Failed password" /var/log/auth.log
+\end{lstlisting}
+\medskip\textbf{\textcolor{academicblue}{6.3 \texttt{sed} --- Stream Editor}}\par\smallskip
+\texttt{sed} elabora il testo riga per riga nel \textit{pattern space} senza caricare l'intero file in RAM.\par\smallskip
+\begin{lstlisting}
+# Sostituzione globale in-place (-i) con backup (.bak)
+sed -i.bak 's/old_host/new_host/g' /etc/hosts
+
+# Usare un delimitatore alternativo (# o |) quando ci sono path con '/'
+sed -i 's|/var/www/html|/srv/webapp|g' /etc/nginx/sites-available/default
+
+# Eliminare righe vuote e commenti
+sed -E '/^\s*(#|$)/d' /etc/sysctl.conf
+
+# Stampare solo le righe dalla 10 alla 20 (-n sopprime l'output automatico)
+sed -n '10,20p' /etc/passwd
+
+# Sostituire solo sulle righe che contengono un pattern (indirizzamento per regex)
+sed -i '/^#PermitRootLogin/s/^#//' /etc/ssh/sshd_config
+\end{lstlisting}
+\medskip\textbf{\textcolor{academicblue}{6.4 \texttt{awk} --- Linguaggio di elaborazione colonnare}}\par\smallskip
+Struttura: \texttt{awk 'BEGIN \{ ... \} /pattern/ \{ azione \} END \{ ... \}' file}. Variabili built-in: \texttt{\$0} (intera riga), \texttt{\$1..\$NF} (campi), \texttt{NF} (numero campi), \texttt{NR} (numero riga), \texttt{FS} (separatore input, \texttt{-F}), \texttt{OFS} (separatore output).\par\smallskip
+\begin{lstlisting}
+# Stampare nome utente e shell per tutti gli utenti con UID >= 1000
+awk -F: '$3 >= 1000 && $3 < 65534 { printf "%-15s %s\n", $1, $7 }' /etc/passwd
+
+# Calcolare la somma dei byte trasferiti (colonna 10) da un log Nginx/Apache
+awk '{ sum += $10 } END { print "Totale MiB:", sum/1024/1024 }' /var/log/nginx/access.log
+
+# Contare le richieste per IP sorgente ($1) e ordinare per frequenza decrescente
+awk '{ count[$1]++ } END { for (ip in count) print count[ip], ip }' /var/log/nginx/access.log | sort -...
+\end{lstlisting}
+\medskip\textbf{\textcolor{academicblue}{6.5 Pipeline Classica: \texttt{cut}, \texttt{sort}, \texttt{uniq}, \texttt{tr}, \texttt{wc}}}\par\smallskip
+\begin{lstlisting}
+# Estrarre gli utenti con shell /bin/bash, ordinarli alfabeticamente e contarli
+grep '/bin/bash$' /etc/passwd | cut -d: -f1 | sort | wc -l
+
+# Top 5 shell piu usate nel sistema (uniq richiede input ordinato!)
+cut -d: -f7 /etc/passwd | sort | uniq -c | sort -rn | head -n 5
+
+# Convertire maiuscole in minuscole e comprimere spazi multipli (-s squeeze)
+echo "  ERROR   DISK   FULL " | tr '[:upper:]' '[:lower:]' | tr -s ' '
+\end{lstlisting}
+\end{frame}
+
+\begin{frame}[fragile,allowframebreaks]{7. Editor di Testo: \texttt{vim} Essenziale per l'Esame}
+All'esame LFCS \texttt{vim} è sempre disponibile e superiore a \texttt{nano} su file lunghi (\texttt{/etc/ssh/sshd\_config}, \texttt{/etc/sysctl.conf}).\par\smallskip
+\par\vspace{4pt}
+{\scriptsize
+\begin{tabularx}{\textwidth}{>{\raggedright\arraybackslash}p{0.32\textwidth} >{\raggedright\arraybackslash}X}
+\toprule
+\textbf{Modalità / Comando} & \textbf{Azione} \\
+\midrule
+\texttt{i} / \texttt{a} / \texttt{o} / \texttt{O} & Insert (prima del cursore / dopo / nuova riga sotto / nuova riga sopra) \\
+\texttt{Esc} & Torna in \textbf{Normal mode} \\
+\texttt{dd} / \texttt{5dd} / \texttt{yy} / \texttt{p} & Taglia 1 riga / 5 righe / copia riga / incolla sotto \\
+\texttt{u} / \texttt{Ctrl+r} & Undo / Redo \\
+\texttt{gg} / \texttt{G} / \texttt{:42} & Prima riga / ultima riga / vai alla riga 42 \\
+\texttt{/pattern} / \texttt{n} / \texttt{N} & Cerca avanti / occorrenza successiva / precedente \\
+\texttt{:\%s/vecchio/nuovo/gc} & Sostituisci in tutto il file con conferma (\texttt{g} globale, \texttt{c} confirm) \\
+\texttt{:set nu} / \texttt{:set paste} & Mostra numeri di riga / disabilita auto-indent durante incolla \\
+\texttt{:wq} / \texttt{:x} / \texttt{:q!} & Salva ed esci / salva se modificato ed esci / esci senza salvare \\
+\bottomrule
+\end{tabularx}}
+\par\vspace{4pt}
+\end{frame}
+
+\begin{frame}[fragile,allowframebreaks]{8. Gestione Processi, Priorità e Segnali POSIX}
+Ogni processo ha un \textbf{PID} (Process ID), un \textbf{PPID} (Parent PID) e uno stato nel kernel:\par\smallskip
+\begin{itemize}
+  \item \texttt{R} (\textit{Running/Runnable}): in esecuzione su CPU o in coda di scheduling.
+  \item \texttt{S} (\textit{Interruptible Sleep}): in attesa di un evento/I/O (risponde ai segnali).
+  \item \texttt{D} (\textit{Uninterruptible Sleep}): in attesa di I/O disco/kernel --- **non può essere ucciso nemmeno con \texttt{SIGKILL}** finché la syscall non termina.
+  \item \texttt{T} (\textit{Stopped}): sospeso (\texttt{SIGSTOP}/\texttt{SIGTSTP}).
+  \item \texttt{Z} (\textit{Zombie / Defunct}): processo terminato il cui exit code non è ancora stato letto (\texttt{wait()}) dal padre. Per rimuoverlo si invia un segnale al \textbf{PPID}, non allo zombie.
+\end{itemize}
+\medskip\textbf{\textcolor{academicblue}{Ispezione e Ricerca Processi}}\par\smallskip
+\begin{lstlisting}
+# Vista BSD completa di tutti i processi con uso CPU/RAM
+ps aux --sort=-%mem | head -n 10
+
+# Vista gerarchica padre-figlio (albero dei processi)
+ps -ef --forest
+pstree -p
+
+# Trovare PID per nome o utente (evita grep | awk fragili)
+pgrep -af nginx
+pgrep -u www-data -l
+\end{lstlisting}
+\medskip\textbf{\textcolor{academicblue}{Priorità di Scheduling (\texttt{nice} e \texttt{renice})}}\par\smallskip
+Il CFS/EEVDF scheduler di Linux usa un valore di \textbf{niceness} da **\texttt{-20}\textbf{ (massima priorità) a }\texttt{+19}** (minima priorità). Default: \texttt{0}. Solo \texttt{root} (o \texttt{CAP\_SYS\_NICE}) può impostare valori negativi o ridurre il valore \texttt{nice} di un processo.\par\smallskip
+\begin{lstlisting}
+# Avviare un processo con bassa priorita (+15)
+nice -n 15 tar -cJf /backup/home.tar.xz /home
+
+# Modificare la priorita di un processo gia in esecuzione (PID 4521)
+sudo renice -n -5 -p 4521
+
+# Modificare la priorita di tutti i processi di un utente
+sudo renice -n 10 -u appuser
+\end{lstlisting}
+\medskip\textbf{\textcolor{academicblue}{Segnali POSIX (\texttt{kill}, \texttt{pkill}, \texttt{killall})}}\par\smallskip
+\par\vspace{4pt}
+{\scriptsize
+\begin{tabularx}{\textwidth}{>{\raggedright\arraybackslash}p{0.20\textwidth} >{\raggedright\arraybackslash}p{0.22\textwidth} >{\raggedright\arraybackslash}p{0.24\textwidth} >{\raggedright\arraybackslash}X}
+\toprule
+\textbf{Segnale} & \textbf{Numero} & \textbf{Comportamento} & \textbf{Intercettabile?} \\
+\midrule
+\texttt{SIGHUP} & \texttt{1} & Hangup --- convenzionalmente forza i demoni a \textbf{ricaricare la configurazione} senza interrompere il servizio & Sì \\
+\texttt{SIGINT} & \texttt{2} & Interrupt da tastiera (\texttt{Ctrl+C}) & Sì \\
+\texttt{SIGKILL} & \texttt{9} & Terminazione immediata forzata dal kernel (nessun cleanup!) & \textbf{No} \\
+\texttt{SIGTERM} & \texttt{15} & Richiesta di terminazione pulita (default di \texttt{kill}) & Sì \\
+\texttt{SIGSTOP} & \texttt{19} & Sospende il processo & \textbf{No} \\
+\texttt{SIGCONT} & \texttt{18} & Riprende un processo sospeso & Sì \\
+\bottomrule
+\end{tabularx}}
+\par\vspace{4pt}
+\begin{lstlisting}
+kill -l                 # Elenca tutti i segnali
+kill -HUP 1234          # Ricarica configurazione del PID 1234
+kill -15 1234           # Terminazione pulita (equivalente a: kill 1234)
+kill -9 1234            # Terminazione forzata (solo se SIGTERM fallisce)
+pkill -u baduser -TERM  # Termina tutti i processi dell'utente baduser
+\end{lstlisting}
+\medskip\textbf{\textcolor{academicblue}{Job Control in Shell}}\par\smallskip
+\begin{itemize}
+  \item \texttt{comando \&} --- avvia in background.
+  \item \texttt{Ctrl+Z} --- sospende il job in foreground (\texttt{SIGTSTP}).
+  \item \texttt{jobs -l} --- elenca i job della shell con PID.
+  \item \texttt{bg \%1} / \texttt{fg \%1} --- riprende il job 1 in background / foreground.
+  \item \texttt{nohup comando > out.log 2>\&1 \&} --- immunizza il processo da \texttt{SIGHUP} alla chiusura della sessione SSH.
+\end{itemize}
+\end{frame}
+
+\begin{frame}[fragile,allowframebreaks]{9. Documentazione Locale all'Esame}
+Le sezioni del manuale \texttt{man} sono numerate; conoscere i numeri fa risparmiare minuti preziosi:\par\smallskip
+\begin{itemize}
+  \item \textbf{Sezione 1}: comandi utente (\texttt{man 1 passwd})
+  \item \textbf{Sezione 5}: formati di file e configurazioni (\texttt{man 5 passwd}, \texttt{man 5 fstab}, \texttt{man 5 crontab})
+  \item \textbf{Sezione 7}: concetti, convenzioni, regex (\texttt{man 7 regex}, \texttt{man 7 systemd.time})
+  \item \textbf{Sezione 8}: comandi di amministrazione di sistema (\texttt{man 8 mount}, \texttt{man 8 ip})
+\end{itemize}
+\begin{lstlisting}
+man -k "cron"           # Cerca nelle descrizioni delle man page (equivalente ad apropos)
+whatis passwd           # Mostra tutte le sezioni in cui esiste 'passwd'
+man 5 systemd.timer     # Apre direttamente la sezione 5
+ls /usr/share/doc/      # Documentazione, esempi di config e README dei pacchetti installati
+\end{lstlisting}
+\end{frame}
+
+\begin{frame}[fragile,allowframebreaks]{10. Trappole d'Esame LFCS (Capitolo 1)}
+\begin{enumerate}
+  \item \textbf{Ordine delle redirezioni}: scrivere \texttt{comando 2>\&1 > output.log} \textbf{NON} manda \texttt{stderr} nel file! La forma corretta è sempre \texttt{comando > output.log 2>\&1} (oppure \texttt{comando \&> output.log} in Bash).
+  \item **\texttt{uniq} senza \texttt{sort}**: \texttt{uniq} elimina solo le righe duplicate \textbf{adiacenti}. Se il task chiede di rimuovere duplicati o contare occorrenze, usa sempre \texttt{sort | uniq -c} (o \texttt{sort -u}).
+  \item **\texttt{find -perm}**: \texttt{-perm 4000} cerca file con \textbf{esattamente} \texttt{4000} (cioè \texttt{---S------}, quasi mai voluto!). Per trovare file che \textit{hanno} il bit SUID attivo insieme ad altri permessi, usa il trattino \texttt{-perm -4000} (o la barra \texttt{-perm /4000}).
+  \item \textbf{Dangling symlink con percorsi relativi}: \texttt{ln -s file.txt /tmp/link.txt} crea un link relativo alla directory in cui risiede il link (\texttt{/tmp/file.txt}), \textbf{non} alla directory corrente! All'esame usa sempre \textbf{percorsi assoluti} per il target di \texttt{ln -s}.
+  \item **Spazi nei nomi file con \texttt{xargs}**: \texttt{find . -name "*.log" | xargs rm} fallisce su file con spazi. Usa \texttt{find . -name "*.log" -print0 | xargs -0 rm} oppure \texttt{find . -name "*.log" -exec rm \{\} +}.
+  \item **Valori \texttt{nice} invertiti**: un numero \texttt{nice} più \textbf{basso} (\texttt{-10}) significa priorità più \textbf{alta}; un numero più \textbf{alto} (\texttt{+15}) significa priorità più \textbf{bassa}.
+\end{enumerate}
+\end{frame}
+
+\begin{frame}{Riepilogo e Prossimi Passi}
+    \begin{exampleblock}{Metodo di Studio Universitario}
+        \begin{enumerate}
+            \item Rileggi la \textbf{Dispensa PDF} completa e gli appunti Markdown del capitolo.
+            \item Esegui i laboratori pratici nella cartella \texttt{labs/} del corso.
+            \item Mettiti alla prova con i quesiti in \texttt{exam\_prep/} (se presenti) e consulta i testi in \texttt{BOOKS\_FREE\_PDF/}.
+        \end{enumerate}
+    \end{exampleblock}
+\end{frame}
+
+\end{document}

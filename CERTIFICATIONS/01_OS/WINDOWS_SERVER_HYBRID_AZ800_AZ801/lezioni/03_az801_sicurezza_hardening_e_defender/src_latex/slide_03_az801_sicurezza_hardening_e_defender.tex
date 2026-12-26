@@ -1,0 +1,268 @@
+\documentclass[aspectratio=169,10pt]{beamer}
+\usetheme{Madrid}
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage[italian]{babel}
+\usepackage{lmodern}
+\usepackage{booktabs}
+\usepackage{tabularx}
+\usepackage{array}
+\usepackage{xcolor}
+\usepackage{listings}
+
+\definecolor{navy}{HTML}{0F172A}
+\definecolor{academicblue}{HTML}{1D4ED8}
+\definecolor{tealaccent}{HTML}{0F766E}
+\definecolor{warmorange}{HTML}{C2410C}
+\definecolor{softbg}{HTML}{F1F5F9}
+
+\setbeamercolor{palette primary}{bg=navy,fg=white}
+\setbeamercolor{palette secondary}{bg=academicblue,fg=white}
+\setbeamercolor{palette tertiary}{bg=tealaccent,fg=white}
+\setbeamercolor{structure}{fg=academicblue}
+\setbeamercolor{frametitle}{bg=navy,fg=white}
+\setbeamercolor{title}{bg=navy,fg=white}
+\setbeamercolor{block title}{bg=academicblue,fg=white}
+\setbeamercolor{block body}{bg=softbg,fg=black}
+\setbeamercolor{block title example}{bg=tealaccent,fg=white}
+\setbeamercolor{block title alerted}{bg=warmorange,fg=white}
+\setbeamertemplate{navigation symbols}{}
+
+\lstset{
+    basicstyle=\ttfamily\scriptsize,
+    backgroundcolor=\color{softbg},
+    frame=single,
+    rulecolor=\color{navy!25},
+    breaklines=true,
+    columns=fullflexible
+}
+
+\title[WINDOWS SERVER HYBRID AZ80 --- Lez. 03]{Lezione 03: Capitolo 03 --- AZ-801: Sicurezza, Hardening OS, AD DS Security e Microsoft Defender}
+\subtitle{Corso Universitario --- WINDOWS SERVER HYBRID AZ800 AZ801}
+\author[Accademia LEARN]{Accademia LEARN}
+\institute[LEARN]{Materiale Didattico Ufficiale}
+\date{A.A. 2026/2027}
+
+\begin{document}
+
+\begin{frame}
+    \titlepage
+\end{frame}
+
+\begin{frame}{Agenda della Lezione 03}
+    \begin{enumerate}
+        \item 1. Hardening del Sistema Operativo Windows Server
+        \item 2. Sicurezza Avanzata di Active Directory (AD DS Security)
+        \item 3. Sicurezza di Rete: Windows Defender Firewall con IPsec e Domain Isolation
+        \item 4. Sicurezza Ibrida: Microsoft Defender for Cloud, Microsoft Sentinel, BitLocker e Shielded VMs
+        \item 5. Trappole d'Esame AZ-801 (Capitolo 03)
+        \item 6. Riferimento Rapido CLI Avanzato (RBCD, Windows LAPS, ASR Rules)
+    \end{enumerate}
+\end{frame}
+
+\begin{frame}[fragile,allowframebreaks]{Inquadramento e Obiettivi}
+\begin{exampleblock}{Nota Accademica}
+\textbf{Copertura d'Esame AZ-801:} Dominio 1 (\textit{Secure Windows Server on-premises and hybrid infrastructures}, \textbf{25--30\%}). È il dominio con il \textbf{peso più elevato} dell'intero esame AZ-801.
+\end{exampleblock}
+\end{frame}
+
+\begin{frame}[fragile,allowframebreaks]{1. Hardening del Sistema Operativo Windows Server}
+\medskip\textbf{\textcolor{academicblue}{1.1 Virtualization-Based Security (VBS) e Windows Defender Credential Guard}}\par\smallskip
+\textbf{Credential Guard} utilizza la \textbf{Virtualization-Based Security (VBS)} (un micro-hypervisor isolato in hardware tramite Intel VT-x/AMD-V, IOMMU/SLAT, UEFI Secure Boot e TPM 2.0) per spostare il processo responsabile della custodia dei segreti di autenticazione (\texttt{LsaIso.exe}) in un contenitore isolato (\textbf{VTL1 --- Virtual Trust Level 1}), separato dal normale sistema operativo (\textbf{VTL0}).\par\smallskip
+\begin{itemize}
+  \item \textbf{Cosa protegge:} Impedisce attacchi di furto credenziali in memoria come \textbf{Pass-the-Hash (PtH)} e \textbf{Pass-the-Ticket (PtT)} (es. tramite Mimikatz su \texttt{lsass.exe}), proteggendo hash NTLM, Kerberos TGT e credenziali salvate da Credential Manager.
+  \item \textbf{Cosa NON protegge:} Non protegge credenziali Kerberos non vincolate (\textit{Unconstrained Delegation}), NTLMv1, Digest o CredSSP; non protegge account locali o applicazioni che gestiscono password fuori da LSASS.
+  \item \textbf{Requisiti hardware/VM:} UEFI + Secure Boot, estensioni di virtualizzazione CPU, SLAT (EPT/RVI), \textbf{TPM 2.0} (raccomandato per binding hardware delle chiavi; su VM Hyper-V richiede \textbf{Generation 2} con vTPM).
+\end{itemize}
+\medskip\textbf{\textcolor{academicblue}{1.2 Microsoft Defender Exploit Guard}}\par\smallskip
+Suite composta da quattro sottosistemi di protezione proattiva gestibili via GPO, PowerShell (\texttt{Set-MpPreference}) o Microsoft Intune/Defender for Endpoint:\par\smallskip
+\begin{enumerate}
+  \item \textbf{Attack Surface Reduction (ASR):} Blocca comportamenti tipici dei malware (es. macro Office che lanciano processi figli, furto credenziali da LSASS, esecuzione script offuscati). Modalità: \textit{Audit}, \textit{Block}, \textit{Warn}.
+  \item \textbf{Exploit Protection:} Sostituisce il vecchio EMET; applica mitigazioni a livello di sistema e singola app (DEP, ASLR, CFG, ACG, Block Untrusted Fonts). Configurabile tramite file XML (\texttt{Set-ProcessMitigation -PolicyFilePath}).
+  \item \textbf{Network Protection:} Estende SmartScreen a tutto il traffico outbound HTTP/HTTPS/TCP/UDP bloccando domini phishing, C2 e IP malevoli (\texttt{Set-MpPreference -EnableNetworkProtection Enabled}).
+  \item \textbf{Controlled Folder Access:} Protegge cartelle critiche da ransomware consentendo la modifica dei file \textbf{solo ad applicazioni affidabili} (\texttt{Set-MpPreference -EnableControlledFolderAccess Enabled}).
+\end{enumerate}
+\medskip\textbf{\textcolor{academicblue}{1.3 Application Control: WDAC vs AppLocker}}\par\smallskip
+Entrambi applicano il principio di \textit{allow-listing} (solo codice autorizzato può girare), ma operano a livelli radicalmente diversi.\par\smallskip
+\par\vspace{4pt}
+{\scriptsize
+\begin{tabularx}{\textwidth}{>{\raggedright\arraybackslash}p{0.24\textwidth} >{\raggedright\arraybackslash}p{0.28\textwidth} >{\raggedright\arraybackslash}X}
+\toprule
+\textbf{Caratteristica} & \textbf{Windows Defender Application Control (WDAC)} & \textbf{AppLocker} \\
+\midrule
+\textbf{Livello di enforcement} & \textbf{Kernel-mode} (inclusi driver, codice OS, DLL, script) + HVCI (Hypervisor-Protected Code Integrity) & \textbf{User-mode} (exe, msi, dll, script, Appx) \\
+\textbf{Granularità per Utente/Gruppo} & \textbf{No} (si applica all'intera macchina, inclusi gli Administrator!) & \textbf{Sì} (regole applicabili a specifici utenti o gruppi AD) \\
+\textbf{Aggirabilità da Local Admin} & \textbf{No} (protetto da UEFI Secure Boot e firme digitali firmate) & Sì (un Local Admin può arrestare il servizio \texttt{AppIDSvc} o modificare le policy) \\
+\textbf{Gestione e formato} & File binari \texttt{.cip} generati da XML con modulo \texttt{ConfigCI} (\texttt{New-CIPolicy}, \texttt{ConvertFrom-CIPolicy}) & GPO (\textit{Computer Configuration -> Windows Settings -> Security Settings -> Application Control Policies}) \\
+\textbf{Modalità di test} & Audit Mode (Event Log \texttt{CodeIntegrity/Operational}) & Audit Only (Event Log \texttt{AppLocker/EXE and DLL}) \\
+\bottomrule
+\end{tabularx}}
+\par\vspace{4pt}
+\begin{exampleblock}{Nota Accademica}
+\textbf{Regola d'esame:} Se lo scenario richiede di \textbf{bloccare driver non firmati} o impedire che anche un \textbf{Local Administrator} esegua binari non autorizzati -> \textbf{WDAC}. Se lo scenario richiede regole \textbf{differenziate per gruppi di utenti} (es. "bloccare \texttt{powershell.exe} per il gruppo \texttt{HelpDesk} ma consentirlo a \texttt{ServerAdmins}") -> \textbf{AppLocker}.
+\end{exampleblock}
+\medskip\textbf{\textcolor{academicblue}{1.4 Just Enough Administration (JEA)}}\par\smallskip
+\textbf{JEA} implementa il \textbf{Role-Based Access Control (RBAC)} per \textbf{PowerShell Remoting (WinRM)}, permettendo a utenti non amministratori di eseguire \textbf{solo specifici cmdlet, funzioni e parametri} su un server, utilizzando un \textbf{account virtuale temporaneo} con privilegi elevati che viene distrutto al termine della sessione.\par\smallskip
+JEA si basa su \textbf{due file} fondamentali:\par\smallskip
+\begin{enumerate}
+  \item **Role Capability File (\texttt{.psrc}):\textbf{ Definisce }COSA** può fare un ruolo (\texttt{VisibleCmdlets}, \texttt{VisibleFunctions}, \texttt{VisibleExternalCommands}, \texttt{VisibleProviders}). Creato con \texttt{New-PSRoleCapabilityFile} e posizionato nella cartella \texttt{RoleCapabilities} di un modulo PowerShell (es. \texttt{C:\textbackslash{}Program Files\textbackslash{}WindowsPowerShell\textbackslash{}Modules\textbackslash{}DnsOps\textbackslash{}RoleCapabilities\textbackslash{}DnsAdmin.psrc}).
+  \item **Session Configuration File (\texttt{.pssc}):\textbf{ Definisce }CHI** può connettersi (\texttt{RoleDefinitions} che mappa gruppi AD ai ruoli \texttt{.psrc}), se eseguire con account virtuale (\texttt{RunAsVirtualAccount = \$true}), \texttt{SessionType = 'RestrictedRemoteServer'} e la cartella dei log trascritti (\texttt{TranscriptDirectory}). Creato con \texttt{New-PSSessionConfigurationFile} e registrato con \texttt{Register-PSSessionConfiguration}.
+\end{enumerate}
+\begin{lstlisting}
+# 1. Creazione Role Capability File (.psrc)
+New-PSRoleCapabilityFile -Path "C:\Program Files\WindowsPowerShell\Modules\DnsJEA\RoleCapabilities\Dns...
+    -VisibleCmdlets 'Restart-Service', @{ Name = 'Get-DnsServerResourceRecord'; Parameters = @{ Name =...
+
+# 2. Creazione Session Configuration File (.pssc)
+New-PSSessionConfigurationFile -Path "C:\JEA\DnsJEA.pssc" `
+    -SessionType RestrictedRemoteServer `
+    -RunAsVirtualAccount `
+    -TranscriptDirectory "C:\JEA\Transcripts" `
+    -RoleDefinitions @{ 'CONTOSO\DNS_HelpDesk' = @{ RoleCapabilities = 'DnsOperators' } }
+
+# 3. Registrazione dell'endpoint JEA
+Register-PSSessionConfiguration -Name "DnsJEAEndpoint" -Path "C:\JEA\DnsJEA.pssc" -Force
+
+# 4. Connessione da parte dell'operatore HelpDesk (senza essere Local Admin!)
+Enter-PSSession -ComputerName "DNS01.contoso.com" -ConfigurationName "DnsJEAEndpoint"
+\end{lstlisting}
+\medskip\textbf{\textcolor{academicblue}{1.5 Just-In-Time (JIT) VM Access e Privileged Access Workstations (PAW)}}\par\smallskip
+\begin{itemize}
+  \item \textbf{JIT VM Access (Microsoft Defender for Cloud):} Chiude permanentemente le porte di management (RDP 3389, WinRM 5985/5986, SSH 22) sui Network Security Group (NSG) o Azure Firewall delle VM Azure. Quando un amministratore necessita di accesso, richiede l'apertura temporanea (es. 1--3 ore) da un IP sorgente specifico; l'accesso è regolato da Azure RBAC e tracciato nell'Activity Log.
+  \item \textbf{PAW (Privileged Access Workstations):} Workstation fisiche dedicate e blindate (senza email, senza browser Internet, WDAC attivo, Credential Guard attivo) usate esclusivamente per amministrare asset Tier 0 (Domain Controller, PKI, Entra ID).
+\end{itemize}
+\end{frame}
+
+\begin{frame}[fragile,allowframebreaks]{2. Sicurezza Avanzata di Active Directory (AD DS Security)}
+\medskip\textbf{\textcolor{academicblue}{2.1 Gruppo Protected Users}}\par\smallskip
+Gruppo di sicurezza globale integrato (introdotto in Windows Server 2012 R2) progettato per account altamente privilegiati (es. \texttt{Domain Admins}, \texttt{Enterprise Admins}). **Non aggiungere mai account di servizio o computer a \texttt{Protected Users}!** Quando un utente è membro di \texttt{Protected Users} (in un dominio con DFL >= 2012 R2):\par\smallskip
+\begin{itemize}
+  \item \textbf{NTLM è completamente bloccato} (impossibile autenticarsi via NTLM).
+  \item \textbf{DES e RC4 sono disabilitati} nella pre-autenticazione Kerberos (ammesso solo \textbf{AES128/AES256}).
+  \item \textbf{Kerberos Unconstrained e Constrained Delegation sono vietati} (l'account non può essere delegato).
+  \item Il \textbf{Kerberos TGT} dura al massimo \textbf{4 ore} e \textbf{non è rinnovabile} (alla scadenza richiede nuova autenticazione).
+  \item Nessuna credenziale in cache (disabilitato cached logon, CredSSP, Digest).
+\end{itemize}
+\medskip\textbf{\textcolor{academicblue}{2.2 Authentication Policies e Authentication Policy Silos}}\par\smallskip
+Richiedono \textbf{Domain Functional Level (DFL) Windows Server 2012 R2+} e supporto \textbf{Kerberos Armoring (FAST / Claims)} sui DC e client.\par\smallskip
+\begin{itemize}
+  \item \textbf{Authentication Policy:} Definisce regole restrittive per la durata del TGT (es. 2 ore) e condizioni di accesso (\textit{Access Control Conditions}) su quali dispositivi un account può richiedere un TGT (es. \texttt{Device.MemberOf == PAW\_Computers}).
+  \item \textbf{Authentication Policy Silo:} Un contenitore logico che lega insieme \textbf{utenti privilegiati}, \textbf{account di servizio} e \textbf{computer autorizzati} (es. solo i \texttt{Domain Admins} possono autenticarsi sui \texttt{DC} e dalle \texttt{PAW} appartenenti allo stesso Silo). Impedisce il movimento laterale (\textit{lateral movement}) su workstation utente compromesse.
+\end{itemize}
+\begin{lstlisting}
+# Creazione di un Authentication Policy Silo in modalita Enforce
+New-ADAuthenticationPolicySilo -Name "Tier0-Silo" -Enforce $true `
+    -UserAuthenticationPolicy "Tier0-UserPolicy" `
+    -ComputerAuthenticationPolicy "Tier0-ComputerPolicy"
+
+# Assegnazione di un utente e di una PAW al Silo
+Grant-ADAuthenticationPolicySiloAccess -Identity "Tier0-Silo" -Account "adm_mario"
+Set-ADUser -Identity "adm_mario" -AuthenticationPolicySilo "Tier0-Silo"
+\end{lstlisting}
+\medskip\textbf{\textcolor{academicblue}{2.3 Windows LAPS (Local Administrator Password Solution)}}\par\smallskip
+\textbf{Windows LAPS} (integrato nativamente in Windows Server 2022/2019 aggiornati e Windows 10/11, sostituto del vecchio Microsoft LAPS legacy) genera, ruota periodicamente e memorizza automaticamente una password \textbf{univoca e complessa} per l'account \texttt{Administrator} locale (o un account locale custom) su ogni macchina unita a dominio o a Microsoft Entra ID.\par\smallskip
+\begin{itemize}
+  \item \textbf{Dove salva la password:}
+  \item In \textbf{AD DS:} negli attributi \texttt{msLAPS-EncryptedPassword} (crittografata tramite \textbf{AD DS Password Encryption / DPAPI-NG} legata a un gruppo AD autorizzato a decifrarla!) o \texttt{msLAPS-Password} (in chiaro, solo se encryption non abilitata). Richiede l'aggiornamento dello schema AD tramite \texttt{Update-LapsADSchema}.
+  \item In \textbf{Microsoft Entra ID:} direttamente sull'oggetto dispositivo in Entra ID (gestito tramite Intune).
+  \item \textbf{Supporto DSRM (Directory Services Restore Mode):} Windows LAPS permette persino di ruotare e fare backup automatico della password \textbf{DSRM} dei Domain Controller!
+  \item \textbf{Configurazione:} Tramite GPO (\textit{Computer Configuration -> Policies -> Administrative Templates -> System -> LAPS}) e delega permessi su OU con \texttt{Set-LapsADComputerSelfPermission} (per permettere ai computer di aggiornare la propria password) e \texttt{Set-LapsADReadPasswordPermission} (per delegare la lettura a un gruppo HelpDesk).
+\end{itemize}
+\medskip\textbf{\textcolor{academicblue}{2.4 Modello di Tiering AD e Kerberos Delegation}}\par\smallskip
+\medskip\textbf{\textcolor{academicblue}{Modello di Tiering (Active Directory Administrative Tier Model)}}\par\smallskip
+\begin{itemize}
+  \item \textbf{Tier 0 (Control Plane):} Domain Controller, AD FS, Entra Connect, PKI, PAW Tier 0, Hyper-V Host che ospitano DC. \textit{Regola:} Un account Tier 0 non deve MAI fare logon su un server Tier 1 o workstation Tier 2.
+  \item \textbf{Tier 1 (Enterprise Servers \& Apps):} File Server, SQL Server, IIS, Exchange, Application Server.
+  \item \textbf{Tier 2 (Workstations \& Devices):} PC degli utenti finali, stampanti, chioschi.
+\end{itemize}
+\medskip\textbf{\textcolor{academicblue}{Tipologie di Kerberos Delegation (dalla meno sicura alla più sicura)}}\par\smallskip
+\begin{enumerate}
+  \item \textbf{Unconstrained Delegation (PERICOLOSA --- evitare sempre!):} Il server front-end riceve il TGT completo dell'utente e può impersonarlo verso \textbf{qualsiasi servizio nel dominio}. Se il front-end è compromesso, l'attaccante ruba i TGT di tutti gli utenti connessi (inclusi Domain Admin).
+  \item **Constrained Delegation (KCD --- \texttt{msDS-AllowedToDelegateTo}):\textbf{ Configurata sull'account del }server front-end\textbf{; elenca esplicitamente gli }SPN** dei servizi back-end verso cui può delegare (es. \texttt{MSSQLSvc/sql01.contoso.com:1433}). Richiede \texttt{Domain Admin} per la configurazione. Variante \textit{Protocol Transition} (\texttt{S4U2Self}) permette di delegare anche utenti autenticati non via Kerberos.
+  \item **Resource-Based Constrained Delegation (RBCD --- \texttt{msDS-AllowedToActOnBehalfOfOtherIdentity}):\textbf{ Configurata sull'account del }server back-end (la risorsa)\textbf{, specificando quali front-end sono autorizzati a delegare verso di esso. Funziona }cross-domain e cross-forest** e non richiede privilegi di \texttt{Domain Admin} (basta avere il controllo sull'oggetto computer della risorsa back-end).
+\end{enumerate}
+\end{frame}
+
+\begin{frame}[fragile,allowframebreaks]{3. Sicurezza di Rete: Windows Defender Firewall con IPsec e Domain Isolation}
+Oltre alle classiche regole di filtro pacchetti (\textit{Inbound/Outbound Rules}), \textbf{Windows Defender Firewall with Advanced Security} supporta le \textbf{Connection Security Rules (IPsec)} per implementare autenticazione reciproca e crittografia del traffico est-ovest tra server.\par\smallskip
+\begin{itemize}
+  \item \textbf{Domain Isolation:} Consente ai server del dominio di comunicare \textbf{solo con altri computer autenticati del dominio} (usando Kerberos V5 o certificati X.509), bloccando macchine non autorizzate/rogue collegate alla stessa LAN.
+  \item \textbf{Server Isolation:} Restringe l'accesso a un server sensibile (es. SQL Server) solo a computer appartenenti a uno specifico gruppo di sicurezza AD (es. \texttt{AppServers\_Authorized}).
+  \item \textbf{Modalità di autenticazione IPsec (per migrazione graduale senza downtime):} 1. \textit{Request authentication for inbound and outbound connections} (fase iniziale/coexist: autentica se il peer supporta IPsec, altrimenti consente traffico in chiaro). 2. \textit{Require authentication for inbound connections and request authentication for outbound connections} (fase enforcement sui server isolati). 3. \textit{Require authentication for inbound and outbound connections} (isolamento totale).
+\end{itemize}
+\begin{lstlisting}
+# Esempio: Creazione di una Connection Security Rule IPsec per autenticare traffico verso SQL (TCP 1433)
+New-NetIPsecRule -DisplayName "Require-IPsec-SQL-Inbound" `
+    -InboundSecurity Require -OutboundSecurity Request `
+    -Protocol TCP -LocalPort 1433 `
+    -Phase1AuthSet (New-NetIPsecPhase1AuthSet -DisplayName "KerberosComputer" `
+        -Proposal (New-NetIPsecAuthProposal -Machine -Kerberos))
+\end{lstlisting}
+\end{frame}
+
+\begin{frame}[fragile,allowframebreaks]{4. Sicurezza Ibrida: Microsoft Defender for Cloud, Microsoft Sentinel, BitLocker e Shielded VMs}
+\medskip\textbf{\textcolor{academicblue}{4.1 Microsoft Defender for Cloud e Defender for Servers}}\par\smallskip
+Estende \textbf{CSPM} (Cloud Security Posture Management --- \textit{Secure Score}, raccomandazioni di hardening) e \textbf{CWPP} (Cloud Workload Protection Platform) sia alle VM Azure sia ai server on-premises collegati tramite \textbf{Azure Arc}.\par\smallskip
+\begin{itemize}
+  \item \textbf{Defender for Servers Plan 1:} Include \textbf{Microsoft Defender for Endpoint (EDR)}, valutazione vulnerabilità (Defender Vulnerability Management) e alert di sicurezza.
+  \item \textbf{Defender for Servers Plan 2:} Include tutto il Plan 1 \textbf{più}: \textbf{Just-In-Time (JIT) VM Access}, \textbf{File Integrity Monitoring (FIM)}, \textbf{Adaptive Application Controls}, \textbf{Adaptive Network Hardening}, \textbf{Agentless Scanning} (per VM Azure) e \textbf{500 MB/giorno gratuiti} di ingestione log di sicurezza per server in Log Analytics.
+\end{itemize}
+\medskip\textbf{\textcolor{academicblue}{4.2 Microsoft Sentinel}}\par\smallskip
+È il \textbf{SIEM (Security Information and Event Management)} e \textbf{SOAR (Security Orchestration, Automated Response)} cloud-native basato su \textbf{Log Analytics Workspace}.\par\smallskip
+\begin{itemize}
+  \item \textbf{Raccolta log da Windows Server:} Utilizza \textbf{Azure Monitor Agent (AMA)} con \textbf{Data Collection Rules (DCR)} tramite il connettore \textit{Windows Security Events via AMA} (raccoglie Event ID critici come \texttt{4624} Logon, \texttt{4625} Failed Logon, \texttt{4688} Process Creation, \texttt{4720} User Created, \texttt{4740} Account Lockout) o \textit{Windows Forwarded Events} (WEF).
+  \item \textbf{Automazione SOAR:} Le \textbf{Analytics Rules} (query KQL schedulate) generano \textbf{Incidents}, che possono attivare \textbf{Automation Rules} e \textbf{Playbooks} (basati su \textbf{Azure Logic Apps}) per azioni automatiche (es. isolare la macchina via Defender for Endpoint, disabilitare l'utente in Entra ID, aprire ticket).
+\end{itemize}
+\medskip\textbf{\textcolor{academicblue}{4.3 BitLocker e Shielded Virtual Machines}}\par\smallskip
+\begin{itemize}
+  \item \textbf{BitLocker Drive Encryption:} Crittografia full-volume (XTS-AES 128/256) su Windows Server (\texttt{Install-WindowsFeature BitLocker}). Su server senza TPM hardware è possibile sbloccare i volumi dati automaticamente tramite \textit{Auto-Unlock} (dopo sblocco del volume OS) oppure usando \textbf{BitLocker Network Unlock} (sblocco automatico al boot via WDS server sulla LAN aziendale per macchine UEFI). Le chiavi di ripristino vanno salvate in AD DS (\texttt{Backup-BitLockerKeyProtector}) o Entra ID.
+  \item \textbf{Shielded VMs (Hyper-V):} Proteggono le VM Generation 2 anche da \textbf{amministratori malevoli dell'host Hyper-V} (\textit{Host Fabric Admins}).
+  \item \textbf{Architettura:} Richiede un \textbf{Host Guardian Service (HGS)} (cluster separato di 3 nodi che valida l'integrità degli host Hyper-V tramite \textit{TPM-trusted attestation} o \textit{Admin-trusted/AD attestation}).
+  \item \textbf{Protezione:} Disabilita la console VMConnect, PowerShell Direct, live migration non crittografata e accesso ai dischi VHDX (crittografati con BitLocker legato al vTPM della VM). Le chiavi di sblocco sono contenute in un file \texttt{.pdk} (\textit{Shielding Data File}).
+\end{itemize}
+\end{frame}
+
+\begin{frame}[fragile,allowframebreaks]{5. Trappole d'Esame AZ-801 (Capitolo 03)}
+\begin{enumerate}
+  \item **Account di servizio nel gruppo \texttt{Protected Users}:** Mai inserire account di servizio o computer in \texttt{Protected Users}! Poiché i TGT non sono rinnovabili (max 4h) e NTLM/delegation sono bloccati, i servizi si interromperebbero.
+  \item \textbf{WDAC vs AppLocker per requisiti per-utente:} Se la domanda dice \textit{"impedire agli utenti del gruppo Sales di eseguire app non approvate, consentendole agli amministratori"}, la risposta è \textbf{AppLocker} (WDAC non distingue gli utenti!). Se dice \textit{"impedire l'esecuzione di driver kernel non firmati e bloccare anche i Local Admin"}, è \textbf{WDAC}.
+  \item \textbf{JEA --- Due file obbligatori:} Ricordare la distinzione esatta: **\texttt{.psrc} (Role Capability)*\textit{ = }COSA* si può eseguire (\texttt{VisibleCmdlets}); **\texttt{.pssc} (Session Configuration)*\textit{ = }CHI* si può connettere (\texttt{RoleDefinitions} + \texttt{RunAsVirtualAccount}).
+  \item \textbf{Windows LAPS --- Encryption in AD DS:} Per crittografare le password LAPS in AD DS (\texttt{msLAPS-EncryptedPassword}) il \textbf{Domain Functional Level (DFL)} deve essere almeno \textbf{Windows Server 2016} (perché usa DPAPI-NG che richiede KDS/DFL 2016).
+  \item \textbf{Resource-Based Constrained Delegation (RBCD) vs KCD:} Se due servizi si trovano in \textbf{domini/foreste diverse} o l'amministratore dell'app non è \texttt{Domain Admin}, usare \textbf{RBCD} configurata sull'oggetto computer \textbf{destinazione (back-end)}, non sul front-end!
+  \item \textbf{Defender for Servers Plan 1 vs Plan 2:} Se lo scenario chiede \textbf{JIT VM Access} o \textbf{File Integrity Monitoring (FIM)}, serve \textbf{Defender for Servers Plan 2} (non Plan 1).
+  \item \textbf{Shielded VMs --- Requisito Generation:} Le Shielded VMs (e vTPM / Credential Guard su guest) richiedono obbligatoriamente \textbf{Hyper-V Generation 2} con Secure Boot attivo.
+\end{enumerate}
+\end{frame}
+
+\begin{frame}[fragile,allowframebreaks]{6. Riferimento Rapido CLI Avanzato (RBCD, Windows LAPS, ASR Rules)}
+\begin{lstlisting}
+# 1. Configurazione Resource-Based Constrained Delegation (RBCD) sul server BACK-END (SQL01)
+$frontend = Get-ADComputer -Identity "WEB01"
+Set-ADComputer -Identity "SQL01" -PrincipalsAllowedToDelegateToAccount $frontend
+
+# 2. Setup rapido Windows LAPS con AD DS Password Encryption (richiede DFL >= 2016)
+Update-LapsADSchema
+Set-LapsADComputerSelfPermission -Identity "OU=Servers,DC=contoso,DC=com"
+Set-LapsADReadPasswordPermission -Identity "OU=Servers,DC=contoso,DC=com" -AllowedPrincipals "CONTOSO\...
+Get-LapsADPassword -Identity "WEB01" -AsPlainText
+
+# 3. Abilitazione regola Exploit Guard ASR: Block credential stealing from LSASS (GUID ufficiale)
+Add-MpPreference -AttackSurfaceReductionRules_Ids 9e6c4e1f-7d60-472f-ba1a-a39ef669e4b2 `
+    -AttackSurfaceReductionRules_Actions Enabled
+\end{lstlisting}
+\begin{exampleblock}{Nota Accademica}
+\textbf{Approfondimento:} Per workflow completo WDAC XML/CIP (\texttt{ConfigCI} + \texttt{CiTool.exe}), flusso Kerberos S4U2Proxy/RBCD e edge-case JEA con gMSA consulta il Deep Dive Tecnico Avanzato.
+\end{exampleblock}
+\end{frame}
+
+\begin{frame}{Riepilogo e Prossimi Passi}
+    \begin{exampleblock}{Metodo di Studio Universitario}
+        \begin{enumerate}
+            \item Rileggi la \textbf{Dispensa PDF} completa e gli appunti Markdown del capitolo.
+            \item Esegui i laboratori pratici nella cartella \texttt{labs/} del corso.
+            \item Mettiti alla prova con i quesiti in \texttt{exam\_prep/} (se presenti) e consulta i testi in \texttt{BOOKS\_FREE\_PDF/}.
+        \end{enumerate}
+    \end{exampleblock}
+\end{frame}
+
+\end{document}

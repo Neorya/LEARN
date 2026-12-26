@@ -55,3 +55,19 @@ Un renderer PBR fisicamente accurato produce un buffer HDR lineare grezzo, ancor
 - Progettare un sistema TAA production-ready privo di ghosting e blur eccessivo, comprendendo le architetture di FSR 2, DLSS e XeSS.
 - Gestire correttamente spazi colore wide-gamut (Linear, sRGB, Rec.2020, ACEScg), auto-exposure fisica tramite istogramma GPU e operatori filmici ACES / AgX.
 - Realizzare fenomeni naturali su GPU (oceani spettrali FFT, pelle SSSS, terreni CBT), stili NPR moderni (JFA outlines, toon, hatching) e orientarsi con rigore matematico tra XPBD, solver a impulsi sequenziali, NeRF e 3D Gaussian Splatting.
+
+---
+
+<!-- UNIVERSITY_LECTURES_START -->
+## 🎓 Lezioni Universitarie (Dispense LaTeX→PDF & Slide Beamer 16:9)
+
+Ogni capitolo del corso dispone di **Dispensa Universitaria PDF** e **Slide Beamer 16:9 PDF** (con sorgenti `.tex` in `lezioni/<capitolo>/src_latex/`):
+
+| Lez. | Argomento | Appunti MD | Dispensa PDF | Slide Beamer 16:9 |
+| :---: | :--- | :---: | :---: | :---: |
+| **01** | 01 — Textures, Compressione Hardware (BCn/ASTC), Sampling, Mipmapping & Triplanar Mapping | [MD](./docs/01_TEXTURES_COMPRESSION_SAMPLING_AND_FILTERING.md) | [Dispensa PDF](./lezioni/01_TEXTURES_COMPRESSION_SAMPLING_AND_FILTERING/dispensa_01_TEXTURES_COMPRESSION_SAMPLING_AND_FILTERING.pdf) | [Slide PDF](./lezioni/01_TEXTURES_COMPRESSION_SAMPLING_AND_FILTERING/slide_01_TEXTURES_COMPRESSION_SAMPLING_AND_FILTERING.pdf) |
+| **02** | 02 — Post-Processing HDR: Pyramidal Bloom, Bokeh DoF, Per-Object Motion Blur & Hi-Z Stochastic SSR | [MD](./docs/02_POSTPROCESSING_BLOOM_DOF_MOTION_BLUR_AND_SSR.md) | [Dispensa PDF](./lezioni/02_POSTPROCESSING_BLOOM_DOF_MOTION_BLUR_AND_SSR/dispensa_02_POSTPROCESSING_BLOOM_DOF_MOTION_BLUR_AND_SSR.pdf) | [Slide PDF](./lezioni/02_POSTPROCESSING_BLOOM_DOF_MOTION_BLUR_AND_SSR/slide_02_POSTPROCESSING_BLOOM_DOF_MOTION_BLUR_AND_SSR.pdf) |
+| **03** | 03 — Anti-Aliasing & Temporal Upscaling: SSAA, MSAA, SMAA, TAA, FSR 2, DLSS & XeSS | [MD](./docs/03_ANTI_ALIASING_TAA_AND_TEMPORAL_UPSCALING.md) | [Dispensa PDF](./lezioni/03_ANTI_ALIASING_TAA_AND_TEMPORAL_UPSCALING/dispensa_03_ANTI_ALIASING_TAA_AND_TEMPORAL_UPSCALING.pdf) | [Slide PDF](./lezioni/03_ANTI_ALIASING_TAA_AND_TEMPORAL_UPSCALING/slide_03_ANTI_ALIASING_TAA_AND_TEMPORAL_UPSCALING.pdf) |
+| **04** | 04 — Color Science, HDR, Auto-Exposure & Tone Mapping (Reinhard, Uncharted 2, ACES Filmic & AgX) | [MD](./docs/04_COLOR_SCIENCE_HDR_AUTO_EXPOSURE_AND_TONE_MAPPING.md) | [Dispensa PDF](./lezioni/04_COLOR_SCIENCE_HDR_AUTO_EXPOSURE_AND_TONE_MAPPING/dispensa_04_COLOR_SCIENCE_HDR_AUTO_EXPOSURE_AND_TONE_MAPPING.pdf) | [Slide PDF](./lezioni/04_COLOR_SCIENCE_HDR_AUTO_EXPOSURE_AND_TONE_MAPPING/slide_04_COLOR_SCIENCE_HDR_AUTO_EXPOSURE_AND_TONE_MAPPING.pdf) |
+| **05** | 05 — Natural Phenomena, NPR, Fisica Real-Time & Neural Rendering | [MD](./docs/05_NATURAL_PHENOMENA_NPR_PHYSICS_AND_NEURAL_RENDERING.md) | [Dispensa PDF](./lezioni/05_NATURAL_PHENOMENA_NPR_PHYSICS_AND_NEURAL_RENDERING/dispensa_05_NATURAL_PHENOMENA_NPR_PHYSICS_AND_NEURAL_RENDERING.pdf) | [Slide PDF](./lezioni/05_NATURAL_PHENOMENA_NPR_PHYSICS_AND_NEURAL_RENDERING/slide_05_NATURAL_PHENOMENA_NPR_PHYSICS_AND_NEURAL_RENDERING.pdf) |
+<!-- UNIVERSITY_LECTURES_END -->

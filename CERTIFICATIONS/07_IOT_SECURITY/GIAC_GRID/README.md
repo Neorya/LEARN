@@ -66,3 +66,19 @@ Corso di certificazione completo, autosufficiente e orientato all'esame **GIAC R
 - **Indice alfabetico essenziale**: organizza i termini chiave (es. `CMF`, `DNP3`, `Purdue Level 3.5`, `SIS`, `Sliding Scale`, `TRITON`) con riferimenti rapidi a pagina e modulo.
 - **Gestione del tempo**: 75 domande in 120 minuti (~1,6 minuti per domanda). Rispondi subito ai quesiti certi e consulta l'indice solo per confermare dettagli di protocollo, porte o fasi operative.
 - **Regola d'oro OT**: in qualsiasi scenario di risposta, **Safety (sicurezza fisica delle persone e dell'impianto)** e **Availability / Reliability del processo** prevalgono sempre su Confidentiality e su azioni IT aggressive (come scansioni attive o riavvii improvvisi).
+
+---
+
+<!-- UNIVERSITY_LECTURES_START -->
+## 🎓 Lezioni Universitarie (Dispense LaTeX→PDF & Slide Beamer 16:9)
+
+Ogni capitolo del corso dispone di **Dispensa Universitaria PDF** e **Slide Beamer 16:9 PDF** (con sorgenti `.tex` in `lezioni/<capitolo>/src_latex/`):
+
+| Lez. | Argomento | Appunti MD | Dispensa PDF | Slide Beamer 16:9 |
+| :---: | :--- | :---: | :---: | :---: |
+| **01** | 01 — Architettura ICS/OT & Purdue Model | [MD](./docs/01_architettura_ics_ot_purdue_model.md) | [Dispensa PDF](./lezioni/01_architettura_ics_ot_purdue_model/dispensa_01_architettura_ics_ot_purdue_model.pdf) | [Slide PDF](./lezioni/01_architettura_ics_ot_purdue_model/slide_01_architettura_ics_ot_purdue_model.pdf) |
+| **02** | 02 — ICS Cyber Kill Chain & Threat Intelligence | [MD](./docs/02_ics_cyber_kill_chain_threat_intelligence.md) | [Dispensa PDF](./lezioni/02_ics_cyber_kill_chain_threat_intelligence/dispensa_02_ics_cyber_kill_chain_threat_intelligence.pdf) | [Slide PDF](./lezioni/02_ics_cyber_kill_chain_threat_intelligence/slide_02_ics_cyber_kill_chain_threat_intelligence.pdf) |
+| **03** | 03 — Network Security Monitoring (NSM) & Protocolli Industriali | [MD](./docs/03_nsm_protocolli_industriali.md) | [Dispensa PDF](./lezioni/03_nsm_protocolli_industriali/dispensa_03_nsm_protocolli_industriali.pdf) | [Slide PDF](./lezioni/03_nsm_protocolli_industriali/slide_03_nsm_protocolli_industriali.pdf) |
+| **04** | 04 — Active Defense & Threat Hunting in Ambienti ICS | [MD](./docs/04_active_defense_threat_hunting_ics.md) | [Dispensa PDF](./lezioni/04_active_defense_threat_hunting_ics/dispensa_04_active_defense_threat_hunting_ics.pdf) | [Slide PDF](./lezioni/04_active_defense_threat_hunting_ics/slide_04_active_defense_threat_hunting_ics.pdf) |
+| **05** | 05 — ICS Incident Response, Containment & Recovery | [MD](./docs/05_ics_incident_response_containment_recovery.md) | [Dispensa PDF](./lezioni/05_ics_incident_response_containment_recovery/dispensa_05_ics_incident_response_containment_recovery.pdf) | [Slide PDF](./lezioni/05_ics_incident_response_containment_recovery/slide_05_ics_incident_response_containment_recovery.pdf) |
+<!-- UNIVERSITY_LECTURES_END -->

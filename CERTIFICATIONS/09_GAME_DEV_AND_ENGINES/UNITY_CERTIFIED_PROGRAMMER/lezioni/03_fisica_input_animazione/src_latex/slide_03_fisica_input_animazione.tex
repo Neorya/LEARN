@@ -1,0 +1,241 @@
+\documentclass[aspectratio=169,10pt]{beamer}
+\usetheme{Madrid}
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage[italian]{babel}
+\usepackage{lmodern}
+\usepackage{booktabs}
+\usepackage{tabularx}
+\usepackage{array}
+\usepackage{xcolor}
+\usepackage{listings}
+
+\definecolor{navy}{HTML}{0F172A}
+\definecolor{academicblue}{HTML}{1D4ED8}
+\definecolor{tealaccent}{HTML}{0F766E}
+\definecolor{warmorange}{HTML}{C2410C}
+\definecolor{softbg}{HTML}{F1F5F9}
+
+\setbeamercolor{palette primary}{bg=navy,fg=white}
+\setbeamercolor{palette secondary}{bg=academicblue,fg=white}
+\setbeamercolor{palette tertiary}{bg=tealaccent,fg=white}
+\setbeamercolor{structure}{fg=academicblue}
+\setbeamercolor{frametitle}{bg=navy,fg=white}
+\setbeamercolor{title}{bg=navy,fg=white}
+\setbeamercolor{block title}{bg=academicblue,fg=white}
+\setbeamercolor{block body}{bg=softbg,fg=black}
+\setbeamercolor{block title example}{bg=tealaccent,fg=white}
+\setbeamercolor{block title alerted}{bg=warmorange,fg=white}
+\setbeamertemplate{navigation symbols}{}
+
+\lstset{
+    basicstyle=\ttfamily\scriptsize,
+    backgroundcolor=\color{softbg},
+    frame=single,
+    rulecolor=\color{navy!25},
+    breaklines=true,
+    columns=fullflexible
+}
+
+\title[UNITY CERTIFIED PROGRAMMER --- Lez. 03]{Lezione 03: 03 --- Fisica 2D/3D, Raycasting, New Input System \& Animation / Blend Trees}
+\subtitle{Corso Universitario --- UNITY CERTIFIED PROGRAMMER}
+\author[Accademia LEARN]{Accademia LEARN}
+\institute[LEARN]{Materiale Didattico Ufficiale}
+\date{A.A. 2026/2027}
+
+\begin{document}
+
+\begin{frame}
+    \titlepage
+\end{frame}
+
+\begin{frame}{Agenda della Lezione 03}
+    \begin{enumerate}
+        \item 1. Motori Fisici: PhysX (3D) e Box2D (2D)
+        \item 2. Raycasting, LayerMask Bitwise e \texttt{NonAlloc} APIs
+        \item 3. New Input System (\texttt{com.unity.inputsystem})
+        \item 4. Animation System: Animator, Blend Trees, Layers e IK
+        \item 5. Riepilogo Trappole d'Esame (Capitolo 03)
+    \end{enumerate}
+\end{frame}
+
+\begin{frame}[fragile,allowframebreaks]{1. Motori Fisici: PhysX (3D) e Box2D (2D)}
+Unity integra due motori fisici completamente separati: \textbf{NVIDIA PhysX} per il 3D (\texttt{Rigidbody}, \texttt{Collider}, \texttt{Physics}) e \textbf{Box2D} per il 2D (\texttt{Rigidbody2D}, \texttt{Collider2D}, \texttt{Physics2D}). \textbf{I collider 2D e 3D non interagiscono mai tra loro.}\par\smallskip
+\medskip\textbf{\textcolor{academicblue}{\texttt{FixedUpdate} vs \texttt{Update} e Timestep Fisico}}\par\smallskip
+\begin{itemize}
+  \item \texttt{Update()} dipende dal framerate (es. 30, 60, 144 FPS) ed usa \texttt{Time.deltaTime}.
+  \item \texttt{FixedUpdate()} gira a intervalli fissi (\texttt{Time.fixedDeltaTime}, default \texttt{0.02s} = 50 Hz) per garantire simulazioni deterministiche e stabili.
+  \item \textbf{Spiral of Death}: se un frame dura troppo (es. 0.5s), Unity dovrebbe eseguire 25 \texttt{FixedUpdate} per recuperare, rallentando ulteriormente il frame successivo. Per evitarlo, \texttt{Time.maximumDeltaTime} (\textit{Maximum Allowed Timestep}, default \texttt{0.333s}) limita il tempo massimo simulato in un singolo frame.
+\end{itemize}
+\begin{exampleblock}{Nota Accademica}
+\textbf{Regola d'oro per l'Esame}: Leggi l'input del giocatore in \texttt{Update()} (o tramite eventi del New Input System), salvalo in una variabile di stato, e applica forze/velocità al \texttt{Rigidbody} in \texttt{FixedUpdate()}. Mai leggere \texttt{Input.GetKeyDown()} in \texttt{FixedUpdate()}, perché l'input dura un solo frame di \texttt{Update} e potrebbe essere perso o letto due volte!
+\end{exampleblock}
+\medskip\textbf{\textcolor{academicblue}{Tipi di Collider e Rigidbody}}\par\smallskip
+\par\vspace{4pt}
+{\scriptsize
+\begin{tabularx}{\textwidth}{>{\raggedright\arraybackslash}p{0.24\textwidth} >{\raggedright\arraybackslash}p{0.28\textwidth} >{\raggedright\arraybackslash}X}
+\toprule
+\textbf{Configurazione} & \textbf{Comportamento} & \textbf{Caso d'uso} \\
+\midrule
+\textbf{Static Collider} (Solo \texttt{Collider}, no \texttt{Rigidbody}) & Immobile; ottimizzato nell'albero spaziale di PhysX & Pavimenti, muri, terreno. **Mai spostarne il \texttt{Transform} a runtime** (forza il rebuild dell'albero fisico!) \\
+\textbf{Dynamic Rigidbody} (\texttt{Rigidbody} con \texttt{isKinematic = false}) & Governato da gravità, forze e collisioni & Player fisico, casse, proiettili, veicoli \\
+\textbf{Kinematic Rigidbody} (\texttt{Rigidbody} con \texttt{isKinematic = true}) & Non influenzato da gravità/forze, ma può spingere Dynamic Rigidbody & Piattaforme mobili, porte animate. Spostalo con \texttt{rb.MovePosition()} in \texttt{FixedUpdate()} \\
+\bottomrule
+\end{tabularx}}
+\par\vspace{4pt}
+\medskip\textbf{\textcolor{academicblue}{ForceMode, Interpolation \& Collision Detection}}\par\smallskip
+\begin{itemize}
+  \item **\texttt{ForceMode}**:
+  \item \texttt{Force}: forza continua, considera la massa (\$F = ma\$). Usata in \texttt{FixedUpdate}.
+  \item \texttt{Acceleration}: accelerazione continua, ignora la massa.
+  \item \texttt{Impulse}: impulso istantaneo (salto, esplosione), considera la massa.
+  \item \texttt{VelocityChange}: cambio istantaneo di velocità, ignora la massa.
+  \item \textbf{Interpolation}: \texttt{Interpolate} smussa la posizione visiva tra due tick di \texttt{FixedUpdate} usando il frame precedente (elimina lo stuttering a 144 Hz quando la fisica gira a 50 Hz).
+  \item \textbf{Collision Detection}:
+  \item \texttt{Discrete}: default, controlla sovrapposizioni solo al tick fisico (oggetti veloci possono attraversare muri sottili --- \textit{tunneling}).
+  \item \texttt{Continuous} / \texttt{Continuous Dynamic}: sweep continuo contro statici/dinamici (costoso).
+  \item \texttt{Continuous Speculative}: miglior compromesso performance/precisione per oggetti veloci e rotanti.
+\end{itemize}
+\medskip\textbf{\textcolor{academicblue}{Matrice Trigger vs Collision}}\par\smallskip
+Affinché avvenga \texttt{OnCollisionEnter} o \texttt{OnTriggerEnter}:\par\smallskip
+\begin{enumerate}
+  \item Entrambi gli oggetti devono avere un \texttt{Collider}.
+  \item **Almeno uno dei due deve avere un \texttt{Rigidbody}**.
+  \item Per \texttt{OnTriggerEnter}, almeno uno dei due collider deve avere \texttt{isTrigger = true}.
+  \item Per \texttt{OnCollisionEnter}, nessuno dei due deve essere \texttt{isTrigger} e almeno uno deve essere un Rigidbody \textbf{non-kinematic} (Dynamic).
+\end{enumerate}
+\end{frame}
+
+\begin{frame}[fragile,allowframebreaks]{2. Raycasting, LayerMask Bitwise e \texttt{NonAlloc} APIs}
+Il \textbf{Raycasting} lancia un raggio matematico nello spazio per rilevare intersezioni con i Collider.\par\smallskip
+\begin{lstlisting}
+using UnityEngine;
+
+public class WeaponRaycast : MonoBehaviour
+{
+    [SerializeField] private LayerMask hittableLayers; // Configurabile da Inspector
+    [SerializeField] private float maxRange = 100f;
+
+    // Buffer pre-allocato per zero GC allocations
+    private readonly RaycastHit[] _hitBuffer = new RaycastHit[8];
+
+    public void FireSingle(Transform muzzle)
+    {
+        Ray ray = new Ray(muzzle.position, muzzle.forward);
+
+        // QueryTriggerInteraction.Ignore evita di colpire volumi trigger invisibili
+        if (Physics.Raycast(ray, out RaycastHit hit, maxRange, hittableLayers, QueryTriggerInteraction...
+# ...
+\end{lstlisting}
+\begin{exampleblock}{Nota Accademica}
+**Trappola d'esame (\texttt{LayerMask} vs \texttt{Layer Index})**: \texttt{LayerMask.NameToLayer("Enemy")} restituisce un \textbf{indice} da \texttt{0} a \texttt{31} (es. \texttt{8}), \textbf{NON} una bitmask! Se passi \texttt{8} a \texttt{Physics.Raycast}, stai passando la bitmask binaria \texttt{00001000} che corrisponde al layer \texttt{3}, non al layer \texttt{8}! Devi sempre usare \texttt{1 << LayerMask.NameToLayer("Enemy")} oppure \texttt{LayerMask.GetMask("Enemy", "Wall")}.
+\end{exampleblock}
+\end{frame}
+
+\begin{frame}[fragile,allowframebreaks]{3. New Input System (\texttt{com.unity.inputsystem})}
+Il New Input System sostituisce il vecchio \texttt{UnityEngine.Input} (polling rigido) con un'architettura \textbf{event-driven, multi-dispositivo e rimappabile}.\par\smallskip
+\medskip\textbf{\textcolor{academicblue}{Fasi di un'InputAction}}\par\smallskip
+Ogni azione attraversa 3 callback principali:\par\smallskip
+\begin{enumerate}
+  \item **\texttt{started}**: l'input è iniziato (es. tasto premuto).
+  \item **\texttt{performed}**: l'azione soddisfa la sua Interaction (es. \texttt{Hold} completato, \texttt{Tap}, oppure cambio di valore su \texttt{Value} action).
+  \item **\texttt{canceled}**: l'input è terminato (es. tasto rilasciato o \texttt{Hold} interrotto prima del tempo).
+\end{enumerate}
+\begin{lstlisting}
+using UnityEngine;
+using UnityEngine.InputSystem;
+
+public class PlayerInputHandler : MonoBehaviour
+{
+    private PlayerControls _controls; // Classe C# generata dall'InputActionAsset
+    public Vector2 MoveInput { get; private set; }
+    public bool JumpRequested { get; private set; }
+
+    private void Awake()
+    {
+        _controls = new PlayerControls();
+    }
+
+    private void OnEnable()
+    {
+# ...
+\end{lstlisting}
+\medskip\textbf{\textcolor{academicblue}{\texttt{PlayerInput} Notification Behaviors}}\par\smallskip
+\begin{itemize}
+  \item \textbf{Send Messages / Broadcast Messages}: lento (reflection), solo per prototipi rapidi.
+  \item \textbf{Invoke Unity Events}: comodo in Inspector, discreto per progetti medi.
+  \item \textbf{Invoke C\# Events} (o classe C\# generata direttamente): massima performance e type-safety (consigliato in produzione e all'esame Professional).
+\end{itemize}
+\end{frame}
+
+\begin{frame}[fragile,allowframebreaks]{4. Animation System: Animator, Blend Trees, Layers e IK}
+Unity usa \textbf{Mecanim}, un sistema di animazione basato su \textbf{State Machines} e \textbf{Retargeting Humanoid} tramite \textbf{Avatar}.\par\smallskip
+\medskip\textbf{\textcolor{academicblue}{Componenti Chiave}}\par\smallskip
+\begin{itemize}
+  \item **Animation Clip (\texttt{.anim})**: curve di animazione per proprietà (Transform, BlendShapes, materiali).
+  \item **Animator Controller (\texttt{.controller})**: macchina a stati finiti con parametri (\texttt{Float}, \texttt{Int}, \texttt{Bool}, \texttt{Trigger}) e transizioni.
+  \item \textbf{Avatar}: mappa le ossa di uno scheletro 3D su uno scheletro umanoide standardizzato, permettendo di riutilizzare la stessa animazione su personaggi con proporzioni diverse.
+  \item \textbf{Root Motion}: applica lo spostamento integrato nell'Animation Clip direttamente al \texttt{Transform} (o \texttt{Rigidbody} via \texttt{OnAnimatorMove()}). Disabilitalo se il movimento è controllato interamente via codice.
+\end{itemize}
+\medskip\textbf{\textcolor{academicblue}{Blend Trees (1D e 2D)}}\par\smallskip
+I \textbf{Blend Trees} mescolano fluidamente più animazioni in base a uno o due parametri \texttt{Float}:\par\smallskip
+\begin{itemize}
+  \item \textbf{1D Blend Tree}: un solo parametro (es. \texttt{Speed} da \texttt{0.0} Idle $\rightarrow$ \texttt{0.5} Walk $\rightarrow$ \texttt{1.0} Run).
+  \item \textbf{2D Simple Directional / Freeform Directional / Freeform Cartesian}: due parametri (es. \texttt{VelocityX}, \texttt{VelocityZ}) per locomozione strafe in 8 direzioni.
+\end{itemize}
+\medskip\textbf{\textcolor{academicblue}{Animation Layers e Avatar Masks}}\par\smallskip
+Permettono di riprodurre animazioni indipendenti su parti diverse del corpo (es. Base Layer gestisce gambe/corsa; UpperBody Layer con \texttt{AvatarMask} solo su busto/braccia gestisce ricarica arma, con Blending \texttt{Override} o \texttt{Additive}).\par\smallskip
+\medskip\textbf{\textcolor{academicblue}{Ottimizzazione Animator: \texttt{Animator.StringToHash}}}\par\smallskip
+Passare stringhe a \texttt{animator.SetFloat("Speed", speed)} ad ogni frame calcola l'hash della stringa ripetutamente. In produzione (e all'esame!) si fa sempre il caching dell'hash in campi \texttt{static readonly int}:\par\smallskip
+\begin{lstlisting}
+using UnityEngine;
+
+public class CharacterAnimator : MonoBehaviour
+{
+    [SerializeField] private Animator animator;
+
+    // Hashing una sola volta a caricamento classe
+    private static readonly int SpeedHash = Animator.StringToHash("Speed");
+    private static readonly int JumpTriggerHash = Animator.StringToHash("Jump");
+    private static readonly int IsGroundedHash = Animator.StringToHash("IsGrounded");
+
+    public void UpdateLocomotion(float normalizedSpeed, bool isGrounded)
+    {
+        // dampTime (0.1f) smussa le transizioni nel Blend Tree
+        animator.SetFloat(SpeedHash, normalizedSpeed, 0.1f, Time.deltaTime);
+        animator.SetBool(IsGroundedHash, isGrounded);
+# ...
+\end{lstlisting}
+\begin{exampleblock}{Nota Accademica}
+**Trappola d'esame (\texttt{Has Exit Time} nelle transizioni)**: Se una transizione da \texttt{Run} a \texttt{Jump} ha \texttt{Has Exit Time} spuntato, il personaggio aspetterà la fine del ciclo di corsa prima di saltare (input lag percepito!). Per transizioni reattive guidate da input, **disabilita sempre \texttt{Has Exit Time}**.
+\end{exampleblock}
+\end{frame}
+
+\begin{frame}[fragile,allowframebreaks]{5. Riepilogo Trappole d'Esame (Capitolo 03)}
+\par\vspace{4pt}
+{\scriptsize
+\begin{tabularx}{\textwidth}{>{\raggedright\arraybackslash}p{0.24\textwidth} >{\raggedright\arraybackslash}p{0.28\textwidth} >{\raggedright\arraybackslash}X}
+\toprule
+\textbf{Trappola} & \textbf{Comportamento Reale} & \textbf{Soluzione Corretta} \\
+\midrule
+Spostare un \texttt{Collider} senza \texttt{Rigidbody} via \texttt{transform.position} & Forza PhysX a ricostruire l'albero statico ad ogni frame (crollo CPU) & Aggiungere \texttt{Rigidbody} con \texttt{isKinematic = true} e usare \texttt{rb.MovePosition()} \\
+Passare \texttt{LayerMask.NameToLayer("Enemy")} a \texttt{Physics.Raycast} & È un indice (0..31), non una bitmask! & Usare \texttt{1 << LayerMask.NameToLayer("Enemy")} o \texttt{LayerMask.GetMask("Enemy")} \\
+Leggere \texttt{Input.GetKeyDown} in \texttt{FixedUpdate} & Perdita di input o doppia attivazione & Leggere input in \texttt{Update} / New Input System events, applicare fisica in \texttt{FixedUpdate} \\
+Usare \texttt{Physics.RaycastAll} in \texttt{Update} & Alloca un nuovo array \texttt{RaycastHit[]} su heap ogni frame (GC spike) & Usare \texttt{Physics.RaycastNonAlloc} con buffer pre-allocato \\
+Lasciare \texttt{Has Exit Time} attivo sulle transizioni di input & Ritardo visibile prima che parta l'animazione di salto/attacco & Disabilitare \texttt{Has Exit Time} sulle transizioni reattive \\
+\bottomrule
+\end{tabularx}}
+\par\vspace{4pt}
+\end{frame}
+
+\begin{frame}{Riepilogo e Prossimi Passi}
+    \begin{exampleblock}{Metodo di Studio Universitario}
+        \begin{enumerate}
+            \item Rileggi la \textbf{Dispensa PDF} completa e gli appunti Markdown del capitolo.
+            \item Esegui i laboratori pratici nella cartella \texttt{labs/} del corso.
+            \item Mettiti alla prova con i quesiti in \texttt{exam\_prep/} (se presenti) e consulta i testi in \texttt{BOOKS\_FREE\_PDF/}.
+        \end{enumerate}
+    \end{exampleblock}
+\end{frame}
+
+\end{document}

@@ -1,0 +1,252 @@
+\documentclass[11pt,a4paper]{article}
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage[italian]{babel}
+\usepackage{lmodern}
+\usepackage[margin=2.0cm, headheight=15pt]{geometry}
+\usepackage{xcolor}
+\usepackage[most]{tcolorbox}
+\usepackage{listings}
+\usepackage{fancyhdr}
+\usepackage{hyperref}
+\usepackage{booktabs}
+\usepackage{tabularx}
+\usepackage{array}
+\usepackage{enumitem}
+
+\definecolor{navy}{HTML}{0F172A}
+\definecolor{academicblue}{HTML}{1D4ED8}
+\definecolor{tealaccent}{HTML}{0F766E}
+\definecolor{warmorange}{HTML}{C2410C}
+\definecolor{dangerred}{HTML}{B91C1C}
+\definecolor{slate}{HTML}{334155}
+\definecolor{codebg}{HTML}{F8FAFC}
+\definecolor{bluebg}{HTML}{EFF6FF}
+\definecolor{tealbg}{HTML}{F0FDFA}
+\definecolor{warnbg}{HTML}{FFF7ED}
+\definecolor{redbg}{HTML}{FEF2F2}
+
+\hypersetup{colorlinks=true, linkcolor=academicblue, urlcolor=tealaccent}
+\lstset{
+    basicstyle=\ttfamily\footnotesize,
+    backgroundcolor=\color{codebg},
+    frame=single,
+    rulecolor=\color{slate!30},
+    breaklines=true,
+    columns=fullflexible,
+    keepspaces=true,
+    xleftmargin=4pt,
+    xrightmargin=4pt
+}
+
+\pagestyle{fancy}\fancyhf{}
+\fancyhead[L]{\textcolor{slate}{\small\textbf{CHFI EC COUNCIL --- Lezione 02}}}
+\fancyhead[R]{\textcolor{slate}{\small 02 --- File System Forensics (MBR/GPT, NTFS, FAT32, ext4,...}}
+\fancyfoot[C]{\textcolor{slate}{\small Accademia LEARN --- Pagina \thepage}}
+\renewcommand{\headrulewidth}{0.4pt}
+
+\newtcolorbox{defbox}[1]{colback=bluebg, colframe=academicblue, fonttitle=\bfseries, title={#1}, arc=3pt, boxrule=0.8pt, breakable}
+\newtcolorbox{profbox}[1]{colback=tealbg, colframe=tealaccent, fonttitle=\bfseries, title={#1}, arc=3pt, boxrule=0.8pt, breakable}
+\newtcolorbox{trapbox}[1]{colback=redbg, colframe=dangerred, fonttitle=\bfseries, title={#1}, arc=3pt, boxrule=0.8pt, breakable}
+
+\setlength{\parskip}{0.5em}
+\setlength{\parindent}{0pt}
+\setlist[itemize]{leftmargin=1.4em, itemsep=2pt, topsep=3pt}
+\setlist[enumerate]{leftmargin=1.6em, itemsep=2pt, topsep=3pt}
+
+\begin{document}
+
+\begin{tcolorbox}[colback=navy, colframe=navy, coltext=white, arc=4pt, boxrule=0pt, top=11pt, bottom=11pt, left=14pt, right=14pt]
+    {\small\texttt{ACCADEMIA LEARN --- CORSO UNIVERSITARIO: CHFI EC COUNCIL}}\\[0.25cm]
+    {\LARGE\bfseries Lezione 02: 02 --- File System Forensics (MBR/GPT, NTFS, FAT32, ext4, APFS, Carving \& ADS)}\\[0.25cm]
+    {\small\textcolor{cyan!70!white}{Dispensa Accademica \LaTeX/PDF $\bullet$ Sorgente: \texttt{docs/02\_file\_system\_forensics.md}}}
+\end{tcolorbox}
+
+\tableofcontents
+\vspace{0.35cm}
+
+La comprensione profonda delle strutture di partizionamento e dei file system è centrale nell'esame \textbf{CHFI v11}. Questo modulo copre MBR/GPT, NTFS (\texttt{\$MFT}, \texttt{\$UsnJrnl}, \texttt{\$LogFile}, ADS), FAT32, ext4, APFS, slack space e data carving.
+
+\section{1. Partizionamento Disco: MBR vs GPT}
+
+\subsection{Struttura MBR (Master Boot Record --- 512 byte, LBA 0)}
+
+\begin{lstlisting}
+Offset (Hex)   Dimensione    Contenuto
+------------------------------------------------------------------
+0x000 - 0x1BD  446 byte      Bootstrap Code (codice di avvio)
+0x1BE - 0x1FD   64 byte      Partition Table (4 entry da 16 byte)
+0x1FE - 0x1FF    2 byte      Boot Signature: 0x55 0xAA (Little Endian)
+\end{lstlisting}
+
+\begin{itemize}
+  \item Limite massimo partizioni primarie: \textbf{4} (oppure 3 primarie + 1 estesa con partizioni logiche).
+  \item Dimensione massima indirizzabile: \textbf{2 TiB} (indirizzi LBA a 32 bit con settori da 512 byte).
+\end{itemize}
+
+\subsection{Struttura GPT (GUID Partition Table --- UEFI)}
+
+\begin{itemize}
+  \item \textbf{LBA 0}: Protective MBR (evita che tool legacy sovrascrivano il disco).
+  \item \textbf{LBA 1}: Primary GPT Header (signature ASCII \texttt{EFI PART}, CRC32, backup LBA pointer).
+  \item \textbf{LBA 2--33}: Partition Entry Array (fino a \textbf{128 partizioni} standard su Windows).
+  \item \textbf{Ultimi 33 settori}: Backup GPT Header e copia della tabella delle partizioni (fondamentale per il recovery forense in caso di corruzione dell'header primario).
+\end{itemize}
+
+\begin{lstlisting}
+# Analisi tabella partizioni con The Sleuth Kit (TSK)
+mmls evidence.dd
+
+# Verifica informazioni dettagliate su una partizione a offset specifico (es. settore 2048)
+fsstat -o 2048 evidence.dd
+\end{lstlisting}
+
+\section{2. NTFS Forensics (Windows)}
+
+NTFS tratta \textbf{tutto come un file}, inclusi i metadati del file system stesso.
+
+\subsection{File di Metadati Principali di NTFS}
+
+\par\vspace{4pt}
+{\footnotesize
+\begin{tabularx}{\textwidth}{>{\raggedright\arraybackslash}p{0.24\textwidth} >{\raggedright\arraybackslash}p{0.28\textwidth} >{\raggedright\arraybackslash}X}
+\toprule
+\textbf{File di Metadati} & \textbf{MFT Entry \#} & \textbf{Funzione Forense Chiave} \\
+\midrule
+**\texttt{\$MFT}** & 0 & \textit{Master File Table}: ogni file/cartella ha almeno un record da \textbf{1024 byte} (header \texttt{FILE0}). Contiene attributi residenti e non residenti. \\
+**\texttt{\$MFTMirr}** & 1 & Copia dei primi 4 record di \texttt{\$MFT} per il disaster recovery. \\
+**\texttt{\$LogFile}** & 2 & Journal transazionale NTFS (undo/redo). Registra operazioni recenti sul file system (finestra breve, ore/giorni). \\
+**\texttt{\$Volume}** & 3 & Nome volume, versione NTFS e flag di stato. \\
+**\texttt{\$Bitmap}** & 6 & Mappa dei cluster allocati (1) e liberi (0). \\
+**\texttt{\$Boot}** & 7 & Volume Boot Record (VBR), parametri BPB e posizione di \texttt{\$MFT}. \\
+**\texttt{\$Extend\textbackslash{}\$UsnJrnl}** & --- & \textit{Update Sequence Number Journal} (\texttt{\$J} stream): storico esteso delle modifiche ai file (creazione, rinomina, cancellazione) su giorni/settimane. \\
+\bottomrule
+\end{tabularx}}
+\par\vspace{4pt}
+\subsection{Attributi Critici di un Record \texttt{\$MFT}}
+
+\begin{itemize}
+  \item **\texttt{0x10} \texttt{\$STANDARD\_INFORMATION} (\$SI)\textbf{: contiene i timestamp MACB (Modified, Accessed, MFT Changed, Born/Created) visualizzati da Windows Explorer. }Può essere alterato*\textit{ da utility di }timestomping*.
+  \item **\texttt{0x30} \texttt{\$FILE\_NAME} (\$FN)\textbf{: contiene nome file, riferimento alla directory padre e una seconda serie di timestamp MACB aggiornati solo dal kernel Windows (creazione/spostamento). }Molto più difficile da falsificare**: confrontare \texttt{\$SI} vs \texttt{\$FN} è la tecnica primaria per rilevare \textit{timestomping}.
+  \item **\texttt{0x80} \texttt{\$DATA}\textbf{: contiene i dati del file. Se il file è piccolo (\$\textbackslash{}lesssim 700\$ byte), i dati sono }residenti*\textit{ direttamente nel record MFT; altrimenti il record contiene }Data Runs* (puntatori ai cluster su disco).
+\end{itemize}
+
+\subsection{Alternate Data Streams (ADS)}
+
+NTFS consente a un singolo file di possedere più attributi \texttt{\$DATA} nominati (\texttt{file.txt:nascosto.txt}).
+
+\begin{itemize}
+  \item Uso legittimo: \texttt{Zone.Identifier} (creato da browser/Windows per indicare la provenienza di un file scaricato da Internet, \texttt{ZoneId=3}).
+  \item Uso malevolo: occultamento di payload o script all'interno di file innocui senza alterarne la dimensione visibile da \texttt{dir}.
+\end{itemize}
+
+\begin{lstlisting}
+# Visualizzare gli ADS su Windows
+dir /R
+Get-Item -Path .\documento.txt -Stream *
+Get-Content -Path .\documento.txt -Stream Zone.Identifier
+\end{lstlisting}
+
+\begin{profbox}{Nota Accademica}
+\textbf{Trappola d'esame}: Se in un record \texttt{\$MFT} il timestamp \texttt{Born} di \texttt{\$STANDARD\_INFORMATION} è \textbf{anteriore} al timestamp \texttt{Born} di \texttt{\$FILE\_NAME} (o ha frazioni di secondo tutte a zero \texttt{.0000000}), è un forte indicatore di \textbf{timestomping}.
+\end{profbox}
+
+\section{3. FAT32, ext4 (Linux) e APFS (macOS)}
+
+\subsection{FAT32}
+
+\begin{itemize}
+  \item Struttura semplice: \textit{Reserved Area} (VBR), \textit{FAT1} e \textit{FAT2} (copia di backup della catena dei cluster), \textit{Data Area}.
+  \item \textbf{Cancellazione file}: il primo byte del nome file nella Directory Entry viene sostituito con **\texttt{0xE5}** e i cluster nella FAT vengono marcati come \texttt{0x00000000}. I dati restano nei cluster finché non vengono sovrascritti.
+  \item Limite dimensione singolo file: \textbf{4 GiB - 1 byte}. Timestamp con risoluzione di 2 secondi per la modifica e solo data (senza ora) per l'ultimo accesso.
+\end{itemize}
+
+\subsection{ext4 (Linux)}
+
+\begin{itemize}
+  \item Organizzato in \textbf{Block Groups}, ciascuno con copia del \textit{Superblock} (backup), \textit{Group Descriptors}, \textit{Block/Inode Bitmaps}, \textit{Inode Table} e \textit{Data Blocks}.
+  \item \textbf{Inode}: contiene permessi, UID/GID, dimensione, timestamp (\texttt{mtime}, \texttt{atime}, \texttt{ctime}, \texttt{crtime} su ext4) e \textbf{extents} (albero di puntatori ai blocchi dati). Il nome del file \textbf{non} è nell'inode, ma nella \textit{directory entry}.
+  \item **Journal (\texttt{jbd2})**: registra transazioni recenti; utile per recuperare metadati di file eliminati di recente.
+  \item \textbf{Cancellazione}: la directory entry viene scollegata, il link count scende a 0, i blocchi vengono marcati liberi nella bitmap e l'inode registra il \texttt{dtime} (\textit{deletion time}).
+\end{itemize}
+
+\subsection{APFS (Apple File System)}
+
+\begin{itemize}
+  \item File system predefinito di macOS, iOS, iPadOS. Basato su \textbf{Copy-on-Write (CoW)}, \textit{Space Sharing} all'interno di container, crittografia nativa per-file e \textbf{APFS Snapshots}.
+  \item Gli snapshot locali (\texttt{tmutil listlocalsnapshots /}) sono una fonte forense preziosa perché conservano versioni precedenti di file anche dopo la loro eliminazione dal volume attivo.
+\end{itemize}
+
+\subsection{Tabella Comparativa File System}
+
+\par\vspace{4pt}
+{\footnotesize
+\begin{tabularx}{\textwidth}{>{\raggedright\arraybackslash}p{0.16\textwidth} >{\raggedright\arraybackslash}X >{\raggedright\arraybackslash}X >{\raggedright\arraybackslash}X >{\raggedright\arraybackslash}X}
+\toprule
+\textbf{Caratteristica} & \textbf{NTFS} & \textbf{FAT32} & \textbf{ext4} & \textbf{APFS} \\
+\midrule
+\textbf{Struttura Metadati} & \texttt{\$MFT} (record 1024 B) & Directory Entry + FAT & Inode Table + Superblock & B-Tree + Container \\
+\textbf{Journaling / CoW} & Journaling (\texttt{\$LogFile}, \texttt{\$UsnJrnl}) & Nessuno & Journaling (\texttt{jbd2}) & Copy-on-Write + Snapshot \\
+\textbf{ADS / Extended Attr} & Sì (\texttt{\$DATA} multipli) & No & Extended Attributes (\texttt{xattr}) & Extended Attributes (\texttt{xattr}) \\
+\textbf{Timestamp} & MACB (100 ns, UTC) & Local time (bassa prec.) & \texttt{mtime/atime/ctime/crtime} (ns, UTC) & Nanosecondi (UTC) \\
+\bottomrule
+\end{tabularx}}
+\par\vspace{4pt}
+\section{4. Slack Space, Unallocated Space e Data Carving}
+
+\begin{lstlisting}
+|<-------------- Cluster (es. 4096 byte) -------------->|
++------------------------+-------------+----------------+
+|   Dati attivi del file | RAM Slack   |   File Slack   |
+|     (es. 1200 byte)    | (fine sett.)| (settori resid)|
++------------------------+-------------+----------------+
+|<---- 3 settori usati -------------->|<-- 5 settori -->|
+\end{lstlisting}
+
+\begin{itemize}
+  \item \textbf{File Slack (Slack Space)}: spazio residuo tra la fine logica di un file (\textit{EOF}) e la fine dell'ultimo cluster allocato. Può contenere frammenti di file eliminati in precedenza.
+  \item \textbf{Unallocated Space}: cluster marcati come liberi nella bitmap del file system, dove risiedono dati di file cancellati fino a sovrascrittura.
+  \item \textbf{Data Carving}: tecnica di recupero file basata esclusivamente su \textbf{file signatures} (\textit{magic bytes} di header e footer), indipendente dai metadati del file system. Fallisce o produce file corrotti in caso di \textbf{frammentazione} dei cluster.
+\end{itemize}
+
+\subsection{File Signatures (Magic Bytes) Essenziali per l'Esame}
+
+\par\vspace{4pt}
+{\footnotesize
+\begin{tabularx}{\textwidth}{>{\raggedright\arraybackslash}p{0.24\textwidth} >{\raggedright\arraybackslash}p{0.28\textwidth} >{\raggedright\arraybackslash}X}
+\toprule
+\textbf{Tipo File} & \textbf{Header (Hex)} & \textbf{Footer (Hex)} \\
+\midrule
+\textbf{JPEG} & \texttt{FF D8 FF E0} / \texttt{FF D8 FF E1} & \texttt{FF D9} \\
+\textbf{PNG} & \texttt{89 50 4E 47 0D 0A 1A 0A} & \texttt{49 45 4E 44 AE 42 60 82} \\
+\textbf{PDF} & \texttt{25 50 44 46} (\texttt{\%PDF}) & \texttt{25 25 45 4F 46} (\texttt{\%\%EOF}) \\
+\textbf{ZIP / DOCX / XLSX} & \texttt{50 4B 03 04} (\texttt{PK..}) & \texttt{50 4B 05 06} (EOCD) \\
+\textbf{Windows PE (EXE/DLL)} & \texttt{4D 5A} (\texttt{MZ}) & --- (dimensione in PE Header) \\
+\textbf{ELF (Linux Binary)} & \texttt{7F 45 4C 46} (\texttt{.ELF}) & --- \\
+\textbf{SQLite 3} & \texttt{53 51 4C 69 74 65 20 66 6F 72 6D 61 74 20 33 00} & --- \\
+\bottomrule
+\end{tabularx}}
+\par\vspace{4pt}
+\subsection{Comandi CLI di Analisi File System e Carving}
+
+\begin{lstlisting}
+# Elencare file (inclusi eliminati, marcati con '*') in una partizione NTFS/ext4
+fls -r -p -o 2048 evidence.dd
+
+# Estrarre un file specifico per inode/MFT entry
+icat -o 2048 evidence.dd 12345 > recovered_file.bin
+
+# Generare una timeline MACB (bodyfile -> mactime)
+fls -r -m / -o 2048 evidence.dd > bodyfile.txt
+mactime -b bodyfile.txt -d -z UTC > timeline.csv
+
+# Data carving automatico con foremost o scalpel
+foremost -t jpg,pdf,zip -i evidence.dd -o /tmp/carved_out
+\end{lstlisting}
+
+\begin{profbox}{Nota Accademica}
+\textbf{Trappola d'esame}: Un file rinominato da \texttt{payload.exe} a \texttt{foto.jpg} viene immediatamente smascherato ispezionando i primi byte (\textit{File Signature Analysis}): mostrerà \texttt{4D 5A} (\texttt{MZ}) anziché \texttt{FF D8 FF}.
+\end{profbox}
+
+
+\end{document}

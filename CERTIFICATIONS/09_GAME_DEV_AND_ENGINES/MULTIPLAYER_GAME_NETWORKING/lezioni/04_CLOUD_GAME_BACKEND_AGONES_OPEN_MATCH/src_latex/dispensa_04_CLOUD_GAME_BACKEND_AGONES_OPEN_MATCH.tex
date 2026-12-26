@@ -1,0 +1,177 @@
+\documentclass[11pt,a4paper]{article}
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage[italian]{babel}
+\usepackage{lmodern}
+\usepackage[margin=2.0cm, headheight=15pt]{geometry}
+\usepackage{xcolor}
+\usepackage[most]{tcolorbox}
+\usepackage{listings}
+\usepackage{fancyhdr}
+\usepackage{hyperref}
+\usepackage{booktabs}
+\usepackage{tabularx}
+\usepackage{array}
+\usepackage{enumitem}
+
+\definecolor{navy}{HTML}{0F172A}
+\definecolor{academicblue}{HTML}{1D4ED8}
+\definecolor{tealaccent}{HTML}{0F766E}
+\definecolor{warmorange}{HTML}{C2410C}
+\definecolor{dangerred}{HTML}{B91C1C}
+\definecolor{slate}{HTML}{334155}
+\definecolor{codebg}{HTML}{F8FAFC}
+\definecolor{bluebg}{HTML}{EFF6FF}
+\definecolor{tealbg}{HTML}{F0FDFA}
+\definecolor{warnbg}{HTML}{FFF7ED}
+\definecolor{redbg}{HTML}{FEF2F2}
+
+\hypersetup{colorlinks=true, linkcolor=academicblue, urlcolor=tealaccent}
+\lstset{
+    basicstyle=\ttfamily\footnotesize,
+    backgroundcolor=\color{codebg},
+    frame=single,
+    rulecolor=\color{slate!30},
+    breaklines=true,
+    columns=fullflexible,
+    keepspaces=true,
+    xleftmargin=4pt,
+    xrightmargin=4pt
+}
+
+\pagestyle{fancy}\fancyhf{}
+\fancyhead[L]{\textcolor{slate}{\small\textbf{MULTIPLAYER GAME NETWORKING --- Lezione 04}}}
+\fancyhead[R]{\textcolor{slate}{\small Modulo 04 --- Cloud Game Backend: Dedicated Game Servers ...}}
+\fancyfoot[C]{\textcolor{slate}{\small Accademia LEARN --- Pagina \thepage}}
+\renewcommand{\headrulewidth}{0.4pt}
+
+\newtcolorbox{defbox}[1]{colback=bluebg, colframe=academicblue, fonttitle=\bfseries, title={#1}, arc=3pt, boxrule=0.8pt, breakable}
+\newtcolorbox{profbox}[1]{colback=tealbg, colframe=tealaccent, fonttitle=\bfseries, title={#1}, arc=3pt, boxrule=0.8pt, breakable}
+\newtcolorbox{trapbox}[1]{colback=redbg, colframe=dangerred, fonttitle=\bfseries, title={#1}, arc=3pt, boxrule=0.8pt, breakable}
+
+\setlength{\parskip}{0.5em}
+\setlength{\parindent}{0pt}
+\setlist[itemize]{leftmargin=1.4em, itemsep=2pt, topsep=3pt}
+\setlist[enumerate]{leftmargin=1.6em, itemsep=2pt, topsep=3pt}
+
+\begin{document}
+
+\begin{tcolorbox}[colback=navy, colframe=navy, coltext=white, arc=4pt, boxrule=0pt, top=11pt, bottom=11pt, left=14pt, right=14pt]
+    {\small\texttt{ACCADEMIA LEARN --- CORSO UNIVERSITARIO: MULTIPLAYER GAME NETWORKING}}\\[0.25cm]
+    {\LARGE\bfseries Lezione 04: Modulo 04 --- Cloud Game Backend: Dedicated Game Servers con Agones \& Matchmaking con Open Match}\\[0.25cm]
+    {\small\textcolor{cyan!70!white}{Dispensa Accademica \LaTeX/PDF $\bullet$ Sorgente: \texttt{docs/04\_CLOUD\_GAME\_BACKEND\_AGONES\_OPEN\_MATCH.md}}}
+\end{tcolorbox}
+
+\tableofcontents
+\vspace{0.35cm}
+
+Orchestrare \textbf{Dedicated Game Servers (DGS)} nel cloud è radicalmente diverso dal deployare microservizi web stateless: un Game Server tiene \textbf{stato in RAM} per 10--45 minuti, comunica su \textbf{porte UDP dirette} senza load balancer L7 e \textbf{non può mai essere ucciso} a metà partita da uno scale-down o da un rolling update!
+
+\section{1. Perché Kubernetes \texttt{Deployment} standard non basta per i Game Server}
+
+\par\vspace{4pt}
+{\footnotesize
+\begin{tabularx}{\textwidth}{>{\raggedright\arraybackslash}p{0.24\textwidth} >{\raggedright\arraybackslash}p{0.28\textwidth} >{\raggedright\arraybackslash}X}
+\toprule
+\textbf{Requisito Game Server} & \textbf{Kubernetes \texttt{Deployment} Standard} & \textbf{\textbf{Agones} (CNCF / Google + Ubisoft)} \\
+\midrule
+\textbf{Kill Protection} & Lo scale-down termina pod arbitrari (distruggendo partite live!) & I pod in stato \texttt{Allocated} sono \textbf{protetti} dallo scale-down e dagli upgrade \\
+\textbf{Networking} & Service/Ingress HTTP(S) L7 (overhead + no UDP stateful diretto) & Espone direttamente \textbf{IP Pubblico del Nodo + HostPort UDP} dinamica \\
+\textbf{Warm Pool} & Cold start di 20--60 s al picco di traffico & \textbf{Fleet} mantiene un buffer caldo di pod in stato \texttt{Ready} (allocazione < 50 ms) \\
+\textbf{Bin-Packing} & Spread uniforme sui nodi (difficile liberare VM cloud!) & Strategia \texttt{Packed} concentra i pod su pochi nodi per massimizzare il \textbf{Cluster Autoscaler} downscale \\
+\bottomrule
+\end{tabularx}}
+\par\vspace{4pt}
+\section{2. Architettura e Lifecycle di Agones}
+
+Agones estende Kubernetes tramite Custom Resource Definitions (\textbf{CRD}): \texttt{GameServer}, \texttt{Fleet}, \texttt{FleetAutoscaler} e \texttt{GameServerAllocation}.
+
+Ogni Pod esegue il binario del Game Server affiancato da un \textbf{Agones SDK Sidecar} (gRPC/HTTP su \texttt{localhost:9357}):
+
+\subsection{2.1 Manifest YAML di Produzione: \texttt{Fleet} + \texttt{FleetAutoscaler}}
+
+\begin{lstlisting}
+apiVersion: "agones.dev/v1"
+kind: Fleet
+metadata:
+  name: fps-arena-fleet
+  namespace: gameservers
+spec:
+  replicas: 20
+  scheduling: Packed # Concentra i server su meno nodi -> risparmio VM Cloud!
+  strategy:
+    type: RollingUpdate
+    rollingUpdate:
+      maxSurge: 25%
+      maxUnavailable: 0 # Non uccide mai server Allocated!
+  template:
+    spec:
+      ports:
+        - name: game-udp
+          containerPort: 7777
+          protocol: UDP
+      health:
+        initialDelaySeconds: 10
+        periodSeconds: 5
+        failureThreshold: 3
+      template:
+        spec:
+          containers:
+            - name: game-server
+              image: registry.example.com/fps-server:v2.4.0
+              resources:
+                requests:
+                  memory: "512Mi"
+                  cpu: "500m"
+                limits:
+                  memory: "1Gi"
+                  cpu: "1000m"
+---
+apiVersion: "autoscaling.agones.dev/v1"
+kind: FleetAutoscaler
+metadata:
+  name: fps-arena-autoscaler
+  namespace: gameservers
+spec:
+  fleetName: fps-arena-fleet
+  policy:
+    type: Buffer
+# ... (vedi file .md completo per il resto)
+\end{lstlisting}
+
+\begin{profbox}{Nota Accademica}
+\textbf{Integration Pattern nel Game Server (C++/Go)}:
+
+1. All'avvio carica la mappa in RAM -> chiama \texttt{sdk.Ready()}.
+
+2. Avvia un timer periodico ogni 2--3 secondi -> chiama \texttt{sdk.Health()}.
+
+3. Quando il match finisce e i giocatori si disconnettono -> salva le statistiche e chiama \texttt{sdk.Shutdown()} (il pod muore pulito, zero memory leak accumulati tra match!).
+\end{profbox}
+
+\section{3. Matchmaking Distribuito con Open Match}
+
+\textbf{Open Match} (Google + Unity) è un framework open-source modulare per costruire matchmaker su misura ad alta scala, disaccoppiando completamente l'infrastruttura (code di ticket in Redis, concurrency, deduplicazione) dalla \textbf{logica di gioco} (MMR/Elo, ruoli, latenza regionale).
+
+\subsection{3.1 Architettura End-to-End (Open Match + Agones)}
+
+\subsection{3.2 Componenti Chiave di Open Match}
+
+\begin{enumerate}
+  \item \textbf{Frontend}: crea/cancella \texttt{Ticket} (contenenti \texttt{SearchFields}: \texttt{doubleArgs} per MMR/latency, \texttt{stringArgs} per modalità, \texttt{tags} per regione) e osserva le \texttt{Assignment}.
+  \item \textbf{State Storage (Redis)}: indicizza i ticket attivi per query rapide da parte dei \texttt{MatchProfile}.
+  \item \textbf{Director} \textit{(scritto dal team di gioco)}: invoca periodicamente \texttt{FetchMatches} per ogni profilo (es. \texttt{Ranked-5v5-EU}), riceve i match approvati, alloca un Dedicated Game Server tramite \textbf{Agones}, e chiama \texttt{AssignTickets}.
+  \item \textbf{Match Function (MMF)} \textit{(scritto dal team di gioco)}: microservizio stateless che implementa l'algoritmo di abbinamento (es. \textit{Skill-Based Matchmaking} con \textbf{finestra MMR espansiva}: \texttt{$\pm$50 MMR} nei primi 15 s, \texttt{$\pm$150} dopo 30 s, \texttt{$\pm$300} dopo 60 s per bilanciare qualità del match e tempo di attesa).
+  \item \textbf{Evaluator}: se due \texttt{MatchProfile} sovrapposti propongono entrambi lo stesso giocatore in due match diversi, l'Evaluator sceglie la proposta con \textbf{score di qualità più alto} e scarta le collisioni, garantendo atomicità.
+\end{enumerate}
+
+\section{4. Anti-Pattern nel Cloud Game Backend}
+
+\begin{itemize}
+  \item \textbf{Riutilizzare all'infinito lo stesso processo GameServer tra 500 partite senza riavvio}: Memory leak, frammentazione heap e drift di stato si accumulano fino a crash in partita. Con Agones, il pattern standard è **1 Match = 1 Lifecycle (\texttt{Shutdown} a fine partita)**, oppure al massimo \texttt{N} match con reset completo.
+  \item **Usare \texttt{ClusterIP} + \texttt{kube-proxy} iptables per migliaia di porte UDP**: L'overhead di \texttt{conntrack} su Linux per traffico UDP ad alto pps causa packet drop silenziosi! Agones usa \textbf{HostPort} dirette bypassando \texttt{kube-proxy}.
+  \item *\textit{Assenza di }Backfill\textit{ nel Matchmaking}\textit{: Se un giocatore abbandona una partita casual 10v10 a metà, il Director deve poter creare un }Backfill Ticket* su Open Match per inserire un sostituto senza allocare un nuovo server.
+\end{itemize}
+
+
+\end{document}

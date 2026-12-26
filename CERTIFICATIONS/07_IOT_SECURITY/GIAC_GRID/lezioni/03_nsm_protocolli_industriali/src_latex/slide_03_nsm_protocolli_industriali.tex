@@ -1,0 +1,189 @@
+\documentclass[aspectratio=169,10pt]{beamer}
+\usetheme{Madrid}
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage[italian]{babel}
+\usepackage{lmodern}
+\usepackage{booktabs}
+\usepackage{tabularx}
+\usepackage{array}
+\usepackage{xcolor}
+\usepackage{listings}
+
+\definecolor{navy}{HTML}{0F172A}
+\definecolor{academicblue}{HTML}{1D4ED8}
+\definecolor{tealaccent}{HTML}{0F766E}
+\definecolor{warmorange}{HTML}{C2410C}
+\definecolor{softbg}{HTML}{F1F5F9}
+
+\setbeamercolor{palette primary}{bg=navy,fg=white}
+\setbeamercolor{palette secondary}{bg=academicblue,fg=white}
+\setbeamercolor{palette tertiary}{bg=tealaccent,fg=white}
+\setbeamercolor{structure}{fg=academicblue}
+\setbeamercolor{frametitle}{bg=navy,fg=white}
+\setbeamercolor{title}{bg=navy,fg=white}
+\setbeamercolor{block title}{bg=academicblue,fg=white}
+\setbeamercolor{block body}{bg=softbg,fg=black}
+\setbeamercolor{block title example}{bg=tealaccent,fg=white}
+\setbeamercolor{block title alerted}{bg=warmorange,fg=white}
+\setbeamertemplate{navigation symbols}{}
+
+\lstset{
+    basicstyle=\ttfamily\scriptsize,
+    backgroundcolor=\color{softbg},
+    frame=single,
+    rulecolor=\color{navy!25},
+    breaklines=true,
+    columns=fullflexible
+}
+
+\title[GIAC GRID --- Lez. 03]{Lezione 03: 03 --- Network Security Monitoring (NSM) \& Protocolli Industriali}
+\subtitle{Corso Universitario --- GIAC GRID}
+\author[Accademia LEARN]{Accademia LEARN}
+\institute[LEARN]{Materiale Didattico Ufficiale}
+\date{A.A. 2026/2027}
+
+\begin{document}
+
+\begin{frame}
+    \titlepage
+\end{frame}
+
+\begin{frame}{Agenda della Lezione 03}
+    \begin{enumerate}
+        \item 1. Principi di Network Security Monitoring in Ambienti OT
+        \item 2. Protocolli Industriali Principali (Esame GIAC GRID)
+        \item 3. Struttura Essenziale dei Protocolli Chiave
+        \item 4. Strumenti NSM e Analisi del Traffico OT
+    \end{enumerate}
+\end{frame}
+
+\begin{frame}[fragile,allowframebreaks]{1. Principi di Network Security Monitoring in Ambienti OT}
+Il \textbf{Network Security Monitoring (NSM)} è la colonna vertebrale della visibilità in OT. Poiché molti dispositivi di Level 1--2 (PLC, RTU, HMI legacy) non supportano agenti EDR né generano log dettagliati, il traffico di rete rappresenta la fonte più affidabile e \textbf{non invasiva} per capire cosa accade nell'impianto.\par\smallskip
+\medskip\textbf{\textcolor{academicblue}{Architettura di Cattura Passiva: SPAN vs Network TAP}}\par\smallskip
+\begin{lstlisting}
+               [ PLC / HMI ] <=====> [ Core OT Switch ] <=====> [ Historian ]
+                                            |
+                          +-----------------+-----------------+
+                          | (SPAN / Port Mirror)              | (Hardware TAP in-line)
+                          v                                   v
+                   [ NSM Sensor ]                      [ NSM Sensor ]
+                 (Zeek / Suricata)                  (Full-duplex, zero drop)
+\end{lstlisting}
+\par\vspace{4pt}
+{\scriptsize
+\begin{tabularx}{\textwidth}{>{\raggedright\arraybackslash}p{0.24\textwidth} >{\raggedright\arraybackslash}p{0.28\textwidth} >{\raggedright\arraybackslash}X}
+\toprule
+\textbf{Criterio} & \textbf{SPAN / Port Mirroring (Switch)} & \textbf{Network TAP (Hardware)} \\
+\midrule
+\textbf{Impatto sullo switch OT} & Usa CPU/backplane dello switch; sotto carico può droppare pacchetti di mirror & \textbf{Nullo} sul piano di controllo; copia fisica del segnale elettrico/ottico \\
+\textbf{Integrità della cattura} & Può perdere frame corrotti o burst full-duplex & Cattura completa 100\% full-duplex (TX e RX separati) \\
+\textbf{Isolamento di sicurezza} & Configurabile via CLI, rischio errore umano in configurazione & Fisicamente solo in lettura (receive-only), il sensore non può iniettare traffico \\
+\textbf{Quando usarlo} & Soluzione rapida per visibilità immediata senza staccare cavi in produzione & Scelta gold standard durante fermi impianto programmati per collegamenti critici \\
+\bottomrule
+\end{tabularx}}
+\par\vspace{4pt}
+\begin{exampleblock}{Nota Accademica}
+\textbf{Trappola d'esame}: Installare un TAP hardware richiede una breve interruzione fisica del cavo (da pianificare in finestra di manutenzione). Per ottenere visibilità immediata durante un incidente attivo senza fermare l'impianto, si configura una porta \textbf{SPAN} (o si utilizza un TAP già predisposto).
+\end{exampleblock}
+\end{frame}
+
+\begin{frame}[fragile,allowframebreaks]{2. Protocolli Industriali Principali (Esame GIAC GRID)}
+I protocolli OT storici sono stati progettati per affidabilità e determinismo, spesso \textbf{privi di autenticazione e cifratura nativa}.\par\smallskip
+\par\vspace{4pt}
+{\scriptsize
+\begin{tabularx}{\textwidth}{>{\raggedright\arraybackslash}p{0.16\textwidth} >{\raggedright\arraybackslash}X >{\raggedright\arraybackslash}X >{\raggedright\arraybackslash}X >{\raggedright\arraybackslash}X}
+\toprule
+\textbf{Protocollo} & \textbf{Porta Default} & \textbf{Settore / Uso Tipico} & \textbf{Modello Comunicativo} & \textbf{Note Critiche di Sicurezza} \\
+\midrule
+\textbf{Modbus/TCP} & TCP \texttt{502} & Trasversale (manifattura, acqua, energia) & Client/Server (Master/Slave) su registri e coil & Nessuna autenticazione nativa; chiunque raggiunga la porta 502 può leggere/scrivere registri. \\
+\textbf{DNP3} & TCP/UDP \texttt{20000} & Elettrico, acqua, gas (Nord America) & Master / Outstation, eventi con timestamp & Supporta \textit{Secure Authentication} (DNP3-SA), ma spesso disabilitata su impianti legacy. \\
+\textbf{IEC 60870-5-104} & TCP \texttt{2404} & Trasmissione e distribuzione elettrica (Europa/Asia) & Controlling Station / Controlled Station & Spesso privo di cifratura; richiede attenzione ai comandi di controllo (\textit{ASDU Type ID}). \\
+\textbf{Siemens S7comm} & TCP \texttt{102} (ISO-TSAP) & PLC Siemens S7-300/400/1200/1500 & Client/Server proprietario su COTP/TPKT & Gestisce lettura/scrittura memoria, start/stop CPU e download blocchi logici. \\
+\textbf{EtherNet/IP (CIP)} & TCP \texttt{44818} / UDP \texttt{2222} & Automazione industriale (Rockwell / Allen-Bradley) & Explicit messaging (TCP) e Implicit I/O (UDP) & Incapsula il Common Industrial Protocol (CIP) per configurazione e controllo real-time. \\
+\textbf{OPC UA} & TCP \texttt{4840} & Interoperabilità moderna HMI/SCADA/Historian & Client/Server o Pub/Sub & Supporta cifratura e certificati X.509, ma spesso configurato in modalità \texttt{None} per comodità. \\
+\bottomrule
+\end{tabularx}}
+\par\vspace{4pt}
+\end{frame}
+
+\begin{frame}[fragile,allowframebreaks]{3. Struttura Essenziale dei Protocolli Chiave}
+\medskip\textbf{\textcolor{academicblue}{Modbus/TCP (TCP 502)}}\par\smallskip
+Ogni richiesta contiene un header \textbf{MBAP} (7 byte: Transaction ID, Protocol ID = \texttt{0x0000}, Length, Unit ID) seguito dal \textbf{PDU} (\texttt{Function Code} + dati).\par\smallskip
+\begin{itemize}
+  \item \textbf{Function Code di lettura comuni}:
+  \item \texttt{FC 01}: Read Coils
+  \item \texttt{FC 02}: Read Discrete Inputs
+  \item \texttt{FC 03}: Read Holding Registers
+  \item \texttt{FC 04}: Read Input Registers
+  \item \textbf{Function Code di scrittura (alta priorità NSM)}:
+  \item \texttt{FC 05}: Write Single Coil
+  \item \texttt{FC 06}: Write Single Register
+  \item \texttt{FC 15 (0x0F)}: Write Multiple Coils
+  \item \texttt{FC 16 (0x10)}: Write Multiple Registers
+\end{itemize}
+\medskip\textbf{\textcolor{academicblue}{DNP3 (TCP 20000)}}\par\smallskip
+Utilizza un modello \textbf{Select-Before-Operate (SBO)} per comandi critici (es. apertura interruttori), per ridurre il rischio di azionamenti accidentali:\par\smallskip
+\begin{itemize}
+  \item \texttt{FC 01}: Read
+  \item \texttt{FC 02}: Write
+  \item \texttt{FC 03}: Select
+  \item \texttt{FC 04}: Operate
+  \item \texttt{FC 05}: Direct Operate (esegue senza Select preliminare --- da monitorare strettamente)
+  \item \texttt{FC 13}: Cold Restart / \texttt{FC 14}: Warm Restart (riavvio outstation --- evento critico in NSM).
+\end{itemize}
+\medskip\textbf{\textcolor{academicblue}{IEC 60870-5-104 (TCP 2404)}}\par\smallskip
+Le trame APCI gestiscono la sessione (\texttt{STARTDT}, \texttt{STOPDT}, \texttt{TESTFR}), mentre l'\textbf{ASDU} trasporta misure o comandi. Una sequenza inattesa di comandi di controllo (Single/Double Command) da un IP non censito come SCADA Master è un forte indicatore di anomalia.\par\smallskip
+\end{frame}
+
+\begin{frame}[fragile,allowframebreaks]{4. Strumenti NSM e Analisi del Traffico OT}
+\medskip\textbf{\textcolor{academicblue}{Confronto tra Strumenti Open-Source e Piattaforme OT Dedicate}}\par\smallskip
+\par\vspace{4pt}
+{\scriptsize
+\begin{tabularx}{\textwidth}{>{\raggedright\arraybackslash}p{0.24\textwidth} >{\raggedright\arraybackslash}p{0.28\textwidth} >{\raggedright\arraybackslash}X}
+\toprule
+\textbf{Strumento} & \textbf{Categoria} & \textbf{Punti di Forza in OT} \\
+\midrule
+\textbf{Zeek} (ex Bro) & NSM / Metadata Logging & Genera log strutturati ad alto valore (\texttt{conn.log}, \texttt{modbus.log}, \texttt{dnp3.log}, \texttt{s7comm.log}) ideali per baseline e hunting. \\
+\textbf{Suricata} & IDS passivo basato su firme/protocolli & Supporta parser nativi per Modbus, DNP3, ENIP; utile per alert mirati su violazioni di policy (es. scrittura da IP non autorizzato). \\
+\textbf{Wireshark / tshark} & Deep Packet Inspection manuale & Indispensabile per validare un alert, ispezionare payload proprietari e verificare l'esatto stato dei registri. \\
+\textbf{Nozomi / Claroty / Dragos} & Piattaforme OT NSM commerciali & Asset discovery passivo automatico, mappatura Purdue, baseline comportamentale dei processi e threat intelligence ICS integrata. \\
+\bottomrule
+\end{tabularx}}
+\par\vspace{4pt}
+\medskip\textbf{\textcolor{academicblue}{Comandi Pratici di Analisi (\texttt{tshark} e \texttt{zeek})}}\par\smallskip
+\begin{lstlisting}
+# 1. Estrarre tutte le operazioni di scrittura Modbus/TCP da un PCAP
+tshark -r plant.pcap -Y "modbus.func_code in {5,6,15,16}" \
+  -T fields -e frame.time -e ip.src -e ip.dst -e modbus.func_code -e modbus.reference
+
+# 2. Identificare riavvii o comandi diretti DNP3
+tshark -r substation.pcap -Y "dnp3.al.func in {4,5,13,14}" \
+  -T fields -e frame.time -e ip.src -e ip.dst -e dnp3.al.func
+
+# 3. Generare log strutturati con Zeek da un PCAP offline (zero impatto sulla rete)
+zeek -r plant.pcap local
+# Analizzare le comunicazioni Modbus estratte da Zeek
+cat modbus.log | zeek-cut ts id.orig_h id.resp_h func exception
+\end{lstlisting}
+\medskip\textbf{\textcolor{academicblue}{Esempio Concettuale di Policy di Rilevamento (Suricata)}}\par\smallskip
+In OT le regole più efficaci non cercano "signature generiche", ma \textbf{violazioni della baseline deterministica} (es. un host diverso dalla EWS o dallo SCADA Master autorizzato che invia una scrittura Modbus):\par\smallskip
+\begin{lstlisting}
+alert tcp !$AUTHORIZED_SCADA_MASTERS any -> $PLC_SUBNET 502 (msg:"OT POLICY Unauthorized Modbus Write ...
+\end{lstlisting}
+\begin{exampleblock}{Nota Accademica}
+\textbf{Trappola d'esame}: In rete OT le comunicazioni sono altamente \textbf{ripetitive e deterministiche}. Una piccola anomalia (un nuovo indirizzo IP, un function code di scrittura mai visto prima, una sessione EWS$\rightarrow$PLC fuori finestra di manutenzione) ha un rapporto segnale/rumore molto più alto rispetto a una rete IT.
+\end{exampleblock}
+\end{frame}
+
+\begin{frame}{Riepilogo e Prossimi Passi}
+    \begin{exampleblock}{Metodo di Studio Universitario}
+        \begin{enumerate}
+            \item Rileggi la \textbf{Dispensa PDF} completa e gli appunti Markdown del capitolo.
+            \item Esegui i laboratori pratici nella cartella \texttt{labs/} del corso.
+            \item Mettiti alla prova con i quesiti in \texttt{exam\_prep/} (se presenti) e consulta i testi in \texttt{BOOKS\_FREE\_PDF/}.
+        \end{enumerate}
+    \end{exampleblock}
+\end{frame}
+
+\end{document}

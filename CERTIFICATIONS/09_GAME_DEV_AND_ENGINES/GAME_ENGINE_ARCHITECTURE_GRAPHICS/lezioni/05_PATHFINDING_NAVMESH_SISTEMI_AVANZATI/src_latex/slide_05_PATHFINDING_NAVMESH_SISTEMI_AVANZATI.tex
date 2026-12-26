@@ -1,0 +1,161 @@
+\documentclass[aspectratio=169,10pt]{beamer}
+\usetheme{Madrid}
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage[italian]{babel}
+\usepackage{lmodern}
+\usepackage{booktabs}
+\usepackage{tabularx}
+\usepackage{array}
+\usepackage{xcolor}
+\usepackage{listings}
+
+\definecolor{navy}{HTML}{0F172A}
+\definecolor{academicblue}{HTML}{1D4ED8}
+\definecolor{tealaccent}{HTML}{0F766E}
+\definecolor{warmorange}{HTML}{C2410C}
+\definecolor{softbg}{HTML}{F1F5F9}
+
+\setbeamercolor{palette primary}{bg=navy,fg=white}
+\setbeamercolor{palette secondary}{bg=academicblue,fg=white}
+\setbeamercolor{palette tertiary}{bg=tealaccent,fg=white}
+\setbeamercolor{structure}{fg=academicblue}
+\setbeamercolor{frametitle}{bg=navy,fg=white}
+\setbeamercolor{title}{bg=navy,fg=white}
+\setbeamercolor{block title}{bg=academicblue,fg=white}
+\setbeamercolor{block body}{bg=softbg,fg=black}
+\setbeamercolor{block title example}{bg=tealaccent,fg=white}
+\setbeamercolor{block title alerted}{bg=warmorange,fg=white}
+\setbeamertemplate{navigation symbols}{}
+
+\lstset{
+    basicstyle=\ttfamily\scriptsize,
+    backgroundcolor=\color{softbg},
+    frame=single,
+    rulecolor=\color{navy!25},
+    breaklines=true,
+    columns=fullflexible
+}
+
+\title[GAME ENGINE ARCHITECTURE G --- Lez. 05]{Lezione 05: Modulo 05 --- Pathfinding (A\textbackslash{}*), NavMesh, Local Avoidance \& Job Systems}
+\subtitle{Corso Universitario --- GAME ENGINE ARCHITECTURE GRAPHICS}
+\author[Accademia LEARN]{Accademia LEARN}
+\institute[LEARN]{Materiale Didattico Ufficiale}
+\date{A.A. 2026/2027}
+
+\begin{document}
+
+\begin{frame}
+    \titlepage
+\end{frame}
+
+\begin{frame}{Agenda della Lezione 05}
+    \begin{enumerate}
+        \item 1. Algoritmo A\textbackslash{}* (A-Star)
+        \item 2. Navigation Mesh (NavMesh) \& Funnel Algorithm
+        \item 3. Steering Behaviors \& Local Avoidance (RVO / ORCA)
+        \item 4. Multi-Threading: Fiber / Work-Stealing Job System
+        \item 5. Checklist Architetturale Finale (Budget 16.67 ms @ 60 FPS)
+    \end{enumerate}
+\end{frame}
+
+\begin{frame}[fragile,allowframebreaks]{Inquadramento e Obiettivi}
+La navigazione intelligente in ambienti 3D complessi richiede di separare la \textbf{pianificazione globale del percorso} (Pathfinding su grafo/NavMesh) dal \textbf{movimento locale continuo} (Steering \& Local Avoidance), il tutto scalato su più core tramite un \textbf{Job System}.\par\smallskip
+\end{frame}
+
+\begin{frame}[fragile,allowframebreaks]{1. Algoritmo A\textbackslash{}* (A-Star)}
+A\textbackslash{}* è un algoritmo di ricerca informata su grafo pesato \$G = (V, E)\$ che minimizza la funzione di costo stimato: \$\$f(n) = g(n) + h(n)\$\$ dove:\par\smallskip
+\begin{itemize}
+  \item \$g(n)\$ è il costo esatto accumulato dal nodo iniziale \texttt{start} al nodo \$n\$.
+  \item \$h(n)\$ è l'\textbf{euristica} che stima il costo rimanente da \$n\$ a \texttt{goal}.
+\end{itemize}
+\medskip\textbf{\textcolor{academicblue}{1.1 Proprietà Formali dell'Euristica}}\par\smallskip
+\begin{itemize}
+  \item \textbf{Ammissibilità}: \$h(n) \textbackslash{}le h\^{}\textit{(n)\$ (non sovrastima mai il costo reale). Garantisce che A\textbackslash{}} trovi il \textbf{percorso ottimo}.
+  \item \textbf{Consistenza (Monotonicità)}: \$h(n) \textbackslash{}le c(n, n') + h(n')\$ per ogni arco \$(n, n')\$. Garantisce che quando un nodo viene estratto dalla \textit{Open List}, il suo \$g(n)\$ è già definitivo (nessuna riapertura necessaria).
+\end{itemize}
+\par\vspace{4pt}
+{\scriptsize
+\begin{tabularx}{\textwidth}{>{\raggedright\arraybackslash}p{0.24\textwidth} >{\raggedright\arraybackslash}p{0.28\textwidth} >{\raggedright\arraybackslash}X}
+\toprule
+\textbf{Tipo di Griglia / Grafo} & \textbf{Euristica Consigliata} & \textbf{Formula} \\
+\midrule
+Griglia 4 direzioni & \textbf{Manhattan} & \$ \\
+Griglia 8 direzioni & \textbf{Octile / Chebyshev} & \$\textbackslash{}max(\textbackslash{}Delta x, \textbackslash{}Delta y) + (\textbackslash{}sqrt\{2\} - 1)\textbackslash{}min(\textbackslash{}Delta x, \textbackslash{}Delta y)\$ \\
+Spazio continuo / NavMesh & \textbf{Euclidea} & \$\textbackslash{}sqrt\{(x\_1 - x\_2)\^{}2 + (y\_1 - y\_2)\^{}2 + (z\_1 - z\_2)\^{}2\}\$ \\
+\bottomrule
+\end{tabularx}}
+\par\vspace{4pt}
+\begin{exampleblock}{Nota Accademica}
+\textbf{Weighted A\textbackslash{}}*: Usando \$f(n) = g(n) + w \textbackslash{}cdot h(n)\$ con \$w > 1\$ (es. \$w = 1.2\$), si perde la garanzia di ottimalità stretta ma si riduce drasticamente il numero di nodi esplorati (fino a 5--10x più veloce in giochi real-time).
+\end{exampleblock}
+\medskip\textbf{\textcolor{academicblue}{1.2 Ottimizzazioni Critiche di A\textbackslash{}* in Produzione}}\par\smallskip
+\begin{enumerate}
+  \item \textbf{Strutture dati}: La \textit{Open List} deve essere un \textbf{Binary Min-Heap} (o \textit{4-ary Heap} per migliore località L1) con \$O(\textbackslash{}log N)\$ su \texttt{push}/\texttt{pop}.
+  \item \textbf{Zero-Allocation Reset (Generation Counter)}: Invece di fare \texttt{memset} dell'intera griglia di 100.000 nodi a ogni ricerca A\textbackslash{}*, si mantiene un \texttt{uint32\_t searchId} globale incrementato a ogni query: un nodo è considerato visitato solo se \texttt{node.lastSearchId == currentSearchId}.
+  \item \textbf{Time-Slicing}: Limitare A\textbackslash{}* a un budget massimo di nodi espansi per frame (es. 200 nodi/frame per agente) salvando lo stato della ricerca tra un frame e l'altro.
+  \item *\textit{HPA\textbackslash{}} (Hierarchical Pathfinding A\textbackslash{}\textit{)}\textit{: Per mappe enormi, suddividere il mondo in cluster collegati da portali ed eseguire A\textbackslash{}} prima sul grafo astratto dei cluster, poi localmente.
+\end{enumerate}
+\end{frame}
+
+\begin{frame}[fragile,allowframebreaks]{2. Navigation Mesh (NavMesh) \& Funnel Algorithm}
+Le griglie uniformi esplodono in memoria in ambienti 3D con piani multipli (ponti, scale, edifici). Lo standard industriale (adottato da Unreal, Unity, Godot via \textbf{Recast \& Detour}) è la \textbf{NavMesh}: una partizione della superficie calpestabile in \textbf{poligoni convessi} (triangoli o poligoni fino a 6 vertici).\par\smallskip
+\medskip\textbf{\textcolor{academicblue}{2.1 Pipeline di Generazione (Recast)}}\par\smallskip
+\medskip\textbf{\textcolor{academicblue}{2.2 Perché A\textbackslash{}* sulla NavMesh non basta: String Pulling (Funnel Algorithm)}}\par\smallskip
+Eseguire A\textbackslash{}\textit{ sul grafo duale della NavMesh (dove ogni nodo è un poligono e ogni arco è uno spigolo condiviso / }portale\textit{) produce un }\textit{corridor}* (sequenza di poligoni attraversati). Connettere i centroidi dei poligoni genera un percorso a zig-zag innaturale!\par\smallskip
+La soluzione è il \textbf{Simple Stupid Funnel Algorithm (SSFA)}:\par\smallskip
+\begin{enumerate}
+  \item Si estrae la sequenza di \textbf{portali} (segmenti \$[L\_i, R\_i]\$ condivisi tra poligoni adiacenti).
+  \item Si mantiene un "imbuto" (\textit{funnel}) definito da un vertice \texttt{apex} e due raggi (\texttt{left}, \texttt{right}).
+  \item Si avanza lungo i portali restringendo l'imbuto finché un lato non attraversa l'altro: in quel momento quel vertice diventa un \textbf{angolo obbligatorio} (waypoint reale) e il nuovo \texttt{apex}.
+  \item Risultato: il percorso \textbf{euclideo più breve possibile} all'interno del corridor in tempo lineare \$O(P)\$!
+\end{enumerate}
+\end{frame}
+
+\begin{frame}[fragile,allowframebreaks]{3. Steering Behaviors \& Local Avoidance (RVO / ORCA)}
+La NavMesh conosce solo ostacoli statici; per evitare collisioni dinamiche tra decine o centinaia di agenti:\par\smallskip
+\begin{itemize}
+  \item \textbf{Reynolds Steering Behaviors}: forze additive (\textit{Seek, Arrive, Separation, Alignment, Cohesion}). Semplici ma soggette a oscillazioni (\textit{jitter}) in corridoi stretti.
+  \item \textbf{ORCA (Optimal Reciprocal Collision Avoidance / RVO2)}: ogni agente costruisce nel piano delle velocità i semipiani delle velocità "sicure" assumendo che anche l'altro agente si assuma metà della responsabilità di schivata (\textit{reciprocity}), risolvendo un piccolo problema di programmazione lineare 2D. Garantisce movimento fluido senza oscillazioni nelle folle.
+\end{itemize}
+\end{frame}
+
+\begin{frame}[fragile,allowframebreaks]{4. Multi-Threading: Fiber / Work-Stealing Job System}
+Nel game engine moderno il modello classico "1 thread per sottosistema" (Render Thread, Physics Thread, Audio Thread, AI Thread) lascia i core sottoutilizzati quando un sottosistema ha un picco di carico.\par\smallskip
+Lo standard AAA (es. Naughty Dog, Unreal TaskGraph, Unity C\# Job System) è un \textbf{Job System} basato su \textbf{Work-Stealing Deques}:\par\smallskip
+\begin{itemize}
+  \item \textbf{1 Worker Thread per core fisico} (evita context-switch costosi dell'OS).
+  \item \textbf{Dipendenze via Atomic Counter}: un job padre (es. \texttt{RenderSubmit}) viene schedulato automaticamente quando il contatore atomico dei suoi job figli (es. \texttt{FrustumCull}, \texttt{Skinning}, \texttt{ParticleUpdate}) raggiunge \texttt{0}.
+  \item \textbf{Nessun Mutex nel percorso critico}: i dati sono partizionati per range disgiunti di array ECS (es. Worker 0 processa entità \texttt{[0..999]}, Worker 1 \texttt{[1000..1999]}), eliminando la contesa sui lock.
+\end{itemize}
+\end{frame}
+
+\begin{frame}[fragile,allowframebreaks]{5. Checklist Architetturale Finale (Budget 16.67 ms @ 60 FPS)}
+\par\vspace{4pt}
+{\scriptsize
+\begin{tabularx}{\textwidth}{>{\raggedright\arraybackslash}p{0.24\textwidth} >{\raggedright\arraybackslash}p{0.28\textwidth} >{\raggedright\arraybackslash}X}
+\toprule
+\textbf{Sottosistema} & \textbf{Budget Indicativo} & \textbf{Tecnica Chiave} \\
+\midrule
+Input \& Gameplay Logic & 2.0 ms & ECS Sparse-Set / Archetype + Arena Allocator \\
+Physics \& Collisions & 3.0 ms & Fixed Timestep + Dynamic BVH + Sleeping \\
+AI \& Pathfinding & 1.5 ms & NavMesh + Time-Sliced A\textbackslash{}* + ORCA su Job System \\
+Animation \& Skinning & 2.0 ms & SIMD Nlerp + Parallel Job System \\
+Render Prep \& Command Gen & 3.0 ms & Frustum Culling su BVH + Parallel Command Buffers \\
+GPU Execution (Pipelined 1 frame) & < 14.0 ms & Reverse-Z, Clustered PBR, CSM, Render Graph \\
+\bottomrule
+\end{tabularx}}
+\par\vspace{4pt}
+\end{frame}
+
+\begin{frame}{Riepilogo e Prossimi Passi}
+    \begin{exampleblock}{Metodo di Studio Universitario}
+        \begin{enumerate}
+            \item Rileggi la \textbf{Dispensa PDF} completa e gli appunti Markdown del capitolo.
+            \item Esegui i laboratori pratici nella cartella \texttt{labs/} del corso.
+            \item Mettiti alla prova con i quesiti in \texttt{exam\_prep/} (se presenti) e consulta i testi in \texttt{BOOKS\_FREE\_PDF/}.
+        \end{enumerate}
+    \end{exampleblock}
+\end{frame}
+
+\end{document}

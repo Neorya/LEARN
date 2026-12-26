@@ -1,0 +1,124 @@
+\documentclass[11pt,a4paper]{article}
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage[italian]{babel}
+\usepackage{lmodern}
+\usepackage[margin=2.0cm, headheight=15pt]{geometry}
+\usepackage{xcolor}
+\usepackage[most]{tcolorbox}
+\usepackage{listings}
+\usepackage{fancyhdr}
+\usepackage{hyperref}
+\usepackage{booktabs}
+\usepackage{tabularx}
+\usepackage{array}
+\usepackage{enumitem}
+
+\definecolor{navy}{HTML}{0F172A}
+\definecolor{academicblue}{HTML}{1D4ED8}
+\definecolor{tealaccent}{HTML}{0F766E}
+\definecolor{warmorange}{HTML}{C2410C}
+\definecolor{dangerred}{HTML}{B91C1C}
+\definecolor{slate}{HTML}{334155}
+\definecolor{codebg}{HTML}{F8FAFC}
+\definecolor{bluebg}{HTML}{EFF6FF}
+\definecolor{tealbg}{HTML}{F0FDFA}
+\definecolor{warnbg}{HTML}{FFF7ED}
+\definecolor{redbg}{HTML}{FEF2F2}
+
+\hypersetup{colorlinks=true, linkcolor=academicblue, urlcolor=tealaccent}
+\lstset{
+    basicstyle=\ttfamily\footnotesize,
+    backgroundcolor=\color{codebg},
+    frame=single,
+    rulecolor=\color{slate!30},
+    breaklines=true,
+    columns=fullflexible,
+    keepspaces=true,
+    xleftmargin=4pt,
+    xrightmargin=4pt
+}
+
+\pagestyle{fancy}\fancyhf{}
+\fancyhead[L]{\textcolor{slate}{\small\textbf{05 BASH SCRIPTING --- Lezione 05}}}
+\fancyhead[R]{\textcolor{slate}{\small Modulo 04: Pattern di Produzione --- Locking (`flock`), S...}}
+\fancyfoot[C]{\textcolor{slate}{\small Accademia LEARN --- Pagina \thepage}}
+\renewcommand{\headrulewidth}{0.4pt}
+
+\newtcolorbox{defbox}[1]{colback=bluebg, colframe=academicblue, fonttitle=\bfseries, title={#1}, arc=3pt, boxrule=0.8pt, breakable}
+\newtcolorbox{profbox}[1]{colback=tealbg, colframe=tealaccent, fonttitle=\bfseries, title={#1}, arc=3pt, boxrule=0.8pt, breakable}
+\newtcolorbox{trapbox}[1]{colback=redbg, colframe=dangerred, fonttitle=\bfseries, title={#1}, arc=3pt, boxrule=0.8pt, breakable}
+
+\setlength{\parskip}{0.5em}
+\setlength{\parindent}{0pt}
+\setlist[itemize]{leftmargin=1.4em, itemsep=2pt, topsep=3pt}
+\setlist[enumerate]{leftmargin=1.6em, itemsep=2pt, topsep=3pt}
+
+\begin{document}
+
+\begin{tcolorbox}[colback=navy, colframe=navy, coltext=white, arc=4pt, boxrule=0pt, top=11pt, bottom=11pt, left=14pt, right=14pt]
+    {\small\texttt{ACCADEMIA LEARN --- CORSO UNIVERSITARIO: 05 BASH SCRIPTING}}\\[0.25cm]
+    {\LARGE\bfseries Lezione 05: Modulo 04: Pattern di Produzione --- Locking (\texttt{flock}), Sicurezza, \texttt{cron} e \texttt{ShellCheck}}\\[0.25cm]
+    {\small\textcolor{cyan!70!white}{Dispensa Accademica \LaTeX/PDF $\bullet$ Sorgente: \texttt{docs/04\_Pattern\_Produzione\_Locking\_Logging\_e\_Cron.md}}}
+\end{tcolorbox}
+
+\tableofcontents
+\vspace{0.35cm}
+
+\begin{profbox}{Nota Accademica}
+\textbf{Obiettivo per il System Administrator}: Portare uno script Bash in produzione in modo che non corrompa mai i dati, non avvii mai due backup sovrapposti quando un job rallenta, funzioni in modo identico sia da terminale che da \texttt{cron}/\texttt{systemd}, e sia validato staticamente prima del rilascio.
+\end{profbox}
+
+\section{1. Prevenire le Race Conditions con \texttt{flock} (Mutua Esclusione a Livello Kernel)}
+
+\textbf{Lo scenario da incubo in produzione}: Hai un cron job che gira ogni 5 minuti per sincronizzare un database o fare un backup. Un giorno il server è lento e il backup dura \textbf{8 minuti}. Al minuto 5, \texttt{cron} lancia una \textbf{seconda istanza} dello stesso script contemporaneamente alla prima! Le due istanze scrivono nello stesso archivio, saturano il disco e corrompono il backup!
+
+\subsection{ La Soluzione del Kernel Linux: \texttt{flock} (Advisory File Lock)}
+
+Inserisci queste \textbf{3 righe} in cima a qualsiasi script periodico:
+
+\begin{lstlisting}
+LOCK_FILE="/tmp/my_backup.lock"
+exec 200>"$LOCK_FILE"
+flock -n 200 || { echo "[WARN] Un'altra istanza dello script e gia in esecuzione! Esco." >&2; exit 0; }
+\end{lstlisting}
+
+\begin{itemize}
+  \item \textbf{Come funziona sotto il cofano?} 1. \texttt{exec 200>"\$LOCK\_FILE"} apre il file di lock sul File Descriptor \texttt{200} del processo Bash. 2. \texttt{flock -n 200} chiede al kernel Linux un lock esclusivo **non bloccante (\texttt{-n})\textbf{ su quel descrittore. Se un altro processo detiene già il lock, restituisce subito errore e la seconda istanza esce pulitamente. 3. }Perché è superiore ai vecchi file \texttt{.pid}?\textbf{ Perché il lock è gestito dal }kernel Linux**: anche se lo script viene ucciso brutalmente con \texttt{kill -9} (SIGKILL) o il server va in crash, il kernel chiude automaticamente il File Descriptor \texttt{200} e \textbf{rilascia il lock istantaneamente} (zero "stale lock file" che bloccano i backup per settimane!).
+\end{itemize}
+
+\section{2. Le 4 Trappole di \texttt{cron} (e Perché Oggi si Preferiscono i \texttt{systemd.timer})}
+
+Quando uno script "funziona perfettamente nel mio terminale ma fallisce sempre in \texttt{cron}", la causa è quasi sempre una di queste 4:
+
+\begin{enumerate}
+  \item **\texttt{PATH} Minimalissimo**: \texttt{cron} esegue i job con \texttt{PATH=/usr/bin:/bin}. I comandi in \texttt{/usr/local/bin} (es. \texttt{docker}, \texttt{kubectl}, \texttt{aws}, \texttt{terraform}) non vengono trovati! $\rightarrow$ \textbf{Fix}: Definisci sempre \texttt{export PATH="/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin"} in cima allo script (o nel crontab).
+  \item **Directory di lavoro (\texttt{\$PWD}) diversa**: \texttt{cron} parte dalla home dell'utente, non dalla cartella dello script! $\rightarrow$ \textbf{Fix}: Ricava sempre il percorso reale della cartella dello script con:
+\end{enumerate}
+
+\begin{lstlisting}
+   SCRIPT_DIR="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd -P)"
+\end{lstlisting}
+
+\begin{enumerate}
+  \item **Carattere \texttt{\%} nel Crontab**: In \texttt{crontab}, il carattere \texttt{\%} significa \textit{"nuova riga"}! Un comando come \texttt{date +\%Y\%m\%d} scritto direttamente nel crontab si rompe a meno di scriverlo \texttt{date +\textbackslash{}\%Y\textbackslash{}\%m\textbackslash{}\%d} (o meglio: metti sempre la logica in uno script \texttt{.sh}!).
+  \item \textbf{Silenzio sui fallimenti}: Redirigi sempre \texttt{stdout} e \texttt{stderr} verso un file di log o verso \texttt{logger -t mio-backup} (che scrive direttamente in \texttt{systemd-journald}!).
+\end{enumerate}
+
+\section{3. Debugging Avanzato (\texttt{set -x}, \texttt{PS4}) e Analisi Statica (\texttt{ShellCheck})}
+
+\subsection{Tracciamento Chirurgico con \texttt{PS4}}
+
+Se lanci \texttt{bash -x mio\_script.sh}, Bash stampa ogni riga prima di eseguirla. Se imposti la variabile **\texttt{PS4}\textbf{, ottieni anche }numero di riga, nome file e nome della funzione** come un vero debugger:
+
+\begin{lstlisting}
+export PS4='+(${BASH_SOURCE}:${LINENO}): ${FUNCNAME[0]:+${FUNCNAME[0]}(): }'
+bash -x ./mio_script.sh
+\end{lstlisting}
+
+\subsection{Analisi Statica Obbligatoria: \texttt{shellcheck}}
+
+Prima di committare qualsiasi script Bash su Git (o in una pipeline CI/CD), passa sempre il file a **\texttt{shellcheck}** (disponibile su Linux o via Docker \texttt{docker run --rm -v "\$PWD:/mnt" koalaman/shellcheck:stable mio\_script.sh}): intercetta variabili non quotate, subshell trap, errori di sintassi e bashismi prima che raggiungano la produzione!
+
+
+\end{document}

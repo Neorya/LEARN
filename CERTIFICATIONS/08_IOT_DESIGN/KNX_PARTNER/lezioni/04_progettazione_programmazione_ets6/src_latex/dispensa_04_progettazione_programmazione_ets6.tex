@@ -1,0 +1,234 @@
+\documentclass[11pt,a4paper]{article}
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage[italian]{babel}
+\usepackage{lmodern}
+\usepackage[margin=2.0cm, headheight=15pt]{geometry}
+\usepackage{xcolor}
+\usepackage[most]{tcolorbox}
+\usepackage{listings}
+\usepackage{fancyhdr}
+\usepackage{hyperref}
+\usepackage{booktabs}
+\usepackage{tabularx}
+\usepackage{array}
+\usepackage{enumitem}
+
+\definecolor{navy}{HTML}{0F172A}
+\definecolor{academicblue}{HTML}{1D4ED8}
+\definecolor{tealaccent}{HTML}{0F766E}
+\definecolor{warmorange}{HTML}{C2410C}
+\definecolor{dangerred}{HTML}{B91C1C}
+\definecolor{slate}{HTML}{334155}
+\definecolor{codebg}{HTML}{F8FAFC}
+\definecolor{bluebg}{HTML}{EFF6FF}
+\definecolor{tealbg}{HTML}{F0FDFA}
+\definecolor{warnbg}{HTML}{FFF7ED}
+\definecolor{redbg}{HTML}{FEF2F2}
+
+\hypersetup{colorlinks=true, linkcolor=academicblue, urlcolor=tealaccent}
+\lstset{
+    basicstyle=\ttfamily\footnotesize,
+    backgroundcolor=\color{codebg},
+    frame=single,
+    rulecolor=\color{slate!30},
+    breaklines=true,
+    columns=fullflexible,
+    keepspaces=true,
+    xleftmargin=4pt,
+    xrightmargin=4pt
+}
+
+\pagestyle{fancy}\fancyhf{}
+\fancyhead[L]{\textcolor{slate}{\small\textbf{KNX PARTNER --- Lezione 04}}}
+\fancyhead[R]{\textcolor{slate}{\small 04 --- Progettazione \& Programmazione con ETS6}}
+\fancyfoot[C]{\textcolor{slate}{\small Accademia LEARN --- Pagina \thepage}}
+\renewcommand{\headrulewidth}{0.4pt}
+
+\newtcolorbox{defbox}[1]{colback=bluebg, colframe=academicblue, fonttitle=\bfseries, title={#1}, arc=3pt, boxrule=0.8pt, breakable}
+\newtcolorbox{profbox}[1]{colback=tealbg, colframe=tealaccent, fonttitle=\bfseries, title={#1}, arc=3pt, boxrule=0.8pt, breakable}
+\newtcolorbox{trapbox}[1]{colback=redbg, colframe=dangerred, fonttitle=\bfseries, title={#1}, arc=3pt, boxrule=0.8pt, breakable}
+
+\setlength{\parskip}{0.5em}
+\setlength{\parindent}{0pt}
+\setlist[itemize]{leftmargin=1.4em, itemsep=2pt, topsep=3pt}
+\setlist[enumerate]{leftmargin=1.6em, itemsep=2pt, topsep=3pt}
+
+\begin{document}
+
+\begin{tcolorbox}[colback=navy, colframe=navy, coltext=white, arc=4pt, boxrule=0pt, top=11pt, bottom=11pt, left=14pt, right=14pt]
+    {\small\texttt{ACCADEMIA LEARN --- CORSO UNIVERSITARIO: KNX PARTNER}}\\[0.25cm]
+    {\LARGE\bfseries Lezione 04: 04 --- Progettazione \& Programmazione con ETS6}\\[0.25cm]
+    {\small\textcolor{cyan!70!white}{Dispensa Accademica \LaTeX/PDF $\bullet$ Sorgente: \texttt{docs/04\_progettazione\_programmazione\_ets6.md}}}
+\end{tcolorbox}
+
+\tableofcontents
+\vspace{0.35cm}
+
+\begin{profbox}{Nota Accademica}
+\textbf{Dominio d'Esame}: Project Design \& Programming with ETS6 (\textasciitilde{}30\% dell'esame teorico + 80\% dell'esame pratico)
+\end{profbox}
+
+\section{1. Flusso di Lavoro Ufficiale in ETS6}
+
+\textbf{ETS6 (Engineering Tool Software)} è l'unico software ufficiale multi-vendor della KNX Association per progettare, configurare e mettere in servizio impianti KNX. Il flusso di lavoro rigoroso richiesto all'esame pratico segue \textbf{7 fasi ordinate}:
+
+\begin{lstlisting}
+  1. Nuovo Progetto (3-Level GA, Medium TP)
+         |
+  2. Building View (Edificio -> Piani -> Stanze -> Quadri)
+         |
+  3. Importazione Cataloghi (.knxprod / Online Catalog) & Aggiunta Dispositivi
+         |
+  4. Topology View (Aree, Linee, Coupler, assegnazione Individual Addresses A.L.D)
+         |
+  5. Parametrizzazione Dispositivi (abilitazione canali, funzioni, tipi di controllo)
+         |
+  6. Creazione Group Addresses (Main/Middle/Sub) & Associazione Group Objects + Audit Flag
+         |
+  7. Commissioning / Download (Individual Address -> Application Program -> Line Couplers!)
+\end{lstlisting}
+
+\subsection{Regole Chiave su File di Progetto e Cataloghi ETS6}
+
+\begin{itemize}
+  \item **\texttt{.knxproj}**: formato di esportazione/backup completo di un progetto ETS6 (può essere protetto da password).
+  \item **\texttt{.knxprod}\textbf{: file di catalogo prodotto fornito dal costruttore (o scaricato direttamente dall'}ETS Online Catalog**).
+  \item \textbf{Licenze ETS6}:
+  \item \textbf{Demo}: max \textbf{5 dispositivi} per progetto (gratuita, ideale per studio).
+  \item \textbf{Lite}: max \textbf{20 dispositivi} per progetto (spesso inclusa con voucher dopo il superamento del KNX Basic Course).
+  \item \textbf{Home}: max \textbf{64 dispositivi} (1 solo progetto).
+  \item \textbf{Professional}: dispositivi e progetti \textbf{illimitati} + tutte le app e diagnostica avanzata.
+\end{itemize}
+
+\section{2. Group Objects (Communication Objects) e Flags \texttt{C / R / W / T / U / I}}
+
+Ogni funzione esposta da un dispositivo KNX (es. "Canale A --- Comando ON/OFF", "Canale A --- Stato", "Pulsante 1 --- Dimming") è rappresentata in ETS6 da un \textbf{Group Object} (o \textit{Communication Object}), caratterizzato da:
+
+\begin{itemize}
+  \item \textbf{Dimensione / DPT} (es. \texttt{1 bit --- DPT 1.001}).
+  \item \textbf{Indirizzi di Gruppo associati}: un Group Object può essere collegato a \textbf{più Group Addresses}, ma il \textbf{primo} associato è sempre il \textbf{Sending Group Address} (l'unico su cui il dispositivo \textit{trasmette}; sugli altri \textit{ascolta} soltanto!).
+  \item **6 Flag di Comunicazione (\texttt{C, R, W, T, U, I})** che governano esattamente come l'oggetto interagisce con il bus:
+\end{itemize}
+
+\par\vspace{4pt}
+{\footnotesize
+\begin{tabularx}{\textwidth}{>{\raggedright\arraybackslash}p{0.20\textwidth} >{\raggedright\arraybackslash}p{0.22\textwidth} >{\raggedright\arraybackslash}p{0.24\textwidth} >{\raggedright\arraybackslash}X}
+\toprule
+\textbf{Flag} & \textbf{Nome Inglese} & \textbf{Significato Operativo} & \textbf{Quando Abilitarlo} \\
+\midrule
+**\texttt{C}** & \textbf{Communication} & \textbf{Abilitazione generale} dell'oggetto sul bus. Se disattivo (\texttt{-}), l'oggetto è completamente isolato dal bus! & \textbf{Sempre ON} su ogni Group Object usato. \\
+**\texttt{R}** & \textbf{Read} & L'oggetto \textbf{risponde} (\texttt{GroupValueResponse}) quando riceve una richiesta di lettura (\texttt{GroupValueRead}) sul suo GA. & \textbf{ON su UN SOLO dispositivo} per ogni Group Address (tipicamente l'oggetto \textit{Status} dell'attuatore o il valore di un sensore di temperatura). \textbf{MAI su due dispositivi sullo stesso GA!} \\
+**\texttt{W}** & \textbf{Write} & L'oggetto \textbf{accetta e aggiorna} il proprio valore quando riceve un telegramma \texttt{GroupValueWrite} sul suo GA. & \textbf{ON sugli attuatori} (ingressi comando) e sui sensori che devono tenere sincronizzato il proprio stato interno (es. pulsante Toggle). \\
+**\texttt{T}** & \textbf{Transmit} & L'oggetto \textbf{invia} un telegramma \texttt{GroupValueWrite} sul bus quando il suo valore interno cambia (es. pressione tasto o cambio stato relè). & \textbf{ON sui sensori} (pulsanti, sonde) e sugli oggetti \textbf{Status Feedback} degli attuatori. \textbf{OFF} sugli ingressi comando degli attuatori! \\
+**\texttt{U}** & \textbf{Update} & L'oggetto \textbf{aggiorna} il proprio valore interno quando riceve un telegramma \texttt{GroupValueResponse} (risposta a una lettura altrui). & \textbf{ON} su LED di stato, display, visualizzatori e oggetti che devono sincronizzarsi ascoltando le risposte sul bus. \\
+**\texttt{I}** & \textbf{Init} \textit{(Read on Init)} & All'accensione o dopo il ritorno tensione bus, il dispositivo invia automaticamente un \texttt{GroupValueRead} per leggere il valore corrente. & Usare con \textbf{estrema cautela} (solo se necessario su display/logiche), per evitare \textbf{tempeste di telegrammi (bus storm)} al ripristino della corrente! \\
+\bottomrule
+\end{tabularx}}
+\par\vspace{4pt}
+\subsection{Matrice Pratica dei Flag Tipici (Da Memorizzare per l'Esame!)}
+
+\par\vspace{4pt}
+{\footnotesize
+\begin{tabularx}{\textwidth}{>{\raggedright\arraybackslash}p{0.16\textwidth} >{\raggedright\arraybackslash}X >{\raggedright\arraybackslash}X >{\raggedright\arraybackslash}X >{\raggedright\arraybackslash}X}
+\toprule
+\textbf{Tipo di Group Object} & \textbf{\texttt{C}} & \textbf{\texttt{R}} & \textbf{\texttt{W}} & \textbf{\texttt{T}} \\
+\midrule
+\textbf{Pulsante --- Comando ON/OFF (Toggle)} & \textbf{X} & - & \textbf{X} & \textbf{X} \\
+\textbf{Pulsante --- LED di Stato} & \textbf{X} & - & \textbf{X} & - \\
+\textbf{Attuatore Switch --- Ingresso Comando} & \textbf{X} & - & \textbf{X} & - \\
+\textbf{Attuatore Switch --- Oggetto Stato (Status)} & \textbf{X} & \textbf{X} & - & \textbf{X} \\
+\textbf{Sensore Temperatura / Luminosità} & \textbf{X} & \textbf{X} & - & \textbf{X} \\
+\bottomrule
+\end{tabularx}}
+\par\vspace{4pt}
+\begin{profbox}{Nota Accademica}
+\textbf{Trappola d'esame}:
+
+1. **Flag \texttt{R} duplicato\textbf{: Se due dispositivi collegati allo stesso Group Address hanno entrambi il flag }\texttt{R} attivo**, alla ricezione di un \texttt{GroupValueRead} risponderanno entrambi! Se i loro valori differiscono, creeranno traffico ridondante e stati incoerenti nei supervisori/LED. **Regola aurea KNX: al massimo UN flag \texttt{R} per Group Address.**
+
+2. \textbf{Sending Group Address}: Un pulsante può accendere solo UN Group Address per singolo Group Object (il primo associato, contrassegnato con la lettera \texttt{S} o in grassetto in ETS6). Un attuatore invece può ascoltare \textbf{più} Group Addresses (es. \texttt{1/1/1} Luce Soggiorno + \texttt{1/1/0} Spegnimento Generale Piano 1 + \texttt{0/0/1} Tutto OFF).
+\end{profbox}
+
+\section{3. Parametrizzazione degli Attuatori Principali in ETS6}
+
+\subsection{A. Switch Actuator (Attuatore Binario On/Off)}
+
+Funzioni standard richieste in ETS6:
+
+\begin{itemize}
+  \item \textbf{Contatto NA (Normally Open) vs NC (Normally Closed)}: definisce lo stato fisico del relè.
+  \item \textbf{Funzione Luce Scale (Staircase Lighting)}: accensione temporizzata (es. 120 s), con opzione \textit{re-triggerable} (riavviabile) e \textit{pre-warning} (lampeggio prima dello spegnimento).
+  \item \textbf{Funzione Logica (AND / OR / XOR)} e \textbf{Blocco / Priorità (Lock / Forced Operation --- DPT 2.001)}: impedisce che i comandi utente sovrascrivano un blocco (es. pulizia o sicurezza).
+  \item \textbf{Comportamento su Bus Voltage Failure / Recovery}: cosa fa il relè se manca il bus 29 V DC e cosa fa al ripristino (\textit{No change}, \textit{OFF}, \textit{ON}, \textit{State before failure}).
+\end{itemize}
+
+\subsection{B. Dimming Actuator (Attuatore Dimmer)}
+
+Un canale dimmer ben configurato utilizza tipicamente \textbf{4--5 Group Addresses distinti}:
+
+\begin{enumerate}
+  \item **Switch (1 bit --- \texttt{DPT 1.001})**: pressione breve sul pulsante -> accende/spegne.
+  \item **Relative Dimming (4 bit --- \texttt{DPT 3.007})**: pressione lunga sul pulsante -> inizia dimming su/giù; al rilascio invia \texttt{Stop} (\texttt{000}).
+  \item **Absolute Value (1 byte --- \texttt{DPT 5.001})**: imposta direttamente una percentuale (es. \texttt{70\%} = \texttt{179}) da scenario o supervisore.
+  \item **Status On/Off (1 bit --- \texttt{DPT 1.001})\textbf{ e }Status Value (1 byte --- \texttt{DPT 5.001})**: feedback reali per LED e display.
+\end{enumerate}
+
+\subsection{C. Blind / Shutter Actuator (Attuatore Tapparelle e Veneziane)}
+
+Richiede almeno \textbf{2 Group Addresses di comando} (più opzionali per posizione e sicurezza):
+
+\begin{enumerate}
+  \item **Move Up/Down (1 bit --- \texttt{DPT 1.008})**: pressione lunga -> avvia corsa completa (\texttt{0}=Su, \texttt{1}=Giù).
+  \item **Stop / Step Slat (1 bit --- \texttt{DPT 1.007})**: pressione breve -> ferma il movimento se in corsa, oppure inclina passo-passo le lamelle di una veneziana.
+  \item **Absolute Position / Slat (1 byte --- \texttt{DPT 5.001})**: posizionamento diretto (0\% = tutta aperta in alto, 100\% = tutta chiusa in basso).
+  \item \textbf{Parametri critici}: \textbf{Tempo di corsa totale} (es. 25 s, misurato cronometrando la tapparella reale per permettere il calcolo della percentuale!), \textbf{Tempo di inversione (Pause on reversal)} (es. 500 ms per proteggere il motore 230 V AC), \textbf{Allarmi Sicurezza (Vento / Pioggia / Gelo)} con \textbf{Monitoring Time ciclico} (se la stazione meteo smette di inviare lo stato "no vento" entro il timeout, l'attuatore porta la tenda in posizione di sicurezza in alto!).
+\end{enumerate}
+
+\subsection{D. HVAC / Termoregolazione}
+
+\begin{itemize}
+  \item **Modalità operative (\texttt{DPT 20.102})**: \texttt{1} = Comfort (es. 21 \textdegree{}C), \texttt{2} = Standby (-2 K), \texttt{3} = Night (-4 K), \texttt{4} = Frost/Heat Protection (es. 7 \textdegree{}C).
+  \item \textbf{Regolazione}:
+  \item \textbf{2-Point Control (On/Off con isteresi)} -> semplice, oscillazioni di temperatura più ampie.
+  \item **PI Continuous (0--100\%, \texttt{DPT 5.001})** -> pilota valvole proporzionali motorizzate.
+  \item **PI PWM (Switching 1-bit, \texttt{DPT 1.001})** -> pilota testine elettrotermiche (es. ciclo 15 min: 50\% = 7,5 min ON / 7,5 min OFF).
+\end{itemize}
+
+\subsection{E. Scenari (\texttt{DPT 18.001})}
+
+Gli scenari KNX sono \textbf{decentralizzati}: non serve un modulo scenari centrale!
+
+\begin{itemize}
+  \item Un \textbf{unico Group Address} (es. \texttt{1/5/1 --- Scenari Soggiorno}, \texttt{DPT 18.001}) viene collegato all'oggetto \textit{Scene} di tutti gli attuatori coinvolti (luce, dimmer, tapparella, HVAC).
+  \item Ogni attuatore memorizza \textbf{localmente} il proprio stato desiderato per ogni numero di scena (es. Scena 1 "Cinema": Dimmer = 20\%, Tapparella = 100\%, Luce soffitto = OFF).
+  \item Quando il pulsante invia \texttt{Scena 1} (telegramma \texttt{0x00}), \textbf{un solo telegramma sul bus} coordina simultaneamente decine di attuatori senza generare picchi di traffico!
+\end{itemize}
+
+\section{4. Modalità di Download in ETS6}
+
+\par\vspace{4pt}
+{\footnotesize
+\begin{tabularx}{\textwidth}{>{\raggedright\arraybackslash}p{0.20\textwidth} >{\raggedright\arraybackslash}p{0.22\textwidth} >{\raggedright\arraybackslash}p{0.24\textwidth} >{\raggedright\arraybackslash}X}
+\toprule
+\textbf{Modalità Download} & \textbf{Cosa Scrive nel Dispositivo} & \textbf{Richiede Tasto Programmazione Fisico?} & \textbf{Quando Usarla} \\
+\midrule
+\textbf{Download Individual Address} & Solo l'indirizzo fisico \texttt{A.L.D} & \textbf{Sì} (premere tasto Prog -> LED rosso acceso) & Prima messa in servizio o cambio indirizzo fisico. \\
+\textbf{Download Partial} & Solo le modifiche ai parametri, GA e Flag rispetto all'ultimo download & \textbf{No} & Aggiornamenti incrementali veloci (uso quotidiano). \\
+\textbf{Download Application} & Intero programma applicativo + parametri + GA & \textbf{No} & Primo download applicativo o dopo cambio versione/reset applicativo. \\
+\textbf{Download All (Full)} & Individual Address + Application Program completo & \textbf{Sì} (se indirizzo non ancora assegnato) & Messa in servizio da zero di un dispositivo vergine. \\
+\textbf{Overwrite Individual Address} & Sostituisce l'indirizzo di un dispositivo già noto senza premere il tasto & \textbf{No} & Sostituzione/riorganizzazione remota di dispositivi già indirizzati. \\
+\bottomrule
+\end{tabularx}}
+\par\vspace{4pt}
+\section{5. Checklist Rapida del Capitolo}
+
+\begin{itemize}
+  \item [ ] Conosco la sequenza completa delle 7 fasi di progettazione in ETS6 e le differenze tra \texttt{.knxproj} e \texttt{.knxprod}.
+  \item [ ] Padronanza totale dei 6 Flag **\texttt{C, R, W, T, U, I}** (in particolare: \texttt{R} su un solo dispositivo per GA, \texttt{W+T} sui pulsanti toggle, \texttt{W+U} sui LED di stato).
+  \item [ ] So progettare da zero i Group Addresses per Switch, Dimmer (4-5 GA), Tapparelle (Move \texttt{1.008} + Stop/Step \texttt{1.007} + tempo corsa), HVAC e Scenari (\texttt{18.001} decentralizzati).
+  \item [ ] Distinguo le 4 modalità di download di ETS6 e so quando serve premere il tasto fisico di programmazione.
+\end{itemize}
+
+
+\end{document}

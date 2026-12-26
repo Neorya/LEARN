@@ -1,0 +1,300 @@
+\documentclass[aspectratio=169,10pt]{beamer}
+\usetheme{Madrid}
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage[italian]{babel}
+\usepackage{lmodern}
+\usepackage{booktabs}
+\usepackage{tabularx}
+\usepackage{array}
+\usepackage{xcolor}
+\usepackage{listings}
+
+\definecolor{navy}{HTML}{0F172A}
+\definecolor{academicblue}{HTML}{1D4ED8}
+\definecolor{tealaccent}{HTML}{0F766E}
+\definecolor{warmorange}{HTML}{C2410C}
+\definecolor{softbg}{HTML}{F1F5F9}
+
+\setbeamercolor{palette primary}{bg=navy,fg=white}
+\setbeamercolor{palette secondary}{bg=academicblue,fg=white}
+\setbeamercolor{palette tertiary}{bg=tealaccent,fg=white}
+\setbeamercolor{structure}{fg=academicblue}
+\setbeamercolor{frametitle}{bg=navy,fg=white}
+\setbeamercolor{title}{bg=navy,fg=white}
+\setbeamercolor{block title}{bg=academicblue,fg=white}
+\setbeamercolor{block body}{bg=softbg,fg=black}
+\setbeamercolor{block title example}{bg=tealaccent,fg=white}
+\setbeamercolor{block title alerted}{bg=warmorange,fg=white}
+\setbeamertemplate{navigation symbols}{}
+
+\lstset{
+    basicstyle=\ttfamily\scriptsize,
+    backgroundcolor=\color{softbg},
+    frame=single,
+    rulecolor=\color{navy!25},
+    breaklines=true,
+    columns=fullflexible
+}
+
+\title[AWS SAA C03 --- Lez. 01]{Lezione 01: Capitolo 01 --- IAM, Sicurezza, Governance e Crittografia}
+\subtitle{Corso Universitario --- AWS SAA C03}
+\author[Accademia LEARN]{Accademia LEARN}
+\institute[LEARN]{Materiale Didattico Ufficiale}
+\date{A.A. 2026/2027}
+
+\begin{document}
+
+\begin{frame}
+    \titlepage
+\end{frame}
+
+\begin{frame}{Agenda della Lezione 01}
+    \begin{enumerate}
+        \item 1. AWS IAM e Logica di Valutazione delle Policy
+        \item 2. IAM Roles, AWS STS e Accesso Temporaneo
+        \item 3. AWS Organizations, Multi-Account e Control Tower
+        \item 4. Crittografia: AWS KMS, CloudHSM, ACM e Secrets Manager
+        \item 5. Protezione Perimetrale, Threat Detection e Compliance
+        \item 6. Trappole d'Esame Frequenti (Dominio 1)
+        \item 7. Approfondimento Tecnico: Policy JSON Reali, IMDSv2 e Comandi AWS CLI v2
+    \end{enumerate}
+\end{frame}
+
+\begin{frame}[fragile,allowframebreaks]{Inquadramento e Obiettivi}
+\begin{exampleblock}{Nota Accademica}
+\textbf{Dominio coperto}: Dominio 1 -- \textit{Design Secure Architectures} (30\% dell'esame --- il dominio più pesante di SAA-C03).
+\end{exampleblock}
+\end{frame}
+
+\begin{frame}[fragile,allowframebreaks]{1. AWS IAM e Logica di Valutazione delle Policy}
+In AWS \textbf{tutto è negato per default} (\textit{Implicit Deny}). Ogni richiesta API (Console, CLI, SDK) attraversa una catena deterministica di valutazione delle policy prima di essere autorizzata.\par\smallskip
+\medskip\textbf{\textcolor{academicblue}{Flusso Completo di Policy Evaluation}}\par\smallskip
+\begin{exampleblock}{Nota Accademica}
+\textbf{Regola d'oro cross-account}: Per accessi \textbf{tra account AWS diversi} (es. Account A accede a un bucket S3 nell'Account B), \textbf{entrambe} le policy --- l'Identity-based policy nell'Account A \textbf{E} la Resource-based policy (es. Bucket Policy) nell'Account B --- devono concedere un \textit{Explicit Allow} (a meno che non si usi \texttt{sts:AssumeRole} verso un ruolo nell'Account B).
+\end{exampleblock}
+\medskip\textbf{\textcolor{academicblue}{Tipi di Policy IAM}}\par\smallskip
+\par\vspace{4pt}
+{\scriptsize
+\begin{tabularx}{\textwidth}{>{\raggedright\arraybackslash}p{0.20\textwidth} >{\raggedright\arraybackslash}p{0.22\textwidth} >{\raggedright\arraybackslash}p{0.24\textwidth} >{\raggedright\arraybackslash}X}
+\toprule
+\textbf{Tipo di Policy} & \textbf{Dove si applica} & \textbf{Concede permessi?} & \textbf{Note d'Esame} \\
+\midrule
+\textbf{Identity-based} & Utenti, Gruppi, Ruoli & Sì & Managed (AWS/Customer) o Inline \\
+\textbf{Resource-based} & S3, SQS, SNS, KMS, Lambda, Secrets Manager & Sì & Contiene sempre il campo \texttt{Principal}; supporta cross-account diretto \\
+\textbf{Permissions Boundary} & Utenti, Ruoli & \textbf{No} (solo tetto massimo) & Intersezione con Identity Policy; usato per delegare la creazione di ruoli agli sviluppatori \\
+\textbf{Organizations SCP} & Root, OU, Account & \textbf{No} (solo guardrail) & \textbf{Non si applica} al Management Account né ai Service-Linked Roles \\
+\textbf{Session Policy} & Sessioni STS (\texttt{AssumeRole}) & \textbf{No} (solo restrizione) & Limita i permessi temporanei di una sessione assunta \\
+\textbf{VPC Endpoint Policy} & Gateway / Interface Endpoints & Sì (filtro traffico) & Limita quali bucket/servizi sono raggiungibili tramite quell'endpoint \\
+\bottomrule
+\end{tabularx}}
+\par\vspace{4pt}
+\end{frame}
+
+\begin{frame}[fragile,allowframebreaks]{2. IAM Roles, AWS STS e Accesso Temporaneo}
+Mai hardcodare Access Key su istanze EC2, applicazioni mobile o pipeline CI/CD. Usa \textbf{credenziali temporanee} emesse da \textbf{AWS STS (Security Token Service)}.\par\smallskip
+\medskip\textbf{\textcolor{academicblue}{Scenari Principali di STS}}\par\smallskip
+\par\vspace{4pt}
+{\scriptsize
+\begin{tabularx}{\textwidth}{>{\raggedright\arraybackslash}p{0.24\textwidth} >{\raggedright\arraybackslash}p{0.28\textwidth} >{\raggedright\arraybackslash}X}
+\toprule
+\textbf{Scenario} & \textbf{Meccanismo AWS} & \textbf{Perché sceglierlo} \\
+\midrule
+EC2 / ECS / Lambda accede a S3 o DynamoDB & \textbf{IAM Role} (Instance Profile / Execution Role) & Rotazione automatica delle credenziali via Instance Metadata Service (\textbf{IMDSv2} obbligatorio per prevenire SSRF) \\
+Accesso cross-account da terze parti & \texttt{sts:AssumeRole} con \textbf{ExternalId} & L'\texttt{ExternalId} previene l'attacco \textit{Confused Deputy} \\
+Utenti aziendali (Active Directory / Okta) & \textbf{IAM Identity Center} (ex AWS SSO) o SAML 2.0 & Gestione centralizzata multi-account; scelta consigliata rispetto a federation SAML manuale \\
+Utenti mobile / web app (Login Google/Facebook/Apple) & \textbf{Amazon Cognito Identity Pools} & Scambia token OIDC/Social con credenziali AWS temporanee via \texttt{AssumeRoleWithWebIdentity} \\
+Pipeline GitHub Actions / GitLab CI & \textbf{OIDC Identity Provider} + \texttt{AssumeRoleWithWebIdentity} & Zero segreti statici salvati nel CI/CD \\
+\bottomrule
+\end{tabularx}}
+\par\vspace{4pt}
+\medskip\textbf{\textcolor{academicblue}{Cognito User Pools vs Identity Pools (Trappola Classica!)}}\par\smallskip
+\begin{itemize}
+  \item \textbf{Cognito User Pools}: \textbf{Autenticazione} (AuthN) --- directory utenti (sign-up, sign-in, MFA, JWT tokens, integrazione nativa con API Gateway e ALB).
+  \item \textbf{Cognito Identity Pools (Federated Identities)}: \textbf{Autorizzazione} (AuthZ) --- rilascia credenziali AWS temporanee (STS) per accedere direttamente a risorse AWS (es. upload diretto da app mobile a un prefisso S3).
+\end{itemize}
+\end{frame}
+
+\begin{frame}[fragile,allowframebreaks]{3. AWS Organizations, Multi-Account e Control Tower}
+In architetture enterprise si isolano i carichi di lavoro in \textbf{account AWS separati} (Prod, Staging, Dev, Security, Logging, Shared Services) per limitare il \textit{blast radius} e semplificare il billing.\par\smallskip
+\begin{itemize}
+  \item \textbf{AWS Organizations}: Consolidated Billing (sconti volume aggregati + condivisione Reserved Instances/Savings Plans), creazione automatizzata di account, \textbf{Service Control Policies (SCP)}.
+  \item \textbf{AWS Control Tower}: Orchestrazione ad alto livello di una \textit{Landing Zone} multi-account con guardrail preventivi (SCP) e detective (AWS Config), Account Factory e dashboard centralizzata.
+  \item \textbf{AWS Resource Access Manager (RAM)}: Condivisione sicura di risorse tra account (es. Subnet di una VPC, Transit Gateway, Route 53 Resolver Rules, License Manager) \textbf{senza duplicare risorse}.
+\end{itemize}
+\end{frame}
+
+\begin{frame}[fragile,allowframebreaks]{4. Crittografia: AWS KMS, CloudHSM, ACM e Secrets Manager}
+\medskip\textbf{\textcolor{academicblue}{AWS KMS (Key Management Service)}}\par\smallskip
+KMS utilizza \textbf{Envelope Encryption}: la \textit{KMS Key} (precedentemente CMK) non cifra direttamente file grandi (limite API: \textbf{4 KB}), ma genera una \textbf{Data Key} (\texttt{GenerateDataKey}) in chiaro e una copia cifrata; l'applicazione cifra i dati con la Data Key in chiaro, la elimina dalla RAM e salva dati cifrati + Data Key cifrata.\par\smallskip
+\par\vspace{4pt}
+{\scriptsize
+\begin{tabularx}{\textwidth}{>{\raggedright\arraybackslash}p{0.20\textwidth} >{\raggedright\arraybackslash}p{0.22\textwidth} >{\raggedright\arraybackslash}p{0.24\textwidth} >{\raggedright\arraybackslash}X}
+\toprule
+\textbf{Caratteristica} & \textbf{AWS Owned Key} & \textbf{AWS Managed Key (\texttt{aws/s3})} & \textbf{Customer Managed Key (CMK)} \\
+\midrule
+\textbf{Costo mensile} & Gratuito & Gratuito & \textbackslash{}\$1/mese + costi API \\
+\textbf{Rotazione automatica} & Gestita da AWS & Ogni anno (automatica) & Opzionale (90--2560 giorni, default 1 anno) \\
+\textbf{Key Policy personalizzabile} & No & No & \textbf{Sì} (necessaria per accesso cross-account!) \\
+\textbf{Controllo ciclo di vita / disabilitazione} & No & No & \textbf{Sì} (attesa cancellazione 7--30 giorni) \\
+\textbf{Multi-Region Keys} & No & No & \textbf{Sì} (stesso Key ID in più Region per DR globale) \\
+\bottomrule
+\end{tabularx}}
+\par\vspace{4pt}
+\begin{exampleblock}{Nota Accademica}
+\textbf{Trappola d'esame}: Se un account B deve leggere oggetti cifrati SSE-KMS nel bucket S3 dell'account A, devi usare una \textbf{Customer Managed Key} (non la AWS Managed Key \texttt{aws/s3}) e concedere \texttt{kms:Decrypt} sia nella \textbf{KMS Key Policy} sia nella IAM Policy dell'account B.
+\end{exampleblock}
+\medskip\textbf{\textcolor{academicblue}{KMS vs CloudHSM}}\par\smallskip
+\begin{itemize}
+  \item \textbf{AWS KMS}: Servizio gestito multi-tenant, FIPS 140-2/3 Level 3, integrazione nativa con quasi tutti i servizi AWS. Scelta di default nel 95\% dei casi.
+  \item \textbf{AWS CloudHSM}: Hardware Security Module \textbf{dedicato single-tenant} nella tua VPC, gestito dal cliente (AWS non ha accesso alle chiavi). Sceglilo \textbf{solo} se il requisito menziona esplicitamente \textit{single-tenant HSM}, \textit{PKCS\#11 / JCE / CNG}, o \textit{controllo esclusivo delle chiavi su hardware dedicato}.
+\end{itemize}
+\medskip\textbf{\textcolor{academicblue}{Secrets Manager vs Systems Manager Parameter Store}}\par\smallskip
+\par\vspace{4pt}
+{\scriptsize
+\begin{tabularx}{\textwidth}{>{\raggedright\arraybackslash}p{0.24\textwidth} >{\raggedright\arraybackslash}p{0.28\textwidth} >{\raggedright\arraybackslash}X}
+\toprule
+\textbf{Criterio} & \textbf{AWS Secrets Manager} & \textbf{SSM Parameter Store} \\
+\midrule
+\textbf{Rotazione automatica nativa} & \textbf{Sì} (RDS, Aurora, Redshift, DocumentDB, Lambda custom) & No (richiede Lambda + EventBridge custom) \\
+\textbf{Costo} & \textbackslash{}\$0.40/segreto/mese + \textbackslash{}\$0.05/10k chiamate & \textbf{Standard: Gratuito} (fino a 10.000 parametri, max 4 KB); Advanced: a pagamento (max 8 KB, TTL policy) \\
+\textbf{Replica multi-region} & Nativa & Manuale \\
+\textbf{Caso d'uso d'esame} & Credenziali DB con rotazione automatica & Configurazioni applicative, chiavi API a costo zero \\
+\bottomrule
+\end{tabularx}}
+\par\vspace{4pt}
+\medskip\textbf{\textcolor{academicblue}{AWS Certificate Manager (ACM)}}\par\smallskip
+\begin{itemize}
+  \item Emette e rinnova automaticamente certificati SSL/TLS pubblici gratuiti per \textbf{ALB, CloudFront, API Gateway}.
+  \item \textbf{Regola regionale}: per \textbf{CloudFront} il certificato ACM \textbf{deve} essere creato nella Region \texttt{us-east-1} (N. Virginia).
+  \item Non puoi esportare la chiave privata di un certificato pubblico ACM su istanze EC2 (per EC2 dietro ALB termina TLS sull'ALB).
+\end{itemize}
+\end{frame}
+
+\begin{frame}[fragile,allowframebreaks]{5. Protezione Perimetrale, Threat Detection e Compliance}
+\medskip\textbf{\textcolor{academicblue}{Matrice Decisionale Servizi di Sicurezza}}\par\smallskip
+\par\vspace{4pt}
+{\scriptsize
+\begin{tabularx}{\textwidth}{>{\raggedright\arraybackslash}p{0.32\textwidth} >{\raggedright\arraybackslash}X}
+\toprule
+\textbf{Requisito nello Scenario d'Esame} & \textbf{Servizio AWS Corretto} \\
+\midrule
+Protezione da SQL Injection, XSS, rate limiting IP, geo-blocking HTTP/HTTPS & \textbf{AWS WAF} (su CloudFront, ALB, API Gateway, AppSync) \\
+Protezione DDoS L3/L4 gratuita automatica & \textbf{AWS Shield Standard} \\
+Protezione DDoS avanzata L3-L7, accesso 24/7 a SRT (Shield Response Team), protezione costi scaling & \textbf{AWS Shield Advanced} (\textbackslash{}\$3.000/mese) \\
+Gestione centralizzata regole WAF, Shield, Security Groups, Network Firewall su più account & \textbf{AWS Firewall Manager} (richiede AWS Organizations) \\
+Ispezione pacchetti stateful/IDS/IPS (Suricata) a livello VPC (Layer 3--7) & \textbf{AWS Network Firewall} \\
+Rilevamento minacce basato su ML analizzando CloudTrail, VPC Flow Logs, DNS Logs, EKS, S3 & \textbf{Amazon GuardDuty} \\
+Scoperta automatica di dati sensibili (\textbf{PII}, carte di credito) in bucket \textbf{S3} & \textbf{Amazon Macie} \\
+Scansione vulnerabilità CVE su istanze EC2 (via SSM), immagini ECR e funzioni Lambda & \textbf{Amazon Inspector} \\
+Audit trail di \textbf{tutte le chiamate API} (chi ha fatto cosa, quando, da dove) & \textbf{AWS CloudTrail} \\
+Registro storico delle \textbf{configurazioni} delle risorse e valutazione compliance regole & \textbf{AWS Config} \\
+\bottomrule
+\end{tabularx}}
+\par\vspace{4pt}
+\end{frame}
+
+\begin{frame}[fragile,allowframebreaks]{6. Trappole d'Esame Frequenti (Dominio 1)}
+\begin{enumerate}
+  \item \textbf{SCP sul Management Account}: Una SCP applicata alla Root di AWS Organizations \textbf{non ha effetto} sugli utenti/ruoli del Management Account.
+  \item \textbf{S3 Bucket Policy + SSE-KMS}: Se un utente ha \texttt{s3:GetObject} ma manca \texttt{kms:Decrypt} sulla CMK, riceve \texttt{Access Denied}.
+  \item \textbf{IMDSv1 vs IMDSv2}: Per proteggere le credenziali del ruolo EC2 da attacchi SSRF, abilitare sempre \textbf{IMDSv2} (richiede session token tramite richiesta HTTP \texttt{PUT}).
+  \item \textbf{CloudTrail vs CloudWatch vs Config}: - \textit{Chi ha cancellato il bucket S3?} $\rightarrow$ \textbf{CloudTrail} - *La porta 22 è aperta a \texttt{0.0.0.0/0} in un Security Group?\textit{ $\rightarrow$ }\textit{AWS Config}* (regola \texttt{restricted-ssh}) - \textit{La CPU dell'istanza è sopra l'80\%?} $\rightarrow$ \textbf{CloudWatch}
+  \item \textbf{Secrets Manager per "minor sforzo operativo"}: Quando lo scenario chiede di gestire e ruotare automaticamente le password di RDS con il minimo sforzo operativo, la risposta è sempre \textbf{AWS Secrets Manager}, mai Parameter Store + Lambda custom.
+\end{enumerate}
+\end{frame}
+
+\begin{frame}[fragile,allowframebreaks]{7. Approfondimento Tecnico: Policy JSON Reali, IMDSv2 e Comandi AWS CLI v2}
+\medskip\textbf{\textcolor{academicblue}{7.1 IAM Trust Policy Cross-Account con \texttt{ExternalId} (Anti Confused Deputy)}}\par\smallskip
+\begin{lstlisting}
+{
+  "Version": "2012-10-17",
+  "Statement": [
+    {
+      "Effect": "Allow",
+      "Principal": { "AWS": "arn:aws:iam::222222222222:root" },
+      "Action": "sts:AssumeRole",
+      "Condition": {
+        "StringEquals": { "sts:ExternalId": "partner-audit-9f8e7d6c" },
+        "Bool": { "aws:MultiFactorAuthPresent": "true" }
+      }
+    }
+  ]
+}
+\end{lstlisting}
+\medskip\textbf{\textcolor{academicblue}{7.2 SCP Guardrail in AWS Organizations (Region Restriction + Protezione CloudTrail)}}\par\smallskip
+\begin{exampleblock}{Nota Accademica}
+\textbf{Nota}: Il \texttt{Condition} \texttt{StringNotEquals} con \texttt{aws:RequestedRegion} e \texttt{NotAction} evita di bloccare i servizi globali (\texttt{iam:*}, \texttt{sts:*}, \texttt{cloudfront:*}, \texttt{route53:*}, \texttt{organizations:*}, \texttt{support:*}).
+\end{exampleblock}
+\begin{lstlisting}
+{
+  "Version": "2012-10-17",
+  "Statement": [
+    {
+      "Sid": "DenyAllOutsideEU",
+      "Effect": "Deny",
+      "NotAction": [
+        "iam:*", "sts:*", "organizations:*", "route53:*", "cloudfront:*", "support:*"
+      ],
+      "Resource": "*",
+      "Condition": {
+        "StringNotEquals": {
+          "aws:RequestedRegion": ["eu-west-1", "eu-central-1", "eu-south-1"]
+        }
+      }
+    },
+# ...
+\end{lstlisting}
+\medskip\textbf{\textcolor{academicblue}{7.3 S3 Bucket Policy: Enforce TLS 1.2+, Enforce SSE-KMS e CloudFront OAC}}\par\smallskip
+\begin{lstlisting}
+{
+  "Version": "2012-10-17",
+  "Statement": [
+    {
+      "Sid": "DenyInsecureTransport",
+      "Effect": "Deny",
+      "Principal": "*",
+      "Action": "s3:*",
+      "Resource": ["arn:aws:s3:::corp-sensitive-bucket", "arn:aws:s3:::corp-sensitive-bucket/*"],
+      "Condition": { "Bool": { "aws:SecureTransport": "false" } }
+    },
+    {
+      "Sid": "DenyUnencryptedOrWrongKMS",
+      "Effect": "Deny",
+      "Principal": "*",
+      "Action": "s3:PutObject",
+# ...
+\end{lstlisting}
+\medskip\textbf{\textcolor{academicblue}{7.4 Comandi AWS CLI v2 Essenziali (IAM, STS, KMS, IMDSv2)}}\par\smallskip
+\begin{lstlisting}
+# 1. Verifica identita attiva (essenziale per debug STS/AssumeRole)
+aws sts get-caller-identity
+
+# 2. Assumi ruolo cross-account con ExternalId e durata 3600s
+aws sts assume-role \
+  --role-arn arn:aws:iam::111111111111:role/CrossAccountReadOnly \
+  --role-session-name audit-session \
+  --external-id partner-audit-9f8e7d6c \
+  --duration-seconds 3600
+
+# 3. Simula valutazione policy IAM (debugging AccessDenied senza eseguire l'azione!)
+aws iam simulate-principal-policy \
+  --policy-source-arn arn:aws:iam::111111111111:role/AppRole \
+  --action-names s3:GetObject kms:Decrypt \
+  --resource-arns arn:aws:s3:::corp-sensitive-bucket/report.pdf
+
+# ...
+\end{lstlisting}
+\end{frame}
+
+\begin{frame}{Riepilogo e Prossimi Passi}
+    \begin{exampleblock}{Metodo di Studio Universitario}
+        \begin{enumerate}
+            \item Rileggi la \textbf{Dispensa PDF} completa e gli appunti Markdown del capitolo.
+            \item Esegui i laboratori pratici nella cartella \texttt{labs/} del corso.
+            \item Mettiti alla prova con i quesiti in \texttt{exam\_prep/} (se presenti) e consulta i testi in \texttt{BOOKS\_FREE\_PDF/}.
+        \end{enumerate}
+    \end{exampleblock}
+\end{frame}
+
+\end{document}

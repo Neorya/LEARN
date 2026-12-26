@@ -1,0 +1,256 @@
+\documentclass[11pt,a4paper]{article}
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage[italian]{babel}
+\usepackage{lmodern}
+\usepackage[margin=2.0cm, headheight=15pt]{geometry}
+\usepackage{xcolor}
+\usepackage[most]{tcolorbox}
+\usepackage{listings}
+\usepackage{fancyhdr}
+\usepackage{hyperref}
+\usepackage{booktabs}
+\usepackage{tabularx}
+\usepackage{array}
+\usepackage{enumitem}
+
+\definecolor{navy}{HTML}{0F172A}
+\definecolor{academicblue}{HTML}{1D4ED8}
+\definecolor{tealaccent}{HTML}{0F766E}
+\definecolor{warmorange}{HTML}{C2410C}
+\definecolor{dangerred}{HTML}{B91C1C}
+\definecolor{slate}{HTML}{334155}
+\definecolor{codebg}{HTML}{F8FAFC}
+\definecolor{bluebg}{HTML}{EFF6FF}
+\definecolor{tealbg}{HTML}{F0FDFA}
+\definecolor{warnbg}{HTML}{FFF7ED}
+\definecolor{redbg}{HTML}{FEF2F2}
+
+\hypersetup{colorlinks=true, linkcolor=academicblue, urlcolor=tealaccent}
+\lstset{
+    basicstyle=\ttfamily\footnotesize,
+    backgroundcolor=\color{codebg},
+    frame=single,
+    rulecolor=\color{slate!30},
+    breaklines=true,
+    columns=fullflexible,
+    keepspaces=true,
+    xleftmargin=4pt,
+    xrightmargin=4pt
+}
+
+\pagestyle{fancy}\fancyhf{}
+\fancyhead[L]{\textcolor{slate}{\small\textbf{OPENTEXT ENCE --- Lezione 02}}}
+\fancyhead[R]{\textcolor{slate}{\small Modulo 02 --- Case Management, Evidence Processing \& Inde...}}
+\fancyfoot[C]{\textcolor{slate}{\small Accademia LEARN --- Pagina \thepage}}
+\renewcommand{\headrulewidth}{0.4pt}
+
+\newtcolorbox{defbox}[1]{colback=bluebg, colframe=academicblue, fonttitle=\bfseries, title={#1}, arc=3pt, boxrule=0.8pt, breakable}
+\newtcolorbox{profbox}[1]{colback=tealbg, colframe=tealaccent, fonttitle=\bfseries, title={#1}, arc=3pt, boxrule=0.8pt, breakable}
+\newtcolorbox{trapbox}[1]{colback=redbg, colframe=dangerred, fonttitle=\bfseries, title={#1}, arc=3pt, boxrule=0.8pt, breakable}
+
+\setlength{\parskip}{0.5em}
+\setlength{\parindent}{0pt}
+\setlist[itemize]{leftmargin=1.4em, itemsep=2pt, topsep=3pt}
+\setlist[enumerate]{leftmargin=1.6em, itemsep=2pt, topsep=3pt}
+
+\begin{document}
+
+\begin{tcolorbox}[colback=navy, colframe=navy, coltext=white, arc=4pt, boxrule=0pt, top=11pt, bottom=11pt, left=14pt, right=14pt]
+    {\small\texttt{ACCADEMIA LEARN --- CORSO UNIVERSITARIO: OPENTEXT ENCE}}\\[0.25cm]
+    {\LARGE\bfseries Lezione 02: Modulo 02 --- Case Management, Evidence Processing \& Indexing}\\[0.25cm]
+    {\small\textcolor{cyan!70!white}{Dispensa Accademica \LaTeX/PDF $\bullet$ Sorgente: \texttt{docs/02\_case\_management\_evidence\_processing\_indexing.md}}}
+\end{tcolorbox}
+
+\tableofcontents
+\vspace{0.35cm}
+
+\section{1. Creazione del Caso e Gestione del Fuso Orario (Time Zone)}
+
+In EnCase Forensic la configurazione iniziale del caso determina l'accuratezza di ogni timestamp successivo.
+
+\subsection{Parametri Critici alla Creazione del Caso (\texttt{New Case})}
+
+\begin{enumerate}
+  \item \textbf{Case Name \& Base Case Folder}: directory principale contenente \texttt{<CaseName>.case}, sottocartelle \texttt{Export}, \texttt{Index}, \texttt{Temp}, \texttt{Tags}, \texttt{EvidenceCache}.
+  \item \textbf{Primary / Secondary Evidence Cache}: EnCase scrive i dati elaborati dall'Evidence Processor nella cache; mantenerla su SSD veloce riduce drasticamente i tempi di indicizzazione e parsing.
+  \item \textbf{Time Zone Configuration}: - \textbf{NTFS} memorizza i timestamp in \textbf{UTC} (\texttt{FILETIME}, intervalli di 100 nanosecondi dal 1\textdegree{} gennaio 1601). - \textbf{FAT12/FAT16/FAT32} memorizza i timestamp in \textbf{Local Time} del sistema che ha scritto il file (senza offset UTC). - In EnCase occorre impostare la \textbf{Time Zone corretta per ciascun dispositivo} (tasto destro sul device -> \textit{Modify Time Zone Settings}), ricavandola dal registro Windows del reperto: \texttt{SYSTEM\textbackslash{}ControlSet00X\textbackslash{}Control\textbackslash{}TimeZoneInformation} (\texttt{ActiveTimeBias}, \texttt{TimeZoneKeyName}, \texttt{DaylightBias}).
+\end{enumerate}
+
+\begin{profbox}{Nota Accademica}
+\textbf{Trappola d'esame}: Se si lascia il fuso orario di default della workstation dell'esaminatore invece di quello del sistema sospetto, tutti i timestamp NTFS verranno visualizzati spostati di ore (e quelli FAT saranno interpretati erroneamente rispetto agli eventi NTFS/Event Log). Nella \textbf{Fase II EnCE}, sbagliare la Time Zone compromette l'intera timeline.
+\end{profbox}
+
+\section{2. EnCase Evidence Processor (EEP)}
+
+L'\textbf{EnCase Evidence Processor (EEP)} è il motore batch di pre-elaborazione che esegue moduli forensi in parallelo sull'evidenza acquisita, salvando i risultati nella Evidence Cache.
+
+\subsection{Moduli Principali dell'Evidence Processor}
+
+\par\vspace{4pt}
+{\footnotesize
+\begin{tabularx}{\textwidth}{>{\raggedright\arraybackslash}p{0.20\textwidth} >{\raggedright\arraybackslash}p{0.22\textwidth} >{\raggedright\arraybackslash}p{0.24\textwidth} >{\raggedright\arraybackslash}X}
+\toprule
+\textbf{Modulo EEP} & \textbf{Funzione Tecnica} & \textbf{Impatto su Performance} & \textbf{Note d'Esame} \\
+\midrule
+\textbf{Recover Folders} & Scansiona lo spazio non allocato alla ricerca di cartelle/entry FAT o record MFT eliminati & Medio & Essenziale per ricostruire alberi di directory cancellati. \\
+\textbf{File Signature Analysis} & Confronta i \textit{magic bytes} (header) di ogni file con la tabella interna dei tipi di file e con l'estensione & Basso-Medio & Identifica estensioni rinominate (es. \texttt{.jpg} rinominato in \texttt{.txt} -> \texttt{Alias}). \\
+\textbf{Protected File Analysis} & Rileva file protetti da password o cifrati (Office, PDF, ZIP, PST, EFS) & Basso & Utile per individuare dati occultati o container cifrati. \\
+\textbf{Hash Analysis} & Calcola MD5 e/o SHA-1 per tutti i file e confronta con \textbf{Hash Sets} caricati & Medio-Alto & Necessario per filtrare \textit{Known Good} (NSRL) e trovare \textit{Notable} (Project VIC / malware). \\
+\textbf{Expand Compound Files} & Monta e indicizza il contenuto interno di archivi (\texttt{.zip}, \texttt{.rar}, \texttt{.7z}), documenti Office (\texttt{.docx}, \texttt{.xlsx}), Registry hives, email (\texttt{.pst}, \texttt{.ost}, \texttt{.mbox}), \texttt{.lnk} & Alto & Senza questo modulo, ricerche testuali e signature analysis non vedono i file dentro ZIP/DOCX/PST. \\
+\textbf{Index Text} & Crea un indice full-text (parole, email, URL) per ricerche istantanee nell'\textit{Index Query} & Molto Alto & Rallenta l'elaborazione ma rende istantanee le query booleane su milioni di file. \\
+\textbf{Find Email / Find Internet Artifacts} & Estrae client email (Outlook, Thunderbird, webmail) e artefatti browser (Chrome, Edge, Firefox, Safari) & Medio & Popola la vista dedicata \textit{Records} e \textit{Artifacts}. \\
+\textbf{File Carver} & Scansiona unallocated space / slack space cercando header e footer di file noti & Alto & Recupera file i cui metadati di file system sono stati sovrascritti. \\
+\textbf{System Info Parser / Windows Artifact Parser} & Estrae info OS, utenti, USBSTOR, MRU, Prefetch, Recycle Bin, Link files & Basso & Riduce drasticamente i tempi di triage iniziale. \\
+\bottomrule
+\end{tabularx}}
+\par\vspace{4pt}
+\begin{profbox}{Nota Accademica}
+\textbf{Trappola d'esame}: I moduli \textbf{Expand Compound Files}, \textbf{File Signature Analysis} e \textbf{Hash Analysis} possono essere eseguiti \textbf{una sola volta} in modo persistente nella cache, oppure rieseguiti; tuttavia l'\textbf{Index Text} eseguito \textit{senza} aver abilitato \textbf{Expand Compound Files} non indicizzerà il testo contenuto all'interno di archivi ZIP o allegati email compressi!
+\end{profbox}
+
+\section{3. Hash Sets e Hash Libraries (NSRL, Project VIC, Notable)}
+
+EnCase v7/v8/v21+ utilizza \textbf{Hash Libraries} (\texttt{.hashlib}, database SQLite/indicizzati ad alte prestazioni) al posto dei vecchi file \texttt{.hash} di EnCase v6.
+
+\subsection{Categorie Fondamentali di Hash Sets}
+
+\begin{enumerate}
+  \item \textbf{Known (Known Good / Whitelist)}: file di sistema operativi, librerie Microsoft/Apple, applicazioni commerciali note. - Fonte principale: \textbf{NIST NSRL (National Software Reference Library)} --- RDS (\textit{Reference Data Set}). - Scopo: escludere (de-NISTing) centinaia di migliaia di file benigni per concentrarsi sui file utente e sospetti.
+  \item \textbf{Notable (Known Bad / Blacklist)}: file di interesse investigativo certo (es. malware noto, documenti confidenziali trafugati, materiale illecito da database \textbf{Project VIC} / \textbf{CAID} / \textbf{ICAC}). - Scopo: generare alert immediati e bookmark prioritari.
+\end{enumerate}
+
+\begin{lstlisting}
+Flusso De-NISTing & Triage in EnCase:
+[Tutti i File (350.000)]
+         |
+         +--> Confronto Hash Library (MD5/SHA-1)
+                   |
+                   +---> Category = "Known" (NSRL: 295.000 file) --> Filtrati fuori
+                   |
+                   +---> Category = "Notable" (12 file)          --> Evidenziati (Priorita 1)
+                   |
+                   +---> Nessun match (54.988 file)              --> Analisi mirata utente/dati
+\end{lstlisting}
+
+\section{4. File Signature Analysis (Header vs Extension)}
+
+EnCase confronta i primi byte (header / magic number) di ciascun file con la propria \textbf{File Types Table} (gestibile in \textit{View -> File Types}).
+
+\subsection{I 4 Possibili Risultati della Colonna \texttt{Signature}}
+
+\par\vspace{4pt}
+{\footnotesize
+\begin{tabularx}{\textwidth}{>{\raggedright\arraybackslash}p{0.24\textwidth} >{\raggedright\arraybackslash}p{0.28\textwidth} >{\raggedright\arraybackslash}X}
+\toprule
+\textbf{Valore Colonna \texttt{Signature}} & \textbf{Significato Tecnico} & \textbf{Esempio Concreto} \\
+\midrule
+**\texttt{Match}** & L'header corrisponde esattamente all'estensione dichiarata. & Header \texttt{FF D8 FF E0} con estensione \texttt{.jpg}. \\
+**\texttt{Alias}** & L'header corrisponde a un tipo di file noto, ma l'estensione appartiene a un \textbf{altro} tipo noto (possibile occultamento intenzionale!). & Header \texttt{FF D8 FF E0} (JPEG) salvato come \texttt{note.txt} o \texttt{report.dll}. \\
+**\texttt{Bad}** & L'estensione è nota in EnCase (es. \texttt{.jpg}), ma i byte iniziali \textbf{non} corrispondono all'header atteso né a un altro tipo noto (file corrotto, cifrato o troncato). & File \texttt{foto.jpg} che inizia con byte casuali o zeri \texttt{00 00 00 00}. \\
+**\texttt{Unknown}** & Né l'estensione né l'header sono riconosciuti nella tabella File Types di EnCase. & File \texttt{.xyz} con header proprietario non censito. \\
+\bottomrule
+\end{tabularx}}
+\par\vspace{4pt}
+\subsection{Magic Bytes Fondamentali da Memorizzare per l'Esame}
+
+\par\vspace{4pt}
+{\footnotesize
+\begin{tabularx}{\textwidth}{>{\raggedright\arraybackslash}p{0.20\textwidth} >{\raggedright\arraybackslash}p{0.22\textwidth} >{\raggedright\arraybackslash}p{0.24\textwidth} >{\raggedright\arraybackslash}X}
+\toprule
+\textbf{Tipo File} & \textbf{Estensione} & \textbf{Header (Hex)} & \textbf{Footer / Trailer (Hex)} \\
+\midrule
+\textbf{JPEG / JFIF} & \texttt{.jpg}, \texttt{.jpeg} & \texttt{FF D8 FF E0} / \texttt{FF D8 FF E1} & \texttt{FF D9} \\
+\textbf{PNG} & \texttt{.png} & \texttt{89 50 4E 47 0D 0A 1A 0A} & \texttt{49 45 4E 44 AE 42 60 82} (\texttt{IEND}) \\
+\textbf{GIF} & \texttt{.gif} & \texttt{47 49 46 38 37 61} (\texttt{GIF87a}) / \texttt{...39 61} (\texttt{GIF89a}) & \texttt{00 3B} \\
+\textbf{PDF} & \texttt{.pdf} & \texttt{25 50 44 46 2D} (\texttt{\%PDF-}) & \texttt{25 25 45 4F 46} (\texttt{\%\%EOF}) \\
+\textbf{ZIP / DOCX / XLSX / PPTX} & \texttt{.zip}, \texttt{.docx} & \texttt{50 4B 03 04} (\texttt{PK..}) & \texttt{50 4B 05 06} (EOCD) \\
+\textbf{OLE2 (Legacy Office)} & \texttt{.doc}, \texttt{.xls}, \texttt{.ppt} & \texttt{D0 CF 11 E0 A1 B1 1A E1} & Variabile \\
+\textbf{Windows Executable (PE)} & \texttt{.exe}, \texttt{.dll} & \texttt{4D 5A} (\texttt{MZ}) + \texttt{50 45 00 00} (\texttt{PE..}) & Nessuno fisso \\
+\textbf{Windows Registry Hive} & \texttt{SAM}, \texttt{NTUSER.DAT} & \texttt{72 65 67 66} (\texttt{regf}) & Nessuno fisso \\
+\textbf{Windows Shortcut (LNK)} & \texttt{.lnk} & \texttt{4C 00 00 00 01 14 02 00} & Nessuno fisso \\
+\textbf{SQLite 3 Database} & \texttt{.sqlite}, \texttt{.db} & \texttt{53 51 4C 69 74 65 20 66 6F 72 6D 61 74 20 33 00} & Nessuno fisso \\
+\textbf{Windows Event Log (EVTX)} & \texttt{.evtx} & \texttt{45 6C 66 46 69 6C 65 00} (\texttt{ElfFile.}) & Nessuno fisso \\
+\textbf{Outlook PST / OST} & \texttt{.pst}, \texttt{.ost} & \texttt{21 42 44 4E} (\texttt{!BDN}) & Nessuno fisso \\
+\bottomrule
+\end{tabularx}}
+\par\vspace{4pt}
+\section{5. File Carving vs File Recovery}
+
+\par\vspace{4pt}
+{\footnotesize
+\begin{tabularx}{\textwidth}{>{\raggedright\arraybackslash}p{0.24\textwidth} >{\raggedright\arraybackslash}p{0.28\textwidth} >{\raggedright\arraybackslash}X}
+\toprule
+\textbf{Caratteristica} & \textbf{File Recovery (Metadata-based)} & \textbf{File Carving (Signature-based)} \\
+\midrule
+\textbf{Fonte dati} & Metadati del file system (\texttt{\$MFT}, FAT directory entry, inode) & Flusso grezzo di byte in unallocated space / slack space \\
+\textbf{Nome file originale e timestamp} & Spesso \textbf{preservati} & \textbf{Persi} (EnCase assegna nomi generici es. \texttt{Carved\_0001.jpg}) \\
+\textbf{Gestione file frammentati} & \textbf{Eccellente} (usa i data runs / catena FAT) & \textbf{Scarsa} (assume cluster contigui, salvo smart carving) \\
+\textbf{Quando usarlo} & File eliminati di recente con entry MFT/FAT ancora integra & Disco formattato, MFT sovrascritta, spazio non allocato \\
+\bottomrule
+\end{tabularx}}
+\par\vspace{4pt}
+\begin{profbox}{Nota Accademica}
+\textbf{Trappola d'esame}: Il File Carving in unallocated space \textbf{NON} può recuperare i timestamp MACB originali del file system né il nome file originale (salvo metadati interni al file stesso, come EXIF in un JPEG o proprietà interne di un PDF/DOCX).
+\end{profbox}
+
+\section{6. Keyword Search, Raw Search e Sintassi GREP in EnCase}
+
+EnCase offre due motori di ricerca distinti:
+
+\begin{enumerate}
+  \item \textbf{Index Search (Index Query)}: cerca nell'indice generato dall'EEP. \textbf{Istantaneo}, supporta operatori booleani (\texttt{AND}, \texttt{OR}, \texttt{NOT}, \texttt{w/5} proximity), ma \textbf{non} cerca nello spazio non allocato grezzo né pattern binari/GREP complessi arbitrari.
+  \item \textbf{Raw Keyword Search (Search Engine)}: scansiona byte-per-byte file, file slack, unallocated clusters e compound files espansi. Più lento, ma supporta \textbf{GREP}, \textbf{Unicode (UTF-16LE/UTF-8)}, \textbf{Code Pages} e ricerche \textbf{Case Sensitive}.
+\end{enumerate}
+
+\subsection{Operatori GREP Specifici di EnCase (Attenzione alle Differenze con PCRE!)}
+
+\par\vspace{4pt}
+{\footnotesize
+\begin{tabularx}{\textwidth}{>{\raggedright\arraybackslash}p{0.24\textwidth} >{\raggedright\arraybackslash}p{0.28\textwidth} >{\raggedright\arraybackslash}X}
+\toprule
+\textbf{Operatore EnCase GREP} & \textbf{Significato} & \textbf{Esempio} \\
+\midrule
+\texttt{.} & Qualsiasi singolo carattere & \texttt{f.le} trova \texttt{file}, \texttt{f1le} \\
+\texttt{\textbackslash{}xNN} & Singolo byte esadecimale & \texttt{\textbackslash{}xFF\textbackslash{}xD8\textbackslash{}xFF\textbackslash{}xE0} (header JPEG) \\
+\texttt{\textbackslash{}w} & Carattere alfanumerico (\texttt{[a-zA-Z0-9\_]}) & \texttt{\textbackslash{}w+@company\textbackslash{}.com} \\
+\texttt{\#} & **Qualsiasi cifra decimale (\texttt{0-9})*\textit{ --- }specifico EnCase!* & \texttt{\#\#\#-\#\#-\#\#\#\#} (SSN USA) \\
+\texttt{[a-z]} / \texttt{[\^{}0-9]} & Classe di caratteri / negazione & \texttt{[A-F0-9]\{32\}} \\
+\texttt{?} & 0 o 1 occorrenza del token precedente & \texttt{colou?r} \\
+\texttt{+} & 1 o più occorrenze & \texttt{\#+} (una o più cifre) \\
+\texttt{*} & 0 o più occorrenze & \texttt{.*} \\
+\texttt{\{m,n\}} & Da \texttt{m} a \texttt{n} ripetizioni & \texttt{\#\{4\}} (4 cifre esatte) \\
+`(a\textbackslash{} & b)` & Alternanza (OR) \\
+\texttt{\textbackslash{}<} e \texttt{\textbackslash{}>} & Confine di parola (inizio / fine parola) & \texttt{\textbackslash{}<pass\textbackslash{}>} non trova \texttt{password} \\
+\bottomrule
+\end{tabularx}}
+\par\vspace{4pt}
+\begin{profbox}{Nota Accademica}
+\textbf{Trappola d'esame}: Nella sintassi GREP di \textbf{EnCase}, il simbolo **\texttt{\#}** rappresenta una cifra numerica (\texttt{0-9}), a differenza di \texttt{\textbackslash{}d} in PCRE/Python! Inoltre, se si cerca testo dentro file Windows (es. Registry, LNK, Office, memoria), abilitare sempre l'opzione \textbf{Unicode} (UTF-16LE) oltre ad ASCII/ANSI, altrimenti le stringhe a 2 byte per carattere (es. \texttt{p\textbackslash{}x00a\textbackslash{}x00s\textbackslash{}x00s\textbackslash{}x00}) non verranno trovate.
+\end{profbox}
+
+\subsection{Esempio Pratico di Pattern GREP EnCase}
+
+\begin{lstlisting}
+# Ricerca carte di credito Visa/MasterCard (16 cifre con spazi o trattini opzionali):
+\<(4###|5[1-5]##)[ -]?####[ -]?####[ -]?####\>
+
+# Ricerca indirizzi IPv4:
+\<#{1,3}\.#{1,3}\.#{1,3}\.#{1,3}\>
+
+# Ricerca codice fiscale italiano (semplificato):
+\<[A-Z]{6}##[A-Z]##[A-Z]###[A-Z]\>
+\end{lstlisting}
+
+\section{7. Riepilogo Rapido per l'Esame (Modulo 02)}
+
+\begin{itemize}
+  \item \textbf{Time Zone}: verificare \texttt{SYSTEM\textbackslash{}ControlSet00X\textbackslash{}Control\textbackslash{}TimeZoneInformation} e impostarla sul device prima di creare timeline.
+  \item \textbf{Signature Analysis}: \texttt{Match} (ok), \texttt{Alias} (estensione camuffata!), \texttt{Bad} (corrotto/cifrato), \texttt{Unknown} (non noto).
+  \item \textbf{NSRL vs Project VIC}: NSRL = \textit{Known Good} (riduzione rumore), Project VIC = \textit{Notable / Known Bad}.
+  \item \textbf{EnCase GREP}: \texttt{\#} = cifra \texttt{0-9}; attivare sempre \textbf{Unicode} per stringhe Windows UTF-16LE.
+  \item \textbf{Index vs Raw Search}: Index = veloce su testo estratto; Raw = lento ma copre unallocated, slack e pattern binari/GREP.
+\end{itemize}
+
+
+\end{document}

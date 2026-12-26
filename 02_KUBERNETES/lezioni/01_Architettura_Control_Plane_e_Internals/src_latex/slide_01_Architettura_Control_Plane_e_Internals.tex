@@ -1,0 +1,155 @@
+\documentclass[aspectratio=169,10pt]{beamer}
+\usetheme{Madrid}
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage[italian]{babel}
+\usepackage{lmodern}
+\usepackage{booktabs}
+\usepackage{tabularx}
+\usepackage{array}
+\usepackage{xcolor}
+\usepackage{listings}
+
+\definecolor{navy}{HTML}{0F172A}
+\definecolor{academicblue}{HTML}{1D4ED8}
+\definecolor{tealaccent}{HTML}{0F766E}
+\definecolor{warmorange}{HTML}{C2410C}
+\definecolor{softbg}{HTML}{F1F5F9}
+
+\setbeamercolor{palette primary}{bg=navy,fg=white}
+\setbeamercolor{palette secondary}{bg=academicblue,fg=white}
+\setbeamercolor{palette tertiary}{bg=tealaccent,fg=white}
+\setbeamercolor{structure}{fg=academicblue}
+\setbeamercolor{frametitle}{bg=navy,fg=white}
+\setbeamercolor{title}{bg=navy,fg=white}
+\setbeamercolor{block title}{bg=academicblue,fg=white}
+\setbeamercolor{block body}{bg=softbg,fg=black}
+\setbeamercolor{block title example}{bg=tealaccent,fg=white}
+\setbeamercolor{block title alerted}{bg=warmorange,fg=white}
+\setbeamertemplate{navigation symbols}{}
+
+\lstset{
+    basicstyle=\ttfamily\scriptsize,
+    backgroundcolor=\color{softbg},
+    frame=single,
+    rulecolor=\color{navy!25},
+    breaklines=true,
+    columns=fullflexible
+}
+
+\title[02 KUBERNETES --- Lez. 02]{Lezione 02: Modulo 01: Architettura del Control Plane, Worker Nodes e il Reconciliation Loop}
+\subtitle{Corso Universitario --- 02 KUBERNETES}
+\author[Accademia LEARN]{Accademia LEARN}
+\institute[LEARN]{Materiale Didattico Ufficiale}
+\date{A.A. 2026/2027}
+
+\begin{document}
+
+\begin{frame}
+    \titlepage
+\end{frame}
+
+\begin{frame}{Agenda della Lezione 02}
+    \begin{enumerate}
+        \item 1. Vista Architetturale Completa di un Cluster Kubernetes
+        \item 2. Anatomia del Control Plane: I 4 Componenti Core
+        \item 3. Anatomia di un Worker Node: \texttt{kubelet}, \texttt{CRI} e \texttt{kube-proxy}
+        \item 4. Cosa Succede Dietro le Quinte Quando Esegui \texttt{kubectl apply -f deployment.yaml}?
+        \item 5. Cosa Succede se l'Intero Control Plane Muore? (Distinzione Control Plane vs Data Plane)
+    \end{enumerate}
+\end{frame}
+
+\begin{frame}[fragile,allowframebreaks]{Inquadramento e Obiettivi}
+\begin{exampleblock}{Nota Accademica}
+\textbf{Obiettivo per il System Designer}: Per progettare sistemi ad alta affidabilità su Kubernetes e diagnosticare guasti complessi, non basta sapere scrivere un file YAML: devi capire \textbf{come funziona il cervello distribuito di Kubernetes}. In questo modulo analizziamo l'architettura disaccoppiata tra \textbf{Control Plane} e \textbf{Worker Nodes}, il ruolo di **\texttt{etcd} (consenso Raft)\textbf{, perché }nessun componente parla mai direttamente con \texttt{etcd} tranne l'API Server\textbf{, e la teoria cibernetica del }Reconciliation Control Loop**.
+\end{exampleblock}
+\end{frame}
+
+\begin{frame}[fragile,allowframebreaks]{1. Vista Architetturale Completa di un Cluster Kubernetes}
+Un cluster Kubernetes è diviso in due piani nettamente separati:\par\smallskip
+\begin{enumerate}
+  \item \textbf{Il Control Plane (Il Cervello)}: Prende decisioni globali sul cluster (dove schedulare i Pod, come reagire alla morte di un nodo, dove salvare lo stato), ma \textbf{non esegue i container delle tue applicazioni}.
+  \item \textbf{I Worker Nodes / Data Plane (I Muscoli)}: Macchine virtuali o fisiche che eseguono effettivamente i tuoi Pod applicativi e inoltrano il traffico di rete degli utenti.
+\end{enumerate}
+\end{frame}
+
+\begin{frame}[fragile,allowframebreaks]{2. Anatomia del Control Plane: I 4 Componenti Core}
+\medskip\textbf{\textcolor{academicblue}{2.1 \texttt{kube-apiserver} --- L'Unico Hub Centrale (Stateless)}}\par\smallskip
+In Kubernetes vige una regola architetturale ferrea: **nessun componente del cluster (\texttt{kubelet}, \texttt{kube-scheduler}, \texttt{controller-manager}, \texttt{kube-proxy}) parla mai direttamente con \texttt{etcd} o con gli altri componenti\textbf{. Tutti parlano }esclusivamente con \texttt{kube-apiserver}**!\par\smallskip
+Ogni richiesta (es. \texttt{kubectl apply -f pod.yaml}) attraversa una pipeline rigorosa dentro l'API Server prima di essere salvata in \texttt{etcd}:\par\smallskip
+\begin{itemize}
+  \item \textbf{Perché questa scelta è geniale per il System Design?} Poiché \texttt{kube-apiserver} è \textbf{100\% Stateless} (tutto lo stato è in \texttt{etcd}), puoi scalare orizzontalmente l'API Server mettendone 3 o 5 istanze dietro un Load Balancer TCP. Inoltre, il meccanismo **\texttt{Watch} (HTTP/2 Streaming)** permette a \texttt{kubelet} e \texttt{scheduler} di ricevere notifiche push in pochi millisecondi appena un oggetto cambia, senza dover fare un costoso polling continuo sul database!
+\end{itemize}
+\medskip\textbf{\textcolor{academicblue}{2.2 \texttt{etcd} --- La Memoria Distribuita (Consenso Raft)}}\par\smallskip
+\texttt{etcd} è un key-value store distribuito fortemente consistente (\textbf{CP} nel teorema CAP) basato sull'algoritmo di consenso \textbf{Raft}.\par\smallskip
+\begin{itemize}
+  \item Ogni oggetto del tuo cluster (Pod, Secret, ConfigMap, Deployment) è salvato come documento sotto \texttt{/registry/<resource>/<namespace>/<name>}.
+  \item \textbf{La Regola del Quorum (\$N/2 + 1\$) per il System Designer}: In Raft, una scrittura ha successo solo se viene confermata dalla \textbf{maggioranza assoluta (Quorum)} dei nodi \texttt{etcd}: \$\$\textbackslash{}text\{Quorum\} = \textbackslash{}lfloor N / 2 \textbackslash{}rfloor + 1\$\$
+\end{itemize}
+\par\vspace{4pt}
+{\scriptsize
+\begin{tabularx}{\textwidth}{>{\raggedright\arraybackslash}p{0.20\textwidth} >{\raggedright\arraybackslash}p{0.22\textwidth} >{\raggedright\arraybackslash}p{0.24\textwidth} >{\raggedright\arraybackslash}X}
+\toprule
+\textbf{Numero Nodi \texttt{etcd} (\$N\$)} & \textbf{Quorum Richiesto} & \textbf{Nodi che possono morire senza bloccare il cluster} & \textbf{Giudizio Architetturale} \\
+\midrule
+\textbf{1} & 1 & \textbf{0} (SPOF totale!) & Solo per sviluppo locale (\texttt{Kind} / \texttt{Minikube}). \\
+\textbf{2} & 2 & \textbf{0} (Peggio di 1! Hai raddoppiato la probabilità di guasto senza tollerare alcun nodo morto!) & **Anti-Pattern grave: MAI usare un numero pari di nodi \texttt{etcd}!** \\
+\textbf{3} & 2 & \textbf{1 nodo può morire} & \textbf{Standard aureo di produzione} (3 Availability Zones diverse). \\
+\textbf{5} & 3 & \textbf{2 nodi possono morire} & Per cluster mission-critical su larga scala. \\
+\bottomrule
+\end{tabularx}}
+\par\vspace{4pt}
+\begin{alertblock}{Attenzione \& Trappola di Produzione}
+**Perché \texttt{etcd} è sensibilissimo alla latenza del disco (IOPS)?**\\ Prima di confermare una scrittura Raft, \texttt{etcd} deve chiamare \texttt{fsync()} sul proprio Write-Ahead Log (WAL) su disco. Se il disco su cui gira \texttt{etcd} è lento (latenza \texttt{fsync p99 > 10ms}), i battiti cardiaci (heartbeat) di Raft scadono, il leader perde l'elezione e \textbf{l'intero Control Plane di Kubernetes si congela}! In produzione, \texttt{etcd} richiede dischi SSD/NVMe dedicati ad bassa latenza.
+\end{alertblock}
+\medskip\textbf{\textcolor{academicblue}{2.3 \texttt{kube-scheduler} --- L'Algoritmo di Piazzamento a Due Fasi}}\par\smallskip
+Il compito dello Scheduler è uno solo: osservare (\texttt{Watch}) tutti i Pod appena creati che hanno il campo **\texttt{spec.nodeName == ""} (vuoto, stato \texttt{Pending})**, scegliere il Worker Node migliore e scrivere il nome del nodo scelto nel campo \texttt{spec.nodeName} (\textbf{Binding}). *(Attenzione: lo Scheduler NON avvia il Pod! Si limita a scrivere \texttt{nodeName: worker-03} sull'API Server!)*\par\smallskip
+Come sceglie il nodo migliore? Attraverso una pipeline in \textbf{2 fasi}:\par\smallskip
+\begin{enumerate}
+  \item *\textit{Fase 1: Filtering (Predicates --- }"Quali nodi POSSONO ospitare questo Pod?"\textit{)}*: Scarta tutti i nodi che non hanno abbastanza CPU/RAM libera per soddisfare le \texttt{requests} del Pod, che hanno un \texttt{Taint} non tollerato, che non soddisfano i \texttt{nodeSelector} o che hanno problemi di disco/rete.
+  \item *\textit{Fase 2: Scoring (Priorities --- }"Tra i nodi rimasti, qual è il MIGLIORE da 0 a 100?"\textit{)}*: Assegna un punteggio ai nodi candidati (es. il nodo ha già in cache l'immagine Docker del Pod? Il Pod viene distribuito su una Availability Zone diversa dalle altre repliche per massimizzare l'alta affidabilità?). Il nodo col punteggio più alto vince.
+\end{enumerate}
+\medskip\textbf{\textcolor{academicblue}{2.4 \texttt{kube-controller-manager} --- Il Motore Cibernetico dei Control Loop}}\par\smallskip
+È un singolo binario che esegue decine di \textbf{Controller} indipendenti (\texttt{ReplicaSet Controller}, \texttt{Deployment Controller}, \texttt{StatefulSet Controller}, \texttt{Node Controller}, \texttt{EndpointSlice Controller}, \texttt{Job Controller}). Ogni controller esegue all'infinito la stessa equazione cibernetica (\textbf{Level-Triggered Reconciliation Loop}):\par\smallskip
+\begin{lstlisting}
+while True:
+    desired_state = api_server.get_desired_spec()      # Es: Deployment dice replicas = 3
+    current_state = api_server.get_actual_status()     # Es: Ci sono solo 2 Pod vivi
+    if current_state != desired_state:
+        reconcile(desired_state - current_state)       # Crea 1 nuovo oggetto Pod!
+\end{lstlisting}
+\end{frame}
+
+\begin{frame}[fragile,allowframebreaks]{3. Anatomia di un Worker Node: \texttt{kubelet}, \texttt{CRI} e \texttt{kube-proxy}}
+\begin{enumerate}
+  \item **\texttt{kubelet} (L'Agente di Nodo)**: È un demone \texttt{systemd} che gira direttamente sull'OS di ogni Worker Node. * Rimane in ascolto (\texttt{Watch}) sull'API Server cercando tutti i Pod che hanno \texttt{spec.nodeName == <questo\_nodo>}. \textit{ Quando vede un nuovo Pod assegnato al suo nodo, }\textit{non chiama Docker}* (\texttt{dockershim} è stato rimosso da Kubernetes 1.24!): parla via gRPC usando lo standard \textbf{CRI (Container Runtime Interface)} direttamente con **\texttt{containerd}** (o \texttt{CRI-O}) per scaricare le immagini e avviare i container tramite \texttt{runc}. \textit{ Esegue periodicamente le }\textit{Liveness, Readiness e Startup Probes}* sui container e aggiorna il campo \texttt{status} del Pod sull'API Server.
+  \item **\texttt{kube-proxy} (Il Programmatore di Rete del Nodo)**: Attenzione al nome ingannevole: nelle architetture moderne \texttt{kube-proxy} \textbf{non è un proxy attraverso cui passano i pacchetti dati}! È un controller che gira su ogni nodo, osserva i \texttt{Services} e gli \texttt{EndpointSlices} sull'API Server e **programma le regole \texttt{iptables} o le tabelle hash kernel \texttt{IPVS}\textbf{ (o nei cluster moderni con }Cilium\textbf{, viene sostituito del tutto da programmi }eBPF** nel kernel!) per tradurre gli IP virtuali dei \texttt{Service} negli IP reali dei Pod in tempo \$O(1)\$.
+\end{enumerate}
+\end{frame}
+
+\begin{frame}[fragile,allowframebreaks]{4. Cosa Succede Dietro le Quinte Quando Esegui \texttt{kubectl apply -f deployment.yaml}?}
+Questa è \textbf{la domanda regina dei colloqui di System Design su Kubernetes}. Segui la catena completa di eventi asincroni:\par\smallskip
+\medskip\textbf{\textcolor{academicblue}{Perché questo design completamente asincrono ("Choreography via API Server") è così resiliente?}}\par\smallskip
+Nota che il \texttt{Deployment Controller} non chiama mai il \texttt{ReplicaSet Controller}, il \texttt{ReplicaSet Controller} non chiama mai lo \texttt{Scheduler}, e lo \texttt{Scheduler} non chiama mai il \texttt{kubelet}! Ogni componente si limita a **osservare lo stato in \texttt{etcd} (tramite l'API Server) e fare il proprio piccolo passo**.\par\smallskip
+\begin{itemize}
+  \item Se lo \texttt{Scheduler} è momentaneamente in riavvio mentre crei un Deployment, la richiesta \textbf{non fallisce}: i Pod vengono comunque creati e salvati in \texttt{etcd} con \texttt{nodeName: ""}. Non appena lo \texttt{Scheduler} torna online 3 secondi dopo, vede i Pod senza \texttt{nodeName} e li assegna ai nodi!
+\end{itemize}
+\end{frame}
+
+\begin{frame}[fragile,allowframebreaks]{5. Cosa Succede se l'Intero Control Plane Muore? (Distinzione Control Plane vs Data Plane)}
+\begin{exampleblock}{Nota Accademica}
+\textbf{Domanda da Colloquio di System Design}: *"Se tutti i nodi del Control Plane (\texttt{kube-apiserver}, \texttt{etcd}, \texttt{scheduler}) vanno improvvisamente offline per 10 minuti, le applicazioni che stanno girando sui Worker Nodes smettono di rispondere agli utenti?"*\\ \textbf{Risposta}: \textbf{NO! I container sui Worker Nodes continuano a girare e a servire il traffico degli utenti senza alcuna interruzione!}\\ \textit{ }Perché?* Perché i container sono processi Linux figli di \texttt{containerd-shim} sui Worker Nodes, e le regole di routing di rete (\texttt{iptables} / \texttt{IPVS} / \texttt{eBPF}) sono già programmate nel kernel dei Worker Nodes.\\ \textit{ }Cosa smette di funzionare durante quei 10 minuti?* Non puoi fare nuovi deploy (\texttt{kubectl}), l'autoscaler (HPA) non può aggiungere nuove repliche e se un Worker Node muore i suoi Pod non possono essere rischedulati su altri nodi finché il Control Plane non torna online.
+\end{exampleblock}
+\end{frame}
+
+\begin{frame}{Riepilogo e Prossimi Passi}
+    \begin{exampleblock}{Metodo di Studio Universitario}
+        \begin{enumerate}
+            \item Rileggi la \textbf{Dispensa PDF} completa e gli appunti Markdown del capitolo.
+            \item Esegui i laboratori pratici nella cartella \texttt{labs/} del corso.
+            \item Mettiti alla prova con i quesiti in \texttt{exam\_prep/} (se presenti) e consulta i testi in \texttt{BOOKS\_FREE\_PDF/}.
+        \end{enumerate}
+    \end{exampleblock}
+\end{frame}
+
+\end{document}

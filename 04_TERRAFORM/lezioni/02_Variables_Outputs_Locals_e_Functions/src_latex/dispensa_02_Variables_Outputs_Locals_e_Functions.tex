@@ -1,0 +1,163 @@
+\documentclass[11pt,a4paper]{article}
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage[italian]{babel}
+\usepackage{lmodern}
+\usepackage[margin=2.0cm, headheight=15pt]{geometry}
+\usepackage{xcolor}
+\usepackage[most]{tcolorbox}
+\usepackage{listings}
+\usepackage{fancyhdr}
+\usepackage{hyperref}
+\usepackage{booktabs}
+\usepackage{tabularx}
+\usepackage{array}
+\usepackage{enumitem}
+
+\definecolor{navy}{HTML}{0F172A}
+\definecolor{academicblue}{HTML}{1D4ED8}
+\definecolor{tealaccent}{HTML}{0F766E}
+\definecolor{warmorange}{HTML}{C2410C}
+\definecolor{dangerred}{HTML}{B91C1C}
+\definecolor{slate}{HTML}{334155}
+\definecolor{codebg}{HTML}{F8FAFC}
+\definecolor{bluebg}{HTML}{EFF6FF}
+\definecolor{tealbg}{HTML}{F0FDFA}
+\definecolor{warnbg}{HTML}{FFF7ED}
+\definecolor{redbg}{HTML}{FEF2F2}
+
+\hypersetup{colorlinks=true, linkcolor=academicblue, urlcolor=tealaccent}
+\lstset{
+    basicstyle=\ttfamily\footnotesize,
+    backgroundcolor=\color{codebg},
+    frame=single,
+    rulecolor=\color{slate!30},
+    breaklines=true,
+    columns=fullflexible,
+    keepspaces=true,
+    xleftmargin=4pt,
+    xrightmargin=4pt
+}
+
+\pagestyle{fancy}\fancyhf{}
+\fancyhead[L]{\textcolor{slate}{\small\textbf{04 TERRAFORM --- Lezione 03}}}
+\fancyhead[R]{\textcolor{slate}{\small Modulo 02: Sistema dei Tipi, Variables, Validation Rule...}}
+\fancyfoot[C]{\textcolor{slate}{\small Accademia LEARN --- Pagina \thepage}}
+\renewcommand{\headrulewidth}{0.4pt}
+
+\newtcolorbox{defbox}[1]{colback=bluebg, colframe=academicblue, fonttitle=\bfseries, title={#1}, arc=3pt, boxrule=0.8pt, breakable}
+\newtcolorbox{profbox}[1]{colback=tealbg, colframe=tealaccent, fonttitle=\bfseries, title={#1}, arc=3pt, boxrule=0.8pt, breakable}
+\newtcolorbox{trapbox}[1]{colback=redbg, colframe=dangerred, fonttitle=\bfseries, title={#1}, arc=3pt, boxrule=0.8pt, breakable}
+
+\setlength{\parskip}{0.5em}
+\setlength{\parindent}{0pt}
+\setlist[itemize]{leftmargin=1.4em, itemsep=2pt, topsep=3pt}
+\setlist[enumerate]{leftmargin=1.6em, itemsep=2pt, topsep=3pt}
+
+\begin{document}
+
+\begin{tcolorbox}[colback=navy, colframe=navy, coltext=white, arc=4pt, boxrule=0pt, top=11pt, bottom=11pt, left=14pt, right=14pt]
+    {\small\texttt{ACCADEMIA LEARN --- CORSO UNIVERSITARIO: 04 TERRAFORM}}\\[0.25cm]
+    {\LARGE\bfseries Lezione 03: Modulo 02: Sistema dei Tipi, Variables, Validation Rules, Locals, Outputs e Funzioni Built-in}\\[0.25cm]
+    {\small\textcolor{cyan!70!white}{Dispensa Accademica \LaTeX/PDF $\bullet$ Sorgente: \texttt{docs/02\_Variables\_Outputs\_Locals\_e\_Functions.md}}}
+\end{tcolorbox}
+
+\tableofcontents
+\vspace{0.35cm}
+
+\begin{profbox}{Nota Accademica}
+\textbf{Obiettivo per il System Designer}: Scrivere codice Infrastructure-as-Code \textbf{tipizzato, auto-validante e DRY (Don't Repeat Yourself)}. Un modulo Terraform ben progettato non accetta input spazzatura che falliscono dopo 15 minuti di chiamate alle API cloud: intercetta gli errori in \textbf{0.1 secondi} tramite il type system di HCL e i blocchi **\texttt{validation}**.
+\end{profbox}
+
+\section{1. Il Type System di HCL: Tipi Primitivi, Collezioni e Tipi Strutturali}
+
+In Terraform ogni \texttt{variable} dovrebbe dichiarare esplicitamente il proprio \texttt{type}:
+
+\par\vspace{4pt}
+{\footnotesize
+\begin{tabularx}{\textwidth}{>{\raggedright\arraybackslash}p{0.24\textwidth} >{\raggedright\arraybackslash}p{0.28\textwidth} >{\raggedright\arraybackslash}X}
+\toprule
+\textbf{Categoria} & \textbf{Tipo HCL} & \textbf{Descrizione ed Esempio Architetturale} \\
+\midrule
+\textbf{Primitivi} & \texttt{string}, \texttt{number}, \texttt{bool} & Valori singoli (\texttt{"eu-west-1"}, \texttt{8080}, \texttt{true}). Terraform converte automaticamente \texttt{"8080"} \$\textbackslash{}leftrightarrow\$ \texttt{8080} se necessario, ma è buona pratica usare il tipo esatto. \\
+\textbf{Collezioni Omogenee} & **\texttt{list(<type>)}** & Sequenza ordinata indicizzata per posizione (\texttt{0, 1, 2...}), es. \texttt{list(string)} per \texttt{["10.0.1.0/24", "10.0.2.0/24"]}. \\
+\textbf{Collezioni Omogenee} & **\texttt{set(<type>)}** & Collezione \textbf{senza duplicati e senza ordine posizionale} --- **fondamentale per \texttt{for\_each}**! \\
+\textbf{Collezioni Omogenee} & **\texttt{map(<type>)}** & Dizionario chiave-valore in cui tutte le chiavi sono stringhe e tutti i valori hanno lo stesso tipo, es. \texttt{map(string)} per i tag/labels. \\
+\textbf{Strutturali (Tipi Forti)} & **\texttt{object(\{ ... \})}** & Schema rigoroso con attributi nominati di tipi diversi (e campi opzionali con default tramite \texttt{optional(type, default)}!). \textbf{Lo standard aureo per configurare microservizi o subnet in modo strutturato.} \\
+\bottomrule
+\end{tabularx}}
+\par\vspace{4pt}
+\subsection{Esempio Enterprise: Variabile Strutturata \texttt{object} + Blocco \texttt{validation} (Fail-Fast!)}
+
+\begin{lstlisting}
+variable "service_config" {
+  description = "Configurazione architetturale del microservizio"
+  type = object({
+    environment = string
+    replicas    = number
+    memory_mb   = number
+    expose_port = optional(number, 8000)
+  })
+
+  # Regola 1: Impedisce nomi di ambiente inventati o errati!
+  validation {
+    condition     = contains(["dev", "staging", "prod"], var.service_config.environment)
+    error_message = "L'ambiente deve essere rigorosamente uno tra: 'dev', 'staging' o 'prod'."
+  }
+
+  # Regola 2: Impone i requisiti di High Availability in Produzione!
+  validation {
+    condition     = var.service_config.environment != "prod" || var.service_config.replicas >= 2
+    error_message = "ERRORE DI SYSTEM DESIGN: In produzione ('prod') il servizio deve avere almeno 2 r...
+  }
+}
+\end{lstlisting}
+
+\begin{profbox}{Nota Accademica}
+**Perché quella seconda regola \texttt{validation} è straordinaria?**
+
+Hai codificato un \textbf{requisito di System Design (No SPOF in Produzione)} direttamente nel compilatore Terraform! Se uno sviluppatore prova a fare un deploy in \texttt{prod} con \texttt{replicas = 1}, \texttt{terraform plan} e \texttt{terraform validate} bloccano subito il deploy con il tuo messaggio esplicativo senza nemmeno contattare il Cloud!
+\end{profbox}
+
+\section{2. Ordine di Precedenza delle Variabili (Chi Vince?)}
+
+In Terraform puoi passare il valore di una variabile \texttt{var.x} in 5 modi diversi. Terraform li valuta dal meno prioritario al \textbf{più prioritario (il numero 5 vince su tutti)}:
+
+\begin{enumerate}
+  \item **\texttt{default}** dentro il blocco \texttt{variable "x" \{\}} (priorità minima).
+  \item **Variabile d'ambiente del terminale \texttt{TF\_VAR\_<nome>}** (es. \texttt{export TF\_VAR\_external\_port=9090} --- comodissima nelle pipeline CI/CD!).
+  \item Il file **\texttt{terraform.tfvars}\textbf{ (letto e caricato }automaticamente** da Terraform se presente nella cartella!).
+  \item Qualsiasi file **\texttt{*.auto.tfvars}** (anch'esso caricato automaticamente in ordine alfabetico).
+  \item Flag espliciti da riga di comando **\texttt{-var="x=val"}\textbf{ o }\texttt{-var-file="prod.tfvars"}\textbf{ (priorità }massima**: vince sempre su tutto!).
+\end{enumerate}
+
+\section{3. \texttt{variable} vs \texttt{locals}: Quando Usare l'Uno e Quando l'Altro?}
+
+\begin{itemize}
+  \item **\texttt{variable} (\texttt{var.<nome>})\textbf{: Sono gli }Input esterni** che chi usa il tuo progetto/modulo può cambiare da fuori (tramite \texttt{.tfvars} o \texttt{-var}). Non possono contenere riferimenti ad altre variabili o risorse nel proprio \texttt{default}.
+  \item **\texttt{locals} (\texttt{local.<nome>})*\textit{ }(nota: il blocco si dichiara al plurale \texttt{locals \{\}}, ma si legge al singolare \texttt{local.x}!)\textit{: Sono le }\textit{costanti e formule interne}* calcolate a partire da \texttt{var.*}, \texttt{data.*} o \texttt{resource.*}. Chi usa il modulo dall'esterno \textbf{non può sovrascriverle}, garantendo che le convenzioni di naming aziendali non vengano violate.
+\end{itemize}
+
+\section{4. Espressioni \texttt{for}, Splat \texttt{[*]} e le 8 Funzioni Built-in Indispensabili}
+
+In Terraform non puoi installare librerie esterne per manipolare stringhe, JSON o reti IP: tutte le funzioni sono \textbf{built-in} nel motore Core (puoi provarle tutte dal vivo aprendo \texttt{terraform console}!):
+
+\par\vspace{4pt}
+{\footnotesize
+\begin{tabularx}{\textwidth}{>{\raggedright\arraybackslash}p{0.24\textwidth} >{\raggedright\arraybackslash}p{0.28\textwidth} >{\raggedright\arraybackslash}X}
+\toprule
+\textbf{Funzione Built-in} & \textbf{Esempio in HCL} & \textbf{Perché è indispensabile nel System Design} \\
+\midrule
+**\texttt{cidrsubnet(prefix, newbits, netnum)}** & \texttt{cidrsubnet("10.0.0.0/16", 8, 2)} \$\textbackslash{}rightarrow\$ \texttt{"10.0.2.0/24"} & Calcola matematicamente le subnet di una rete VPC senza dover fare calcoli binari IP a mano o rischiare sovrapposizioni! \\
+**\texttt{merge(map1, map2)}** & \texttt{merge(local.common\_tags, var.custom\_tags)} & Unisce i tag aziendali obbligatori (\texttt{Environment}, \texttt{CostCenter}) con quelli specifici della singola risorsa. \\
+**\texttt{lookup(map, key, default)}\textbf{ / }\texttt{try(expr, fallback)}** & \texttt{try(var.config.optional\_key, "default")} & Evita crash se una chiave annidata in una mappa o JSON non è presente. \\
+**\texttt{templatefile(path, vars\_map)}** & \texttt{templatefile("\$\{path.module\}/nginx.tftpl", \{ backends = local.ips \})} & \textbf{Generazione dinamica di file di configurazione}: inietta gli IP o le porte calcolate da Terraform dentro un template \texttt{nginx.conf}, \texttt{cloud-init.yaml} o script Bash! \\
+**\texttt{jsonencode(val)} / \texttt{yamlencode(val)}** & \texttt{jsonencode(\{ Version = "2012-10-17", Statement = [...] \})} & Scrive policy IAM, payload JSON o file di configurazione partendo da strutture dati HCL native (niente più errori di virgole o virgolette nei JSON multiline!). \\
+**\texttt{toset(list)}** & \texttt{for\_each = toset(["api", "worker", "cron"])} & Converte una lista \texttt{["a", "b"]} in un \texttt{set} per poterla iterare con \texttt{for\_each}. \\
+**\texttt{flatten(list\_of\_lists)}** & \texttt{flatten([["a", "b"], ["c"]])} \$\textbackslash{}rightarrow\$ \texttt{["a", "b", "c"]} & Appiattisce strutture annidate generate da doppi cicli \texttt{for}. \\
+**\texttt{file(path)} / \texttt{filesha256(path)}** & \texttt{triggers = \{ config\_hash = filesha256("nginx.conf") \}} & Legge il contenuto o calcola l'hash SHA-256 di un file locale: così se il file \texttt{nginx.conf} cambia, l'hash cambia e Terraform sa che deve ricreare o ricaricare il container! \\
+\bottomrule
+\end{tabularx}}
+\par\vspace{4pt}
+
+\end{document}

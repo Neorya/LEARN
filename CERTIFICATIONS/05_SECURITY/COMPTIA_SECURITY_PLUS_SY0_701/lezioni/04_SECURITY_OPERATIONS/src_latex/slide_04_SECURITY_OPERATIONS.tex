@@ -1,0 +1,224 @@
+\documentclass[aspectratio=169,10pt]{beamer}
+\usetheme{Madrid}
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage[italian]{babel}
+\usepackage{lmodern}
+\usepackage{booktabs}
+\usepackage{tabularx}
+\usepackage{array}
+\usepackage{xcolor}
+\usepackage{listings}
+
+\definecolor{navy}{HTML}{0F172A}
+\definecolor{academicblue}{HTML}{1D4ED8}
+\definecolor{tealaccent}{HTML}{0F766E}
+\definecolor{warmorange}{HTML}{C2410C}
+\definecolor{softbg}{HTML}{F1F5F9}
+
+\setbeamercolor{palette primary}{bg=navy,fg=white}
+\setbeamercolor{palette secondary}{bg=academicblue,fg=white}
+\setbeamercolor{palette tertiary}{bg=tealaccent,fg=white}
+\setbeamercolor{structure}{fg=academicblue}
+\setbeamercolor{frametitle}{bg=navy,fg=white}
+\setbeamercolor{title}{bg=navy,fg=white}
+\setbeamercolor{block title}{bg=academicblue,fg=white}
+\setbeamercolor{block body}{bg=softbg,fg=black}
+\setbeamercolor{block title example}{bg=tealaccent,fg=white}
+\setbeamercolor{block title alerted}{bg=warmorange,fg=white}
+\setbeamertemplate{navigation symbols}{}
+
+\lstset{
+    basicstyle=\ttfamily\scriptsize,
+    backgroundcolor=\color{softbg},
+    frame=single,
+    rulecolor=\color{navy!25},
+    breaklines=true,
+    columns=fullflexible
+}
+
+\title[COMPTIA SECURITY PLUS SY0  --- Lez. 04]{Lezione 04: Dominio 4 --- Security Operations (28\%)}
+\subtitle{Corso Universitario --- COMPTIA SECURITY PLUS SY0 701}
+\author[Accademia LEARN]{Accademia LEARN}
+\institute[LEARN]{Materiale Didattico Ufficiale}
+\date{A.A. 2026/2027}
+
+\begin{document}
+
+\begin{frame}
+    \titlepage
+\end{frame}
+
+\begin{frame}{Agenda della Lezione 04}
+    \begin{enumerate}
+        \item 4.1 Tecniche di Sicurezza Operativa e Hardening
+        \item 4.2 Gestione degli Asset (Asset Management)
+        \item 4.3 Vulnerability Management
+        \item 4.4 Security Alerting, Monitoring e Strumenti Operativi
+        \item 4.5 Identity and Access Management (IAM)
+        \item 4.6 Automazione, Orchestrazione e Incident Response
+        \item 4.7 Comandi Rapidi \& Trappole d'Esame (Dominio 4)
+    \end{enumerate}
+\end{frame}
+
+\begin{frame}[fragile,allowframebreaks]{Inquadramento e Obiettivi}
+Il Dominio 4 è il \textbf{più pesante dell'intero esame SY0-701 (28\%)}. Copre la sicurezza operativa quotidiana: hardening, gestione asset e vulnerabilità, monitoraggio SIEM/SOAR/EDR, Identity \& Access Management (IAM), automazione, Incident Response e Digital Forensics.\par\smallskip
+\end{frame}
+
+\begin{frame}[fragile,allowframebreaks]{4.1 Tecniche di Sicurezza Operativa e Hardening}
+\medskip\textbf{\textcolor{academicblue}{Baseline di Sicurezza e Hardening}}\par\smallskip
+Una \textbf{Security Baseline} è la configurazione minima sicura standardizzata per un sistema (es. \textbf{CIS Benchmarks}, \textbf{DISA STIG}).\par\smallskip
+\begin{itemize}
+  \item \textbf{Hardening OS e Server}: rimozione servizi e porte inutili, disabilitazione account di default, abilitazione firewall host, patch automatiche, logging centralizzato, \textbf{SELinux / AppArmor} (Linux), \textbf{Group Policy (GPO)} (Windows).
+  \item \textbf{Wireless Security}:
+  \item \textbf{WPA3-Personal (SAE --- Simultaneous Authentication of Equals)}: resiste agli attacchi dizionario offline e garantisce Forward Secrecy.
+  \item \textbf{WPA3-Enterprise (802.1X + RADIUS + EAP-TLS)}: autenticazione tramite certificati digitali per ogni utente/dispositivo.
+  \item Evitare WEP, WPA, WPA2-TKIP e WPS; usare \textbf{Site Survey} e regolazione potenza RF per limitare la copertura fuori dall'edificio.
+  \item \textbf{Mobile Device Management (MDM) \& Deployment Models}:
+  \item \textbf{BYOD} (Bring Your Own Device), \textbf{COPE} (Corporate-Owned, Personally Enabled), \textbf{CYOD} (Choose Your Own Device), \textbf{COBO} (Corporate-Owned, Business Only).
+  \item Controlli MDM/UEM: containerizzazione dati aziendali, remote wipe, cifratura forzata, geofencing, rilevamento jailbreak/root, VPN always-on.
+  \item \textbf{Application Security}: input validation, parametrized queries, code signing, sandboxing, static/dynamic code analysis (SAST/DAST).
+\end{itemize}
+\end{frame}
+
+\begin{frame}[fragile,allowframebreaks]{4.2 Gestione degli Asset (Asset Management)}
+Il ciclo di vita degli asset garantisce visibilità completa ("non puoi proteggere ciò che non conosci"):\par\smallskip
+\begin{enumerate}
+  \item \textbf{Acquisition / Procurement}: valutazione di sicurezza del fornitore e conformità hardware/software.
+  \item \textbf{Assignment / Accounting}: inventario centralizzato (\textbf{CMDB}), etichettatura (asset tag), assegnazione di un proprietario (\textit{asset owner}).
+  \item \textbf{Monitoring / Asset Tracking}: tracciamento MDM, scanner di rete per rilevare \textit{rogue devices}.
+  \item \textbf{Disposal / Decommissioning}: - \textbf{Sanitization (NIST SP 800-88)}: \textit{Clear} (sovrascrittura logica), \textit{Purge} (degaussing per dischi magnetici, cryptographic erasure / crypto-shredding per SSD), \textit{Destroy} (triturazione, incenerimento, polverizzazione). - \textbf{Certification of Destruction}: documento formale che attesta l'avvenuta distruzione conforme. - \textbf{Data Retention}: rispetto dei tempi legali minimi/massimi di conservazione prima della distruzione.
+\end{enumerate}
+\end{frame}
+
+\begin{frame}[fragile,allowframebreaks]{4.3 Vulnerability Management}
+\medskip\textbf{\textcolor{academicblue}{Ciclo di Gestione delle Vulnerabilità}}\par\smallskip
+\begin{lstlisting}
+1. Identification (Scan, Threat Feed, Bug Bounty, Audit)
+        |
+        v
+2. Analysis & Prioritization (CVSS, Asset Criticality, Exploitability/EPSS, False Positives)
+        |
+        v
+3. Remediation / Mitigation (Patching, Compensating Controls, Virtual Patching, Segmentation)
+        |
+        v
+4. Validation (Rescan, Verification, Audit) & Reporting
+\end{lstlisting}
+\medskip\textbf{\textcolor{academicblue}{Tipi di Scansione e Standard}}\par\smallskip
+\begin{itemize}
+  \item \textbf{Credentialed (Authenticated) vs Non-Credentialed Scan}: la scansione autenticata accede al sistema con credenziali di sola lettura per ispezionare patch, registro e pacchetti locali (molto più accurata e con meno falsi negativi).
+  \item \textbf{Passive vs Active Scanning}: passiva ascolta il traffico (sicura per OT/SCADA); attiva invia probe diretti.
+  \item \textbf{CVE (Common Vulnerabilities and Exposures)}: identificativo univoco di una vulnerabilità (es. \texttt{CVE-2024-3094}).
+  \item \textbf{CVSS (Common Vulnerability Scoring System)}: punteggio da \texttt{0.0} a \texttt{10.0}:
+  \item \texttt{0.1--3.9} Low | \texttt{4.0--6.9} Medium | \texttt{7.0--8.9} High | \texttt{9.0--10.0} Critical.
+  \item Composto da metriche \textit{Base} (Attack Vector, Attack Complexity, Privileges Required, User Interaction, Scope, CIA Impact), \textit{Temporal/Threat} ed \textit{Environmental}.
+  \item \textbf{SCAP (Security Content Automation Protocol)}: suite NIST per automatizzare gestione vulnerabilità e conformità (include CVE, CVSS, CPE, OVAL, XCCDF).
+  \item \textbf{Threat Intelligence}: \textbf{OSINT} (fonti aperte), \textbf{ISAC} (Information Sharing and Analysis Centers), \textbf{STIX/TAXII} (formato e protocollo standard per scambiare IoC).
+\end{itemize}
+\end{frame}
+
+\begin{frame}[fragile,allowframebreaks]{4.4 Security Alerting, Monitoring e Strumenti Operativi}
+\medskip\textbf{\textcolor{academicblue}{Ecosystem di Monitoraggio}}\par\smallskip
+\begin{itemize}
+  \item \textbf{SIEM (Security Information and Event Management)}: raccoglie, normalizza, aggrega e correla log da firewall, server, AD, EDR e cloud per generare alert e dashboard.
+  \item \textbf{SOAR (Security Orchestration, Automation, and Response)}: estende il SIEM eseguendo \textbf{playbook automatizzati} (es. arricchimento IP su VirusTotal, isolamento automatico host su EDR, blocco IP su firewall).
+  \item \textbf{EDR / XDR}: monitoraggio comportamentale continuo sugli endpoint (EDR) ed esteso a rete, email e cloud (XDR).
+  \item \textbf{FIM (File Integrity Monitoring)}: rileva modifiche non autorizzate a file di sistema critici (es. \texttt{/etc/passwd}, binari di sistema) tramite confronto di hash.
+  \item \textbf{Protocolli di Logging e Monitoraggio}:
+  \item \textbf{Syslog} (UDP 514, TCP/TLS 6514) per log Linux/network.
+  \item \textbf{Windows Event Viewer} (Security, System, Application logs).
+  \item \textbf{SNMPv3} (monitoraggio dispositivi con autenticazione e cifratura; evitare SNMPv1/v2c).
+  \item \textbf{NetFlow / IPFIX / sFlow}: metadati sui flussi di rete (IP sorgente/destinazione, porte, byte, durata) senza payload completo.
+  \item **Packet Capture (\texttt{tcpdump}, Wireshark)**: analisi approfondita del payload.
+  \item \textbf{Email Security}:
+  \item \textbf{SPF (Sender Policy Framework)}: record DNS TXT che elenca gli IP autorizzati a inviare email per un dominio.
+\end{itemize}
+\end{frame}
+
+\begin{frame}[fragile,allowframebreaks]{4.5 Identity and Access Management (IAM)}
+\medskip\textbf{\textcolor{academicblue}{Provisioning, Deprovisioning e Modelli di Accesso}}\par\smallskip
+\begin{itemize}
+  \item \textbf{Provisioning / Deprovisioning}: creazione tempestiva degli account all'assunzione e \textbf{revoca immediata} al licenziamento/cambio ruolo (\textit{Access Recertification / Attestation} periodica).
+  \item \textbf{Modelli di Controllo Accessi}:
+  \item \textbf{MAC (Mandatory Access Control)}: etichette di classificazione gestite dal sistema (ambito militare/governativo; es. SELinux).
+  \item \textbf{DAC (Discretionary Access Control)}: il proprietario dell'oggetto decide i permessi (es. permessi NTFS/Unix standard).
+  \item \textbf{RBAC (Role-Based Access Control)}: permessi assegnati a \textbf{ruoli} aziendali (es. "Analyst", "HR Manager").
+  \item \textbf{ABAC (Attribute-Based Access Control)}: decisioni dinamiche basate su attributi di soggetto, risorsa, azione e contesto (es. "solo dipendenti del reparto Finance, da laptop aziendale, tra le 08:00 e le 18:00").
+  \item \textbf{Rule-Based Access Control}: regole condizionali (es. ACL firewall).
+  \item \textbf{PAM (Privileged Access Management)}:
+  \item \textbf{Just-in-Time (JIT)} e \textbf{Just-Enough-Access (JEA)}: elevazione temporanea dei privilegi solo quando serve.
+  \item \textbf{Password Vaulting}: rotazione automatica e registrazione delle sessioni amministrative (\textit{session recording}).
+  \item \textbf{Ephemeral Credentials}: credenziali a breve scadenza generate dinamicamente.
+\end{itemize}
+\medskip\textbf{\textcolor{academicblue}{Autenticazione, MFA e Federazione}}\par\smallskip
+\begin{itemize}
+  \item \textbf{Fattori di Autenticazione}: 1. \textit{Something you know} (password, PIN). 2. \textit{Something you have} (smart card, token hardware FIDO2/YubiKey, app TOTP). 3. \textit{Something you are} (biometria: impronta, iride, volto). 4. \textit{(Opzionali)} \textit{Somewhere you are} (geolocalizzazione), \textit{Something you do} (comportamento/keystroke dynamics).
+  \item \textbf{Federation \& Single Sign-On (SSO)}:
+  \item \textbf{SAML 2.0}: formato \textbf{XML}; standard enterprise per SSO tra \textbf{Identity Provider (IdP)} e \textbf{Service Provider (SP)}.
+  \item \textbf{OAuth 2.0}: framework di \textbf{autorizzazione delegata} (usa JSON/REST e \textit{Access Token}); consente a un'app di accedere a risorse senza condividere la password.
+  \item \textbf{OpenID Connect (OIDC)}: livello di \textbf{autenticazione} costruito sopra OAuth 2.0 (usa \textbf{ID Token} in formato \textbf{JWT}).
+  \item \textbf{LDAP / LDAPS (porta 389 / 636)}: interrogazione directory aziendali (Active Directory).
+  \item \textbf{Kerberos (porta 88)}: autenticazione basata su ticket simmetrici (TGT, Service Ticket) tramite \textbf{KDC} (AS + TGS).
+  \item \textbf{RADIUS} (UDP 1812/1813, cifra solo la password) vs \textbf{TACACS+} (TCP 49, separa AAA, cifra l'intero payload; preferito per amministrazione apparati di rete).
+\end{itemize}
+\end{frame}
+
+\begin{frame}[fragile,allowframebreaks]{4.6 Automazione, Orchestrazione e Incident Response}
+\medskip\textbf{\textcolor{academicblue}{Automazione nella Sicurezza}}\par\smallskip
+\begin{itemize}
+  \item Casi d'uso: provisioning utenti, guard rail CI/CD, esecuzione playbook SOAR, ticketing automatico, patching programmato, rotazione credenziali.
+  \item Benefici: velocità di risposta, riduzione errore umano, coerenza. Rischi: complessità, singolo punto di errore, propagazione rapida di bug/misconfigurazioni.
+\end{itemize}
+\medskip\textbf{\textcolor{academicblue}{Ciclo di Vita dell'Incident Response (PICERL --- NIST SP 800-61)}}\par\smallskip
+\par\vspace{4pt}
+{\scriptsize
+\begin{tabularx}{\textwidth}{>{\raggedright\arraybackslash}p{0.32\textwidth} >{\raggedright\arraybackslash}X}
+\toprule
+\textbf{Fase} & \textbf{Obiettivo e Azioni Chiave} \\
+\midrule
+\textbf{1. Preparation} & Creare IR Plan, playbook, team CSIRT, jump bag, logging centralizzato, formazione ed esercitazioni \\
+\textbf{2. Detection \& Analysis (Identification)} & Identificare eventi anomali (SIEM/EDR), validare l'incidente, determinare scope e gravità, aprire il ticket IR \\
+\textbf{3. Containment} & Fermare l'emorragia: isolamento rete/EDR dell'host compromesso, revoca sessioni/account, blocco IoC (breve termine e lungo termine) \\
+\textbf{4. Eradication} & Rimuovere completamente la causa radice: eliminare malware, persistenza, account rogue e chiudere la vulnerabilità sfruttata \\
+\textbf{5. Recovery} & Ripristinare sistemi puliti da backup verificati, applicare patch, monitorare attentamente al rientro in produzione \\
+\textbf{6. Lessons Learned (Post-Incident Activity)} & Riunione post-mortem entro pochi giorni: analisi root cause, aggiornamento playbook/controlli e report finale \\
+\bottomrule
+\end{tabularx}}
+\par\vspace{4pt}
+\medskip\textbf{\textcolor{academicblue}{Digital Forensics}}\par\smallskip
+\begin{itemize}
+  \item \textbf{Legal Hold}: ordine formale di conservare tutti i dati/log/email rilevanti senza cancellarli.
+  \item \textbf{Chain of Custody (Catena di Custodia)}: registro cronologico rigoroso che documenta chi ha raccolto, trasferito, analizzato e custodito ogni prova (data, ora, firma, hash SHA-256) per garantirne l'ammissibilità in tribunale.
+  \item \textbf{Order of Volatility (RFC 3227)} --- raccogliere dai dati \textbf{più volatili} ai \textbf{meno volatili}: 1. Registri CPU e cache 2. Tabella di routing, ARP cache, tabella dei processi, statistiche kernel e \textbf{memoria RAM} 3. File system temporanei (\texttt{/tmp}) 4. Dischi fissi / SSD (creare sempre una copia bit-a-bit usando un \textbf{write blocker} hardware e verificare l'hash!) 5. Log remoti e dati di monitoraggio 6. Configurazione fisica e topologia di rete 7. Archivi e nastri di backup
+  \item \textbf{Data Acquisition \& Preservation}: acquisizione forense tramite \texttt{dd} / FTK Imager su copie di lavoro (mai analizzare l'originale), timestamp sincronizzati via \textbf{NTP}, \textbf{e-Discovery} e analisi dei metadati.
+\end{itemize}
+\end{frame}
+
+\begin{frame}[fragile,allowframebreaks]{4.7 Comandi Rapidi \& Trappole d'Esame (Dominio 4)}
+\begin{itemize}
+  \item **Verifica record Email Security (\texttt{dig}) e socket in ascolto (\texttt{ss})**:
+\end{itemize}
+\begin{lstlisting}
+  dig +short TXT esempio.it | grep "v=spf1"
+  dig +short TXT _dmarc.esempio.it
+  ss -tulnp
+\end{lstlisting}
+\begin{itemize}
+  \item \textbf{Trappola classica (Sanitizzazione SSD)}: il \textit{degaussing} non funziona sugli SSD; usare \textbf{Crypto-Shredding} (Purge) o distruzione fisica (Destroy).
+  \item \textbf{Trappola classica (Containment vs Eradication)}: su un host compromesso attivo, \textbf{isola dalla rete prima} (Containment) e acquisisci RAM/processi; non formattare o spegnere subito.
+  \item \textbf{Approfondimento completo}: consulta 99\_DEEP\_DIVE\_TECNICO\_E\_SCENARI\_ESAME.md per i diagrammi SAML/OIDC/Kerberos/802.1X, matrici IAM e playbook IR completi.
+\end{itemize}
+\end{frame}
+
+\begin{frame}{Riepilogo e Prossimi Passi}
+    \begin{exampleblock}{Metodo di Studio Universitario}
+        \begin{enumerate}
+            \item Rileggi la \textbf{Dispensa PDF} completa e gli appunti Markdown del capitolo.
+            \item Esegui i laboratori pratici nella cartella \texttt{labs/} del corso.
+            \item Mettiti alla prova con i quesiti in \texttt{exam\_prep/} (se presenti) e consulta i testi in \texttt{BOOKS\_FREE\_PDF/}.
+        \end{enumerate}
+    \end{exampleblock}
+\end{frame}
+
+\end{document}

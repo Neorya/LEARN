@@ -95,3 +95,20 @@ Per ottenere la certificazione *Windows Server Hybrid Administrator Associate* �
 1. **Fase 1 — Core Infrastructure (AZ-800):** Studiare approfonditamente i Capitoli 01 e 02, eseguire passo-passo il Lab 01 su un ambiente Hyper-V o Azure Lab Services, e affrontare le domande 1–7 del Mock Exam.
 2. **Fase 2 — Advanced Services (AZ-801):** Studiare i Capitoli 03, 04 e 05 con particolare attenzione a sicurezza AD, WSFC/Quorum, Storage Replica, ASR, Azure Migrate e comandi di troubleshooting; completare il Lab 02 e le domande 8–15 del Mock Exam.
 3. **Fase 3 — Ripasso Pre-Esame:** Rivedere il [Deep Dive Tecnico Avanzato](./docs/99_DEEP_DIVE_TECNICO_E_SCENARI_ESAME.md), completare il **Lab 03** e le **domande 16–23 (PBQ e Troubleshooting)** del Mock Exam, e consolidare con la Guida PDF le differenze architetturali chiave (es. PHS vs PTA vs AD FS, WDAC vs AppLocker, SMS vs Azure File Sync, Storage Replica Sync vs Async, Cloud Witness vs File Share Witness).
+
+---
+
+<!-- UNIVERSITY_LECTURES_START -->
+## 🎓 Lezioni Universitarie (Dispense LaTeX→PDF & Slide Beamer 16:9)
+
+Ogni capitolo del corso dispone di **Dispensa Universitaria PDF** e **Slide Beamer 16:9 PDF** (con sorgenti `.tex` in `lezioni/<capitolo>/src_latex/`):
+
+| Lez. | Argomento | Appunti MD | Dispensa PDF | Slide Beamer 16:9 |
+| :---: | :--- | :---: | :---: | :---: |
+| **01** | Capitolo 01 — AZ-800: Active Directory Domain Services, Identità Ibrida e Microsoft Entra ID | [MD](./docs/01_az800_ad_ds_identita_ibrida_e_entra_id.md) | [Dispensa PDF](./lezioni/01_az800_ad_ds_identita_ibrida_e_entra_id/dispensa_01_az800_ad_ds_identita_ibrida_e_entra_id.pdf) | [Slide PDF](./lezioni/01_az800_ad_ds_identita_ibrida_e_entra_id/slide_01_az800_ad_ds_identita_ibrida_e_entra_id.pdf) |
+| **02** | Capitolo 02 — AZ-800: Hyper-V, Container, Networking Ibrido e Storage/File Services | [MD](./docs/02_az800_hyperv_networking_ibrido_e_storage.md) | [Dispensa PDF](./lezioni/02_az800_hyperv_networking_ibrido_e_storage/dispensa_02_az800_hyperv_networking_ibrido_e_storage.pdf) | [Slide PDF](./lezioni/02_az800_hyperv_networking_ibrido_e_storage/slide_02_az800_hyperv_networking_ibrido_e_storage.pdf) |
+| **03** | Capitolo 03 — AZ-801: Sicurezza, Hardening OS, AD DS Security e Microsoft Defender | [MD](./docs/03_az801_sicurezza_hardening_e_defender.md) | [Dispensa PDF](./lezioni/03_az801_sicurezza_hardening_e_defender/dispensa_03_az801_sicurezza_hardening_e_defender.pdf) | [Slide PDF](./lezioni/03_az801_sicurezza_hardening_e_defender/slide_03_az801_sicurezza_hardening_e_defender.pdf) |
+| **04** | Capitolo 04 — AZ-801: Alta Disponibilità (WSFC) e Disaster Recovery Ibrido | [MD](./docs/04_az801_alta_disponibilita_e_disaster_recovery.md) | [Dispensa PDF](./lezioni/04_az801_alta_disponibilita_e_disaster_recovery/dispensa_04_az801_alta_disponibilita_e_disaster_recovery.pdf) | [Slide PDF](./lezioni/04_az801_alta_disponibilita_e_disaster_recovery/slide_04_az801_alta_disponibilita_e_disaster_recovery.pdf) |
+| **05** | Capitolo 05 — AZ-801: Migrazione Workloads, Monitoraggio Ibrido e Troubleshooting Avanzato | [MD](./docs/05_az801_migrazione_monitoraggio_e_troubleshooting.md) | [Dispensa PDF](./lezioni/05_az801_migrazione_monitoraggio_e_troubleshooting/dispensa_05_az801_migrazione_monitoraggio_e_troubleshooting.pdf) | [Slide PDF](./lezioni/05_az801_migrazione_monitoraggio_e_troubleshooting/slide_05_az801_migrazione_monitoraggio_e_troubleshooting.pdf) |
+| **06** | Deep Dive Tecnico Avanzato e Scenari d'Esame — AZ-800 & AZ-801 | [MD](./docs/99_DEEP_DIVE_TECNICO_E_SCENARI_ESAME.md) | [Dispensa PDF](./lezioni/99_DEEP_DIVE_TECNICO_E_SCENARI_ESAME/dispensa_99_DEEP_DIVE_TECNICO_E_SCENARI_ESAME.pdf) | [Slide PDF](./lezioni/99_DEEP_DIVE_TECNICO_E_SCENARI_ESAME/slide_99_DEEP_DIVE_TECNICO_E_SCENARI_ESAME.pdf) |
+<!-- UNIVERSITY_LECTURES_END -->

@@ -1,0 +1,212 @@
+\documentclass[11pt,a4paper]{article}
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage[italian]{babel}
+\usepackage{lmodern}
+\usepackage[margin=2.0cm, headheight=15pt]{geometry}
+\usepackage{xcolor}
+\usepackage[most]{tcolorbox}
+\usepackage{listings}
+\usepackage{fancyhdr}
+\usepackage{hyperref}
+\usepackage{booktabs}
+\usepackage{tabularx}
+\usepackage{array}
+\usepackage{enumitem}
+
+\definecolor{navy}{HTML}{0F172A}
+\definecolor{academicblue}{HTML}{1D4ED8}
+\definecolor{tealaccent}{HTML}{0F766E}
+\definecolor{warmorange}{HTML}{C2410C}
+\definecolor{dangerred}{HTML}{B91C1C}
+\definecolor{slate}{HTML}{334155}
+\definecolor{codebg}{HTML}{F8FAFC}
+\definecolor{bluebg}{HTML}{EFF6FF}
+\definecolor{tealbg}{HTML}{F0FDFA}
+\definecolor{warnbg}{HTML}{FFF7ED}
+\definecolor{redbg}{HTML}{FEF2F2}
+
+\hypersetup{colorlinks=true, linkcolor=academicblue, urlcolor=tealaccent}
+\lstset{
+    basicstyle=\ttfamily\footnotesize,
+    backgroundcolor=\color{codebg},
+    frame=single,
+    rulecolor=\color{slate!30},
+    breaklines=true,
+    columns=fullflexible,
+    keepspaces=true,
+    xleftmargin=4pt,
+    xrightmargin=4pt
+}
+
+\pagestyle{fancy}\fancyhf{}
+\fancyhead[L]{\textcolor{slate}{\small\textbf{CHFI EC COUNCIL --- Lezione 03}}}
+\fancyhead[R]{\textcolor{slate}{\small 03 --- Windows, Linux \& macOS Forensics}}
+\fancyfoot[C]{\textcolor{slate}{\small Accademia LEARN --- Pagina \thepage}}
+\renewcommand{\headrulewidth}{0.4pt}
+
+\newtcolorbox{defbox}[1]{colback=bluebg, colframe=academicblue, fonttitle=\bfseries, title={#1}, arc=3pt, boxrule=0.8pt, breakable}
+\newtcolorbox{profbox}[1]{colback=tealbg, colframe=tealaccent, fonttitle=\bfseries, title={#1}, arc=3pt, boxrule=0.8pt, breakable}
+\newtcolorbox{trapbox}[1]{colback=redbg, colframe=dangerred, fonttitle=\bfseries, title={#1}, arc=3pt, boxrule=0.8pt, breakable}
+
+\setlength{\parskip}{0.5em}
+\setlength{\parindent}{0pt}
+\setlist[itemize]{leftmargin=1.4em, itemsep=2pt, topsep=3pt}
+\setlist[enumerate]{leftmargin=1.6em, itemsep=2pt, topsep=3pt}
+
+\begin{document}
+
+\begin{tcolorbox}[colback=navy, colframe=navy, coltext=white, arc=4pt, boxrule=0pt, top=11pt, bottom=11pt, left=14pt, right=14pt]
+    {\small\texttt{ACCADEMIA LEARN --- CORSO UNIVERSITARIO: CHFI EC COUNCIL}}\\[0.25cm]
+    {\LARGE\bfseries Lezione 03: 03 --- Windows, Linux \& macOS Forensics}\\[0.25cm]
+    {\small\textcolor{cyan!70!white}{Dispensa Accademica \LaTeX/PDF $\bullet$ Sorgente: \texttt{docs/03\_windows\_linux\_macos\_forensics.md}}}
+\end{tcolorbox}
+
+\tableofcontents
+\vspace{0.35cm}
+
+Questo modulo approfondisce gli artefatti specifici dei sistemi operativi richiesti dall'esame \textbf{CHFI v11}: Windows Registry hives, artefatti di esecuzione (Prefetch, Shimcache, Amcache), file LNK, Jump Lists, Event Logs (EVTX), nonché gli artefatti chiave di Linux e macOS.
+
+\section{1. Windows Registry Forensics}
+
+Il \textbf{Registro di Windows} è un database gerarchico che memorizza configurazioni di sistema, profili utente, dispositivi USB collegati e tracce di esecuzione. I file fisici su disco sono chiamati \textbf{Registry Hives}.
+
+\subsection{Posizione e Valore Forense dei Principali Hives}
+
+\par\vspace{4pt}
+{\footnotesize
+\begin{tabularx}{\textwidth}{>{\raggedright\arraybackslash}p{0.24\textwidth} >{\raggedright\arraybackslash}p{0.28\textwidth} >{\raggedright\arraybackslash}X}
+\toprule
+\textbf{Hive} & \textbf{Percorso su Disco} & \textbf{Artefatti Forensi Principali} \\
+\midrule
+**\texttt{SAM}** & \texttt{C:\textbackslash{}Windows\textbackslash{}System32\textbackslash{}config\textbackslash{}SAM} & Account locali, RID, ultimo login, conteggio login, gruppi locali. \\
+**\texttt{SECURITY}** & \texttt{C:\textbackslash{}Windows\textbackslash{}System32\textbackslash{}config\textbackslash{}SECURITY} & Policy di audit, permessi locali, LSA secrets. \\
+**\texttt{SOFTWARE}** & \texttt{C:\textbackslash{}Windows\textbackslash{}System32\textbackslash{}config\textbackslash{}SOFTWARE} & Software installati, chiavi di persistenza (\texttt{Run}/\texttt{RunOnce}), profili di rete (\texttt{NetworkList}). \\
+**\texttt{SYSTEM}** & \texttt{C:\textbackslash{}Windows\textbackslash{}System32\textbackslash{}config\textbackslash{}SYSTEM} & Configurazione hardware, fuso orario (\texttt{TimeZoneInformation}), dispositivi \textbf{USB} (\texttt{Enum\textbackslash{}USBSTOR}), servizi, \textbf{Shimcache} (\texttt{AppCompatCache}), nome host. \\
+**\texttt{NTUSER.DAT}** & \texttt{C:\textbackslash{}Users\textbackslash{}<user>\textbackslash{}NTUSER.DAT} & Attività per-utente: \texttt{UserAssist} (programmi avviati via GUI, codificati ROT13), \texttt{RecentDocs}, \texttt{TypedURLs}, \texttt{RunMRU}, \texttt{MountPoints2}. \\
+**\texttt{UsrClass.dat}** & \texttt{C:\textbackslash{}Users\textbackslash{}<user>\textbackslash{}AppData\textbackslash{}Local\textbackslash{}Microsoft\textbackslash{}Windows\textbackslash{}UsrClass.dat} & \textbf{Shellbags} (cartelle esplorate dall'utente, anche su dischi esterni o eliminate in seguito). \\
+\bottomrule
+\end{tabularx}}
+\par\vspace{4pt}
+\begin{profbox}{Nota Accademica}
+\textbf{Trappola d'esame}: Per determinare quale \texttt{ControlSet} (\texttt{ControlSet001} o \texttt{ControlSet002}) era attivo prima dello spegnimento in un'immagine offline di \texttt{SYSTEM}, bisogna sempre controllare il valore \texttt{Current} sotto \texttt{SYSTEM\textbackslash{}Select}.
+\end{profbox}
+
+\subsection{Tracciamento Dispositivi USB su Windows}
+
+\begin{enumerate}
+  \item \texttt{SYSTEM\textbackslash{}CurrentControlSet\textbackslash{}Enum\textbackslash{}USBSTOR}: identifica marca, modello e \textbf{Serial Number} del dispositivo.
+  \item \texttt{SYSTEM\textbackslash{}MountedDevices}: associa il dispositivo alla lettera di unità (\texttt{\textbackslash{}DosDevices\textbackslash{}E:}).
+  \item \texttt{NTUSER.DAT\textbackslash{}Software\textbackslash{}Microsoft\textbackslash{}Windows\textbackslash{}CurrentVersion\textbackslash{}Explorer\textbackslash{}MountPoints2}: collega il GUID del dispositivo allo \textbf{specifico utente} che lo ha utilizzato.
+  \item \texttt{C:\textbackslash{}Windows\textbackslash{}inf\textbackslash{}setupapi.dev.log}: registra il timestamp esatto della \textbf{prima installazione} del driver USB.
+\end{enumerate}
+
+\section{2. Artefatti di Esecuzione e Attività Utente su Windows}
+
+\subsection{Confronto tra Artefatti di Esecuzione (Program Execution)}
+
+\par\vspace{4pt}
+{\footnotesize
+\begin{tabularx}{\textwidth}{>{\raggedright\arraybackslash}p{0.20\textwidth} >{\raggedright\arraybackslash}p{0.22\textwidth} >{\raggedright\arraybackslash}p{0.24\textwidth} >{\raggedright\arraybackslash}X}
+\toprule
+\textbf{Artefatto} & \textbf{Percorso} & \textbf{Prova Esecuzione?} & \textbf{Dati Forniti} \\
+\midrule
+\textbf{Prefetch} & \texttt{C:\textbackslash{}Windows\textbackslash{}Prefetch\textbackslash{}*.pf} & \textbf{Sì} & Nome eseguibile, contatore esecuzioni, fino agli ultimi 8 timestamp di esecuzione, elenco file/DLL caricati nei primi 10 secondi. \\
+\textbf{Shimcache} (\texttt{AppCompatCache}) & \texttt{SYSTEM\textbackslash{}CurrentControlSet\textbackslash{}Control\textbackslash{}Session Manager\textbackslash{}AppCompatCache} & No (prova esistenza/visibilità) & Percorso file, dimensione, timestamp ultima modifica (\texttt{\$SI}). Scritto su disco allo spegnimento. \\
+\textbf{Amcache} & \texttt{C:\textbackslash{}Windows\textbackslash{}AppCompat\textbackslash{}Programs\textbackslash{}Amcache.hve} & Indiretta & Percorso completo, timestamp, metadati PE e \textbf{hash SHA-1} dell'eseguibile. \\
+\textbf{UserAssist} & \texttt{NTUSER.DAT\textbackslash{}...\textbackslash{}Explorer\textbackslash{}UserAssist} & \textbf{Sì (solo GUI)} & Programmi avviati tramite Windows Explorer, conteggio esecuzioni e ultimo avvio (nomi in \textbf{ROT13}). \\
+\textbf{SRUM} & \texttt{C:\textbackslash{}Windows\textbackslash{}System32\textbackslash{}sru\textbackslash{}SRUDB.dat} & \textbf{Sì} & Utilizzo CPU, banda di rete e durata di esecuzione per applicazione/utente (storico 30--60 giorni). \\
+\bottomrule
+\end{tabularx}}
+\par\vspace{4pt}
+\subsection{File LNK, Jump Lists e Recycle Bin}
+
+\begin{itemize}
+  \item \textbf{LNK (Shortcut Files)} (\texttt{\%APPDATA\%\textbackslash{}Microsoft\textbackslash{}Windows\textbackslash{}Recent\textbackslash{}*.lnk}): creati automaticamente quando un utente apre un file. Contengono percorso originale, timestamp del target, \textbf{Volume Serial Number} e \textbf{MAC address} (nel NetBIOS/Tracker block).
+  \item \textbf{Jump Lists} (\texttt{\%APPDATA\%\textbackslash{}Microsoft\textbackslash{}Windows\textbackslash{}Recent\textbackslash{}AutomaticDestinations\textbackslash{}}): file OLE/Compound contenenti una raccolta di LNK associati a uno specifico \texttt{AppID} (es. Excel, Notepad, RDP).
+  \item **Recycle Bin (\texttt{C:\textbackslash{}\$Recycle.Bin\textbackslash{}<SID>\textbackslash{}})**: su Windows Vista/7/10/11 ogni file eliminato genera due file:
+  \item **\texttt{\$R<6-char>.<ext>}**: il contenuto originale del file.
+  \item **\texttt{\$I<6-char>.<ext>}**: i metadati (percorso originale, dimensione, timestamp esatto di eliminazione).
+\end{itemize}
+
+\section{3. Windows Event Logs (EVTX)}
+
+I log di Windows si trovano in \texttt{C:\textbackslash{}Windows\textbackslash{}System32\textbackslash{}winevt\textbackslash{}Logs\textbackslash{}*.evtx}. I canali primari sono \texttt{Security.evtx}, \texttt{System.evtx}, \texttt{Application.evtx}, \texttt{Microsoft-Windows-PowerShell\%4Operational.evtx} e \texttt{Sysmon}.
+
+\subsection{Event ID Fondamentali per l'Esame CHFI}
+
+\par\vspace{4pt}
+{\footnotesize
+\begin{tabularx}{\textwidth}{>{\raggedright\arraybackslash}p{0.24\textwidth} >{\raggedright\arraybackslash}p{0.28\textwidth} >{\raggedright\arraybackslash}X}
+\toprule
+\textbf{Event ID} & \textbf{Log} & \textbf{Significato Forense} \\
+\midrule
+\textbf{4624} & Security & Logon riuscito (verificare \textbf{Logon Type}: \texttt{2}=Interactive, \texttt{3}=Network, \texttt{10}=RDP). \\
+\textbf{4625} & Security & Logon fallito (rilevazione brute-force / password spraying). \\
+\textbf{4672} & Security & Assegnazione privilegi speciali a nuovo logon (es. \texttt{SeDebugPrivilege}). \\
+\textbf{4688} & Security & Creazione nuovo processo (con command line se abilitata l'audit policy). \\
+\textbf{4720 / 4726} & Security & Creazione / eliminazione di un account utente locale. \\
+\textbf{1102} & Security & \textbf{Audit Log Cleared} (indicatore primario di anti-forensics). \\
+\textbf{7045} & System & Installazione di un nuovo servizio Windows (tecnica comune di persistenza). \\
+\textbf{4104} & PowerShell & \textit{Script Block Logging}: registra il contenuto completo (anche deoffuscato) degli script PowerShell eseguiti. \\
+\bottomrule
+\end{tabularx}}
+\par\vspace{4pt}
+\begin{lstlisting}
+# Parsing di file EVTX su workstation Linux forense (es. con python-evtx o chainsaw)
+evtx_dump.py Security.evtx | grep -E "EventID>4624|EventID>1102" -A 15
+\end{lstlisting}
+
+\section{4. Linux Forensics}
+
+Su sistemi Linux, gran parte delle evidenze risiede in file di testo, database binari di logging e pseudo-filesystem live (\texttt{/proc}).
+
+\subsection{Artefatti Linux Essenziali}
+
+\par\vspace{4pt}
+{\footnotesize
+\begin{tabularx}{\textwidth}{>{\raggedright\arraybackslash}p{0.24\textwidth} >{\raggedright\arraybackslash}p{0.28\textwidth} >{\raggedright\arraybackslash}X}
+\toprule
+\textbf{Categoria} & \textbf{Percorso / Comando} & \textbf{Contenuto Forense} \\
+\midrule
+\textbf{Log Autenticazione} & \texttt{/var/log/auth.log} (Debian/Ubuntu) / \texttt{/var/log/secure} (RHEL) & Login SSH, uso di \texttt{sudo}, creazioni utenti, tentativi falliti. \\
+\textbf{Login Binari} & \texttt{/var/log/wtmp}, \texttt{/var/log/btmp}, \texttt{/var/log/lastlog} & Storico login (\texttt{last}), login falliti (\texttt{lastb}), ultimo login per utente (\texttt{lastlog}). \\
+\textbf{Systemd Journal} & \texttt{/var/log/journal/} (\texttt{journalctl}) & Log strutturati binari del kernel e dei servizi (\texttt{journalctl -u ssh --since "2026-01-01"}). \\
+\textbf{Shell History} & \texttt{\textasciitilde{}/.bash\_history}, \texttt{\textasciitilde{}/.zsh\_history} & Comandi eseguiti dall'utente (attenzione a \texttt{unset HISTFILE} o \texttt{HISTSIZE=0}). \\
+\textbf{Persistenza} & \texttt{/etc/crontab}, \texttt{/var/spool/cron/crontabs/}, \texttt{/etc/systemd/system/}, \texttt{\textasciitilde{}/.ssh/authorized\_keys} & Job pianificati, servizi malevoli, chiavi SSH aggiunte. \\
+**Live Triage (\texttt{/proc})** & \texttt{/proc/<PID>/exe}, \texttt{/proc/<PID>/cmdline}, \texttt{/proc/<PID>/maps} & Binario eseguito (anche se eliminato da disco: link marcato \texttt{(deleted)}), argomenti, librerie caricate. \\
+\bottomrule
+\end{tabularx}}
+\par\vspace{4pt}
+\begin{lstlisting}
+# Comandi di triage Linux su sistema live o immagine montata in sola lettura
+last -f /mnt/evidence/var/log/wtmp -F
+lastb -f /mnt/evidence/var/log/btmp -F
+journalctl -D /mnt/evidence/var/log/journal --no-pager -p err..emerg
+
+# Ricerca di file modificati nelle ultime 48 ore o con bit SUID anomali
+find /mnt/evidence -type f -mtime -2 -ls 2>/dev/null
+find /mnt/evidence -perm -4000 -type f 2>/dev/null
+\end{lstlisting}
+
+\section{5. macOS Forensics}
+
+macOS combina fondamenta BSD/Unix con formati proprietari Apple (\textbf{Plist}, \textbf{SQLite}, \textbf{Unified Logs}).
+
+\begin{itemize}
+  \item **Property Lists (\texttt{.plist})**: file XML o binari (\texttt{plutil -p file.plist}) che memorizzano configurazioni di sistema e applicazioni.
+  \item \textbf{Unified Logging} (\texttt{/var/db/diagnostics/}, \texttt{/var/db/uuidtext/}): formato binario compresso \texttt{.tracev3} interrogabile tramite \texttt{log show --predicate '...'}.
+  \item \textbf{FSEvents} (\texttt{/.fseventsd/}): registri compressi gzip delle modifiche al file system (creazioni, spostamenti, eliminazioni) utili per la ricostruzione della timeline.
+  \item \textbf{Persistenza macOS}:
+  \item \texttt{/Library/LaunchDaemons/} (eseguiti come \texttt{root} all'avvio)
+  \item \texttt{/Library/LaunchAgents/} e \texttt{\textasciitilde{}/Library/LaunchAgents/} (eseguiti al login utente)
+  \item \textbf{Quarantine Events} (\texttt{\textasciitilde{}/Library/Preferences/com.apple.LaunchServices.QuarantineEventsV2}): database SQLite che traccia tutti i file scaricati da Internet (URL sorgente, timestamp, applicazione usata).
+  \item \textbf{Spotlight} (\texttt{/.Spotlight-V100/}): indice ricco di metadati anche per file successivamente eliminati.
+\end{itemize}
+
+\begin{profbox}{Nota Accademica}
+\textbf{Trappola d'esame}: In Windows, la cancellazione del log di sicurezza genera l'Event ID \textbf{1102} (in \texttt{Security.evtx}), mentre la cancellazione del log di sistema genera l'Event ID \textbf{104} (in \texttt{System.evtx}). Non confondere i due codici.
+\end{profbox}
+
+
+\end{document}

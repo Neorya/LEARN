@@ -1,0 +1,477 @@
+\documentclass[aspectratio=169,10pt]{beamer}
+\usetheme{Madrid}
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage[italian]{babel}
+\usepackage{lmodern}
+\usepackage{booktabs}
+\usepackage{tabularx}
+\usepackage{array}
+\usepackage{xcolor}
+\usepackage{listings}
+
+\definecolor{navy}{HTML}{0F172A}
+\definecolor{academicblue}{HTML}{1D4ED8}
+\definecolor{tealaccent}{HTML}{0F766E}
+\definecolor{warmorange}{HTML}{C2410C}
+\definecolor{softbg}{HTML}{F1F5F9}
+
+\setbeamercolor{palette primary}{bg=navy,fg=white}
+\setbeamercolor{palette secondary}{bg=academicblue,fg=white}
+\setbeamercolor{palette tertiary}{bg=tealaccent,fg=white}
+\setbeamercolor{structure}{fg=academicblue}
+\setbeamercolor{frametitle}{bg=navy,fg=white}
+\setbeamercolor{title}{bg=navy,fg=white}
+\setbeamercolor{block title}{bg=academicblue,fg=white}
+\setbeamercolor{block body}{bg=softbg,fg=black}
+\setbeamercolor{block title example}{bg=tealaccent,fg=white}
+\setbeamercolor{block title alerted}{bg=warmorange,fg=white}
+\setbeamertemplate{navigation symbols}{}
+
+\lstset{
+    basicstyle=\ttfamily\scriptsize,
+    backgroundcolor=\color{softbg},
+    frame=single,
+    rulecolor=\color{navy!25},
+    breaklines=true,
+    columns=fullflexible
+}
+
+\title[RHCE EX294 ANSIBLE --- Lez. 06]{Lezione 06: Capitolo 99 --- Deep Dive Tecnico, Internals, Matrici Decisionali e Scenari d'Esame EX294}
+\subtitle{Corso Universitario --- RHCE EX294 ANSIBLE}
+\author[Accademia LEARN]{Accademia LEARN}
+\institute[LEARN]{Materiale Didattico Ufficiale}
+\date{A.A. 2026/2027}
+
+\begin{document}
+
+\begin{frame}
+    \titlepage
+\end{frame}
+
+\begin{frame}{Agenda della Lezione 06}
+    \begin{enumerate}
+        \item 1. Internals e Architettura di Esecuzione (Diagrammi ASCII)
+        \item 2. Sintassi CLI Esatta con Flag Reali (Riferimento EX294)
+        \item 3. File di Configurazione Completi (Production / Exam-Hardened)
+        \item 4. Matrici Decisionali ("Quando usare X vs Y")
+        \item 5. Edge-Case Critici e Trappole d'Esame EX294 (Avanzate)
+        \item 6. Playbook di Troubleshooting Passo-Passo (5 Scenari Reali)
+    \end{enumerate}
+\end{frame}
+
+\begin{frame}[fragile,allowframebreaks]{Inquadramento e Obiettivi}
+Questo capitolo avanzato consolida gli \textbf{internals} di Ansible Automation Platform 2 (\texttt{ansible-core} 2.14+ e \texttt{ansible-navigator} su RHEL 9), la \textbf{sintassi CLI esatta con flag reali}, i \textbf{file di configurazione completi}, le \textbf{matrici decisionali} ("Quando usare X vs Y"), gli \textbf{edge-case critici} che fanno fallire il grader automatico e i \textbf{playbook di troubleshooting passo-passo}.\par\smallskip
+\end{frame}
+
+\begin{frame}[fragile,allowframebreaks]{1. Internals e Architettura di Esecuzione (Diagrammi ASCII)}
+\medskip\textbf{\textcolor{academicblue}{1.1 Pipeline Completa: \texttt{ansible-navigator} -> Podman EE -> OpenSSH -> \texttt{AnsiballZ}}}\par\smallskip
+\begin{lstlisting}
++---------------------------------------------------------------------------------+
+|                         CONTROL NODE (RHEL 9 - utente devops)                   |
+|                                                                                 |
+|  $ ansible-navigator run site.yml -m stdout                                     |
+|          |                                                                      |
+|          v                                                                      |
+|  [ansible-navigator] legge ./ansible-navigator.yml (o ANSIBLE_NAVIGATOR_CONFIG) |
+|          |                                                                      |
+|          +--> Avvia container Podman effimero dall'immagine EE                  |
+|               (es. utility.example.com/ee-supported-rhel8:latest)               |
+|               Mount automatici:                                                 |
+|                 - PWD (/home/devops/ansible) -> /home/devops/ansible (rw)       |
+|                 - SSH_AUTH_SOCK (se ssh-agent attivo) -> socket nel container   |
+|                 - volume-mounts custom (es. /usr/share/ansible/roles:ro,Z)      |
+|               +---------------------------------------------------------------+ |
+|               |        EXECUTION ENVIRONMENT (Container OCI / UBI)            | |
+# ...
+\end{lstlisting}
+\begin{exampleblock}{Nota Accademica}
+**Dettaglio critico su \texttt{pipelining = True}\textbf{: riduce drasticamente il numero di operazioni SSH per task evitando SFTP e file temporanei, }ma** richiede che in \texttt{/etc/sudoers} sui managed nodes \textbf{NON} sia attivo \texttt{Defaults requiretty} (su RHEL 9 \texttt{requiretty} è disabilitato di default, quindi \texttt{pipelining = True} funziona out-of-the-box e accelera molto i playbook durante l'esame!).
+\end{exampleblock}
+\medskip\textbf{\textcolor{academicblue}{1.2 Strategia di Esecuzione (\texttt{linear} vs \texttt{free} vs \texttt{serial})}}\par\smallskip
+\begin{lstlisting}
+STRATEGIA LINEAR (default) -- Tutti gli host completano Task 1 prima di iniziare Task 2:
+  node1: [Task 1]----[Task 2]----[Task 3]
+  node2: [Task 1]----[Task 2]----[Task 3]
+  node3: [Task 1]----[Task 2]----[Task 3]
+                     ^ barriera di sincronizzazione
+
+STRATEGIA FREE -- Ogni host procede indipendentemente senza attendere i piu' lenti:
+  node1: [Task 1]-[Task 2]-[Task 3]
+  node2: [Task 1]---------[Task 2]-[Task 3]
+  node3: [Task 1]-[Task 2]---------[Task 3]
+
+ROLLING UPDATE CON serial: 1 (o serial: "50%") -- Un batch alla volta completa TUTTO il play:
+  Batch 1 (node3): [Stop LB] -> [Update] -> [Start LB]
+  Batch 2 (node4):                                     [Stop LB] -> [Update] -> [Start LB]
+\end{lstlisting}
+\medskip\textbf{\textcolor{academicblue}{1.3 Internals di Ansible Vault (Formato File \texttt{1.1} e \texttt{1.2})}}\par\smallskip
+Un file cifrato con \texttt{ansible-vault} ha questa struttura esatta:\par\smallskip
+\begin{lstlisting}
+$ANSIBLE_VAULT;1.1;AES256            <-- Header v1.1 (senza vault-id)
+  oppure
+$ANSIBLE_VAULT;1.2;AES256;prod       <-- Header v1.2 (con vault-id 'prod')
+353162666134...                      <-- Hex-encoded payload contenente:
+                                         1. salt (32 byte random)
+                                         2. HMAC-SHA256 (32 byte, integrita' / tamper check)
+                                         3. ciphertext AES-256-CTR del plaintext
+\end{lstlisting}
+Internamente Ansible deriva \textbf{3 chiavi} dalla password tramite \textbf{PBKDF2-HMAC-SHA256} (10.000 iterazioni) usando il salt random:\par\smallskip
+\begin{enumerate}
+  \item \textbf{Chiave AES-256} (32 byte) per cifratura/decifratura in modalità \textbf{CTR}.
+  \item \textbf{Chiave HMAC-SHA256} (32 byte) per verificare l'integrità prima di decifrare (\textit{Encrypt-then-MAC}).
+  \item \textbf{IV / Nonce} (16 byte) per il contatore AES-CTR.
+\end{enumerate}
+\end{frame}
+
+\begin{frame}[fragile,allowframebreaks]{2. Sintassi CLI Esatta con Flag Reali (Riferimento EX294)}
+\medskip\textbf{\textcolor{academicblue}{2.1 \texttt{ansible-navigator} (Flag Principali e Pass-Through)}}\par\smallskip
+\par\vspace{4pt}
+{\scriptsize
+\begin{tabularx}{\textwidth}{>{\raggedright\arraybackslash}p{0.24\textwidth} >{\raggedright\arraybackslash}p{0.28\textwidth} >{\raggedright\arraybackslash}X}
+\toprule
+\textbf{Comando / Flag} & \textbf{Scopo Esatto} & \textbf{Esempio Reale} \\
+\midrule
+\texttt{run <pb.yml> -m stdout} & Esegue il playbook stampando l'output classico su stdout & \texttt{ansible-navigator run site.yml -m stdout} \\
+`--ee true\textbackslash{} & false` & Forza esecuzione dentro EE (\texttt{true}) o locale (\texttt{false}) \\
+\texttt{--eei <image>} & Specifica l'immagine Execution Environment & \texttt{ansible-navigator run site.yml --eei ee-supported-rhel8:latest} \\
+\texttt{--pp <policy>} & Pull policy (\texttt{always}, \texttt{missing}, \texttt{never}, \texttt{tag}) & \texttt{ansible-navigator run site.yml --pp never -m stdout} \\
+\texttt{--pae false} & Disabilita la generazione del file JSON artifact & \texttt{ansible-navigator run site.yml --pae false -m stdout} \\
+\texttt{--penv <VAR>} & Passa una variabile d'ambiente dall'host dentro l'EE & \texttt{ansible-navigator run site.yml --penv ANSIBLE\_VAULT\_PASSWORD\_FILE} \\
+\texttt{--senv <K=V>} & Imposta una variabile d'ambiente esplicita dentro l'EE & \texttt{ansible-navigator run site.yml --senv ANSIBLE\_STDOUT\_CALLBACK=yaml} \\
+\texttt{--eem <src:dest:opt>} & Monta un volume host dentro l'EE al volo & \texttt{ansible-navigator run site.yml --eem /usr/share/ansible/roles:/usr/share/ansible/roles:ro} \\
+\texttt{doc <fqcn> -m stdout} & Documentazione completa del modulo dentro l'EE & \texttt{ansible-navigator doc community.general.lvol -m stdout} \\
+\texttt{doc -t <type> <name>} & Doc per plugin non-modulo (\texttt{lookup}, \texttt{filter}, \texttt{callback}, \texttt{become}) & \texttt{ansible-navigator doc -t lookup file -m stdout} \\
+\bottomrule
+\end{tabularx}}
+\par\vspace{4pt}
+\begin{exampleblock}{Nota Accademica}
+**Passare flag di \texttt{ansible-playbook} ad \texttt{ansible-navigator}**: aggiungi \texttt{--} se c'è ambiguità, oppure passa direttamente i flag riconosciuti:\\ ```bash\\ ansible-navigator run site.yml -m stdout -- --syntax-check\\ ansible-navigator run site.yml -m stdout -- --check --diff --limit prod -vv\\ \texttt{`}
+\end{exampleblock}
+\medskip\textbf{\textcolor{academicblue}{2.2 \texttt{ansible-playbook}, \texttt{ansible-galaxy}, \texttt{ansible-vault}, \texttt{ansible-config}}}\par\smallskip
+\begin{lstlisting}
+# --- ansible-playbook ---
+ansible-playbook site.yml --syntax-check                    # Valida YAML + moduli (non esegue)
+ansible-playbook site.yml --list-hosts                      # Mostra gli host target per ogni play
+ansible-playbook site.yml --list-tasks                      # Mostra tutti i task (inclusi import_*)
+ansible-playbook site.yml --list-tags                       # Mostra tutti i tag disponibili
+ansible-playbook site.yml --check --diff                    # Dry-run + diff testuale dei file
+ansible-playbook site.yml --limit 'prod:!node4.example.com' # Restringe l'esecuzione a un subset
+ansible-playbook site.yml --tags "selinux,firewall"         # Esegue solo i task con quei tag
+ansible-playbook site.yml --skip-tags "packages"            # Salta i task con quel tag
+ansible-playbook site.yml --start-at-task="Montare /mnt/data" # Riparte da un task specifico
+ansible-playbook site.yml --step                            # Chiede conferma [y/n/c] per ogni task
+ansible-playbook site.yml --force-handlers                  # Esegue handler notificati anche se un ta...
+ansible-playbook site.yml -e "http_port=8080" -e @vars.yml  # Extra vars (precedenza MASSIMA)
+ansible-playbook site.yml --vault-id dev@dev_pass.txt --vault-id prod@prod_pass.txt
+ansible-playbook site.yml -vvv                              # Debug connessione SSH e payload moduli
+
+# ...
+\end{lstlisting}
+\end{frame}
+
+\begin{frame}[fragile,allowframebreaks]{3. File di Configurazione Completi (Production / Exam-Hardened)}
+\medskip\textbf{\textcolor{academicblue}{3.1 \texttt{ansible.cfg} Ottimizzato per EX294}}\par\smallskip
+\begin{lstlisting}
+[defaults]
+inventory = ./inventory
+remote_user = devops
+roles_path = ./roles:/usr/share/ansible/roles:/etc/ansible/roles
+collections_path = ./collections:/usr/share/ansible/collections
+host_key_checking = False
+ask_pass = False
+forks = 10
+timeout = 30
+gathering = smart
+fact_caching = jsonfile
+fact_caching_connection = /tmp/ansible_fact_cache
+fact_caching_timeout = 3600
+# stdout_callback = yaml              # Output YAML leggibile per debug (opzionale)
+# vault_password_file = ./secret.txt  # Decommentare solo se tutti i file usano la stessa password
+
+# ...
+\end{lstlisting}
+\begin{exampleblock}{Nota Accademica}
+**Attenzione a \texttt{gathering = smart} + \texttt{fact\_caching}**: velocizza enormemente i re-run ripetuti, ma se modifichi dischi/LVM o aggiungi custom facts durante la stessa sessione, ricordati di forzare il refresh con \texttt{--flush-cache} (o lascia \texttt{gathering = implicit}, il default, in esame così ogni run rilegge sempre i facts freschi!).
+\end{exampleblock}
+\medskip\textbf{\textcolor{academicblue}{3.2 \texttt{ansible-navigator.yml} Completo per Ambiente Offline con Mount \& Variabili}}\par\smallskip
+\begin{lstlisting}
+---
+ansible-navigator:
+  ansible:
+    config:
+      path: ./ansible.cfg
+    inventory:
+      entries:
+        - ./inventory
+    playbook:
+      path: ./site.yml
+  execution-environment:
+    container-engine: podman
+    enabled: true
+    image: utility.lab.example.com/ee-supported-rhel8:latest
+    pull:
+      policy: missing
+# ...
+\end{lstlisting}
+\end{frame}
+
+\begin{frame}[fragile,allowframebreaks]{4. Matrici Decisionali ("Quando usare X vs Y")}
+\medskip\textbf{\textcolor{academicblue}{4.1 \texttt{import\_*} vs \texttt{include\_*} vs \texttt{roles:}}}\par\smallskip
+\par\vspace{4pt}
+{\scriptsize
+\begin{tabularx}{\textwidth}{>{\raggedright\arraybackslash}p{0.20\textwidth} >{\raggedright\arraybackslash}p{0.22\textwidth} >{\raggedright\arraybackslash}p{0.24\textwidth} >{\raggedright\arraybackslash}X}
+\toprule
+\textbf{Criterio} & \textbf{\texttt{roles:} (play-level)} & \textbf{\texttt{import\_role} / \texttt{import\_tasks} (statico)} & \textbf{\texttt{include\_role} / \texttt{include\_tasks} (dinamico)} \\
+\midrule
+\textbf{Momento di valutazione} & Parsing-time & Parsing-time (pre-processato) & Runtime (durante l'esecuzione del play) \\
+\textbf{Ordine nel play} & Sempre \textbf{prima} di \texttt{tasks:} & Esattamente dove lo posizioni in \texttt{tasks:} & Esattamente dove lo posizioni in \texttt{tasks:} \\
+**Supporta \texttt{loop:}** & No & \textbf{NO} (errore di sintassi!) & \textbf{SÌ} \\
+\textbf{Nome da variabile dinamica} & Limitato & \textbf{NO} (non vede hostvars/facts) & \textbf{SÌ} (es. \texttt{name: "\{\{ ansible\_facts['os\_family'] \}\}.yml"}) \\
+**Comportamento di \texttt{when:}** & Applicato a ogni task del ruolo & Copiato su \textbf{ogni singolo task} importato & Valutato \textbf{una sola volta} per decidere se includere \\
+**Comportamento di \texttt{tags:}** & Applicato a ogni task & Propagato a tutti i task importati & Applicato \textbf{solo} all'include (usa \texttt{apply: \{ tags: [...] \}} per propagare!) \\
+**Visibile con \texttt{--list-tasks}** & Sì & Sì & No (solo il task \texttt{include\_*}) \\
+\textbf{Notifica handler interni} & Sì & Sì & Solo dopo che l'include è stato eseguito \\
+\bottomrule
+\end{tabularx}}
+\par\vspace{4pt}
+\medskip\textbf{\textcolor{academicblue}{4.2 Moduli per Gestione File: \texttt{copy} vs \texttt{template} vs \texttt{lineinfile} vs \texttt{blockinfile} vs \texttt{replace}}}\par\smallskip
+\par\vspace{4pt}
+{\scriptsize
+\begin{tabularx}{\textwidth}{>{\raggedright\arraybackslash}p{0.24\textwidth} >{\raggedright\arraybackslash}p{0.28\textwidth} >{\raggedright\arraybackslash}X}
+\toprule
+\textbf{Modulo} & \textbf{Caso d'Uso Ottimale} & \textbf{Idempotenza / Rischi} \\
+\midrule
+**\texttt{copy}** & File statici o brevi stringhe (\texttt{content:}) gestiti integralmente & 100\% idempotente (checksum SHA1); sovrascrive tutto il file \\
+**\texttt{template}** & File di configurazione completi con variabili, cicli \texttt{for}, \texttt{if} & 100\% idempotente; usa \texttt{validate:} per \texttt{sshd}, \texttt{httpd}, \texttt{visudo} \\
+**\texttt{lineinfile}** & Modificare \textbf{una singola riga} in un file di sistema (\texttt{/etc/ssh/sshd\_config}, \texttt{/etc/sysctl.conf}) & Richiede \texttt{regexp:} preciso (es. \texttt{\^{}\#?Param\textbackslash{}s+}); modifica \textbf{solo l'ultima} riga che matcha! \\
+**\texttt{blockinfile}** & Gestire un \textbf{blocco multi-riga} in un file condiviso & Usa \texttt{marker:} univoci (\texttt{\# \{mark\} NOME BLOCCO}) se inserisci più blocchi nello stesso file! \\
+**\texttt{replace}** & Sostituire \textbf{tutte le occorrenze} di un pattern regex in un file & A differenza di \texttt{lineinfile}, sostituisce ogni match nel file \\
+\bottomrule
+\end{tabularx}}
+\par\vspace{4pt}
+\medskip\textbf{\textcolor{academicblue}{4.3 Esecuzione Comandi: \texttt{command} vs \texttt{shell} vs \texttt{raw} vs \texttt{script}}}\par\smallskip
+\par\vspace{4pt}
+{\scriptsize
+\begin{tabularx}{\textwidth}{>{\raggedright\arraybackslash}p{0.20\textwidth} >{\raggedright\arraybackslash}p{0.22\textwidth} >{\raggedright\arraybackslash}p{0.24\textwidth} >{\raggedright\arraybackslash}X}
+\toprule
+\textbf{Modulo} & \textbf{Usa \texttt{/bin/sh}?} & \textbf{Richiede Python sul target?} & \textbf{Quando usarlo} \\
+\midrule
+**\texttt{ansible.builtin.command}** & No & Sì & Default sicuro per comandi semplici (nessun rischio shell injection). Usa \texttt{creates:} / \texttt{removes:} / \texttt{changed\_when:} per idempotenza. \\
+**\texttt{ansible.builtin.shell}** & Sì & Sì & Solo quando servono pipe (`\textbackslash{} \\
+**\texttt{ansible.builtin.raw}** & Sì (SSH diretto) & \textbf{NO} & Bootstrap di sistemi privi di Python 3 (es. installare \texttt{python3} prima di eseguire moduli normali) o apparati di rete. \\
+**\texttt{ansible.builtin.script}** & Sì & \textbf{NO} & Trasferisce uno script locale dal Control Node e lo esegue sul Managed Node in un solo passo (senza copiarlo prima). \\
+\bottomrule
+\end{tabularx}}
+\par\vspace{4pt}
+\medskip\textbf{\textcolor{academicblue}{4.4 \texttt{delegate\_to: localhost} vs \texttt{hosts: localhost} (\texttt{connection: local})}}\par\smallskip
+\par\vspace{4pt}
+{\scriptsize
+\begin{tabularx}{\textwidth}{>{\raggedright\arraybackslash}p{0.24\textwidth} >{\raggedright\arraybackslash}p{0.28\textwidth} >{\raggedright\arraybackslash}X}
+\toprule
+\textbf{Aspetto} & \textbf{\texttt{delegate\_to: localhost} (in un play su \texttt{webservers})} & \textbf{Play separato con \texttt{hosts: localhost}} \\
+\midrule
+\textbf{Numero di esecuzioni} & Eseguito \textbf{una volta per ogni host} nel play (salvo \texttt{run\_once: true}) & Eseguito \textbf{una sola volta} su \texttt{localhost} \\
+\textbf{Contesto variabili} & Vede \texttt{inventory\_hostname}, \texttt{ansible\_facts} e \texttt{host\_vars} dell'host remoto corrente! & Vede solo le variabili di \texttt{localhost} (devi usare \texttt{hostvars[h]} per altri host) \\
+**\texttt{become:} ereditato** & \textbf{ATTENZIONE!} Eredita \texttt{become: true} dal play (tenta \texttt{sudo} sul Control Node!). Aggiungi \texttt{become: false} sul task! & Puoi impostare \texttt{become: false} a livello di play \\
+\textbf{Caso d'uso tipico} & Registrare ogni nodo su un API/LB centrale, o scrivere un report per-host sul control node & Test finale \texttt{uri} in loop su \texttt{groups['webservers']} \\
+\bottomrule
+\end{tabularx}}
+\par\vspace{4pt}
+\medskip\textbf{\textcolor{academicblue}{4.5 Gestione Errori: \texttt{ignore\_errors} vs \texttt{failed\_when} vs \texttt{block/rescue/always} vs \texttt{any\_errors\_fatal}}}\par\smallskip
+\par\vspace{4pt}
+{\scriptsize
+\begin{tabularx}{\textwidth}{>{\raggedright\arraybackslash}p{0.20\textwidth} >{\raggedright\arraybackslash}p{0.22\textwidth} >{\raggedright\arraybackslash}p{0.24\textwidth} >{\raggedright\arraybackslash}X}
+\toprule
+\textbf{Meccanismo} & \textbf{Livello} & \textbf{Effetto} & \textbf{Quando usarlo in EX294} \\
+\midrule
+**\texttt{failed\_when:}** & Task & Ridefinisce cosa costituisce un fallimento (es. \texttt{rc not in [0, 2]}) & Comandi che restituiscono exit code non-zero legittimi (es. \texttt{grep} rc=1) \\
+**\texttt{ignore\_errors: true}** & Task & Ignora il fallimento e prosegue (ma il task resta rosso nel recap \texttt{ignored=1}) & Solo per probe opzionali dove non serve un'azione di fallback \\
+**\texttt{block} / \texttt{rescue} / \texttt{always}** & Blocco di task & Intercetta il fallimento di \texttt{block}, esegue fallback in \texttt{rescue} (azzera lo stato failed!), esegue sempre \texttt{always} & \textbf{Obbligatorio} per LVM con fallback dimensione (1500m -> 800m) o recovery strutturato \\
+**\texttt{any\_errors\_fatal: true}** & Play / Block & Se 1 solo host fallisce, ferma l'intero play su tutti gli host & Deploy critici all-or-nothing (es. cluster database) \\
+**\texttt{max\_fail\_percentage: 20}** & Play & Ferma il play se fallisce più del 20\% degli host & Rolling update con \texttt{serial:} su farm web \\
+\bottomrule
+\end{tabularx}}
+\par\vspace{4pt}
+\end{frame}
+
+\begin{frame}[fragile,allowframebreaks]{5. Edge-Case Critici e Trappole d'Esame EX294 (Avanzate)}
+\medskip\textbf{\textcolor{academicblue}{Edge-Case 1: Idempotenza del Pattern LVM \texttt{block/rescue} (1500m -> 800m) al Secondo Run!}}\par\smallskip
+Analizziamo esattamente cosa accade su un nodo il cui VG \texttt{research} è grande \textbf{1000 MiB} quando riesegui \texttt{lv.yml} una seconda volta:\par\smallskip
+\begin{enumerate}
+  \item \textbf{Primo run}: \texttt{block} tenta \texttt{lvol: \{ vg: research, lv: data, size: 1500m \}} -> \textbf{FAIL} (spazio insufficiente) -> entra in \texttt{rescue} -> crea \texttt{data} da \textbf{800m} (\texttt{changed}) -> \texttt{always} formatta \texttt{ext4} (\texttt{changed}) e monta su \texttt{/mnt/data} (\texttt{changed}).
+  \item \textbf{Secondo run}: \texttt{block} tenta di nuovo \texttt{lvol: \{ vg: research, lv: data, size: 1500m \}} -> vede che \texttt{data} esiste già ma è 800m, quindi tenta \texttt{lvextend} a 1500m -> \textbf{FAIL} -> entra in \texttt{rescue} -> \texttt{lvol} vede che \texttt{data} è già 800m -> riporta **\texttt{ok}** (\texttt{changed=0}) -> \texttt{always}: \texttt{filesystem} vede che è già \texttt{ext4} (\texttt{ok}), \texttt{mount} vede che è già montato (\texttt{ok})!
+  \item \textbf{TRAPPOLA}: se al contrario il nodo aveva spazio per 1500m e crei per sbaglio \texttt{rescue} con \texttt{shrink: true} o se usi \texttt{resizefs: true} in modo improprio, rischi di troncare il filesystem! Inoltre, se il task dice *"se \texttt{research} ha abbastanza spazio crea 1500m, altrimenti 800m"*, puoi anche evitare il rosso di \texttt{rescue} al secondo run controllando preventivamente \texttt{ansible\_facts['lvm']['vgs']['research']['size\_g'] | float} (ma attenzione: se la traccia richiede \textbf{esplicitamente} il messaggio \texttt{"Could not create logical volume of that size"}, il pattern \texttt{block}/\texttt{rescue} è quello esatto richiesto dal grader!).
+\end{enumerate}
+\medskip\textbf{\textcolor{academicblue}{Edge-Case 2: \texttt{community.general.filesystem} con \texttt{resizefs: true} (XFS vs ext4)}}\par\smallskip
+\begin{itemize}
+  \item Se estendi un Logical Volume esistente con \texttt{lvol} (es. da 500m a 1000m), il filesystem al suo interno \textbf{non} si espande automaticamente a meno che tu non imposti:
+  \item \texttt{resizefs: true} dentro \texttt{community.general.lvol} (consigliato: chiama \texttt{lvextend -r}), oppure
+  \item \texttt{resizefs: true} dentro \texttt{community.general.filesystem}.
+  \item \textbf{Trappola XFS}: \texttt{xfs\_growfs} funziona \textbf{solo se il filesystem è montato}! E XFS \textbf{non può mai essere ridotto} (\texttt{shrink} fallisce sempre su XFS).
+\end{itemize}
+\medskip\textbf{\textcolor{academicblue}{Edge-Case 3: \texttt{ansible-navigator} e Percorsi Esterni al Project Directory}}\par\smallskip
+Quando \texttt{execution-environment.enabled: true}, \texttt{ansible-navigator} monta nel container Podman **solo la directory corrente (\texttt{\$PWD})** (più eventuali \texttt{volume-mounts}).\par\smallskip
+\begin{itemize}
+  \item \textbf{Trappola}: se metti \texttt{vault\_password\_file = /tmp/secret.txt} oppure \texttt{private\_key\_file = /home/devops/.ssh/custom\_key} fuori da \texttt{\$PWD}, il processo \texttt{ansible-playbook} \textbf{dentro il container} non vede \texttt{/tmp/secret.txt} e fallisce con \texttt{FileNotFoundError}!
+  \item \textbf{Soluzione}: tieni sempre \texttt{secret.txt}, \texttt{inventory}, \texttt{ansible.cfg}, \texttt{roles/} e \texttt{collections/} \textbf{dentro la directory di progetto} (es. \texttt{/home/devops/ansible/}), e usa \texttt{ssh-agent} (\texttt{eval \$(ssh-agent) \&\& ssh-add}) oppure monta i path extra via \texttt{volume-mounts} in \texttt{ansible-navigator.yml}.
+\end{itemize}
+\medskip\textbf{\textcolor{academicblue}{Edge-Case 4: \texttt{password\_hash('sha512', salt)} --- Regola Caratteri del Salt}}\par\smallskip
+In Linux (\texttt{crypt(3)}), il salt per SHA-512 accetta \textbf{esclusivamente} caratteri nell'insieme \texttt{[./A-Za-z0-9]} (massimo 16 caratteri).\par\smallskip
+\begin{itemize}
+  \item Se passi un \texttt{item.name} contenente un trattino \texttt{-} o underscore \texttt{\_} direttamente come salt (\texttt{password\_hash('sha512', item.name)}), Ansible **fallisce con \texttt{ValueError: invalid characters in salt}**!
+  \item \textbf{Soluzione 100\% sicura e idempotente}:
+\end{itemize}
+\begin{lstlisting}
+  password: "{{ pw_developer | password_hash('sha512', item.name | hash('sha256') | truncate(16, true,...
+\end{lstlisting}
+Poiché \texttt{hash('sha256')} produce solo esadecimale \texttt{[0-9a-f]}, è sempre valido e 100\% deterministico per ogni utente.\par\smallskip
+\medskip\textbf{\textcolor{academicblue}{Edge-Case 5: \texttt{blockinfile} Multipli sullo Stesso File}}\par\smallskip
+Se usi due task \texttt{ansible.builtin.blockinfile} sullo stesso file (es. \texttt{/etc/hosts}) senza cambiare \texttt{marker:}, il \textbf{secondo task sovrascrive il blocco del primo} perché entrambi usano il marker predefinito \texttt{\# BEGIN ANSIBLE MANAGED BLOCK}!\par\smallskip
+\begin{itemize}
+  \item \textbf{Soluzione}: specifica sempre un marker unico per ciascun blocco:
+\end{itemize}
+\begin{lstlisting}
+  marker: "# {mark} ANSIBLE MANAGED BLOCK - APP_SERVERS"
+\end{lstlisting}
+\medskip\textbf{\textcolor{academicblue}{Edge-Case 6: \texttt{ansible.posix.selinux} da \texttt{disabled} a \texttt{enforcing}}}\par\smallskip
+Se un nodo ha SELinux completamente \texttt{disabled}, cambiare \texttt{/etc/selinux/config} in \texttt{enforcing} \textbf{non} attiva SELinux live: richiede un \textbf{reboot} (e relabel del filesystem). Il modulo \texttt{ansible.posix.selinux} restituisce \texttt{reboot\_required: true} nel valore registrato:\par\smallskip
+\begin{lstlisting}
+- name: Impostare SELinux enforcing
+  ansible.posix.selinux:
+    policy: targeted
+    state: enforcing
+  register: selinux_status
+
+- name: Riavviare se richiesto da SELinux
+  ansible.builtin.reboot:
+    reboot_timeout: 300
+  when: selinux_status.reboot_required
+\end{lstlisting}
+\medskip\textbf{\textcolor{academicblue}{Edge-Case 7: \texttt{ansible.builtin.cron} --- User Crontab vs \texttt{/etc/cron.d/}}}\par\smallskip
+\begin{itemize}
+  \item **Senza \texttt{cron\_file:}**: scrive nella crontab personale dell'utente (\texttt{/var/spool/cron/<user>}), verificabile con \texttt{crontab -l -u <user>}.
+  \item **Con \texttt{cron\_file: myjob}**: scrive in \texttt{/etc/cron.d/myjob} (richiede \texttt{user:} obbligatorio!).
+  \item \textbf{Trappola d'esame}: leggi attentamente la traccia! Se dice \textit{"a cron job for user natasha"} senza nominare \texttt{/etc/cron.d}, \textbf{NON} usare \texttt{cron\_file}, altrimenti \texttt{crontab -l -u natasha} risulterà vuoto!
+\end{itemize}
+\end{frame}
+
+\begin{frame}[fragile,allowframebreaks]{6. Playbook di Troubleshooting Passo-Passo (5 Scenari Reali)}
+\medskip\textbf{\textcolor{academicblue}{Scenario 1: \texttt{UNREACHABLE! Failed to connect to the host via ssh}}}\par\smallskip
+\begin{enumerate}
+  \item \textbf{Isola SSH fuori da Ansible}:
+\end{enumerate}
+\begin{lstlisting}
+   ssh -vvv -i ~/.ssh/id_ed25519 devops@node1.example.com 'id'
+\end{lstlisting}
+\begin{enumerate}
+  \item **Verifica quale \texttt{ansible.cfg} e quale utente sta usando Ansible**:
+\end{enumerate}
+\begin{lstlisting}
+   ansible --version
+   ansible-config dump --only-changed | grep -E 'REMOTE_USER|HOST_KEY|PRIVATE_KEY|BECOME'
+\end{lstlisting}
+\begin{enumerate}
+  \item **Se usi \texttt{ansible-navigator} con EE**: controlla che \texttt{ssh-agent} sia attivo e contenga la chiave:
+\end{enumerate}
+\begin{lstlisting}
+   echo "$SSH_AUTH_SOCK"
+   ssh-add -l
+   # Se vuoto:
+   eval "$(ssh-agent -s)" && ssh-add ~/.ssh/id_ed25519
+\end{lstlisting}
+\begin{enumerate}
+  \item \textbf{Controlla permessi directory progetto}: \texttt{ls -ld .} --- se mostra \texttt{drwxrwxrwx} (world-writable), Ansible sta ignorando \texttt{./ansible.cfg}! Correggi con \texttt{chmod 0755 .}.
+\end{enumerate}
+\medskip\textbf{\textcolor{academicblue}{Scenario 2: \texttt{ERROR! couldn't resolve module/action 'community.general.lvol'}}}\par\smallskip
+\begin{enumerate}
+  \item **Verifica le collections installate e il \texttt{collections\_path}**:
+\end{enumerate}
+\begin{lstlisting}
+   ansible-galaxy collection list
+   ansible-config dump --only-changed | grep COLLECTIONS_PATHS
+\end{lstlisting}
+\begin{enumerate}
+  \item **Se usi \texttt{ansible-navigator} con EE**: controlla quali collections vede l'EE (potrebbero essere diverse da quelle sull'host!):
+\end{enumerate}
+\begin{lstlisting}
+   ansible-navigator collections -m stdout
+\end{lstlisting}
+\begin{enumerate}
+  \item \textbf{Correggi}: installa la collection dentro \texttt{./collections} (montata automaticamente nell'EE) e assicurati che \texttt{ansible.cfg} contenga \texttt{collections\_path = ./collections:/usr/share/ansible/collections}.
+\end{enumerate}
+\medskip\textbf{\textcolor{academicblue}{Scenario 3: \texttt{ERROR! Decryption failed (no vault secrets were found that could decrypt)}}}\par\smallskip
+\begin{enumerate}
+  \item \textbf{Controlla l'header del file cifrato}:
+\end{enumerate}
+\begin{lstlisting}
+   head -n 1 locker.yml
+   # Se e' $ANSIBLE_VAULT;1.2;AES256;prod -> richiede --vault-id prod@<file> (o password corretta)
+\end{lstlisting}
+\begin{enumerate}
+  \item \textbf{Verifica i permessi e i caratteri invisibili del file password}:
+\end{enumerate}
+\begin{lstlisting}
+   ls -l secret.txt          # Deve essere -rw------- (0600), MAI +x!
+   cat -A secret.txt         # Controlla che non ci siano spazi extra (es. "password $")
+\end{lstlisting}
+\begin{enumerate}
+  \item \textbf{Testa la decifratura isolata}:
+\end{enumerate}
+\begin{lstlisting}
+   ansible-vault view --vault-password-file=secret.txt locker.yml
+\end{lstlisting}
+\medskip\textbf{\textcolor{academicblue}{Scenario 4: Il Playbook Riporta \texttt{changed > 0} al Secondo Run (Non Idempotente)}}\par\smallskip
+\begin{enumerate}
+  \item **Esegui con \texttt{--diff -vv}** per vedere esattamente quale riga o parametro sta cambiando:
+\end{enumerate}
+\begin{lstlisting}
+   ansible-playbook site.yml --diff -vv
+\end{lstlisting}
+\begin{enumerate}
+  \item \textbf{Cause più frequenti e fix immediati}: - \texttt{ansible.builtin.user} con \texttt{password\_hash('sha512')} senza salt -> aggiungi salt deterministico (\texttt{item.name | hash('sha256') | truncate(16, true, '')}). - \texttt{ansible.builtin.command} / \texttt{shell} senza \texttt{creates:} / \texttt{removes:} / \texttt{changed\_when:} -> aggiungi \texttt{changed\_when: false} (se read-only) o \texttt{creates: /path/output}. - \texttt{ansible.builtin.lineinfile} con \texttt{regexp:} che non matcha la \texttt{line:} inserita -> allinea la regex affinché matchi sia lo stato iniziale che quello finale. - \texttt{ansible.builtin.file} o \texttt{copy} in conflitto con un altro task sullo stesso file (due task che riscrivono lo stesso file con permessi/contenuto diversi!).
+\end{enumerate}
+\medskip\textbf{\textcolor{academicblue}{Scenario 5: Apache (\texttt{httpd}) Restituisce \texttt{403 Forbidden} o Non Si Avvia su Porta Custom (SELinux)}}\par\smallskip
+\begin{enumerate}
+  \item \textbf{Verifica audit log AVC sul managed node}:
+\end{enumerate}
+\begin{lstlisting}
+   ansible webservers -m shell -a 'ausearch -m avc -ts recent | tail -n 20' -b
+\end{lstlisting}
+\begin{enumerate}
+  \item **Caso A --- DocumentRoot custom (\texttt{/webdev} -> \texttt{403 Forbidden})**:
+\end{enumerate}
+\begin{lstlisting}
+   ansible webservers -m command -a 'ls -ldZ /webdev /webdev/index.html' -b
+   ansible webservers -m command -a 'semanage fcontext -l -C' -b
+\end{lstlisting}
+Se il tipo non è \texttt{httpd\_sys\_content\_t}, applica \texttt{community.general.sefcontext} su \texttt{'/webdev(/.*)?'} **seguito da \texttt{restorecon -Rv /webdev}**.\par\smallskip
+\begin{enumerate}
+  \item **Caso B --- Porta custom (\texttt{8082/tcp} -> \texttt{Permission denied: AH00072: make\_sock})**:
+\end{enumerate}
+\begin{lstlisting}
+   ansible webservers -m command -a 'semanage port -l | grep http_port_t' -b
+\end{lstlisting}
+Aggiungi la porta con \texttt{community.general.seport}:\par\smallskip
+\begin{lstlisting}
+   - name: Consentire porta 8082/tcp a HTTPD in SELinux
+     community.general.seport:
+       ports: 8082
+       proto: tcp
+       setype: http_port_t
+       state: present
+\end{lstlisting}
+E apri anche \texttt{8082/tcp} su \texttt{ansible.posix.firewalld} con \texttt{permanent: true} e \texttt{immediate: true}!\par\smallskip
+\end{frame}
+
+\begin{frame}{Riepilogo e Prossimi Passi}
+    \begin{exampleblock}{Metodo di Studio Universitario}
+        \begin{enumerate}
+            \item Rileggi la \textbf{Dispensa PDF} completa e gli appunti Markdown del capitolo.
+            \item Esegui i laboratori pratici nella cartella \texttt{labs/} del corso.
+            \item Mettiti alla prova con i quesiti in \texttt{exam\_prep/} (se presenti) e consulta i testi in \texttt{BOOKS\_FREE\_PDF/}.
+        \end{enumerate}
+    \end{exampleblock}
+\end{frame}
+
+\end{document}

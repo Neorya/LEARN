@@ -64,3 +64,19 @@ Questo percorso formativo copre integralmente il programma ufficiale delle certi
 
 ### Guida PDF Stampabile
 - [UNITY_CERTIFIED_PROGRAMMER_Study_Guide.pdf](UNITY_CERTIFIED_PROGRAMMER_Study_Guide.pdf) (sorgente LaTeX in [src_pdf/study_guide.tex](src_pdf/study_guide.tex))
+
+---
+
+<!-- UNIVERSITY_LECTURES_START -->
+## 🎓 Lezioni Universitarie (Dispense LaTeX→PDF & Slide Beamer 16:9)
+
+Ogni capitolo del corso dispone di **Dispensa Universitaria PDF** e **Slide Beamer 16:9 PDF** (con sorgenti `.tex` in `lezioni/<capitolo>/src_latex/`):
+
+| Lez. | Argomento | Appunti MD | Dispensa PDF | Slide Beamer 16:9 |
+| :---: | :--- | :---: | :---: | :---: |
+| **01** | 01 — Architettura Unity, C# Internals, MonoBehaviour Lifecycle & Prefabs | [MD](./docs/01_architettura_unity_csharp_lifecycle.md) | [Dispensa PDF](./lezioni/01_architettura_unity_csharp_lifecycle/dispensa_01_architettura_unity_csharp_lifecycle.pdf) | [Slide PDF](./lezioni/01_architettura_unity_csharp_lifecycle/slide_01_architettura_unity_csharp_lifecycle.pdf) |
+| **02** | 02 — ScriptableObjects Architecture, Event Channels & Design Patterns | [MD](./docs/02_scriptableobjects_architettura_event_channels.md) | [Dispensa PDF](./lezioni/02_scriptableobjects_architettura_event_channels/dispensa_02_scriptableobjects_architettura_event_channels.pdf) | [Slide PDF](./lezioni/02_scriptableobjects_architettura_event_channels/slide_02_scriptableobjects_architettura_event_channels.pdf) |
+| **03** | 03 — Fisica 2D/3D, Raycasting, New Input System & Animation / Blend Trees | [MD](./docs/03_fisica_input_animazione.md) | [Dispensa PDF](./lezioni/03_fisica_input_animazione/dispensa_03_fisica_input_animazione.pdf) | [Slide PDF](./lezioni/03_fisica_input_animazione/slide_03_fisica_input_animazione.pdf) |
+| **04** | 04 — Rendering URP/HDRP, Lighting & Shader Graph | [MD](./docs/04_rendering_urp_hdrp_shader_graph.md) | [Dispensa PDF](./lezioni/04_rendering_urp_hdrp_shader_graph/dispensa_04_rendering_urp_hdrp_shader_graph.pdf) | [Slide PDF](./lezioni/04_rendering_urp_hdrp_shader_graph/slide_04_rendering_urp_hdrp_shader_graph.pdf) |
+| **05** | 05 — Ottimizzazione, Profiler, Object Pooling, Addressables, DOTS/ECS & Netcode | [MD](./docs/05_ottimizzazione_addressables_dots_netcode.md) | [Dispensa PDF](./lezioni/05_ottimizzazione_addressables_dots_netcode/dispensa_05_ottimizzazione_addressables_dots_netcode.pdf) | [Slide PDF](./lezioni/05_ottimizzazione_addressables_dots_netcode/slide_05_ottimizzazione_addressables_dots_netcode.pdf) |
+<!-- UNIVERSITY_LECTURES_END -->

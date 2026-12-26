@@ -64,3 +64,20 @@ Benvenuto nel percorso di preparazione **completo, approfondito e autosufficient
 3. **Esegui i tre laboratori pratici** per fissare i comandi OpenSSL, l'analisi dei log, l'audit di SPF/DKIM/DMARC e firewall ACL, il FIM e il triage IR (fondamentali per le domande **PBQ**).
 4. **Studia il [Deep Dive Tecnico](docs/99_DEEP_DIVE_TECNICO_E_SCENARI_ESAME.md)** prima della simulazione finale per consolidare matrici decisionali, protocolli e trappole d'esame.
 5. **Svolgi la simulazione d'esame (26 domande)** senza consultare gli appunti e studia ogni spiegazione, inclusi i motivi per cui i distrattori sono errati.
+
+---
+
+<!-- UNIVERSITY_LECTURES_START -->
+## 🎓 Lezioni Universitarie (Dispense LaTeX→PDF & Slide Beamer 16:9)
+
+Ogni capitolo del corso dispone di **Dispensa Universitaria PDF** e **Slide Beamer 16:9 PDF** (con sorgenti `.tex` in `lezioni/<capitolo>/src_latex/`):
+
+| Lez. | Argomento | Appunti MD | Dispensa PDF | Slide Beamer 16:9 |
+| :---: | :--- | :---: | :---: | :---: |
+| **01** | Dominio 1 — General Security Concepts (12%) | [MD](./docs/01_GENERAL_SECURITY_CONCEPTS.md) | [Dispensa PDF](./lezioni/01_GENERAL_SECURITY_CONCEPTS/dispensa_01_GENERAL_SECURITY_CONCEPTS.pdf) | [Slide PDF](./lezioni/01_GENERAL_SECURITY_CONCEPTS/slide_01_GENERAL_SECURITY_CONCEPTS.pdf) |
+| **02** | Dominio 2 — Threats, Vulnerabilities, and Mitigations (22%) | [MD](./docs/02_THREATS_VULNERABILITIES_MITIGATIONS.md) | [Dispensa PDF](./lezioni/02_THREATS_VULNERABILITIES_MITIGATIONS/dispensa_02_THREATS_VULNERABILITIES_MITIGATIONS.pdf) | [Slide PDF](./lezioni/02_THREATS_VULNERABILITIES_MITIGATIONS/slide_02_THREATS_VULNERABILITIES_MITIGATIONS.pdf) |
+| **03** | Dominio 3 — Security Architecture (18%) | [MD](./docs/03_SECURITY_ARCHITECTURE.md) | [Dispensa PDF](./lezioni/03_SECURITY_ARCHITECTURE/dispensa_03_SECURITY_ARCHITECTURE.pdf) | [Slide PDF](./lezioni/03_SECURITY_ARCHITECTURE/slide_03_SECURITY_ARCHITECTURE.pdf) |
+| **04** | Dominio 4 — Security Operations (28%) | [MD](./docs/04_SECURITY_OPERATIONS.md) | [Dispensa PDF](./lezioni/04_SECURITY_OPERATIONS/dispensa_04_SECURITY_OPERATIONS.pdf) | [Slide PDF](./lezioni/04_SECURITY_OPERATIONS/slide_04_SECURITY_OPERATIONS.pdf) |
+| **05** | Dominio 5 — Security Program Management and Oversight (20%) | [MD](./docs/05_SECURITY_PROGRAM_MANAGEMENT.md) | [Dispensa PDF](./lezioni/05_SECURITY_PROGRAM_MANAGEMENT/dispensa_05_SECURITY_PROGRAM_MANAGEMENT.pdf) | [Slide PDF](./lezioni/05_SECURITY_PROGRAM_MANAGEMENT/slide_05_SECURITY_PROGRAM_MANAGEMENT.pdf) |
+| **06** | Deep Dive Tecnico, Configurazioni Reali, Matrici Decisionali e Scenari d'Esame — CompTIA Security+ (SY0-701) | [MD](./docs/99_DEEP_DIVE_TECNICO_E_SCENARI_ESAME.md) | [Dispensa PDF](./lezioni/99_DEEP_DIVE_TECNICO_E_SCENARI_ESAME/dispensa_99_DEEP_DIVE_TECNICO_E_SCENARI_ESAME.pdf) | [Slide PDF](./lezioni/99_DEEP_DIVE_TECNICO_E_SCENARI_ESAME/slide_99_DEEP_DIVE_TECNICO_E_SCENARI_ESAME.pdf) |
+<!-- UNIVERSITY_LECTURES_END -->

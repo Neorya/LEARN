@@ -87,3 +87,20 @@ flowchart LR
 3. **Verifica sempre il risultato con un comando indipendente**: dopo aver modificato `/etc/fstab` esegui `mount -a && findmnt --verify`; dopo aver editato `/etc/ssh/sshd_config` esegui `sshd -t`; dopo `visudo` controlla con `sudo -l -U <utente>`.
 4. **Gestione del tempo (120 minuti per ~16-20 task)**: dedica al massimo 5-7 minuti per task. Se un task ti blocca per più di 8 minuti, annota il numero, passa oltre e torna alla fine.
 5. **Non rompere l'accesso SSH o la rete della VM d'esame**: prima di applicare regole firewall (`ufw`/`nftables`) o di modificare `sshd_config`, consenti esplicitamente la porta `22/tcp` e testa la sintassi prima del reload.
+
+---
+
+<!-- UNIVERSITY_LECTURES_START -->
+## 🎓 Lezioni Universitarie (Dispense LaTeX→PDF & Slide Beamer 16:9)
+
+Ogni capitolo del corso dispone di **Dispensa Universitaria PDF** e **Slide Beamer 16:9 PDF** (con sorgenti `.tex` in `lezioni/<capitolo>/src_latex/`):
+
+| Lez. | Argomento | Appunti MD | Dispensa PDF | Slide Beamer 16:9 |
+| :---: | :--- | :---: | :---: | :---: |
+| **01** | Capitolo 1 — Essential Commands, Text Processing e Gestione Processi | [MD](./docs/01_essential_commands_e_text_processing.md) | [Dispensa PDF](./lezioni/01_essential_commands_e_text_processing/dispensa_01_essential_commands_e_text_processing.pdf) | [Slide PDF](./lezioni/01_essential_commands_e_text_processing/slide_01_essential_commands_e_text_processing.pdf) |
+| **02** | Capitolo 2 — Operations Deployment, systemd, Virtualizzazione e Container | [MD](./docs/02_operations_deployment_systemd_e_container.md) | [Dispensa PDF](./lezioni/02_operations_deployment_systemd_e_container/dispensa_02_operations_deployment_systemd_e_container.pdf) | [Slide PDF](./lezioni/02_operations_deployment_systemd_e_container/slide_02_operations_deployment_systemd_e_container.pdf) |
+| **03** | Capitolo 3 — Networking, Netplan, Firewall e Servizi di Rete | [MD](./docs/03_networking_netplan_firewall_e_servizi.md) | [Dispensa PDF](./lezioni/03_networking_netplan_firewall_e_servizi/dispensa_03_networking_netplan_firewall_e_servizi.pdf) | [Slide PDF](./lezioni/03_networking_netplan_firewall_e_servizi/slide_03_networking_netplan_firewall_e_servizi.pdf) |
+| **04** | Capitolo 4 — Storage, Partizionamento, LVM, Software RAID e Cifratura LUKS | [MD](./docs/04_storage_partizionamento_lvm_raid_e_cifratura.md) | [Dispensa PDF](./lezioni/04_storage_partizionamento_lvm_raid_e_cifratura/dispensa_04_storage_partizionamento_lvm_raid_e_cifratura.pdf) | [Slide PDF](./lezioni/04_storage_partizionamento_lvm_raid_e_cifratura/slide_04_storage_partizionamento_lvm_raid_e_cifratura.pdf) |
+| **05** | Capitolo 5 — Users, Groups, Permessi, PAM e Sicurezza (AppArmor/SELinux) | [MD](./docs/05_users_groups_permessi_pam_e_sicurezza.md) | [Dispensa PDF](./lezioni/05_users_groups_permessi_pam_e_sicurezza/dispensa_05_users_groups_permessi_pam_e_sicurezza.pdf) | [Slide PDF](./lezioni/05_users_groups_permessi_pam_e_sicurezza/slide_05_users_groups_permessi_pam_e_sicurezza.pdf) |
+| **06** | Capitolo 99 — Deep Dive Tecnico, Internals, Matrici Decisionali e Playbook di Troubleshooting LFCS | [MD](./docs/99_DEEP_DIVE_TECNICO_E_SCENARI_ESAME.md) | [Dispensa PDF](./lezioni/99_DEEP_DIVE_TECNICO_E_SCENARI_ESAME/dispensa_99_DEEP_DIVE_TECNICO_E_SCENARI_ESAME.pdf) | [Slide PDF](./lezioni/99_DEEP_DIVE_TECNICO_E_SCENARI_ESAME/slide_99_DEEP_DIVE_TECNICO_E_SCENARI_ESAME.pdf) |
+<!-- UNIVERSITY_LECTURES_END -->

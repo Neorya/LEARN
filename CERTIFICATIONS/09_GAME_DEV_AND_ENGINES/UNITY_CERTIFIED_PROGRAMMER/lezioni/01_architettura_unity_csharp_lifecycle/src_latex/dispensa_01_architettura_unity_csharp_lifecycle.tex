@@ -1,0 +1,275 @@
+\documentclass[11pt,a4paper]{article}
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage[italian]{babel}
+\usepackage{lmodern}
+\usepackage[margin=2.0cm, headheight=15pt]{geometry}
+\usepackage{xcolor}
+\usepackage[most]{tcolorbox}
+\usepackage{listings}
+\usepackage{fancyhdr}
+\usepackage{hyperref}
+\usepackage{booktabs}
+\usepackage{tabularx}
+\usepackage{array}
+\usepackage{enumitem}
+
+\definecolor{navy}{HTML}{0F172A}
+\definecolor{academicblue}{HTML}{1D4ED8}
+\definecolor{tealaccent}{HTML}{0F766E}
+\definecolor{warmorange}{HTML}{C2410C}
+\definecolor{dangerred}{HTML}{B91C1C}
+\definecolor{slate}{HTML}{334155}
+\definecolor{codebg}{HTML}{F8FAFC}
+\definecolor{bluebg}{HTML}{EFF6FF}
+\definecolor{tealbg}{HTML}{F0FDFA}
+\definecolor{warnbg}{HTML}{FFF7ED}
+\definecolor{redbg}{HTML}{FEF2F2}
+
+\hypersetup{colorlinks=true, linkcolor=academicblue, urlcolor=tealaccent}
+\lstset{
+    basicstyle=\ttfamily\footnotesize,
+    backgroundcolor=\color{codebg},
+    frame=single,
+    rulecolor=\color{slate!30},
+    breaklines=true,
+    columns=fullflexible,
+    keepspaces=true,
+    xleftmargin=4pt,
+    xrightmargin=4pt
+}
+
+\pagestyle{fancy}\fancyhf{}
+\fancyhead[L]{\textcolor{slate}{\small\textbf{UNITY CERTIFIED PROGRAMMER --- Lezione 01}}}
+\fancyhead[R]{\textcolor{slate}{\small 01 --- Architettura Unity, C\# Internals, MonoBehaviour Li...}}
+\fancyfoot[C]{\textcolor{slate}{\small Accademia LEARN --- Pagina \thepage}}
+\renewcommand{\headrulewidth}{0.4pt}
+
+\newtcolorbox{defbox}[1]{colback=bluebg, colframe=academicblue, fonttitle=\bfseries, title={#1}, arc=3pt, boxrule=0.8pt, breakable}
+\newtcolorbox{profbox}[1]{colback=tealbg, colframe=tealaccent, fonttitle=\bfseries, title={#1}, arc=3pt, boxrule=0.8pt, breakable}
+\newtcolorbox{trapbox}[1]{colback=redbg, colframe=dangerred, fonttitle=\bfseries, title={#1}, arc=3pt, boxrule=0.8pt, breakable}
+
+\setlength{\parskip}{0.5em}
+\setlength{\parindent}{0pt}
+\setlist[itemize]{leftmargin=1.4em, itemsep=2pt, topsep=3pt}
+\setlist[enumerate]{leftmargin=1.6em, itemsep=2pt, topsep=3pt}
+
+\begin{document}
+
+\begin{tcolorbox}[colback=navy, colframe=navy, coltext=white, arc=4pt, boxrule=0pt, top=11pt, bottom=11pt, left=14pt, right=14pt]
+    {\small\texttt{ACCADEMIA LEARN --- CORSO UNIVERSITARIO: UNITY CERTIFIED PROGRAMMER}}\\[0.25cm]
+    {\LARGE\bfseries Lezione 01: 01 --- Architettura Unity, C\# Internals, MonoBehaviour Lifecycle \& Prefabs}\\[0.25cm]
+    {\small\textcolor{cyan!70!white}{Dispensa Accademica \LaTeX/PDF $\bullet$ Sorgente: \texttt{docs/01\_architettura\_unity\_csharp\_lifecycle.md}}}
+\end{tcolorbox}
+
+\tableofcontents
+\vspace{0.35cm}
+
+\section{1. Architettura Interna di Unity: Native C++ Core vs Managed C\# Layer}
+
+Unity non è un motore scritto in C\#: il suo core (rendering, fisica PhysX/Box2D, audio FMOD, serializzazione, gestione memoria nativa, asset loading) è scritto in \textbf{C++ altamente ottimizzato}. Gli script utente sono scritti in \textbf{C\#} ed eseguiti in un runtime gestito (\textit{Managed Layer}) che comunica con il motore nativo tramite chiamate \textit{internal call} (Interop / marshalling).
+
+\subsection{Mono vs IL2CPP (Scripting Backends)}
+
+\par\vspace{4pt}
+{\footnotesize
+\begin{tabularx}{\textwidth}{>{\raggedright\arraybackslash}p{0.24\textwidth} >{\raggedright\arraybackslash}p{0.28\textwidth} >{\raggedright\arraybackslash}X}
+\toprule
+\textbf{Caratteristica} & \textbf{Mono (JIT / AOT)} & \textbf{IL2CPP (Intermediate Language to C++)} \\
+\midrule
+\textbf{Compilazione} & C\# $\rightarrow$ IL $\rightarrow$ JIT a runtime (o AOT limitato) & C\# $\rightarrow$ IL $\rightarrow$ codice sorgente C++ $\rightarrow$ compilatore nativo (Clang/MSVC) \\
+\textbf{Velocità di Build} & Molto veloce (ideale in sviluppo/iterazione) & Lenta (compilazione C++ completa) \\
+\textbf{Performance Runtime} & Buona, ma inferiore su calcoli intensivi & Eccellente, ottimizzazioni C++ native \\
+\textbf{Sicurezza / Reverse Engineering} & Facile decompilare assembly \texttt{.dll} & Molto più difficile (binario nativo) \\
+\textbf{Piattaforme Obbligatorie} & Desktop dev, Android dev & iOS (Apple vieta JIT), WebGL, Console, Android 64-bit store \\
+\textbf{Code Stripping} & Limitato & Aggressivo (\texttt{link.xml} necessario per Reflection) \\
+\bottomrule
+\end{tabularx}}
+\par\vspace{4pt}
+\begin{profbox}{Nota Accademica}
+**Trappola d'esame (Fake Null \& \texttt{UnityEngine.Object})**: Quando chiami \texttt{Destroy(obj)}, Unity distrugge immediatamente (a fine frame) la parte \textbf{C++ nativa}, ma il wrapper C\# resta in memoria finché il GC non lo raccoglie. Per questo \texttt{UnityEngine.Object} fa l'override dell'operatore \texttt{==} in modo che \texttt{obj == null} restituisca \texttt{true} anche se il riferimento C\# non è fisicamente \texttt{null}. **Mai usare \texttt{?.} (null-conditional) o \texttt{??} (null-coalescing) su \texttt{UnityEngine.Object}** (es. \texttt{myTransform?.position}), perché bypassano l'override di \texttt{==} e possono restituire un oggetto distrutto causando \texttt{MissingReferenceException}!
+\end{profbox}
+
+\section{2. MonoBehaviour Execution Order e Lifecycle Completo}
+
+Comprendere l'ordine esatto di esecuzione degli eventi di \texttt{MonoBehaviour} è uno dei temi più testati in assoluto negli esami Unity Certified Associate e Professional.
+
+\subsection{Regole Critiche del Lifecycle}
+
+\begin{enumerate}
+  \item **\texttt{Awake()} vs \texttt{Start()}**: - \texttt{Awake()} viene chiamato quando l'istanza dello script viene caricata, **anche se il componente è disabilitato (\texttt{enabled = false})**, purché il \texttt{GameObject} sia attivo nella gerarchia. È il posto corretto per inizializzare riferimenti interni (\texttt{GetComponent<T>()}). - \texttt{Start()} viene chiamato solo se il componente è abilitato, immediatamente prima del primo \texttt{Update()}. È il posto corretto per accedere a riferimenti esterni inizializzati in \texttt{Awake()} di altri oggetti. - \textbf{Nota}: \texttt{Awake()} di \textit{tutti} gli oggetti nella scena viene eseguito prima di qualsiasi \texttt{Start()}.
+  \item **\texttt{OnEnable()} e \texttt{OnDisable()}\textbf{: - Vengono invocati }ogni volta** che l'oggetto/componente viene attivato/disattivato (es. Object Pooling!). - Sottoscrivi eventi C\# (\texttt{event Action}) in \texttt{OnEnable()} e **disiscriviti sempre in \texttt{OnDisable()}** per prevenire memory leak e \texttt{MissingReferenceException}.
+  \item **\texttt{FixedUpdate()} vs \texttt{Update()} vs \texttt{LateUpdate()}**: - \texttt{FixedUpdate()}: timestep fisso (\texttt{Time.fixedDeltaTime}, default \texttt{0.02s} = 50 Hz). Usato per manipolare forze/velocità su \texttt{Rigidbody}. - \texttt{Update()}: timestep variabile (\texttt{Time.deltaTime}). Usato per input polling, timer, movimento non fisico, logica di gameplay. - \texttt{LateUpdate()}: eseguito dopo tutti gli \texttt{Update()} e dopo l'aggiornamento delle animazioni. Classico caso d'uso: \textbf{Camera Follow} (per seguire la posizione finale del personaggio senza jitter).
+  \item \textbf{Ordine tra script diversi}: - Di default è \textbf{non deterministico}. Si può forzare tramite \texttt{Project Settings -> Script Execution Order} oppure con l'attributo \texttt{[DefaultExecutionOrder(-100)]} (valori negativi eseguono prima, positivi dopo).
+  \item **Costruttori C\# in \texttt{MonoBehaviour}\textbf{: - }Non usare mai** il costruttore \texttt{public MyScript()} in un \texttt{MonoBehaviour} per logica di gioco o chiamate Unity API: Unity può invocare il costruttore su thread secondari durante la serializzazione nell'Editor. Usa \texttt{Awake()} o \texttt{Reset()}.
+\end{enumerate}
+
+\section{3. Coroutines vs Async/Await (\texttt{Awaitable} in Unity 6)}
+
+Le \textbf{Coroutines} in Unity non sono multithreaded: girano sul \textbf{Main Thread} e sfruttano gli iteratori C\# (\texttt{IEnumerator}) per sospendere l'esecuzione tra un frame e l'altro.
+
+\begin{lstlisting}
+using System.Collections;
+using UnityEngine;
+
+public class DamageOverTime : MonoBehaviour
+{
+    // Caching degli YieldInstruction per evitare allocazioni GC ad ogni iterazione!
+    private static readonly WaitForSeconds TickWait = new WaitForSeconds(0.5f);
+    private Coroutine _dotCoroutine;
+
+    public void StartBurn(int ticks, float damagePerTick)
+    {
+        if (_dotCoroutine != null)
+            StopCoroutine(_dotCoroutine);
+
+        _dotCoroutine = StartCoroutine(BurnRoutine(ticks, damagePerTick));
+    }
+
+    private IEnumerator BurnRoutine(int ticks, float damagePerTick)
+    {
+        for (int i = 0; i < ticks; i++)
+        {
+            ApplyDamage(damagePerTick);
+            yield return TickWait; // Zero GC allocation grazie al caching
+        }
+        _dotCoroutine = null;
+    }
+
+    private void ApplyDamage(float amount)
+    {
+        Debug.Log($"Danno da bruciatura: {amount}");
+    }
+
+    private void OnDisable()
+    {
+        // Le coroutine si fermano automaticamente quando il GameObject diventa inattivo,
+        // ma azzeriamo il riferimento per coerenza di stato.
+        _dotCoroutine = null;
+    }
+}
+\end{lstlisting}
+
+\subsection{Confronto Coroutines vs \texttt{async/await}}
+
+\par\vspace{4pt}
+{\footnotesize
+\begin{tabularx}{\textwidth}{>{\raggedright\arraybackslash}p{0.24\textwidth} >{\raggedright\arraybackslash}p{0.28\textwidth} >{\raggedright\arraybackslash}X}
+\toprule
+\textbf{Aspetto} & \textbf{Coroutines (\texttt{IEnumerator})} & \textbf{\texttt{async/await} (\texttt{Task} / Unity 6 \texttt{Awaitable})} \\
+\midrule
+\textbf{Thread} & Sempre Main Thread & Main Thread (default) o Background Thread (\texttt{Task.Run} / \texttt{Awaitable.BackgroundThreadAsync()}) \\
+\textbf{Valore di ritorno} & Nessuno (servono callback \texttt{Action<T>}) & Nativo (\texttt{Task<T>} / \texttt{Awaitable<T>}) \\
+\textbf{Gestione Eccezioni} & \texttt{try/catch} vietato attorno a \texttt{yield return} & \texttt{try/catch/finally} completo \\
+\textbf{Ciclo di vita} & Si ferma se il \texttt{GameObject} è disattivato/distrutto & Continua anche dopo \texttt{Destroy} se non si passa \texttt{destroyCancellationToken}! \\
+\textbf{Allocazioni GC} & Alloca stato iteratore + eventuali \texttt{new WaitForSeconds()} & \texttt{Task} alloca su heap; \texttt{Awaitable} (Unity 6) e \texttt{UniTask} sono pooled/zero-alloc \\
+\bottomrule
+\end{tabularx}}
+\par\vspace{4pt}
+\begin{profbox}{Nota Accademica}
+\textbf{Best Practice Esame}: Per interrompere una coroutine in modo sicuro e performante, salva il riferimento \texttt{Coroutine} restituito da \texttt{StartCoroutine(...)} e chiama \texttt{StopCoroutine(\_ref)}. Non mescolare \texttt{StartCoroutine("MethodName")} (stringa) con \texttt{StopCoroutine(IEnumerator)}: funzionano solo se usati in coppia coerente, e le stringhe usano reflection!
+\end{profbox}
+
+\section{4. Serializzazione in Unity}
+
+Unity usa un serializzatore nativo C++ velocissimo ma con regole molto precise, diverse dalla serializzazione \texttt{.NET}.
+
+\subsection{Regole di Serializzazione}
+
+Un campo viene serializzato da Unity (e salvato in scene/prefab + visibile nell'Inspector) solo se:
+
+\begin{enumerate}
+  \item È \texttt{public} OPPURE ha l'attributo \texttt{[SerializeField]}.
+  \item Non è \texttt{static}, \texttt{const}, né \texttt{readonly}.
+  \item Il suo tipo è serializzabile: - Tipi primitivi (\texttt{int}, \texttt{float}, \texttt{bool}, \texttt{string}), \texttt{enum}, tipi Unity (\texttt{Vector3}, \texttt{Color}, \texttt{Quaternion}, \texttt{LayerMask}, \texttt{AnimationCurve}, \texttt{Gradient}). - Classi che ereditano da \texttt{UnityEngine.Object} (serializzate \textbf{per riferimento}). - Classi/struct custom marcate con \texttt{[System.Serializable]} (serializzate \textbf{per valore}, inline, senza supporto a polimorfismo a meno di usare \texttt{[SerializeReference]}). - \texttt{T[]} e \texttt{List<T>} dove \texttt{T} è serializzabile. \textbf{Attenzione}: \texttt{Dictionary<K,V>} e array multidimensionali \texttt{T[,]} \textbf{NON} sono serializzabili nativamente!
+\end{enumerate}
+
+\begin{lstlisting}
+using System;
+using System.Collections.Generic;
+using UnityEngine;
+
+[RequireComponent(typeof(Rigidbody))]
+[DisallowMultipleComponent]
+public class WeaponConfig : MonoBehaviour, ISerializationCallbackReceiver
+{
+    [Header("Statistiche Base")]
+    [SerializeField, Range(1f, 500f)] private float baseDamage = 25f;
+    [SerializeField, Tooltip("Colpi al secondo")] private float fireRate = 8f;
+
+    [Header("Dizionario Serializzato Manualmente")]
+    [SerializeField] private List<string> statKeys = new();
+    [SerializeField] private List<float> statValues = new();
+
+    public Dictionary<string, float> Stats { get; private set; } = new();
+
+    // Auto-property serializzata usando field:
+    [field: SerializeField] public bool IsAutomatic { get; private set; } = true;
+
+    public void OnBeforeSerialize()
+    {
+        statKeys.Clear();
+        statValues.Clear();
+        foreach (var kvp in Stats)
+        {
+            statKeys.Add(kvp.Key);
+            statValues.Add(kvp.Value);
+        }
+    }
+
+    public void OnAfterDeserialize()
+    {
+        Stats.Clear();
+        int count = Mathf.Min(statKeys.Count, statValues.Count);
+        for (int i = 0; i < count; i++)
+        {
+            Stats[statKeys[i]] = statValues[i];
+        }
+    }
+}
+\end{lstlisting}
+
+\subsection{Attributi Chiave per l'Esame}
+
+\begin{itemize}
+  \item \texttt{[SerializeField]}: espone campi \texttt{private}/\texttt{protected} all'Inspector mantenendo l'incapsulamento OOP.
+  \item \texttt{[HideInInspector]}: mantiene un campo \texttt{public} serializzato ma lo nasconde nell'Inspector.
+  \item \texttt{[NonSerialized]}: impedisce la serializzazione di un campo \texttt{public}.
+  \item \texttt{[SerializeReference]}: abilita la serializzazione polimorfica (interfacce/classi astratte) e i riferimenti condivisi su classi non-\texttt{UnityEngine.Object}.
+  \item \texttt{[RequireComponent(typeof(T))]}: aggiunge automaticamente il componente \texttt{T} quando lo script viene attaccato a un \texttt{GameObject} e impedisce di rimuoverlo.
+  \item \texttt{[ExecuteAlways]}: esegue \texttt{Awake}, \texttt{Update}, ecc. anche in Edit Mode.
+\end{itemize}
+
+\section{5. Prefabs, Nested Prefabs e Prefab Variants}
+
+Il sistema di \textbf{Prefab} è la spina dorsale del workflow di produzione in Unity.
+
+\begin{itemize}
+  \item \textbf{Prefab Asset}: un template serializzato su disco (\texttt{.prefab}) contenente una gerarchia di \texttt{GameObject} e componenti.
+  \item \textbf{Prefab Instance}: un'istanza nella scena collegata al Prefab Asset. Le proprietà modificate sull'istanza sono salvate come \textbf{Overrides} (in grassetto con barra blu nell'Inspector) e possono essere applicate al Prefab (\textit{Apply}) o ripristinate (\textit{Revert}).
+  \item \textbf{Nested Prefabs}: un Prefab può contenere al suo interno altri Prefab (es. \texttt{Vehicle.prefab} contiene 4 istanze di \texttt{Wheel.prefab}). Modificare \texttt{Wheel.prefab} aggiorna automaticamente tutte le ruote di tutti i veicoli.
+  \item \textbf{Prefab Variants}: ereditarietà tra Prefab (es. \texttt{EnemyBase.prefab} $\rightarrow$ \texttt{EnemyFireVariant.prefab} e \texttt{EnemyIceVariant.prefab}). La variante eredita tutte le modifiche strutturali del base prefab mantenendo i propri override (materiali, statistiche, componenti extra).
+\end{itemize}
+
+\begin{profbox}{Nota Accademica}
+\textbf{Trappola d'esame}: Se chiami \texttt{PrefabUtility.UnpackPrefabInstance} (o \textit{Unpack} nell'Editor), recidi il collegamento tra l'istanza e l'asset. \textit{Unpack} scollega solo la radice mantenendo i Nested Prefabs collegati; \textit{Unpack Completely} scollega ricorsivamente l'intera gerarchia.
+\end{profbox}
+
+\section{6. Riepilogo Trappole d'Esame (Capitolo 01)}
+
+\par\vspace{4pt}
+{\footnotesize
+\begin{tabularx}{\textwidth}{>{\raggedright\arraybackslash}p{0.24\textwidth} >{\raggedright\arraybackslash}p{0.28\textwidth} >{\raggedright\arraybackslash}X}
+\toprule
+\textbf{Trappola} & \textbf{Comportamento Reale} & \textbf{Soluzione Corretta} \\
+\midrule
+Usare \texttt{obj?.DoSomething()} su \texttt{MonoBehaviour} & Bypassa l'override \texttt{==} di \texttt{UnityEngine.Object}, rischia \texttt{MissingReferenceException} & Usare \texttt{if (obj != null) obj.DoSomething();} \\
+Accedere a un altro componente in \texttt{Awake()} & L'altro oggetto potrebbe non aver ancora eseguito il proprio \texttt{Awake()} & Inizializza te stesso in \texttt{Awake()}, leggi gli altri in \texttt{Start()} \\
+Serializzare un \texttt{Dictionary<K,V>} con \texttt{[SerializeField]} & Unity lo ignora silenziosamente & Usare \texttt{List<KeyValuePairStruct>} o \texttt{ISerializationCallbackReceiver} \\
+\texttt{GameObject.SetActive(false)} con Coroutine attiva & La coroutine viene terminata permanentemente e non riprende con \texttt{SetActive(true)} & Riavviare la coroutine in \texttt{OnEnable()} se necessario \\
+Modificare \texttt{MonoBehaviour} nel costruttore C\# & Chiamato su thread di serializzazione in Editor $\rightarrow$ crash/eccezioni & Usare \texttt{Awake()} / \texttt{OnEnable()} / \texttt{Reset()} \\
+\bottomrule
+\end{tabularx}}
+\par\vspace{4pt}
+
+\end{document}

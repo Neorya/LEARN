@@ -1,0 +1,171 @@
+\documentclass[11pt,a4paper]{article}
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage[italian]{babel}
+\usepackage{lmodern}
+\usepackage[margin=2.0cm, headheight=15pt]{geometry}
+\usepackage{xcolor}
+\usepackage[most]{tcolorbox}
+\usepackage{listings}
+\usepackage{fancyhdr}
+\usepackage{hyperref}
+\usepackage{booktabs}
+\usepackage{tabularx}
+\usepackage{array}
+\usepackage{enumitem}
+
+\definecolor{navy}{HTML}{0F172A}
+\definecolor{academicblue}{HTML}{1D4ED8}
+\definecolor{tealaccent}{HTML}{0F766E}
+\definecolor{warmorange}{HTML}{C2410C}
+\definecolor{dangerred}{HTML}{B91C1C}
+\definecolor{slate}{HTML}{334155}
+\definecolor{codebg}{HTML}{F8FAFC}
+\definecolor{bluebg}{HTML}{EFF6FF}
+\definecolor{tealbg}{HTML}{F0FDFA}
+\definecolor{warnbg}{HTML}{FFF7ED}
+\definecolor{redbg}{HTML}{FEF2F2}
+
+\hypersetup{colorlinks=true, linkcolor=academicblue, urlcolor=tealaccent}
+\lstset{
+    basicstyle=\ttfamily\footnotesize,
+    backgroundcolor=\color{codebg},
+    frame=single,
+    rulecolor=\color{slate!30},
+    breaklines=true,
+    columns=fullflexible,
+    keepspaces=true,
+    xleftmargin=4pt,
+    xrightmargin=4pt
+}
+
+\pagestyle{fancy}\fancyhf{}
+\fancyhead[L]{\textcolor{slate}{\small\textbf{CSA EC COUNCIL --- Lezione 05}}}
+\fancyhead[R]{\textcolor{slate}{\small Modulo 05 --- Enhanced Incident Detection with Threat Int...}}
+\fancyfoot[C]{\textcolor{slate}{\small Accademia LEARN --- Pagina \thepage}}
+\renewcommand{\headrulewidth}{0.4pt}
+
+\newtcolorbox{defbox}[1]{colback=bluebg, colframe=academicblue, fonttitle=\bfseries, title={#1}, arc=3pt, boxrule=0.8pt, breakable}
+\newtcolorbox{profbox}[1]{colback=tealbg, colframe=tealaccent, fonttitle=\bfseries, title={#1}, arc=3pt, boxrule=0.8pt, breakable}
+\newtcolorbox{trapbox}[1]{colback=redbg, colframe=dangerred, fonttitle=\bfseries, title={#1}, arc=3pt, boxrule=0.8pt, breakable}
+
+\setlength{\parskip}{0.5em}
+\setlength{\parindent}{0pt}
+\setlist[itemize]{leftmargin=1.4em, itemsep=2pt, topsep=3pt}
+\setlist[enumerate]{leftmargin=1.6em, itemsep=2pt, topsep=3pt}
+
+\begin{document}
+
+\begin{tcolorbox}[colback=navy, colframe=navy, coltext=white, arc=4pt, boxrule=0pt, top=11pt, bottom=11pt, left=14pt, right=14pt]
+    {\small\texttt{ACCADEMIA LEARN --- CORSO UNIVERSITARIO: CSA EC COUNCIL}}\\[0.25cm]
+    {\LARGE\bfseries Lezione 05: Modulo 05 --- Enhanced Incident Detection with Threat Intelligence}\\[0.25cm]
+    {\small\textcolor{cyan!70!white}{Dispensa Accademica \LaTeX/PDF $\bullet$ Sorgente: \texttt{docs/05\_threat\_intelligence\_enhanced\_detection.md}}}
+\end{tcolorbox}
+
+\tableofcontents
+\vspace{0.35cm}
+
+La \textbf{Cyber Threat Intelligence (CTI)} trasforma dati grezzi sulle minacce in informazioni contestualizzate e azionabili (\textit{actionable intelligence}) per migliorare rilevazione, prioritizzazione e risposta nel SOC.
+
+\section{1. I Quattro Livelli di Threat Intelligence}
+
+\par\vspace{4pt}
+{\footnotesize
+\begin{tabularx}{\textwidth}{>{\raggedright\arraybackslash}p{0.20\textwidth} >{\raggedright\arraybackslash}p{0.22\textwidth} >{\raggedright\arraybackslash}p{0.24\textwidth} >{\raggedright\arraybackslash}X}
+\toprule
+\textbf{Tipo di CTI} & \textbf{Pubblico Target} & \textbf{Orizzonte Temporale} & \textbf{Contenuto Tipico} \\
+\midrule
+\textbf{Strategic} & CISO, Board, Executive & Lungo termine & Trend geopolitici, impatti di business, rischi di settore \\
+\textbf{Tactical} & SOC Manager, Threat Hunters, Architetti & Medio termine & TTP (Tattiche, Tecniche, Procedure) degli avversari \\
+\textbf{Operational} & Incident Responders, Tier 2/3 & Breve-medio termine & Dettagli su campagne attive, infrastrutture e obiettivi imminenti \\
+\textbf{Technical} & SIEM, Firewall, EDR, Analisti Tier 1 & Immediato / Breve & IoC specifici (IP, domini, URL, hash) consumabili via feed \\
+\bottomrule
+\end{tabularx}}
+\par\vspace{4pt}
+\begin{profbox}{Nota Accademica}
+\textbf{Trappola d'esame}: Non confondere \textbf{Tactical} (TTP degli attaccanti, utili per progettare difese e hunting) con \textbf{Technical} (IoC grezzi come IP/hash che scadono rapidamente).
+\end{profbox}
+
+\section{2. Il Ciclo di Vita della Threat Intelligence (Intelligence Lifecycle)}
+
+\begin{lstlisting}
+[ 1. Planning & Direction ] -> [ 2. Collection ] -> [ 3. Processing ]
+             ^                                              |
+             |                                              v
+ [ 6. Feedback & Review ]  <- [ 5. Dissemination ] <- [ 4. Analysis ]
+\end{lstlisting}
+
+\begin{enumerate}
+  \item \textbf{Planning \& Direction:} Definizione dei \textit{Priority Intelligence Requirements (PIR)} in base agli asset critici.
+  \item \textbf{Collection:} Raccolta dati da fonti interne (log SOC, incidenti passati) ed esterne (OSINT, ISAC, feed commerciali).
+  \item \textbf{Processing:} Normalizzazione, deduplica e strutturazione dei dati grezzi (es. in formato STIX).
+  \item \textbf{Analysis:} Valutazione di affidabilità della fonte, rilevanza per l'azienda e correlazione con l'ambiente interno.
+  \item \textbf{Dissemination:} Distribuzione mirata (feed automatici al SIEM, report esecutivi al management).
+  \item \textbf{Feedback:} Verifica dell'efficacia della CTI prodotta per affinare i requisiti futuri.
+\end{enumerate}
+
+\section{3. La Piramide del Dolore (Pyramid of Pain --- David Bianco)}
+
+Indica quanto è difficile (\textit{doloroso}) per un attaccante cambiare un determinato indicatore una volta che il SOC lo rileva e blocca:
+
+\begin{lstlisting}
+                  /\
+                 /  \        TTPs (Tough!)        <- Massima efficacia difensiva
+                /----\
+               /      \      Tools (Challenging)
+              /--------\
+             /          \    Network/Host Artifacts (Annoying)
+            /------------\
+           /              \  Domain Names (Simple)
+          /----------------\
+         /                  \ IP Addresses (Easy)
+        /--------------------\
+       /                      \ Hash Values (Trivial) <- Facili da cambiare
+      /------------------------\
+\end{lstlisting}
+
+\begin{itemize}
+  \item \textbf{Lezione per il SOC:} Basarsi solo su hash e IP (base della piramide) offre protezione effimera. Integrare rilevazioni basate su \textbf{artefatti} e \textbf{TTP} (vertice) garantisce resilienza a lungo termine.
+\end{itemize}
+
+\section{4. Standard e Piattaforme CTI: STIX, TAXII, MISP, OpenCTI}
+
+\par\vspace{4pt}
+{\footnotesize
+\begin{tabularx}{\textwidth}{>{\raggedright\arraybackslash}p{0.24\textwidth} >{\raggedright\arraybackslash}p{0.28\textwidth} >{\raggedright\arraybackslash}X}
+\toprule
+\textbf{Standard / Tool} & \textbf{Ruolo} & \textbf{Dettagli Chiave per l'Esame} \\
+\midrule
+\textbf{STIX} (\textit{Structured Threat Information Expression}) & \textbf{Formato / Linguaggio} & Schema standard (JSON in STIX 2.x) per descrivere IoC, campagne, TTP e relazioni tra entità \\
+\textbf{TAXII} (\textit{Trusted Automated Exchange of Intelligence Information}) & \textbf{Protocollo di Trasporto} & Protocollo applicativo su HTTPS per scambiare pacchetti STIX in modalità \textit{Collection} o \textit{Channel} \\
+\textbf{MISP} & \textbf{Threat Sharing Platform} & Piattaforma open-source molto diffusa per raccolta, correlazione e condivisione di IoC tra organizzazioni/ISAC \\
+\textbf{OpenCTI} & \textbf{Knowledge Management TIP} & Piattaforma strutturata su STIX 2.1 per gestire relazioni tra minacce, report e integrazione con SIEM/SOAR \\
+\bottomrule
+\end{tabularx}}
+\par\vspace{4pt}
+\subsection{Quando usare STIX vs TAXII}
+
+\begin{itemize}
+  \item \textbf{STIX} risponde a \textit{"Come descrivo la minaccia?"} (contenuto).
+  \item \textbf{TAXII} risponde a \textit{"Come trasmetto la descrizione in modo automatizzato?"} (trasporto).
+\end{itemize}
+
+\begin{profbox}{Nota Accademica}
+\textbf{Trappola d'esame}: All'esame è frequente trovare domande che scambiano STIX e TAXII. Ricorda: \textbf{STIX = Structure} (formato dati), \textbf{TAXII = Transport} (il "taxi" che trasporta i dati).
+\end{profbox}
+
+\section{5. Integrazione CTI nel SOC (TIP + SIEM)}
+
+Una \textbf{Threat Intelligence Platform (TIP)} aggrega feed multipli, rimuove duplicati, assegna uno \textit{score di confidenza} e inoltra al SIEM solo gli indicatori validati e aggiornati (con \textit{aging/expiration} automatica per evitare falsi positivi dovuti a IP riciclati).
+
+\section{6. Checklist Rapida Modulo 05}
+
+\begin{itemize}
+  \item [ ] Distinguo i 4 tipi di CTI (Strategic, Tactical, Operational, Technical).
+  \item [ ] Conosco l'ordine dei 6 livelli della Pyramid of Pain dal più semplice (Hash) al più difficile (TTP).
+  \item [ ] Non confondo mai STIX (formato) e TAXII (trasporto).
+  \item [ ] Comprendo l'importanza di \textit{confidence scoring} e \textit{indicator expiration} nella TIP per evitare FP nel SIEM.
+\end{itemize}
+
+
+\end{document}

@@ -1,0 +1,217 @@
+\documentclass[aspectratio=169,10pt]{beamer}
+\usetheme{Madrid}
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage[italian]{babel}
+\usepackage{lmodern}
+\usepackage{booktabs}
+\usepackage{tabularx}
+\usepackage{array}
+\usepackage{xcolor}
+\usepackage{listings}
+
+\definecolor{navy}{HTML}{0F172A}
+\definecolor{academicblue}{HTML}{1D4ED8}
+\definecolor{tealaccent}{HTML}{0F766E}
+\definecolor{warmorange}{HTML}{C2410C}
+\definecolor{softbg}{HTML}{F1F5F9}
+
+\setbeamercolor{palette primary}{bg=navy,fg=white}
+\setbeamercolor{palette secondary}{bg=academicblue,fg=white}
+\setbeamercolor{palette tertiary}{bg=tealaccent,fg=white}
+\setbeamercolor{structure}{fg=academicblue}
+\setbeamercolor{frametitle}{bg=navy,fg=white}
+\setbeamercolor{title}{bg=navy,fg=white}
+\setbeamercolor{block title}{bg=academicblue,fg=white}
+\setbeamercolor{block body}{bg=softbg,fg=black}
+\setbeamercolor{block title example}{bg=tealaccent,fg=white}
+\setbeamercolor{block title alerted}{bg=warmorange,fg=white}
+\setbeamertemplate{navigation symbols}{}
+
+\lstset{
+    basicstyle=\ttfamily\scriptsize,
+    backgroundcolor=\color{softbg},
+    frame=single,
+    rulecolor=\color{navy!25},
+    breaklines=true,
+    columns=fullflexible
+}
+
+\title[AWS IOT SPECIALTY --- Lez. 05]{Lezione 05: Dominio 5 --- Sicurezza IoT con Device Defender \& Well-Architected (18\%)}
+\subtitle{Corso Universitario --- AWS IOT SPECIALTY}
+\author[Accademia LEARN]{Accademia LEARN}
+\institute[LEARN]{Materiale Didattico Ufficiale}
+\date{A.A. 2026/2027}
+
+\begin{document}
+
+\begin{frame}
+    \titlepage
+\end{frame}
+
+\begin{frame}{Agenda della Lezione 05}
+    \begin{enumerate}
+        \item 1. AWS IoT Device Defender: Architettura Audit, Detect \& Mitigate
+        \item 2. Device Defender Audit (Postura e Compliance)
+        \item 3. Device Defender Detect: Rule-Based vs ML Detect
+        \item 4. Mitigazione Certificati Compromessi \& Quarantena
+        \item 5. AWS Well-Architected Framework --- IoT Lens
+    \end{enumerate}
+\end{frame}
+
+\begin{frame}[fragile,allowframebreaks]{1. AWS IoT Device Defender: Architettura Audit, Detect \& Mitigate}
+\textbf{AWS IoT Device Defender} è il servizio di sicurezza continuo per flotte IoT articolato in tre pilastri: \textbf{Audit} (postura/configurazione), \textbf{Detect} (anomalie runtime) e \textbf{Mitigate} (risposta automatizzata).\par\smallskip
+\begin{lstlisting}
+                     +------------------------------------+
+                     |       AWS IoT Device Defender      |
+                     +---------+----------------+---------+
+                               |                |
+                +--------------+                +---------------+
+                v                                               v
+  +---------------------------+                   +---------------------------+
+  |          AUDIT            |                   |          DETECT           |
+  | (Check statici schedulati |                   | (Security Profiles:       |
+  |  o on-demand su Account)  |                   |  Rule-Based & ML Detect)  |
+  +-------------+-------------+                   +-------------+-------------+
+                |                                               |
+                | Finding (Non-compliant)                       | Alarm (Violation)
+                v                                               v
+  +---------------------------------------------------------------------------+
+  |                    MITIGATION ACTIONS & ALERTING                          |
+# ...
+\end{lstlisting}
+\end{frame}
+
+\begin{frame}[fragile,allowframebreaks]{2. Device Defender Audit (Postura e Compliance)}
+\textbf{Audit} esegue controlli automatici (giornalieri/settimanali o on-demand) sulle risorse AWS IoT per individuare misconfigurazioni di sicurezza.\par\smallskip
+\medskip\textbf{\textcolor{academicblue}{Principali Audit Checks da Conoscere per l'Esame}}\par\smallskip
+\par\vspace{4pt}
+{\scriptsize
+\begin{tabularx}{\textwidth}{>{\raggedright\arraybackslash}p{0.24\textwidth} >{\raggedright\arraybackslash}p{0.28\textwidth} >{\raggedright\arraybackslash}X}
+\toprule
+\textbf{Audit Check} & \textbf{Cosa Rileva} & \textbf{Rischio} \\
+\midrule
+\texttt{DEVICE\_CERTIFICATE\_SHARED\_CHECK} & Lo stesso certificato X.509 è usato da più client/Thing contemporaneamente & Compromissione di un device compromette l'intera flotta; impossibile revocare selettivamente \\
+\texttt{DEVICE\_CERTIFICATE\_EXPIRING\_CHECK} & Certificati dispositivo in scadenza (default entro 30 gg) o già scaduti & Disconnessione massiva della flotta (outage) \\
+\texttt{CA\_CERTIFICATE\_EXPIRING\_CHECK} & CA privata in scadenza & Impossibilità di autenticare nuovi/esistenti dispositivi \\
+\texttt{IOT\_POLICY\_OVERLY\_PERMISSIVE\_CHECK} & IoT Policies con wildcard \texttt{*} su \texttt{Action} o \texttt{Resource} (es. \texttt{iot:*} o \texttt{topic/*}) & Movimento laterale e spoofing tra dispositivi \\
+\texttt{CONFLICTING\_CLIENT\_IDS\_CHECK} & Due dispositivi connessi con lo stesso MQTT \texttt{clientId} (causano disconnessioni a vicenda) & DoS involontario o furto di identità \\
+\texttt{REVOKED\_DEVICE\_CERTIFICATE\_STILL\_ACTIVE\_CHECK} & Certificato marcato revocato ma ancora attivo in qualche stato & Accesso non autorizzato \\
+\texttt{UNAUTHENTICATED\_COGNITO\_ROLE\_OVERLY\_PERMISSIVE\_CHECK} & Ruoli Cognito unauthenticated con permessi IoT eccessivi & Esposizione pubblica del broker \\
+\texttt{LOGGING\_DISABLED\_CHECK} & Logging AWS IoT Core disabilitato & Assenza di audit trail in caso di incidente \\
+\texttt{INTERMEDIATE\_CA\_REVOKED\_FOR\_ACTIVE\_DEVICE\_CERTIFICATES\_CHECK} & CA intermedia revocata ma cert figlio ancora attivo & Violazione catena di fiducia PKI \\
+\bottomrule
+\end{tabularx}}
+\par\vspace{4pt}
+\begin{lstlisting}
+# Abilitare la configurazione Audit account con notifica SNS
+aws iot update-account-audit-configuration \
+  --role-arn arn:aws:iam::123456789012:role/IoTDeviceDefenderAuditRole \
+  --audit-notification-target-configurations '{
+    "SNS": {
+      "targetArn": "arn:aws:sns:eu-west-1:123456789012:iot-security-alerts",
+      "roleArn": "arn:aws:iam::123456789012:role/IoTDeviceDefenderSNSRole",
+      "enabled": true
+    }
+  }' \
+  --audit-check-configurations '{
+    "DEVICE_CERTIFICATE_SHARED_CHECK": {"enabled": true},
+    "IOT_POLICY_OVERLY_PERMISSIVE_CHECK": {"enabled": true},
+    "DEVICE_CERTIFICATE_EXPIRING_CHECK": {"enabled": true}
+  }'
+
+# ...
+\end{lstlisting}
+\end{frame}
+
+\begin{frame}[fragile,allowframebreaks]{3. Device Defender Detect: Rule-Based vs ML Detect}
+\textbf{Detect} monitora continuamente le metriche comportamentali della flotta confrontandole con un \textbf{Security Profile} applicato a un Thing Group (o a tutti i dispositivi registrati).\par\smallskip
+\medskip\textbf{\textcolor{academicblue}{Metriche Cloud-Side vs Device-Side}}\par\smallskip
+\par\vspace{4pt}
+{\scriptsize
+\begin{tabularx}{\textwidth}{>{\raggedright\arraybackslash}p{0.24\textwidth} >{\raggedright\arraybackslash}p{0.28\textwidth} >{\raggedright\arraybackslash}X}
+\toprule
+\textbf{Tipo Metrica} & \textbf{Come viene raccolta} & \textbf{Esempi} \\
+\midrule
+\textbf{Cloud-Side Metrics} & Raccolte automaticamente da AWS IoT Core (\textbf{zero modifiche al firmware!}) & \texttt{aws:num-authorization-failures}, \texttt{aws:num-messages-sent}, \texttt{aws:message-byte-size}, \texttt{aws:num-disconnects}, \texttt{aws:source-ip-address} \\
+\textbf{Device-Side Metrics} & Richiede \textbf{Device Defender Agent} sul dispositivo che pubblica JSON su \texttt{\$aws/things/<thingName>/defender/metrics/json} & \texttt{aws:listening-tcp-ports}, \texttt{aws:listening-udp-ports}, \texttt{aws:all-bytes-out}, \texttt{aws:num-packets-out}, \texttt{aws:destination-ip-addresses} \\
+\textbf{Custom Metrics} & Metriche applicative inviate dal dispositivo (es. \texttt{cpu\_temperature}, \texttt{failed\_ssh\_logins}) & Qualsiasi valore \texttt{number}, \texttt{string-list}, \texttt{ip-address-list} \\
+\bottomrule
+\end{tabularx}}
+\par\vspace{4pt}
+\medskip\textbf{\textcolor{academicblue}{Rule-Based Detect vs ML Detect ("Quando usare X vs Y")}}\par\smallskip
+\par\vspace{4pt}
+{\scriptsize
+\begin{tabularx}{\textwidth}{>{\raggedright\arraybackslash}p{0.24\textwidth} >{\raggedright\arraybackslash}p{0.28\textwidth} >{\raggedright\arraybackslash}X}
+\toprule
+\textbf{Caratteristica} & \textbf{Rule-Based Detect} & \textbf{ML Detect (Machine Learning)} \\
+\midrule
+\textbf{Configurazione} & Soglie statiche definite manualmente (es. \texttt{num-messages-sent > 100} in 5 min) & \textbf{Apprendimento automatico} della baseline comportamentale (richiede \textbf{14 giorni} di dati storici per il training iniziale, aggiornato quotidianamente) \\
+\textbf{Sensibilità} & Regole esatte (es. porta TCP 22 aperta -> allarme immediato) & \texttt{confidenceLevel}: \texttt{LOW}, \texttt{MEDIUM}, \texttt{HIGH} \\
+\textbf{Casi d'uso ideali} & Policy rigide/compliance (es. nessuna porta TCP in ascolto consentita, max payload 2 KB) & Flotte eterogenee o con pattern variabili (stagionalità, picchi diurni) per rilevare \textbf{botnet Mirai, data exfiltration, crypto-mining} senza dover calibrare soglie a mano \\
+\bottomrule
+\end{tabularx}}
+\par\vspace{4pt}
+\begin{lstlisting}
+# Creare un Security Profile con ML Detect + Rule-Based (porta TCP non autorizzata)
+aws iot create-security-profile \
+  --security-profile-name prod-ml-and-ports-profile \
+  --security-profile-description "Rileva anomalie ML e porte TCP aperte" \
+  --behaviors '[
+    {
+      "name": "NoListeningTCPPorts",
+      "metric": "aws:listening-tcp-ports",
+      "criteria": {
+        "comparisonOperator": "in-port-set",
+        "value": { "ports": [443] },
+        "consecutiveDatapointsToAlarm": 1,
+        "consecutiveDatapointsToClear": 1
+      }
+    },
+    {
+# ...
+\end{lstlisting}
+\begin{exampleblock}{Nota Accademica}
+\textbf{Trappola d'esame}:\\ 1. Se un dispositivo mostra un picco improvviso di \textbf{connessioni outbound verso IP sconosciuti} o \textbf{porte TCP in ascolto}, servono le \textbf{Device-Side Metrics} (AWS IoT Core da solo non può vedere il traffico TCP/UDP del dispositivo verso altri host su Internet!).\\ 2. \textbf{ML Detect} necessita di almeno \textbf{14 giorni} di dati per costruire il modello iniziale (e almeno 25.000 datapoint totali o 24h minime per alcuni profili). Se serve protezione dal Giorno 1, combina \textbf{Rule-Based} + \textbf{ML Detect}.
+\end{exampleblock}
+\end{frame}
+
+\begin{frame}[fragile,allowframebreaks]{4. Mitigazione Certificati Compromessi \& Quarantena}
+Quando Device Defender (o un SOC) rileva un dispositivo compromesso, la procedura standard di incident response su AWS IoT è:\par\smallskip
+\begin{enumerate}
+  \item \textbf{Quarantena (consigliata per forensics/ripristino)} tramite **Mitigation Action \texttt{ADD\_THINGS\_TO\_THING\_GROUP}**: sposta il Thing in un \texttt{quarantine-group} a cui è allegata una IoT Policy con \texttt{Effect: Deny} su tutti i topic di produzione (consentendo solo topic di diagnostica/OTA).
+  \item \textbf{Revoca immediata del certificato} tramite **\texttt{UPDATE\_DEVICE\_CERTIFICATE}** (\texttt{action: DEACTIVATE}) o \texttt{aws iot update-certificate --certificate-id <id> --new-status REVOKED}. - \textbf{Attenzione}: revocare il certificato impedisce \textit{nuove} connessioni, ma \textbf{una connessione MQTT già stabilita resta aperta} finché non viene forzata la disconnessione (es. tramite policy \texttt{Deny} che invalida subito le azioni, o revocando e attendendo/forzando il drop della sessione, oppure usando \texttt{iot:Disconnect} / aggiornamento policy).
+  \item \textbf{Rotazione certificati via IoT Jobs}: prima della scadenza rilevata da \texttt{DEVICE\_CERTIFICATE\_EXPIRING\_CHECK}, si invia un IoT Job che istruisce il device a generare una nuova coppia di chiavi / CSR, richiedere il nuovo certificato, testare la connessione e infine disattivare il vecchio certificato.
+\end{enumerate}
+\end{frame}
+
+\begin{frame}[fragile,allowframebreaks]{5. AWS Well-Architected Framework --- IoT Lens}
+L'\textbf{IoT Lens} estende i 6 pilastri del Well-Architected Framework alle architetture IoT:\par\smallskip
+\par\vspace{4pt}
+{\scriptsize
+\begin{tabularx}{\textwidth}{>{\raggedright\arraybackslash}p{0.32\textwidth} >{\raggedright\arraybackslash}X}
+\toprule
+\textbf{Pilastro} & \textbf{Best Practice Specifiche IoT Lens} \\
+\midrule
+\textbf{Operational Excellence} & Fleet Indexing + Dynamic Thing Groups, canary OTA rollouts con \texttt{abortConfig}, logging strutturato CloudWatch v2 per Thing Group, CI/CD per componenti Greengrass v2 \\
+\textbf{Security} & Identità X.509 univoca per dispositivo (mai cert condivisi), chiavi in Hardware Secure Element (TPM/PKCS\#11), Policy Variables (\texttt{\$\{iot:Connection.Thing.ThingName\}}), TLS 1.2/1.3, Device Defender Audit + ML Detect, AWS Signer per firmware OTA \\
+\textbf{Reliability} & \textbf{Reconnect con Exponential Backoff + Jitter} (evita \textit{thundering herd} dopo un outage di rete), edge autonomy con Greengrass v2 / Stream Manager, Error Actions (DLQ SQS/S3) su tutte le IoT Rules, Dual-Bank A/B rollback su MCU \\
+\textbf{Performance Efficiency} & Protocollo MQTT con Keep-Alive calibrato e payload binari/compressi (CBOR/Protobuf) o Topic Aliases MQTT 5.0; edge filtering \& ML inference per ridurre latenza e banda \\
+\textbf{Cost Optimization} & \textbf{Basic Ingest} (\texttt{\$aws/rules/<ruleName>/...}) per bypassare il broker, Named Shadows per aggiornare solo sottoinsiemi piccoli, Data Firehose -> S3 Parquet + Lifecycle Glacier, FleetWise condition-based collection \\
+\textbf{Sustainability} & Edge aggregation per ridurre trasmissioni radio/cellulari (risparmio batteria MCU), sleep mode profondi su FreeRTOS, right-sizing storage time-series (Timestream Memory -> Magnetic) \\
+\bottomrule
+\end{tabularx}}
+\par\vspace{4pt}
+\end{frame}
+
+\begin{frame}{Riepilogo e Prossimi Passi}
+    \begin{exampleblock}{Metodo di Studio Universitario}
+        \begin{enumerate}
+            \item Rileggi la \textbf{Dispensa PDF} completa e gli appunti Markdown del capitolo.
+            \item Esegui i laboratori pratici nella cartella \texttt{labs/} del corso.
+            \item Mettiti alla prova con i quesiti in \texttt{exam\_prep/} (se presenti) e consulta i testi in \texttt{BOOKS\_FREE\_PDF/}.
+        \end{enumerate}
+    \end{exampleblock}
+\end{frame}
+
+\end{document}

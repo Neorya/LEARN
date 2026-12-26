@@ -70,3 +70,19 @@ Tre laboratori guidati, riproducibili interamente in ambiente Linux/WSL (`/tmp/g
 2. **Distinzione "Prova di Esecuzione" vs "Prova di Presenza"**: è la trappola più frequente del GCFE. *Shimcache* e *Amcache* **non** provano da soli l'esecuzione del binario, mentre *Prefetch*, *UserAssist*, *BAM/DAM* e *SRUM* sì.
 3. **Domande CyberLive**: dedica almeno 30–40 minuti alle domande pratiche su VM. Conosci a memoria i flag base di **Eric Zimmerman Tools** (`-f`, `-d`, `--csv`, `--csvf`) e come filtrare rapidamente CSV con `Timeline Explorer` o `PowerShell`/`grep`.
 4. **Fuso Orario (UTC vs Local Time)**: controlla sempre `SYSTEM\CurrentControlSet\Control\TimeZoneInformation` prima di confrontare artefatti locali (es. `SetupAPI.dev.log`) con artefatti UTC (`$MFT`, `EVTX`, `Prefetch`, `LNK`).
+
+---
+
+<!-- UNIVERSITY_LECTURES_START -->
+## 🎓 Lezioni Universitarie (Dispense LaTeX→PDF & Slide Beamer 16:9)
+
+Ogni capitolo del corso dispone di **Dispensa Universitaria PDF** e **Slide Beamer 16:9 PDF** (con sorgenti `.tex` in `lezioni/<capitolo>/src_latex/`):
+
+| Lez. | Argomento | Appunti MD | Dispensa PDF | Slide Beamer 16:9 |
+| :---: | :--- | :---: | :---: | :---: |
+| **01** | 01 — Acquisizione, Triage & Windows Registry Forensics | [MD](./docs/01_Acquisizione_Triage_Registry_Forensics.md) | [Dispensa PDF](./lezioni/01_Acquisizione_Triage_Registry_Forensics/dispensa_01_Acquisizione_Triage_Registry_Forensics.pdf) | [Slide PDF](./lezioni/01_Acquisizione_Triage_Registry_Forensics/slide_01_Acquisizione_Triage_Registry_Forensics.pdf) |
+| **02** | 02 — USB, External Devices & File Knowledge Artifacts | [MD](./docs/02_USB_External_Devices_File_Knowledge.md) | [Dispensa PDF](./lezioni/02_USB_External_Devices_File_Knowledge/dispensa_02_USB_External_Devices_File_Knowledge.pdf) | [Slide PDF](./lezioni/02_USB_External_Devices_File_Knowledge/slide_02_USB_External_Devices_File_Knowledge.pdf) |
+| **03** | 03 — Program Execution & Persistence Artifacts | [MD](./docs/03_Program_Execution_Persistence_Artifacts.md) | [Dispensa PDF](./lezioni/03_Program_Execution_Persistence_Artifacts/dispensa_03_Program_Execution_Persistence_Artifacts.pdf) | [Slide PDF](./lezioni/03_Program_Execution_Persistence_Artifacts/slide_03_Program_Execution_Persistence_Artifacts.pdf) |
+| **04** | 04 — Browser Forensics, Email & Cloud Sync Artifacts | [MD](./docs/04_Browser_Forensics_Email_Cloud_Sync.md) | [Dispensa PDF](./lezioni/04_Browser_Forensics_Email_Cloud_Sync/dispensa_04_Browser_Forensics_Email_Cloud_Sync.pdf) | [Slide PDF](./lezioni/04_Browser_Forensics_Email_Cloud_Sync/slide_04_Browser_Forensics_Email_Cloud_Sync.pdf) |
+| **05** | 05 — Windows Event Logs (EVTX), Volume Shadow Copies (VSS) & Timeline Creation | [MD](./docs/05_Event_Logs_VSS_Timeline_Analysis.md) | [Dispensa PDF](./lezioni/05_Event_Logs_VSS_Timeline_Analysis/dispensa_05_Event_Logs_VSS_Timeline_Analysis.pdf) | [Slide PDF](./lezioni/05_Event_Logs_VSS_Timeline_Analysis/slide_05_Event_Logs_VSS_Timeline_Analysis.pdf) |
+<!-- UNIVERSITY_LECTURES_END -->

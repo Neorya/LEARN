@@ -1,0 +1,546 @@
+\documentclass[11pt,a4paper]{article}
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage[italian]{babel}
+\usepackage{lmodern}
+\usepackage[margin=2.0cm, headheight=15pt]{geometry}
+\usepackage{xcolor}
+\usepackage[most]{tcolorbox}
+\usepackage{listings}
+\usepackage{fancyhdr}
+\usepackage{hyperref}
+\usepackage{booktabs}
+\usepackage{tabularx}
+\usepackage{array}
+\usepackage{enumitem}
+
+\definecolor{navy}{HTML}{0F172A}
+\definecolor{academicblue}{HTML}{1D4ED8}
+\definecolor{tealaccent}{HTML}{0F766E}
+\definecolor{warmorange}{HTML}{C2410C}
+\definecolor{dangerred}{HTML}{B91C1C}
+\definecolor{slate}{HTML}{334155}
+\definecolor{codebg}{HTML}{F8FAFC}
+\definecolor{bluebg}{HTML}{EFF6FF}
+\definecolor{tealbg}{HTML}{F0FDFA}
+\definecolor{warnbg}{HTML}{FFF7ED}
+\definecolor{redbg}{HTML}{FEF2F2}
+
+\hypersetup{colorlinks=true, linkcolor=academicblue, urlcolor=tealaccent}
+\lstset{
+    basicstyle=\ttfamily\footnotesize,
+    backgroundcolor=\color{codebg},
+    frame=single,
+    rulecolor=\color{slate!30},
+    breaklines=true,
+    columns=fullflexible,
+    keepspaces=true,
+    xleftmargin=4pt,
+    xrightmargin=4pt
+}
+
+\pagestyle{fancy}\fancyhf{}
+\fancyhead[L]{\textcolor{slate}{\small\textbf{COMPTIA LINUX PLUS --- Lezione 05}}}
+\fancyhead[R]{\textcolor{slate}{\small Deep Dive Tecnico e Scenari d'Esame --- CompTIA Linux+ (X...}}
+\fancyfoot[C]{\textcolor{slate}{\small Accademia LEARN --- Pagina \thepage}}
+\renewcommand{\headrulewidth}{0.4pt}
+
+\newtcolorbox{defbox}[1]{colback=bluebg, colframe=academicblue, fonttitle=\bfseries, title={#1}, arc=3pt, boxrule=0.8pt, breakable}
+\newtcolorbox{profbox}[1]{colback=tealbg, colframe=tealaccent, fonttitle=\bfseries, title={#1}, arc=3pt, boxrule=0.8pt, breakable}
+\newtcolorbox{trapbox}[1]{colback=redbg, colframe=dangerred, fonttitle=\bfseries, title={#1}, arc=3pt, boxrule=0.8pt, breakable}
+
+\setlength{\parskip}{0.5em}
+\setlength{\parindent}{0pt}
+\setlist[itemize]{leftmargin=1.4em, itemsep=2pt, topsep=3pt}
+\setlist[enumerate]{leftmargin=1.6em, itemsep=2pt, topsep=3pt}
+
+\begin{document}
+
+\begin{tcolorbox}[colback=navy, colframe=navy, coltext=white, arc=4pt, boxrule=0pt, top=11pt, bottom=11pt, left=14pt, right=14pt]
+    {\small\texttt{ACCADEMIA LEARN --- CORSO UNIVERSITARIO: COMPTIA LINUX PLUS}}\\[0.25cm]
+    {\LARGE\bfseries Lezione 05: Deep Dive Tecnico e Scenari d'Esame --- CompTIA Linux+ (XK0-005)}\\[0.25cm]
+    {\small\textcolor{cyan!70!white}{Dispensa Accademica \LaTeX/PDF $\bullet$ Sorgente: \texttt{docs/99\_DEEP\_DIVE\_TECNICO\_E\_SCENARI\_ESAME.md}}}
+\end{tcolorbox}
+
+\tableofcontents
+\vspace{0.35cm}
+
+Questo documento integra i 4 capitoli di dominio con \textbf{architetture interne (diagrammi ASCII)}, \textbf{file di configurazione completi pronti per la produzione}, \textbf{matrici decisionali ("Quando usare X vs Y")}, \textbf{playbook di troubleshooting passo-passo} ed \textbf{edge-case ad alta frequenza d'esame XK0-005}.
+
+\section{1. Internals e Architetture Critiche (Diagrammi ASCII)}
+
+\subsection{1.1 Virtual File System (VFS): Directory Entry, Inode, Blocchi e File Descriptor}
+
+Capire come il kernel collega \textbf{nome file}, \textbf{inode} e \textbf{file descriptor} spiega immediatamente gli hard link, \texttt{df} vs \texttt{du} e \texttt{lsof +L1}.
+
+\begin{lstlisting}
+  USER SPACE (Processo PID 4521)             KERNEL SPACE (VFS)                         STORAGE (ext4/...
+  +----------------------------+             +-----------------------------------+      +-------------...
+  | File Descriptor Table      |             | Open File Description (struct file)|     | Inode Table ...
+  |  FD 0 -> /dev/pts/0        |             |  offset: 42949672960              |      | Inode #13107...
+  |  FD 1 -> /dev/pts/0        |             |  flags:  O_WRONLY | O_APPEND      |      |  mode:  0640...
+  |  FD 4 -> [ptr] ------------+------------>|  f_inode -------------------------+----->|  uid/gid: 10...
+  +----------------------------+             +-----------------------------------+      |  nlink: 0  <...
+                                                                                        |  refcount: 1...
+  Directory /var/log/ (Dentry Cache)                                                    |  blocks -> [...
+  +----------------------------------+                                                  +-------------...
+  | "app.log"  --> (rimosso da rm!)  |  <-- nlink scende da 1 a 0, ma refcount=1:
+  | "syslog"   --> Inode #131090     |      i blocchi NON vengono liberati finche'
+  +----------------------------------+      PID 4521 non chiude FD 4 (o muore)!
+\end{lstlisting}
+
+\begin{itemize}
+  \item \textbf{Hard link}: due directory entry puntano allo stesso Inode (\texttt{nlink = 2}). Cancellando una entry, \texttt{nlink} scende a \texttt{1} e i dati restano intatti.
+  \item **\texttt{rm} su file aperto**: \texttt{nlink} scende a \texttt{0} (\texttt{du} non lo vede più perché attraversa le directory entry), ma \texttt{refcount > 0} (\texttt{df} continua a contare i blocchi allocati nel superblock). \texttt{lsof +L1} elenca tutti gli inode con \texttt{nlink < 1} ancora aperti.
+\end{itemize}
+
+\subsection{1.2 Pipeline Netfilter, Conntrack e Routing (\texttt{iptables} / \texttt{nftables} / \texttt{firewalld})}
+
+\begin{lstlisting}
+                          [ NIC RX (eth0) ]
+                                  |
+                                  v
+                     +-------------------------+
+                     |  PREROUTING (raw->mangle|
+                     |  ->conntrack->nat DNAT) |
+                     +------------+------------+
+                                  |
+                                  v
+                       +---------------------+
+                       |   ROUTING DECISION  |
+                       +----+-----------+----+
+          Destinato a host  |           |  Destinato ad altro host
+          locale            v           v  (SOLO se net.ipv4.ip_forward=1!)
+                   +--------------+   +--------------+
+                   |    INPUT     |   |   FORWARD    |
+                   | (mangle->    |   | (mangle->    |
+                   |  filter)     |   |  filter)     |
+                   +------+-------+   +------+-------+
+                          |                  |
+                          v                  |
+                  [ Processo Locale ]        |
+                  (es. sshd, nginx)          |
+                          |                  |
+                          v                  |
+                   +--------------+          |
+                   |    OUTPUT    |          |
+                   | (raw->conntrk|          |
+                   |  ->mangle->  |          |
+                   |  nat->filter)|          |
+                   +------+-------+          |
+                          |                  |
+                          +--------+---------+
+                                   |
+                                   v
+                     +-------------------------+
+                     | POSTROUTING (mangle->   |
+                     | nat SNAT / MASQUERADE)  |
+                     +------------+------------+
+                                  |
+                                  v
+                          [ NIC TX (eth1) ]
+\end{lstlisting}
+
+\begin{itemize}
+  \item \textbf{Regola stateful}: una volta consentita una connessione in ingresso (\texttt{NEW}), i pacchetti di ritorno vengono tracciati da \texttt{nf\_conntrack} come \texttt{ESTABLISHED,RELATED} e passano senza dover aprire porte effimere alte (\texttt{32768-60999}).
+  \item \textbf{Trappola NAT}: \texttt{DNAT} (port forwarding verso server interno) si applica in **\texttt{PREROUTING}**; \texttt{SNAT}/\texttt{MASQUERADE} (condivisione IP WAN in uscita) si applica in **\texttt{POSTROUTING}**.
+\end{itemize}
+
+\subsection{1.3 Boot Sequence UEFI + Secure Boot e Modalità di Recovery}
+
+\begin{lstlisting}
+  [UEFI Firmware]
+        |  (legge NVRAM BootOrder -> efibootmgr -v)
+        v
+  [ESP FAT32 /boot/efi/EFI/<distro>/shimx64.efi]  <-- Firmato Microsoft/Distro (Secure Boot)
+        |  (verifica firma GRUB2)
+        v
+  [grubx64.efi] --> legge /boot/grub2/grub.cfg (o /boot/grub/grub.cfg) + BLS /boot/loader/entries/*.conf
+        |  (carica in RAM vmlinuz-<ver> e initramfs-<ver>.img)
+        v
+  [Kernel Linux + initramfs (tmpfs)]
+        |  +---> [Parametro: rd.break] ---------> Shell pre-switch_root (/sysroot montato RO)
+        |                                         (Reset root password RHEL + touch /.autorelabel)
+        |  (carica driver NVMe, dm-crypt/LUKS, mdadm, LVM2)
+        v
+  [switch_root -> /sbin/init -> /usr/lib/systemd/systemd (PID 1)]
+        |
+        +---> [systemd.unit=emergency.target] --> Solo / in RO, nessun servizio, nessuna rete
+        +---> [systemd.unit=rescue.target]    --> Mount locali da fstab, sysinit, no rete/multi-user
+        +---> [default.target]                --> multi-user.target (server) o graphical.target (GUI)
+\end{lstlisting}
+
+\subsection{1.4 Stack di Autenticazione NSS + PAM}
+
+\begin{lstlisting}
+  [Applicazione: sshd / login / sudo / su]
+        |
+        +---(1. Risoluzione Identita: UID/GID/Home/Shell)---> /etc/nsswitch.conf
+        |                                                       passwd: files sss systemd
+        |                                                       group:  files sss systemd
+        |                                                       hosts:  files dns myhostname
+        |
+        +---(2. Autenticazione & Policy)--------------------> /etc/pam.d/<servizio>
+              |
+              +-> [auth]     Verifica chi sei (pam_faillock, pam_unix, pam_sss, pam_google_authenticator)
+              +-> [account]  Account valido/scaduto/orario? (pam_unix, pam_access, pam_time)
+              +-> [password] Cambio password & complessita (pam_pwquality, pam_pwhistory, pam_unix)
+              +-> [session]  Setup/cleanup sessione (pam_limits, pam_mkhomedir, pam_systemd)
+\end{lstlisting}
+
+\subsection{1.5 Architettura Container Linux (Namespaces + cgroups v2 + OverlayFS + SELinux MCS)}
+
+\begin{lstlisting}
+  +------------------------------------------------------------------+
+  | Container Process (PID 1 interno = PID 8412 sull'host)           |
+  |  Namespaces: [pid] [net] [mnt] [uts] [ipc] [user (rootless)]     |
+  |  cgroups v2: /sys/fs/cgroup/... (memory.max=512M, cpu.max=100%)  |
+  |  SELinux:    system_u:system_r:container_t:s0:c102,c489 (MCS)    |
+  +-------------------------------+----------------------------------+
+                                  |
+                         [ OverlayFS Mount ]
+              +-------------------+-------------------+
+              |                   |                   |
+        (Read-Write)        (Read-Only)         (Bind Mount)
+    [upperdir: container]  [lowerdir: image]   [/srv/data:/data:Z]
+    (effimero, perso con   (layer condivisi    (etichettato container_file_t
+     rm del container)      immutabili OCI)     con stesse categorie MCS!)
+\end{lstlisting}
+
+\section{2. File di Configurazione Completi di Riferimento}
+
+\subsection{2.1 \texttt{systemd-journald} Persistente e \texttt{logrotate}}
+
+Per rendere persistenti i log di \texttt{journald} tra i riavvii su distro che usano \texttt{/run/log/journal}:
+
+\begin{lstlisting}
+# /etc/systemd/journald.conf.d/99-persistent.conf
+[Journal]
+Storage=persistent
+Compress=yes
+SystemMaxUse=1G
+SystemKeepFree=2G
+MaxRetentionSec=30day
+RateLimitIntervalSec=30s
+RateLimitBurst=10000
+\end{lstlisting}
+
+Applicazione: \texttt{systemctl restart systemd-journald} e verifica spazio con \texttt{journalctl --disk-usage} (pulizia immediata: \texttt{journalctl --vacuum-size=500M} o \texttt{--vacuum-time=7d}).
+
+Configurazione \texttt{logrotate} per evitare il bug dei file aperti (\texttt{lsof +L1}):
+
+\begin{lstlisting}
+# /etc/logrotate.d/custom_api
+/var/log/custom_api/*.log {
+    daily
+    rotate 14
+    compress
+    delaycompress
+    missingok
+    notifempty
+    create 0640 apiuser adm
+    sharedscripts
+    postrotate
+        # Invia SIGHUP (o USR1 per nginx) per far riaprire il nuovo FD al demone!
+        /usr/bin/systemctl reload custom_api.service >/dev/null 2>&1 || true
+    endscript
+}
+\end{lstlisting}
+
+*(Nota d'esame: se il demone non supporta il reload del FD tramite segnale, usare \texttt{copytruncate} al posto di \texttt{create}+\texttt{postrotate}, sapendo però che esiste una minima finestra di perdita righe tra copia e troncamento. Test dry-run: \texttt{logrotate -d /etc/logrotate.d/custom\_api}; forzatura: \texttt{logrotate -f ...}).*
+
+\subsection{2.2 Sincronizzazione Oraria con \texttt{chronyd} (Critica per Kerberos, TLS e Cluster)}
+
+\begin{lstlisting}
+# /etc/chrony.conf (RHEL) o /etc/chrony/chrony.conf (Debian/Ubuntu)
+pool 2.pool.ntp.org iburst
+server ntp1.corp.local iburst prefer
+driftfile /var/lib/chrony/drift
+makestep 1.0 3
+rtcsync
+logdir /var/log/chrony
+\end{lstlisting}
+
+Comandi esatti di verifica:
+
+\begin{lstlisting}
+timedatectl status                 # Verifica timezone, NTP enabled e synchronized
+timedatectl set-timezone Europe/Rome
+chronyc sources -v                 # ^* = sorgente selezionata, ^+ = combinata, ^? = irraggiungibile
+chronyc tracking                   # Mostra Stratum, System time offset e Last offset
+chronyc makestep                   # Forza allineamento immediato dell'orologio (emergenza Kerberos)
+\end{lstlisting}
+
+\subsection{2.3 Regole \texttt{udev} Persistenti (\texttt{/etc/udev/rules.d/})}
+
+Per assegnare un symlink stabile (\texttt{/dev/app\_backup}) e permessi specifici a un disco/device basandosi su seriale o vendor:
+
+\begin{lstlisting}
+# /etc/udev/rules.d/99-backup-disk.rules
+SUBSYSTEM=="block", KERNEL=="sd*", ATTRS{serial}=="WD-WCAV123456", SYMLINK+="app_backup", OWNER="backu...
+\end{lstlisting}
+
+Comandi di ispezione e reload senza reboot:
+
+\begin{lstlisting}
+udevadm info -a -n /dev/sdb | grep -i serial
+udevadm control --reload-rules
+udevadm trigger --subsystem-match=block
+\end{lstlisting}
+
+\subsection{2.4 Firewall \texttt{nftables} Completo Stateful IPv4/IPv6 (\texttt{/etc/nftables.conf})}
+
+\begin{lstlisting}
+#!/usr/sbin/nft -f
+flush ruleset
+
+table inet filter {
+    chain input {
+        type filter hook input priority 0; policy drop;
+
+        # Loopback e traffico gia stabilito
+        iifname "lo" accept
+        ct state established,related accept
+        ct state invalid drop
+
+        # ICMP / ICMPv6 essenziale (incluso Path MTU Discovery!)
+        ip protocol icmp icmp type { echo-request, destination-unreachable, time-exceeded } accept
+        ip6 nexthdr icmpv6 icmpv6 type { echo-request, nd-neighbor-solicit, nd-neighbor-advert, nd-rou...
+
+        # Servizi ammessi
+        ip saddr 10.0.10.0/24 tcp dport 22 accept
+        tcp dport { 80, 443 } accept
+
+        # Log e reject/drop esplicito
+        limit rate 5/minute log prefix "nft-input-drop: "
+    }
+
+    chain forward {
+        type filter hook forward priority 0; policy drop;
+    }
+
+    chain output {
+        type filter hook output priority 0; policy accept;
+    }
+}
+\end{lstlisting}
+
+Validazione sintattica dry-run prima di applicare: \texttt{nft -c -f /etc/nftables.conf}, poi \texttt{nft -f /etc/nftables.conf} e \texttt{systemctl enable --now nftables}.
+
+\subsection{2.5 Regole \texttt{auditd} Persistenti (\texttt{/etc/audit/rules.d/99-hardening.rules})}
+
+\begin{lstlisting}
+# Monitoraggio file identita (Watch rules: -w <path> -p <r|w|x|a> -k <key>)
+-w /etc/passwd -p wa -k identity_mod
+-w /etc/shadow -p wa -k identity_mod
+-w /etc/sudoers -p wa -k sudoers_mod
+-w /etc/sudoers.d/ -p wa -k sudoers_mod
+
+# Monitoraggio syscall privilegiate (es. execve eseguito da root/sudo)
+-a always,exit -F arch=b64 -S execve -F euid=0 -F auid>=1000 -F auid!=4294967295 -k root_commands
+
+# Rende immutabile la configurazione audit fino al reboot (deve essere l'ultima riga!)
+-e 2
+\end{lstlisting}
+
+Applicazione (usare \texttt{augenrules --load}, oppure \texttt{service auditd restart} perché \texttt{systemctl restart auditd} è spesso bloccato da \texttt{RefuseManualStop=yes} nella unit di \texttt{auditd}!).
+
+\subsection{2.6 Podman Quadlet (Systemd Native Container) \& Cloud-init}
+
+Su RHEL 9 / Fedora, \textbf{Quadlet} sostituisce il deprecato \texttt{podman generate systemd}: basta creare un file \texttt{.container} in \texttt{/etc/containers/systemd/} (o \texttt{\textasciitilde{}/.config/containers/systemd/} per rootless):
+
+\begin{lstlisting}
+# /etc/containers/systemd/webapp.container
+[Unit]
+Description=Production WebApp Container (Quadlet)
+After=network-online.target
+
+[Container]
+Image=docker.io/library/nginx:alpine
+PublishPort=8080:80
+Volume=/srv/html:/usr/share/nginx/html:ro,Z
+UserNS=keep-id
+
+[Service]
+Restart=always
+
+[Install]
+WantedBy=multi-user.target default.target
+\end{lstlisting}
+
+Attivazione: \texttt{systemctl daemon-reload \&\& systemctl start webapp.service}.
+
+**Cloud-init (\texttt{\#cloud-config})** per bootstrap automatico VM cloud:
+
+\begin{lstlisting}
+#cloud-config
+hostname: web01.corp.local
+timezone: Europe/Rome
+package_update: true
+packages:
+  - nginx
+  - chrony
+  - fail2ban
+users:
+  - name: opsadmin
+    groups: [wheel, sudo]
+    shell: /bin/bash
+    sudo: ["ALL=(ALL) NOPASSWD:ALL"]
+    ssh_authorized_keys:
+      - ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIExampleKey opsadmin@corp
+runcmd:
+  - systemctl enable --now nginx chronyd
+\end{lstlisting}
+
+\section{3. Matrici Decisionali ("Quando Usare X vs Y")}
+
+\subsection{3.1 Systemd: Dipendenze di Ordinamento vs Attivazione}
+
+\textbf{Errore n.1 all'esame}: confondere l'ordine di avvio con la dipendenza!
+
+\par\vspace{4pt}
+{\footnotesize
+\begin{tabularx}{\textwidth}{>{\raggedright\arraybackslash}p{0.16\textwidth} >{\raggedright\arraybackslash}X >{\raggedright\arraybackslash}X >{\raggedright\arraybackslash}X >{\raggedright\arraybackslash}X}
+\toprule
+\textbf{Direttiva \texttt{[Unit]}} & \textbf{Avvia l'altra unit?} & \textbf{Impone l'ordine?} & \textbf{Se l'altra unit fallisce/si ferma?} & \textbf{Caso d'uso tipico} \\
+\midrule
+**\texttt{Wants=B}** & Sì (debole) & \textbf{NO} (avvio parallelo) & A continua normalmente & Dipendenza opzionale (es. \texttt{network-online.target}) \\
+**\texttt{Requires=B}** & Sì (forte) & \textbf{NO} (avvio parallelo!) & Se B fallisce/si ferma, anche A si ferma & Dipendenza stretta (usare \textbf{sempre} insieme a \texttt{After=B}!) \\
+**\texttt{BindsTo=B}** & Sì (fortissima) & \textbf{NO} & Anche se B termina inaspettatamente, A viene fermata & Servizi legati a un device o container specifico \\
+**\texttt{After=B}** & \textbf{NO} & \textbf{Sì} (A parte dopo B) & Nessuna dipendenza di attivazione & Garantire che DB sia su prima di App (abbinare a \texttt{Requires=} o \texttt{Wants=}) \\
+**\texttt{Conflicts=B}** & No (ferma B!) & No & Avviare A ferma automaticamente B & Servizi mutuamente esclusivi (es. \texttt{iptables} vs \texttt{firewalld}) \\
+\bottomrule
+\end{tabularx}}
+\par\vspace{4pt}
+\subsection{3.2 Storage \& Filesystem: Quando Scegliere Cosa}
+
+\par\vspace{4pt}
+{\footnotesize
+\begin{tabularx}{\textwidth}{>{\raggedright\arraybackslash}p{0.24\textwidth} >{\raggedright\arraybackslash}p{0.28\textwidth} >{\raggedright\arraybackslash}X}
+\toprule
+\textbf{Esigenza Operativa} & \textbf{Tecnologia Corretta} & \textbf{Perché NON le alternative} \\
+\midrule
+Ridurre (shrink) un volume a freddo & \textbf{ext4} (\texttt{umount} -> \texttt{e2fsck -f} -> \texttt{resize2fs} -> \texttt{lvreduce}) & \textbf{XFS} non supporta lo shrink in nessun caso \\
+Milioni di file piccoli variabili nel tempo & \textbf{XFS} (allocazione dinamica inode) o \textbf{Btrfs} & \textbf{ext4} ha numero di inode fissato a \texttt{mkfs} (rischio \texttt{df -i} 100\%) \\
+Estendere un LV + filesystem in un comando & \texttt{lvextend -r -L +10G /dev/vg/lv} & Senza \texttt{-r}, il FS resta della vecchia dimensione \\
+Spostare dati da un disco PV guasto prima di rimuoverlo & \texttt{pvmove /dev/sdb} -> \texttt{vgreduce vg /dev/sdb} -> \texttt{pvremove /dev/sdb} & Rimuovere \texttt{/dev/sdb} senza \texttt{pvmove} distrugge gli extent del LV! \\
+Ridondanza SAN con 2 HBA / 2 switch FC o iSCSI & \textbf{DM-Multipath} (\texttt{/dev/mapper/mpatha}) & \texttt{mdadm} è per RAID di dischi distinti, non per più path verso la stessa LUN \\
+Mount NFS/SMB resiliente al boot & Opzioni **\texttt{\_netdev,nofail}** in \texttt{/etc/fstab} & Senza \texttt{\_netdev} tenta il mount prima della rete; senza \texttt{nofail} cade in \texttt{emergency.target} \\
+\bottomrule
+\end{tabularx}}
+\par\vspace{4pt}
+\subsection{3.3 Sicurezza, Permessi e Controllo Accessi}
+
+\par\vspace{4pt}
+{\footnotesize
+\begin{tabularx}{\textwidth}{>{\raggedright\arraybackslash}p{0.24\textwidth} >{\raggedright\arraybackslash}p{0.28\textwidth} >{\raggedright\arraybackslash}X}
+\toprule
+\textbf{Problema / Requisito} & \textbf{Strumento Corretto} & \textbf{Alternativa Errata / Trappola} \\
+\midrule
+Impedire a \texttt{root} di sovrascrivere \texttt{/etc/resolv.conf} & \texttt{chattr +i /etc/resolv.conf} & \texttt{chmod 444} (root ignora i permessi DAC) \\
+Permettere a \texttt{alice} (non nel gruppo) di scrivere un file & \texttt{setfacl -m u:alice:rw file} & \texttt{chmod o+w} (aprirebbe a TUTTI gli utenti!) \\
+Far ereditare il gruppo della cartella ai nuovi file & \texttt{chmod g+s /srv/team} (SGID \texttt{2770}) & Solo \texttt{chgrp} (i nuovi file erediterebbero il gruppo primario dell'utente) \\
+Rendere persistente il contesto SELinux di \texttt{/srv/web} & \texttt{semanage fcontext -a -t httpd\_sys\_content\_t "/srv/web(/.*)?" \&\& restorecon -Rv /srv/web} & \texttt{chcon -R -t ...} (perso al primo \texttt{restorecon} o relabel) \\
+Permettere ad Apache di usare porta \texttt{8088} con SELinux & \texttt{semanage port -a -t http\_port\_t -p tcp 8088} & \texttt{setenforce 0} (disattiva protezione sull'intero host) \\
+Concedere solo \texttt{systemctl restart nginx} a un team & \texttt{visudo -f /etc/sudoers.d/web} con percorso assoluto \texttt{/usr/bin/systemctl restart nginx} & Dare \texttt{ALL} o aggiungere al gruppo \texttt{wheel} \\
+\bottomrule
+\end{tabularx}}
+\par\vspace{4pt}
+\subsection{3.4 Automazione, Git e Diagnostica}
+
+\par\vspace{4pt}
+{\footnotesize
+\begin{tabularx}{\textwidth}{>{\raggedright\arraybackslash}p{0.24\textwidth} >{\raggedright\arraybackslash}p{0.28\textwidth} >{\raggedright\arraybackslash}X}
+\toprule
+\textbf{Scenario} & \textbf{Scelta Corretta} & \textbf{Alternativa Errata / Quando NON usarla} \\
+\midrule
+Creare VPC, subnet, dischi e 10 VM su AWS/VMware & \textbf{Terraform} (provisioning IaC) & Ansible è ottimizzato per configuration management dentro le VM \\
+Configurare pacchetti, file e servizi su 50 server Linux & \textbf{Ansible} (agentless SSH, idempotente) & Script Bash non idempotenti o SSH manuale \\
+Annullare un commit errato già pushato su \texttt{main} & \texttt{git revert <hash>} + \texttt{git push} & \texttt{git reset --hard} + \texttt{push --force} (corrompe storia condivisa) \\
+Integrare 1 solo bugfix da un altro branch & \texttt{git cherry-pick <hash>} & \texttt{git merge} (porterebbe tutti i commit del branch) \\
+Investigare picco CPU/RAM avvenuto ieri alle 03:00 & \texttt{sar -u -f /var/log/sa/saXX} (\texttt{sysstat}) & \texttt{top}/\texttt{vmstat} mostrano solo lo stato live corrente \\
+Scoprire quale file/socket blocca un binario che crasha & \texttt{strace -f -e trace=file,network <cmd>} & \texttt{ldd} controlla solo le librerie condivise \texttt{.so} \\
+\bottomrule
+\end{tabularx}}
+\par\vspace{4pt}
+\section{4. Playbook Operativi di Troubleshooting (Passo-Passo)}
+
+\subsection{Playbook 1: Reset Password Root su RHEL 9 (SELinux Enforcing) \& Boot Recovery}
+
+\begin{enumerate}
+  \item Al menu GRUB2 seleziona il kernel e premi **\texttt{e}**.
+  \item Trova la riga \texttt{linux} e aggiungi alla fine **\texttt{rd.break}** (su RHEL 9 se \texttt{console=...} è presente, assicurati di avere output sulla console attiva). Premi **\texttt{Ctrl+X}**.
+  \item Nella shell \texttt{switch\_root:/\#}:
+\end{enumerate}
+
+\begin{lstlisting}
+   mount -o remount,rw /sysroot
+   chroot /sysroot
+   passwd root
+   # FONDAMENTALE con SELinux: /etc/shadow e stato riscritto senza policy caricata -> contesto errato!
+   touch /.autorelabel
+   exit
+   exit
+\end{lstlisting}
+
+\begin{enumerate}
+  \item Il sistema riavvierà, eseguirà automaticamente il relabel SELinux di \texttt{/etc/shadow} (e del filesystem) e permetterà il login con la nuova password. *(Dimenticare \texttt{touch /.autorelabel} impedisce il login anche con la password corretta!)*
+\end{enumerate}
+
+\subsection{Playbook 2: Checklist 10 Punti --- Utente Non Riesce ad Accedere via SSH}
+
+Quando \texttt{ssh alice@10.0.10.25} fallisce (\texttt{Permission denied} o \texttt{Connection closed}), controlla in ordine:
+
+\begin{enumerate}
+  \item \textbf{Servizio e porta}: \texttt{systemctl status sshd} e \texttt{ss -tulnp | grep sshd}.
+  \item \textbf{Firewall}: \texttt{firewall-cmd --list-all} o \texttt{ufw status} o \texttt{nft list ruleset}.
+  \item **File \texttt{/etc/nologin}\textbf{: se esiste, blocca }tutti** gli utenti tranne \texttt{root}!
+  \item \textbf{Account bloccato o scaduto}: \texttt{passwd -S alice} (cerca \texttt{L} / \texttt{!} in \texttt{/etc/shadow}), \texttt{chage -l alice} (Account expires / Password expired).
+  \item **Lockout PAM (\texttt{faillock})**: \texttt{faillock --user alice} -> sblocca con \texttt{faillock --user alice --reset}.
+  \item \textbf{Shell non interattiva}: \texttt{getent passwd alice} -> controlla che non abbia \texttt{/sbin/nologin} o \texttt{/bin/false}.
+  \item **Direttive \texttt{sshd\_config}**: \texttt{sshd -T | grep -iE "allowusers|allowgroups|denyusers|passwordauthentication|pubkeyauthentication|permitrootlogin"}.
+  \item **Permessi chiavi (\texttt{StrictModes yes})**: \texttt{ls -ld \textasciitilde{}alice \textasciitilde{}alice/.ssh \textasciitilde{}alice/.ssh/authorized\_keys} (devono essere: home non scrivibile da group/others \texttt{755}/\texttt{700}, \texttt{.ssh} \texttt{700}, \texttt{authorized\_keys} \texttt{600}, proprietario \texttt{alice}).
+  \item **SELinux su \texttt{.ssh}**: \texttt{ls -Z \textasciitilde{}alice/.ssh} deve avere \texttt{ssh\_home\_t} (fix: \texttt{restorecon -Rv \textasciitilde{}alice/.ssh}).
+  \item \textbf{Log lato server e debug client}: lato server \texttt{journalctl -u sshd -n 30}; lato client \texttt{ssh -vvv alice@10.0.10.25}.
+\end{enumerate}
+
+\subsection{Playbook 3: Server Lentissimo --- Classificazione Immediata con \texttt{vmstat 1 5}}
+
+\begin{lstlisting}
+procs -----------memory---------- ---swap-- -----io---- -system-- ------cpu-----
+ r  b   swpd   free   buff  cache   si   so    bi    bo   in   cs us sy id wa st
+ 1 14      0 412000  45000 180000    0    0 48200  9100 3200 8400  4  3  8 85  0
+\end{lstlisting}
+
+\begin{itemize}
+  \item \textbf{CPU-Bound}: \texttt{r} (run queue) >> numero vCPU (\texttt{nproc}), \texttt{us + sy} vicino al 100\%, \texttt{id} \textasciitilde{} 0\%. -> Usa \texttt{top -H}, \texttt{pidstat 1}, \texttt{perf top}.
+  \item \textbf{I/O-Bound} \textit{(come l'esempio sopra!)}: \texttt{b} (processi bloccati in stato \texttt{D}) alto (\texttt{14}), **\texttt{wa}** (iowait) altissimo (\texttt{85\%}), \texttt{bi/bo} alti. -> Usa \texttt{iostat -xz 1} (\texttt{await}, \texttt{\%util}) e \texttt{iotop -oPa}.
+  \item \textbf{Memory / Swap Thrashing}: \texttt{si} e \texttt{so} costantemente > 0 (migliaia di KB/s), \texttt{free} bassissimo, cache compressa. -> Controlla \texttt{free -h} (\texttt{available}), \texttt{ps aux --sort=-\%mem | head}, \texttt{dmesg -T | grep -i oom}.
+  \item \textbf{Virtualization Steal Time}: **\texttt{st}** > 5--10\% su una VM significa che l'hypervisor host (KVM/VMware/AWS) è in CPU overcommit e sta "rubando" cicli CPU alla VM. Non risolvibile dentro il guest OS!
+\end{itemize}
+
+\subsection{Playbook 4: Container Non Risolve DNS o Fallisce Accesso a Bind Mount}
+
+\begin{enumerate}
+  \item \textbf{DNS tra container su Docker}: sulla rete \texttt{bridge} predefinita (\texttt{docker0}), Docker \textbf{non} fornisce risoluzione DNS automatica per nome container! Creare una rete custom: \texttt{docker network create app-net} e collegare entrambi i container con \texttt{--network app-net}.
+  \item \textbf{Container senza connettività Internet}: verifica \texttt{sysctl net.ipv4.ip\_forward} (\texttt{= 1}), regole \texttt{FORWARD}/\texttt{MASQUERADE} e \texttt{/etc/resolv.conf} dentro il container (\texttt{podman exec c1 cat /etc/resolv.conf}).
+  \item \textbf{Permission denied su bind mount}: - Su RHEL/SELinux Enforcing: aggiungi \texttt{:Z} (privato) o \texttt{:z} (condiviso) a \texttt{-v /host:/container:Z}. - Su Podman rootless: i file dell'host appartengono al tuo UID, ma un processo \texttt{USER 1001} nel container è mappato su un subUID (\texttt{/etc/subuid}). Usa \texttt{podman unshare chown -R 1001:1001 /host/dir} oppure \texttt{--userns=keep-id}.
+\end{enumerate}
+
+\section{5. Edge-Case e Trappole d'Esame Avanzate XK0-005}
+
+\begin{enumerate}
+  \item **\texttt{ACL mask} che limita i permessi effettivi**: se \texttt{getfacl} mostra \texttt{user:alice:rwx \#effective:r--} perché \texttt{mask::r--}, \texttt{alice} NON può scrivere finché non si alza la maschera (\texttt{setfacl -m m::rwx file}).
+  \item **\texttt{systemctl edit} richiede doppio \texttt{ExecStart=}**: quando si sovrascrive \texttt{ExecStart} in un drop-in override (\texttt{override.conf}), la \textbf{prima} riga deve essere \texttt{ExecStart=} vuota per azzerare il comando originale, seguita dalla nuova riga \texttt{ExecStart=/nuovo/comando}!
+  \item **Precedenza \texttt{/etc/hosts.allow} vs \texttt{/etc/hosts.deny} (TCP Wrappers legacy)** e \texttt{/etc/cron.allow} vs \texttt{/etc/cron.deny}: se \texttt{/etc/cron.allow} esiste (anche vuoto!), \textbf{solo} gli utenti lì dentro possono usare \texttt{crontab}; \texttt{/etc/cron.deny} viene ignorato.
+  \item **Difference \texttt{at} vs \texttt{cron} vs \texttt{anacron}/\texttt{systemd.timer}**: \texttt{cron} salta i job se il server è spento all'ora prevista; \texttt{anacron} e \texttt{systemd.timer} con \texttt{Persistent=true} recuperano i job persi al successivo avvio.
+  \item \textbf{Segnali non catturabili}: \texttt{SIGKILL} (\texttt{9}) e \texttt{SIGSTOP} (\texttt{19}) sono gestiti direttamente dal kernel e \textbf{non} possono essere intercettati (\texttt{trap}), bloccati o ignorati da alcun processo.
+  \item **\texttt{find} vs \texttt{xargs} con spazi nei nomi file**: \texttt{find . -name "*.log" | xargs rm} si rompe se un file contiene spazi o newline; usare sempre \texttt{find . -name "*.log" -print0 | xargs -0 rm -f} oppure \texttt{find . -name "*.log" -delete}.
+  \item **\texttt{su} vs \texttt{su -}**: \texttt{su root} mantiene il \texttt{\$PATH} dell'utente non privilegiato (spesso senza \texttt{/sbin} e \texttt{/usr/sbin} su Debian!), causando \texttt{command not found} per \texttt{fdisk} o \texttt{usermod}; usare sempre **\texttt{su -}**.
+  \item \textbf{Kerberos Clock Skew}: se \texttt{kinit} fallisce con \texttt{Clock skew too great}, la differenza di orario tra client e KDC supera i 5 minuti -> verificare e forzare \texttt{chronyc makestep}.
+  \item **LVM \texttt{lvreduce} ordine distruttivo\textbf{: per ridurre un LV ext4, bisogna }prima** ridurre il filesystem (\texttt{resize2fs /dev/vg/lv 10G}) e \textbf{dopo} il Logical Volume (\texttt{lvreduce -L 10G /dev/vg/lv}), oppure usare \texttt{lvreduce -r -L 10G /dev/vg/lv}. Invertire l'ordine tronca e distrugge il filesystem!
+  \item **\texttt{ss} vs \texttt{netstat} e stato \texttt{TIME-WAIT}**: migliaia di socket in \texttt{TIME-WAIT} su un reverse proxy sono normali fino a esaurimento porte effimere (\texttt{net.ipv4.ip\_local\_port\_range}); socket bloccati in \texttt{CLOSE-WAIT} indicano invece un \textbf{bug applicativo} (il processo locale non ha chiamato \texttt{close()}).
+\end{enumerate}
+
+
+\end{document}

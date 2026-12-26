@@ -1,0 +1,188 @@
+\documentclass[aspectratio=169,10pt]{beamer}
+\usetheme{Madrid}
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage[italian]{babel}
+\usepackage{lmodern}
+\usepackage{booktabs}
+\usepackage{tabularx}
+\usepackage{array}
+\usepackage{xcolor}
+\usepackage{listings}
+
+\definecolor{navy}{HTML}{0F172A}
+\definecolor{academicblue}{HTML}{1D4ED8}
+\definecolor{tealaccent}{HTML}{0F766E}
+\definecolor{warmorange}{HTML}{C2410C}
+\definecolor{softbg}{HTML}{F1F5F9}
+
+\setbeamercolor{palette primary}{bg=navy,fg=white}
+\setbeamercolor{palette secondary}{bg=academicblue,fg=white}
+\setbeamercolor{palette tertiary}{bg=tealaccent,fg=white}
+\setbeamercolor{structure}{fg=academicblue}
+\setbeamercolor{frametitle}{bg=navy,fg=white}
+\setbeamercolor{title}{bg=navy,fg=white}
+\setbeamercolor{block title}{bg=academicblue,fg=white}
+\setbeamercolor{block body}{bg=softbg,fg=black}
+\setbeamercolor{block title example}{bg=tealaccent,fg=white}
+\setbeamercolor{block title alerted}{bg=warmorange,fg=white}
+\setbeamertemplate{navigation symbols}{}
+
+\lstset{
+    basicstyle=\ttfamily\scriptsize,
+    backgroundcolor=\color{softbg},
+    frame=single,
+    rulecolor=\color{navy!25},
+    breaklines=true,
+    columns=fullflexible
+}
+
+\title[GAME ENGINE ARCHITECTURE G --- Lez. 04]{Lezione 04: Modulo 04 --- Fisica, Collision Detection (AABB/OBB/SAT) \& Spatial Partitioning}
+\subtitle{Corso Universitario --- GAME ENGINE ARCHITECTURE GRAPHICS}
+\author[Accademia LEARN]{Accademia LEARN}
+\institute[LEARN]{Materiale Didattico Ufficiale}
+\date{A.A. 2026/2027}
+
+\begin{document}
+
+\begin{frame}
+    \titlepage
+\end{frame}
+
+\begin{frame}{Agenda della Lezione 04}
+    \begin{enumerate}
+        \item 1. Integrazione Numerica e Dinamica dei Corpi Rigidi
+        \item 2. Narrow Phase: AABB, OBB, SAT e GJK
+        \item 3. Spatial Partitioning: Broad Phase \& Raycasting
+        \item 4. Anti-Pattern nella Fisica e Collisioni
+    \end{enumerate}
+\end{frame}
+
+\begin{frame}[fragile,allowframebreaks]{Inquadramento e Obiettivi}
+Un motore fisico real-time esegue a ogni \textit{fixed step} una pipeline a tre stadi: \textbf{Broad Phase} (filtraggio spaziale \$O(N \textbackslash{}log N)\$), \textbf{Narrow Phase} (intersezione geometrica esatta + calcolo contact manifold) e \textbf{Constraint Solver} (risoluzione impulsi, attrito, giunti).\par\smallskip
+\end{frame}
+
+\begin{frame}[fragile,allowframebreaks]{1. Integrazione Numerica e Dinamica dei Corpi Rigidi}
+\medskip\textbf{\textcolor{academicblue}{1.1 Integratori a Confronto}}\par\smallskip
+Dato \$\textbackslash{}mathbf\{a\} = \textbackslash{}mathbf\{F\}/m\$:\par\smallskip
+\begin{itemize}
+  \item \textbf{Explicit Euler} (INSTABILE --- aggiunge energia): \$\$\textbackslash{}mathbf\{x\}\_\{n+1\} = \textbackslash{}mathbf\{x\}\_n + \textbackslash{}mathbf\{v\}\_n \textbackslash{}Delta t, \textbackslash{}qquad \textbackslash{}mathbf\{v\}\_\{n+1\} = \textbackslash{}mathbf\{v\}\_n + \textbackslash{}mathbf\{a\}\_n \textbackslash{}Delta t\$\$
+  \item \textbf{Semi-Implicit (Symplectic) Euler} (Standard nei game engine --- conserva energia nel lungo periodo): \$\$\textbackslash{}mathbf\{v\}\_\{n+1\} = \textbackslash{}mathbf\{v\}\_n + \textbackslash{}mathbf\{a\}\_n \textbackslash{}Delta t, \textbackslash{}qquad \textbackslash{}mathbf\{x\}\_\{n+1\} = \textbackslash{}mathbf\{x\}\_n + \textbackslash{}mathbf\{v\}\_\{n+1\} \textbackslash{}Delta t\$\$
+  \item \textbf{Velocity Verlet}: ordine \$O(\textbackslash{}Delta t\^{}2)\$, eccellente per simulazioni di tessuti (\textit{cloth}), corde e vincoli di distanza (\textit{Position-Based Dynamics / XPBD}).
+\end{itemize}
+\medskip\textbf{\textcolor{academicblue}{1.2 Risoluzione delle Collisioni ad Impulsi}}\par\smallskip
+Per due corpi \$A\$ e \$B\$ con velocità relativa \$\textbackslash{}mathbf\{v\}\_\{\textbackslash{}text\{rel\}\} = \textbackslash{}mathbf\{v\}\_B - \textbackslash{}mathbf\{v\}\_A\$, normale di collisione \$\textbackslash{}hat\{\textbackslash{}mathbf\{n\}\}\$ (da \$A\$ verso \$B\$), masse inverse \$m\_A\^{}\{-1\}, m\_B\^{}\{-1\}\$ e coefficiente di restituzione \$e \textbackslash{}in [0, 1]\$:\par\smallskip
+\begin{itemize}
+  \item Se \$\textbackslash{}mathbf\{v\}\_\{\textbackslash{}text\{rel\}\} \textbackslash{}cdot \textbackslash{}hat\{\textbackslash{}mathbf\{n\}\} > 0\$, i corpi si stanno già separando (nessun impulso).
+  \item Altrimenti l'impulso scalare lungo \$\textbackslash{}hat\{\textbackslash{}mathbf\{n\}\}\$ (senza rotazione) è: \$\$j = \textbackslash{}frac\{-(1 + e)(\textbackslash{}mathbf\{v\}\_\{\textbackslash{}text\{rel\}\} \textbackslash{}cdot \textbackslash{}hat\{\textbackslash{}mathbf\{n\}\})\}\{m\_A\^{}\{-1\} + m\_B\^{}\{-1\}\}\$\$ \$\$\textbackslash{}mathbf\{v\}\_A' = \textbackslash{}mathbf\{v\}\_A - j m\_A\^{}\{-1\} \textbackslash{}hat\{\textbackslash{}mathbf\{n\}\}, \textbackslash{}qquad \textbackslash{}mathbf\{v\}\_B' = \textbackslash{}mathbf\{v\}\_B + j m\_B\^{}\{-1\} \textbackslash{}hat\{\textbackslash{}mathbf\{n\}\}\$\$
+\end{itemize}
+\begin{exampleblock}{Nota Accademica}
+\textbf{Continuous Collision Detection (CCD)}: Oggetti molto veloci (proiettili) possono attraversare muri sottili tra un tick e l'altro (\textit{tunneling}). Si risolve con \textbf{Swept AABB / Raycast} o \textbf{Conservative Advancement}.
+\end{exampleblock}
+\end{frame}
+
+\begin{frame}[fragile,allowframebreaks]{2. Narrow Phase: AABB, OBB, SAT e GJK}
+\medskip\textbf{\textcolor{academicblue}{2.1 AABB (Axis-Aligned Bounding Box)}}\par\smallskip
+Definita da \texttt{min} e \texttt{max} (oppure \texttt{center} e \texttt{halfExtents}). Il test di sovrapposizione è immediato (6 confronti):\par\smallskip
+\begin{lstlisting}
+struct AABB {
+    Vec3 min, max;
+};
+
+inline bool intersects(const AABB& a, const AABB& b) {
+    return (a.min.x <= b.max.x && a.max.x >= b.min.x) &&
+           (a.min.y <= b.max.y && a.max.y >= b.min.y) &&
+           (a.min.z <= b.max.z && a.max.z >= b.min.z);
+}
+\end{lstlisting}
+\begin{itemize}
+  \item \textbf{Pro}: Rapidissimo, facilissimo da aggiornare nelle strutture spaziali.
+  \item \textbf{Contro}: Non ruota con l'oggetto; oggetti lunghi e sottili ruotati a \$45\^{}\textbackslash{}circ\$ generano AABB molto larghe con falsi positivi.
+\end{itemize}
+\medskip\textbf{\textcolor{academicblue}{2.2 OBB (Oriented Bounding Box) e SAT (Separating Axis Theorem)}}\par\smallskip
+Un \textbf{OBB} è definito da: centro \$\textbackslash{}mathbf\{c\}\$, tre assi ortonormali locali \$(\textbackslash{}mathbf\{u\}\_0, \textbackslash{}mathbf\{u\}\_1, \textbackslash{}mathbf\{u\}\_2)\$ e semi-estensioni \$(e\_0, e\_1, e\_2)\$.\par\smallskip
+\medskip\textbf{\textcolor{academicblue}{Teorema dell'Asse di Separazione (SAT)}}\par\smallskip
+\begin{exampleblock}{Nota Accademica}
+\textbf{Enunciato}: Due poligoni/poliedri \textbf{convessi} \$A\$ e \$B\$ \textbf{non si intersecano} se e solo se esiste almeno un asse \$\textbackslash{}mathbf\{L\}\$ sul quale le loro proiezioni (intervalli 1D) sono disgiunte.
+\end{exampleblock}
+Per testare due \textbf{OBB in 3D} occorre verificare al massimo \textbf{15 assi candidati}:\par\smallskip
+\begin{itemize}
+  \item \textbf{3} normali alle facce di \$A\$: \$\textbackslash{}mathbf\{A\}\_0, \textbackslash{}mathbf\{A\}\_1, \textbackslash{}mathbf\{A\}\_2\$
+  \item \textbf{3} normali alle facce di \$B\$: \$\textbackslash{}mathbf\{B\}\_0, \textbackslash{}mathbf\{B\}\_1, \textbackslash{}mathbf\{B\}\_2\$
+  \item \textbf{9} prodotti vettoriali tra gli spigoli di \$A\$ e di \$B\$: \$\textbackslash{}mathbf\{A\}\_i \textbackslash{}times \textbackslash{}mathbf\{B\}\_j\$ (\$i, j \textbackslash{}in \textbackslash{}\{0, 1, 2\textbackslash{}\}\$)
+\end{itemize}
+La semi-lunghezza proiettata (raggio di proiezione) di un OBB sull'asse \$\textbackslash{}mathbf\{L\}\$ è: \$\$r\_A(\textbackslash{}mathbf\{L\}) = e\_\{A0\} |\textbackslash{}mathbf\{A\}\_0 \textbackslash{}cdot \textbackslash{}mathbf\{L\}| + e\_\{A1\} |\textbackslash{}mathbf\{A\}\_1 \textbackslash{}cdot \textbackslash{}mathbf\{L\}| + e\_\{A2\} |\textbackslash{}mathbf\{A\}\_2 \textbackslash{}cdot \textbackslash{}mathbf\{L\}|\$\$ Se esiste un asse per cui \$|\textbackslash{}mathbf\{T\} \textbackslash{}cdot \textbackslash{}mathbf\{L\}| > r\_A(\textbackslash{}mathbf\{L\}) + r\_B(\textbackslash{}mathbf\{L\})\$ (dove \$\textbackslash{}mathbf\{T\} = \textbackslash{}mathbf\{c\}\_B - \textbackslash{}mathbf\{c\}\_A\$), i due OBB sono \textbf{separati} (\textit{early-out} immediato!). Se tutti i 15 assi mostrano sovrapposizione, c'è collisione e l'asse con \textbf{minima penetrazione} \$(r\_A + r\_B) - |\textbackslash{}mathbf\{T\} \textbackslash{}cdot \textbackslash{}mathbf\{L\}|\$ fornisce il \textbf{Minimum Translation Vector (MTV)}.\par\smallskip
+\begin{exampleblock}{Nota Accademica}
+\textbf{Trappola numerica nel SAT 3D}: Quando uno spigolo di \$A\$ è quasi parallelo a uno spigolo di \$B\$, \$\textbackslash{}mathbf\{A\}\_i \textbackslash{}times \textbackslash{}mathbf\{B\}\_j \textbackslash{}approx \textbackslash{}mathbf\{0\}\$. Bisogna aggiungere un \$\textbackslash{}epsilon\$ (es. \texttt{1e-5f}) alla matrice dei valori assoluti \$|R\_\{ij\}|\$ o saltare gli assi con norma quadrata \$< 10\^{}\{-6\}\$ per evitare falsi positivi/NaN.
+\end{exampleblock}
+\medskip\textbf{\textcolor{academicblue}{2.3 Cenni a GJK e EPA (Convex Hulls generici)}}\par\smallskip
+Per poliedri convessi con molte facce (dove il SAT avrebbe centinaia di assi), i motori moderni (PhysX, Jolt, Box2D, Bullet) usano \textbf{GJK (Gilbert-Johnson-Keerthi)} sulla \textit{Minkowski Difference} \$A \textbackslash{}ominus B\$ (verifica se l'origine è contenuta costruendo un simplesso tramite \textit{Support Function} in \$O(1)\$ iterazioni tipiche), affiancato da \textbf{EPA (Expanding Polytope Algorithm)} per estrarre la normale e profondità di penetrazione.\par\smallskip
+\end{frame}
+
+\begin{frame}[fragile,allowframebreaks]{3. Spatial Partitioning: Broad Phase \& Raycasting}
+Testare tutte le coppie di \$N\$ oggetti costa \$O(N\^{}2)\$ (con 10.000 oggetti = 50 milioni di test per frame!). Le strutture di partizionamento spaziale riducono la complessità a \$O(N \textbackslash{}log N)\$ o \$O(\textbackslash{}log N)\$ per singola query.\par\smallskip
+\medskip\textbf{\textcolor{academicblue}{3.1 Quadtree (2D) \& Octree (3D)}}\par\smallskip
+Suddividono ricorsivamente lo spazio in 4 quadranti (2D) o 8 ottanti (3D) quando un nodo supera una soglia \texttt{MAX\_OBJECTS} fino a \texttt{MAX\_DEPTH}.\par\smallskip
+\begin{itemize}
+  \item \textbf{Pro}: Semplici da implementare, ottimi per terreni/mappe statiche e culling 2D/3D.
+  \item \textbf{Contro}: Gli oggetti a cavallo dei confini tra quadranti restano bloccati nei nodi alti dell'albero (o vengono duplicati). Aggiornare molti oggetti dinamici in movimento richiede frequenti re-inserimenti.
+\end{itemize}
+\medskip\textbf{\textcolor{academicblue}{3.2 BVH (Bounding Volume Hierarchy) con SAH (Surface Area Heuristic)}}\par\smallskip
+La \textbf{BVH} è la struttura regina per \textbf{Raytracing}, \textbf{Frustum Culling} e \textbf{Broad Phase dinamica} (es. Dynamic AABB Tree in Box2D/Bullet/Jolt). Ogni foglia contiene 1 o pochi oggetti; ogni nodo interno contiene l'AABB unione dei due figli.\par\smallskip
+\medskip\textbf{\textcolor{academicblue}{Surface Area Heuristic (SAH)}}\par\smallskip
+Durante la costruzione, la probabilità che un raggio casuale colpisca una box figlia \$B\_L\$ dentro il padre \$B\_P\$ è proporzionale al rapporto delle aree superficiali \$SA(B\_L) / SA(B\_P)\$. La SAH sceglie il piano di taglio che minimizza il costo atteso: \$\$C\_\{\textbackslash{}text\{split\}\} = C\_\{\textbackslash{}text\{trav\}\} + \textbackslash{}frac\{SA(B\_L)\}\{SA(B\_P)\} N\_L \textbackslash{}, C\_\{\textbackslash{}text\{isect\}\} + \textbackslash{}frac\{SA(B\_R)\}\{SA(B\_P)\} N\_R \textbackslash{}, C\_\{\textbackslash{}text\{isect\}\}\$\$ In pratica si valuta un numero finito di tagli (\textbf{Binned SAH}, es. 8--16 bucket per asse) per costruire la BVH in \$O(N \textbackslash{}log N)\$.\par\smallskip
+\medskip\textbf{\textcolor{academicblue}{Test Ray-AABB (Slab Method --- Branchless)}}\par\smallskip
+\begin{lstlisting}
+struct Ray { Vec3 origin, invDir; };
+
+inline bool intersectRayAABB(const Ray& r, const AABB& b, float& tMinOut) {
+    float tx1 = (b.min.x - r.origin.x) * r.invDir.x;
+    float tx2 = (b.max.x - r.origin.x) * r.invDir.x;
+    float tmin = std::min(tx1, tx2);
+    float tmax = std::max(tx1, tx2);
+
+    float ty1 = (b.min.y - r.origin.y) * r.invDir.y;
+    float ty2 = (b.max.y - r.origin.y) * r.invDir.y;
+    tmin = std::max(tmin, std::min(ty1, ty2));
+    tmax = std::min(tmax, std::max(ty1, ty2));
+
+    float tz1 = (b.min.z - r.origin.z) * r.invDir.z;
+    float tz2 = (b.max.z - r.origin.z) * r.invDir.z;
+    tmin = std::max(tmin, std::min(tz1, tz2));
+# ...
+\end{lstlisting}
+\medskip\textbf{\textcolor{academicblue}{3.3 Tabella Comparativa Spatial Partitioning}}\par\smallskip
+\par\vspace{4pt}
+{\scriptsize
+\begin{tabularx}{\textwidth}{>{\raggedright\arraybackslash}p{0.20\textwidth} >{\raggedright\arraybackslash}p{0.22\textwidth} >{\raggedright\arraybackslash}p{0.24\textwidth} >{\raggedright\arraybackslash}X}
+\toprule
+\textbf{Struttura} & \textbf{Miglior Caso d'Uso} & \textbf{Oggetti Dinamici} & \textbf{Memoria \& Cache} \\
+\midrule
+\textbf{Spatial Hash Grid} & Migliaia di particelle/proiettili di dimensioni uniformi & Eccellente (\$O(1)\$) & Rischio collisioni hash se dimensioni molto diverse \\
+\textbf{Quadtree / Octree} & Terreni, mondi voxel, culling statico & Mediocre & Discreta (lineare con Morton Codes) \\
+\textbf{BVH (SAH / Dynamic)} & Raycasting, Broad Phase AAA, Frustum Culling & Ottima (refit + rotazioni locali) & \textbf{Eccellente} (array flat di nodi da 32B/64B) \\
+\textbf{Sweep and Prune (SAP)} & Broad Phase con alta coerenza temporale & Eccellente (Insertion Sort quasi \$O(N)\$) & Molto bassa; soffre se tutti gli oggetti si muovono sull'asse scelto \\
+\bottomrule
+\end{tabularx}}
+\par\vspace{4pt}
+\end{frame}
+
+\begin{frame}[fragile,allowframebreaks]{4. Anti-Pattern nella Fisica e Collisioni}
+\begin{itemize}
+  \item \textbf{Usare la mesh grafica ad alta risoluzione come collider}: Catastrofico per CPU e memoria. Usare sempre primitive analitiche (Sfere, Capsule, Box) o \textbf{Convex Hulls semplificati} (es. decomposizione V-HACD).
+  \item *\textit{Non implementare }Sleeping\textit{ dei corpi rigidi}*: Lasciare attive migliaia di casse ferme consuma l'intero budget CPU nel solver e introduce micro-jittering.
+  \item **BVH costruita con puntatori \texttt{Node*} allocati con \texttt{new}\textbf{: Causa cache miss a ogni livello dell'albero. Impacchettare i nodi BVH in un }array contiguo piatto** (\texttt{std::vector<BVHNode>} allineato a 32 o 64 byte) in ordine \textit{depth-first}.
+\end{itemize}
+\end{frame}
+
+\begin{frame}{Riepilogo e Prossimi Passi}
+    \begin{exampleblock}{Metodo di Studio Universitario}
+        \begin{enumerate}
+            \item Rileggi la \textbf{Dispensa PDF} completa e gli appunti Markdown del capitolo.
+            \item Esegui i laboratori pratici nella cartella \texttt{labs/} del corso.
+            \item Mettiti alla prova con i quesiti in \texttt{exam\_prep/} (se presenti) e consulta i testi in \texttt{BOOKS\_FREE\_PDF/}.
+        \end{enumerate}
+    \end{exampleblock}
+\end{frame}
+
+\end{document}

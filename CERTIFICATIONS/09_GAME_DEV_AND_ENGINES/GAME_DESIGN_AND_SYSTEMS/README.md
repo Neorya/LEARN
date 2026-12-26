@@ -42,3 +42,19 @@ Al termine di questo percorso sarai in grado di:
 - **Mock Exam (18 Scenari con Soluzioni Dettagliate):** [MOCK_EXAM_CON_SOLUZIONI.md](./exam_prep/MOCK_EXAM_CON_SOLUZIONI.md)
 - **Study Guide Compilata in PDF:** [GAME_DESIGN_AND_SYSTEMS_Study_Guide.pdf](./GAME_DESIGN_AND_SYSTEMS_Study_Guide.pdf)
 - **Sorgente LaTeX della Guida:** [src_pdf/study_guide.tex](./src_pdf/study_guide.tex)
+
+---
+
+<!-- UNIVERSITY_LECTURES_START -->
+## 🎓 Lezioni Universitarie (Dispense LaTeX→PDF & Slide Beamer 16:9)
+
+Ogni capitolo del corso dispone di **Dispensa Universitaria PDF** e **Slide Beamer 16:9 PDF** (con sorgenti `.tex` in `lezioni/<capitolo>/src_latex/`):
+
+| Lez. | Argomento | Appunti MD | Dispensa PDF | Slide Beamer 16:9 |
+| :---: | :--- | :---: | :---: | :---: |
+| **01** | Capitolo 01: Fondamenti — MDA Framework, Core Gameplay Loop e Flow Channel | [MD](./docs/01_fondamenti_mda_core_loop_flow.md) | [Dispensa PDF](./lezioni/01_fondamenti_mda_core_loop_flow/dispensa_01_fondamenti_mda_core_loop_flow.pdf) | [Slide PDF](./lezioni/01_fondamenti_mda_core_loop_flow/slide_01_fondamenti_mda_core_loop_flow.pdf) |
+| **02** | Capitolo 02: Game Feel, Juice, Controlli e Feedback | [MD](./docs/02_game_feel_juice_controlli_feedback.md) | [Dispensa PDF](./lezioni/02_game_feel_juice_controlli_feedback/dispensa_02_game_feel_juice_controlli_feedback.pdf) | [Slide PDF](./lezioni/02_game_feel_juice_controlli_feedback/slide_02_game_feel_juice_controlli_feedback.pdf) |
+| **03** | Capitolo 03: System Design, Balancing Matematico ed Economia di Gioco | [MD](./docs/03_system_design_balancing_economia_matematica.md) | [Dispensa PDF](./lezioni/03_system_design_balancing_economia_matematica/dispensa_03_system_design_balancing_economia_matematica.pdf) | [Slide PDF](./lezioni/03_system_design_balancing_economia_matematica/slide_03_system_design_balancing_economia_matematica.pdf) |
+| **04** | Capitolo 04: Level Design, Spazio, Pacing, Narrativa e Onboarding | [MD](./docs/04_level_design_spazio_pacing_narrativa_onboarding.md) | [Dispensa PDF](./lezioni/04_level_design_spazio_pacing_narrativa_onboarding/dispensa_04_level_design_spazio_pacing_narrativa_onboarding.pdf) | [Slide PDF](./lezioni/04_level_design_spazio_pacing_narrativa_onboarding/slide_04_level_design_spazio_pacing_narrativa_onboarding.pdf) |
+| **05** | Capitolo 05: Documentazione (GDD), Prototipazione e Playtesting | [MD](./docs/05_documentazione_gdd_prototipazione_playtesting.md) | [Dispensa PDF](./lezioni/05_documentazione_gdd_prototipazione_playtesting/dispensa_05_documentazione_gdd_prototipazione_playtesting.pdf) | [Slide PDF](./lezioni/05_documentazione_gdd_prototipazione_playtesting/slide_05_documentazione_gdd_prototipazione_playtesting.pdf) |
+<!-- UNIVERSITY_LECTURES_END -->

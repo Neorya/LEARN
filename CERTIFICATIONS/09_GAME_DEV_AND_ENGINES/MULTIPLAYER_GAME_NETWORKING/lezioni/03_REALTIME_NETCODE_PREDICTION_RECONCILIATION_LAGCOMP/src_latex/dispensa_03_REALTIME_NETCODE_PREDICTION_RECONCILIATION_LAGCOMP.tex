@@ -1,0 +1,185 @@
+\documentclass[11pt,a4paper]{article}
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage[italian]{babel}
+\usepackage{lmodern}
+\usepackage[margin=2.0cm, headheight=15pt]{geometry}
+\usepackage{xcolor}
+\usepackage[most]{tcolorbox}
+\usepackage{listings}
+\usepackage{fancyhdr}
+\usepackage{hyperref}
+\usepackage{booktabs}
+\usepackage{tabularx}
+\usepackage{array}
+\usepackage{enumitem}
+
+\definecolor{navy}{HTML}{0F172A}
+\definecolor{academicblue}{HTML}{1D4ED8}
+\definecolor{tealaccent}{HTML}{0F766E}
+\definecolor{warmorange}{HTML}{C2410C}
+\definecolor{dangerred}{HTML}{B91C1C}
+\definecolor{slate}{HTML}{334155}
+\definecolor{codebg}{HTML}{F8FAFC}
+\definecolor{bluebg}{HTML}{EFF6FF}
+\definecolor{tealbg}{HTML}{F0FDFA}
+\definecolor{warnbg}{HTML}{FFF7ED}
+\definecolor{redbg}{HTML}{FEF2F2}
+
+\hypersetup{colorlinks=true, linkcolor=academicblue, urlcolor=tealaccent}
+\lstset{
+    basicstyle=\ttfamily\footnotesize,
+    backgroundcolor=\color{codebg},
+    frame=single,
+    rulecolor=\color{slate!30},
+    breaklines=true,
+    columns=fullflexible,
+    keepspaces=true,
+    xleftmargin=4pt,
+    xrightmargin=4pt
+}
+
+\pagestyle{fancy}\fancyhf{}
+\fancyhead[L]{\textcolor{slate}{\small\textbf{MULTIPLAYER GAME NETWORKING --- Lezione 03}}}
+\fancyhead[R]{\textcolor{slate}{\small Modulo 03 --- Real-Time Netcode: Client-Side Prediction, ...}}
+\fancyfoot[C]{\textcolor{slate}{\small Accademia LEARN --- Pagina \thepage}}
+\renewcommand{\headrulewidth}{0.4pt}
+
+\newtcolorbox{defbox}[1]{colback=bluebg, colframe=academicblue, fonttitle=\bfseries, title={#1}, arc=3pt, boxrule=0.8pt, breakable}
+\newtcolorbox{profbox}[1]{colback=tealbg, colframe=tealaccent, fonttitle=\bfseries, title={#1}, arc=3pt, boxrule=0.8pt, breakable}
+\newtcolorbox{trapbox}[1]{colback=redbg, colframe=dangerred, fonttitle=\bfseries, title={#1}, arc=3pt, boxrule=0.8pt, breakable}
+
+\setlength{\parskip}{0.5em}
+\setlength{\parindent}{0pt}
+\setlist[itemize]{leftmargin=1.4em, itemsep=2pt, topsep=3pt}
+\setlist[enumerate]{leftmargin=1.6em, itemsep=2pt, topsep=3pt}
+
+\begin{document}
+
+\begin{tcolorbox}[colback=navy, colframe=navy, coltext=white, arc=4pt, boxrule=0pt, top=11pt, bottom=11pt, left=14pt, right=14pt]
+    {\small\texttt{ACCADEMIA LEARN --- CORSO UNIVERSITARIO: MULTIPLAYER GAME NETWORKING}}\\[0.25cm]
+    {\LARGE\bfseries Lezione 03: Modulo 03 --- Real-Time Netcode: Client-Side Prediction, Server Reconciliation, Entity Interpolation \& Lag Compensation}\\[0.25cm]
+    {\small\textcolor{cyan!70!white}{Dispensa Accademica \LaTeX/PDF $\bullet$ Sorgente: \texttt{docs/03\_REALTIME\_NETCODE\_PREDICTION\_RECONCILIATION\_LAGCOMP.md}}}
+\end{tcolorbox}
+
+\tableofcontents
+\vspace{0.35cm}
+
+In un'architettura \textbf{Authoritative Server}, se il client aspettasse la risposta del server prima di muovere il proprio personaggio, anche un RTT modesto di 80 ms renderebbe i comandi "gommosi" e ingiocabili. Il netcode moderno risolve questo paradosso combinando \textbf{quattro tecniche complementari} (rese celebri dal \textit{Source Engine} di Valve e da \textit{Overwatch}).
+
+\section{1. Client-Side Prediction (CSP)}
+
+Quando il giocatore preme \texttt{W} (avanti), il client \textbf{non aspetta il server}:
+
+\begin{enumerate}
+  \item Assegna un \texttt{inputSeq} monotono crescente al comando e lo invia al server.
+  \item \textbf{Simula immediatamente in locale} il movimento usando la \textbf{stessa esatta funzione di fisica} del server (\texttt{simulateMove(state, input, FIXED\_DT)}).
+  \item Salva la coppia \texttt{(inputSeq, input, predictedState)} in un \textbf{Ring Buffer locale}.
+\end{enumerate}
+
+\textbf{Risultato}: Risposta ai comandi a \textbf{0 ms percepiti}!
+
+\section{2. Server Reconciliation}
+
+Cosa succede quando la predizione del client diverge dallo stato autorevole del server (es. un altro giocatore ci ha spinto, un'esplosione ci ha spostato, o c'è stato packet loss)?
+
+\subsection{Algoritmo di Server Reconciliation (C++20)}
+
+\begin{lstlisting}
+struct InputCmd {
+    uint32_t seq;
+    float moveX, moveZ;
+    bool jump;
+};
+
+struct PlayerState {
+    float x, y, z;
+    float vx, vy, vz;
+};
+
+// Funzione deterministica CONDIVISA tra Client e Server
+PlayerState simulateTick(PlayerState s, const InputCmd& cmd, float dt);
+
+void onServerSnapshot(PlayerState& currentState,
+                      std::deque<InputCmd>& pendingInputs,
+                      uint32_t lastAckedSeq,
+                      const PlayerState& authoritativeState,
+                      float fixedDt) {
+    // 1. Rimuovi tutti gli input gia processati dal server
+    while (!pendingInputs.empty() && pendingInputs.front().seq <= lastAckedSeq) {
+        pendingInputs.pop_front();
+    }
+
+    // 2. Parti dallo stato autorevole confermato dal server
+    PlayerState reconciled = authoritativeState;
+
+    // 3. Replay di tutti gli input locali ancora "in volo" (unacknowledged)
+    for (const auto& cmd : pendingInputs) {
+        reconciled = simulateTick(reconciled, cmd, fixedDt);
+    }
+
+    // 4. Error Smoothing: evita "scatti" visivi bruschi (rubber-banding)
+    // se la differenza e piccola, interpola l'offset visivo verso 0 in ~100ms
+    currentState = reconciled;
+}
+\end{lstlisting}
+
+\begin{profbox}{Nota Accademica}
+\textbf{Visual Error Smoothing}: Se \texttt{distance(reconciled, oldPredicted) < 0.01f}, ignora. Se è moderata (es. 0.05--1.0 m), aggiorna subito la fisica ma accumula l'errore in un \texttt{visualErrorOffset} che decade esponenzialmente a zero in pochi frame, eliminando il fastidioso \textit{snapping} visivo.
+\end{profbox}
+
+\section{3. Entity Interpolation (Giocatori Remoti)}
+
+Mentre il giocatore locale è simulato \textbf{nel presente} (grazie a CSP), gli altri giocatori (remoti) non possono essere predetti in modo affidabile perché il client non conosce i loro input futuri.
+
+\begin{itemize}
+  \item \textbf{Problema}: Gli snapshot arrivano a intervalli discreti (es. ogni 50 ms a 20 Hz) e con jitter di rete. Mostrare direttamente l'ultimo snapshot ricevuto fa muovere i nemici a scatti.
+  \item \textbf{Soluzione (Entity Interpolation)}: Si renderizzano tutte le entità remote leggermente \textbf{nel passato}, con un ritardo fisso \texttt{INTERP\_DELAY} (tipicamente \texttt{2 * snapshotInterval}, es. 100 ms a 20 Hz, o 33--50 ms a 60 Hz).
+  \item Poiché \texttt{renderTime = serverTime - INTERP\_DELAY} cade sempre \textbf{tra due snapshot già ricevuti} \$S\_k\$ e \$S\_\{k+1\}\$, si interpola fluidamente: \$\$\textbackslash{}alpha = \textbackslash{}frac\{\textbackslash{}text\{renderTime\} - S\_k.\textbackslash{}text\{timestamp\}\}\{S\_\{k+1\}.\textbackslash{}text\{timestamp\} - S\_k.\textbackslash{}text\{timestamp\}\} \textbackslash{}in [0, 1]\$\$ \$\$\textbackslash{}mathbf\{p\} = \textbackslash{}text\{Lerp\}(S\_k.\textbackslash{}mathbf\{p\}, S\_\{k+1\}.\textbackslash{}mathbf\{p\}, \textbackslash{}alpha), \textbackslash{}qquad \textbackslash{}mathbf\{q\} = \textbackslash{}text\{Slerp\}(S\_k.\textbackslash{}mathbf\{q\}, S\_\{k+1\}.\textbackslash{}mathbf\{q\}, \textbackslash{}alpha)\$\$
+\end{itemize}
+
+\begin{profbox}{Nota Accademica}
+\textbf{Extrapolation (Dead Reckoning)}: Se un picco di packet loss svuota il buffer di interpolazione, si può estrapolare brevemente la velocità (max 100--250 ms) per poi convergere verso il prossimo snapshot reale. Usarla oltre 250 ms causa nemici che attraversano i muri prima di teletrasportarsi indietro.
+\end{profbox}
+
+\section{4. Lag Compensation (Hitbox Rewind)}
+
+Immagina uno sparatutto competitivo: il Giocatore A (ping 80 ms) mira esattamente alla testa del Giocatore B (che sta correndo) e spara.
+
+\begin{itemize}
+  \item A causa di \textbf{Entity Interpolation} (es. 50 ms) + \textbf{Half-RTT} (40 ms), ciò che A vede sul proprio schermo è la posizione che B occupava \textbf{90 ms nel passato}!
+  \item Senza Lag Compensation, quando il pacchetto di sparo arriva al server, B si è già spostato di 0.5 metri e il colpo fallisce (\textit{missing shots} frustrante).
+\end{itemize}
+
+\subsection{Come funziona lo Hitbox Rewind sul Server}
+
+\begin{enumerate}
+  \item Il server conserva un \textbf{History Ring Buffer} delle posizioni/hitbox di tutti i giocatori per l'ultimo secondo (es. 64--128 tick).
+  \item Quando il server riceve il comando di sparo da A, calcola il timestamp esatto che A stava osservando sullo schermo: \$\$t\_\{\textbackslash{}text\{target\}\} = t\_\{\textbackslash{}text\{server\}\} - \textbackslash{}frac\{\textbackslash{}text\{RTT\}\_A\}\{2\} - \textbackslash{}text\{InterpDelay\}\_A\$\$
+  \item Il server \textbf{riavvolge temporaneamente} le hitbox degli altri giocatori al tempo \$t\_\{\textbackslash{}text\{target\}\}\$ (interpolando tra i due tick storici adiacenti), esegue il \textbf{raycast autorevole}, applica il danno se colpito, e \textbf{ripristina} subito le hitbox al presente.
+\end{enumerate}
+
+\subsection{Trade-off Critici: "Shot Behind Cover" \& Peeker's Advantage}
+
+\begin{itemize}
+  \item \textbf{Shot Behind Cover}: Se il Giocatore A ha 250 ms di ping, può colpire B quando sullo schermo di B quest'ultimo è già corso dietro un muro! \textbf{Mitigazione}: imporre un \textbf{Max Rewind Cap} rigoroso sul server (es. \textbf{150--200 ms} massimi): giocatori con ping > 200 ms non ottengono rewind aggiuntivo.
+  \item \textbf{Peeker's Advantage}: Chi sbuca da un angolo (\textit{peeker}) vede il difensore fermo prima che il proprio movimento raggiunga il difensore via rete (vantaggio \$\textbackslash{}approx \textbackslash{}text\{Half-RTT\}\_\{\textbackslash{}text\{peeker\}\} + \textbackslash{}text\{Half-RTT\}\_\{\textbackslash{}text\{defender\}\} + \textbackslash{}text\{InterpDelay\}\$). Si riduce con alto tick rate (64--128 Hz), basso \texttt{InterpDelay} e server regionali vicini ai giocatori.
+\end{itemize}
+
+\section{5. Tabella Riepilogativa del Real-Time Netcode}
+
+\par\vspace{4pt}
+{\footnotesize
+\begin{tabularx}{\textwidth}{>{\raggedright\arraybackslash}p{0.20\textwidth} >{\raggedright\arraybackslash}p{0.22\textwidth} >{\raggedright\arraybackslash}p{0.24\textwidth} >{\raggedright\arraybackslash}X}
+\toprule
+\textbf{Tecnica} & \textbf{Dove gira} & \textbf{Cosa risolve} & \textbf{Costo / Trade-off} \\
+\midrule
+\textbf{Client-Side Prediction} & Client (entità locale) & Elimina input lag & Richiede fisica condivisa client/server \\
+\textbf{Server Reconciliation} & Client (entità locale) & Corregge divergenze da stato autorevole & Replay CPU su burst; richiede smoothing \\
+\textbf{Entity Interpolation} & Client (entità remote) & Elimina scatti e jitter di rete & Aggiunge delay visivo (\$1\textbackslash{}text\{--\}2\$ snapshot) \\
+\textbf{Lag Compensation} & Server (hitscan) & Permette di mirare direttamente sul bersaglio & Effetto \textit{shot behind cover} (serve rewind cap) \\
+\bottomrule
+\end{tabularx}}
+\par\vspace{4pt}
+
+\end{document}

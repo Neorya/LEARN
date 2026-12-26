@@ -1,0 +1,227 @@
+\documentclass[11pt,a4paper]{article}
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage[italian]{babel}
+\usepackage{lmodern}
+\usepackage[margin=2.0cm, headheight=15pt]{geometry}
+\usepackage{xcolor}
+\usepackage[most]{tcolorbox}
+\usepackage{listings}
+\usepackage{fancyhdr}
+\usepackage{hyperref}
+\usepackage{booktabs}
+\usepackage{tabularx}
+\usepackage{array}
+\usepackage{enumitem}
+
+\definecolor{navy}{HTML}{0F172A}
+\definecolor{academicblue}{HTML}{1D4ED8}
+\definecolor{tealaccent}{HTML}{0F766E}
+\definecolor{warmorange}{HTML}{C2410C}
+\definecolor{dangerred}{HTML}{B91C1C}
+\definecolor{slate}{HTML}{334155}
+\definecolor{codebg}{HTML}{F8FAFC}
+\definecolor{bluebg}{HTML}{EFF6FF}
+\definecolor{tealbg}{HTML}{F0FDFA}
+\definecolor{warnbg}{HTML}{FFF7ED}
+\definecolor{redbg}{HTML}{FEF2F2}
+
+\hypersetup{colorlinks=true, linkcolor=academicblue, urlcolor=tealaccent}
+\lstset{
+    basicstyle=\ttfamily\footnotesize,
+    backgroundcolor=\color{codebg},
+    frame=single,
+    rulecolor=\color{slate!30},
+    breaklines=true,
+    columns=fullflexible,
+    keepspaces=true,
+    xleftmargin=4pt,
+    xrightmargin=4pt
+}
+
+\pagestyle{fancy}\fancyhf{}
+\fancyhead[L]{\textcolor{slate}{\small\textbf{CHFI EC COUNCIL --- Lezione 01}}}
+\fancyhead[R]{\textcolor{slate}{\small 01 --- Processo Forense, Chain of Custody, RFC 3227 \& Acq...}}
+\fancyfoot[C]{\textcolor{slate}{\small Accademia LEARN --- Pagina \thepage}}
+\renewcommand{\headrulewidth}{0.4pt}
+
+\newtcolorbox{defbox}[1]{colback=bluebg, colframe=academicblue, fonttitle=\bfseries, title={#1}, arc=3pt, boxrule=0.8pt, breakable}
+\newtcolorbox{profbox}[1]{colback=tealbg, colframe=tealaccent, fonttitle=\bfseries, title={#1}, arc=3pt, boxrule=0.8pt, breakable}
+\newtcolorbox{trapbox}[1]{colback=redbg, colframe=dangerred, fonttitle=\bfseries, title={#1}, arc=3pt, boxrule=0.8pt, breakable}
+
+\setlength{\parskip}{0.5em}
+\setlength{\parindent}{0pt}
+\setlist[itemize]{leftmargin=1.4em, itemsep=2pt, topsep=3pt}
+\setlist[enumerate]{leftmargin=1.6em, itemsep=2pt, topsep=3pt}
+
+\begin{document}
+
+\begin{tcolorbox}[colback=navy, colframe=navy, coltext=white, arc=4pt, boxrule=0pt, top=11pt, bottom=11pt, left=14pt, right=14pt]
+    {\small\texttt{ACCADEMIA LEARN --- CORSO UNIVERSITARIO: CHFI EC COUNCIL}}\\[0.25cm]
+    {\LARGE\bfseries Lezione 01: 01 --- Processo Forense, Chain of Custody, RFC 3227 \& Acquisizione Bit-Stream}\\[0.25cm]
+    {\small\textcolor{cyan!70!white}{Dispensa Accademica \LaTeX/PDF $\bullet$ Sorgente: \texttt{docs/01\_processo\_forense\_chain\_of\_custody\_acquisizione.md}}}
+\end{tcolorbox}
+
+\tableofcontents
+\vspace{0.35cm}
+
+Questo modulo copre le fondamenta metodologiche, legali e tecniche della Digital Forensics secondo il blueprint \textbf{CHFI v11 (312-49)}: gestione della scena dell'incidente, ammissibilità della prova, ordine di volatilità (\textbf{RFC 3227}) e acquisizione forense bit-stream.
+
+\section{1. Il Processo Investigativo Forense}
+
+Il ciclo di vita forense (allineato a \textbf{NIST SP 800-86} e \textbf{ISO/IEC 27037}) si articola in fasi sequenziali e documentate:
+
+\begin{lstlisting}
++------------------+    +------------------+    +------------------+
+| 1. Identification| -> | 2. Preservation  | -> | 3. Collection    |
+|  (Rilevazione &  |    | (Isolamento &    |    | (Acquisizione    |
+|   Autorizzazione)|    |  Chain of Custody|    |  Bit-Stream/Live)|
++------------------+    +------------------+    +------------------+
+                                                         |
+                                                         v
++------------------+    +------------------+    +------------------+
+| 6. Presentation  | <- | 5. Analysis      | <- | 4. Examination   |
+| (Report Peritale |    | (Correlazione &  |    | (Estrazione &    |
+|  & Testimonianza)|    |  Ricostruzione)  |    |  Parsing)        |
++------------------+    +------------------+    +------------------+
+\end{lstlisting}
+
+\subsection{Principi Chiave di Ammissibilità Legale}
+
+\begin{itemize}
+  \item \textbf{Locard's Exchange Principle}: ogni contatto lascia una traccia (applicato al dominio digitale: log, timestamp, residui di memoria, artefatti di rete).
+  \item \textbf{Best Evidence Rule} (Federal Rules of Evidence --- FRE 1001--1003): una copia bit-stream verificata tramite hash crittografico ha lo stesso valore probatorio dell'originale.
+  \item \textbf{Daubert Standard \& Frye Test}: criteri giudiziari per valutare la validità scientifica di strumenti e metodologie forensi (testabilità, peer review, tasso di errore noto, accettazione nella comunità scientifica).
+  \item \textbf{SWGDE} (\textit{Scientific Working Group on Digital Evidence}) e \textbf{ACPO Guidelines}: linee guida internazionali che impongono di non alterare i dati originali e di garantire che qualsiasi azione sul sistema sia documentata e ripetibile da una terza parte indipendente.
+\end{itemize}
+
+\section{2. Chain of Custody (Catena di Custodia)}
+
+La \textbf{Chain of Custody (CoC)} è il registro cronologico che documenta ogni soggetto che ha raccolto, gestito, trasferito, analizzato o conservato un reperto digitale. Un'interruzione nella CoC può rendere la prova \textbf{inammissibile in giudizio}.
+
+\subsection{Elementi Obbligatori di un Modulo CoC}
+
+\begin{enumerate}
+  \item \textbf{Case Number} e \textbf{Evidence ID} univoco.
+  \item \textbf{Descrizione fisica/tecnica del reperto} (marca, modello, numero di serie, capacità, stato di accensione).
+  \item \textbf{Data, ora (con fuso orario / UTC)} e luogo esatto del sequestro.
+  \item \textbf{Identità e firma} del soggetto che cede e del soggetto che riceve il reperto (\textit{Released by / Received by}).
+  \item \textbf{Motivazione del trasferimento} (es. acquisizione, analisi in laboratorio, archiviazione in cassaforte).
+  \item \textbf{Valori di hash crittografico} (SHA-256) calcolati al momento dell'acquisizione e verificati a ogni passaggio.
+\end{enumerate}
+
+\begin{profbox}{Nota Accademica}
+\textbf{Trappola d'esame}: Se una domanda chiede cosa garantisce l'\textit{integrità} del dato, la risposta è l'\textbf{hashing crittografico} (SHA-256). Se chiede cosa garantisce la \textit{tracciabilità e l'ammissibilità legale del possesso} del reperto, la risposta è la \textbf{Chain of Custody}.
+\end{profbox}
+
+\section{3. Ordine di Volatilità (RFC 3227)}
+
+La \textbf{RFC 3227} (\textit{Guidelines for Evidence Collection and Archiving}) stabilisce che i dati devono essere raccolti \textbf{dal più volatile al meno volatile}:
+
+\par\vspace{4pt}
+{\footnotesize
+\begin{tabularx}{\textwidth}{>{\raggedright\arraybackslash}p{0.24\textwidth} >{\raggedright\arraybackslash}p{0.28\textwidth} >{\raggedright\arraybackslash}X}
+\toprule
+\textbf{Priorità} & \textbf{Livello di Volatilità} & \textbf{Esempi di Artefatti} \\
+\midrule
+\textbf{1} & Registri CPU e Cache & Registri, cache L1/L2/L3 (quasi impossibile da acquisire senza hardware dedicato) \\
+\textbf{2} & Tabella di routing, ARP cache, process table, kernel statistics, \textbf{RAM} & Connessioni attive, processi in esecuzione, chiavi di cifratura in memoria, malware fileless \\
+\textbf{3} & File system temporanei & \texttt{/tmp}, \texttt{/var/tmp}, \texttt{pagefile.sys}, \texttt{hiberfil.sys}, swap \\
+\textbf{4} & Dischi locali (memoria non volatile) & HDD, SSD, NVMe (acquisizione bit-stream) \\
+\textbf{5} & Dati di logging remoto e monitoraggio & Server syslog, SIEM, firewall logs, IDS/IPS \\
+\textbf{6} & Configurazione fisica e topologia di rete & Diagrammi di rete, collegamenti switch/router \\
+\textbf{7} & Media di archiviazione e backup & Nastri LTO, backup offline, DVD/USB archiviati \\
+\bottomrule
+\end{tabularx}}
+\par\vspace{4pt}
+\subsection{Live Acquisition vs Dead Acquisition}
+
+\begin{itemize}
+  \item \textbf{Live Acquisition}: eseguita su sistema acceso. Necessaria per catturare RAM, volumi cifrati montati (BitLocker, LUKS, FileVault) e stato di rete. Rischio: leggera alterazione della RAM (footprint dello strumento).
+  \item \textbf{Dead Acquisition}: eseguita su sistema spento rimuovendo il disco e collegandolo tramite \textbf{Hardware Write Blocker}. Garantisce zero modifiche al supporto originale, ma perde RAM e chiavi di decifratura volatili.
+\end{itemize}
+
+\begin{profbox}{Nota Accademica}
+\textbf{Trappola d'esame}: Su un sistema acceso sospettato di avere dischi cifrati o malware in memoria, \textbf{non staccare mai la spina prima} di aver eseguito il triage volatile e il dump della RAM.
+\end{profbox}
+
+\section{4. Write Blockers e Sanitizzazione dei Supporti}
+
+\subsection{Hardware vs Software Write Blocker}
+
+\begin{itemize}
+  \item \textbf{Hardware Write Blocker} (es. Tableau, WiebeTech): dispositivo fisico interposto tra il disco sospetto e la workstation forense. Intercetta e blocca a livello di protocollo (SATA, SAS, NVMe, USB) ogni comando di scrittura (\texttt{WRITE}). \textbf{Preferito in ambito giudiziario}.
+  \item \textbf{Software Write Blocker}: driver o configurazione OS (es. \texttt{mount -o ro,noexec,noload} in Linux, o chiave Registry Windows \texttt{WriteProtect = 1}). Utile in emergenza ma meno robusto di un blocco hardware.
+\end{itemize}
+
+\subsection{Sterilizzazione del Media di Destinazione (Wiping)}
+
+Prima di scrivere un'immagine forense su un disco di destinazione, questo deve essere \textbf{sanitizzato} (azzerato) per evitare contaminazione da casi precedenti (\textit{cross-contamination}):
+
+\begin{lstlisting}
+# Azzeramento sicuro con dd (zero-fill) e verifica
+sudo dd if=/dev/zero of=/dev/sdb bs=4M status=progress
+sudo dcfldd pattern=00 of=/dev/sdb
+
+# Verifica che il disco sia interamente azzerato (hash noto o ispezione)
+sudo cmp /dev/sdb /dev/zero
+\end{lstlisting}
+
+\section{5. Acquisizione Bit-Stream e Formati Forensi}
+
+Un'\textbf{acquisizione bit-stream} (immagine forense fisica) copia ogni settore del supporto: spazio allocato, \textbf{spazio non allocato} (\textit{unallocated space}) e \textbf{slack space}. Un'acquisizione \textbf{logica} copia invece solo i file visibili al file system.
+
+\subsection{Comandi CLI Reali di Acquisizione}
+
+\begin{lstlisting}
+# 1. Acquisizione raw con dd (conv=noerror,sync e FONDAMENTALE)
+# noerror: continua in caso di bad sectors; sync: riempie i settori illeggibili con zeri
+sudo dd if=/dev/sdb of=/cases/case01/evidence.dd bs=4096 conv=noerror,sync status=progress
+
+# 2. Acquisizione con dc3dd (DoD Cyber Crime Center) con hashing on-the-fly e log
+sudo dc3dd if=/dev/sdb of=/cases/case01/evidence.raw hash=sha256 log=/cases/case01/dc3dd.log
+
+# 3. Acquisizione in formato E01 compresso tramite ewfacquire (libewf)
+sudo ewfacquire -t /cases/case01/evidence -f encase6 -c fast -d sha256 /dev/sdb
+
+# 4. Calcolo e verifica hash SHA-256
+sha256sum /cases/case01/evidence.dd > /cases/case01/evidence.dd.sha256
+sha256sum -c /cases/case01/evidence.dd.sha256
+\end{lstlisting}
+
+\subsection{Confronto tra Formati di Immagine Forense}
+
+\par\vspace{4pt}
+{\footnotesize
+\begin{tabularx}{\textwidth}{>{\raggedright\arraybackslash}p{0.16\textwidth} >{\raggedright\arraybackslash}X >{\raggedright\arraybackslash}X >{\raggedright\arraybackslash}X >{\raggedright\arraybackslash}X}
+\toprule
+\textbf{Formato} & \textbf{Estensione} & \textbf{Compressione} & \textbf{Metadata \& Hash Integrati} & \textbf{Quando Usarlo} \\
+\midrule
+\textbf{RAW / dd} & \texttt{.dd}, \texttt{.raw}, \texttt{.img} & No & No (hash in file esterno) & Massima compatibilità con tutti gli strumenti open-source e montaggio diretto via loop. \\
+\textbf{EWF (EnCase)} & \texttt{.E01}, \texttt{.Ex01} & Sì (zlib) & Sì (case info, CRC per chunk, MD5/SHA) & Standard de facto in ambito giudiziario e corporate; supportato da FTK, EnCase, Autopsy. \\
+\textbf{AFF / AFF4} & \texttt{.aff}, \texttt{.aff4} & Sì (Snappy/LZ4) & Sì (RDF metadata, multi-stream, cloud) & Acquisizioni moderne di grandi dimensioni, immagini di memoria e workflow open-source scalabili. \\
+\textbf{VHD / VMDK} & \texttt{.vhd}, \texttt{.vmdk} & Opzionale & Limitati & Ambienti virtualizzati o avvio rapido dell'immagine in VM isolata (\textit{bootable forensics}). \\
+\bottomrule
+\end{tabularx}}
+\par\vspace{4pt}
+\section{6. Gestione HPA, DCO e SSD (TRIM)}
+
+\begin{itemize}
+  \item \textbf{HPA (Host Protected Area)} e \textbf{DCO (Device Configuration Overlay)}: aree nascoste del disco ATA non visibili al BIOS/OS standard. Per rilevarle e acquisirle occorre un hardware write blocker o tool specifici (\texttt{hdparm -N /dev/sdb}, \texttt{disk\_stat}).
+  \item \textbf{SSD e Comando TRIM}: sugli SSD moderni, il comando TRIM e la \textit{Garbage Collection} possono azzerare fisicamente i blocchi liberati anche senza interventi dell'utente. Di conseguenza, il data carving su SSD è spesso meno efficace rispetto agli HDD magnetici, rendendo ancora più critico l'isolamento immediato del supporto.
+\end{itemize}
+
+\begin{profbox}{Nota Accademica}
+\textbf{Trappola d'esame}: L'opzione \texttt{conv=noerror,sync} in \texttt{dd} è una domanda classica dell'esame CHFI. Senza \texttt{sync}, un settore danneggiato verrebbe saltato spostando tutti gli offset successivi e corrompendo la struttura del file system nell'immagine.
+\end{profbox}
+
+\section{Riepilogo Rapido Pre-Esame}
+
+\begin{itemize}
+  \item \textbf{RFC 3227}: raccogli sempre RAM e stato di rete prima del disco.
+  \item \textbf{Hashing}: preferisci \textbf{SHA-256} (MD5/SHA-1 sono vulnerabili a collisioni, anche se ancora citati in tool legacy).
+  \item \textbf{Lavora sempre sulla copia}: l'originale va sigillato in busta antistatica (\textit{Faraday bag} per dispositivi mobili) e conservato in armadio blindato con controllo accessi.
+\end{itemize}
+
+
+\end{document}

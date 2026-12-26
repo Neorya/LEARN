@@ -1,0 +1,180 @@
+\documentclass[aspectratio=169,10pt]{beamer}
+\usetheme{Madrid}
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage[italian]{babel}
+\usepackage{lmodern}
+\usepackage{booktabs}
+\usepackage{tabularx}
+\usepackage{array}
+\usepackage{xcolor}
+\usepackage{listings}
+
+\definecolor{navy}{HTML}{0F172A}
+\definecolor{academicblue}{HTML}{1D4ED8}
+\definecolor{tealaccent}{HTML}{0F766E}
+\definecolor{warmorange}{HTML}{C2410C}
+\definecolor{softbg}{HTML}{F1F5F9}
+
+\setbeamercolor{palette primary}{bg=navy,fg=white}
+\setbeamercolor{palette secondary}{bg=academicblue,fg=white}
+\setbeamercolor{palette tertiary}{bg=tealaccent,fg=white}
+\setbeamercolor{structure}{fg=academicblue}
+\setbeamercolor{frametitle}{bg=navy,fg=white}
+\setbeamercolor{title}{bg=navy,fg=white}
+\setbeamercolor{block title}{bg=academicblue,fg=white}
+\setbeamercolor{block body}{bg=softbg,fg=black}
+\setbeamercolor{block title example}{bg=tealaccent,fg=white}
+\setbeamercolor{block title alerted}{bg=warmorange,fg=white}
+\setbeamertemplate{navigation symbols}{}
+
+\lstset{
+    basicstyle=\ttfamily\scriptsize,
+    backgroundcolor=\color{softbg},
+    frame=single,
+    rulecolor=\color{navy!25},
+    breaklines=true,
+    columns=fullflexible
+}
+
+\title[04 TERRAFORM --- Lez. 05]{Lezione 05: Modulo 04: Meta-Argomenti --- Perché \texttt{for\_each} Batte \texttt{count}, \texttt{lifecycle} e Refactoring con \texttt{moved}}
+\subtitle{Corso Universitario --- 04 TERRAFORM}
+\author[Accademia LEARN]{Accademia LEARN}
+\institute[LEARN]{Materiale Didattico Ufficiale}
+\date{A.A. 2026/2027}
+
+\begin{document}
+
+\begin{frame}
+    \titlepage
+\end{frame}
+
+\begin{frame}{Agenda della Lezione 05}
+    \begin{enumerate}
+        \item 1. \texttt{count} vs \texttt{for\_each}: Il Pericolo Mortale dell'Indicizzazione Posizionale
+        \item 2. Il Blocco \texttt{lifecycle}: Governare il Zero-Downtime e Proteggere i Dati
+        \item 3. Refactoring Senza Distruzione: Il Blocco Dichiarativo \texttt{moved \{\}}
+    \end{enumerate}
+\end{frame}
+
+\begin{frame}[fragile,allowframebreaks]{Inquadramento e Obiettivi}
+\begin{exampleblock}{Nota Accademica}
+\textbf{Obiettivo per il System Designer}: Padroneggiare i \textbf{Meta-Argomenti} di Terraform (\texttt{for\_each}, \texttt{count}, \texttt{lifecycle}, \texttt{depends\_on}, \texttt{provider}) e capire uno dei tranelli più famosi in assoluto nelle architetture Infrastructure-as-Code: **perché usare \texttt{count} su una lista di risorse causa la distruzione accidentale della produzione quando rimuovi un elemento a metà lista, e come \texttt{for\_each} risolve il problema alla radice**.
+\end{exampleblock}
+\end{frame}
+
+\begin{frame}[fragile,allowframebreaks]{1. \texttt{count} vs \texttt{for\_each}: Il Pericolo Mortale dell'Indicizzazione Posizionale}
+Immagina di dover creare 3 container o 3 subnet per i tuoi servizi: \texttt{["auth", "orders", "payments"]}.\par\smallskip
+\medskip\textbf{\textcolor{academicblue}{ L'Anti-Pattern: Usare \texttt{count} su una Lista (\texttt{[0]}, \texttt{[1]}, \texttt{[2]})}}\par\smallskip
+\begin{lstlisting}
+variable "services" {
+  default = ["auth", "orders", "payments"]
+}
+
+resource "docker_container" "app" {
+  count = length(var.services)
+  name  = "svc-${var.services[count.index]}"
+  image = "nginx:1.27-alpine"
+}
+\end{lstlisting}
+Come vengono salvate queste 3 risorse nel file \texttt{terraform.tfstate}? \textbf{Per indice numerico posizionale}:\par\smallskip
+\begin{itemize}
+  \item \texttt{docker\_container.app[0]} \$\textbackslash{}rightarrow\$ \texttt{"svc-auth"}
+  \item \texttt{docker\_container.app[1]} \$\textbackslash{}rightarrow\$ \texttt{"svc-orders"}
+  \item \texttt{docker\_container.app[2]} \$\textbackslash{}rightarrow\$ \texttt{"svc-payments"}
+\end{itemize}
+**Cosa succede se domani decidi di dismettere il primo servizio \texttt{"auth"}** e cambi la lista in \texttt{["orders", "payments"]}?\par\smallskip
+\begin{itemize}
+  \item L'indice \texttt{[0]} ora vale \texttt{"svc-orders"} (prima era \texttt{"svc-auth"}!).
+  \item L'indice \texttt{[1]} ora vale \texttt{"svc-payments"} (prima era \texttt{"svc-orders"}!).
+  \item L'indice \texttt{[2]} non esiste più!
+\end{itemize}
+\textbf{Risultato Catastrofico}: Invece di eliminare solo \texttt{"svc-auth"}, Terraform **distrugge e ricrea anche \texttt{"svc-orders"} e \texttt{"svc-payments"}** perché tutti gli indici numerici della lista sono scalati di 1 posizione a sinistra! Se erano 2 database o 2 server di produzione, hai appena causato un blackout totale!\par\smallskip
+\medskip\textbf{\textcolor{academicblue}{ Il Pattern del System Designer: Usare SEMPRE \texttt{for\_each} (Indicizzato per Chiave Stabile!)}}\par\smallskip
+Con **\texttt{for\_each}** (che accetta una \texttt{map} o un \texttt{set} di stringhe), ogni risorsa viene salvata nello State file con \textbf{la sua chiave testuale immutabile} anziché un numero posizionale:\par\smallskip
+\begin{lstlisting}
+variable "services" {
+  type = map(object({
+    port   = number
+    memory = number
+  }))
+  default = {
+    auth     = { port = 8081, memory = 256 }
+    orders   = { port = 8082, memory = 512 }
+    payments = { port = 8083, memory = 512 }
+  }
+}
+
+resource "docker_container" "app" {
+  for_each = var.services
+
+  name   = "svc-${each.key}"
+# ...
+\end{lstlisting}
+Come vengono salvate ora le risorse in \texttt{terraform.tfstate}?\par\smallskip
+\begin{itemize}
+  \item \texttt{docker\_container.app["auth"]}
+  \item \texttt{docker\_container.app["orders"]}
+  \item \texttt{docker\_container.app["payments"]}
+\end{itemize}
+Se domani rimuovi \texttt{"auth"} dalla mappa, Terraform elimina **esclusivamente \texttt{docker\_container.app["auth"]}**, lasciando \texttt{"orders"} e \texttt{"payments"} completamente intatti e accesi!\par\smallskip
+\begin{exampleblock}{Nota Accademica}
+**Quando allora è giusto usare \texttt{count}?**\\ Solo in \textbf{2 casi}:\\ 1. **Feature Flag Booleano (\texttt{0} oppure \texttt{1})**: per attivare o disattivare opzionalmente una risorsa:\\ \texttt{count = var.enable\_monitoring ? 1 : 0}\\ 2. \textbf{Repliche 100\% identiche senza identità propria} dove aggiungi o togli solo dalla coda.
+\end{exampleblock}
+\end{frame}
+
+\begin{frame}[fragile,allowframebreaks]{2. Il Blocco \texttt{lifecycle}: Governare il Zero-Downtime e Proteggere i Dati}
+Di default, quando una modifica a una risorsa non può essere fatta "a caldo" (\textit{in-place}), Terraform:\par\smallskip
+\begin{enumerate}
+  \item \textbf{Prima distrugge} la vecchia risorsa (\texttt{- destroy}),
+  \item \textbf{Poi crea} la nuova risorsa (\texttt{+ create}).
+\end{enumerate}
+Durante l'intervallo tra la distruzione e la creazione, il tuo servizio è \textbf{offline}!\par\smallskip
+Il meta-argomento **\texttt{lifecycle \{\}}** dentro qualsiasi blocco \texttt{resource} ti permette di cambiare questo comportamento con \textbf{4 direttive architetturali}:\par\smallskip
+\begin{lstlisting}
+resource "docker_container" "critical_api" {
+  name  = "prod-api-v2"
+  image = "nginx:1.27-alpine"
+
+  lifecycle {
+    # 1. ZERO-DOWNTIME REPLACEMENT: Crea PRIMA la nuova risorsa, e distruggi la vecchia SOLO dopo!
+    create_before_destroy = true
+
+    # 2. PROTEZIONE ANTI-CANCELLAZIONE: Blocca qualsiasi 'terraform apply' o 'destroy'
+    #    che tenterebbe di eliminare questa risorsa (vitale per Database e Bucket S3 di produzione!)
+    prevent_destroy = false
+
+    # 3. IGNORA MODIFICHE ESTERNE: Utile se un Autoscaler esterno (es. Kubernetes HPA)
+    #    o un controller modifica dinamicamente un tag o il numero di repliche a runtime!
+    ignore_changes = [
+      labels,
+# ...
+\end{lstlisting}
+\end{frame}
+
+\begin{frame}[fragile,allowframebreaks]{3. Refactoring Senza Distruzione: Il Blocco Dichiarativo \texttt{moved \{\}}}
+Cosa succede se dopo 6 mesi di progetto vuoi \textbf{rinominare} una risorsa nel tuo file \texttt{.tf} (ad esempio da \texttt{resource "docker\_network" "old\_name"} a \texttt{resource "docker\_network" "zero\_trust\_net"}, oppure spostarla dentro un \texttt{module})?\par\smallskip
+\begin{itemize}
+  \item **Senza \texttt{moved \{\}}**: Terraform pensa che tu abbia cancellato \texttt{old\_name} e creato una nuova rete \texttt{zero\_trust\_net}, quindi \textbf{distrugge la rete esistente e ne crea una nuova}!
+  \item **Con il blocco \texttt{moved \{\}} (Terraform \$\textbackslash{}ge 1.1\$)**: Aggiungi nel tuo file \texttt{.tf}:
+\end{itemize}
+\begin{lstlisting}
+  moved {
+    from = docker_network.old_name
+    to   = docker_network.zero_trust_net
+  }
+\end{lstlisting}
+Al successivo \texttt{terraform plan} e \texttt{apply}, Terraform **aggiorna semplicemente il nome dentro \texttt{terraform.tfstate} senza toccare, spegnere o ricreare la risorsa reale** (\texttt{0 added, 0 changed, 0 destroyed})!\par\smallskip
+\end{frame}
+
+\begin{frame}{Riepilogo e Prossimi Passi}
+    \begin{exampleblock}{Metodo di Studio Universitario}
+        \begin{enumerate}
+            \item Rileggi la \textbf{Dispensa PDF} completa e gli appunti Markdown del capitolo.
+            \item Esegui i laboratori pratici nella cartella \texttt{labs/} del corso.
+            \item Mettiti alla prova con i quesiti in \texttt{exam\_prep/} (se presenti) e consulta i testi in \texttt{BOOKS\_FREE\_PDF/}.
+        \end{enumerate}
+    \end{exampleblock}
+\end{frame}
+
+\end{document}

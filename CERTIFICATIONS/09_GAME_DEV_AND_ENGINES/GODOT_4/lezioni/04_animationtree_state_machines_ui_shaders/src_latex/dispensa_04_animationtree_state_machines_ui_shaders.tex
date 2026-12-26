@@ -1,0 +1,243 @@
+\documentclass[11pt,a4paper]{article}
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage[italian]{babel}
+\usepackage{lmodern}
+\usepackage[margin=2.0cm, headheight=15pt]{geometry}
+\usepackage{xcolor}
+\usepackage[most]{tcolorbox}
+\usepackage{listings}
+\usepackage{fancyhdr}
+\usepackage{hyperref}
+\usepackage{booktabs}
+\usepackage{tabularx}
+\usepackage{array}
+\usepackage{enumitem}
+
+\definecolor{navy}{HTML}{0F172A}
+\definecolor{academicblue}{HTML}{1D4ED8}
+\definecolor{tealaccent}{HTML}{0F766E}
+\definecolor{warmorange}{HTML}{C2410C}
+\definecolor{dangerred}{HTML}{B91C1C}
+\definecolor{slate}{HTML}{334155}
+\definecolor{codebg}{HTML}{F8FAFC}
+\definecolor{bluebg}{HTML}{EFF6FF}
+\definecolor{tealbg}{HTML}{F0FDFA}
+\definecolor{warnbg}{HTML}{FFF7ED}
+\definecolor{redbg}{HTML}{FEF2F2}
+
+\hypersetup{colorlinks=true, linkcolor=academicblue, urlcolor=tealaccent}
+\lstset{
+    basicstyle=\ttfamily\footnotesize,
+    backgroundcolor=\color{codebg},
+    frame=single,
+    rulecolor=\color{slate!30},
+    breaklines=true,
+    columns=fullflexible,
+    keepspaces=true,
+    xleftmargin=4pt,
+    xrightmargin=4pt
+}
+
+\pagestyle{fancy}\fancyhf{}
+\fancyhead[L]{\textcolor{slate}{\small\textbf{GODOT 4 --- Lezione 04}}}
+\fancyhead[R]{\textcolor{slate}{\small Capitolo 04: AnimationTree, UI, Godot Shading Language ...}}
+\fancyfoot[C]{\textcolor{slate}{\small Accademia LEARN --- Pagina \thepage}}
+\renewcommand{\headrulewidth}{0.4pt}
+
+\newtcolorbox{defbox}[1]{colback=bluebg, colframe=academicblue, fonttitle=\bfseries, title={#1}, arc=3pt, boxrule=0.8pt, breakable}
+\newtcolorbox{profbox}[1]{colback=tealbg, colframe=tealaccent, fonttitle=\bfseries, title={#1}, arc=3pt, boxrule=0.8pt, breakable}
+\newtcolorbox{trapbox}[1]{colback=redbg, colframe=dangerred, fonttitle=\bfseries, title={#1}, arc=3pt, boxrule=0.8pt, breakable}
+
+\setlength{\parskip}{0.5em}
+\setlength{\parindent}{0pt}
+\setlist[itemize]{leftmargin=1.4em, itemsep=2pt, topsep=3pt}
+\setlist[enumerate]{leftmargin=1.6em, itemsep=2pt, topsep=3pt}
+
+\begin{document}
+
+\begin{tcolorbox}[colback=navy, colframe=navy, coltext=white, arc=4pt, boxrule=0pt, top=11pt, bottom=11pt, left=14pt, right=14pt]
+    {\small\texttt{ACCADEMIA LEARN --- CORSO UNIVERSITARIO: GODOT 4}}\\[0.25cm]
+    {\LARGE\bfseries Lezione 04: Capitolo 04: AnimationTree, UI, Godot Shading Language e Rendering}\\[0.25cm]
+    {\small\textcolor{cyan!70!white}{Dispensa Accademica \LaTeX/PDF $\bullet$ Sorgente: \texttt{docs/04\_animationtree\_state\_machines\_ui\_shaders.md}}}
+\end{tcolorbox}
+
+\tableofcontents
+\vspace{0.35cm}
+
+\section{1. Sistema di Animazione: \texttt{AnimationPlayer} e \texttt{AnimationTree}}
+
+\subsection{1.1 \texttt{AnimationPlayer}}
+
+In Godot, \texttt{AnimationPlayer} è uno strumento universale: può animare \textbf{qualsiasi proprietà di qualsiasi nodo} nella scena (frame di uno \texttt{Sprite2D}, posizione di ossa 3D, \texttt{modulate}, parametri di uno Shader, abilitazione di una \texttt{CollisionShape2D} di una hitbox) e persino invocare funzioni esatte al frame desiderato tramite \textbf{Call Method Track} (es. \texttt{play\_footstep\_sfx()}, \texttt{spawn\_projectile()}).
+
+\subsection{1.2 \texttt{AnimationTree} e State Machine Grafica}
+
+Quando un personaggio possiede decine di animazioni con transizioni condizionali e blending direzionale (es. corsa in 8 direzioni + attacco della parte superiore del corpo), gestirle solo con \texttt{AnimationPlayer.play()} diventa caotico. **\texttt{AnimationTree}*\textit{ risolve il problema separando i }dati delle animazioni* (\texttt{AnimationPlayer}) dalla \textit{logica di transizione e miscelazione}:
+
+\begin{itemize}
+  \item **\texttt{AnimationNodeStateMachine}:*\textit{ Grafo visuale di stati con transizioni }Immediate\textit{, }Sync\textit{ o }At End\textit{ e }Advance Expressions* (espressioni GDScript valutate automaticamente sullo script target!).
+  \item **\texttt{AnimationNodeBlendSpace2D}:** Miscela fluidamente animazioni lungo un vettore \texttt{Vector2} (es. \texttt{(input\_x, input\_y)} per camminata/corsa in 4 o 8 direzioni in un RPG top-down o 3D).
+  \item **\texttt{AnimationNodeBlendTree} + \texttt{OneShot}:*\textit{ Permette di sovrapporre un'animazione parziale (es. ricarica arma sulla parte superiore del corpo con }Bone Mask*) sopra l'animazione di corsa delle gambe.
+\end{itemize}
+
+\begin{lstlisting}
+# Controllo pulito di AnimationTree da codice tipizzato
+@onready var anim_tree: AnimationTree = %AnimationTree
+@onready var playback: AnimationNodeStateMachinePlayback = anim_tree["parameters/playback"]
+
+func update_animation(move_dir: Vector2, is_attacking: bool) -> void:
+    if move_dir != Vector2.ZERO:
+        anim_tree.set("parameters/IdleMove/blend_position", move_dir.normalized())
+    if is_attacking:
+        playback.travel("Attack")
+\end{lstlisting}
+
+\section{2. Architettura UI (\texttt{Control}, Anchors, Containers e \texttt{Theme})}
+
+L'interfaccia di Godot (usata persino per costruire l'Editor stesso di Godot!) si basa sui nodi **\texttt{Control}** (verdi):
+
+\begin{itemize}
+  \item \textbf{Anchors \& Offsets:} Definiscono la posizione relativa ai bordi del contenitore padre (es. \texttt{Full Rect}, \texttt{Top Wide}, \texttt{Center}) garantendo un layout responsive su qualsiasi aspect ratio (16:9, 21:9, 4:3, mobile).
+  \item \textbf{Container Nodes:} Posizionano e ridimensionano automaticamente i propri figli senza coordinate manuali:
+  \item \texttt{VBoxContainer} / \texttt{HBoxContainer}: impilamento verticale/orizzontale.
+  \item \texttt{GridContainer}: griglie di inventario.
+  \item \texttt{MarginContainer}: margini interni puliti.
+  \item \texttt{PanelContainer}: sfondo adattivo al contenuto.
+  \item **\texttt{CanvasLayer}:** Isola l'HUD dalla \texttt{Camera2D} del mondo di gioco (così la barra vita resta fissa sullo schermo anche quando la camera fa zoom o screen shake).
+  \item **\texttt{Theme} Resource:** Centralizza font, colori e \texttt{StyleBoxFlat} su tutta l'UI come un foglio CSS.
+  \item \textbf{Gestione Input UI:} Usa \texttt{mouse\_filter} (\texttt{Stop}, \texttt{Pass}, \texttt{Ignore}) sui \texttt{Control} per evitare che un pannello trasparente invisibile blocchi i click sul mondo di gioco!
+\end{itemize}
+
+\section{3. Godot Shading Language (2D e 3D)}
+
+Godot utilizza un linguaggio di shading dedicato, \textbf{ispirato a GLSL ES 3.0}, ma enormemente semplificato: il motore gestisce automaticamente matrici di proiezione, ombre, illuminazione PBR e compilazione multi-backend (Vulkan, Direct3D 12, Metal, OpenGL).
+
+\subsection{3.1 Tipi di Shader e Funzioni Principali}
+
+Ogni shader inizia con \texttt{shader\_type}:
+
+\begin{itemize}
+  \item \texttt{canvas\_item}: per nodi 2D (\texttt{Sprite2D}, \texttt{TextureRect}, \texttt{TileMapLayer}, \texttt{Control}).
+  \item \texttt{spatial}: per mesh 3D (\texttt{MeshInstance3D}).
+  \item \texttt{particles}: per particelle GPU (\texttt{GPUParticles2D/3D}).
+  \item \texttt{sky} / \texttt{fog}: per cieli procedurali e nebbia volumetrica.
+\end{itemize}
+
+Le tre entry point principali sono:
+
+\begin{enumerate}
+  \item **\texttt{vertex()}:** Eseguito per ogni vertice (deformazioni geometriche, vento sull'erba, onde dell'acqua, billboarding).
+  \item **\texttt{fragment()}:** Eseguito per ogni pixel (colore \texttt{COLOR} in 2D; \texttt{ALBEDO}, \texttt{ROUGHNESS}, \texttt{METALLIC}, \texttt{EMISSION}, \texttt{NORMAL\_MAP} in 3D).
+  \item **\texttt{light()}:*\textit{ Opzionale, per modelli di illuminazione custom (es. }Cel Shading / Toon Shading*).
+\end{enumerate}
+
+\subsection{3.2 Esempio 2D (\texttt{canvas\_item}): Hit Flash + Dissolve Procedurale}
+
+\begin{lstlisting}
+shader_type canvas_item;
+
+uniform vec4 flash_color : source_color = vec4(1.0, 1.0, 1.0, 1.0);
+uniform float flash_amount : hint_range(0.0, 1.0) = 0.0;
+uniform sampler2D noise_tex;
+uniform float dissolve_amount : hint_range(0.0, 1.0) = 0.0;
+uniform vec4 burn_edge_color : source_color = vec4(1.0, 0.4, 0.0, 1.0);
+
+void fragment() {
+    vec4 tex_color = texture(TEXTURE, UV);
+    float noise_val = texture(noise_tex, UV).r;
+
+    // Effetto Dissolve con bordo infuocato
+    if (noise_val < dissolve_amount) {
+        discard;
+    }
+    vec3 final_rgb = tex_color.rgb;
+    if (noise_val < dissolve_amount + 0.05 && dissolve_amount > 0.0) {
+        final_rgb = burn_edge_color.rgb;
+    }
+
+    // Effetto Hit Flash
+    final_rgb = mix(final_rgb, flash_color.rgb, flash_amount);
+    COLOR = vec4(final_rgb, tex_color.a);
+}
+\end{lstlisting}
+
+\subsection{3.3 Esempio 3D (\texttt{spatial}): Onde sull'Acqua e Effetto Fresnel}
+
+\begin{lstlisting}
+shader_type spatial;
+render_mode specular_schlick_ggx;
+
+uniform vec3 shallow_color : source_color = vec3(0.05, 0.45, 0.65);
+uniform vec3 deep_color : source_color = vec3(0.01, 0.12, 0.25);
+uniform float wave_speed = 1.8;
+uniform float wave_height = 0.15;
+
+void vertex() {
+    VERTEX.y += sin(VERTEX.x * 2.0 + TIME * wave_speed) * wave_height;
+    VERTEX.y += cos(VERTEX.z * 1.5 + TIME * wave_speed * 0.8) * wave_height;
+}
+
+void fragment() {
+    // Fresnel: bordi piu luminosi ad angoli radenti
+    float fresnel = pow(1.0 - clamp(dot(NORMAL, VIEW), 0.0, 1.0), 3.0);
+    ALBEDO = mix(deep_color, shallow_color, fresnel);
+    ROUGHNESS = 0.15;
+    METALLIC = 0.1;
+}
+\end{lstlisting}
+
+\begin{profbox}{Nota Accademica}
+**Nota critica sui \texttt{ShaderMaterial}:** Proprio come le \texttt{Resource}, uno \texttt{ShaderMaterial} è condiviso tra tutte le istanze della stessa scena! Se cambi \texttt{flash\_amount} su un nemico e tutti gli altri nemici lampeggiano insieme, attiva **\texttt{Resource -> Local to Scene}** sul \texttt{ShaderMaterial} oppure usa **\texttt{instance uniform}** (molto più efficiente perché non spezza il batching!).
+\end{profbox}
+
+\section{4. Rendering Pipeline 2D/3D in Godot 4}
+
+Godot 4 offre \textbf{tre renderer} selezionabili per progetto:
+
+\par\vspace{4pt}
+{\footnotesize
+\begin{tabularx}{\textwidth}{>{\raggedright\arraybackslash}p{0.24\textwidth} >{\raggedright\arraybackslash}p{0.28\textwidth} >{\raggedright\arraybackslash}X}
+\toprule
+\textbf{Renderer} & \textbf{API Grafica} & \textbf{Caratteristiche \& Target} \\
+\midrule
+\textbf{Forward+} & Vulkan / D3D12 / Metal & Massima qualità 3D: SDFGI, VoxelGI, Volumetric Fog, Decal, SSR, Compute Shaders. Target: \textbf{PC Desktop \& Console}. \\
+\textbf{Mobile} & Vulkan / D3D12 / Metal (ottimizzato) & Single-pass forward senza effetti pesanti (niente SDFGI). Target: \textbf{Android, iOS, VR Standalone (Quest), Laptop integrati}. \\
+\textbf{Compatibility} & OpenGL ES 3.0 / WebGL 2 & Massima compatibilità hardware datato e \textbf{Export Web (HTML5)}. \\
+\bottomrule
+\end{tabularx}}
+\par\vspace{4pt}
+\subsection{Global Illumination \& Post-Processing (\texttt{WorldEnvironment})}
+
+\begin{itemize}
+  \item **\texttt{LightmapGI}:*\textit{ Illuminazione indiretta }pre-calcolata* (baked) ad altissima qualità e costo runtime quasi zero (ideale per ambienti statici).
+  \item **\texttt{SDFGI} (Signed Distance Field GI):** Illuminazione globale dinamica in tempo reale per mondi aperti con ciclo giorno/notte (solo Forward+).
+  \item **\texttt{WorldEnvironment}:\textbf{ Controlla Tonemapping (}ACES\textbf{ o }AgX** per colori cinematografici senza clipping), Glow/Bloom, SSAO/SSIL e Color Grading (LUT).
+\end{itemize}
+
+\section{5. Anti-Pattern Comuni in Animazione, UI e Shader}
+
+\par\vspace{4pt}
+{\footnotesize
+\begin{tabularx}{\textwidth}{>{\raggedright\arraybackslash}p{0.24\textwidth} >{\raggedright\arraybackslash}p{0.28\textwidth} >{\raggedright\arraybackslash}X}
+\toprule
+\textbf{Anti-Pattern} & \textbf{Descrizione del Problema} & \textbf{Soluzione Corretta} \\
+\midrule
+\textbf{Posizionare UI con Coordinate Fisse} & Mettere pulsanti a \texttt{(x=1500, y=900)} rompe completamente il layout su monitor 720p o ultrawide. & Usare sempre \textbf{Anchors} e \textbf{Container} (\texttt{VBox}, \texttt{HBox}, \texttt{MarginContainer}). \\
+**Cambiare \texttt{uniform} su Materiale Condiviso** & Colpire un nemico fa lampeggiare tutti i nemici dello stesso tipo. & Usare **\texttt{instance uniform}** nello shader (zero duplicazione di materiale) o \texttt{local\_to\_scene = true}. \\
+**Branching Pesante (\texttt{if/else}) nel \texttt{fragment()}** & Salti condizionali divergenti rallentano i warp/wavefront della GPU su hardware mobile. & Usare funzioni branchless come \texttt{step()}, \texttt{smoothstep()} e \texttt{mix()}. \\
+**Animare \texttt{position} su un \texttt{CharacterBody2D} con \texttt{AnimationPlayer}** & Sovrascrive la fisica e fa attraversare i muri al personaggio. & Animare solo il nodo visivo figlio (\texttt{Sprite2D} / \texttt{MeshInstance3D}), mai la radice fisica! \\
+\bottomrule
+\end{tabularx}}
+\par\vspace{4pt}
+\section{6. Checklist di Revisione del Capitolo}
+
+\begin{itemize}
+  \item [ ] Qual è la differenza di ruolo tra \texttt{AnimationPlayer} e \texttt{AnimationTree}?
+  \item [ ] Perché è meglio usare \texttt{instance uniform} rispetto a duplicare uno \texttt{ShaderMaterial} per ogni nemico?
+  \item [ ] Quale renderer di Godot 4 va scelto per un gioco destinato al Web (HTML5) e quale per un titolo 3D desktop con SDFGI?
+  \item [ ] A cosa serve \texttt{CanvasLayer} nella gestione dell'HUD?
+\end{itemize}
+
+
+\end{document}

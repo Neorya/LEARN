@@ -1,0 +1,160 @@
+\documentclass[aspectratio=169,10pt]{beamer}
+\usetheme{Madrid}
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage[italian]{babel}
+\usepackage{lmodern}
+\usepackage{booktabs}
+\usepackage{tabularx}
+\usepackage{array}
+\usepackage{xcolor}
+\usepackage{listings}
+
+\definecolor{navy}{HTML}{0F172A}
+\definecolor{academicblue}{HTML}{1D4ED8}
+\definecolor{tealaccent}{HTML}{0F766E}
+\definecolor{warmorange}{HTML}{C2410C}
+\definecolor{softbg}{HTML}{F1F5F9}
+
+\setbeamercolor{palette primary}{bg=navy,fg=white}
+\setbeamercolor{palette secondary}{bg=academicblue,fg=white}
+\setbeamercolor{palette tertiary}{bg=tealaccent,fg=white}
+\setbeamercolor{structure}{fg=academicblue}
+\setbeamercolor{frametitle}{bg=navy,fg=white}
+\setbeamercolor{title}{bg=navy,fg=white}
+\setbeamercolor{block title}{bg=academicblue,fg=white}
+\setbeamercolor{block body}{bg=softbg,fg=black}
+\setbeamercolor{block title example}{bg=tealaccent,fg=white}
+\setbeamercolor{block title alerted}{bg=warmorange,fg=white}
+\setbeamertemplate{navigation symbols}{}
+
+\lstset{
+    basicstyle=\ttfamily\scriptsize,
+    backgroundcolor=\color{softbg},
+    frame=single,
+    rulecolor=\color{navy!25},
+    breaklines=true,
+    columns=fullflexible
+}
+
+\title[04 GLOBAL ILLUMINATION PAT --- Lez. 03]{Lezione 03: 03 --- Path Tracing nell'Industria Cinematografica \& VFX}
+\subtitle{Corso Universitario --- 04 GLOBAL ILLUMINATION PATH TRACING AND VOLUMETRICS}
+\author[Accademia LEARN]{Accademia LEARN}
+\institute[LEARN]{Materiale Didattico Ufficiale}
+\date{A.A. 2026/2027}
+
+\begin{document}
+
+\begin{frame}
+    \titlepage
+\end{frame}
+
+\begin{frame}{Agenda della Lezione 03}
+    \begin{enumerate}
+        \item 1. Limiti del Path Tracing Unidirezionale \& Soluzioni Avanzate
+        \item 2. Spectral Rendering (Dispersione, Metamerismo \& Hero Wavelength)
+        \item 3. Light Path Expressions (LPE) \& AOVs per Compositing VFX
+        \item 4. Architettura dei Renderer Cinematografici Leader
+    \end{enumerate}
+\end{frame}
+
+\begin{frame}[fragile,allowframebreaks]{Inquadramento e Obiettivi}
+Dalla rivoluzione di \textit{Monsters University} (2013, Pixar) e \textit{Arnold} (Sony Pictures Imageworks), l'intera industria cinematografica e VFX ha abbandonato la rasterizzazione REYES e le shadow map per adottare il \textbf{Monte Carlo Path Tracing fisicamente basato} su scene da centinaia di milioni di poligoni e decine di migliaia di luci.\par\smallskip
+\end{frame}
+
+\begin{frame}[fragile,allowframebreaks]{1. Limiti del Path Tracing Unidirezionale \& Soluzioni Avanzate}
+Il Path Tracing Unidirezionale (dalla Camera verso le Luci, con NEE + MIS) è straordinariamente robusto, ma fallisce o converge lentissimamente in due casi:\par\smallskip
+\begin{enumerate}
+  \item **Caustiche Speculari (Cammini \texttt{L S+ D E}):** Es. luce che attraversa un bicchiere d'acqua e colpisce un tavolo diffuso. NEE non può connettersi attraverso una superficie puramente speculare (delta di Dirac) e i raggi diffusi quasi mai colpiscono la luce attraverso il vetro!
+  \item \textbf{Illuminazione Indiretta Difficile:} Es. una stanza illuminata solo attraverso lo spiraglio di una porta socchiusa.
+\end{enumerate}
+\medskip\textbf{\textcolor{academicblue}{1.1 Bidirectional Path Tracing (BDPT --- Lafortune / Veach)}}\par\smallskip
+Traccia contemporaneamente \textbf{due sottocammini}:\par\smallskip
+\begin{itemize}
+  \item Un \textbf{Camera Subpath} di lunghezza \$t\$ partendo dall'occhio (\$\textbackslash{}mathbf\{y\}\_0, \textbackslash{}dots, \textbackslash{}mathbf\{y\}\_\{t-1\}\$).
+  \item Un \textbf{Light Subpath} di lunghezza \$s\$ partendo da una luce (\$\textbackslash{}mathbf\{z\}\_0, \textbackslash{}dots, \textbackslash{}mathbf\{z\}\_\{s-1\}\$).
+\end{itemize}
+Connette poi \textbf{tutte le coppie} \$(\textbackslash{}mathbf\{z\}\_i, \textbackslash{}mathbf\{y\}\_j)\$ tramite shadow ray, generando cammini completi di lunghezza \$k = s + t - 1\$ e combinando tutte le strategie \$(s, t)\$ con \textbf{MIS}! Risolve brillantemente luci nascoste e caustiche parziali, ma è più complesso da parallelizzare su GPU per l'alto consumo di memoria dei sottocammini.\par\smallskip
+\medskip\textbf{\textcolor{academicblue}{1.2 Metropolis Light Transport (MLT / PSSMLT --- Veach \& Guibas 1997)}}\par\smallskip
+Applica \textbf{Markov Chain Monte Carlo (MCMC --- algoritmo di Metropolis-Hastings)} nello spazio dei cammini!\par\smallskip
+\begin{itemize}
+  \item Una volta trovato un cammino luminoso raro (es. attraverso una fessura o una caustica), MLT \textbf{muta localmente} quel cammino (perturbando leggermente i numeri casuali in \textit{Primary Sample Space MLT}, Kelemen 2002) ed accetta la mutazione con probabilità: \$\$a(\textbackslash{}bar\{\textbackslash{}mathbf\{x\}\} \textbackslash{}to \textbackslash{}bar\{\textbackslash{}mathbf\{y\}\}) = \textbackslash{}min\textbackslash{}left(1, \textbackslash{}; \textbackslash{}frac\{I(\textbackslash{}bar\{\textbackslash{}mathbf\{y\}\})\}\{I(\textbackslash{}bar\{\textbackslash{}mathbf\{x\}\})\}\textbackslash{}right)\$\$
+  \item \textbf{Pro:} Esplora automaticamente le regioni ad alta energia (caustiche complesse).
+  \item \textbf{Contro:} Produce rumore spazialmente correlato ("macchie" che sfarfallano nelle animazioni video), rendendolo difficile da usare nei film animati senza estensioni avanzate.
+\end{itemize}
+\medskip\textbf{\textcolor{academicblue}{1.3 Photon Mapping \& Vertex Connection and Merging (VCM / UPBP)}}\par\smallskip
+\textbf{VCM} (Georgiev et al. 2012) unifica \textbf{BDPT} (connessioni esatte) e \textbf{Progressive Photon Mapping} (merging di fotoni in un raggio \$r \textbackslash{}to 0\$) sotto un unico schema MIS, gestendo perfettamente le caustiche \texttt{SDS} (es. il fondo di una piscina visto attraverso l'acqua!).\par\smallskip
+\end{frame}
+
+\begin{frame}[fragile,allowframebreaks]{2. Spectral Rendering (Dispersione, Metamerismo \& Hero Wavelength)}
+I motori RGB calcolano la luce su soli 3 canali (R, G, B). Questo fallisce in presenza di:\par\smallskip
+\begin{itemize}
+  \item \textbf{Dispersione cromatica:} un prisma o diamante separa la luce bianca in arcobaleno perché l'IOR \$n(\textbackslash{}lambda)\$ dipende dalla lunghezza d'onda \$\textbackslash{}lambda \textbackslash{}in [380, 780]\textbackslash{}text\{ nm\}\$ (Equazione di Cauchy/Sellmeier).
+  \item \textbf{Metamerismo \& Fluorescenza:} due materiali che appaiono uguali sotto il sole possono apparire diversi sotto una lampada al sodio.
+  \item \textbf{Iridescenza (Thin-Film Interference):} bolle di sapone, ali di farfalla, chiazze d'olio.
+\end{itemize}
+\textbf{Soluzione di Produzione --- Hero Wavelength Spectral Sampling (Wilkie et al. 2014, usato in Weta Manuka \& RenderMan):} Invece di tracciare 1 sola lunghezza d'onda per raggio (che creerebbe rumore arcobaleno), ogni raggio trasporta un pacchetto di \textbf{4 lunghezze d'onda stratificate} \$(\textbackslash{}lambda\_0, \textbackslash{}lambda\_1, \textbackslash{}lambda\_2, \textbackslash{}lambda\_3)\$. La prima (\$\textbackslash{}lambda\_0\$, \textit{Hero Wavelength}) guida le decisioni direzionali (rifrazione/dispersione), mentre tutte e 4 valutano l'assorbimento e la BSDF in parallelo tramite SIMD, pesate con MIS e convertite infine in \textbf{CIE XYZ \$\textbackslash{}to\$ ACEScg}!\par\smallskip
+\end{frame}
+
+\begin{frame}[fragile,allowframebreaks]{3. Light Path Expressions (LPE) \& AOVs per Compositing VFX}
+In una pipeline VFX (es. Nuke), il lighting artist non renderizza un'unica immagine finale, ma separa l'output in decine di \textbf{AOVs (Arbitrary Output Variables)} per permettere al compositor di regolare separatamente diffuse, riflessi, caustiche o singole luci senza ri-renderizzare!\par\smallskip
+Le \textbf{Light Path Expressions (LPE)} (standardizzate in OSL, RenderMan, Arnold e Cycles) usano \textbf{espressioni regolari} per descrivere i cammini di trasporto della luce dalla Camera (\texttt{C}) alla Luce (\texttt{L}):\par\smallskip
+\par\vspace{4pt}
+{\scriptsize
+\begin{tabularx}{\textwidth}{>{\raggedright\arraybackslash}p{0.32\textwidth} >{\raggedright\arraybackslash}X}
+\toprule
+\textbf{Simbolo LPE} & \textbf{Significato} \\
+\midrule
+\texttt{C}, \texttt{L}, \texttt{B} & Camera, Luce (Emitter), Background \\
+\texttt{R}, \texttt{T}, \texttt{V} & Reflection, Transmission, Volume scattering \\
+\texttt{D}, \texttt{G}, \texttt{S} & Diffuse, Glossy, Singular (specchio perfetto) \\
+\texttt{<RD>} & Evento singolo: Reflection + Diffuse \\
+\texttt{.*}, \texttt{+}, \texttt{?} & Operatori regex (0 o più, 1 o più, opzionale) \\
+\bottomrule
+\end{tabularx}}
+\par\vspace{4pt}
+\medskip\textbf{\textcolor{academicblue}{Esempi Reali di LPE in Produzione VFX}}\par\smallskip
+\begin{itemize}
+  \item \textbf{Direct Diffuse:} \texttt{C<RD>L}
+  \item \textbf{Indirect Diffuse (GI):} \texttt{C<RD>[DSGV]+L}
+  \item \textbf{Direct Specular/Glossy:} \texttt{C<RG>L}
+  \item \textbf{Indirect Specular:} \texttt{C<RG>[DSGV]+L}
+  \item \textbf{Transmission / Vetro:} \texttt{C<T[GS]>.*L}
+  \item \textbf{Caustiche:} \texttt{C<RD>[GS]+L}
+  \item \textbf{Solo Luce "KeyLight" (Light Group):} \texttt{C.*<'KeyLight'L>}
+\end{itemize}
+\end{frame}
+
+\begin{frame}[fragile,allowframebreaks]{4. Architettura dei Renderer Cinematografici Leader}
+\par\vspace{4pt}
+{\scriptsize
+\begin{tabularx}{\textwidth}{>{\raggedright\arraybackslash}p{0.20\textwidth} >{\raggedright\arraybackslash}p{0.22\textwidth} >{\raggedright\arraybackslash}p{0.24\textwidth} >{\raggedright\arraybackslash}X}
+\toprule
+\textbf{Renderer} & \textbf{Studio / Uso} & \textbf{Integratore Principale} & \textbf{Punti di Forza Architetturali} \\
+\midrule
+\textbf{Pixar RenderMan} & Pixar (\textit{Inside Out 2}), ILM & \textbf{RIS} (Unidirectional + VCM / Bidirectional) \& \textbf{XPU} (CPU+GPU ibrido) & \texttt{PxrSurface}/OpenPBR, OSL, Light Linking, Stylized Looks, Denoiser Disney ML \\
+\textbf{Autodesk Arnold} & Sony Imageworks, Marvel VFX & Unidirectional Brute-Force + Adaptive Sampling + Many-Lights Tree & Semplicità deterministica (no cache sporche), memoria out-of-core OpenImageIO \texttt{.tx}, GPU OptiX \\
+\textbf{Blender Cycles X} & Open Source / VFX Indie \& Studios & \textbf{Wavefront Path Tracing} su GPU (CUDA/OptiX/HIP/Metal) & \textbf{Path Guiding} (OpenPGL: impara la distribuzione della luce in scena!), OpenImageDenoise (OIDN) \\
+\textbf{Weta FX Manuka} & Weta (\textit{Avatar 2}, \textit{Planet of the Apes}) & \textbf{Spectral} Path Tracer (Hero Wavelength) & Precisione fisica estrema, simulazione ottica di lenti reali, volumi eterogenei massivi \\
+\bottomrule
+\end{tabularx}}
+\par\vspace{4pt}
+\medskip\textbf{\textcolor{academicblue}{Wavefront Path Tracing (Cycles X, Karma XPU, RenderMan XPU)}}\par\smallskip
+Un \textbf{Megakernel} path tracer esegue l'intero loop (raygen \$\textbackslash{}to\$ intersect \$\textbackslash{}to\$ shade \$\textbackslash{}to\$ bounce) in un unico enorme kernel GPU -> enorme \textbf{register pressure} e \textbf{warp divergence} (thread dello stesso warp colpiscono materiali diversi o terminano in momenti diversi). Il \textbf{Wavefront Path Tracing} (Laine et al. 2013) spezza il loop in \textbf{piccoli kernel specializzati} collegati da code in memoria:\par\smallskip
+\begin{enumerate}
+  \item \texttt{GenerateRays} \$\textbackslash{}to\$ 2. \texttt{IntersectBVH} (RT Cores) \$\textbackslash{}to\$ 3. \texttt{SortByMaterial} \$\textbackslash{}to\$ 4. \texttt{ShadeDiffuse} / \texttt{ShadeGlass} / \texttt{ShadeVolume} \$\textbackslash{}to\$ 5. \texttt{ShadowRays}.
+\end{enumerate}
+Risultato: massima coerenza dei warp, register pressure dimezzata e \textbf{2x--3x speedup} su GPU!\par\smallskip
+\end{frame}
+
+\begin{frame}{Riepilogo e Prossimi Passi}
+    \begin{exampleblock}{Metodo di Studio Universitario}
+        \begin{enumerate}
+            \item Rileggi la \textbf{Dispensa PDF} completa e gli appunti Markdown del capitolo.
+            \item Esegui i laboratori pratici nella cartella \texttt{labs/} del corso.
+            \item Mettiti alla prova con i quesiti in \texttt{exam\_prep/} (se presenti) e consulta i testi in \texttt{BOOKS\_FREE\_PDF/}.
+        \end{enumerate}
+    \end{exampleblock}
+\end{frame}
+
+\end{document}

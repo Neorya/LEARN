@@ -1,0 +1,252 @@
+\documentclass[aspectratio=169,10pt]{beamer}
+\usetheme{Madrid}
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage[italian]{babel}
+\usepackage{lmodern}
+\usepackage{booktabs}
+\usepackage{tabularx}
+\usepackage{array}
+\usepackage{xcolor}
+\usepackage{listings}
+
+\definecolor{navy}{HTML}{0F172A}
+\definecolor{academicblue}{HTML}{1D4ED8}
+\definecolor{tealaccent}{HTML}{0F766E}
+\definecolor{warmorange}{HTML}{C2410C}
+\definecolor{softbg}{HTML}{F1F5F9}
+
+\setbeamercolor{palette primary}{bg=navy,fg=white}
+\setbeamercolor{palette secondary}{bg=academicblue,fg=white}
+\setbeamercolor{palette tertiary}{bg=tealaccent,fg=white}
+\setbeamercolor{structure}{fg=academicblue}
+\setbeamercolor{frametitle}{bg=navy,fg=white}
+\setbeamercolor{title}{bg=navy,fg=white}
+\setbeamercolor{block title}{bg=academicblue,fg=white}
+\setbeamercolor{block body}{bg=softbg,fg=black}
+\setbeamercolor{block title example}{bg=tealaccent,fg=white}
+\setbeamercolor{block title alerted}{bg=warmorange,fg=white}
+\setbeamertemplate{navigation symbols}{}
+
+\lstset{
+    basicstyle=\ttfamily\scriptsize,
+    backgroundcolor=\color{softbg},
+    frame=single,
+    rulecolor=\color{navy!25},
+    breaklines=true,
+    columns=fullflexible
+}
+
+\title[AWS SAA C03 --- Lez. 02]{Lezione 02: Capitolo 02 --- Networking, VPC, Connettività Ibrida e Edge}
+\subtitle{Corso Universitario --- AWS SAA C03}
+\author[Accademia LEARN]{Accademia LEARN}
+\institute[LEARN]{Materiale Didattico Ufficiale}
+\date{A.A. 2026/2027}
+
+\begin{document}
+
+\begin{frame}
+    \titlepage
+\end{frame}
+
+\begin{frame}{Agenda della Lezione 02}
+    \begin{enumerate}
+        \item 1. Architettura VPC: Subnet, Route Table, IGW e NAT
+        \item 2. Sicurezza di Rete: Security Groups vs Network ACL (NACL)
+        \item 3. VPC Endpoints e AWS PrivateLink
+        \item 4. Connettività Multi-VPC e Ibrida (On-Premises)
+        \item 5. Amazon Route 53, CloudFront e Global Accelerator
+        \item 6. Trappole d'Esame Frequenti (Networking)
+        \item 7. Approfondimento Tecnico: Direct Connect VIFs, Hybrid DNS e Comandi CLI
+    \end{enumerate}
+\end{frame}
+
+\begin{frame}[fragile,allowframebreaks]{Inquadramento e Obiettivi}
+\begin{exampleblock}{Nota Accademica}
+\textbf{Domini coperti}: Dominio 1 (\textit{Secure Architectures}), Dominio 2 (\textit{Resilient Architectures}), Dominio 3 (\textit{High-Performing Architectures}).
+\end{exampleblock}
+\end{frame}
+
+\begin{frame}[fragile,allowframebreaks]{1. Architettura VPC: Subnet, Route Table, IGW e NAT}
+Una \textbf{Amazon VPC} è una rete virtuale isolata a livello di \textbf{Region} (CIDR consentito: da \texttt{/16} a \texttt{/28}). Le \textbf{Subnet} sono invece vincolate a una singola \textbf{Availability Zone (AZ)}.\par\smallskip
+\begin{exampleblock}{Nota Accademica}
+\textbf{Regola degli IP riservati}: In ogni subnet AWS riserva \textbf{5 indirizzi IP} (es. in \texttt{10.0.1.0/24} sono riservati \texttt{.0} rete, \texttt{.1} VPC router, \texttt{.2} DNS server, \texttt{.3} uso futuro, \texttt{.255} broadcast). Una \texttt{/24} ha quindi \textbf{251 IP utilizzabili}.
+\end{exampleblock}
+\medskip\textbf{\textcolor{academicblue}{Architettura Multi-AZ Pubblica/Privata Standard}}\par\smallskip
+\medskip\textbf{\textcolor{academicblue}{Componenti Chiave di Routing}}\par\smallskip
+\begin{itemize}
+  \item \textbf{Internet Gateway (IGW)}: Altamente disponibile e gestito a livello di VPC. Una subnet è \textit{pubblica} se la sua Route Table ha una rotta \texttt{0.0.0.0/0 -> igw-xxxx} (e le istanze hanno IP pubblico/Elastic IP).
+  \item \textbf{NAT Gateway}: Servizio gestito situato in una \textbf{Public Subnet} con un Elastic IP. Permette alle istanze nelle \textbf{Private Subnet} di avviare connessioni \textit{outbound} verso Internet (es. patch OS) bloccando connessioni \textit{inbound} non richieste.
+  \item \textbf{Resilienza}: Un NAT Gateway vive in una \textbf{singola AZ}. Per Alta Disponibilità (HA) senza Single Point of Failure e senza costi di traffico cross-AZ, distribuire \textbf{un NAT Gateway per AZ} e configurare la Route Table di ciascuna Private Subnet affinché punti al NAT Gateway della propria AZ.
+  \item \textbf{Egress-Only Internet Gateway}: Equivalente del NAT Gateway per traffico \textbf{IPv6} in uscita (IPv6 è globalmente univoco, non richiede NAT ma solo blocco inbound).
+\end{itemize}
+\end{frame}
+
+\begin{frame}[fragile,allowframebreaks]{2. Sicurezza di Rete: Security Groups vs Network ACL (NACL)}
+\par\vspace{4pt}
+{\scriptsize
+\begin{tabularx}{\textwidth}{>{\raggedright\arraybackslash}p{0.24\textwidth} >{\raggedright\arraybackslash}p{0.28\textwidth} >{\raggedright\arraybackslash}X}
+\toprule
+\textbf{Caratteristica} & \textbf{Security Group (SG)} & \textbf{Network ACL (NACL)} \\
+\midrule
+\textbf{Livello di applicazione} & Interfaccia di rete (\textbf{ENI} / Istanza) & \textbf{Subnet} (tutto il traffico in entrata/uscita dalla subnet) \\
+\textbf{Stato} & \textbf{Stateful} (il traffico di ritorno è automaticamente consentito) & \textbf{Stateless} (devi aprire esplicitamente anche le \textbf{porte effimere} 1024--65535 per il ritorno!) \\
+\textbf{Regole supportate} & Solo \textbf{ALLOW} (impossibile fare Deny di un singolo IP) & Sia \textbf{ALLOW} che \textbf{DENY} \\
+\textbf{Valutazione regole} & Tutte le regole vengono valutate insieme & In ordine numerico crescente (la prima regola che matcha vince; regola finale \texttt{*} Deny) \\
+\textbf{Riferimento ad altri SG} & \textbf{Sì} (best practice: l'SG del DB accetta traffico solo dall'SG dell'App) & No (solo CIDR IP) \\
+\bottomrule
+\end{tabularx}}
+\par\vspace{4pt}
+\begin{exampleblock}{Nota Accademica}
+\textbf{Trappola d'esame}: Se lo scenario richiede di \textbf{bloccare un singolo indirizzo IP malevolo} a livello VPC, usa una \textbf{NACL} con regola \texttt{DENY} (numerazione bassa, es. 50) oppure \textbf{AWS WAF} (se traffico HTTP/HTTPS verso ALB/CloudFront). Un Security Group \textit{non} può fare Deny!
+\end{exampleblock}
+\end{frame}
+
+\begin{frame}[fragile,allowframebreaks]{3. VPC Endpoints e AWS PrivateLink}
+Consentono alle risorse nelle subnet private di comunicare con servizi AWS o servizi di terze parti \textbf{senza attraversare Internet e senza passare dal NAT Gateway} (riducendo i costi di Data Processing del NAT GW e migliorando la sicurezza).\par\smallskip
+\par\vspace{4pt}
+{\scriptsize
+\begin{tabularx}{\textwidth}{>{\raggedright\arraybackslash}p{0.20\textwidth} >{\raggedright\arraybackslash}p{0.22\textwidth} >{\raggedright\arraybackslash}p{0.24\textwidth} >{\raggedright\arraybackslash}X}
+\toprule
+\textbf{Tipo di Endpoint} & \textbf{Servizi Supportati} & \textbf{Meccanismo} & \textbf{Costo} \\
+\midrule
+\textbf{Gateway Endpoint} & \textbf{Solo Amazon S3 e DynamoDB} & Voce automatica nella Route Table (\texttt{pl-xxxx -> vpce-xxxx}) & \textbf{Gratuito} \\
+\textbf{Interface Endpoint (PrivateLink)} & Quasi tutti gli altri servizi AWS (SQS, SNS, KMS, STS, SSM, ECR, S3 avanzato) + servizi custom & Crea una \textbf{ENI con IP privato} nella subnet + Private DNS & Tariffa oraria per AZ + GB elaborati \\
+\bottomrule
+\end{tabularx}}
+\par\vspace{4pt}
+\begin{itemize}
+  \item \textbf{AWS PrivateLink}: Espone un servizio ospitato nella tua VPC (dietro un \textbf{Network Load Balancer}) verso migliaia di VPC di altri account/clienti \textbf{senza richiedere VPC Peering}, evitando problemi di CIDR sovrapposti e limitando il traffico unidirezionalmente al singolo servizio.
+\end{itemize}
+\end{frame}
+
+\begin{frame}[fragile,allowframebreaks]{4. Connettività Multi-VPC e Ibrida (On-Premises)}
+\medskip\textbf{\textcolor{academicblue}{VPC Peering vs AWS Transit Gateway (TGW)}}\par\smallskip
+\begin{itemize}
+  \item \textbf{VPC Peering}: Connessione 1-a-1 diretta tra due VPC (anche cross-region e cross-account). \textbf{Non è transitivo} (se A è in peering con B e B con C, A \textit{non} comunica con C). I CIDR non possono sovrapporsi. Costo: solo data transfer.
+  \item \textbf{AWS Transit Gateway (TGW)}: Hub di routing centrale \textit{hub-and-spoke} altamente scalabile. Connette migliaia di VPC, Site-to-Site VPN e Direct Connect. \textbf{Supporta routing transitivo}, Route Tables separate per segmentazione e multicast. Consigliato appena hai > 3--5 VPC o connettività ibrida complessa.
+\end{itemize}
+\medskip\textbf{\textcolor{academicblue}{Connettività On-Premises: Site-to-Site VPN vs AWS Direct Connect (DX)}}\par\smallskip
+\par\vspace{4pt}
+{\scriptsize
+\begin{tabularx}{\textwidth}{>{\raggedright\arraybackslash}p{0.24\textwidth} >{\raggedright\arraybackslash}p{0.28\textwidth} >{\raggedright\arraybackslash}X}
+\toprule
+\textbf{Criterio} & \textbf{AWS Site-to-Site VPN} & \textbf{AWS Direct Connect (DX)} \\
+\midrule
+\textbf{Trasporto} & Internet pubblico (tunnel IPsec cifrato) & Connessione fisica privata dedicata (1/10/100 Gbps) \\
+\textbf{Tempo di attivazione} & Minuti & Settimane / Mesi \\
+\textbf{Crittografia nativa} & \textbf{Sì} (IPsec in transito) & \textbf{No} (traffico privato ma non cifrato; aggiungi VPN over DX o MACsec per cifratura) \\
+\textbf{Latenza e Banda} & Variabile (dipende da Internet, max \textasciitilde{}1.25 Gbps per tunnel) & Bassa e prevedibile, alta banda \\
+\textbf{Costi Data Transfer Out} & Tariffe Internet standard & Ridotte \\
+\bottomrule
+\end{tabularx}}
+\par\vspace{4pt}
+\begin{itemize}
+  \item \textbf{AWS VPN CloudHub}: Collega più sedi aziendali remote tra loro usando una singola Virtual Private Gateway (VGW) e BGP (soluzione economica hub-and-spoke prima di TGW).
+  \item \textbf{Direct Connect Gateway}: Permette a una singola connessione Direct Connect di raggiungere VPC in \textbf{Region AWS diverse} (stesso account o altri account).
+  \item \textbf{Backup rapido per DX}: Usa sempre una \textbf{Site-to-Site VPN} come backup immediato/economico di una linea Direct Connect (o due linee DX su due DX Location distinte per massima resilienza mission-critical).
+\end{itemize}
+\end{frame}
+
+\begin{frame}[fragile,allowframebreaks]{5. Amazon Route 53, CloudFront e Global Accelerator}
+\medskip\textbf{\textcolor{academicblue}{Route 53 Routing Policies}}\par\smallskip
+\par\vspace{4pt}
+{\scriptsize
+\begin{tabularx}{\textwidth}{>{\raggedright\arraybackslash}p{0.24\textwidth} >{\raggedright\arraybackslash}p{0.28\textwidth} >{\raggedright\arraybackslash}X}
+\toprule
+\textbf{Policy} & \textbf{Funzionamento} & \textbf{Caso d'Uso Tipico} \\
+\midrule
+\textbf{Simple} & Un singolo valore (o lista casuale) senza health check & Sito web semplice \\
+\textbf{Weighted} & Distribuisce traffico per percentuale (es. 90\% / 10\%) & Canary deployment, A/B testing, migrazioni graduali \\
+\textbf{Latency} & Instrada alla Region AWS con \textbf{minor latenza} per l'utente & Applicazioni globali ad alte prestazioni \\
+\textbf{Failover} & Active-Passive con Health Check (Primary -> Secondary) & Disaster Recovery automatico \\
+\textbf{Geolocation} & Instrada in base alla \textbf{nazione/continente} dell'utente & Compliance legale (GDPR), localizzazione contenuti/lingua \\
+\textbf{Geoproximity} & Basata su distanza geografica + fattore \textbf{Bias} (richiede Traffic Flow) & Spostare traffico progressivamente tra regioni \\
+\textbf{Multivalue Answer} & Restituisce fino a \textbf{8 record sani} (con health check) & Bilanciamento DNS semplice lato client \\
+\bottomrule
+\end{tabularx}}
+\par\vspace{4pt}
+\begin{exampleblock}{Nota Accademica}
+\textbf{Alias vs CNAME}: Usa \textbf{sempre un record Alias} per puntare a risorse AWS (ALB, CloudFront, S3 Website, API Gateway): è \textbf{gratuito} per query verso risorse AWS e funziona sul \textbf{Zone Apex} (\texttt{esempio.com}), dove il CNAME non è permesso dallo standard DNS.
+\end{exampleblock}
+\medskip\textbf{\textcolor{academicblue}{Amazon CloudFront vs AWS Global Accelerator}}\par\smallskip
+\par\vspace{4pt}
+{\scriptsize
+\begin{tabularx}{\textwidth}{>{\raggedright\arraybackslash}p{0.24\textwidth} >{\raggedright\arraybackslash}p{0.28\textwidth} >{\raggedright\arraybackslash}X}
+\toprule
+\textbf{Aspetto} & \textbf{Amazon CloudFront} & \textbf{AWS Global Accelerator} \\
+\midrule
+\textbf{Protocollo} & HTTP / HTTPS (Layer 7) & \textbf{TCP / UDP} (Layer 4) \\
+\textbf{Caching ai margini (Edge)} & \textbf{Sì} (contenuti statici e dinamici accelerati) & \textbf{No} (instrada traffico sulla backbone AWS) \\
+\textbf{Indirizzi IP} & Dinamici (FQDN \texttt{d111.cloudfront.net}) & \textbf{2 IP Anycast statici globali} (ideale per whitelisting firewall!) \\
+\textbf{Failover} & Basato su Origin Groups / TTL DNS & \textbf{Istantaneo (< 1 min)} senza dipendere dal caching DNS client \\
+\textbf{Casi d'uso} & Siti web, API REST, streaming video, protezione S3 via \textbf{OAC} (Origin Access Control) & Gaming online (UDP), VoIP, IoT, applicazioni finanziarie con IP statici \\
+\bottomrule
+\end{tabularx}}
+\par\vspace{4pt}
+\begin{itemize}
+  \item \textbf{S3 + CloudFront Security}: Per impedire agli utenti di accedere direttamente a S3 bypassando CloudFront, configura \textbf{Origin Access Control (OAC)} (successore moderno di OAI) e aggiorna la S3 Bucket Policy per consentire l'accesso solo al service principal \texttt{cloudfront.amazonaws.com} con condizione \texttt{AWS:SourceArn}.
+\end{itemize}
+\end{frame}
+
+\begin{frame}[fragile,allowframebreaks]{6. Trappole d'Esame Frequenti (Networking)}
+\begin{enumerate}
+  \item \textbf{NAT Gateway costoso per S3}: Se istanze in subnet private scaricano/caricano terabyte su S3 tramite NAT Gateway, il costo esplode. Soluzione: aggiungere un \textbf{S3 Gateway Endpoint} (gratuito!).
+  \item \textbf{Traffico cifrato su Direct Connect}: Direct Connect è privato ma \textit{non} cifrato di default. Se lo scenario chiede "connessione dedicata a bassa latenza \textbf{cifrata in transito}", la risposta è \textbf{Site-to-Site VPN over Direct Connect} (usando Public VIF) o \textbf{MACsec} (su link 10G/100G dedicati).
+  \item \textbf{VPC Flow Logs}: Catturano i metadati del traffico IP (ALLOW/REJECT) a livello VPC, Subnet o ENI (inviati a CloudWatch Logs o S3), \textbf{non} il payload dei pacchetti (per il payload serve \textbf{VPC Traffic Mirroring}).
+  \item \textbf{Geolocation vs Latency}: Se lo scenario parla di \textit{licenze, restrizioni legali o lingua locale} $\rightarrow$ \textbf{Geolocation}. Se parla di \textit{migliori prestazioni / minor tempo di risposta} $\rightarrow$ \textbf{Latency}.
+\end{enumerate}
+\end{frame}
+
+\begin{frame}[fragile,allowframebreaks]{7. Approfondimento Tecnico: Direct Connect VIFs, Hybrid DNS e Comandi CLI}
+\medskip\textbf{\textcolor{academicblue}{7.1 Direct Connect Virtual Interfaces (VIF) --- Quale Scegliere}}\par\smallskip
+\par\vspace{4pt}
+{\scriptsize
+\begin{tabularx}{\textwidth}{>{\raggedright\arraybackslash}p{0.24\textwidth} >{\raggedright\arraybackslash}p{0.28\textwidth} >{\raggedright\arraybackslash}X}
+\toprule
+\textbf{Tipo VIF} & \textbf{Destinazione} & \textbf{Quando Sceglierlo} \\
+\midrule
+\textbf{Private VIF} & Virtual Private Gateway (VGW) o Direct Connect Gateway & Accesso privato a \textbf{risorse VPC} (EC2, RDS, Private ALB) \\
+\textbf{Public VIF} & Servizi pubblici AWS (S3, DynamoDB, SQS, VPN endpoint) & Accesso ad alta banda a endpoint pubblici AWS oppure per instaurare \textbf{Site-to-Site VPN over Direct Connect} (IPsec cifrato) \\
+\textbf{Transit VIF} & \textbf{Direct Connect Gateway -> AWS Transit Gateway} & Connettere 1 linea DX a \textbf{decine/centinaia di VPC} in più Region/Account tramite TGW \\
+\bottomrule
+\end{tabularx}}
+\par\vspace{4pt}
+\medskip\textbf{\textcolor{academicblue}{7.2 Hybrid DNS con Amazon Route 53 Resolver}}\par\smallskip
+\begin{itemize}
+  \item \textbf{Inbound Endpoint} (ENI in VPC): permette ai server DNS \textbf{on-premises} di risolvere i record delle \textbf{Route 53 Private Hosted Zones} in AWS (forwarding on-prem -> Inbound Endpoint).
+  \item \textbf{Outbound Endpoint} + \textbf{Resolver Rules}: permette alle istanze EC2 in VPC di risolvere domini aziendali interni (es. \texttt{corp.local}) inoltrando le query al DNS \textbf{on-premises} via VPN/Direct Connect. Le Resolver Rules possono essere condivise tra account tramite \textbf{AWS RAM}.
+\end{itemize}
+\medskip\textbf{\textcolor{academicblue}{7.3 Comandi AWS CLI v2 Essenziali (VPC, NACL, Endpoints, Reachability Analyzer)}}\par\smallskip
+\begin{lstlisting}
+# 1. Crea VPC Gateway Endpoint gratuito per S3 associato alle Route Table private
+aws ec2 create-vpc-endpoint \
+  --vpc-id vpc-0123456789abcdef0 \
+  --vpc-endpoint-type Gateway \
+  --service-name com.amazonaws.eu-west-1.s3 \
+  --route-table-ids rtb-0aaa111 rtb-0bbb222
+
+# 2. Blocca un singolo IP malevolo su una NACL (Rule #50 < Rule #100 Allow)
+aws ec2 create-network-acl-entry \
+  --network-acl-id acl-0123456789abcdef0 \
+  --ingress \
+  --rule-number 50 \
+  --protocol -1 \
+  --cidr-block 198.51.100.42/32 \
+  --rule-action deny
+
+# ...
+\end{lstlisting}
+\end{frame}
+
+\begin{frame}{Riepilogo e Prossimi Passi}
+    \begin{exampleblock}{Metodo di Studio Universitario}
+        \begin{enumerate}
+            \item Rileggi la \textbf{Dispensa PDF} completa e gli appunti Markdown del capitolo.
+            \item Esegui i laboratori pratici nella cartella \texttt{labs/} del corso.
+            \item Mettiti alla prova con i quesiti in \texttt{exam\_prep/} (se presenti) e consulta i testi in \texttt{BOOKS\_FREE\_PDF/}.
+        \end{enumerate}
+    \end{exampleblock}
+\end{frame}
+
+\end{document}

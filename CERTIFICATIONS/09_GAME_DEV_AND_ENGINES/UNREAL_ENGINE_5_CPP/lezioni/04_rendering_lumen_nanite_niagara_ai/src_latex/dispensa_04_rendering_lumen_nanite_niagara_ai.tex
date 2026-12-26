@@ -1,0 +1,191 @@
+\documentclass[11pt,a4paper]{article}
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage[italian]{babel}
+\usepackage{lmodern}
+\usepackage[margin=2.0cm, headheight=15pt]{geometry}
+\usepackage{xcolor}
+\usepackage[most]{tcolorbox}
+\usepackage{listings}
+\usepackage{fancyhdr}
+\usepackage{hyperref}
+\usepackage{booktabs}
+\usepackage{tabularx}
+\usepackage{array}
+\usepackage{enumitem}
+
+\definecolor{navy}{HTML}{0F172A}
+\definecolor{academicblue}{HTML}{1D4ED8}
+\definecolor{tealaccent}{HTML}{0F766E}
+\definecolor{warmorange}{HTML}{C2410C}
+\definecolor{dangerred}{HTML}{B91C1C}
+\definecolor{slate}{HTML}{334155}
+\definecolor{codebg}{HTML}{F8FAFC}
+\definecolor{bluebg}{HTML}{EFF6FF}
+\definecolor{tealbg}{HTML}{F0FDFA}
+\definecolor{warnbg}{HTML}{FFF7ED}
+\definecolor{redbg}{HTML}{FEF2F2}
+
+\hypersetup{colorlinks=true, linkcolor=academicblue, urlcolor=tealaccent}
+\lstset{
+    basicstyle=\ttfamily\footnotesize,
+    backgroundcolor=\color{codebg},
+    frame=single,
+    rulecolor=\color{slate!30},
+    breaklines=true,
+    columns=fullflexible,
+    keepspaces=true,
+    xleftmargin=4pt,
+    xrightmargin=4pt
+}
+
+\pagestyle{fancy}\fancyhf{}
+\fancyhead[L]{\textcolor{slate}{\small\textbf{UNREAL ENGINE 5 CPP --- Lezione 04}}}
+\fancyhead[R]{\textcolor{slate}{\small 04 --- Rendering UE5 (Nanite, Lumen, Niagara) \& AI (Behav...}}
+\fancyfoot[C]{\textcolor{slate}{\small Accademia LEARN --- Pagina \thepage}}
+\renewcommand{\headrulewidth}{0.4pt}
+
+\newtcolorbox{defbox}[1]{colback=bluebg, colframe=academicblue, fonttitle=\bfseries, title={#1}, arc=3pt, boxrule=0.8pt, breakable}
+\newtcolorbox{profbox}[1]{colback=tealbg, colframe=tealaccent, fonttitle=\bfseries, title={#1}, arc=3pt, boxrule=0.8pt, breakable}
+\newtcolorbox{trapbox}[1]{colback=redbg, colframe=dangerred, fonttitle=\bfseries, title={#1}, arc=3pt, boxrule=0.8pt, breakable}
+
+\setlength{\parskip}{0.5em}
+\setlength{\parindent}{0pt}
+\setlist[itemize]{leftmargin=1.4em, itemsep=2pt, topsep=3pt}
+\setlist[enumerate]{leftmargin=1.6em, itemsep=2pt, topsep=3pt}
+
+\begin{document}
+
+\begin{tcolorbox}[colback=navy, colframe=navy, coltext=white, arc=4pt, boxrule=0pt, top=11pt, bottom=11pt, left=14pt, right=14pt]
+    {\small\texttt{ACCADEMIA LEARN --- CORSO UNIVERSITARIO: UNREAL ENGINE 5 CPP}}\\[0.25cm]
+    {\LARGE\bfseries Lezione 04: 04 --- Rendering UE5 (Nanite, Lumen, Niagara) \& AI (Behavior Trees, StateTree, EQS)}\\[0.25cm]
+    {\small\textcolor{cyan!70!white}{Dispensa Accademica \LaTeX/PDF $\bullet$ Sorgente: \texttt{docs/04\_rendering\_lumen\_nanite\_niagara\_ai.md}}}
+\end{tcolorbox}
+
+\tableofcontents
+\vspace{0.35cm}
+
+\section{1. Nanite Virtualized Geometry \& Virtual Shadow Maps (VSM)}
+
+\textbf{Nanite} è il sistema di geometria virtualizzata di UE5 che permette di importare mesh da milioni di poligoni (es. asset Quixel Megascans / ZBrush) senza dover creare manualmente catene di LOD tradizionali né bake di Normal Map per il dettaglio geometrico.
+
+\subsection{Come Funziona Internamente}
+
+\begin{itemize}
+  \item Nanite suddivide la mesh in \textbf{Cluster} (gruppi di \textasciitilde{}128 triangoli) organizzati in un \textbf{DAG gerarchico} (\textit{Directed Acyclic Graph}).
+  \item A runtime la GPU seleziona dinamicamente i cluster alla risoluzione esatta del \textbf{pixel} sullo schermo (\textit{pixel-scale detail}), eseguendo \textbf{GPU-driven culling} (Frustum, Occlusion tramite HZB e Backface culling) prima della rasterizzazione.
+  \item \textbf{Virtual Shadow Maps (VSM)}: lavorano in coppia con Nanite per generare ombre ad altissima risoluzione con paging virtuale (solo le pagine visibili vengono renderizzate e cachate).
+\end{itemize}
+
+\subsection{Limiti di Nanite (Domande Frequenti d'Esame!)}
+
+\begin{itemize}
+  \item \textbf{Non supportato su}: materiali \textbf{Translucent} (vetro, acqua trasparente), materiali con deformazioni non supportate, Skeletal Mesh (fino a UE 5.4 era sperimentale/limitato; in UE 5.5+ supporto in espansione ma ancora con vincoli).
+  \item \textbf{World Position Offset (WPO)} e \textbf{Masked Materials} (foglie): supportati da UE 5.1+, ma hanno un costo prestazionale significativo (disabilitano alcune ottimizzazioni di caching VSM --- impostare sempre \texttt{World Position Offset Disable Distance}).
+  \item \textbf{Platform Target}: richiede GPU moderne con Shader Model 6 (DX12, Vulkan, Metal Apple Silicon, PS5, Xbox Series X/S). Non gira su mobile low-end o DX11.
+\end{itemize}
+
+\section{2. Lumen Global Illumination \& Reflections}
+
+\textbf{Lumen} è il sistema dinamico di \textbf{Global Illumination (GI)} e \textbf{Riflessioni} completamente in tempo reale di UE5: elimina la necessità di fare baking di Lightmap (Lightmass) per ambienti con ciclo giorno/notte o luci distruttibili.
+
+\subsection{Software Ray Tracing vs Hardware Ray Tracing}
+
+\par\vspace{4pt}
+{\footnotesize
+\begin{tabularx}{\textwidth}{>{\raggedright\arraybackslash}p{0.20\textwidth} >{\raggedright\arraybackslash}p{0.22\textwidth} >{\raggedright\arraybackslash}p{0.24\textwidth} >{\raggedright\arraybackslash}X}
+\toprule
+\textbf{Modalità Lumen} & \textbf{Meccanismo Tecnico} & \textbf{Pro} & \textbf{Contro} \\
+\midrule
+\textbf{Software Ray Tracing (Default)} & Usa \textbf{Signed Distance Fields (SDF)} delle mesh + \textbf{Lumen Surface Cache} (Cards) & Gira su GPU senza core Ray Tracing (es. GTX 1070+, console), ottimo rapporto qualità/FPS & Riflessi meno precisi su geometrie complesse o Skeletal Mesh; richiede mesh modulari chiuse \\
+\textbf{Hardware Ray Tracing (HWRT)} & Traccia raggi direttamente sui triangoli tramite DXR / Vulkan RT & Massima accuratezza su riflessi speculari, supporto completo Skeletal Mesh e geometrie sottili & Costo GPU maggiore, richiede hardware RT \\
+\bottomrule
+\end{tabularx}}
+\par\vspace{4pt}
+\begin{profbox}{Nota Accademica}
+\textbf{Best Practice Lumen}: Per ottenere una Surface Cache pulita in Software Ray Tracing, costruisci gli ambienti con \textbf{mesh modulari separate} (muri, soffitti, pavimenti distinti) invece di un'unica gigantesca mesh monolitica con interni cavi, e usa \textbf{Post Process Volume} per regolare \texttt{Final Gather Quality} e \texttt{Lumen Scene Lighting Quality}.
+\end{profbox}
+
+\section{3. Niagara VFX System}
+
+\textbf{Niagara} sostituisce il vecchio sistema Cascade con un'architettura modulare programmabile a nodi e HLSL.
+
+\begin{itemize}
+  \item \textbf{Niagara System}: contenitore di uno o più Emitter che vengono istanziati nel mondo.
+  \item \textbf{Niagara Emitter}: definisce il ciclo di vita delle particelle attraverso fasi ordinate: \textit{Emitter Spawn} $\rightarrow$ \textit{Emitter Update} $\rightarrow$ \textit{Particle Spawn} $\rightarrow$ \textit{Particle Update} $\rightarrow$ \textit{Render}.
+  \item \textbf{CPU Simulation vs GPU Simulation}:
+  \item \textbf{CPU Sim}: supporta collisioni fisiche complesse (Raycast verso il mondo), lettura da Blueprint/C++ e spawning di eventi verso altri emitter; limite pratico \textasciitilde{}migliaia di particelle.
+  \item \textbf{GPU Sim}: simula \textbf{centinaia di migliaia / milioni di particelle} in parallelo su Compute Shaders! Richiede \textbf{Fixed Bounds} configurati esplicitamente (altrimenti le particelle spariscono appena l'origine esce dal frustum della camera!).
+\end{itemize}
+
+\begin{lstlisting}
+// Spawning di un Niagara System da C++ con User Parameters
+#include "NiagaraFunctionLibrary.h"
+#include "NiagaraComponent.h"
+
+void AMyWeaponActor::SpawnMuzzleVFX(const FVector& Location, const FRotator& Rotation, FLinearColor Tint)
+{
+    if (UNiagaraComponent* NiagaraComp = UNiagaraFunctionLibrary::SpawnSystemAtLocation(
+            GetWorld(), MuzzleFlashSystem, Location, Rotation))
+    {
+        NiagaraComp->SetVariableLinearColor(FName("User.MuzzleColor"), Tint);
+        NiagaraComp->SetVariableFloat(FName("User.Scale"), 1.5f);
+    }
+}
+\end{lstlisting}
+
+\section{4. Intelligenza Artificiale in UE5: Behavior Trees, StateTree, EQS \& Perception}
+
+\subsection{4.1 \texttt{AAIController}, NavMesh e \texttt{UAIPerceptionComponent}}
+
+\begin{itemize}
+  \item **\texttt{AAIController}**: possiede il \texttt{Pawn}/\texttt{Character} nemico (esiste \textbf{solo sul Server} in multiplayer!).
+  \item \textbf{Navigation Mesh (Recast/Detour)}: generata da \texttt{ANavMeshBoundsVolume}. Usa \texttt{UNavModifierVolume} per alterare il costo di attraversamento (es. fango/fuoco) e \texttt{ANavLinkProxy} per salti/scale tra isole di NavMesh disconnesse.
+  \item **\texttt{UAIPerceptionComponent}**: gestisce sensi configurabili (\texttt{UAISenseConfig\_Sight}, \texttt{UAISenseConfig\_Hearing}, \texttt{UAISenseConfig\_Damage}) tramite il delegato \texttt{OnTargetPerceptionUpdated}. Per essere rilevati da un senso che non sia automatico, gli attori bersaglio usano \texttt{UAIPerceptionStimuliSourceComponent}.
+\end{itemize}
+
+\subsection{4.2 Behavior Trees \& Blackboard}
+
+\begin{itemize}
+  \item **Blackboard (\texttt{UBlackboardData})**: dizionario chiave-valore che memorizza lo stato dell'AI (es. \texttt{TargetActor}, \texttt{PatrolPoint}, \texttt{bCanSeePlayer}).
+  \item **Behavior Tree (\texttt{UBehaviorTree})\textbf{: albero gerarchico valutato }da sinistra a destra, dall'alto in basso**:
+  \item \textbf{Composites}:
+  \item \texttt{Selector} (OR logico): esegue i figli finché \textbf{uno riesce} (Success).
+  \item \texttt{Sequence} (AND logico): esegue i figli finché \textbf{uno fallisce} (Failure).
+  \item **Tasks (\texttt{UBTTaskNode})**: foglia che esegue un'azione (\texttt{ExecuteTask} $\rightarrow$ restituisce \texttt{Succeeded}, \texttt{Failed} o \texttt{InProgress}; in caso di \texttt{InProgress} bisogna chiamare \texttt{FinishLatentTask()}).
+  \item **Decorators (\texttt{UBTDecorator})\textbf{: condizioni attaccate ai nodi; proprietà fondamentale }\texttt{Observer Aborts}** (\texttt{None}, \texttt{Self}, \texttt{Lower Priority}, \texttt{Both}) che permette di interrompere immediatamente un ramo di priorità inferiore (es. Patrol) appena il player entra nella visuale!
+  \item **Services (\texttt{UBTService})**: tick periodici attaccati a Composite/Task per aggiornare il Blackboard (es. calcolare la distanza dal bersaglio ogni 0.25s).
+\end{itemize}
+
+\subsection{4.3 StateTree (UE 5.1+)}
+
+\textbf{StateTree} è il framework moderno di UE5 che combina i \textbf{Selector dei Behavior Trees} con gli \textbf{Stati e Transizioni delle Finite State Machines}, risultando più performante (data-oriented, compilato in array contigui) e più intuitivo per AI complesse, Smart Objects e logica di gioco.
+
+\subsection{4.4 Environment Query System (EQS)}
+
+EQS risponde a domande spaziali complesse come \textit{"Qual è il miglior punto di copertura entro 15m fuori dalla linea di vista del player ma vicino alle munizioni?"}.
+
+\begin{enumerate}
+  \item \textbf{Generators}: generano punti o attori candidati (es. \texttt{Points: Grid}, \texttt{Points: Donut}, \texttt{ActorsOfClass}).
+  \item \textbf{Tests}: filtrano (\texttt{Filter Only}) e/o assegnano un punteggio (\texttt{Score Only} / \texttt{Filter and Score}) ai candidati (es. \texttt{Trace} per linea di vista, \texttt{Distance}, \texttt{PathExists} su NavMesh, \texttt{Dot}).
+  \item Il candidato con lo score più alto viene restituito al Behavior Tree / StateTree tramite il nodo \texttt{Run EQS Query}.
+\end{enumerate}
+
+\section{5. Riepilogo Trappole d'Esame (Capitolo 04)}
+
+\par\vspace{4pt}
+{\footnotesize
+\begin{tabularx}{\textwidth}{>{\raggedright\arraybackslash}p{0.24\textwidth} >{\raggedright\arraybackslash}p{0.28\textwidth} >{\raggedright\arraybackslash}X}
+\toprule
+\textbf{Trappola} & \textbf{Comportamento Reale} & \textbf{Soluzione Corretta} \\
+\midrule
+Applicare Nanite a un materiale \texttt{Translucent} & Nanite non supporta materiali traslucidi (fallback automatico o non renderizzato con Nanite) & Usare materiali \texttt{Opaque} o \texttt{Masked} per Nanite; disabilitare Nanite su vetri/acqua trasparenti \\
+Niagara GPU Emitter che sparisce ruotando leggermente la camera & La CPU non conosce la posizione delle particelle simulate su GPU e fa frustum culling sul bounding box di default & Abilitare **\texttt{Fixed Bounds}** sull'Emitter GPU \\
+AI bloccata in stato \texttt{Patrol} anche dopo aver avvistato il Player & Il Decorator sul ramo \texttt{Combat} ha \texttt{Observer Aborts = None} & Impostare \texttt{Observer Aborts = Lower Priority} (o \texttt{Both}) sul Decorator \\
+Scrivere logica \texttt{AAIController} pensando che giri sui Client & \texttt{AAIController} esiste \textbf{solo sul Server} in multiplayer & Replicare lo stato visivo/animazioni sul \texttt{Pawn}/\texttt{Character}, mai sull'\texttt{AAIController} \\
+Usare una gigantesca mesh unica per un intero edificio con Lumen Software RT & La Surface Cache (Cards) ha risoluzione insufficiente $\rightarrow$ artefatti luce/macchie scure & Costruire l'edificio con \textbf{mesh modulari separate} (muri, pavimenti, soffitti) \\
+\bottomrule
+\end{tabularx}}
+\par\vspace{4pt}
+
+\end{document}

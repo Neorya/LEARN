@@ -1,0 +1,314 @@
+\documentclass[11pt,a4paper]{article}
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage[italian]{babel}
+\usepackage{lmodern}
+\usepackage[margin=2.0cm, headheight=15pt]{geometry}
+\usepackage{xcolor}
+\usepackage[most]{tcolorbox}
+\usepackage{listings}
+\usepackage{fancyhdr}
+\usepackage{hyperref}
+\usepackage{booktabs}
+\usepackage{tabularx}
+\usepackage{array}
+\usepackage{enumitem}
+
+\definecolor{navy}{HTML}{0F172A}
+\definecolor{academicblue}{HTML}{1D4ED8}
+\definecolor{tealaccent}{HTML}{0F766E}
+\definecolor{warmorange}{HTML}{C2410C}
+\definecolor{dangerred}{HTML}{B91C1C}
+\definecolor{slate}{HTML}{334155}
+\definecolor{codebg}{HTML}{F8FAFC}
+\definecolor{bluebg}{HTML}{EFF6FF}
+\definecolor{tealbg}{HTML}{F0FDFA}
+\definecolor{warnbg}{HTML}{FFF7ED}
+\definecolor{redbg}{HTML}{FEF2F2}
+
+\hypersetup{colorlinks=true, linkcolor=academicblue, urlcolor=tealaccent}
+\lstset{
+    basicstyle=\ttfamily\footnotesize,
+    backgroundcolor=\color{codebg},
+    frame=single,
+    rulecolor=\color{slate!30},
+    breaklines=true,
+    columns=fullflexible,
+    keepspaces=true,
+    xleftmargin=4pt,
+    xrightmargin=4pt
+}
+
+\pagestyle{fancy}\fancyhf{}
+\fancyhead[L]{\textcolor{slate}{\small\textbf{COMPTIA SECURITY PLUS SY0 701 --- Lezione 01}}}
+\fancyhead[R]{\textcolor{slate}{\small Dominio 1 --- General Security Concepts (12\%)}}
+\fancyfoot[C]{\textcolor{slate}{\small Accademia LEARN --- Pagina \thepage}}
+\renewcommand{\headrulewidth}{0.4pt}
+
+\newtcolorbox{defbox}[1]{colback=bluebg, colframe=academicblue, fonttitle=\bfseries, title={#1}, arc=3pt, boxrule=0.8pt, breakable}
+\newtcolorbox{profbox}[1]{colback=tealbg, colframe=tealaccent, fonttitle=\bfseries, title={#1}, arc=3pt, boxrule=0.8pt, breakable}
+\newtcolorbox{trapbox}[1]{colback=redbg, colframe=dangerred, fonttitle=\bfseries, title={#1}, arc=3pt, boxrule=0.8pt, breakable}
+
+\setlength{\parskip}{0.5em}
+\setlength{\parindent}{0pt}
+\setlist[itemize]{leftmargin=1.4em, itemsep=2pt, topsep=3pt}
+\setlist[enumerate]{leftmargin=1.6em, itemsep=2pt, topsep=3pt}
+
+\begin{document}
+
+\begin{tcolorbox}[colback=navy, colframe=navy, coltext=white, arc=4pt, boxrule=0pt, top=11pt, bottom=11pt, left=14pt, right=14pt]
+    {\small\texttt{ACCADEMIA LEARN --- CORSO UNIVERSITARIO: COMPTIA SECURITY PLUS SY0 701}}\\[0.25cm]
+    {\LARGE\bfseries Lezione 01: Dominio 1 --- General Security Concepts (12\%)}\\[0.25cm]
+    {\small\textcolor{cyan!70!white}{Dispensa Accademica \LaTeX/PDF $\bullet$ Sorgente: \texttt{docs/01\_GENERAL\_SECURITY\_CONCEPTS.md}}}
+\end{tcolorbox}
+
+\tableofcontents
+\vspace{0.35cm}
+
+Il Dominio 1 stabilisce le fondamenta concettuali della sicurezza informatica: tassonomia dei controlli, principi fondamentali (CIA, AAA, Zero Trust), sicurezza fisica, gestione del cambiamento e crittografia applicata.
+
+\section{1.1 Categorie e Tipi di Controlli di Sicurezza}
+
+Un \textbf{controllo di sicurezza} è una salvaguardia o contromisura progettata per ridurre il rischio. CompTIA SY0-701 classifica i controlli lungo due dimensioni ortogonali: \textbf{Categoria} (natura del controllo) e \textbf{Funzione/Tipo} (momento e modo in cui agisce).
+
+\subsection{Le 4 Categorie di Controlli}
+
+\par\vspace{4pt}
+{\footnotesize
+\begin{tabularx}{\textwidth}{>{\raggedright\arraybackslash}p{0.24\textwidth} >{\raggedright\arraybackslash}p{0.28\textwidth} >{\raggedright\arraybackslash}X}
+\toprule
+\textbf{Categoria} & \textbf{Descrizione} & \textbf{Esempi Concreti} \\
+\midrule
+\textbf{Technical (Logical)} & Implementati tramite hardware, software o firmware & Firewall, IDS/IPS, crittografia TLS/AES, ACL, MFA, EDR, SIEM \\
+\textbf{Managerial (Administrative)} & Policy, procedure, governance e gestione del rischio & Security Policy, Risk Assessment, SOP, Security Awareness Training, NDA \\
+\textbf{Operational} & Implementati principalmente da persone nelle attività quotidiane & Guardie giurate, turni SOC, patch management operativo, audit manuali, tabletop exercise \\
+\textbf{Physical} & Proteggono l'ambiente fisico, edifici, sale server e dispositivi & Badge RFID, tornelli, mantrap, telecamere CCTV, recinzioni, lucchetti Kensington, estintori \\
+\bottomrule
+\end{tabularx}}
+\par\vspace{4pt}
+\subsection{I 6 Tipi (Funzioni) di Controlli}
+
+\begin{enumerate}
+  \item \textbf{Preventive (Preventivo)}: impedisce che un incidente si verifichi (es. Firewall con \texttt{deny}, ACL, MFA, recinzione alta, mantrap, cifratura).
+  \item \textbf{Deterrent (Deterrente)}: scoraggia l'attaccante dal tentare l'attacco (es. cartelli "Area Videosorvegliata", illuminazione perimetrale, banner legale di login, cani da guardia).
+  \item \textbf{Detective (Rilevativo)}: individua un evento durante o dopo che si è verificato (es. IDS, SIEM, log di audit, sensori di movimento, telecamere CCTV non monitorate in tempo reale).
+  \item \textbf{Corrective (Correttivo)}: ripristina il sistema o riduce l'impatto dopo un incidente (es. ripristino da backup, applicazione di una patch di emergenza, isolamento EDR di un host compromesso, estintore).
+  \item \textbf{Compensating (Compensativo)}: controllo alternativo adottato quando il controllo primario non è fattibile per motivi tecnici o di costo (es. segmentazione di rete rigorosa e virtual patching WAF davanti a un server legacy non più aggiornabile).
+  \item \textbf{Directive (Direttivo)}: istruisce, guida o impone un comportamento conforme (es. Acceptable Use Policy, segnaletica "Accesso riservato al personale autorizzato", procedure obbligatorie di gestione dati).
+\end{enumerate}
+
+\begin{profbox}{Nota Accademica}
+\textbf{Trucco d'esame SY0-701}: Un controllo spesso appartiene a una categoria e a un tipo contemporaneamente. Ad esempio, una \textbf{guardia giurata} è un controllo \textit{Physical/Operational} con funzione \textit{Deterrent}, \textit{Preventive} e \textit{Detective}. Una \textbf{Policy} è \textit{Managerial} e \textit{Directive}.
+\end{profbox}
+
+\section{1.2 Concetti Fondamentali di Sicurezza}
+
+\subsection{La Triade CIA e il Non-Ripudio}
+
+\begin{itemize}
+  \item \textbf{Confidentiality (Riservatezza)}: garantire che i dati siano accessibili solo a soggetti autorizzati. \textit{Meccanismi}: crittografia (AES, TLS), controlli d'accesso (RBAC/ACL), steganografia, data masking.
+  \item \textbf{Integrity (Integrità)}: garantire che i dati non siano alterati in modo non autorizzato, sia a riposo (\textit{at rest}) che in transito (\textit{in transit}). \textit{Meccanismi}: funzioni di hash crittografiche (SHA-256), HMAC, firme digitali, FIM (\textit{File Integrity Monitoring}).
+  \item \textbf{Availability (Disponibilità)}: garantire che sistemi e dati siano accessibili quando richiesti dagli utenti autorizzati. \textit{Meccanismi}: ridondanza, RAID, clustering HA, load balancing, failover, backup, mitigazione DDoS, UPS/generatori.
+  \item \textbf{Non-Repudiation (Non Ripudio)}: garanzia che l'autore di un'azione o di un messaggio non possa negarne in seguito la paternità. \textit{Meccanismo chiave}: \textbf{Firma Digitale} (hash firmato con la chiave privata del mittente, verificabile con la sua chiave pubblica tramite PKI).
+\end{itemize}
+
+\subsection{Framework AAA}
+
+\par\vspace{4pt}
+{\footnotesize
+\begin{tabularx}{\textwidth}{>{\raggedright\arraybackslash}p{0.24\textwidth} >{\raggedright\arraybackslash}p{0.28\textwidth} >{\raggedright\arraybackslash}X}
+\toprule
+\textbf{Componente} & \textbf{Significato} & \textbf{Esempi} \\
+\midrule
+\textbf{Authentication} & Verifica dell'identità dichiarata ("Chi sei?") & Password, smart card, biometria, certificati client, FIDO2 \\
+\textbf{Authorization} & Determinazione dei permessi concessi ("Cosa puoi fare?") & RBAC, ABAC, ACL, gruppi AD, policy IAM \\
+\textbf{Accounting} & Tracciamento e registrazione delle azioni svolte ("Cosa hai fatto?") & Log di sistema, RADIUS/TACACS+ accounting, audit trail, SIEM \\
+\bottomrule
+\end{tabularx}}
+\par\vspace{4pt}
+\begin{profbox}{Nota Accademica}
+Nota: \textbf{Authenticating People} (credenziali utente, MFA) differisce da \textbf{Authenticating Systems} (certificati macchina mTLS, 802.1X EAP-TLS, TPM attestation).
+\end{profbox}
+
+\subsection{Gap Analysis}
+
+La \textbf{Gap Analysis} confronta lo stato attuale della postura di sicurezza (\textit{Current State}) con uno stato desiderato (\textit{Target State}, es. requisiti ISO 27001, NIST CSF o PCI-DSS) per identificare le lacune (\textit{gap}) e pianificare la roadmap di rimedio.
+
+\section{1.3 Zero Trust Architecture (ZTA) --- NIST SP 800-207}
+
+Il paradigma \textbf{Zero Trust} elimina la fiducia implicita basata sulla posizione di rete ("Never Trust, Always Verify"). Ogni richiesta di accesso viene autenticata, autorizzata e cifrata dinamicamente indipendentemente dal fatto che provenga dalla LAN aziendale o da Internet.
+
+\subsection{I Due Piani dell'Architettura Zero Trust}
+
+\begin{lstlisting}
++-------------------------------------------------------------------+
+|                         CONTROL PLANE                             |
+|  [Policy Engine (PE)]  <--->  [Policy Administrator (PA)]         |
+|  (Decisione: Allow/Deny       (Genera token/credenziali sessione  |
+|   usando Trust Algorithm)      e istruisce il PEP)                |
++---------------------------------+---------------------------------+
+                                  |
+==================================|==================================
+                                  v
++-------------------------------------------------------------------+
+|                          DATA PLANE                               |
+|  [Subject / Endpoint] ---> [Policy Enforcement Point (PEP)] --->  |
+|                            (Proxy/Gateway che apre/chiude         |
+|                             la connessione verso la risorsa)      |
++-------------------------------------------------------------------+
+\end{lstlisting}
+
+\begin{itemize}
+  \item \textbf{Control Plane}:
+  \item \textbf{Adaptive Identity}: l'identità è valutata continuamente in base al contesto (dispositivo, geolocalizzazione, postura EDR, orario).
+  \item \textbf{Threat Scope Reduction}: riduzione della superficie d'attacco tramite microsegmentazione e accesso \textit{least privilege}.
+  \item \textbf{Policy-Driven Access Control}: accesso governato da policy centralizzate.
+  \item \textbf{Policy Engine (PE)}: decide se concedere, negare o revocare l'accesso usando il \textit{Trust Algorithm} e feed esterni (SIEM, TI, EDR, PKI).
+  \item \textbf{Policy Administrator (PA)}: stabilisce o termina il percorso di comunicazione tra soggetto e risorsa istruendo il PEP.
+  \item \textbf{Data Plane}:
+  \item \textbf{Implicit Trust Zones}: zone ristrette al minimo indispensabile (idealmente singolo workload).
+  \item \textbf{Subject/System}: utente, applicazione o servizio che richiede l'accesso.
+  \item \textbf{Policy Enforcement Point (PEP)}: punto che abilita, monitora e termina fisicamente le connessioni tra soggetto e risorsa.
+\end{itemize}
+
+\section{1.4 Sicurezza Fisica e Tecnologie di Deception}
+
+\subsection{Controlli di Sicurezza Fisica}
+
+\begin{itemize}
+  \item \textbf{Bollards (Dissuasori)}: impediscono lo sfondamento veicolare (\textit{ram-raiding}).
+  \item \textbf{Access Control Vestibule (Mantrap)}: doppia porta interbloccata (la seconda si apre solo quando la prima è chiusa) per prevenire \textbf{tailgating} (ingresso non autorizzato seguendo qualcuno) e \textbf{piggybacking} (ingresso con il consenso inconsapevole di chi apre).
+  \item \textbf{Fencing \& Lighting}: controllo perimetrale e deterrenza notturna.
+  \item \textbf{Badge / Biometrics / Video Surveillance}: controllo accessi e rilevazione.
+  \item \textbf{Sensors}: infrarossi, pressione, microonde, umidità, temperatura, rilevatori di fumo.
+  \item \textbf{Faraday Cage}: schermatura elettromagnetica per bloccare segnali RF e prevenire intercettazioni TEMPEST o comunicazioni cellulari/Wi-Fi.
+\end{itemize}
+
+\subsection{Deception and Disruption Technology}
+
+Tecniche di difesa attiva progettate per ingannare gli attaccanti, rallentarli e raccogliere \textit{Threat Intelligence}:
+
+\begin{itemize}
+  \item \textbf{Honeypot}: singolo sistema esca che simula servizi vulnerabili per attirare e studiare gli attaccanti.
+  \item \textbf{Honeynet}: intera rete di honeypot interconnessi che simula un'infrastruttura aziendale realistica.
+  \item \textbf{Honeyfile}: file esca (es. \texttt{passwords\_admin.xlsx}) monitorato tramite FIM/SIEM; qualsiasi accesso genera un alert ad alta fedeltà.
+  \item \textbf{Honeytoken}: credenziale falsa, API key fasulla o record DB fittizio inserito per rilevare immediatamente esfiltrazioni o movimenti laterali.
+\end{itemize}
+
+\section{1.5 Change Management}
+
+La gestione strutturata delle modifiche previene interruzioni operative, regressioni di sicurezza e derive di configurazione (\textit{configuration drift}).
+
+\subsection{Processi Business del Change Management}
+
+\begin{enumerate}
+  \item \textbf{Approval Process}: revisione da parte del \textbf{CAB} (\textit{Change Advisory Board}).
+  \item \textbf{Ownership}: assegnazione di un responsabile tecnico e di business.
+  \item \textbf{Stakeholders}: comunicazione preventiva a tutti i gruppi impattati.
+  \item \textbf{Impact Analysis}: valutazione dei rischi su CIA, dipendenze e SLA.
+  \item \textbf{Test Results}: validazione in ambiente di staging/test prima della produzione.
+  \item \textbf{Backout Plan (Rollback Plan)}: procedura dettagliata per tornare allo stato precedente in caso di fallimento.
+  \item \textbf{Maintenance Window}: finestra temporale concordata a basso impatto per eseguire la modifica.
+  \item \textbf{Standard Operating Procedure (SOP)}: istruzioni passo-passo ripetibili.
+\end{enumerate}
+
+\subsection{Implicazioni Tecniche}
+
+\begin{itemize}
+  \item \textbf{Allow Lists / Deny Lists} aggiornate, \textbf{Restricted Activities} (es. \textit{change freeze} durante picchi stagionali), \textbf{Downtime} pianificato, \textbf{Service Restart}, \textbf{Application Restart}, \textbf{Legacy Applications} e \textbf{Dependencies}.
+  \item \textbf{Documentazione}: aggiornamento di diagrammi di rete, inventario asset, baseline di configurazione e version control (Git).
+\end{itemize}
+
+\section{1.6 Soluzioni Crittografiche e PKI}
+
+\subsection{Crittografia Simmetrica vs Asimmetrica}
+
+\par\vspace{4pt}
+{\footnotesize
+\begin{tabularx}{\textwidth}{>{\raggedright\arraybackslash}p{0.24\textwidth} >{\raggedright\arraybackslash}p{0.28\textwidth} >{\raggedright\arraybackslash}X}
+\toprule
+\textbf{Caratteristica} & \textbf{Crittografia Simmetrica} & \textbf{Crittografia Asimmetrica} \\
+\midrule
+\textbf{Chiavi} & Una sola chiave condivisa & Coppia di chiavi (Pubblica + Privata) \\
+\textbf{Velocità} & Molto veloce (ideale per grandi volumi di dati / bulk encryption) & Lenta (computazionalmente onerosa) \\
+\textbf{Scalabilità} & Scambio chiave complesso (\$n(n-1)/2\$ chiavi) & Eccellente per scambio chiavi e firme digitali \\
+\textbf{Algoritmi principali} & \textbf{AES} (128/192/256 bit, GCM/CBC), \textbf{ChaCha20}, 3DES (legacy) & \textbf{RSA}, \textbf{ECC} (ECDSA, ECDHE), \textbf{Diffie-Hellman (DH)} \\
+\bottomrule
+\end{tabularx}}
+\par\vspace{4pt}
+\begin{profbox}{Nota Accademica}
+\textbf{Crittografia Ibrida (es. TLS 1.3)}: usa la crittografia asimmetrica (ECDHE) durante l'handshake per negoziare in modo sicuro una \textbf{chiave di sessione simmetrica} effimera (garantendo \textit{Perfect Forward Secrecy}), e poi usa la crittografia simmetrica (AES-256-GCM o ChaCha20-Poly1305) per cifrare il traffico dati.
+\end{profbox}
+
+\subsection{Livelli di Crittografia dei Dati}
+
+\begin{itemize}
+  \item \textbf{Full-Disk Encryption (FDE)}: BitLocker (Windows), FileVault (macOS), LUKS (Linux). Protegge i dati \textit{at rest} in caso di furto fisico del disco.
+  \item \textbf{Partition / Volume / File / Database (TDE)} e \textbf{Record-level encryption}.
+  \item \textbf{Transport / Communication}: TLS 1.3 (HTTPS), IPsec (VPN), SSH, SRTP.
+\end{itemize}
+
+\subsection{Hardware Crittografico e Gestione delle Chiavi}
+
+\begin{itemize}
+  \item \textbf{TPM (Trusted Platform Module)}: chip hardware saldato sulla scheda madre; archivia chiavi di cifratura disco (es. BitLocker), misura l'integrità del boot (\textit{Measured Boot} / \textit{Remote Attestation}).
+  \item \textbf{HSM (Hardware Security Module)}: appliance dedicata (o cloud HSM) resistente alle manomissioni fisiche (\textit{FIPS 140-3}) per generare, custodire e utilizzare chiavi crittografiche critiche (es. Root CA) senza mai esporle in chiaro.
+  \item \textbf{Key Management System (KMS)}: gestione centralizzata del ciclo di vita delle chiavi (generazione, distribuzione, rotazione, revoca, distruzione).
+  \item \textbf{Secure Enclave}: area isolata a livello di processore per operazioni crittografiche sensibili (es. Apple Secure Enclave, Intel SGX).
+\end{itemize}
+
+\subsection{Hashing, Salting, Key Stretching e Firme Digitali}
+
+\begin{itemize}
+  \item \textbf{Hashing}: funzione unidirezionale che produce un digest a lunghezza fissa (\textbf{SHA-256}, \textbf{SHA-3}; evitare MD5 e SHA-1 perché vulnerabili a collisioni). Garantisce \textbf{Integrità}.
+  \item \textbf{Salting}: aggiunta di un valore casuale univoco (\textit{salt}) a ogni password prima dell'hashing per neutralizzare \textbf{rainbow tables} e attacchi a dizionario precalcolati.
+  \item \textbf{Key Stretching}: algoritmi deliberatamente lenti e memory-hard (\textbf{Argon2}, \textbf{bcrypt}, \textbf{scrypt}, \textbf{PBKDF2}) che aumentano il costo computazionale degli attacchi brute-force offline.
+  \item \textbf{HMAC (Hash-based Message Authentication Code)}: combina una funzione di hash con una chiave segreta condivisa per fornire \textbf{Integrità + Autenticità}.
+  \item \textbf{Digital Signature}: il mittente calcola l'hash del messaggio e lo cifra con la propria \textbf{chiave privata}. Il destinatario decifra con la \textbf{chiave pubblica} del mittente e confronta l'hash. Garantisce \textbf{Integrità, Autenticità e Non-Ripudio}.
+\end{itemize}
+
+\subsection{PKI (Public Key Infrastructure)}
+
+Infrastruttura di ruoli, policy e componenti per gestire certificati digitali \textbf{X.509}:
+
+\begin{itemize}
+  \item \textbf{CA (Certificate Authority)}: autorità fidata che emette e firma i certificati (Root CA idealmente \textbf{offline}; Intermediate/Issuing CA online).
+  \item \textbf{RA (Registration Authority)}: verifica l'identità del richiedente prima che la CA emetta il certificato.
+  \item \textbf{CSR (Certificate Signing Request)}: richiesta firmata contenente chiave pubblica e identità (CN, SAN) inviata alla CA.
+  \item \textbf{Tipi di Certificati}:
+  \item \textit{Wildcard} (\texttt{*.esempio.it}): copre un livello di sottodomini.
+  \item \textit{SAN (Subject Alternative Name)}: elenca più domini/IP in un unico certificato.
+  \item \textit{Self-signed}: firmato da sé stesso (solo per test interni, non fidato dai browser).
+  \item \textit{Code Signing}: verifica l'integrità e l'autore di software/script.
+  \item \textbf{Revoca dei Certificati}:
+  \item \textbf{CRL (Certificate Revocation List)}: lista periodica di certificati revocati pubblicata dalla CA.
+  \item \textbf{OCSP (Online Certificate Status Protocol)}: interrogazione in tempo reale sullo stato di un certificato.
+  \item \textbf{OCSP Stapling}: il web server allega direttamente la risposta OCSP firmata dalla CA nell'handshake TLS, migliorando privacy e latenza.
+  \item \textbf{Key Escrow}: deposito sicuro di una copia della chiave privata presso una terza parte fidata per il recupero in caso di perdita.
+\end{itemize}
+
+\subsection{Tecnologie Emergenti e Offuscamento}
+
+\begin{itemize}
+  \item \textbf{Obfuscation}: \textbf{Steganografia} (nascondere dati in immagini/audio), \textbf{Tokenization} (sostituire dati sensibili come PAN carte di credito con token privi di valore matematico), \textbf{Data Masking} (oscurare parzialmente dati in ambienti non-prod).
+  \item \textbf{Blockchain}: registro distribuito e immutabile basato su blocchi collegati crittograficamente tramite hash.
+  \item \textbf{Post-Quantum Cryptography (PQC)}: algoritmi resistenti ai computer quantistici (es. basati su reticoli come \textbf{ML-KEM / Kyber} e \textbf{ML-DSA / Dilithium} standardizzati dal NIST) per contrastare la minaccia \textit{"Harvest Now, Decrypt Later"} contro RSA ed ECC.
+\end{itemize}
+
+\section{1.7 Comandi Rapidi \& Trappole d'Esame (Dominio 1)}
+
+\begin{itemize}
+  \item \textbf{Verifica catena certificati e OCSP Stapling}:
+\end{itemize}
+
+\begin{lstlisting}
+  openssl s_client -connect app.esempio.it:443 -servername app.esempio.it -status -showcerts </dev/null
+\end{lstlisting}
+
+\begin{itemize}
+  \item \textbf{Trappola classica (Chiave Pubblica vs Privata)}: per la \textbf{confidenzialità} si cifra con la \textit{chiave pubblica del destinatario}; per la \textbf{firma digitale / non-ripudio} si firma l'hash con la \textit{chiave privata del mittente}.
+  \item \textbf{Approfondimento completo}: consulta 99\_DEEP\_DIVE\_TECNICO\_E\_SCENARI\_ESAME.md per il diagramma TLS 1.3 1-RTT, configurazioni Nginx hardened e playbook di troubleshooting PKI.
+\end{itemize}
+
+
+\end{document}

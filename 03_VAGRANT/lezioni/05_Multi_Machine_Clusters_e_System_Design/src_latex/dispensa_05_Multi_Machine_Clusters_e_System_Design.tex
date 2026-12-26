@@ -1,0 +1,137 @@
+\documentclass[11pt,a4paper]{article}
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage[italian]{babel}
+\usepackage{lmodern}
+\usepackage[margin=2.0cm, headheight=15pt]{geometry}
+\usepackage{xcolor}
+\usepackage[most]{tcolorbox}
+\usepackage{listings}
+\usepackage{fancyhdr}
+\usepackage{hyperref}
+\usepackage{booktabs}
+\usepackage{tabularx}
+\usepackage{array}
+\usepackage{enumitem}
+
+\definecolor{navy}{HTML}{0F172A}
+\definecolor{academicblue}{HTML}{1D4ED8}
+\definecolor{tealaccent}{HTML}{0F766E}
+\definecolor{warmorange}{HTML}{C2410C}
+\definecolor{dangerred}{HTML}{B91C1C}
+\definecolor{slate}{HTML}{334155}
+\definecolor{codebg}{HTML}{F8FAFC}
+\definecolor{bluebg}{HTML}{EFF6FF}
+\definecolor{tealbg}{HTML}{F0FDFA}
+\definecolor{warnbg}{HTML}{FFF7ED}
+\definecolor{redbg}{HTML}{FEF2F2}
+
+\hypersetup{colorlinks=true, linkcolor=academicblue, urlcolor=tealaccent}
+\lstset{
+    basicstyle=\ttfamily\footnotesize,
+    backgroundcolor=\color{codebg},
+    frame=single,
+    rulecolor=\color{slate!30},
+    breaklines=true,
+    columns=fullflexible,
+    keepspaces=true,
+    xleftmargin=4pt,
+    xrightmargin=4pt
+}
+
+\pagestyle{fancy}\fancyhf{}
+\fancyhead[L]{\textcolor{slate}{\small\textbf{03 VAGRANT --- Lezione 06}}}
+\fancyhead[R]{\textcolor{slate}{\small Modulo 05: Multi-Machine System Design, Simulazione Dat...}}
+\fancyfoot[C]{\textcolor{slate}{\small Accademia LEARN --- Pagina \thepage}}
+\renewcommand{\headrulewidth}{0.4pt}
+
+\newtcolorbox{defbox}[1]{colback=bluebg, colframe=academicblue, fonttitle=\bfseries, title={#1}, arc=3pt, boxrule=0.8pt, breakable}
+\newtcolorbox{profbox}[1]{colback=tealbg, colframe=tealaccent, fonttitle=\bfseries, title={#1}, arc=3pt, boxrule=0.8pt, breakable}
+\newtcolorbox{trapbox}[1]{colback=redbg, colframe=dangerred, fonttitle=\bfseries, title={#1}, arc=3pt, boxrule=0.8pt, breakable}
+
+\setlength{\parskip}{0.5em}
+\setlength{\parindent}{0pt}
+\setlist[itemize]{leftmargin=1.4em, itemsep=2pt, topsep=3pt}
+\setlist[enumerate]{leftmargin=1.6em, itemsep=2pt, topsep=3pt}
+
+\begin{document}
+
+\begin{tcolorbox}[colback=navy, colframe=navy, coltext=white, arc=4pt, boxrule=0pt, top=11pt, bottom=11pt, left=14pt, right=14pt]
+    {\small\texttt{ACCADEMIA LEARN --- CORSO UNIVERSITARIO: 03 VAGRANT}}\\[0.25cm]
+    {\LARGE\bfseries Lezione 06: Modulo 05: Multi-Machine System Design, Simulazione Data Center e Golden Images (Packer)}\\[0.25cm]
+    {\small\textcolor{cyan!70!white}{Dispensa Accademica \LaTeX/PDF $\bullet$ Sorgente: \texttt{docs/05\_Multi\_Machine\_Clusters\_e\_System\_Design.md}}}
+\end{tcolorbox}
+
+\tableofcontents
+\vspace{0.35cm}
+
+\begin{profbox}{Nota Accademica}
+\textbf{Obiettivo per il System Designer}: Usare Vagrant al suo massimo potenziale architetturale: definire un \textbf{intero cluster distribuito multi-nodo} in un singolo \texttt{Vagrantfile} (tramite strutture dati Ruby), comprendere la differenza tra \textbf{Mutable Infrastructure} (provisionare al boot) e \textbf{Immutable Infrastructure} (pre-compilare una \textbf{Golden Box} con \textbf{HashiCorp Packer}), e analizzare \textbf{3 Case Studies di System Design}.
+\end{profbox}
+
+\section{1. Architettura Multi-Macchina Dichiarativa in un Singolo \texttt{Vagrantfile}}
+
+Quando progetti un sistema distribuito (es. 1 Load Balancer + 2 App Servers + 1 Database, oppure 1 Control Plane Kubernetes + 2 Worker Nodes), usa il blocco **\texttt{config.vm.define "<nome\_nodo>"}** combinato con un array o dizionario Ruby.
+
+\subsection{Come governare selettivamente un Cluster Multi-Macchina dalla CLI}
+
+Quando un \texttt{Vagrantfile} definisce 4 macchine (\texttt{lb}, \texttt{app-1}, \texttt{app-2}, \texttt{db}), tutti i comandi Vagrant accettano il \textbf{nome della singola macchina} (o una espressione regolare!):
+
+\begin{itemize}
+  \item \texttt{vagrant up} $\rightarrow$ Avvia tutte e 4 le VM nell'ordine definito.
+  \item \texttt{vagrant up db app-1} $\rightarrow$ Avvia \textbf{solo} il database e il primo app server!
+  \item \texttt{vagrant ssh lb} $\rightarrow$ Entra via SSH nella VM \texttt{lb}.
+  \item \texttt{vagrant reload /app-[12]/ --provision} $\rightarrow$ Riavvia e ri-provisiona solo le VM il cui nome fa match con la regex \texttt{/app-[12]/}!
+\end{itemize}
+
+\section{2. Mutable Provisioning vs Immutable Infrastructure (Golden Boxes con Packer)}
+
+Un System Designer deve conoscere il trade-off fondamentale nel tempo di avvio e nella riproducibilità delle Macchine Virtuali:
+
+\subsection{Come creare una tua Golden Box a partire da una VM configurata (\texttt{vagrant package})}
+
+Dopo aver configurato e ottimizzato una VM con tutti i pacchetti pesanti (es. Docker, Kubeadm, database engine):
+
+\begin{enumerate}
+  \item Pulisci la cache dei pacchetti e la history dentro la VM (\texttt{apt-get clean \&\& rm -rf /var/lib/apt/lists/*}).
+  \item Dal tuo PC Host, impacchetta l'intera VM in un file \texttt{.box} riutilizzabile con un solo comando:
+\end{enumerate}
+
+\begin{lstlisting}
+   vagrant package --output mia-golden-box-v1.box
+   vagrant box add myorg/golden-node mia-golden-box-v1.box
+\end{lstlisting}
+
+\begin{enumerate}
+  \item Ora qualsiasi altro \texttt{Vagrantfile} sul tuo PC (o nel tuo team) può usare \texttt{config.vm.box = "myorg/golden-node"} e avviare nuovi nodi pre-configurati in \textbf{15 secondi} senza dover scaricare nulla da Internet!
+\end{enumerate}
+
+\section{3. Tre Case Studies di System Design con Vagrant}
+
+\subsection{Case Study 1: Laboratorio Cluster Kubernetes Multi-Nodo (1 Control Plane + 2 Worker Nodes)}
+
+\begin{itemize}
+  \item \textbf{Perché usare Vagrant per Kubernetes?} Con \texttt{Kind} o \texttt{Minikube} su Docker condividi lo stesso kernel dell'host. Quando invece devi progettare e testare l'installazione reale di un cluster Kubernetes di produzione (**\texttt{kubeadm} o \texttt{k3s}\textbf{), testare il failover quando un Worker Node subisce un kernel panic, testare }Cilium eBPF\textbf{ o lo storage distribuito }Longhorn / Rook-Ceph** (che richiede veri block device \texttt{/dev/sdb} dedicati su ogni VM!), hai bisogno di \textbf{vere Macchine Virtuali con kernel e dischi indipendenti}.
+  \item **Design nel \texttt{Vagrantfile}**:
+  \item Un ciclo Ruby crea \texttt{k8s-cp} (\texttt{192.168.56.10}, 2 vCPU, 2048 MB RAM) e \texttt{k8s-worker-1}, \texttt{k8s-worker-2} (\texttt{.11}, \texttt{.12}, ciascuno con un secondo disco virtuale raw da 20 GB per Ceph/Longhorn!).
+  \item Uno script di provisioning comune disabilita lo swap (\texttt{swapoff -a}), carica i moduli del kernel \texttt{overlay} e \texttt{br\_netfilter}, abilita \texttt{net.ipv4.ip\_forward = 1} e installa \texttt{containerd} + \texttt{kubeadm}/\texttt{k3s}.
+\end{itemize}
+
+\subsection{Case Study 2: Test di Alta Affidabilità Database (PostgreSQL Primary + Streaming Replica + Keepalived VIP)}
+
+\begin{itemize}
+  \item \textbf{Scenario}: Prima di andare in produzione su bare-metal/VM, devi verificare che se il nodo database Primario muore, il Virtual IP (\texttt{192.168.56.100}) passi in meno di 2 secondi al nodo Replica tramite \textbf{Keepalived (VRRP)} e \textbf{Patroni}.
+  \item \textbf{Vantaggio di Vagrant}: I container standard spesso limitano il multicast VRRP e la manipolazione delle interfacce kernel a basso livello; con due VM Vagrant su una \texttt{private\_network} L2 hai uno switch Ethernet virtuale fedele al 100\% in cui puoi simulare lo strappo del cavo di alimentazione del Primary (\texttt{vagrant halt db-primary}) e cronometrare il failover VRRP!
+\end{itemize}
+
+\subsection{Case Study 3: Sandbox di Sicurezza Isolata per Analisi Malware / Pentesting}
+
+\begin{itemize}
+  \item \textbf{Scenario}: Testare il comportamento di un binario sospetto o esercitarsi nel pentesting di un server vulnerabile senza alcun rischio per il proprio PC o per la rete di casa.
+  \item **Design nel \texttt{Vagrantfile}**:
+  \item Due VM (\texttt{attacker-kali} e \texttt{target-server}) collegate a una \texttt{private\_network} con \texttt{vagrant snapshot save clean\_state} subito dopo il boot.
+  \item Dopo ogni test distruttivo sul \texttt{target-server}, basta eseguire \texttt{vagrant snapshot restore target-server clean\_state} per riportare l'intero sistema operativo e il kernel della vittima allo stato immacolato in \textbf{3 secondi}!
+\end{itemize}
+
+
+\end{document}

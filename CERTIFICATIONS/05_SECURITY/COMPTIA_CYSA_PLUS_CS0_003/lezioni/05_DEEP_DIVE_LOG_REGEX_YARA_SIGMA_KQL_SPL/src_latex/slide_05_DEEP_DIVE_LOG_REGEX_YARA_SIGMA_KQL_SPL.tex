@@ -1,0 +1,248 @@
+\documentclass[aspectratio=169,10pt]{beamer}
+\usetheme{Madrid}
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage[italian]{babel}
+\usepackage{lmodern}
+\usepackage{booktabs}
+\usepackage{tabularx}
+\usepackage{array}
+\usepackage{xcolor}
+\usepackage{listings}
+
+\definecolor{navy}{HTML}{0F172A}
+\definecolor{academicblue}{HTML}{1D4ED8}
+\definecolor{tealaccent}{HTML}{0F766E}
+\definecolor{warmorange}{HTML}{C2410C}
+\definecolor{softbg}{HTML}{F1F5F9}
+
+\setbeamercolor{palette primary}{bg=navy,fg=white}
+\setbeamercolor{palette secondary}{bg=academicblue,fg=white}
+\setbeamercolor{palette tertiary}{bg=tealaccent,fg=white}
+\setbeamercolor{structure}{fg=academicblue}
+\setbeamercolor{frametitle}{bg=navy,fg=white}
+\setbeamercolor{title}{bg=navy,fg=white}
+\setbeamercolor{block title}{bg=academicblue,fg=white}
+\setbeamercolor{block body}{bg=softbg,fg=black}
+\setbeamercolor{block title example}{bg=tealaccent,fg=white}
+\setbeamercolor{block title alerted}{bg=warmorange,fg=white}
+\setbeamertemplate{navigation symbols}{}
+
+\lstset{
+    basicstyle=\ttfamily\scriptsize,
+    backgroundcolor=\color{softbg},
+    frame=single,
+    rulecolor=\color{navy!25},
+    breaklines=true,
+    columns=fullflexible
+}
+
+\title[COMPTIA CYSA PLUS CS0 003 --- Lez. 05]{Lezione 05: Deep Dive Tecnico --- Analisi Log, Regex, YARA, Sigma e KQL/SPL}
+\subtitle{Corso Universitario --- COMPTIA CYSA PLUS CS0 003}
+\author[Accademia LEARN]{Accademia LEARN}
+\institute[LEARN]{Materiale Didattico Ufficiale}
+\date{A.A. 2026/2027}
+
+\begin{document}
+
+\begin{frame}
+    \titlepage
+\end{frame}
+
+\begin{frame}{Agenda della Lezione 05}
+    \begin{enumerate}
+        \item 5.1 Analisi dei Log Critici: Web, Windows, Sysmon, Linux e Firewall
+        \item 5.2 Regular Expressions (Regex) per Threat Hunting e Parsing
+        \item 5.3 Regole YARA (Analisi Malware \& Identificazione File)
+        \item 5.4 Regole Sigma (Detection Agnostica per SIEM)
+        \item 5.5 Query SIEM a Confronto: Splunk SPL vs Microsoft Sentinel KQL
+    \end{enumerate}
+\end{frame}
+
+\begin{frame}[fragile,allowframebreaks]{Inquadramento e Obiettivi}
+Questo capitolo trasversale è \textbf{decisivo} per superare \textbf{CompTIA CySA+ (CS0-003)}, in particolare per i \textbf{PBQ (Performance-Based Questions)} e le domande basate su scenari reali di analisi log, detection engineering e triage.\par\smallskip
+\end{frame}
+
+\begin{frame}[fragile,allowframebreaks]{5.1 Analisi dei Log Critici: Web, Windows, Sysmon, Linux e Firewall}
+\medskip\textbf{\textcolor{academicblue}{1. Log Web Server (Apache / Nginx Combined Log Format)}}\par\smallskip
+Formato standard:\par\smallskip
+\begin{lstlisting}
+198.51.100.77 - - [03/Dec/2026:14:22:10 +0000] "GET /search.php?q=1'+UNION+SELECT+username,password+FR...
+\end{lstlisting}
+\textbf{Campi da leggere immediatamente all'esame}:\par\smallskip
+\begin{itemize}
+  \item \textbf{IP sorgente}: \texttt{198.51.100.77}
+  \item \textbf{Metodo \& URI}: \texttt{GET /search.php?q=...} -> Riconoscimento immediato di \textbf{SQL Injection} (\texttt{UNION SELECT}, \texttt{' OR 1=1--}, \texttt{\%27} = \texttt{'}, \texttt{\%20} = spazio).
+  \item \textbf{Status Code HTTP}:
+  \item \texttt{200 OK}: Richiesta riuscita (se associata a payload SQLi/LFI o webshell, indica probabile \textbf{sfruttamento riuscito}!).
+  \item \texttt{301/302}: Redirect.
+  \item \texttt{401 Unauthorized} / \texttt{403 Forbidden}: Autenticazione fallita / accesso negato (molti \texttt{401} rapidi = brute-force/credential stuffing).
+  \item \texttt{404 Not Found}: Molti \texttt{404} rapidi su path diversi (\texttt{/admin}, \texttt{/backup.zip}, \texttt{/.env}) = \textbf{directory enumeration / fuzzing} (Gobuster, Nikto, Dirb).
+  \item \texttt{500 Internal Server Error}: Spesso generato durante tentativi di SQLi o exploit che causano eccezioni lato server.
+  \item \textbf{Bytes Sent} (\texttt{4812}): Una risposta \texttt{200} insolitamente grande rispetto alla baseline di una pagina di errore segnala estrazione di dati.
+  \item \textbf{User-Agent}: \texttt{sqlmap/1.8.2}, \texttt{Nikto}, \texttt{Nmap Scripting Engine}, \texttt{curl/}, o stringhe vuote \texttt{"-"} indicano tool automatizzati.
+\end{itemize}
+\medskip\textbf{\textcolor{academicblue}{2. Windows Security \& Sysmon Event IDs Fondamentali}}\par\smallskip
+\par\vspace{4pt}
+{\scriptsize
+\begin{tabularx}{\textwidth}{>{\raggedright\arraybackslash}p{0.20\textwidth} >{\raggedright\arraybackslash}p{0.22\textwidth} >{\raggedright\arraybackslash}p{0.24\textwidth} >{\raggedright\arraybackslash}X}
+\toprule
+\textbf{Sorgente} & \textbf{Event ID} & \textbf{Descrizione} & \textbf{Cosa Cercare (Indicatori di Attacco)} \\
+\midrule
+\textbf{Security} & \texttt{4624} & Successful Logon & \texttt{Logon Type 3} (Network/SMB), \texttt{10} (RDP), \texttt{2} (Interactive). Logon in orari anomali o da IP esterni. \\
+\textbf{Security} & \texttt{4625} & Failed Logon & Picchi rapidi su un utente (Brute Force) o 1-2 tentativi su molti utenti (Password Spraying). \\
+\textbf{Security} & \texttt{4672} & Special Privileges Assigned & Assegnazione privilegi \texttt{SeDebugPrivilege} / Admin al logon. \\
+\textbf{Security} & \texttt{4688} & Process Creation & Esecuzione di \texttt{powershell.exe -enc}, \texttt{cmd.exe}, \texttt{whoami}, \texttt{net user} (abilitare Command Line Logging). \\
+\textbf{Security} & \texttt{4720} / \texttt{4732} & Account Created / Added to Local Group & Creazione backdoor account e aggiunta al gruppo \texttt{Administrators}. \\
+\textbf{System} & \texttt{7045} & New Service Installed & Installazione di servizi malevoli o tool di movimento laterale (es. \texttt{PSEXESVC}). \\
+\textbf{PowerShell} & \texttt{4104} & Script Block Logging & Registra lo script PowerShell \textbf{de-offuscato} prima dell'esecuzione. \\
+\textbf{Sysmon} & \texttt{1} & Process Creation & ParentImage vs Image, CommandLine completa, Hash SHA-256 del binario. \\
+\textbf{Sysmon} & \texttt{3} & Network Connection & Processo che apre connessioni in uscita (es. \texttt{notepad.exe} o \texttt{powershell.exe} verso IP esterno). \\
+\textbf{Sysmon} & \texttt{11} & FileCreate & Creazione di eseguibili/script in \texttt{C:\textbackslash{}Users\textbackslash{}Public\textbackslash{}}, \texttt{\%TEMP\%}, o cartelle webroot (\texttt{inetpub\textbackslash{}wwwroot}). \\
+\bottomrule
+\end{tabularx}}
+\par\vspace{4pt}
+\medskip\textbf{\textcolor{academicblue}{3. Log Linux Essenziali (\texttt{/var/log/auth.log}, \texttt{/var/log/secure}, \texttt{auditd})}}\par\smallskip
+\begin{lstlisting}
+# Individuare brute-force SSH e IP top attaccanti
+grep "Failed password" /var/log/auth.log | awk '{print $(NF-3)}' | sort | uniq -c | sort -rn | head -n 10
+
+# Verificare login SSH riusciti da IP esterni dopo molti fallimenti
+grep "Accepted " /var/log/auth.log
+
+# Cercare esecuzioni sudo sospette o aggiunta utenti
+grep -E "sudo:|useradd|usermod" /var/log/auth.log
+\end{lstlisting}
+\end{frame}
+
+\begin{frame}[fragile,allowframebreaks]{5.2 Regular Expressions (Regex) per Threat Hunting e Parsing}
+Le Regex (PCRE/ERE) vengono usate nei SIEM, in \texttt{grep -E}, in Snort/Suricata e negli script di parsing per estrarre IoC o filtrare log.\par\smallskip
+\par\vspace{4pt}
+{\scriptsize
+\begin{tabularx}{\textwidth}{>{\raggedright\arraybackslash}p{0.24\textwidth} >{\raggedright\arraybackslash}p{0.28\textwidth} >{\raggedright\arraybackslash}X}
+\toprule
+\textbf{Metacarattere} & \textbf{Significato} & \textbf{Esempio Pratico} \\
+\midrule
+\texttt{\^{}} / \texttt{\$} & Inizio / Fine riga & \texttt{\^{}Failed} (riga inizia con \texttt{Failed}) \\
+\texttt{.} & Qualsiasi singolo carattere (eccetto newline) & \texttt{c.d} corrisponde a \texttt{cmd}, \texttt{c1d} \\
+\texttt{*} / \texttt{+} / \texttt{?} & 0 o più / 1 o più / 0 o 1 occorrenza & \texttt{[0-9]+} (una o più cifre) \\
+\texttt{\{n,m\}} & Da \texttt{n} a \texttt{m} ripetizioni & \texttt{[a-fA-F0-9]\{64\}} (hash \textbf{SHA-256} esatto) \\
+\texttt{\textbackslash{}d} / \texttt{\textbackslash{}w} / \texttt{\textbackslash{}s} & Cifra / Alfanumerico+\texttt{\_} / Spazio & \texttt{\textbackslash{}d\{1,3\}(\textbackslash{}.\textbackslash{}d\{1,3\})\{3\}} (pattern IPv4) \\
+`(a\textbackslash{} & b)` & Alternanza (OR) \\
+\texttt{\textbackslash{}.} & Escape del punto letterale & \texttt{192\textbackslash{}.168\textbackslash{}.1\textbackslash{}.10} \\
+\bottomrule
+\end{tabularx}}
+\par\vspace{4pt}
+\medskip\textbf{\textcolor{academicblue}{Esempi Pratici con \texttt{grep -Eo}}}\par\smallskip
+\begin{lstlisting}
+# Estrarre tutti gli indirizzi IPv4 da un file di log
+grep -Eo '([0-9]{1,3}\.){3}[0-9]{1,3}' /var/log/nginx/access.log | sort -u
+
+# Cercare tentativi di SQL Injection o Directory Traversal nei log web
+grep -Ei "(union(\+|%20)select|(\.\./|\.\.%2f){2,}|/etc/passwd)" /var/log/nginx/access.log
+
+# Individuare comandi PowerShell codificati (-enc / -EncodedCommand)
+grep -Ei "powershell(\.exe)?.*-(e|en|enc|encodedcommand)\s+[A-Za-z0-9+/=]{20,}" sysmon.log
+\end{lstlisting}
+\end{frame}
+
+\begin{frame}[fragile,allowframebreaks]{5.3 Regole YARA (Analisi Malware \& Identificazione File)}
+\textbf{YARA} è lo standard per classificare e identificare file malevoli (binari, script, memory dump) combinando stringhe di testo, pattern esadecimali e condizioni logiche.\par\smallskip
+\begin{lstlisting}
+rule Detect_Suspicious_Webshell_PHP
+{
+    meta:
+        author = "SOC Detection Team"
+        description = "Rileva pattern tipici di webshell PHP con esecuzione comandi"
+        severity = "high"
+        mitre_attack = "T1505.003"
+
+    strings:
+        $php_tag = "<?php" nocase
+        $exec1   = "system(" nocase
+        $exec2   = "shell_exec(" nocase
+        $exec3   = "passthru(" nocase
+        $eval_b64 = /eval\s*\(\s*base64_decode\s*\(/ nocase
+        $magic_hex = { 3C 3F 70 68 70 }
+
+# ...
+\end{lstlisting}
+\textbf{Struttura chiave da ricordare}: \texttt{meta} (descrittiva, non influisce sul match), \texttt{strings} (testo \texttt{"..."}, hex \texttt{\{ AA BB ?? CC \}}, regex \texttt{/.../}), \texttt{condition} (espressione booleana: \texttt{all of them}, \texttt{2 of (\$s*)}, \texttt{filesize < 1MB}, \texttt{uint16(0) == 0x5A4D} per eseguibili Windows PE \texttt{MZ}).\par\smallskip
+\begin{lstlisting}
+# Esecuzione scansione YARA ricorsiva su una directory web
+yara -r webshell_rules.yar /var/www/html/
+\end{lstlisting}
+\end{frame}
+
+\begin{frame}[fragile,allowframebreaks]{5.4 Regole Sigma (Detection Agnostica per SIEM)}
+\textbf{Sigma} sta ai file di log come YARA sta ai file binari e Snort/Suricata sta al traffico di rete. È un formato \textbf{YAML vendor-agnostic} convertibile automaticamente (\texttt{sigma-cli} / \texttt{pySigma}) in query Splunk SPL, Microsoft Sentinel KQL, Elastic EQL/Lucene, QRadar AQL.\par\smallskip
+\begin{lstlisting}
+title: Suspicious PowerShell Encoded Command Execution
+id: 9b2f1c7a-4e82-4a6b-9f11-8c3e12a0f441
+status: stable
+description: Rileva l'esecuzione di PowerShell con flag di offuscamento Base64 e finestra nascosta.
+logsource:
+    category: process_creation
+    product: windows
+detection:
+    selection_img:
+        Image|endswith:
+            - '\powershell.exe'
+            - '\pwsh.exe'
+    selection_cli:
+        CommandLine|contains:
+            - ' -enc '
+            - ' -EncodedCommand '
+# ...
+\end{lstlisting}
+\end{frame}
+
+\begin{frame}[fragile,allowframebreaks]{5.5 Query SIEM a Confronto: Splunk SPL vs Microsoft Sentinel KQL}
+\par\vspace{4pt}
+{\scriptsize
+\begin{tabularx}{\textwidth}{>{\raggedright\arraybackslash}p{0.24\textwidth} >{\raggedright\arraybackslash}p{0.28\textwidth} >{\raggedright\arraybackslash}X}
+\toprule
+\textbf{Operazione} & \textbf{Splunk \textbf{SPL}} & \textbf{Microsoft Sentinel / Defender \textbf{KQL}} \\
+\midrule
+\textbf{Selezione sorgente \& filtro} & \texttt{index=win\_sec EventCode=4625} & `SecurityEvent \textbackslash{} \\
+\textbf{Filtro temporale} & \texttt{earliest=-24h latest=now} & `\textbackslash{} \\
+\textbf{Aggregazione / Conteggio} & `\textbackslash{} & stats count by src\_ip, user` \\
+\textbf{Filtro su aggregato} & `\textbackslash{} & where count > 10` \\
+\textbf{Ordinamento \& Limite} & `\textbackslash{} & sort -count \textbackslash{} \\
+\textbf{Proiezione colonne} & `\textbackslash{} & table \_time, src\_ip, user, count` \\
+\bottomrule
+\end{tabularx}}
+\par\vspace{4pt}
+\medskip\textbf{\textcolor{academicblue}{Esempio Reale --- Rilevamento Password Spraying}}\par\smallskip
+\textbf{Splunk SPL}:\par\smallskip
+\begin{lstlisting}
+index=windows sourcetype=WinEventLog:Security EventCode=4625 earliest=-15m
+| stats dc(TargetUserName) as unique_users, count as total_fails by IpAddress
+| where unique_users >= 10 AND total_fails >= 15
+| sort -unique_users
+\end{lstlisting}
+\textbf{Microsoft Sentinel KQL}:\par\smallskip
+\begin{lstlisting}
+SecurityEvent
+| where TimeGenerated > ago(15m)
+| where EventID == 4625
+| summarize UniqueUsers = dcount(TargetUserName), TotalFails = count() by IpAddress
+| where UniqueUsers >= 10 and TotalFails >= 15
+| sort by UniqueUsers desc
+\end{lstlisting}
+\begin{exampleblock}{Nota Accademica}
+\textbf{Trappola d'esame}: Nota la differenza tra \textbf{Brute Force} (molti tentativi falliti su \textbf{1 singolo account} -> \texttt{count} alto, \texttt{dcount(user) == 1}) e \textbf{Password Spraying} (pochi tentativi per account su \textbf{molti account diversi} per evitare il lockout -> \texttt{dcount(user)} alto con poche password comuni). Saper distinguere i due pattern nei log o nelle query SPL/KQL è un classico di CySA+ CS0-003!
+\end{exampleblock}
+\end{frame}
+
+\begin{frame}{Riepilogo e Prossimi Passi}
+    \begin{exampleblock}{Metodo di Studio Universitario}
+        \begin{enumerate}
+            \item Rileggi la \textbf{Dispensa PDF} completa e gli appunti Markdown del capitolo.
+            \item Esegui i laboratori pratici nella cartella \texttt{labs/} del corso.
+            \item Mettiti alla prova con i quesiti in \texttt{exam\_prep/} (se presenti) e consulta i testi in \texttt{BOOKS\_FREE\_PDF/}.
+        \end{enumerate}
+    \end{exampleblock}
+\end{frame}
+
+\end{document}

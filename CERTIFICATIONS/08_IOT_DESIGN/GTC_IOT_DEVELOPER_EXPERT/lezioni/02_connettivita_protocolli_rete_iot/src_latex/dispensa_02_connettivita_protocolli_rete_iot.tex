@@ -1,0 +1,285 @@
+\documentclass[11pt,a4paper]{article}
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage[italian]{babel}
+\usepackage{lmodern}
+\usepackage[margin=2.0cm, headheight=15pt]{geometry}
+\usepackage{xcolor}
+\usepackage[most]{tcolorbox}
+\usepackage{listings}
+\usepackage{fancyhdr}
+\usepackage{hyperref}
+\usepackage{booktabs}
+\usepackage{tabularx}
+\usepackage{array}
+\usepackage{enumitem}
+
+\definecolor{navy}{HTML}{0F172A}
+\definecolor{academicblue}{HTML}{1D4ED8}
+\definecolor{tealaccent}{HTML}{0F766E}
+\definecolor{warmorange}{HTML}{C2410C}
+\definecolor{dangerred}{HTML}{B91C1C}
+\definecolor{slate}{HTML}{334155}
+\definecolor{codebg}{HTML}{F8FAFC}
+\definecolor{bluebg}{HTML}{EFF6FF}
+\definecolor{tealbg}{HTML}{F0FDFA}
+\definecolor{warnbg}{HTML}{FFF7ED}
+\definecolor{redbg}{HTML}{FEF2F2}
+
+\hypersetup{colorlinks=true, linkcolor=academicblue, urlcolor=tealaccent}
+\lstset{
+    basicstyle=\ttfamily\footnotesize,
+    backgroundcolor=\color{codebg},
+    frame=single,
+    rulecolor=\color{slate!30},
+    breaklines=true,
+    columns=fullflexible,
+    keepspaces=true,
+    xleftmargin=4pt,
+    xrightmargin=4pt
+}
+
+\pagestyle{fancy}\fancyhf{}
+\fancyhead[L]{\textcolor{slate}{\small\textbf{GTC IOT DEVELOPER EXPERT --- Lezione 02}}}
+\fancyhead[R]{\textcolor{slate}{\small Dominio 2: Connettività \& Protocolli di Rete IoT (20\%)}}
+\fancyfoot[C]{\textcolor{slate}{\small Accademia LEARN --- Pagina \thepage}}
+\renewcommand{\headrulewidth}{0.4pt}
+
+\newtcolorbox{defbox}[1]{colback=bluebg, colframe=academicblue, fonttitle=\bfseries, title={#1}, arc=3pt, boxrule=0.8pt, breakable}
+\newtcolorbox{profbox}[1]{colback=tealbg, colframe=tealaccent, fonttitle=\bfseries, title={#1}, arc=3pt, boxrule=0.8pt, breakable}
+\newtcolorbox{trapbox}[1]{colback=redbg, colframe=dangerred, fonttitle=\bfseries, title={#1}, arc=3pt, boxrule=0.8pt, breakable}
+
+\setlength{\parskip}{0.5em}
+\setlength{\parindent}{0pt}
+\setlist[itemize]{leftmargin=1.4em, itemsep=2pt, topsep=3pt}
+\setlist[enumerate]{leftmargin=1.6em, itemsep=2pt, topsep=3pt}
+
+\begin{document}
+
+\begin{tcolorbox}[colback=navy, colframe=navy, coltext=white, arc=4pt, boxrule=0pt, top=11pt, bottom=11pt, left=14pt, right=14pt]
+    {\small\texttt{ACCADEMIA LEARN --- CORSO UNIVERSITARIO: GTC IOT DEVELOPER EXPERT}}\\[0.25cm]
+    {\LARGE\bfseries Lezione 02: Dominio 2: Connettività \& Protocolli di Rete IoT (20\%)}\\[0.25cm]
+    {\small\textcolor{cyan!70!white}{Dispensa Accademica \LaTeX/PDF $\bullet$ Sorgente: \texttt{docs/02\_connettivita\_protocolli\_rete\_iot.md}}}
+\end{tcolorbox}
+
+\tableofcontents
+\vspace{0.35cm}
+
+\section{1. Tassonomia delle Reti IoT: PAN, LAN, Mesh e LPWAN}
+
+La scelta del protocollo RF è quasi sempre un compromesso (\textit{trade-off}) tra tre variabili fisiche: \textbf{Portata (Range)}, \textbf{Throughput (Bitrate)} e \textbf{Consumo Energetico (Power)}.
+
+\par\vspace{4pt}
+{\footnotesize
+\begin{tabularx}{\textwidth}{>{\raggedright\arraybackslash}p{0.16\textwidth} >{\raggedright\arraybackslash}X >{\raggedright\arraybackslash}X >{\raggedright\arraybackslash}X >{\raggedright\arraybackslash}X}
+\toprule
+\textbf{Tecnologia} & \textbf{Banda / Standard} & \textbf{Range Tipico} & \textbf{Bitrate Max} & \textbf{Consumo} \\
+\midrule
+\textbf{Wi-Fi (802.11n/ax)} & 2.4 / 5 GHz & 30 -- 100 m & 54 -- 600+ Mbps & Alto \\
+\textbf{BLE (5.x)} & 2.4 GHz & 10 -- 100 m (Long Range Coded PHY) & 1 -- 2 Mbps & Molto Basso \\
+\textbf{Zigbee 3.0} & 2.4 GHz (802.15.4) & 10 -- 100 m per hop & 250 kbps & Basso \\
+\textbf{Thread / Matter} & 2.4 GHz (802.15.4) & 10 -- 100 m per hop & 250 kbps & Basso \\
+\textbf{LoRaWAN} & Sub-GHz (EU868 / US915) & 2 -- 5 km urbano; 15+ km rurale & 0.3 -- 50 kbps & Ultra-Basso \\
+\textbf{NB-IoT} & Bande LTE licenziate & 10+ km (ottima penetrazione indoor) & \textasciitilde{}60--250 kbps & Basso (PSM/eDRX) \\
+\textbf{LTE-M (Cat-M1)} & Bande LTE licenziate & 5 -- 10 km & \textasciitilde{}1 Mbps & Medio-Basso \\
+\bottomrule
+\end{tabularx}}
+\par\vspace{4pt}
+\section{2. Wi-Fi e Bluetooth Low Energy (BLE / GATT)}
+
+\subsection{Wi-Fi per IoT (e Wi-Fi 6 TWT)}
+
+Il Wi-Fi tradizionale penalizza i dispositivi a batteria per i tempi di associazione DHCP/WPA2 (1--3 secondi ad alta corrente). \textbf{Wi-Fi 6 (802.11ax)} introduce \textbf{Target Wake Time (TWT)}, che negozia finestre di risveglio programmate tra AP e dispositivo riducendo la contesa del canale e il consumo.
+
+\subsection{Architettura BLE: GAP e GATT}
+
+\begin{itemize}
+  \item \textbf{GAP (Generic Access Profile)}: gestisce visibilità, advertising (canali 37, 38, 39 a 2.4 GHz) e ruoli di connessione (\textit{Peripheral} che fa advertising vs \textit{Central} che scansiona e si connette; oppure \textit{Broadcaster/Observer} per iBeacon/Eddystone senza connessione).
+  \item \textbf{GATT (Generic Attribute Profile)}: struttura gerarchica dei dati scambiati dopo la connessione, basata su \textbf{UUID} (16-bit per profili SIG standard come \texttt{0x180F} Battery Service, 128-bit per profili custom):
+\end{itemize}
+
+\begin{lstlisting}
+GATT Server (Sensore BLE / Peripheral)
+  Profile (es. Environmental Sensing)
+       Service (UUID: 0x181A)
+            Characteristic: Temperature (UUID: 0x2A6E)
+                Value: 0x092E (23.50 C, int16 * 0.01)
+                Properties: READ | NOTIFY
+                Descriptor: CCCD (UUID: 0x2902) -> abilita Notify/Indicate
+            Characteristic: Humidity (UUID: 0x2A6F)
+\end{lstlisting}
+
+\begin{itemize}
+  \item \textbf{Notify vs Indicate}: \texttt{Notify} invia dati dal Server al Client senza ACK applicativo (più veloce, meno overhead); \texttt{Indicate} richiede un ACK esplicito dal Client (affidabile).
+\end{itemize}
+
+\subsection{Comandi CLI BLE su Linux (BlueZ)}
+
+\begin{lstlisting}
+# Avviare scansione BLE interattiva e ispezionare servizi GATT
+bluetoothctl scan on
+bluetoothctl connect AA:BB:CC:DD:EE:FF
+bluetoothctl gatt.list-attributes AA:BB:CC:DD:EE:FF
+bluetoothctl gatt.select-attribute /org/bluez/hci0/dev_AA_BB_CC_DD_EE_FF/service0010/char0011
+bluetoothctl gatt.read
+\end{lstlisting}
+
+\section{3. Reti Mesh IEEE 802.15.4: Zigbee, 6LoWPAN, Thread e Matter}
+
+Tutte si basano sullo standard fisico/MAC \textbf{IEEE 802.15.4} (MTU fisica di soli \textbf{127 byte}).
+
+\subsection{6LoWPAN (IPv6 over Low-Power Wireless Personal Area Networks)}
+
+IPv6 richiede una MTU minima di \textbf{1280 byte}, ma un frame IEEE 802.15.4 è lungo al massimo 127 byte (con soli \textasciitilde{}81--102 byte utili). \textbf{6LoWPAN (RFC 6282)} risolve il problema fornendo un livello di adattamento tra MAC e IPv6 che esegue:
+
+\begin{enumerate}
+  \item \textbf{Header Compression (IPHC / NHC)}: comprime i 40 byte dell'header IPv6 + 8 byte UDP fino a \textbf{2--7 byte} in rete locale.
+  \item \textbf{Frammentazione e Riassemblaggio}: spezza pacchetti IPv6 fino a 1280 byte in più frame 802.15.4.
+  \item \textbf{Neighbor Discovery ottimizzato}: riduce il multicast per risparmiare batteria sui nodi dormienti.
+\end{enumerate}
+
+\subsection{Zigbee vs Thread vs Matter}
+
+\begin{itemize}
+  \item \textbf{Zigbee}: stack verticale proprietario (MAC 802.15.4 + Network/APS/ZCL). Richiede un \textbf{Coordinator} (Single Point of Failure se non ridondato) e un bridge applicativo per parlare con IP/Cloud.
+  \item \textbf{Thread}: stack di \textbf{rete} aperto basato su \textbf{IPv6 + 6LoWPAN + UDP + DTLS}. Nessun single point of failure: se il \textit{Leader} cade, un altro \textit{Router} viene eletto automaticamente. Comunica con la LAN IP tramite uno o più \textbf{Thread Border Router} (senza traduzione di protocollo applicativo).
+  \item \textbf{Matter} (ex CHIP, CSA): è un \textbf{livello applicativo unificato} basato su IPv6 che gira indifferentemente su \textbf{Thread}, \textbf{Wi-Fi} o \textbf{Ethernet} (usando \textbf{BLE} solo per il \textit{commissioning} iniziale). Risolve la frammentazione degli ecosistemi smart home (un dispositivo Matter funziona nativamente con Apple Home, Google Home, Alexa e Home Assistant).
+\end{itemize}
+
+\begin{profbox}{Nota Accademica}
+\textbf{Trappola d'esame}: \textbf{Matter NON sostituisce Thread o Wi-Fi}. Matter è un \textit{application layer} (modello dati + sicurezza + commissioning) che gira \textbf{sopra} Thread, Wi-Fi o Ethernet. Allo stesso modo, \textbf{Thread} non definisce comandi come "accendi luce", ma solo il trasporto IPv6 mesh affidabile.
+\end{profbox}
+
+\section{4. LoRa e LoRaWAN (LPWAN Sub-GHz)}
+
+\begin{itemize}
+  \item \textbf{LoRa}: modulazione proprietaria a livello fisico (PHY) basata su \textbf{Chirp Spread Spectrum (CSS)} nelle bande ISM non licenziate (\textbf{EU868} in Europa, \textbf{US915} in Nord America, \textbf{AS923} in Asia). Elevatissima sensibilità di ricezione (fino a \texttt{-137 dBm}).
+  \item \textbf{LoRaWAN}: protocollo MAC e architettura di rete gestita dalla LoRa Alliance.
+\end{itemize}
+
+\begin{lstlisting}
+[End Node] --(LoRa RF)--> [Gateway (Packet Forwarder)] --(IP/UDP/TLS)--> [Network Server] --> [Applica...
+                           (trasparente, no decifratura)                  (deduplica, ADR,    (decifra...
+                                                                           NwkSKey MIC)        con App...
+\end{lstlisting}
+
+\subsection{Spreading Factor (SF7 -- SF12) e Adaptive Data Rate (ADR)}
+
+\par\vspace{4pt}
+{\footnotesize
+\begin{tabularx}{\textwidth}{>{\raggedright\arraybackslash}p{0.16\textwidth} >{\raggedright\arraybackslash}X >{\raggedright\arraybackslash}X >{\raggedright\arraybackslash}X >{\raggedright\arraybackslash}X}
+\toprule
+\textbf{SF} & \textbf{Bitrate (BW 125 kHz)} & \textbf{Range} & \textbf{Time-on-Air (51 B)} & \textbf{Max Payload (EU868)} \\
+\midrule
+\textbf{SF7} & \textasciitilde{}5.47 kbps & Più corto & \textasciitilde{}118 ms & \textbf{222 byte} \\
+\textbf{SF9} & \textasciitilde{}1.76 kbps & Medio & \textasciitilde{}390 ms & \textbf{115 byte} \\
+\textbf{SF12} & \textasciitilde{}250 bps & Massimo & \textasciitilde{}2.46 s & \textbf{51 byte} \\
+\bottomrule
+\end{tabularx}}
+\par\vspace{4pt}
+\begin{itemize}
+  \item \textbf{ADR (Adaptive Data Rate)}: il Network Server analizza l'SNR degli ultimi 20 uplink e comanda al nodo (se statico) di ridurre SF e potenza TX per ottimizzare batteria e capacità di rete. \textit{Non va usato su dispositivi in rapido movimento.}
+  \item \textbf{Duty Cycle EU868}: normativa ETSI limita le trasmissioni nella maggior parte delle sub-bande EU868 all'\textbf{1\%} (36 secondi/ora per dispositivo). Se un pacchetto SF12 impiega 2.4 s \textit{Time-on-Air}, il nodo deve attendere almeno \$2.4 \textbackslash{}times 99 \textbackslash{}approx 237\textbackslash{}text\{ s\}\$ prima di trasmettere sulla stessa sub-banda.
+\end{itemize}
+
+\subsection{Classi di Dispositivi LoRaWAN (Class A, B, C)}
+
+\begin{itemize}
+  \item \textbf{Class A (All --- obbligatoria)}: bidirezionale asincrona. Dopo ogni \textbf{Uplink}, il nodo apre solo \textbf{2 brevi finestre di ricezione} (\texttt{RX1} dopo 1 s, \texttt{RX2} dopo 2 s), poi torna in Deep Sleep. \textbf{Minimo consumo}, massima latenza per i downlink (il server deve aspettare il prossimo uplink).
+  \item \textbf{Class B (Beacon)}: aggiunge finestre di ricezione programmate (\textit{ping slots}) sincronizzate tramite \textbf{Beacon} periodici inviati dai gateway ogni 128 s. Latenza downlink deterministica, consumo intermedio.
+  \item \textbf{Class C (Continuously listening)}: ricevitore sempre aperto tranne durante la trasmissione uplink. Latenza downlink quasi zero (es. lampioni stradali, attuatori elettrici), richiede alimentazione da rete.
+\end{itemize}
+
+\subsection{Attivazione LoRaWAN: OTAA vs ABP}
+
+\begin{itemize}
+  \item \textbf{OTAA (Over-The-Air Activation --- Raccomandata)}: il dispositivo ha \texttt{DevEUI}, \texttt{JoinEUI} e \texttt{AppKey} (AES-128). Invia una \texttt{Join-Request}, riceve una \texttt{Join-Accept} e deriva dinamicamente le chiavi di sessione (\texttt{NwkSKey} per integrità/MAC e \texttt{AppSKey} per cifratura payload end-to-end).
+  \item \textbf{ABP (Activation By Personalization)}: \texttt{DevAddr}, \texttt{NwkSKey} e \texttt{AppSKey} sono hardcoded nel firmware. Evita il Join, ma è meno sicura (chiavi statiche, rischio reset \texttt{FCnt} e replay attack).
+\end{itemize}
+
+\section{5. LPWAN Cellulare: NB-IoT vs LTE-M (Cat-M1)}
+
+Entrambe sfruttano bande licenziate (nessun limite di duty cycle del 1\%, QoS gestita dall'operatore) e usano due meccanismi di risparmio energetico 3GPP:
+
+\begin{itemize}
+  \item \textbf{PSM (Power Saving Mode)}: il modem resta registrato in rete ma spegne la radio fino a 413 giorni (irraggiungibile da downlink finché non si sveglia per trasmettere).
+  \item \textbf{eDRX (Extended Discontinuous Reception)}: estende l'intervallo di controllo del \textit{paging} da pochi secondi fino a \textasciitilde{}43 minuti (LTE-M) o \textasciitilde{}3 ore (NB-IoT), bilanciando raggiungibilità e batteria.
+\end{itemize}
+
+\par\vspace{4pt}
+{\footnotesize
+\begin{tabularx}{\textwidth}{>{\raggedright\arraybackslash}p{0.24\textwidth} >{\raggedright\arraybackslash}p{0.28\textwidth} >{\raggedright\arraybackslash}X}
+\toprule
+\textbf{Caratteristica} & \textbf{NB-IoT (Cat-NB1/NB2)} & \textbf{LTE-M (Cat-M1)} \\
+\midrule
+\textbf{Larghezza di Banda} & 180 kHz (1 PRB) & 1.4 MHz \\
+\textbf{Penetrazione Indoor/Interrati} & Eccellente (+20 dB MCL = 164 dB) & Buona (155 dB) \\
+\textbf{Mobilità / Handover} & \textbf{No} (solo cell reselection in idle; pessimo su veicoli) & \textbf{Sì} (connected-mode handover completo) \\
+\textbf{Supporto Voce (VoLTE)} & No & Sì \\
+\textbf{Latenza} & 1.5 -- 10 secondi & 50 -- 100 ms \\
+\bottomrule
+\end{tabularx}}
+\par\vspace{4pt}
+\begin{profbox}{Nota Accademica}
+\textbf{Trappola d'esame}: Per un tracker GPS installato su camion in movimento in autostrada, scegli \textbf{LTE-M} (non NB-IoT, che non supporta l'handover fluido tra celle in movimento). Per un contatore idrico fisso in uno scantinato di cemento armato che invia 50 byte al giorno, scegli \textbf{NB-IoT}.
+\end{profbox}
+
+\section{6. Link Budget RF, Calcolo RSSI/SNR e Comandi AT Modem Cellulari}
+
+\subsection{Link Budget RF (Decibel --- dBm / dB)}
+
+Per verificare se un collegamento LoRaWAN o Sub-GHz è fisicamente realizzabile si calcola il \textbf{Link Budget}: \$\$P\_\{\textbackslash{}text\{rx (dBm)\}\} = P\_\{\textbackslash{}text\{tx (dBm)\}\} + G\_\{\textbackslash{}text\{tx (dBi)\}\} - L\_\{\textbackslash{}text\{cavi\}\} - \textbackslash{}text\{FSPL\} + G\_\{\textbackslash{}text\{rx (dBi)\}\}\$\$
+
+\begin{itemize}
+  \item \textbf{Margine di Link}: \$P\_\{\textbackslash{}text\{rx\}\} - \textbackslash{}text\{Sensitivity\}\_\{\textbackslash{}text\{rx\}\}\$ (es. se \$P\_\{\textbackslash{}text\{rx\}\} = -115\textbackslash{}text\{ dBm\}\$ e la sensibilità LoRa SF12 è \$-137\textbackslash{}text\{ dBm\}\$, il margine è \$+22\textbackslash{}text\{ dB\}\$, ottimo anche in presenza di pioggia/fogliame).
+  \item \textbf{RSSI vs SNR in LoRa}: grazie alla modulazione CSS, LoRa riesce a demodulare pacchetti \textbf{sotto il rumore di fondo} (SNR fino a \texttt{-20 dB} a SF12, mentre Wi-Fi richiede SNR positivo \texttt{+10/+25 dB}).
+  \item \textbf{Zona di Fresnel}: anche con linea di vista ottica (\textit{Line of Sight}), ostacoli nella prima zona di Fresnel degradano fortemente il segnale; alzare l'antenna del gateway di pochi metri migliora drasticamente la copertura.
+\end{itemize}
+
+\subsection{Struttura Frame LoRaWAN (PHYPayload)}
+
+\begin{lstlisting}
++------+--------------------------------------------+----------+
+| MHDR |                MACPayload                  |   MIC    |
+| 1 B  |  FHDR (7..22 B) | FPort (1 B) | FRMPayload |   4 B    |
++------+--------------------------------------------+----------+
+        [DevAddr(4)|FCtrl(1)|FCnt(2)|FOpts]
+\end{lstlisting}
+
+\begin{itemize}
+  \item \textbf{Overhead fisso minimo}: \textbf{13 byte} di header/MIC per ogni pacchetto LoRaWAN (da sommare al payload applicativo).
+  \item \textbf{MIC (Message Integrity Code, 4 byte)}: calcolato con AES-CMAC usando \texttt{NwkSKey}; previene la manomissione in transito.
+  \item \textbf{FCnt (Frame Counter)}: contatore incrementale anti-replay; se un nodo ABP si riavvia azzerando \texttt{FCnt = 0}, il Network Server scarterà tutti i pacchetti fino al superamento dell'ultimo contatore visto!
+\end{itemize}
+
+\subsection{Comandi AT Reali per Modem NB-IoT / LTE-M (es. Quectel BG95 / u-blox SARA)}
+
+\begin{lstlisting}
+# Verifica registrazione rete e qualita segnale (RSSI, RSRP, RSRQ)
+AT+CEREG?
+AT+CSQ
+AT+QCSQ
+
+# Abilita Power Saving Mode (PSM): T3412 (TAU) = 24 ore, T3324 (Active Time) = 20 secondi
+AT+CPSMS=1,,,"00111000","00001010"
+
+# Abilita eDRX su NB-IoT (ciclo 81.92 secondi)
+AT+CEDRXS=1,5,"0101"
+
+# Verifica stato PDP context e IP assegnato
+AT+CGPADDR
+\end{lstlisting}
+
+\subsection{Matrice Decisionale Rapida ("Quando usare X vs Y")}
+
+\begin{itemize}
+  \item \textbf{Sensori in campo agricolo 10 km senza rete elettrica, 20 byte/ora} \$\textbackslash{}rightarrow\$ \textbf{LoRaWAN Class A (OTAA)}.
+  \item \textbf{Lampioni stradali 230 V su 8 km con accensione istantanea} \$\textbackslash{}rightarrow\$ \textbf{LoRaWAN Class C}.
+  \item \textbf{Contatore acqua in cantina sotterranea, 50 byte/giorno} \$\textbackslash{}rightarrow\$ \textbf{NB-IoT (con PSM)}.
+  \item \textbf{Tracker GPS su camion in autostrada con chiamate di emergenza} \$\textbackslash{}rightarrow\$ \textbf{LTE-M (Cat-M1)}.
+  \item \textbf{Lampadine e termostati smart home multi-ecosistema} \$\textbackslash{}rightarrow\$ \textbf{Matter over Thread (+ BLE commissioning)}.
+  \item \textbf{Sensore cardiaco indossabile collegato allo smartphone} \$\textbackslash{}rightarrow\$ \textbf{BLE GATT (Indicate per allarmi, Notify per stream)}.
+\end{itemize}
+
+
+\end{document}

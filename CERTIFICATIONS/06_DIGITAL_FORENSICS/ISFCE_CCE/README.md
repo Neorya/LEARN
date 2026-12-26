@@ -75,3 +75,19 @@ Ogni laboratorio è progettato per essere eseguito in autonomia in ambiente Linu
 1. **Non affidarti a un solo tool**: il CCE premia l'esaminatore che **verifica manualmente in Hex** ciò che il tool grafico (Autopsy, FTK, EnCase, X-Ways) mostra. Se un tool non parsa correttamente un'estensione rinominata o un Data Run, l'esame pratico fallisce.
 2. **Documenta ogni singolo passo con timestamp UTC**: la regola d'oro ISFCE è la *repeatability* — un secondo esaminatore deve poter ottenere esattamente gli stessi hash e gli stessi risultati seguendo solo il tuo report.
 3. **Controlla sempre estensioni alterate (Signature Mismatch), file nascosti in Slack Space/Unallocated, Alternate Data Streams (ADS) e metadati interni**: nei test pratici CCE le evidenze critiche sono quasi sempre nascoste su più livelli (file eliminati, archivi ZIP rinominati, immagini con commenti EXIF o testo in coda al footer `FF D9`).
+
+---
+
+<!-- UNIVERSITY_LECTURES_START -->
+## 🎓 Lezioni Universitarie (Dispense LaTeX→PDF & Slide Beamer 16:9)
+
+Ogni capitolo del corso dispone di **Dispensa Universitaria PDF** e **Slide Beamer 16:9 PDF** (con sorgenti `.tex` in `lezioni/<capitolo>/src_latex/`):
+
+| Lez. | Argomento | Appunti MD | Dispensa PDF | Slide Beamer 16:9 |
+| :---: | :--- | :---: | :---: | :---: |
+| **01** | 01 — Standard ISFCE, Etica, Ammissibilità Legale & Metodologia Forense | [MD](./docs/01_standard_isfce_etica_ammissibilita_metodologia.md) | [Dispensa PDF](./lezioni/01_standard_isfce_etica_ammissibilita_metodologia/dispensa_01_standard_isfce_etica_ammissibilita_metodologia.pdf) | [Slide PDF](./lezioni/01_standard_isfce_etica_ammissibilita_metodologia/slide_01_standard_isfce_etica_ammissibilita_metodologia.pdf) |
+| **02** | 02 — Hardware, Media Acquisition & Verification | [MD](./docs/02_hardware_media_acquisition_verification.md) | [Dispensa PDF](./lezioni/02_hardware_media_acquisition_verification/dispensa_02_hardware_media_acquisition_verification.pdf) | [Slide PDF](./lezioni/02_hardware_media_acquisition_verification/slide_02_hardware_media_acquisition_verification.pdf) |
+| **03** | 03 — Low-Level Disk & File System Analysis | [MD](./docs/03_low_level_disk_filesystem_analysis.md) | [Dispensa PDF](./lezioni/03_low_level_disk_filesystem_analysis/dispensa_03_low_level_disk_filesystem_analysis.pdf) | [Slide PDF](./lezioni/03_low_level_disk_filesystem_analysis/slide_03_low_level_disk_filesystem_analysis.pdf) |
+| **04** | 04 — File Recovery, Carving, Artifacts & Decryption | [MD](./docs/04_file_recovery_carving_artifacts_decryption.md) | [Dispensa PDF](./lezioni/04_file_recovery_carving_artifacts_decryption/dispensa_04_file_recovery_carving_artifacts_decryption.pdf) | [Slide PDF](./lezioni/04_file_recovery_carving_artifacts_decryption/slide_04_file_recovery_carving_artifacts_decryption.pdf) |
+| **05** | 05 — Forensic Reporting & Practical Exam Workflow | [MD](./docs/05_forensic_reporting_practical_exam_workflow.md) | [Dispensa PDF](./lezioni/05_forensic_reporting_practical_exam_workflow/dispensa_05_forensic_reporting_practical_exam_workflow.pdf) | [Slide PDF](./lezioni/05_forensic_reporting_practical_exam_workflow/slide_05_forensic_reporting_practical_exam_workflow.pdf) |
+<!-- UNIVERSITY_LECTURES_END -->

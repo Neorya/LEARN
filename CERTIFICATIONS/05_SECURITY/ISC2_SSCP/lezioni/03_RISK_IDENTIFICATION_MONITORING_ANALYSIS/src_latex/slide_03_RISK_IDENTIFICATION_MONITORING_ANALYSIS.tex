@@ -1,0 +1,149 @@
+\documentclass[aspectratio=169,10pt]{beamer}
+\usetheme{Madrid}
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage[italian]{babel}
+\usepackage{lmodern}
+\usepackage{booktabs}
+\usepackage{tabularx}
+\usepackage{array}
+\usepackage{xcolor}
+\usepackage{listings}
+
+\definecolor{navy}{HTML}{0F172A}
+\definecolor{academicblue}{HTML}{1D4ED8}
+\definecolor{tealaccent}{HTML}{0F766E}
+\definecolor{warmorange}{HTML}{C2410C}
+\definecolor{softbg}{HTML}{F1F5F9}
+
+\setbeamercolor{palette primary}{bg=navy,fg=white}
+\setbeamercolor{palette secondary}{bg=academicblue,fg=white}
+\setbeamercolor{palette tertiary}{bg=tealaccent,fg=white}
+\setbeamercolor{structure}{fg=academicblue}
+\setbeamercolor{frametitle}{bg=navy,fg=white}
+\setbeamercolor{title}{bg=navy,fg=white}
+\setbeamercolor{block title}{bg=academicblue,fg=white}
+\setbeamercolor{block body}{bg=softbg,fg=black}
+\setbeamercolor{block title example}{bg=tealaccent,fg=white}
+\setbeamercolor{block title alerted}{bg=warmorange,fg=white}
+\setbeamertemplate{navigation symbols}{}
+
+\lstset{
+    basicstyle=\ttfamily\scriptsize,
+    backgroundcolor=\color{softbg},
+    frame=single,
+    rulecolor=\color{navy!25},
+    breaklines=true,
+    columns=fullflexible
+}
+
+\title[ISC2 SSCP --- Lez. 03]{Lezione 03: Dominio 3 --- Risk Identification, Monitoring, and Analysis (15\%)}
+\subtitle{Corso Universitario --- ISC2 SSCP}
+\author[Accademia LEARN]{Accademia LEARN}
+\institute[LEARN]{Materiale Didattico Ufficiale}
+\date{A.A. 2026/2027}
+
+\begin{document}
+
+\begin{frame}
+    \titlepage
+\end{frame}
+
+\begin{frame}{Agenda della Lezione 03}
+    \begin{enumerate}
+        \item 3.1 Fondamenti di Risk Management
+        \item 3.2 Security Assessment e Vulnerability Management
+        \item 3.3 Continuous Monitoring, SIEM e Analisi dei Log
+    \end{enumerate}
+\end{frame}
+
+\begin{frame}[fragile,allowframebreaks]{Inquadramento e Obiettivi}
+Il Dominio 3 copre la gestione operativa del rischio, la valutazione delle vulnerabilità, il monitoraggio continuo, l'analisi dei log e la correlazione degli eventi di sicurezza.\par\smallskip
+\end{frame}
+
+\begin{frame}[fragile,allowframebreaks]{3.1 Fondamenti di Risk Management}
+\medskip\textbf{\textcolor{academicblue}{Relazione tra Concetti Chiave}}\par\smallskip
+\begin{itemize}
+  \item \textbf{Asset}: qualsiasi risorsa di valore per l'organizzazione (dati, server, reputazione, persone).
+  \item \textbf{Threat (Minaccia)}: qualsiasi evento o attore con potenziale di causare danno (es. ransomware, incendio, errore umano).
+  \item \textbf{Vulnerability (Vulnerabilità)}: debolezza o assenza di controllo che può essere sfruttata da una minaccia.
+  \item \textbf{Risk (Rischio)}: probabilità che una minaccia sfrutti una vulnerabilità moltiplicata per l'impatto risultante: \$\$\textbackslash{}text\{Risk\} = \textbackslash{}text\{Likelihood\} \textbackslash{}times \textbackslash{}text\{Impact\}\$\$
+  \item \textbf{Risk Appetite vs Risk Tolerance}: l'\textit{appetite} è la propensione strategica al rischio; la \textit{tolerance} è la deviazione accettabile su singoli sistemi.
+  \item \textbf{Inherent Risk vs Residual Risk}: rischio prima dei controlli vs rischio residuo dopo l'implementazione dei controlli.
+\end{itemize}
+\medskip\textbf{\textcolor{academicblue}{Analisi Qualitativa vs Quantitativa}}\par\smallskip
+\par\vspace{4pt}
+{\scriptsize
+\begin{tabularx}{\textwidth}{>{\raggedright\arraybackslash}p{0.24\textwidth} >{\raggedright\arraybackslash}p{0.28\textwidth} >{\raggedright\arraybackslash}X}
+\toprule
+\textbf{Aspetto} & \textbf{Analisi Qualitativa} & \textbf{Analisi Quantitativa} \\
+\midrule
+\textbf{Metodo} & Matrici (Alto/Medio/Basso), scenari, metodo Delphi & Valori monetari oggettivi e statistiche storiche \\
+\textbf{Pro} & Rapida, non richiede dati finanziari esatti & Facilita l'analisi Cost-Benefit (ROI) per il management \\
+\textbf{Contro} & Soggettiva, difficile calcolare il ROI dei controlli & Complessa, richiede stime affidabili di AV, EF, ARO \\
+\bottomrule
+\end{tabularx}}
+\par\vspace{4pt}
+\textbf{Formule Quantitative Fondamentali}: \$\$\textbackslash{}text\{SLE\} = \textbackslash{}text\{AV\} \textbackslash{}times \textbackslash{}text\{EF\}\$\$ \$\$\textbackslash{}text\{ALE\} = \textbackslash{}text\{SLE\} \textbackslash{}times \textbackslash{}text\{ARO\}\$\$ \$\$\textbackslash{}text\{Valore Netto Controllo\} = (\textbackslash{}text\{ALE\}\_\{\textbackslash{}text\{prima\}\} - \textbackslash{}text\{ALE\}\_\{\textbackslash{}text\{dopo\}\}) - \textbackslash{}text\{ACS\}\$\$\par\smallskip
+\medskip\textbf{\textcolor{academicblue}{Opzioni di Trattamento del Rischio}}\par\smallskip
+\begin{enumerate}
+  \item \textbf{Mitigate (Reduce)}: applicare controlli tecnici, fisici o amministrativi.
+  \item \textbf{Transfer (Share)}: assicurazione cyber o outsourcing (l'accountability resta comunque in capo all'azienda).
+  \item \textbf{Avoid}: interrompere o non avviare l'attività rischiosa.
+  \item \textbf{Accept}: accettazione formale documentata del rischio residuo (solo se entro il Risk Appetite).
+\end{enumerate}
+\medskip\textbf{\textcolor{academicblue}{Framework di Gestione del Rischio}}\par\smallskip
+\begin{itemize}
+  \item \textbf{NIST RMF (SP 800-37)}: Prepare \$\textbackslash{}rightarrow\$ Categorize \$\textbackslash{}rightarrow\$ Select \$\textbackslash{}rightarrow\$ Implement \$\textbackslash{}rightarrow\$ Assess \$\textbackslash{}rightarrow\$ Authorize \$\textbackslash{}rightarrow\$ Monitor.
+  \item \textbf{ISO/IEC 31000} e \textbf{ISO/IEC 27005}: standard internazionali per il Risk Management.
+\end{itemize}
+\end{frame}
+
+\begin{frame}[fragile,allowframebreaks]{3.2 Security Assessment e Vulnerability Management}
+\medskip\textbf{\textcolor{academicblue}{Vulnerability Assessment vs Penetration Testing}}\par\smallskip
+\begin{itemize}
+  \item \textbf{Vulnerability Scanning}: processo automatizzato per identificare vulnerabilità note, patch mancanti e misconfigurazioni (es. OpenVAS, Nessus, Qualys).
+  \item \textit{Credentialed Scan}: accede all'host con credenziali dedicate; riduce drasticamente falsi positivi e falsi negativi.
+  \item \textit{Non-Credentialed Scan}: simula la vista di un attaccante esterno senza credenziali.
+  \item \textbf{Penetration Testing}: simulazione autorizzata di un attacco reale per verificare l'\textbf{effettiva sfruttabilità} (\textit{exploitability}) delle vulnerabilità e concatenarle (\textit{attack chaining}). Richiede sempre \textbf{autorizzazione scritta} e \textbf{Rules of Engagement (RoE)}.
+\end{itemize}
+\medskip\textbf{\textcolor{academicblue}{Standard e Prioritizzazione}}\par\smallskip
+\begin{itemize}
+  \item \textbf{CVE} (identificatore univoco), \textbf{CWE} (classe di debolezza software), \textbf{CVSS v3.1/v4.0} (gravità 0.0--10.0), \textbf{EPSS} (\textit{Exploit Prediction Scoring System} --- stima la probabilità di sfruttamento attivo).
+  \item \textbf{Falsi Positivi vs Falsi Negativi}:
+  \item \textit{False Positive}: alert generato su attività legittima (genera \textit{alert fatigue}).
+  \item \textit{False Negative}: minaccia reale non rilevata (\textbf{molto più pericoloso} per la sicurezza!).
+  \item \textbf{Remediation}: Patching, Hardening, Compensating Controls (es. Virtual Patching WAF) o Risk Acceptance documentata.
+\end{itemize}
+\end{frame}
+
+\begin{frame}[fragile,allowframebreaks]{3.3 Continuous Monitoring, SIEM e Analisi dei Log}
+\medskip\textbf{\textcolor{academicblue}{Architettura di Logging Sicura}}\par\smallskip
+\begin{enumerate}
+  \item \textbf{Raccolta centralizzata}: inviare tutti i log (OS, AD, Firewall, IDS/IPS, Proxy, CloudTrail, DB) a un server centrale protetto.
+  \item \textbf{Sincronizzazione Temporale (NTP)}: indispensabile per correlare eventi su sistemi diversi e ricostruire timeline forensi accurate.
+  \item \textbf{Protezione dei Log}: cifratura in transito (Syslog over TLS --- TCP 6514), storage \textbf{WORM / immutabile} (append-only) e accesso \textit{least privilege} affinché un attaccante non possa cancellare le proprie tracce.
+  \item \textbf{Log Retention}: conservazione conforme a policy aziendali e obblighi legali/normativi.
+\end{enumerate}
+\medskip\textbf{\textcolor{academicblue}{Tecnologie di Monitoraggio}}\par\smallskip
+\begin{itemize}
+  \item \textbf{SIEM (Security Information and Event Management)}: aggregazione, normalizzazione, indicizzazione, regole di correlazione e alerting in tempo reale.
+  \item \textbf{SOAR}: orchestrazione e automazione della risposta tramite playbook.
+  \item \textbf{UEBA (User and Entity Behavior Analytics)}: utilizza Machine Learning per creare una baseline comportamentale di utenti/dispositivi e rilevare anomalie (es. insider threat, account compromessi che scaricano volumi insoliti di file alle 03:00).
+  \item \textbf{FIM (File Integrity Monitoring)}: monitora hash e permessi di file critici di sistema.
+  \item \textbf{Network Monitoring}: \textbf{NetFlow / IPFIX} (metadati di traffico), \textbf{Full Packet Capture (PCAP)}, \textbf{IDS/IPS} (Signature-based vs Anomaly-based vs Heuristic-based).
+  \item \textbf{Threat Intelligence}: consumo di feed \textbf{IoC} (IP, domini, hash) e \textbf{TTP} (\textit{MITRE ATT\&CK}) tramite formati \textbf{STIX/TAXII}.
+\end{itemize}
+\end{frame}
+
+\begin{frame}{Riepilogo e Prossimi Passi}
+    \begin{exampleblock}{Metodo di Studio Universitario}
+        \begin{enumerate}
+            \item Rileggi la \textbf{Dispensa PDF} completa e gli appunti Markdown del capitolo.
+            \item Esegui i laboratori pratici nella cartella \texttt{labs/} del corso.
+            \item Mettiti alla prova con i quesiti in \texttt{exam\_prep/} (se presenti) e consulta i testi in \texttt{BOOKS\_FREE\_PDF/}.
+        \end{enumerate}
+    \end{exampleblock}
+\end{frame}
+
+\end{document}

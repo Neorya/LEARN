@@ -1,0 +1,245 @@
+\documentclass[aspectratio=169,10pt]{beamer}
+\usetheme{Madrid}
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage[italian]{babel}
+\usepackage{lmodern}
+\usepackage{booktabs}
+\usepackage{tabularx}
+\usepackage{array}
+\usepackage{xcolor}
+\usepackage{listings}
+
+\definecolor{navy}{HTML}{0F172A}
+\definecolor{academicblue}{HTML}{1D4ED8}
+\definecolor{tealaccent}{HTML}{0F766E}
+\definecolor{warmorange}{HTML}{C2410C}
+\definecolor{softbg}{HTML}{F1F5F9}
+
+\setbeamercolor{palette primary}{bg=navy,fg=white}
+\setbeamercolor{palette secondary}{bg=academicblue,fg=white}
+\setbeamercolor{palette tertiary}{bg=tealaccent,fg=white}
+\setbeamercolor{structure}{fg=academicblue}
+\setbeamercolor{frametitle}{bg=navy,fg=white}
+\setbeamercolor{title}{bg=navy,fg=white}
+\setbeamercolor{block title}{bg=academicblue,fg=white}
+\setbeamercolor{block body}{bg=softbg,fg=black}
+\setbeamercolor{block title example}{bg=tealaccent,fg=white}
+\setbeamercolor{block title alerted}{bg=warmorange,fg=white}
+\setbeamertemplate{navigation symbols}{}
+
+\lstset{
+    basicstyle=\ttfamily\scriptsize,
+    backgroundcolor=\color{softbg},
+    frame=single,
+    rulecolor=\color{navy!25},
+    breaklines=true,
+    columns=fullflexible
+}
+
+\title[CEH V13 --- Lez. 04]{Lezione 04: 04 --- Sniffing, Social Engineering, DoS, Session Hijacking \& IDS Evasion (Moduli 08--12)}
+\subtitle{Corso Universitario --- CEH V13}
+\author[Accademia LEARN]{Accademia LEARN}
+\institute[LEARN]{Materiale Didattico Ufficiale}
+\date{A.A. 2026/2027}
+
+\begin{document}
+
+\begin{frame}
+    \titlepage
+\end{frame}
+
+\begin{frame}{Agenda della Lezione 04}
+    \begin{enumerate}
+        \item 1. Sniffing \& MITM (Modulo 08)
+        \item 2. Social Engineering (Modulo 09)
+        \item 3. Denial of Service --- DoS \& DDoS (Modulo 10)
+        \item 4. Session Hijacking (Modulo 11)
+        \item 5. Architetture di Difesa: IDS, IPS, Firewall, WAF \& Honeypot (Modulo 12)
+    \end{enumerate}
+\end{frame}
+
+\begin{frame}[fragile,allowframebreaks]{Inquadramento e Obiettivi}
+Questo capitolo raggruppa i cinque moduli focalizzati sugli attacchi di rete, sull'elemento umano, sulla disponibilità dei servizi, sul furto di sessione e sulle architetture di rilevamento e difesa perimetrale.\par\smallskip
+\end{frame}
+
+\begin{frame}[fragile,allowframebreaks]{1. Sniffing \& MITM (Modulo 08)}
+Lo \textbf{Sniffing} consiste nell'intercettazione e nell'analisi dei pacchetti in transito su un segmento di rete ponendo la scheda di rete in \textbf{Promiscuous Mode} (su reti cablate) o \textbf{Monitor Mode} (su Wi-Fi).\par\smallskip
+\medskip\textbf{\textcolor{academicblue}{1.1 Sniffing Passivo vs Attivo}}\par\smallskip
+\par\vspace{4pt}
+{\scriptsize
+\begin{tabularx}{\textwidth}{>{\raggedright\arraybackslash}p{0.24\textwidth} >{\raggedright\arraybackslash}p{0.28\textwidth} >{\raggedright\arraybackslash}X}
+\toprule
+\textbf{Tipologia} & \textbf{Ambiente Tipico} & \textbf{Funzionamento} \\
+\midrule
+\textbf{Passivo} & Hub (broadcast) o porta SPAN/Mirror di uno switch & Ascolto silenzioso senza iniettare traffico in rete; difficile da rilevare. \\
+\textbf{Attivo} & Reti switchate (Layer 2 moderno) & Iniezione di pacchetti manipolati per deviare il traffico verso l'analista/attaccante (es. ARP Spoofing, MAC Flooding, DHCP Starvation). \\
+\bottomrule
+\end{tabularx}}
+\par\vspace{4pt}
+\medskip\textbf{\textcolor{academicblue}{1.2 Protocolli Vulnerabili in Chiaro vs Alternative Sicure}}\par\smallskip
+\par\vspace{4pt}
+{\scriptsize
+\begin{tabularx}{\textwidth}{>{\raggedright\arraybackslash}p{0.20\textwidth} >{\raggedright\arraybackslash}p{0.22\textwidth} >{\raggedright\arraybackslash}p{0.24\textwidth} >{\raggedright\arraybackslash}X}
+\toprule
+\textbf{Protocollo In Chiaro} & \textbf{Porta} & \textbf{Alternativa Cifrata} & \textbf{Porta} \\
+\midrule
+Telnet & 23 & \textbf{SSH} & 22 \\
+HTTP & 80 & \textbf{HTTPS (TLS 1.3)} & 443 \\
+FTP & 21 & \textbf{SFTP / FTPS} & 22 / 990 \\
+POP3 / IMAP / SMTP & 110 / 143 / 25 & \textbf{POP3S / IMAPS / SMTPS} & 995 / 993 / 465 \\
+SNMPv1 / v2c & 161 & **SNMPv3 (\texttt{authPriv})** & 161 \\
+\bottomrule
+\end{tabularx}}
+\par\vspace{4pt}
+\medskip\textbf{\textcolor{academicblue}{1.3 Meccanismi di Attacco Layer 2 e Contromisure Switch}}\par\smallskip
+\begin{lstlisting}
+   [ Vittima ] <--- ARP Reply falsificata ("Io sono il Gateway") --- [ MITM ]
+   [ Gateway ] <--- ARP Reply falsificata ("Io sono la Vittima") --- [ MITM ]
+          ==> Tutto il traffico attraversa il nodo MITM prima di uscire <==
+\end{lstlisting}
+\begin{itemize}
+  \item \textbf{ARP Spoofing / Poisoning}: ARP è un protocollo \textit{stateless} (senza autenticazione). Un nodo può inviare risposte ARP non richieste (\textit{Gratuitous ARP}) per associare il proprio indirizzo MAC all'IP del gateway.
+  \item \textbf{Contromisura}: \textbf{DAI (Dynamic ARP Inspection)} sugli switch gestiti + \textbf{DHCP Snooping} (che costruisce la tabella di binding fidata IP-MAC-Porta).
+  \item \textbf{MAC Flooding (CAM Table Overflow)}: Saturazione della tabella CAM dello switch con migliaia di indirizzi MAC casuali finché lo switch entra in modalità \textit{fail-open} (comportandosi come un hub).
+  \item \textbf{Contromisura}: \textbf{Port Security} (limitare il numero massimo di indirizzi MAC per porta, es. \texttt{switchport port-security maximum 2}).
+  \item \textbf{DHCP Starvation \& Rogue DHCP}: Esaurimento del pool IP del server DHCP legittimo seguito dall'attivazione di un DHCP server malevolo che assegna un gateway/DNS controllato.
+  \item \textbf{Contromisura}: \textbf{DHCP Snooping} (solo le porte \texttt{trusted} possono inviare risposte \texttt{DHCP Offer/Ack}).
+  \item \textbf{VLAN Hopping (Switch Spoofing / Double Tagging)}: Sfrutta porte lasciate in modalità \texttt{Dynamic Auto/Desirable} (DTP) o la VLAN nativa condivisa.
+  \item \textbf{Contromisura}: Disabilitare DTP (\texttt{switchport nonegotiate}), impostare porte client in \texttt{access} esplicito, cambiare la VLAN nativa (non usare VLAN 1) e taggarla.
+\end{itemize}
+\medskip\textbf{\textcolor{academicblue}{1.4 Filtri Wireshark e \texttt{tcpdump} Essenziali per l'Esame}}\par\smallskip
+Nelle domande \texttt{312-50} e nel \texttt{CEH Practical} l'analisi PCAP è centrale. Distingui bene \textbf{Capture Filter} (sintassi BPF, usata in \texttt{tcpdump} e prima della cattura) e \textbf{Display Filter} (usata in Wireshark dopo la cattura).\par\smallskip
+\begin{lstlisting}
+# Cattura traffico su interfaccia eth0 verso file PCAP (tcpdump / BPF)
+sudo tcpdump -i eth0 -w /tmp/capture.pcap "tcp port 80 or port 53"
+
+# Analisi da terminale con tshark (estrazione query HTTP)
+tshark -r /tmp/capture.pcap -Y "http.request" -T fields -e ip.src -e http.host -e http.request.uri
+\end{lstlisting}
+\par\vspace{4pt}
+{\scriptsize
+\begin{tabularx}{\textwidth}{>{\raggedright\arraybackslash}p{0.32\textwidth} >{\raggedright\arraybackslash}X}
+\toprule
+\textbf{Obiettivo di Analisi} & \textbf{Wireshark Display Filter} \\
+\midrule
+Pacchetti da/verso un IP specifico & \texttt{ip.addr == 192.168.10.50} \\
+Solo richieste TCP SYN (senza ACK) --- rilevamento SYN Scan & \texttt{tcp.flags.syn == 1 and tcp.flags.ack == 0} \\
+Richieste HTTP POST (es. form di login) & \texttt{http.request.method == "POST"} \\
+Anomalie DNS / query sospette & \texttt{dns.qry.name contains "corp"} \\
+Traffico ARP (rilevamento ARP poisoning) & \texttt{arp.duplicate-address-detected or arp.opcode == 2} \\
+Ricerca stringa nel payload & \texttt{frame contains "password"} \\
+\bottomrule
+\end{tabularx}}
+\par\vspace{4pt}
+\begin{exampleblock}{Nota Accademica}
+\textbf{Trappola d'esame}: In Wireshark l'operatore di uguaglianza è \texttt{==} (es. \texttt{ip.src == 10.0.0.1}), mentre nei Capture Filter BPF (e \texttt{tcpdump}) si usa la sintassi testuale (es. \texttt{src host 10.0.0.1 and port 443}).
+\end{exampleblock}
+\end{frame}
+
+\begin{frame}[fragile,allowframebreaks]{2. Social Engineering (Modulo 09)}
+Il \textbf{Social Engineering} sfrutta la psicologia umana (principi di autorità, urgenza, scarsità, reciprocità, fiducia) per aggirare i controlli tecnici.\par\smallskip
+\medskip\textbf{\textcolor{academicblue}{2.1 Tassonomia delle Tecniche Principali}}\par\smallskip
+\begin{itemize}
+  \item \textbf{Human-Based}: Impersonation, \textbf{Pretexting} (creazione di uno scenario credibile), \textbf{Tailgating / Piggybacking} (accesso fisico accodandosi a personale autorizzato), Shoulder Surfing, Dumpster Diving, Eavesdropping.
+  \item \textbf{Computer-Based}:
+  \item \textbf{Phishing}: Email di massa con link o allegati malevoli.
+  \item \textbf{Spear Phishing}: Mirato a un singolo individuo o reparto usando dati OSINT.
+  \item \textbf{Whaling}: Spear phishing diretto a dirigenti di alto livello (C-level: CEO, CFO).
+  \item \textbf{Vishing / Smishing}: Phishing via telefono (VoIP/deepfake vocale) o SMS.
+  \item \textbf{Watering Hole}: Compromissione di un sito web legittimo frequentato abitualmente dal gruppo target.
+  \item \textbf{Business Email Compromise (BEC)}: Compromissione o spoofing di email aziendali per autorizzare bonifici fraudolenti.
+  \item \textbf{Contromisure}: Security Awareness Training continuo, simulazioni di phishing, autenticazione \textbf{MFA FIDO2/WebAuthn} (resistente al phishing AitM), protocolli email **SPF + DKIM + DMARC (\texttt{p=reject})*\textit{, controllo accessi fisici con }mantrap* e badge.
+\end{itemize}
+\end{frame}
+
+\begin{frame}[fragile,allowframebreaks]{3. Denial of Service --- DoS \& DDoS (Modulo 10)}
+Gli attacchi \textbf{DoS/DDoS} colpiscono la \textbf{Disponibilità (Availability)} esaurendo banda di rete, risorse di stato TCP o CPU/memoria applicativa.\par\smallskip
+\medskip\textbf{\textcolor{academicblue}{3.1 Categorie Principali}}\par\smallskip
+\par\vspace{4pt}
+{\scriptsize
+\begin{tabularx}{\textwidth}{>{\raggedright\arraybackslash}p{0.20\textwidth} >{\raggedright\arraybackslash}p{0.22\textwidth} >{\raggedright\arraybackslash}p{0.24\textwidth} >{\raggedright\arraybackslash}X}
+\toprule
+\textbf{Categoria} & \textbf{Livello OSI} & \textbf{Esempi Classici} & \textbf{Meccanismo} \\
+\midrule
+\textbf{Volumetric} & L3 / L4 & UDP Flood, ICMP Flood, \textbf{DNS/NTP/Memcached Amplification} & Satura la banda Internet usando botnet e \textit{IP spoofing} verso server riflettori (piccola richiesta -> risposta enorme). \\
+\textbf{Protocol / State Exhaustion} & L3 / L4 & \textbf{SYN Flood}, Ping of Death, Smurf, Fraggle & Esaurisce le tabelle di stato di firewall/server (es. metà handshake TCP senza mai inviare \texttt{ACK}). \\
+\textbf{Application Layer} & L7 & \textbf{HTTP GET/POST Flood}, \textbf{Slowloris} & Consuma thread/socket del web server con traffico apparentemente legittimo e a bassissima banda (Slowloris mantiene aperte connessioni HTTP parziali). \\
+\bottomrule
+\end{tabularx}}
+\par\vspace{4pt}
+\begin{exampleblock}{Nota Accademica}
+\textbf{Trappola d'esame}: \textbf{Smurf Attack} usa \textbf{ICMP Echo Request} inviati a un indirizzo di broadcast con IP sorgente spoofato della vittima; \textbf{Fraggle Attack} è la variante identica ma basata su \textbf{UDP} (porte 7 Echo / 19 Chargen).
+\end{exampleblock}
+\begin{itemize}
+  \item \textbf{Contromisure DoS/DDoS}: \textbf{SYN Cookies} (evita allocazione memoria prima del completamento handshake), \textit{Ingress/Egress Filtering} (\textbf{BCP 38 / uRPF} contro IP spoofing), Rate Limiting, Anycast/CDN scrubbing (Cloudflare, Akamai, AWS Shield), timeout stretti sulle connessioni HTTP lente (anti-Slowloris).
+\end{itemize}
+\end{frame}
+
+\begin{frame}[fragile,allowframebreaks]{4. Session Hijacking (Modulo 11)}
+Il \textbf{Session Hijacking} consiste nel prendere il controllo di una sessione utente autenticata appropriandosi o prevedendo il \textbf{Session Token / Cookie} (Livello Applicativo) oppure desincronizzando i numeri di sequenza TCP (Livello Rete).\par\smallskip
+\medskip\textbf{\textcolor{academicblue}{4.1 Tecniche Concettuali di Furto Sessione}}\par\smallskip
+\begin{itemize}
+  \item \textbf{Session Sniffing}: Intercettazione di cookie di sessione su HTTP non cifrato.
+  \item \textbf{Session Fixation}: L'attaccante induce la vittima ad autenticarsi usando un \texttt{Session ID} predefinito dall'attaccante; se l'applicazione \textbf{non rigenera il Session ID al login}, l'attaccante eredita la sessione autenticata.
+  \item \textbf{Session Sidejacking / XSS Token Theft}: Lettura di cookie privi del flag \texttt{HttpOnly} tramite script nel browser.
+  \item \textbf{Cross-Site Request Forgery (CSRF)}: Induzione del browser della vittima a inviare richieste autenticate involontarie sfruttando l'invio automatico dei cookie.
+\end{itemize}
+\medskip\textbf{\textcolor{academicblue}{4.2 Difese Obbligatorie sui Cookie di Sessione (Esame CEH)}}\par\smallskip
+Un header \texttt{Set-Cookie} conforme alle best practice di sicurezza deve includere:\par\smallskip
+\begin{lstlisting}
+Set-Cookie: SESSIONID=<token_crittograficamente_casuale>; Secure; HttpOnly; SameSite=Strict; Path=/
+\end{lstlisting}
+\begin{itemize}
+  \item **\texttt{Secure}\textbf{: Il cookie viene trasmesso }solo su HTTPS**.
+  \item **\texttt{HttpOnly}**: Impedisce l'accesso al cookie via JavaScript (\texttt{document.cookie}), mitigando il furto da XSS.
+  \item **\texttt{SameSite=Strict} o \texttt{Lax}\textbf{: Limita l'invio del cookie nelle richieste cross-site, mitigando il }CSRF**.
+  \item \textbf{Rigenerazione ID}: Generare sempre un nuovo token ad alta entropia al momento del login e invalidarlo lato server al logout.
+\end{itemize}
+\end{frame}
+
+\begin{frame}[fragile,allowframebreaks]{5. Architetture di Difesa: IDS, IPS, Firewall, WAF \& Honeypot (Modulo 12)}
+Il Modulo 12 analizza le difese perimetrali e di rete, i loro limiti architetturali (es. frammentazione, traffico cifrato non ispezionato) e le strategie per progettare una detection resiliente.\par\smallskip
+\medskip\textbf{\textcolor{academicblue}{5.1 Confronto tra Tecnologie di Controllo}}\par\smallskip
+\par\vspace{4pt}
+{\scriptsize
+\begin{tabularx}{\textwidth}{>{\raggedright\arraybackslash}p{0.20\textwidth} >{\raggedright\arraybackslash}p{0.22\textwidth} >{\raggedright\arraybackslash}p{0.24\textwidth} >{\raggedright\arraybackslash}X}
+\toprule
+\textbf{Tecnologia} & \textbf{Posizionamento} & \textbf{Azione} & \textbf{Metodologia di Analisi} \\
+\midrule
+\textbf{IDS (NIDS / HIDS)} & Out-of-band (porta SPAN/TAP) & \textbf{Passivo} (solo alert e log) & Signature-based (pattern noti, es. Snort/Suricata) o Anomaly-based (deviazioni da baseline). \\
+\textbf{IPS (NIPS)} & \textbf{Inline} (sul percorso del traffico) & \textbf{Attivo} (drop/reset/block) & Ispezione pacchetti in tempo reale; può causare impatto se genera falsi positivi. \\
+\textbf{Firewall (Stateful / NGFW)} & Perimetro / Segmentazione & Permette o blocca flussi & NGFW integra L7 application awareness, TLS inspection e IPS integrato. \\
+\textbf{WAF (Web App Firewall)} & Davanti ai Web Server (L7) & Blocca richieste HTTP anomale & Ispeziona parametri HTTP/JSON/XML contro SQLi, XSS, bot e abusi API. \\
+\textbf{Honeypot / Honeynet} & Isolato in DMZ / Rete interna & \textbf{Deception} e intelligence & Sistema esca privo di dati reali; qualsiasi traffico verso di esso è intrinsecamente sospetto (altissima fedeltà di alert). \\
+\bottomrule
+\end{tabularx}}
+\par\vspace{4pt}
+\medskip\textbf{\textcolor{academicblue}{5.2 Concetti di Evasione e Contromisure Difensive}}\par\smallskip
+Gli analisti devono conoscere i limiti classici dei sistemi di rilevamento per configurare correttamente IDS/IPS moderni:\par\smallskip
+\begin{itemize}
+  \item \textbf{Frammentazione IP / TCP Segmentation}: Dividere pacchetti su più frammenti per aggirare sistemi che non riassemblano lo stream. \textit{Difesa}: Abilitare il \textbf{TCP stream reassembly} e normalizzazione del traffico su Suricata/Snort/NGFW.
+  \item \textbf{Traffico Cifrato / Tunneling (DNS, ICMP, HTTPS)}: Nascondere traffico C2 o esfiltrazione dentro protocolli consentiti. \textit{Difesa}: \textbf{TLS Inspection} controllata, monitoraggio anomalie DNS (lunghezza sottodomini, entropia, volume), egress filtering restrittivo.
+  \item \textbf{Living off the Land / Traffico Lento}: Ridurre la frequenza delle sonde sotto le soglie di alert. \textit{Difesa}: Correlazione su finestre temporali lunghe nel \textbf{SIEM} e telemetria endpoint (\textbf{EDR}).
+\end{itemize}
+\medskip\textbf{\textcolor{academicblue}{5.3 Anatomia di una Regola Snort/Suricata (Molto Frequente all'Esame)}}\par\smallskip
+\begin{lstlisting}
+alert tcp any any -> $HOME_NET 80 (msg:"Possibile scansione o richiesta anomala HTTP"; flow:to_server,...
+\end{lstlisting}
+\begin{itemize}
+  \item \textbf{Rule Header}: \texttt{action} (\texttt{alert}, \texttt{drop}, \texttt{log}), \texttt{protocol} (\texttt{tcp}, \texttt{udp}, \texttt{icmp}, \texttt{ip}), \texttt{src\_ip src\_port}, \texttt{direction} (\texttt{->} o \texttt{<>}), \texttt{dst\_ip dst\_port}.
+  \item \textbf{Rule Options}: Racchiuse tra parentesi \texttt{(...)}, separate da \texttt{;} --- \texttt{msg} (descrizione alert), \texttt{content} (stringa/byte cercati), \texttt{sid} (ID univoco regola, \texttt{>= 1000000} per regole custom), \texttt{rev} (revisione).
+\end{itemize}
+\end{frame}
+
+\begin{frame}{Riepilogo e Prossimi Passi}
+    \begin{exampleblock}{Metodo di Studio Universitario}
+        \begin{enumerate}
+            \item Rileggi la \textbf{Dispensa PDF} completa e gli appunti Markdown del capitolo.
+            \item Esegui i laboratori pratici nella cartella \texttt{labs/} del corso.
+            \item Mettiti alla prova con i quesiti in \texttt{exam\_prep/} (se presenti) e consulta i testi in \texttt{BOOKS\_FREE\_PDF/}.
+        \end{enumerate}
+    \end{exampleblock}
+\end{frame}
+
+\end{document}

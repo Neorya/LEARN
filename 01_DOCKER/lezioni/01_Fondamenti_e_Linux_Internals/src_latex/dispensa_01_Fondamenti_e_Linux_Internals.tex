@@ -1,0 +1,231 @@
+\documentclass[11pt,a4paper]{article}
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage[italian]{babel}
+\usepackage{lmodern}
+\usepackage[margin=2.0cm, headheight=15pt]{geometry}
+\usepackage{xcolor}
+\usepackage[most]{tcolorbox}
+\usepackage{listings}
+\usepackage{fancyhdr}
+\usepackage{hyperref}
+\usepackage{booktabs}
+\usepackage{tabularx}
+\usepackage{array}
+\usepackage{enumitem}
+
+\definecolor{navy}{HTML}{0F172A}
+\definecolor{academicblue}{HTML}{1D4ED8}
+\definecolor{tealaccent}{HTML}{0F766E}
+\definecolor{warmorange}{HTML}{C2410C}
+\definecolor{dangerred}{HTML}{B91C1C}
+\definecolor{slate}{HTML}{334155}
+\definecolor{codebg}{HTML}{F8FAFC}
+\definecolor{bluebg}{HTML}{EFF6FF}
+\definecolor{tealbg}{HTML}{F0FDFA}
+\definecolor{warnbg}{HTML}{FFF7ED}
+\definecolor{redbg}{HTML}{FEF2F2}
+
+\hypersetup{colorlinks=true, linkcolor=academicblue, urlcolor=tealaccent}
+\lstset{
+    basicstyle=\ttfamily\footnotesize,
+    backgroundcolor=\color{codebg},
+    frame=single,
+    rulecolor=\color{slate!30},
+    breaklines=true,
+    columns=fullflexible,
+    keepspaces=true,
+    xleftmargin=4pt,
+    xrightmargin=4pt
+}
+
+\pagestyle{fancy}\fancyhf{}
+\fancyhead[L]{\textcolor{slate}{\small\textbf{01 DOCKER --- Lezione 02}}}
+\fancyhead[R]{\textcolor{slate}{\small Modulo 01: Fondamenti e Linux Internals --- Dal Kernel al...}}
+\fancyfoot[C]{\textcolor{slate}{\small Accademia LEARN --- Pagina \thepage}}
+\renewcommand{\headrulewidth}{0.4pt}
+
+\newtcolorbox{defbox}[1]{colback=bluebg, colframe=academicblue, fonttitle=\bfseries, title={#1}, arc=3pt, boxrule=0.8pt, breakable}
+\newtcolorbox{profbox}[1]{colback=tealbg, colframe=tealaccent, fonttitle=\bfseries, title={#1}, arc=3pt, boxrule=0.8pt, breakable}
+\newtcolorbox{trapbox}[1]{colback=redbg, colframe=dangerred, fonttitle=\bfseries, title={#1}, arc=3pt, boxrule=0.8pt, breakable}
+
+\setlength{\parskip}{0.5em}
+\setlength{\parindent}{0pt}
+\setlist[itemize]{leftmargin=1.4em, itemsep=2pt, topsep=3pt}
+\setlist[enumerate]{leftmargin=1.6em, itemsep=2pt, topsep=3pt}
+
+\begin{document}
+
+\begin{tcolorbox}[colback=navy, colframe=navy, coltext=white, arc=4pt, boxrule=0pt, top=11pt, bottom=11pt, left=14pt, right=14pt]
+    {\small\texttt{ACCADEMIA LEARN --- CORSO UNIVERSITARIO: 01 DOCKER}}\\[0.25cm]
+    {\LARGE\bfseries Lezione 02: Modulo 01: Fondamenti e Linux Internals --- Dal Kernel all'Architettura OCI}\\[0.25cm]
+    {\small\textcolor{cyan!70!white}{Dispensa Accademica \LaTeX/PDF $\bullet$ Sorgente: \texttt{docs/01\_Fondamenti\_e\_Linux\_Internals.md}}}
+\end{tcolorbox}
+
+\tableofcontents
+\vspace{0.35cm}
+
+\begin{profbox}{Nota Accademica}
+\textbf{Obiettivo per il System Designer}: Smettere di pensare ai container come "macchine virtuali leggere". In realtà, \textbf{in Linux non esiste un oggetto del kernel chiamato "container"}. Un container è semplicemente un normale processo Linux (o gruppo di processi) a cui il kernel applica tre meccanismi ortogonali: \textbf{isolamento della visibilità} (\texttt{namespaces}), \textbf{limitazione e accounting delle risorse} (\texttt{cgroups}), e \textbf{filesystem stratificato Copy-on-Write} (\texttt{Union/OverlayFS}), più un profilo di sicurezza (\texttt{seccomp}, \texttt{capabilities}, \texttt{AppArmor}/\texttt{SELinux}).
+\end{profbox}
+
+\section{1. Macchine Virtuali vs Container: Il Vero Trade-off Architetturale}
+
+Quando progetti un sistema distribuito, la prima scelta infrastrutturale riguarda l'unità di deployment: \textbf{Virtual Machine (VM)} o \textbf{Container} (spesso eseguiti \textit{dentro} VM nei cloud provider moderni).
+
+\subsection{Confronto Quantitativo e Qualitativo}
+
+\par\vspace{4pt}
+{\footnotesize
+\begin{tabularx}{\textwidth}{>{\raggedright\arraybackslash}p{0.20\textwidth} >{\raggedright\arraybackslash}p{0.22\textwidth} >{\raggedright\arraybackslash}p{0.24\textwidth} >{\raggedright\arraybackslash}X}
+\toprule
+\textbf{Dimensione di System Design} & \textbf{Virtual Machine (VM)} & \textbf{Container (Docker / OCI)} & \textbf{Implicazione Architetturale} \\
+\midrule
+\textbf{Livello di astrazione} & Hardware virtualizzato (vCPU, vRAM, vNIC via Hypervisor) & Spazio utente isolato su \textbf{Kernel condiviso} (System Calls dirette) & Un container non esegue il boot di un kernel: avvia direttamente l'eseguibile (\texttt{execve}). \\
+\textbf{Tempo di Cold Start} & 20 -- 90 secondi & \textbf{50 -- 500 millisecondi} & I container abilitano l'autoscaling reattivo su picchi di traffico improvvisi e architetture Serverless/FaaS. \\
+\textbf{Overhead di Memoria/CPU} & Alto (ogni VM ha il proprio kernel, daemon di sistema, page cache separata) & \textbf{Quasi zero} (nessuna traduzione di istruzioni CPU, page cache del kernel condivisa per i layer comuni) & Densità fino a 5x--10x superiore sullo stesso nodo fisico. \\
+\textbf{Confine di Sicurezza (Blast Radius)} & \textbf{Forte} (isolamento hardware VT-x/AMD-V; un bug nel kernel guest raramente compromette l'host) & \textbf{Moderato} (superficie d'attacco = tutte le syscall del kernel host condiviso) & Per carichi multi-tenant non fidati (es. eseguire codice arbitrario degli utenti), i container standard non bastano: servono MicroVM (\textit{Firecracker}, \textit{Kata Containers}) o sandbox di syscall (\textit{gVisor}). \\
+\bottomrule
+\end{tabularx}}
+\par\vspace{4pt}
+\begin{defbox}{Concetto Fondamentale}
+\textbf{Regola di System Design}: In produzione (AWS ECS/EKS, GCP GKE, Azure AKS), \textbf{VM e Container non sono alternativi ma complementari}: usi le \textbf{VM} per definire i confini di isolamento hardware, sicurezza multi-tenant e capacità del cluster, e usi i \textbf{Container} dentro quelle VM per massimizzare la velocità di deploy, la densità di utilizzo delle risorse e la portabilità degli artefatti.
+\end{defbox}
+
+\section{2. I Tre Pilastri del Kernel Linux dietro un Container}
+
+Per diagnosticare problemi in produzione (es. un container ucciso improvvisamente con \texttt{Exit Code 137}, un conflitto di rete o una saturazione degli inode), un System Designer deve padroneggiare i tre sottosistemi del kernel Linux che compongono un container.
+
+\subsection{2.1 Linux Namespaces: \textit{"Cosa il processo può VEDERE"}}
+
+I \textbf{Namespaces} partizionano le risorse globali del kernel in modo che un gruppo di processi veda una propria istanza isolata di quella risorsa. Quando avvii un container, il runtime invoca la system call \texttt{clone()} (o \texttt{unshare()}) passando i seguenti flag:
+
+\begin{enumerate}
+  \item **\texttt{pid} (\texttt{CLONE\_NEWPID}) --- Process IDs\textbf{: Il processo principale del container diventa }PID 1** all'interno del proprio namespace, anche se sul sistema host ha, ad esempio, il PID \texttt{28451}. \textit{ }Cosa vede l'host\textit{: vede tutti i processi di tutti i container. } \textit{Cosa vede il container}: vede solo i propri processi (a meno che non sia avviato con \texttt{--pid=host}).
+  \item **\texttt{net} (\texttt{CLONE\_NEWNET}) --- Network Stack**: Ogni container ottiene il proprio stack di rete indipendente: interfacce di rete (\texttt{eth0}, \texttt{lo}), tabella di routing, regole \texttt{iptables}, e spazio delle porte TCP/UDP. Ecco perché 10 container diversi sullo stesso host possono tutti mettersi in ascolto sulla porta \texttt{8080} interna senza conflitti.
+  \item **\texttt{mnt} (\texttt{CLONE\_NEWNS}) --- Mount Points**: Isola la tabella dei punti di mount del filesystem (evoluzione moderna e sicura di \texttt{chroot} tramite \texttt{pivot\_root}). Il container vede il proprio root filesystem (\texttt{/}) costruito dall'immagine Docker.
+  \item **\texttt{uts} (\texttt{CLONE\_NEWUTS}) --- Hostname \& Domain**: Permette a ogni container di avere il proprio \texttt{hostname} (che di default corrisponde all'ID breve del container o al nome del servizio).
+  \item **\texttt{ipc} (\texttt{CLONE\_NEWIPC}) --- Inter-Process Communication**: Isola la memoria condivisa System V e le code di messaggi POSIX. Due container possono condividere la memoria ad altissima velocità solo se condividono esplicitamente lo stesso namespace IPC (\texttt{--ipc=container:<id>}).
+  \item **\texttt{user} (\texttt{CLONE\_NEWUSER}) --- User \& Group IDs**: Permette di mappare l'UID \texttt{0} (\texttt{root}) \textit{dentro} il container a un UID non privilegiato (es. \texttt{165536}) \textit{sull'host}. È il fondamento di \textbf{Rootless Docker}.
+  \item **\texttt{cgroup} (\texttt{CLONE\_NEWCGROUP}) --- Cgroup Root Directory**: Nasconde al container la gerarchia globale dei cgroup dell'host, mostrandogli solo la propria vista relativa in \texttt{/sys/fs/cgroup}.
+\end{enumerate}
+
+\subsection{2.2 Control Groups (\texttt{cgroups v2}): \textit{"Quanto il processo può CONSUMARE"}}
+
+Se i namespaces impediscono a un container di \textit{vedere} gli altri processi, senza i \textbf{cgroups} un singolo container con un memory leak o un ciclo infinito (\texttt{while(true)}) potrebbe consumare il 100\% della RAM o della CPU dell'intero server host, causando la caduta di tutti gli altri servizi sul nodo (\textbf{Noisy Neighbor Problem}).
+
+I \textbf{cgroups} (oggi standardizzati in \texttt{cgroups v2} con gerarchia unificata in \texttt{/sys/fs/cgroup}) governano:
+
+\begin{itemize}
+  \item \textbf{Memory Controller}:
+  \item \texttt{memory.max} (\texttt{--memory} in Docker): limite rigido (Hard Limit). Se il container tenta di allocare memoria oltre questa soglia e non è possibile liberare page cache, il kernel invoca l'\textbf{OOM Killer (Out-Of-Memory Killer)} sul processo del container, inviando \texttt{SIGKILL} (che si traduce in \textbf{Exit Code 137} = \texttt{128 + 9}).
+  \item \texttt{memory.high} / \texttt{memory.low} (\texttt{--memory-reservation}): Soft Limit usato per applicare backpressure e throttling della memoria prima di arrivare all'OOM kill.
+  \item \textbf{CPU Controller}:
+  \item \textbf{Quota / Period (Hard Ceiling)}: con \texttt{--cpus="1.5"}, il kernel imposta \texttt{cpu.max} a \texttt{150000 100000} (150ms di tempo CPU ogni periodo di 100ms attraverso i core disponibili). Anche se il server è completamente scarico, il container non supererà mai 1.5 core: se sfora nel periodo di 100ms, viene \textbf{throttlato} (messo in pausa fino al periodo successivo).
+  \item \textbf{CPU Shares / Weight (Soft Proportional)}: con \texttt{--cpu-shares=512}, il limite entra in gioco \textbf{solo quando c'è contesa (CPU contention)}. Se il nodo è libero, il container può usare tutta la CPU; se due container competono al 100\%, il tempo CPU viene ripartito in proporzione ai rispettivi pesi.
+  \item **I/O Controller (\texttt{io.max}, \texttt{io.weight})**: Limita gli IOPS (operazioni I/O al secondo) e il throughput (MB/s) in lettura/scrittura verso specifici block device, fondamentale per evitare che un job batch di backup saturi il disco a scapito del database.
+  \item **PIDs Controller (\texttt{pids.max} / \texttt{--pids-limit})\textbf{: Limita il numero massimo di processi/thread creabili dal container. È la difesa primaria contro le }Fork Bomb** (o leak di thread in applicazioni Java/Go/Node).
+\end{itemize}
+
+\begin{trapbox}{Attenzione \& Trappola di Produzione}
+\textbf{La Trappola dei Runtime "Host-Unaware" in Contesti Containerizzati}
+
+Se non imposti un limite di memoria al container, oppure usi un vecchio runtime (es. vecchie JVM pre-Java 10 o script che leggono \texttt{/proc/meminfo}), l'applicazione legge la RAM totale dell'\textbf{Host} (es. 64 GB) invece del limite del \textbf{cgroup} del container (es. 512 MB). Di conseguenza, il runtime dimensiona l'Heap o il numero di worker thread per 64 GB e viene immediatamente ucciso dall'OOM Killer appena supera i 512 MB!
+
+\textit{Soluzione}: Imposta sempre i limiti del cgroup (\texttt{deploy.resources.limits}) e assicurati che il runtime sia \textit{cgroup-aware} (es. \texttt{JVM -XX:+UseContainerSupport}, abilitato di default nelle JVM moderne, o \texttt{GOMEMLIMIT} in Go).
+\end{trapbox}
+
+\subsection{2.3 Union Filesystem (\texttt{OverlayFS}): \textit{"Come i file vengono Stratificati"}}
+
+Come fa Docker ad avviare 50 container basati su un'immagine Ubuntu di 80 MB senza occupare \$50 \textbackslash{}times 80\textbackslash{}text\{ MB\} = 4\textbackslash{}text\{ GB\}\$ su disco e in page cache? Grazie a **\texttt{overlay2}\textbf{, il driver di storage basato su }OverlayFS** nel kernel Linux:
+
+\begin{lstlisting}
++-------------------------------------------------------------------+
+|                   Merged View (Mount Point `/`)                   |  <-- Vista unificata vista dal c...
++-------------------------------------------------------------------+
+                                 ^
+                                 | (Unione trasparente)
++-------------------------------------------------------------------+
+|      UpperDir (Container Writable Layer - Read/Write)             |  <-- Modifiche effimere (Copy-on...
++-------------------------------------------------------------------+
+|      LowerDir 3: App Code Layer (`COPY . /app`)      [Read-Only]  |  \
+|      LowerDir 2: Runtime Layer (`apt install python`)[Read-Only]  |   |-- Condivisi tra TUTTI i cont...
+|      LowerDir 1: Base OS Layer (`debian:bookworm`)   [Read-Only]  |  /    (e condivisi nella Page Ca...
++-------------------------------------------------------------------+
+\end{lstlisting}
+
+\begin{itemize}
+  \item **\texttt{lowerdir} (Image Layers --- Read-Only \& Immutabili)\textbf{: I layer dell'immagine sono in sola lettura. Se avvii 100 container dalla stessa immagine, tutti puntano agli }stessi identici blocchi su disco**. Inoltre, il kernel Linux carica le librerie condivise (\texttt{.so}) e i binari in RAM (\textbf{Page Cache}) \textbf{una sola volta} per tutti i 100 container.
+  \item **\texttt{upperdir} (Container Layer --- Read-Write \& Effimero)**: Ogni container riceve un sottile layer scrivibile vuoto sopra i \texttt{lowerdir}.
+  \item **Meccanismo Copy-on-Write (\texttt{copy\_up})**:
+  \item \textbf{Lettura}: Se il container legge un file che non è stato modificato, lo legge direttamente dal \texttt{lowerdir} senza alcun overhead.
+  \item \textbf{Creazione}: Un nuovo file viene scritto direttamente nell'\texttt{upperdir}.
+  \item \textbf{Modifica di un file esistente}: Se il container modifica anche \textbf{1 solo byte} di un file da 500 MB presente in un \texttt{lowerdir}, il kernel deve prima bloccare la scrittura, \textbf{copiare l'intero file da 500 MB} dal \texttt{lowerdir} all'\texttt{upperdir} (operazione di \texttt{copy\_up}), e poi applicare la modifica!
+  \item \textbf{Cancellazione}: Il file nel \texttt{lowerdir} non viene toccato (è immutabile); nell'\texttt{upperdir} viene creato uno speciale file \textbf{whiteout} che "maschera" il file sottostante nella vista \texttt{merged}.
+\end{itemize}
+
+\section{3. L'Architettura Interna del Motore Docker (Standard OCI)}
+
+Un errore comune è pensare che Docker sia un singolo programma monolitico. Nelle versioni moderne, Docker è stato scomposto in componenti modulari conformi agli standard della \textbf{Open Container Initiative (OCI)} (\textit{Image Spec} e \textit{Runtime Spec}).
+
+\subsection{Perché questa architettura disaccoppiata è geniale (Vista System Designer)}
+
+\begin{enumerate}
+  \item **\texttt{docker} (CLI)**: È solo un client stateless che parla HTTP/REST sul socket Unix \texttt{/var/run/docker.sock} (o via TCP con TLS).
+  \item **\texttt{dockerd} (Docker Daemon)**: Gestisce l'esperienza ad alto livello (orchestrare il networking locale, i volumi, l'API compatibile con Docker, l'integrazione con BuildKit).
+  \item **\texttt{containerd}\textbf{: È il vero gestore del ciclo di vita dei container (lo stesso identico demone usato direttamente da }Kubernetes** tramite l'interfaccia CRI, senza passare per \texttt{dockerd}!).
+  \item **\texttt{runc} (Low-level OCI Runtime)**: È un binario CLI leggero scritto in Go che legge un file \texttt{config.json} (la specifica OCI del container), configura con il kernel Linux i \texttt{namespaces}, i \texttt{cgroups}, le \texttt{capabilities} e \texttt{pivot\_root}, avvia il processo del container, **e poi termina (\texttt{runc} non resta in esecuzione!)**.
+  \item **\texttt{containerd-shim} (Il pezzo chiave per l'affidabilità)**: Quando \texttt{runc} termina dopo aver avviato il tuo container, chi diventa il processo padre (parent process) del tuo container sull'host? **\texttt{containerd-shim}*\textit{! } \textbf{Perché esiste lo shim?} * Mantiene aperti i file descriptor \texttt{stdin}/\texttt{stdout}/\texttt{stderr} del container anche se \texttt{dockerd} o \texttt{containerd} vengono riavviati. \textit{ Raccoglie l'exit status del processo PID 1 del container e fa il }reaping\textit{ di eventuali processi se necessario. } **Daemonless Container Execution (\texttt{live-restore})**: Puoi aggiornare o riavviare \texttt{dockerd} e \texttt{containerd} sul server di produzione \textbf{senza uccidere i container in esecuzione}, perché i container sono figli dei rispettivi processi \texttt{containerd-shim}, non di \texttt{dockerd}!
+\end{enumerate}
+
+\section{4. Ciclo di Vita di un Container e Anatomia di una Chiamata \texttt{docker run}}
+
+Cosa succede esattamente, passo dopo passo, quando esegui:
+
+\begin{lstlisting}
+docker run -d --name api-server -p 8080:8000 --memory="512m" --cpus="1.0" myorg/api:1.2.0
+\end{lstlisting}
+
+\begin{enumerate}
+  \item \textbf{Parsing \& API Call}: La CLI \texttt{docker} traduce i flag in un payload JSON e invia \texttt{POST /containers/create} seguito da \texttt{POST /containers/\{id\}/start} a \texttt{/var/run/docker.sock}.
+  \item \textbf{Image Resolution \& Snapshot}: \texttt{dockerd} chiede a \texttt{containerd} se i layer dell'immagine \texttt{myorg/api:1.2.0} (identificati da hash crittografici immutabili \texttt{sha256:...}) sono presenti localmente. Se mancano, vengono scaricati dal Registry, decompressi e montati come \texttt{lowerdir} tramite lo snapshotter \texttt{overlay2}, aggiungendo un nuovo \texttt{upperdir} scrivibile.
+  \item **Network Sandbox Setup (\texttt{libnetwork})**: \texttt{dockerd} crea un network namespace, istanzia una coppia di cavi virtuali (\texttt{veth pair}), collega un capo al bridge \texttt{docker0} sull'host e l'altro dentro il container come \texttt{eth0}, assegna un IP dalla subnet privata (es. \texttt{172.17.0.2}) e inserisce una regola \texttt{DNAT} in \texttt{iptables} per redirigere la porta \texttt{8080} dell'host verso \texttt{172.17.0.2:8000}.
+  \item \textbf{OCI Bundle Generation}: Viene generato un file \texttt{config.json} conforme alla specifica OCI che descrive il comando da lanciare, le variabili d'ambiente, i mount point, i namespaces, e i limiti del cgroup (\texttt{memory.max = 536870912}, \texttt{cpu.max = 100000 100000}).
+  \item **Shim \& \texttt{runc} Execution**: \texttt{containerd} avvia \texttt{containerd-shim}, che invoca \texttt{runc}. \texttt{runc} chiama le syscall del kernel Linux, esegue \texttt{execve()} sul binario dell'applicazione e termina, lasciando il processo sotto il controllo dello shim.
+\end{enumerate}
+
+\section{5. Laboratorio Rapido di Verifica (Da eseguire nel Terminale)}
+
+Puoi toccare con mano questi concetti eseguendo questi comandi di ispezione:
+
+\begin{lstlisting}
+# 1. Avvia un container leggero con limiti cgroup espliciti
+docker run -d --name test-internals --memory="128m" --cpus="0.5" alpine sleep 3600
+
+# 2. Trova il vero PID del processo sull'HOST Linux
+HOST_PID=$(docker inspect --format '{{.State.Pid}}' test-internals)
+echo "PID sull'host: $HOST_PID (dentro il container e PID 1!)"
+
+# 3. Ispeziona i namespaces assegnati dal kernel a questo processo sull'host
+ls -l /proc/$HOST_PID/ns
+
+# 4. Verifica i limiti cgroup v2 applicati dentro il container
+docker exec test-internals cat /sys/fs/cgroup/memory.max
+# Output atteso: 134217728 (esattamente 128 * 1024 * 1024 byte!)
+
+docker exec test-internals cat /sys/fs/cgroup/cpu.max
+# Output atteso: 50000 100000 (50ms ogni 100ms = 0.5 CPU)
+
+# 5. Ispeziona i layer OverlayFS montati sull'host
+docker inspect --format '{{json .GraphDriver.Data}}' test-internals
+
+# Pulizia
+docker rm -f test-internals
+\end{lstlisting}
+
+\begin{profbox}{Nota Accademica}
+ \textbf{Prossimo Passo Pratico}: Vai anche a esplorare il **Lab 01 (\texttt{labs/lab01-internals-and-pid1/})** per vedere cosa succede al processo PID 1 quando riceve i segnali del kernel e come implementare il Graceful Shutdown.
+\end{profbox}
+
+
+\end{document}

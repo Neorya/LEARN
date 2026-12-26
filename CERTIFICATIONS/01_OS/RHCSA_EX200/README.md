@@ -103,3 +103,20 @@ Tipicamente:
 3. **Mai disabilitare SELinux o `firewalld`**: il grader controlla esplicitamente che `getenforce` restituisca `Enforcing` e che `firewalld` sia attivo. Disabilitarli causa il fallimento immediato di multipli obiettivi.
 4. **Usa la documentazione locale**: su RHEL 9 `man -k <parola>`, `man 5 fstab`, `man 5 auto.master`, `man semanage-fcontext`, `man podman-systemd.unit` e `man nmcli-examples` contengono esempi copiabili quasi alla lettera.
 5. **Riavvia entrambi i nodi 20 minuti prima della fine**: esegui `systemctl reboot` su `node1` e `node2`, poi verifica ogni singolo requisito (mountpoint con `df -h` e `swapon -s`, servizi con `systemctl is-active`, container con `podman ps`, porte con `ss -tulpn`, log persistenti con `journalctl --list-boots`).
+
+---
+
+<!-- UNIVERSITY_LECTURES_START -->
+## 🎓 Lezioni Universitarie (Dispense LaTeX→PDF & Slide Beamer 16:9)
+
+Ogni capitolo del corso dispone di **Dispensa Universitaria PDF** e **Slide Beamer 16:9 PDF** (con sorgenti `.tex` in `lezioni/<capitolo>/src_latex/`):
+
+| Lez. | Argomento | Appunti MD | Dispensa PDF | Slide Beamer 16:9 |
+| :---: | :--- | :---: | :---: | :---: |
+| **01** | Capitolo 01 — Strumenti Essenziali, Shell, Permessi e Bash Scripting | [MD](./docs/01_strumenti_essenziali_shell_e_script.md) | [Dispensa PDF](./lezioni/01_strumenti_essenziali_shell_e_script/dispensa_01_strumenti_essenziali_shell_e_script.pdf) | [Slide PDF](./lezioni/01_strumenti_essenziali_shell_e_script/slide_01_strumenti_essenziali_shell_e_script.pdf) |
+| **02** | Capitolo 02 — Gestione Sistemi, Processo di Boot, Systemd, Utenti e Scheduling | [MD](./docs/02_gestione_sistemi_systemd_boot_e_utenti.md) | [Dispensa PDF](./lezioni/02_gestione_sistemi_systemd_boot_e_utenti/dispensa_02_gestione_sistemi_systemd_boot_e_utenti.pdf) | [Slide PDF](./lezioni/02_gestione_sistemi_systemd_boot_e_utenti/slide_02_gestione_sistemi_systemd_boot_e_utenti.pdf) |
+| **03** | Capitolo 03 — Storage Locale, LVM, Filesystem, NFS e Autofs | [MD](./docs/03_storage_lvm_filesystem_e_autofs.md) | [Dispensa PDF](./lezioni/03_storage_lvm_filesystem_e_autofs/dispensa_03_storage_lvm_filesystem_e_autofs.pdf) | [Slide PDF](./lezioni/03_storage_lvm_filesystem_e_autofs/slide_03_storage_lvm_filesystem_e_autofs.pdf) |
+| **04** | Capitolo 04 — Networking, Firewalld, SELinux e Gestione Pacchetti DNF | [MD](./docs/04_networking_firewalld_selinux_e_dnf.md) | [Dispensa PDF](./lezioni/04_networking_firewalld_selinux_e_dnf/dispensa_04_networking_firewalld_selinux_e_dnf.pdf) | [Slide PDF](./lezioni/04_networking_firewalld_selinux_e_dnf/slide_04_networking_firewalld_selinux_e_dnf.pdf) |
+| **05** | Capitolo 05 — Container Rootless con Podman e Integrazione Systemd | [MD](./docs/05_container_rootless_podman_e_systemd.md) | [Dispensa PDF](./lezioni/05_container_rootless_podman_e_systemd/dispensa_05_container_rootless_podman_e_systemd.pdf) | [Slide PDF](./lezioni/05_container_rootless_podman_e_systemd/slide_05_container_rootless_podman_e_systemd.pdf) |
+| **06** | Deep Dive Tecnico RHEL 9 & Playbook Scenari d'Esame (RHCSA EX200) | [MD](./docs/99_DEEP_DIVE_TECNICO_E_SCENARI_ESAME.md) | [Dispensa PDF](./lezioni/99_DEEP_DIVE_TECNICO_E_SCENARI_ESAME/dispensa_99_DEEP_DIVE_TECNICO_E_SCENARI_ESAME.pdf) | [Slide PDF](./lezioni/99_DEEP_DIVE_TECNICO_E_SCENARI_ESAME/slide_99_DEEP_DIVE_TECNICO_E_SCENARI_ESAME.pdf) |
+<!-- UNIVERSITY_LECTURES_END -->

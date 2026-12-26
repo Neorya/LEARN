@@ -1,0 +1,250 @@
+\documentclass[11pt,a4paper]{article}
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage[italian]{babel}
+\usepackage{lmodern}
+\usepackage[margin=2.0cm, headheight=15pt]{geometry}
+\usepackage{xcolor}
+\usepackage[most]{tcolorbox}
+\usepackage{listings}
+\usepackage{fancyhdr}
+\usepackage{hyperref}
+\usepackage{booktabs}
+\usepackage{tabularx}
+\usepackage{array}
+\usepackage{enumitem}
+
+\definecolor{navy}{HTML}{0F172A}
+\definecolor{academicblue}{HTML}{1D4ED8}
+\definecolor{tealaccent}{HTML}{0F766E}
+\definecolor{warmorange}{HTML}{C2410C}
+\definecolor{dangerred}{HTML}{B91C1C}
+\definecolor{slate}{HTML}{334155}
+\definecolor{codebg}{HTML}{F8FAFC}
+\definecolor{bluebg}{HTML}{EFF6FF}
+\definecolor{tealbg}{HTML}{F0FDFA}
+\definecolor{warnbg}{HTML}{FFF7ED}
+\definecolor{redbg}{HTML}{FEF2F2}
+
+\hypersetup{colorlinks=true, linkcolor=academicblue, urlcolor=tealaccent}
+\lstset{
+    basicstyle=\ttfamily\footnotesize,
+    backgroundcolor=\color{codebg},
+    frame=single,
+    rulecolor=\color{slate!30},
+    breaklines=true,
+    columns=fullflexible,
+    keepspaces=true,
+    xleftmargin=4pt,
+    xrightmargin=4pt
+}
+
+\pagestyle{fancy}\fancyhf{}
+\fancyhead[L]{\textcolor{slate}{\small\textbf{ARM AAE --- Lezione 02}}}
+\fancyhead[R]{\textcolor{slate}{\small 02 --- Eccezioni, Interrupt \& NVIC}}
+\fancyfoot[C]{\textcolor{slate}{\small Accademia LEARN --- Pagina \thepage}}
+\renewcommand{\headrulewidth}{0.4pt}
+
+\newtcolorbox{defbox}[1]{colback=bluebg, colframe=academicblue, fonttitle=\bfseries, title={#1}, arc=3pt, boxrule=0.8pt, breakable}
+\newtcolorbox{profbox}[1]{colback=tealbg, colframe=tealaccent, fonttitle=\bfseries, title={#1}, arc=3pt, boxrule=0.8pt, breakable}
+\newtcolorbox{trapbox}[1]{colback=redbg, colframe=dangerred, fonttitle=\bfseries, title={#1}, arc=3pt, boxrule=0.8pt, breakable}
+
+\setlength{\parskip}{0.5em}
+\setlength{\parindent}{0pt}
+\setlist[itemize]{leftmargin=1.4em, itemsep=2pt, topsep=3pt}
+\setlist[enumerate]{leftmargin=1.6em, itemsep=2pt, topsep=3pt}
+
+\begin{document}
+
+\begin{tcolorbox}[colback=navy, colframe=navy, coltext=white, arc=4pt, boxrule=0pt, top=11pt, bottom=11pt, left=14pt, right=14pt]
+    {\small\texttt{ACCADEMIA LEARN --- CORSO UNIVERSITARIO: ARM AAE}}\\[0.25cm]
+    {\LARGE\bfseries Lezione 02: 02 --- Eccezioni, Interrupt \& NVIC}\\[0.25cm]
+    {\small\textcolor{cyan!70!white}{Dispensa Accademica \LaTeX/PDF $\bullet$ Sorgente: \texttt{docs/02\_eccezioni\_interrupt\_nvic.md}}}
+\end{tcolorbox}
+
+\tableofcontents
+\vspace{0.35cm}
+
+\begin{profbox}{Nota Accademica}
+\textbf{Peso d'esame:} 20\% | \textbf{Target:} Vector Table, NVIC, Priority Grouping, Tail-Chaining, Late Arrival, SysTick, Fault Handlers
+\end{profbox}
+
+\section{1. Modello delle Eccezioni Cortex-M e Vector Table}
+
+Su Cortex-M tutte le sorgenti asincrone (IRQ di periferiche) e sincrone (fault, SVC, SysTick) sono gestite in modo unificato dal \textbf{NVIC (Nested Vectored Interrupt Controller)}, strettamente accoppiato al core.
+
+\subsection{Struttura della Vector Table (Offset da \texttt{VTOR})}
+
+La Vector Table risiede di default all'indirizzo \texttt{0x0000\_0000} al reset e può essere rilocata (es. in RAM o per un bootloader) tramite il registro \texttt{SCB->VTOR} (allineato a potenza di 2 >= dimensione tabella, minimo 128 byte su Armv7-M).
+
+\par\vspace{4pt}
+{\footnotesize
+\begin{tabularx}{\textwidth}{>{\raggedright\arraybackslash}p{0.16\textwidth} >{\raggedright\arraybackslash}X >{\raggedright\arraybackslash}X >{\raggedright\arraybackslash}X >{\raggedright\arraybackslash}X}
+\toprule
+\textbf{Exc \#} & \textbf{IRQ \#} & \textbf{Nome Eccezione} & \textbf{Priorità} & \textbf{Tipo / Note} \\
+\midrule
+\texttt{0} & --- & \textbf{Initial MSP} & --- & Valore iniziale caricato in \texttt{SP} (\texttt{MSP}) al reset (\textbf{non} è codice!) \\
+\texttt{1} & --- & \textbf{Reset} & \texttt{-3} (fissa) & Entry point (\texttt{Reset\_Handler}), bit \texttt{[0] = 1} \\
+\texttt{2} & \texttt{-14} & \textbf{NMI} & \texttt{-2} (fissa) & Non-Maskable Interrupt (non mascherabile da \texttt{PRIMASK}/\texttt{FAULTMASK}) \\
+\texttt{3} & \texttt{-13} & \textbf{HardFault} & \texttt{-1} (fissa) & Tutte le classi di fault se i fault configurabili sono disabilitati o escalati \\
+\texttt{4} & \texttt{-12} & \textbf{MemManage} & Config. & Violazione MPU, fetch da regione XN (Execute Never) \\
+\texttt{5} & \texttt{-11} & \textbf{BusFault} & Config. & Errore su bus AHB (fetch/data abort, accesso a periferica non clockata) \\
+\texttt{6} & \texttt{-10} & \textbf{UsageFault} & Config. & Istruzione non definita, \texttt{INVSTATE}, divisione per 0, unaligned access \\
+\texttt{7} & \texttt{-9} & \textbf{SecureFault} & Config. & Solo Armv8-M con TrustZone-M (violazione transizione S/NS) \\
+\texttt{11} & \texttt{-5} & \textbf{SVCall} & Config. & Supervisor Call (\texttt{SVC \#imm}) --- system call RTOS \\
+\texttt{14} & \texttt{-2} & \textbf{PendSV} & Config. & Pendable Service --- usato dagli RTOS per il \textbf{context switch} (priorità più bassa) \\
+\texttt{15} & \texttt{-1} & \textbf{SysTick} & Config. & Timer di sistema 24-bit integrato nel core (tick RTOS) \\
+\texttt{16+} & \texttt{0..239} & \textbf{IRQ0..IRQ239} & Config. & Interrupt esterni di periferiche (fino a 240 su Armv7-M, 480 su Armv8-M) \\
+\bottomrule
+\end{tabularx}}
+\par\vspace{4pt}
+\section{2. Sequenza Hardware di Ingresso e Uscita (Stacking \& \texttt{EXC\_RETURN})}
+
+Uno dei punti di forza di Cortex-M è che \textbf{le ISR sono normali funzioni C} (\texttt{void TIM2\_IRQHandler(void)}): l'hardware salva e ripristina automaticamente i registri caller-saved (AAPCS).
+
+\subsection{Exception Entry (12 cicli su Cortex-M3/M4 senza FPU)}
+
+\begin{enumerate}
+  \item \textbf{Stacking:} l'hardware salva 8 registri (32 byte) sullo stack attivo (\texttt{MSP} o \texttt{PSP} in base a \texttt{CONTROL.SPSEL}):
+\end{enumerate}
+
+\begin{lstlisting}
+   Indirizzi alti
+   +-------------------+
+   | [Padding 4B opz.] |  <-- se SP non era allineato a 8-byte (xPSR bit[9] = 1)
+   |       xPSR        |  SP + 0x1C
+   |        PC         |  SP + 0x18  (Return Address)
+   |        LR         |  SP + 0x14
+   |        R12        |  SP + 0x10
+   |        R3         |  SP + 0x0C
+   |        R2         |  SP + 0x08
+   |        R1         |  SP + 0x04
+   |        R0         |  SP + 0x00  <-- Nuovo SP dopo stacking
+   +-------------------+
+   Indirizzi bassi
+\end{lstlisting}
+
+*(Con FPU attiva e \texttt{CONTROL.FPCA = 1}, lo stack frame esteso include anche \texttt{S0-S15} e \texttt{FPSCR}, per 104 byte totali; con \textbf{Lazy Stacking} abilitato in \texttt{FPCCR.LSPEN}, lo spazio viene riservato ma il salvataggio effettivo avviene solo se la ISR usa davvero la FPU).*
+
+\begin{enumerate}
+  \item \textbf{Vector Fetch:} in parallelo allo stacking (su bus separati I-Code/D-Code), la CPU legge l'indirizzo dell'handler dalla Vector Table.
+  \item \textbf{Aggiornamento Registri:} - \texttt{PC} = indirizzo dell'handler (bit \texttt{[0]} rimosso, \texttt{EPSR.T = 1}). - \texttt{IPSR} = numero dell'eccezione. - \texttt{SP} passa obbligatoriamente a \texttt{MSP} (Handler Mode). - \texttt{LR} viene caricato con un valore speciale chiamato **\texttt{EXC\_RETURN}**.
+\end{enumerate}
+
+\subsection{Valori Principali di \texttt{EXC\_RETURN} (Armv7-M)}
+
+Quando l'handler esegue \texttt{BX LR} (o \texttt{POP \{..., PC\}}), la CPU riconosce i bit alti \texttt{0xFFFF\_FFFx} e avvia l'\textbf{unstacking hardware}:
+
+\par\vspace{4pt}
+{\footnotesize
+\begin{tabularx}{\textwidth}{>{\raggedright\arraybackslash}p{0.20\textwidth} >{\raggedright\arraybackslash}p{0.22\textwidth} >{\raggedright\arraybackslash}p{0.24\textwidth} >{\raggedright\arraybackslash}X}
+\toprule
+\textbf{Valore \texttt{EXC\_RETURN}} & \textbf{Modalità di Ritorno} & \textbf{Stack Usato per Unstacking} & \textbf{Frame FPU} \\
+\midrule
+\texttt{0xFFFF\_FFF1} & Handler Mode (eccezione annidata) & \texttt{MSP} & Basic (8 reg) \\
+\texttt{0xFFFF\_FFF9} & Thread Mode & \texttt{MSP} & Basic (8 reg) \\
+\texttt{0xFFFF\_FFFD} & Thread Mode & \texttt{PSP} & Basic (8 reg) \\
+\texttt{0xFFFF\_FFE1} / \texttt{E9} / \texttt{ED} & Come sopra (Handler/MSP/PSP) & \texttt{MSP} / \texttt{PSP} & Extended (FPU) \\
+\bottomrule
+\end{tabularx}}
+\par\vspace{4pt}
+\section{3. NVIC Priority Grouping, Preemption e Subpriority}
+
+I registri di priorità NVIC (\texttt{NVIC->IP[n]}) sono a 8 bit, ma i produttori di silicio implementano solo gli \texttt{N} bit \textbf{più significativi} (es. STM32 implementa 4 bit \texttt{[7:4]} = 16 livelli \texttt{0..15}; i bit bassi \texttt{[3:0]} sono sempre letti \texttt{0} e ignorati in scrittura).
+
+Il campo \texttt{PRIGROUP} (bit \texttt{[10:8]} di \texttt{SCB->AIRCR}, scrivibile solo con chiave \texttt{VECTKEY = 0x05FA} nei bit \texttt{[31:16]}) suddivide gli 8 bit di priorità in:
+
+\begin{itemize}
+  \item \textbf{Group Priority (Preemption Priority):} determina se un'eccezione può interrompere (preempt) un'eccezione già in esecuzione.
+  \item \textbf{Subpriority:} NON causa preemption; risolve solo i pareggi (tie-breaker) quando due eccezioni con la stessa Group Priority sono pending contemporaneamente. Se hanno anche stessa Subpriority, vince l'\textbf{Exception Number più basso}.
+\end{itemize}
+
+\begin{lstlisting}
+// Configurazione CMSIS: 4 bit preemption (0..15), 0 bit subpriority
+NVIC_SetPriorityGrouping(3); // PRIGROUP = 3 -> split [7:4] group, [3:0] sub
+uint32_t encoded = NVIC_EncodePriority(NVIC_GetPriorityGrouping(), 2, 0);
+NVIC_SetPriority(USART1_IRQn, encoded);
+NVIC_EnableIRQ(USART1_IRQn);
+\end{lstlisting}
+
+\subsection{Mascheramento delle Eccezioni: \texttt{PRIMASK} vs \texttt{BASEPRI} vs \texttt{FAULTMASK}}
+
+\par\vspace{4pt}
+{\footnotesize
+\begin{tabularx}{\textwidth}{>{\raggedright\arraybackslash}p{0.20\textwidth} >{\raggedright\arraybackslash}p{0.22\textwidth} >{\raggedright\arraybackslash}p{0.24\textwidth} >{\raggedright\arraybackslash}X}
+\toprule
+\textbf{Registro} & \textbf{Istruzione Assembly / CMSIS} & \textbf{Effetto} & \textbf{Quando Usarlo} \\
+\midrule
+**\texttt{PRIMASK}** & \texttt{CPSID i} / \texttt{\_\_disable\_irq()} & Blocca tutte le eccezioni con priorità \texttt{>= 0} (lascia solo Reset, NMI, HardFault). & Sezioni critiche brevi bare-metal. \\
+**\texttt{BASEPRI}** & \texttt{MSR BASEPRI, R0} / \texttt{\_\_set\_BASEPRI(val)} & Blocca eccezioni con priorità **numericamente >= \texttt{val}** (\texttt{0} = disabilitato). & **RTOS (es. FreeRTOS \texttt{configMAX\_SYSCALL\_INTERRUPT\_PRIORITY})**: blocca IRQ RTOS lasciando attive ISR hard real-time ad alta priorità! \\
+**\texttt{FAULTMASK}** & \texttt{CPSID f} / \texttt{\_\_disable\_fault\_irq()} & Blocca anche \texttt{HardFault} (lascia solo Reset e NMI). Si \textbf{auto-azzera} all'uscita dall'handler. & Fault handler di sistema per evitare escalation ricorsive. \\
+\bottomrule
+\end{tabularx}}
+\par\vspace{4pt}
+\begin{profbox}{Nota Accademica}
+\textbf{Trappola d'esame}: In \texttt{BASEPRI}, se \texttt{PRIGROUP} usa 4 bit MSB (\texttt{[7:4]}), scrivere \texttt{BASEPRI = 5} (senza shift a sinistra di 4 bit) scrive \texttt{0x05}, i cui 4 bit MSB sono \texttt{0x0}, quindi \texttt{BASEPRI} viene letto come \texttt{0} (\textbf{nessun interrupt mascherato!}). Bisogna sempre shiftare: \texttt{\_\_set\_BASEPRI(5 << (8 - \_\_NVIC\_PRIO\_BITS))}.
+\end{profbox}
+
+\section{4. Ottimizzazioni Hardware NVIC: Tail-Chaining e Late Arrival}
+
+\begin{lstlisting}
+1. TAIL-CHAINING (ISR2 pending mentre ISR1 termina):
+   [ISR1] --(6 cicli, NO unstack/restack)--> [ISR2] --(Unstack)--> [Thread]
+   Risparmio: evita unstack (12 cicli) + stack (12 cicli) = 18 cicli risparmiati.
+
+2. LATE ARRIVAL (IRQ_Hi arriva mentre IRQ_Lo sta facendo Stacking):
+   IRQ_Lo arriva -> [Stacking 12 cicli] -> IRQ_Hi (prio maggiore) arriva al ciclo 5!
+   CPU completa lo stacking gia avviato, ma fa Vector Fetch di IRQ_Hi!
+   [Stacking] -> [ISR_Hi] --(Tail-Chain 6 cicli)--> [ISR_Lo] -> [Unstack]
+\end{lstlisting}
+
+\begin{itemize}
+  \item \textbf{Pop Preemption:} se arriva un IRQ ad alta priorità durante l'unstacking di una ISR precedente, la CPU interrompe l'unstacking e passa direttamente al nuovo handler senza ri-salvare lo stato già presente sullo stack.
+\end{itemize}
+
+\section{5. SysTick Timer}
+
+Timer down-counter a 24-bit integrato nel core Cortex-M (base address \texttt{0xE000\_E010}), indipendente dal vendor del silicio:
+
+\begin{itemize}
+  \item \texttt{SYST\_CSR} (Control \& Status): \texttt{ENABLE} (bit 0), \texttt{TICKINT} (bit 1), \texttt{CLKSOURCE} (bit 2: \texttt{1}=CPU clock, \texttt{0}=ref clock), \texttt{COUNTFLAG} (bit 16: \texttt{1} quando raggiunge 0, clear on read).
+  \item \texttt{SYST\_RVR} (Reload Value): valore a 24-bit (\texttt{0x000001}..\texttt{0xFFFFFF}). Per un tick ogni \texttt{N} cicli di clock, impostare \texttt{RVR = N - 1} (perché conta \texttt{RVR -> 0} e al ciclo successivo ricarica \texttt{RVR}).
+  \item \texttt{SYST\_CVR} (Current Value): scrivere \textbf{qualsiasi valore} azzera \texttt{CVR} e pulisce \texttt{COUNTFLAG}.
+\end{itemize}
+
+\section{6. Fault Handlers e Analisi Post-Mortem}
+
+Di default al reset, \texttt{MemManage}, \texttt{BusFault} e \texttt{UsageFault} sono \textbf{disabilitati} in \texttt{SCB->SHCSR} (bit 16, 17, 18): qualsiasi errore viene quindi **escalato a \texttt{HardFault}**.
+
+\subsection{Registri di Diagnostica SCB (\texttt{0xE000\_ED28})}
+
+\begin{itemize}
+  \item **\texttt{SCB->HFSR} (HardFault Status Register):**
+  \item Bit 30 \texttt{FORCED}: \texttt{1} se il HardFault è un'escalation da un fault configurabile (es. disabilitato o avvenuto in un handler con priorità uguale/maggiore).
+  \item Bit 1 \texttt{VECTTBL}: errore di bus durante la lettura della Vector Table.
+  \item **\texttt{SCB->CFSR} (Configurable Fault Status Register, 32-bit):** composto da tre sottoregistri:
+  \item \texttt{MMFSR} (\texttt{[7:0]}): \texttt{IACCVIOL} (instruction fetch violation), \texttt{DACCVIOL} (data access violation), \texttt{MMARVALID} (bit 7 = \texttt{1} -> \texttt{SCB->MMFAR} contiene l'indirizzo esatto del fault).
+  \item \texttt{BFSR} (\texttt{[15:8]}): \texttt{IBUSERR}, \texttt{PRECISERR} (errore sincrono, \texttt{PC} sullo stack è l'istruzione colpevole, \texttt{BFARVALID} valido), \texttt{IMPRECISERR} (errore asincrono dovuto al write buffer: \texttt{PC} sullo stack può essere qualche istruzione più avanti! Per renderlo preciso in debug, impostare \texttt{SCB->ACTLR.DISDEFWBUF = 1}).
+  \item \texttt{UFSR} (\texttt{[31:16]}): \texttt{UNDEFINSTR}, \texttt{INVSTATE} (es. Thumb bit = 0), \texttt{INVPC} (\texttt{EXC\_RETURN} invalido), \texttt{UNALIGNED}, \texttt{DIVBYZERO} (richiede \texttt{SCB->CCR.DIV\_0\_TRP = 1}).
+\end{itemize}
+
+\subsection{Snippet Reale: HardFault Trampoline per Estrarre lo Stack Frame}
+
+\begin{lstlisting}
+__attribute__((naked)) void HardFault_Handler(void) {
+    __asm volatile (
+        "TST LR, #4            \n" // Bit 2 di EXC_RETURN: 0=MSP, 1=PSP
+        "ITE EQ                \n"
+        "MRSEQ R0, MSP         \n" // R0 = puntatore allo stack frame
+        "MRSNE R0, PSP         \n"
+        "B HardFault_Dump_C    \n" // Chiama handler C passando R0
+    );
+}
+\end{lstlisting}
+
+\begin{profbox}{Nota Accademica}
+\textbf{Trappola d'esame}: Un \texttt{IMPRECISERR} in \texttt{BFSR} significa che \texttt{BFARVALID} è **\texttt{0}** e il registro \texttt{SCB->BFAR} \textbf{non} contiene l'indirizzo del fault! Inoltre, i bit di stato in \texttt{CFSR} e \texttt{HFSR} sono \textbf{Write-1-to-Clear (W1C)}: per azzerarli bisogna scrivere \texttt{1} nei bit attivi (\texttt{SCB->CFSR = SCB->CFSR;}), non \texttt{0}.
+\end{profbox}
+
+
+\end{document}

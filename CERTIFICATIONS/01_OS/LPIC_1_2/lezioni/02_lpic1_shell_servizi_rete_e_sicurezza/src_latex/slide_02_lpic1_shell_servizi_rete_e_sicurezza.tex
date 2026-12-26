@@ -1,0 +1,425 @@
+\documentclass[aspectratio=169,10pt]{beamer}
+\usetheme{Madrid}
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage[italian]{babel}
+\usepackage{lmodern}
+\usepackage{booktabs}
+\usepackage{tabularx}
+\usepackage{array}
+\usepackage{xcolor}
+\usepackage{listings}
+
+\definecolor{navy}{HTML}{0F172A}
+\definecolor{academicblue}{HTML}{1D4ED8}
+\definecolor{tealaccent}{HTML}{0F766E}
+\definecolor{warmorange}{HTML}{C2410C}
+\definecolor{softbg}{HTML}{F1F5F9}
+
+\setbeamercolor{palette primary}{bg=navy,fg=white}
+\setbeamercolor{palette secondary}{bg=academicblue,fg=white}
+\setbeamercolor{palette tertiary}{bg=tealaccent,fg=white}
+\setbeamercolor{structure}{fg=academicblue}
+\setbeamercolor{frametitle}{bg=navy,fg=white}
+\setbeamercolor{title}{bg=navy,fg=white}
+\setbeamercolor{block title}{bg=academicblue,fg=white}
+\setbeamercolor{block body}{bg=softbg,fg=black}
+\setbeamercolor{block title example}{bg=tealaccent,fg=white}
+\setbeamercolor{block title alerted}{bg=warmorange,fg=white}
+\setbeamertemplate{navigation symbols}{}
+
+\lstset{
+    basicstyle=\ttfamily\scriptsize,
+    backgroundcolor=\color{softbg},
+    frame=single,
+    rulecolor=\color{navy!25},
+    breaklines=true,
+    columns=fullflexible
+}
+
+\title[LPIC 1 2 --- Lez. 02]{Lezione 02: 02 --- LPIC-1 (102-500): Shell, Scripting, SQL, Servizi di Sistema, Rete e Sicurezza}
+\subtitle{Corso Universitario --- LPIC 1 2}
+\author[Accademia LEARN]{Accademia LEARN}
+\institute[LEARN]{Materiale Didattico Ufficiale}
+\date{A.A. 2026/2027}
+
+\begin{document}
+
+\begin{frame}
+    \titlepage
+\end{frame}
+
+\begin{frame}{Agenda della Lezione 02}
+    \begin{enumerate}
+        \item 1. Ambiente Shell, Bash Scripting e SQL (Topic 105)
+        \item 2. Interfacce Grafiche e Accessibilità (Topic 106)
+        \item 3. Compiti Amministrativi: Utenti, Scheduling e Localizzazione (Topic 107)
+        \item 4. Servizi Essenziali di Sistema (Topic 108)
+        \item 5. Fondamenti di Rete TCP/IP (Topic 109 --- Peso 14!)
+        \item 6. Sicurezza Host, SSH e GPG (Topic 110)
+        \item 7. Trappole d'Esame LPI (102-500)
+    \end{enumerate}
+\end{frame}
+
+\begin{frame}[fragile,allowframebreaks]{Inquadramento e Obiettivi}
+Questo capitolo copre integralmente i \textbf{Topic 105, 106, 107, 108, 109 e 110} dell'esame \textbf{LPIC-1 102-500}, con particolare attenzione agli script Bash, SQL base, gestione utenti/scheduling, servizi essenziali (\texttt{chrony}, \texttt{rsyslog}/\texttt{journald}, MTA, CUPS), subnetting IPv4/IPv6 e sicurezza host/crittografia.\par\smallskip
+\end{frame}
+
+\begin{frame}[fragile,allowframebreaks]{1. Ambiente Shell, Bash Scripting e SQL (Topic 105)}
+\medskip\textbf{\textcolor{academicblue}{1.1 File di Avvio della Shell Bash (Login vs Non-Login)}}\par\smallskip
+Capire \textbf{esattamente} quali file vengono caricati all'avvio di una shell è una delle domande più frequenti dell'esame 102-500:\par\smallskip
+\begin{itemize}
+  \item **\texttt{/etc/skel/}**: directory modello i cui file (\texttt{.bashrc}, \texttt{.profile}, \texttt{.bash\_logout}) vengono copiati nella home di ogni nuovo utente creato con \texttt{useradd -m}.
+  \item **\texttt{source file}\textbf{ (o }\texttt{. file}\textbf{): esegue i comandi di un file nel contesto della }shell corrente** (a differenza di \texttt{./file} che apre una subshell), rendendo subito effettive variabili e alias.
+  \item \textbf{Alias e Funzioni}: \texttt{alias ll='ls -laF'}, \texttt{unalias ll}. Le funzioni accettano parametri posizionali (\texttt{\$1}, \texttt{\$2}, \texttt{\$@}), gli alias no.
+\end{itemize}
+\medskip\textbf{\textcolor{academicblue}{1.2 Bash Scripting Completo (Topic 105.2)}}\par\smallskip
+\begin{itemize}
+  \item \textbf{Shebang}: \texttt{\#!/bin/bash} (o \texttt{\#!/usr/bin/env bash}) nella prima riga; lo script deve avere il bit \texttt{x} (\texttt{chmod +x script.sh}).
+  \item \textbf{Parametri Speciali}:
+  \item \texttt{\$0}: nome dello script.
+  \item \texttt{\$1}..\texttt{\$9}, \texttt{\$\{10\}}: argomenti posizionali.
+  \item \texttt{\$\#}: numero totale di argomenti.
+  \item \texttt{\$@} (preferito tra doppi apici \texttt{"\$@"}, preserva gli spazi di ciascun argomento) vs \texttt{\$*} (unisce in una singola stringa).
+  \item \texttt{\$?}: \textbf{exit status} dell'ultimo comando (\texttt{0} = successo, \texttt{1--255} = errore).
+  \item \texttt{\$\$}: PID della shell corrente; \texttt{\$!}: PID dell'ultimo processo avviato in background.
+  \item **Test e Condizioni (\texttt{test} / \texttt{[ ... ]} / \texttt{[[ ... ]]})**:
+  \item File: \texttt{-e} (esiste), \texttt{-f} (file regolare), \texttt{-d} (directory), \texttt{-r}/\texttt{-w}/\texttt{-x} (permessi), \texttt{-s} (dimensione > 0), \texttt{-L} (symlink).
+  \item Stringhe: \texttt{=}, \texttt{!=}, \texttt{-z} (vuota), \texttt{-n} (non vuota).
+  \item Numeri interi: \texttt{-eq}, \texttt{-ne}, \texttt{-lt}, \texttt{-le}, \texttt{-gt}, \texttt{-ge}.
+\end{itemize}
+\begin{lstlisting}
+#!/bin/bash
+set -euo pipefail
+
+BACKUP_DIR="${1:-/var/backups}"
+
+if [ ! -d "$BACKUP_DIR" ]; then
+    echo "Directory $BACKUP_DIR non trovata." >&2
+    exit 1
+fi
+
+for f in "$BACKUP_DIR"/*.conf; do
+    [ -e "$f" ] || continue
+    case "$f" in
+        *.bak.conf) echo "Salto backup: $f" ;;
+        *)          echo "Elaboro: $f" ;;
+    esac
+# ...
+\end{lstlisting}
+\medskip\textbf{\textcolor{academicblue}{1.3 Fondamenti di SQL (Topic 105.3)}}\par\smallskip
+LPI verifica la conoscenza dei comandi SQL standard (ANSI SQL, compatibile con MariaDB/MySQL, PostgreSQL, SQLite):\par\smallskip
+\par\vspace{4pt}
+{\scriptsize
+\begin{tabularx}{\textwidth}{>{\raggedright\arraybackslash}p{0.32\textwidth} >{\raggedright\arraybackslash}X}
+\toprule
+\textbf{Categoria} & \textbf{Comandi e Clausole Chiave} \\
+\midrule
+\textbf{Interrogazione (DQL)} & \texttt{SELECT}, \texttt{DISTINCT}, \texttt{FROM}, \texttt{WHERE}, \texttt{AND}/\texttt{OR}, \texttt{LIKE}, \texttt{ORDER BY ... ASC/DESC}, \texttt{GROUP BY}, \texttt{HAVING}, \texttt{LIMIT} \\
+\textbf{Join} & \texttt{INNER JOIN}, \texttt{LEFT JOIN}, \texttt{RIGHT JOIN} su chiave (\texttt{ON a.id = b.user\_id}) \\
+\textbf{Manipolazione (DML)} & \texttt{INSERT INTO tabella (col1, col2) VALUES (v1, v2);}, \texttt{UPDATE tabella SET col1=v1 WHERE id=5;}, \texttt{DELETE FROM tabella WHERE id=5;} \\
+\textbf{Aggregazione} & \texttt{COUNT(*)}, \texttt{SUM()}, \texttt{AVG()}, \texttt{MIN()}, \texttt{MAX()} \\
+\bottomrule
+\end{tabularx}}
+\par\vspace{4pt}
+\begin{lstlisting}
+-- Esempio classico d'esame: conteggio ordini per dipartimento filtrando il gruppo
+SELECT d.nome, COUNT(o.id) AS totale_ordini
+FROM dipartimenti d
+INNER JOIN ordini o ON d.id = o.dip_id
+WHERE o.stato = 'COMPLETATO'
+GROUP BY d.nome
+HAVING COUNT(o.id) > 5
+ORDER BY totale_ordini DESC;
+\end{lstlisting}
+\begin{exampleblock}{Nota Accademica}
+\textbf{Regola chiave:} \texttt{WHERE} filtra le \textbf{righe prima} del raggruppamento; \texttt{HAVING} filtra i \textbf{gruppi dopo} \texttt{GROUP BY}.
+\end{exampleblock}
+\end{frame}
+
+\begin{frame}[fragile,allowframebreaks]{2. Interfacce Grafiche e Accessibilità (Topic 106)}
+\begin{itemize}
+  \item \textbf{Architettura X11}: modello client-server \textbf{invertito} rispetto all'intuizione comune: l'\textbf{X Server} (\texttt{Xorg}) gira sulla macchina locale che possiede monitor, tastiera e mouse; gli \textbf{X Client} sono le applicazioni grafiche (anche remote via \texttt{ssh -X}).
+  \item Variabile **\texttt{DISPLAY}**: formato \texttt{hostname:displaynumber.screennumber} (es. \texttt{:0.0} per locale).
+  \item Configurazione Xorg: \texttt{/etc/X11/xorg.conf} e frammenti modulari in \texttt{/etc/X11/xorg.conf.d/*.conf}.
+  \item Utility: \texttt{xdpyinfo} (info display), \texttt{xwininfo} (info finestra), \texttt{xrandr} (risoluzioni e multi-monitor), \texttt{xhost +} (controllo accessi legacy).
+  \item \textbf{Wayland}: protocollo moderno che sostituisce X11 eliminando il server centrale intermedio; il \textbf{compositor} gestisce direttamente input e rendering con maggiore isolamento di sicurezza. Le app X11 legacy girano tramite \textbf{XWayland}.
+  \item \textbf{Display Manager}: gestisce il login grafico (\texttt{GDM} per GNOME, \texttt{SDDM} per KDE Plasma, \texttt{LightDM}).
+  \item \textbf{Accessibilità (Topic 106.3)}:
+  \item Screen reader: \textbf{Orca} (GNOME), \textbf{Emacspeak}, \textbf{BrlTTY} (display Braille).
+  \item Tastiera: \textit{Sticky Keys} (pressione sequenziale di Ctrl/Alt/Shift), \textit{Slow Keys}, \textit{Bounce Keys}, tastiera su schermo (\texttt{Onboard}).
+  \item Protocolli remoti: \textbf{VNC} (RFB, porta 5900+), \textbf{RDP} (\texttt{xrdp}, porta 3389), \textbf{SPICE} (KVM).
+\end{itemize}
+\end{frame}
+
+\begin{frame}[fragile,allowframebreaks]{3. Compiti Amministrativi: Utenti, Scheduling e Localizzazione (Topic 107)}
+\medskip\textbf{\textcolor{academicblue}{3.1 Gestione Utenti, Gruppi e File di Sistema (Topic 107.1 --- Peso 5!)}}\par\smallskip
+\medskip\textbf{\textcolor{academicblue}{I 4 file fondamentali degli account}}\par\smallskip
+\begin{enumerate}
+  \item **\texttt{/etc/passwd}** (leggibile da tutti, \texttt{644}): 7 campi separati da \texttt{:}: \texttt{username:x:UID:GID:GECOS(commento):home\_dir:login\_shell} - UID \texttt{0} = \texttt{root}; \texttt{1--999} = account di sistema (distro moderne, \texttt{1--499} legacy); \texttt{>= 1000} = utenti normali (\texttt{/etc/login.defs}). - Shell \texttt{/sbin/nologin} o \texttt{/bin/false} impedisce il login interattivo.
+  \item **\texttt{/etc/shadow}** (protetto, \texttt{640} o \texttt{600}, \texttt{root:shadow}): 9 campi: \texttt{username:hash\_password:lastchg:min:max:warn:inactive:expire:reserved} - Prefissi hash: \texttt{\$1\$} (MD5), \texttt{\$5\$} (SHA-256), **\texttt{\$6\$} (SHA-512)\textbf{, }\texttt{\$y\$} (yescrypt)**. - Account bloccato: \texttt{!} o \texttt{*} all'inizio del campo password.
+  \item **\texttt{/etc/group}**: \texttt{groupname:x:GID:user1,user2} (elenca i membri dei gruppi \textbf{supplementari}).
+  \item **\texttt{/etc/gshadow}**: password criptate e amministratori dei gruppi.
+\end{enumerate}
+\medskip\textbf{\textcolor{academicblue}{Comandi essenziali}}\par\smallskip
+\begin{lstlisting}
+# Creare utente con home (-m), shell (-s) e gruppi supplementari (-G)
+useradd -m -s /bin/bash -G sudo,docker mario
+
+# Aggiungere un utente a un gruppo supplementare SENZA rimuovere gli altri (-aG!)
+usermod -aG wheel mario
+
+# Bloccare / sbloccare un account
+usermod -L mario   # oppure passwd -l mario
+usermod -U mario   # oppure passwd -u mario
+
+# Gestione scadenza password (chage)
+chage -l mario                     # Visualizza policy corrente
+chage -M 90 -W 7 -I 14 mario       # Max 90 gg, avviso 7 gg prima, inattivo dopo 14 gg
+chage -d 0 mario                   # Forza cambio password al prossimo login
+
+# Eliminare utente e relativa home/mail spool
+# ...
+\end{lstlisting}
+\medskip\textbf{\textcolor{academicblue}{3.2 Automazione Task: \texttt{cron}, \texttt{anacron}, \texttt{at} e \texttt{systemd.timer} (Topic 107.2)}}\par\smallskip
+\medskip\textbf{\textcolor{academicblue}{\texttt{cron}}}\par\smallskip
+Formato di una riga crontab (5 campi temporali + comando; nei file di sistema \texttt{/etc/crontab} e \texttt{/etc/cron.d/*} c'è un **6 campo \texttt{utente}** prima del comando!):\par\smallskip
+\begin{lstlisting}
+# min(0-59)  ora(0-23)  giorno_mese(1-31)  mese(1-12)  giorno_sett(0-7, 0 e 7=Dom)  comando
+  30         2          *                  *           1-5                           /usr/local/bin/ba...
+  */15       *          *                  *           *                             /usr/local/bin/ch...
+\end{lstlisting}
+\begin{itemize}
+  \item Comandi utente: \texttt{crontab -e} (modifica), \texttt{crontab -l} (elenca), \texttt{crontab -r} (elimina), \texttt{crontab -u mario -l} (root ispeziona mario). Le crontab utente sono salvate in \texttt{/var/spool/cron/crontabs/} (Debian) o \texttt{/var/spool/cron/} (RHEL).
+  \item Directory di sistema: \texttt{/etc/cron.hourly/}, \texttt{/etc/cron.daily/}, \texttt{/etc/cron.weekly/}, \texttt{/etc/cron.monthly/}, \texttt{/etc/cron.d/}.
+  \item **Controllo accessi (\texttt{/etc/cron.allow} e \texttt{/etc/cron.deny})**:
+  \item Se esiste **\texttt{/etc/cron.allow}**, solo gli utenti elencati lì possono usare cron (\texttt{/etc/cron.deny} viene ignorato).
+  \item Se \texttt{/etc/cron.allow} non esiste ma esiste \texttt{/etc/cron.deny}, tutti tranne quelli elencati possono usarlo.
+  \item Se non esiste nessuno dei due, di default solo \texttt{root} (o tutti a seconda della distro).
+  \item **\texttt{anacron}**: esegue job periodici mancati se la macchina era spenta (\texttt{/etc/anacrontab}: \texttt{period\_days delay\_min job-id command}).
+  \item **\texttt{at}\textbf{: esecuzione }una tantum** (\texttt{at 14:30 tomorrow}, \texttt{atq} elenca la coda, \texttt{atrm 3} rimuove; controllo accessi con \texttt{/etc/at.allow} e \texttt{/etc/at.deny}).
+\end{itemize}
+\medskip\textbf{\textcolor{academicblue}{\texttt{systemd.timer}}}\par\smallskip
+Alternativa moderna a \texttt{cron} che attiva una corrispondente unit \texttt{.service}:\par\smallskip
+\begin{lstlisting}
+# /etc/systemd/system/backup.timer
+[Unit]
+Description=Backup giornaliero
+
+[Timer]
+OnCalendar=*-*-* 02:30:00
+Persistent=true
+
+[Install]
+WantedBy=timers.target
+\end{lstlisting}
+\begin{itemize}
+  \item \texttt{systemctl list-timers --all}: elenca tutti i timer attivi e la prossima esecuzione.
+\end{itemize}
+\medskip\textbf{\textcolor{academicblue}{3.3 Localizzazione e Internazionalizzazione (Topic 107.3)}}\par\smallskip
+\begin{itemize}
+  \item \textbf{Timezone}: configurato tramite symlink **\texttt{/etc/localtime}** $\rightarrow$ \texttt{/usr/share/zoneinfo/Europe/Rome}, oppure tramite \texttt{timedatectl set-timezone Europe/Rome}, o per singolo processo con variabile \texttt{TZ="UTC" date}. Su Debian esiste anche \texttt{/etc/timezone}.
+  \item **Variabili \texttt{LC\_*} e \texttt{LANG}\textbf{ (ordine di precedenza decrescente): 1. }\texttt{LC\_ALL}\textbf{: sovrascrive }tutte** le altre variabili \texttt{LC\_*} e \texttt{LANG}. 2. Variabili specifiche: \texttt{LC\_CTYPE}, \texttt{LC\_NUMERIC}, \texttt{LC\_TIME}, \texttt{LC\_COLLATE} (ordinamento), \texttt{LC\_MONETARY}, \texttt{LC\_MESSAGES}. 3. **\texttt{LANG}**: fallback predefinito se la specifica \texttt{LC\_*} non è impostata.
+  \item \texttt{LC\_ALL=C} (o \texttt{POSIX}): forza output standard ASCII/inglese non localizzato (fondamentale negli script!).
+  \item **Conversione codifiche caratteri (\texttt{iconv})**:
+\end{itemize}
+\begin{lstlisting}
+  iconv -f ISO-8859-1 -t UTF-8 input.txt -o output_utf8.txt
+\end{lstlisting}
+\end{frame}
+
+\begin{frame}[fragile,allowframebreaks]{4. Servizi Essenziali di Sistema (Topic 108)}
+\medskip\textbf{\textcolor{academicblue}{4.1 Sincronizzazione dell'Ora (\texttt{NTP}, \texttt{chrony}, \texttt{systemd-timesyncd})}}\par\smallskip
+\begin{itemize}
+  \item \textbf{Hardware Clock (RTC)} vs \textbf{System Clock (Kernel)}:
+  \item \texttt{hwclock --show}, \texttt{hwclock --systohc} (copia ora di sistema su RTC), \texttt{hwclock --hctosys}.
+  \item Best practice Linux: tenere l'RTC in \textbf{UTC}.
+  \item \textbf{NTP (porta UDP 123)}:
+  \item \texttt{ntpd}: \texttt{/etc/ntp.conf} (\texttt{server}, \texttt{pool}, \texttt{driftfile}), verifica con **\texttt{ntpq -p}** (\texttt{*} indica il peer sincronizzato).
+  \item \texttt{chronyd} (moderno, veloce anche su connessioni intermittenti): \texttt{/etc/chrony/chrony.conf} o \texttt{/etc/chrony.conf}, verifica con **\texttt{chronyc tracking}\textbf{ e }\texttt{chronyc sources -v}**.
+  \item \texttt{systemd-timesyncd}: client SNTP leggero (\texttt{/etc/systemd/timesyncd.conf}), verifica con \texttt{timedatectl status}.
+\end{itemize}
+\medskip\textbf{\textcolor{academicblue}{4.2 System Logging (\texttt{rsyslog}, \texttt{logrotate}, \texttt{systemd-journald})}}\par\smallskip
+\begin{itemize}
+  \item \textbf{Syslog} usa coppie **\texttt{facility.severity}**:
+  \item \textit{Facilities}: \texttt{auth}, \texttt{authpriv}, \texttt{cron}, \texttt{daemon}, \texttt{kern}, \texttt{mail}, \texttt{syslog}, \texttt{user}, \texttt{local0}--\texttt{local7}.
+  \item \textit{Severities} (dalla più grave 0 alla meno grave 7): \texttt{emerg} (0), \texttt{alert} (1), \texttt{crit} (2), \texttt{err} (3), \texttt{warning} (4), \texttt{notice} (5), \texttt{info} (6), \texttt{debug} (7).
+  \item Configurazione \texttt{/etc/rsyslog.conf} e \texttt{/etc/rsyslog.d/*.conf}:
+\end{itemize}
+\begin{lstlisting}
+    authpriv.*                  /var/log/secure
+    mail.err                    /var/log/mail.err
+    *.info;mail.none;authpriv.none  /var/log/messages
+    *.*                         @@192.168.1.10:514   # @@ = TCP, @ = UDP
+\end{lstlisting}
+\begin{itemize}
+  \item \texttt{logger -p local0.err "Messaggio di test"}: invia un log manuale a syslog.
+  \item **\texttt{logrotate}**: \texttt{/etc/logrotate.conf} e \texttt{/etc/logrotate.d/*} (direttive: \texttt{daily}/\texttt{weekly}, \texttt{rotate 4}, \texttt{compress}, \texttt{delaycompress}, \texttt{missingok}, \texttt{notifempty}, \texttt{create 640 root adm}, \texttt{postrotate ... endscript}).
+  \item **\texttt{systemd-journald}\textbf{: log binari indicizzati configurati in }\texttt{/etc/systemd/journald.conf}** (\texttt{Storage=persistent} salva in \texttt{/var/log/journal/}; \texttt{volatile} salva in \texttt{/run/log/journal/}).
+\end{itemize}
+\begin{lstlisting}
+  journalctl -u nginx.service -p err --since "2 hours ago"
+  journalctl -f                      # Follow in tempo reale
+  journalctl --disk-usage            # Spazio occupato
+  journalctl --vacuum-size=200M      # Pulisce vecchi log fino a 200 MB
+\end{lstlisting}
+\medskip\textbf{\textcolor{academicblue}{4.3 Mail Transfer Agent (MTA) Base e Stampa CUPS}}\par\smallskip
+\begin{itemize}
+  \item \textbf{MTA principali}: Postfix (default moderno), Exim, Sendmail.
+  \item Comandi compatibili su tutti gli MTA:
+  \item \texttt{/etc/aliases}: mappa alias locali (es. \texttt{root: admin@esempio.it}); dopo ogni modifica **eseguire obbligatoriamente \texttt{newaliases}**!
+  \item \texttt{\textasciitilde{}/.forward}: inoltro personale per singolo utente.
+  \item **\texttt{mailq}** (o \texttt{postqueue -p}): mostra la coda delle email in attesa di consegna.
+  \item \texttt{mail} / \texttt{mailx}: invio e lettura email da CLI.
+  \item \textbf{CUPS} (\textit{Common Unix Printing System}, porta \textbf{TCP 631}, interfaccia web \texttt{http://localhost:631}):
+  \item Configurazione: \texttt{/etc/cups/cupsd.conf} e \texttt{/etc/cups/printers.conf}.
+  \item Comandi stile System V: \texttt{lp -d stampante file.pdf}, \texttt{lpstat -p}, \texttt{cancel job\_id}.
+  \item Comandi stile BSD: \texttt{lpr -P stampante file.pdf}, \texttt{lpq}, \texttt{lprm job\_id}.
+  \item Abilitazione/disabilitazione: \texttt{cupsenable}, \texttt{cupsdisable}, \texttt{cupsaccept}, \texttt{cupsreject}.
+\end{itemize}
+\end{frame}
+
+\begin{frame}[fragile,allowframebreaks]{5. Fondamenti di Rete TCP/IP (Topic 109 --- Peso 14!)}
+\medskip\textbf{\textcolor{academicblue}{5.1 Indirizzamento IPv4, CIDR e Subnetting}}\par\smallskip
+\begin{itemize}
+  \item \textbf{Classi RFC 1918 (indirizzi privati non instradabili su Internet)}:
+  \item \texttt{10.0.0.0/8} (\texttt{10.0.0.0 -- 10.255.255.255})
+  \item \texttt{172.16.0.0/12} (\texttt{172.16.0.0 -- 172.31.255.255})
+  \item \texttt{192.168.0.0/16} (\texttt{192.168.0.0 -- 192.168.255.255})
+  \item \textbf{Formula host utilizzabili}: \$2\^{}\{(32 - \textbackslash{}text\{prefisso\})\} - 2\$ (meno indirizzo di rete e broadcast).
+  \item \texttt{/24} (\texttt{255.255.255.0}): 254 host.
+  \item \texttt{/25} (\texttt{255.255.255.128}): 126 host (blocchi da 128).
+  \item \texttt{/26} (\texttt{255.255.255.192}): 62 host (blocchi da 64).
+  \item \texttt{/27} (\texttt{255.255.255.224}): 30 host (blocchi da 32).
+  \item \texttt{/28} (\texttt{255.255.255.240}): 14 host (blocchi da 16).
+  \item \texttt{/30} (\texttt{255.255.255.252}): 2 host (link punto-punto).
+  \item \textbf{IPv6 (128 bit, 8 gruppi da 4 cifre esadecimali)}:
+\end{itemize}
+\medskip\textbf{\textcolor{academicblue}{5.2 Porte Well-Known da Conoscere a Memoria (\texttt{/etc/services})}}\par\smallskip
+\par\vspace{4pt}
+{\scriptsize
+\begin{tabularx}{\textwidth}{>{\raggedright\arraybackslash}p{0.16\textwidth} >{\raggedright\arraybackslash}X >{\raggedright\arraybackslash}X >{\raggedright\arraybackslash}X >{\raggedright\arraybackslash}X}
+\toprule
+\textbf{Porta} & \textbf{Protocollo} & \textbf{Servizio} & \textbf{Porta} & \textbf{Protocollo} \\
+\midrule
+\textbf{20/21} & TCP & FTP (data/control) & \textbf{123} & UDP \\
+\textbf{22} & TCP & SSH / SCP / SFTP & \textbf{143 / 993} & TCP \\
+\textbf{23} & TCP & Telnet & \textbf{161 / 162} & UDP \\
+\textbf{25} & TCP & SMTP & \textbf{389 / 636} & TCP \\
+\textbf{53} & UDP/TCP & DNS (query / zone transfer) & \textbf{443} & TCP \\
+\textbf{67/68} & UDP & DHCP (server/client) & \textbf{445} & TCP \\
+\textbf{80} & TCP & HTTP & \textbf{514} & UDP/TCP \\
+\textbf{110 / 995} & TCP & POP3 / POP3S & \textbf{631} & TCP/UDP \\
+\bottomrule
+\end{tabularx}}
+\par\vspace{4pt}
+\medskip\textbf{\textcolor{academicblue}{5.3 Configurazione di Rete, Troubleshooting e DNS Client}}\par\smallskip
+\begin{itemize}
+  \item **iproute2 (moderno, sostituisce \texttt{ifconfig}/\texttt{route}/\texttt{netstat})**:
+\end{itemize}
+\begin{lstlisting}
+  ip addr show                         # o: ip a
+  ip addr add 192.168.10.20/24 dev eth0
+  ip link set eth0 up
+  ip route show                        # o: ip r
+  ip route add default via 192.168.10.1
+  ss -tulnp                            # Socket TCP/UDP in ascolto, numerici, con PID/processo
+\end{lstlisting}
+\begin{itemize}
+  \item \textbf{NetworkManager}: \texttt{nmcli device status}, \texttt{nmcli con show}, \texttt{nmcli con mod eth0 ipv4.addresses 192.168.1.50/24}. Su Ubuntu moderno si usa \textbf{Netplan} (\texttt{/etc/netplan/*.yaml}, applicato con \texttt{netplan apply}). Su systemd puro: **\texttt{systemd-networkd}** (\texttt{/etc/systemd/network/*.network}).
+  \item \textbf{Risoluzione nomi client}:
+  \item \texttt{/etc/hosts}: mappatura statica \texttt{IP hostname alias}.
+  \item **\texttt{/etc/nsswitch.conf}**: definisce l'ordine di risoluzione (es. \texttt{hosts: files dns}).
+  \item **\texttt{/etc/resolv.conf}**: \texttt{nameserver 8.8.8.8}, \texttt{search corp.local}.
+  \item Tool diagnostici: \texttt{ping} / \texttt{ping6}, \texttt{traceroute} / \texttt{tracepath}, \texttt{mtr}, \texttt{dig}, \texttt{host}, \texttt{getent hosts esempio.it} (rispetta \texttt{nsswitch.conf}, a differenza di \texttt{dig} che interroga solo il DNS!), \texttt{nc} (\texttt{netcat}).
+\end{itemize}
+\end{frame}
+
+\begin{frame}[fragile,allowframebreaks]{6. Sicurezza Host, SSH e GPG (Topic 110)}
+\medskip\textbf{\textcolor{academicblue}{6.1 Audit e Hardening Locale (Topic 110.1 \& 110.2)}}\par\smallskip
+\begin{itemize}
+  \item Trovare tutti i file SUID/SGID sul sistema (vettori di privilege escalation):
+\end{itemize}
+\begin{lstlisting}
+  find / -type f \( -perm -4000 -o -perm -2000 \) 2>/dev/null
+\end{lstlisting}
+\begin{itemize}
+  \item **Limiti risorse utente (\texttt{/etc/security/limits.conf})**: gestiti da \texttt{pam\_limits.so} (es. \texttt{@developers hard nproc 200}, \texttt{* soft nofile 4096}). Verifica in shell con \texttt{ulimit -a}.
+  \item **\texttt{sudo} e \texttt{/etc/sudoers}\textbf{: modificare }SEMPRE\textbf{ con }\texttt{visudo}** (controlla la sintassi prima di salvare!). Sintassi: \texttt{utente HOST=(RUNAS\_USER:RUNAS\_GROUP) COMMANDS}.
+  \item **\texttt{/etc/nologin}\textbf{: se questo file esiste, impedisce il login a tutti gli utenti }tranne \texttt{root}** e ne mostra il contenuto come messaggio.
+  \item \textbf{TCP Wrappers} (servizi linkati a \texttt{libwrap}):
+  \item Ordine di valutazione: prima **\texttt{/etc/hosts.allow}\textbf{ (se matcha $\rightarrow$ consenti e fermati), poi }\texttt{/etc/hosts.deny}** (se matcha $\rightarrow$ nega), altrimenti consenti di default.
+  \item Esempio \texttt{/etc/hosts.allow}: \texttt{sshd: 192.168.1.0/24, 10.0.0.5}
+  \item Esempio \texttt{/etc/hosts.deny}: \texttt{ALL: ALL}
+  \item \textbf{Super-server}: \texttt{inetd} (\texttt{/etc/inetd.conf}), \texttt{xinetd} (\texttt{/etc/xinetd.conf} e \texttt{/etc/xinetd.d/}), e il sostituto moderno **\texttt{systemd.socket}** (socket activation).
+\end{itemize}
+\medskip\textbf{\textcolor{academicblue}{6.2 OpenSSH (Topic 110.3)}}\par\smallskip
+\begin{itemize}
+  \item Configurazione server: **\texttt{/etc/ssh/sshd\_config}** (client: \texttt{/etc/ssh/ssh\_config} e \texttt{\textasciitilde{}/.ssh/config}).
+  \item Direttive di hardening critiche in \texttt{/etc/ssh/sshd\_config}:
+\end{itemize}
+\begin{lstlisting}
+  Port 22
+  PermitRootLogin no
+  PasswordAuthentication no
+  PubkeyAuthentication yes
+  AllowUsers admin deploy
+  X11Forwarding no
+\end{lstlisting}
+\begin{itemize}
+  \item \textbf{Autenticazione a chiave pubblica}:
+\end{itemize}
+\begin{lstlisting}
+  ssh-keygen -t ed25519 -C "admin@workstation"
+  ssh-copy-id -i ~/.ssh/id_ed25519.pub admin@192.168.1.50
+  # Permessi OBBLIGATORI (altrimenti sshd rifiuta la chiave!):
+  # ~/.ssh -> 700, ~/.ssh/authorized_keys -> 600, chiave privata -> 600
+\end{lstlisting}
+\begin{itemize}
+  \item **\texttt{ssh-agent}\textbf{ e }\texttt{ssh-add}**: mantengono in memoria la chiave privata decifrata per evitare di reinserire la passphrase (\texttt{eval \$(ssh-agent -s) \&\& ssh-add \textasciitilde{}/.ssh/id\_ed25519}).
+  \item \textbf{Port Forwarding (Tunneling SSH)}:
+  \item \textit{Local forwarding} (\texttt{-L}): \texttt{ssh -L 8080:127.0.0.1:80 user@server} (espone la porta 80 del server sulla porta locale 8080).
+  \item \textit{Remote forwarding} (\texttt{-R}): \texttt{ssh -R 9000:127.0.0.1:3000 user@server} (espone la porta locale 3000 sulla porta 9000 del server remoto).
+  \item \textit{Dynamic SOCKS proxy} (\texttt{-D}): \texttt{ssh -D 1080 user@server}.
+\end{itemize}
+\medskip\textbf{\textcolor{academicblue}{6.3 Crittografia con GnuPG (\texttt{gpg})}}\par\smallskip
+\begin{itemize}
+  \item Crittografia asimmetrica (cifri con la \textbf{chiave pubblica} del destinatario; il destinatario decifra con la propria \textbf{chiave privata}; firmi con la tua \textbf{chiave privata}).
+\end{itemize}
+\begin{lstlisting}
+gpg --full-generate-key                        # Genera coppia di chiavi
+gpg --list-keys                                # Elenca chiavi pubbliche nel keyring (~/.gnupg/)
+gpg --armor --export alice@esempio.it > pub.asc
+gpg --import bob_pub.asc
+gpg --encrypt --recipient bob@esempio.it doc.txt       # Crea doc.txt.gpg
+gpg --decrypt doc.txt.gpg > doc.txt
+gpg --clearsign messaggio.txt                  # Firma leggibile inline
+gpg --detach-sign --armor file.tar.gz          # Firma separata (.asc)
+gpg --verify file.tar.gz.asc file.tar.gz
+\end{lstlisting}
+\end{frame}
+
+\begin{frame}[fragile,allowframebreaks]{7. Trappole d'Esame LPI (102-500)}
+\begin{enumerate}
+  \item **\texttt{usermod -G} senza \texttt{-a}**: eseguire \texttt{usermod -G docker mario} \textbf{rimuove} \texttt{mario} da tutti gli altri gruppi supplementari! Usare sempre **\texttt{usermod -aG}**.
+  \item **\texttt{/etc/cron.allow} vs \texttt{/etc/cron.deny}**: se \texttt{/etc/cron.allow} esiste (anche vuoto!), \texttt{/etc/cron.deny} viene completamente ignorato.
+  \item **\texttt{/etc/hosts.allow} ha precedenza su \texttt{/etc/hosts.deny}**: la prima regola che fa match vince; \texttt{ALL: ALL} in \texttt{hosts.deny} non blocca ciò che è stato autorizzato in \texttt{hosts.allow}.
+  \item **\texttt{newaliases} dimenticato**: modificare \texttt{/etc/aliases} non ha effetto finché non si ricostruisce il database \texttt{/etc/aliases.db} con \texttt{newaliases}.
+  \item **Permessi di \texttt{\textasciitilde{}/.ssh} e \texttt{authorized\_keys}**: se \texttt{\textasciitilde{}/.ssh} è \texttt{755} o \texttt{authorized\_keys} è \texttt{644} (scrivibile/leggibile dal gruppo o altri in \texttt{StrictModes yes}), \texttt{sshd} rifiuta silenziosamente il login a chiave.
+  \item **\texttt{dig} vs \texttt{/etc/hosts}**: \texttt{dig} e \texttt{nslookup} interrogano \textbf{solo} i server DNS in \texttt{/etc/resolv.conf} e ignorano \texttt{/etc/hosts}. Per testare la risoluzione completa secondo \texttt{/etc/nsswitch.conf} si usa \texttt{getent hosts}.
+  \item **\texttt{WHERE} vs \texttt{HAVING} in SQL**: non si possono usare funzioni di aggregazione (\texttt{COUNT}, \texttt{SUM}, \texttt{AVG}) nella clausola \texttt{WHERE}; vanno messe in \texttt{HAVING}.
+  \item **\texttt{LC\_ALL} sovrascrive tutto**: se \texttt{LANG=it\_IT.UTF-8} ma \texttt{LC\_ALL=C}, vince \texttt{C} su tutte le categorie.
+\end{enumerate}
+\end{frame}
+
+\begin{frame}{Riepilogo e Prossimi Passi}
+    \begin{exampleblock}{Metodo di Studio Universitario}
+        \begin{enumerate}
+            \item Rileggi la \textbf{Dispensa PDF} completa e gli appunti Markdown del capitolo.
+            \item Esegui i laboratori pratici nella cartella \texttt{labs/} del corso.
+            \item Mettiti alla prova con i quesiti in \texttt{exam\_prep/} (se presenti) e consulta i testi in \texttt{BOOKS\_FREE\_PDF/}.
+        \end{enumerate}
+    \end{exampleblock}
+\end{frame}
+
+\end{document}

@@ -1,0 +1,542 @@
+\documentclass[11pt,a4paper]{article}
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage[italian]{babel}
+\usepackage{lmodern}
+\usepackage[margin=2.0cm, headheight=15pt]{geometry}
+\usepackage{xcolor}
+\usepackage[most]{tcolorbox}
+\usepackage{listings}
+\usepackage{fancyhdr}
+\usepackage{hyperref}
+\usepackage{booktabs}
+\usepackage{tabularx}
+\usepackage{array}
+\usepackage{enumitem}
+
+\definecolor{navy}{HTML}{0F172A}
+\definecolor{academicblue}{HTML}{1D4ED8}
+\definecolor{tealaccent}{HTML}{0F766E}
+\definecolor{warmorange}{HTML}{C2410C}
+\definecolor{dangerred}{HTML}{B91C1C}
+\definecolor{slate}{HTML}{334155}
+\definecolor{codebg}{HTML}{F8FAFC}
+\definecolor{bluebg}{HTML}{EFF6FF}
+\definecolor{tealbg}{HTML}{F0FDFA}
+\definecolor{warnbg}{HTML}{FFF7ED}
+\definecolor{redbg}{HTML}{FEF2F2}
+
+\hypersetup{colorlinks=true, linkcolor=academicblue, urlcolor=tealaccent}
+\lstset{
+    basicstyle=\ttfamily\footnotesize,
+    backgroundcolor=\color{codebg},
+    frame=single,
+    rulecolor=\color{slate!30},
+    breaklines=true,
+    columns=fullflexible,
+    keepspaces=true,
+    xleftmargin=4pt,
+    xrightmargin=4pt
+}
+
+\pagestyle{fancy}\fancyhf{}
+\fancyhead[L]{\textcolor{slate}{\small\textbf{RHCSA EX200 --- Lezione 01}}}
+\fancyhead[R]{\textcolor{slate}{\small Capitolo 01 --- Strumenti Essenziali, Shell, Permessi e B...}}
+\fancyfoot[C]{\textcolor{slate}{\small Accademia LEARN --- Pagina \thepage}}
+\renewcommand{\headrulewidth}{0.4pt}
+
+\newtcolorbox{defbox}[1]{colback=bluebg, colframe=academicblue, fonttitle=\bfseries, title={#1}, arc=3pt, boxrule=0.8pt, breakable}
+\newtcolorbox{profbox}[1]{colback=tealbg, colframe=tealaccent, fonttitle=\bfseries, title={#1}, arc=3pt, boxrule=0.8pt, breakable}
+\newtcolorbox{trapbox}[1]{colback=redbg, colframe=dangerred, fonttitle=\bfseries, title={#1}, arc=3pt, boxrule=0.8pt, breakable}
+
+\setlength{\parskip}{0.5em}
+\setlength{\parindent}{0pt}
+\setlist[itemize]{leftmargin=1.4em, itemsep=2pt, topsep=3pt}
+\setlist[enumerate]{leftmargin=1.6em, itemsep=2pt, topsep=3pt}
+
+\begin{document}
+
+\begin{tcolorbox}[colback=navy, colframe=navy, coltext=white, arc=4pt, boxrule=0pt, top=11pt, bottom=11pt, left=14pt, right=14pt]
+    {\small\texttt{ACCADEMIA LEARN --- CORSO UNIVERSITARIO: RHCSA EX200}}\\[0.25cm]
+    {\LARGE\bfseries Lezione 01: Capitolo 01 --- Strumenti Essenziali, Shell, Permessi e Bash Scripting}\\[0.25cm]
+    {\small\textcolor{cyan!70!white}{Dispensa Accademica \LaTeX/PDF $\bullet$ Sorgente: \texttt{docs/01\_strumenti\_essenziali\_shell\_e\_script.md}}}
+\end{tcolorbox}
+
+\tableofcontents
+\vspace{0.35cm}
+
+Questo capitolo copre i primi due domini ufficiali dell'esame \textbf{RHCSA EX200}: \textit{Understand and use essential tools} e \textit{Create simple shell scripts}. Anche se molti candidati sottovalutano questi argomenti ritenendoli "di base", la padronanza di I/O redirection, espressioni regolari, permessi speciali, ACL e scripting Bash è fondamentale sia per completare i task dedicati in pochi minuti, sia per evitare errori fatali in tutti gli altri domini dell'esame.
+
+\section{1. File Descriptor, Redirezione I/O e Pipe}
+
+\subsection{1.1 Architettura sotto il cofano}
+
+In Linux ogni processo avviato dal kernel riceve una tabella dei \textbf{File Descriptor (FD)} (visibile in \texttt{/proc/<PID>/fd/}). Per convenzione POSIX, i primi tre file descriptor sono aperti automaticamente dalla shell prima di eseguire il comando:
+
+\par\vspace{4pt}
+{\footnotesize
+\begin{tabularx}{\textwidth}{>{\raggedright\arraybackslash}p{0.20\textwidth} >{\raggedright\arraybackslash}p{0.22\textwidth} >{\raggedright\arraybackslash}p{0.24\textwidth} >{\raggedright\arraybackslash}X}
+\toprule
+\textbf{FD} & \textbf{Nome POSIX} & \textbf{Dispositivo predefinito} & \textbf{Scopo} \\
+\midrule
+\texttt{0} & \textbf{stdin} (Standard Input) & Tastiera (\texttt{/dev/pts/N}) & Ingresso dati per il processo \\
+\texttt{1} & \textbf{stdout} (Standard Output) & Terminale (\texttt{/dev/pts/N}) & Output normale del comando \\
+\texttt{2} & \textbf{stderr} (Standard Error) & Terminale (\texttt{/dev/pts/N}) & Messaggi di errore e diagnostica \\
+\bottomrule
+\end{tabularx}}
+\par\vspace{4pt}
+\subsection{1.2 Operatori di Redirezione Essenziali}
+
+L'ordine di valutazione delle redirezioni in Bash è \textbf{da sinistra a destra} --- un dettaglio cruciale spesso fonte di errori.
+
+\par\vspace{4pt}
+{\footnotesize
+\begin{tabularx}{\textwidth}{>{\raggedright\arraybackslash}p{0.24\textwidth} >{\raggedright\arraybackslash}p{0.28\textwidth} >{\raggedright\arraybackslash}X}
+\toprule
+\textbf{Sintassi} & \textbf{Significato} & \textbf{Esempio} \\
+\midrule
+\texttt{>} & Sovrascrive (tronca) \texttt{stdout} nel file & \texttt{ls -l /etc > /tmp/etc.txt} \\
+\texttt{>>} & Appende \texttt{stdout} alla fine del file & \texttt{date >> /var/log/myjob.log} \\
+\texttt{2>} & Redirige solo \texttt{stderr} (sovrascrive) & \texttt{find / -name "*.conf" 2> /dev/null} \\
+\texttt{2>>} & Appende solo \texttt{stderr} & \texttt{tar -czf bkp.tar.gz /etc 2>> /tmp/err.log} \\
+\texttt{\&>} o \texttt{> file 2>\&1} & Redirige \textbf{sia} \texttt{stdout} \textbf{sia} \texttt{stderr} nello stesso file & \texttt{dnf update -y \&> /tmp/update.log} \\
+\texttt{<} & Usa il file come \texttt{stdin} & \texttt{sort < /tmp/nomi.txt} \\
+\texttt{<<EOF} & \textit{Here-document} (input multi-riga fino al delimitatore) & \texttt{cat <<'EOF' > /etc/motd} \\
+\texttt{<<< "testo"} & \textit{Here-string} (passa una stringa come \texttt{stdin}) & \texttt{bc <<< "1024 * 5"} \\
+\bottomrule
+\end{tabularx}}
+\par\vspace{4pt}
+\begin{trapbox}{Attenzione \& Trappola di Produzione}
+**Differenza critica tra \texttt{> file 2>\&1} e \texttt{2>\&1 > file}**:
+
+- \texttt{cmd > file 2>\&1}: prima FD 1 viene puntato a \texttt{file}, poi FD 2 viene copiato da FD 1 (quindi entrambi vanno in \texttt{file}). \textbf{Corretto.}
+
+- \texttt{cmd 2>\&1 > file}: prima FD 2 viene puntato dove punta attualmente FD 1 (il terminale), poi FD 1 viene spostato su \texttt{file}. Risultato: \texttt{stderr} rimane sul terminale! \textbf{Errato} se volevi catturare entrambi nel file.
+\end{trapbox}
+
+\subsection{1.3 Pipe (\texttt{|}) e \texttt{tee}}
+
+La pipe (\texttt{|}) crea un buffer anonimo nel kernel collegando \texttt{stdout} (FD 1) del comando a sinistra con \texttt{stdin} (FD 0) del comando a destra. Per convogliare anche \texttt{stderr} nella pipe si usa \texttt{|\&} (abbreviazione Bash di \texttt{2>\&1 |}).
+
+Il comando \texttt{tee} legge da \texttt{stdin} e scrive contemporaneamente su \texttt{stdout} e su uno o più file:
+
+\begin{lstlisting}
+# Salva l'output sia a schermo che su file (usando -a per append)
+journalctl -u sshd --since today | tee -a /tmp/sshd_today.log | wc -l
+
+# Trucco fondamentale con sudo: la redirezione > viene eseguita dalla shell NON privilegiata!
+# ERRATO: sudo echo "vm.swappiness=10" > /etc/sysctl.d/99-swap.conf  (Permission denied!)
+# CORRETTO:
+echo "vm.swappiness=10" | sudo tee /etc/sysctl.d/99-swap.conf
+\end{lstlisting}
+
+\section{2. Espressioni Regolari, \texttt{grep}, \texttt{sed}, \texttt{awk} e Filtri di Testo}
+
+\subsection{2.1 Espressioni Regolari: BRE vs ERE}
+
+In Linux esistono due dialetti principali di regex usati dai tool GNU:
+
+\begin{itemize}
+  \item \textbf{BRE (Basic Regular Expressions)} --- default in \texttt{grep} e \texttt{sed}: caratteri come \texttt{+}, \texttt{?}, \texttt{|}, \texttt{(}, \texttt{)}, \texttt{\{}, \texttt{\}} sono letterali e vanno escapati (\texttt{\textbackslash{}+}, \texttt{\textbackslash{}|}, \texttt{\textbackslash{}( \textbackslash{})}).
+  \item \textbf{ERE (Extended Regular Expressions)} --- attivati con \texttt{grep -E} e \texttt{sed -E}: \texttt{+}, \texttt{?}, \texttt{|}, \texttt{()}, \texttt{\{n,m\}} sono metacaratteri nativi.
+\end{itemize}
+
+\par\vspace{4pt}
+{\footnotesize
+\begin{tabularx}{\textwidth}{>{\raggedright\arraybackslash}p{0.24\textwidth} >{\raggedright\arraybackslash}p{0.28\textwidth} >{\raggedright\arraybackslash}X}
+\toprule
+\textbf{Metacarattere} & \textbf{Significato} & \textbf{Esempio (\texttt{grep -E})} \\
+\midrule
+\texttt{\^{}} / \texttt{\$} & Inizio / fine riga & \texttt{\^{}root:} (righe che iniziano con \texttt{root:}) \\
+\texttt{.} & Qualsiasi singolo carattere (eccetto newline) & \texttt{r..t} (\texttt{root}, \texttt{r12t}) \\
+\texttt{*} / \texttt{+} / \texttt{?} & 0 o più / 1 o più / 0 o 1 occorrenze & \texttt{go+gle} (\texttt{gogle}, \texttt{google}) \\
+\texttt{[a-z0-9]} / \texttt{[\^{}\#]} & Classe di caratteri / classe negata & \texttt{\^{}[\^{}\#]} (righe che non iniziano con \texttt{\#}) \\
+\texttt{\{n,m\}} & Da \texttt{n} a \texttt{m} ripetizioni & \texttt{[0-9]\{1,3\}\textbackslash{}.[0-9]\{1,3\}} \\
+`\textbackslash{} & ` & Alternativa OR \\
+\texttt{\textbackslash{}<} / \texttt{\textbackslash{}>} o \texttt{\textbackslash{}b} & Confine di parola & \texttt{\textbackslash{}bstratis\textbackslash{}b} \\
+\bottomrule
+\end{tabularx}}
+\par\vspace{4pt}
+\subsection{2.2 \texttt{grep} nei Task d'Esame}
+
+Un task classicissimo EX200 chiede: *"Trova tutte le righe nel file \texttt{/usr/share/dict/words} che contengono la stringa \texttt{ich} (o che iniziano con \texttt{...}) e salvale in \texttt{/root/lines} nell'ordine originale senza righe vuote"*.
+
+\begin{lstlisting}
+# -i: case-insensitive | -v: inverti match | -n: numeri di riga | -r: ricorsivo | -E: ERE
+# Rimuove commenti (#) e righe vuote/solo spazi da un file di configurazione
+grep -Ev '^\s*(#|$)' /etc/ssh/sshd_config
+
+# Trova esattamente la parola "seismic" salvando nell'ordine originale
+grep 'seismic' /usr/share/dict/words > /root/wordlist
+
+# Conta solo le occorrenze (-c) o mostra solo i nomi file che matchano (-l)
+grep -rl "PermitRootLogin" /etc/ssh/
+\end{lstlisting}
+
+\subsection{2.3 \texttt{sed} (Stream Editor)}
+
+\texttt{sed} elabora il testo riga per riga in un \textit{pattern space} senza caricare l'intero file in memoria.
+
+\begin{lstlisting}
+# Sostituzione di tutte le occorrenze (g) su file in-place (-i) con backup (.bak)
+sed -i.bak 's/^SELINUX=permissive/SELINUX=enforcing/g' /etc/selinux/config
+
+# Usa un delimitatore diverso da '/' (es. '#' o '|') quando manipoli path
+sed -i 's|/var/www/html|/srv/www|g' /etc/httpd/conf/httpd.conf
+
+# Stampa solo le righe dalla 10 alla 20 (-n sopprime stampa automatica, p stampa)
+sed -n '10,20p' /etc/passwd
+
+# Elimina tutte le righe vuote o commentate
+sed -E '/^\s*(#|$)/d' /etc/chrony.conf
+\end{lstlisting}
+
+\subsection{2.4 \texttt{awk} e Utilità di Elaborazione (\texttt{cut}, \texttt{sort}, \texttt{uniq}, \texttt{tr}, \texttt{find})}
+
+\texttt{awk} tratta ogni riga come un record diviso in campi (\texttt{\$1}, \texttt{\$2}, ..., \texttt{\$NF} ultimo campo, \texttt{\$0} intera riga).
+
+\begin{lstlisting}
+# Estrae username ($1) e shell ($7) degli utenti con UID >= 1000 da /etc/passwd
+awk -F: '$3 >= 1000 && $3 < 65534 {print $1, $7}' /etc/passwd
+
+# Somma la dimensione in KB della colonna 5 dell'output di ls -l
+ls -l /var/log | awk '{sum += $5} END {print "Totale byte:", sum}'
+
+# cut, sort, uniq combinati: top 5 shell piu usate nel sistema
+cut -d: -f7 /etc/passwd | sort | uniq -c | sort -nr | head -n 5
+\end{lstlisting}
+
+Il comando **\texttt{find}*\textit{ è tra i più potenti e frequenti all'EX200 (es. }"Trova tutti i file di proprietà dell'utente \texttt{harry} e copiali in \texttt{/root/findresults} preservando i permessi"*):
+
+\begin{lstlisting}
+# Trova file regolari (-type f) di proprieta di harry e li copia preservando attributi (-a)
+mkdir -p /root/findresults
+find / -user harry -type f -exec cp -a {} /root/findresults/ \; 2>/dev/null
+
+# Trova file con bit SUID attivi (-perm /4000) piu grandi di 10M modificati negli ultimi 7 giorni
+find / -type f -perm /4000 -size +10M -mtime -7 2>/dev/null
+\end{lstlisting}
+
+\begin{profbox}{Nota del Professore}
+In \texttt{find -exec ... \{\} \textbackslash{};} il comando viene invocato una volta per ogni file; con \texttt{find -exec ... \{\} +} i file vengono raggruppati in poche invocazioni (più veloce, simile a \texttt{xargs}). Attenzione a usare \texttt{cp -a \{\} /dest/} con \texttt{\textbackslash{};} oppure \texttt{cp -a -t /dest/ \{\} +} (poiché \texttt{cp} vuole la destinazione alla fine se non usi \texttt{-t}).
+\end{profbox}
+
+\section{3. Editor \texttt{vim} --- Sopravvivenza e Produttività all'Esame}
+
+Su RHEL 9 \texttt{vim-enhanced} è l'editor di riferimento. Conoscere le modalità e pochi comandi risparmia decine di minuti:
+
+\begin{itemize}
+  \item \textbf{Modalità Normale} (\texttt{Esc}): navigazione, copia/incolla, cancellazione, ricerca.
+  \item \textbf{Modalità Inserimento} (\texttt{i}, \texttt{a}, \texttt{o}, \texttt{O}): scrittura testo.
+  \item \textbf{Modalità Visuale} (\texttt{v} caratteri, \texttt{V} righe, \texttt{Ctrl+v} blocco verticale per commentare 20 righe insieme con \texttt{I\#<Esc>}).
+  \item \textbf{Modalità Comando} (\texttt{:}): salvataggio, sostituzioni, opzioni.
+\end{itemize}
+
+\par\vspace{4pt}
+{\footnotesize
+\begin{tabularx}{\textwidth}{>{\raggedright\arraybackslash}p{0.32\textwidth} >{\raggedright\arraybackslash}X}
+\toprule
+\textbf{Comando in \texttt{vim}} & \textbf{Azione} \\
+\midrule
+\texttt{gg} / \texttt{G} / \texttt{:42} & Vai alla prima riga / ultima riga / riga 42 \\
+\texttt{/pattern} (\texttt{n} / \texttt{N}) & Cerca avanti (prossima / precedente occorrenza) \\
+\texttt{dd} / \texttt{5dd} / \texttt{yy} / \texttt{p} & Taglia 1 riga / 5 righe / copia riga / incolla sotto \\
+\texttt{u} / \texttt{Ctrl+r} & Undo / Redo \\
+\texttt{:\%s/vecchio/nuovo/gc} & Sostituisci in tutto il file chiedendo conferma \\
+\texttt{:set nu} / \texttt{:set paste} & Mostra numeri di riga / disattiva auto-indent per incollare senza sballare YAML/conf \\
+\texttt{:wq} / \texttt{:x} / \texttt{:q!} & Salva ed esci / salva solo se modificato ed esci / esci senza salvare \\
+\bottomrule
+\end{tabularx}}
+\par\vspace{4pt}
+\section{4. Archiviazione e Compressione (\texttt{tar}, \texttt{gzip}, \texttt{bzip2}, \texttt{xz})}
+
+\texttt{tar} (\textit{Tape Archive}) aggrega file e directory in un singolo stream preservando permessi, ownership e timestamp, ma \textbf{non comprime} da solo: invoca un compressore esterno tramite flag dedicati.
+
+\par\vspace{4pt}
+{\footnotesize
+\begin{tabularx}{\textwidth}{>{\raggedright\arraybackslash}p{0.16\textwidth} >{\raggedright\arraybackslash}X >{\raggedright\arraybackslash}X >{\raggedright\arraybackslash}X >{\raggedright\arraybackslash}X}
+\toprule
+\textbf{Compressore} & \textbf{Flag \texttt{tar}} & \textbf{Estensione} & \textbf{Velocità} & \textbf{Rapporto di Compressione} \\
+\midrule
+\texttt{gzip} & \texttt{-z} & \texttt{.tar.gz} / \texttt{.tgz} & Molto veloce & Medio \\
+\texttt{bzip2} & \texttt{-j} & \texttt{.tar.bz2} & Media & Buono \\
+\texttt{xz} & \texttt{-J} & \texttt{.tar.xz} & Lenta & Massimo \\
+\bottomrule
+\end{tabularx}}
+\par\vspace{4pt}
+\begin{lstlisting}
+# Crea un archivio compresso con bzip2 di /usr/local
+# -c: create | -j: bzip2 | -v: verbose | -f: file archivio (SEMPRE ultimo flag prima del nome file!)
+tar -cjvf /root/backup.tar.bz2 /usr/local
+
+# Crea archivio preservando contesti SELinux e ACL (fondamentale in produzione/backup completi)
+tar --selinux --acls --xattrs -czf /root/etc_full.tar.gz /etc
+
+# Lista il contenuto di un archivio SENZA estrarlo (-t)
+tar -tf /root/backup.tar.bz2
+
+# Estrae in una directory specifica (-C) -- tar riconosce automaticamente la compressione in estrazione!
+mkdir -p /tmp/restore
+tar -xvf /root/backup.tar.bz2 -C /tmp/restore
+\end{lstlisting}
+
+\begin{defbox}{Concetto Fondamentale}
+Quando crei un archivio da un path assoluto (es. \texttt{/etc/hosts}), \texttt{tar} rimuove automaticamente lo \texttt{/} iniziale (\texttt{tar: Removing leading '/' from member names}) per sicurezza, in modo che l'estrazione non sovrascriva accidentalmente i file di sistema. Non usare \texttt{-P} se non espressamente richiesto.
+\end{defbox}
+
+\section{5. Inode, Hard Link e Soft (Symbolic) Link}
+
+Ogni file su un filesystem POSIX (\texttt{xfs}, \texttt{ext4}) è rappresentato da un \textbf{inode} (struttura dati su disco che memorizza metadati: UID, GID, permessi, dimensione, timestamp, contatore di link, puntatori ai blocchi dati). Il \textbf{nome del file} non sta nell'inode, ma nella directory, che è una semplice tabella di mappatura \texttt{nome -> numero inode}.
+
+\par\vspace{4pt}
+{\footnotesize
+\begin{tabularx}{\textwidth}{>{\raggedright\arraybackslash}p{0.24\textwidth} >{\raggedright\arraybackslash}p{0.28\textwidth} >{\raggedright\arraybackslash}X}
+\toprule
+\textbf{Caratteristica} & \textbf{Hard Link (\texttt{ln src dst})} & \textbf{Soft / Symbolic Link (\texttt{ln -s src dst})} \\
+\midrule
+\textbf{Numero Inode} & Identico all'originale (\texttt{ls -i}) & Inode proprio e distinto \\
+\textbf{Attraversa filesystem diversi?} & \textbf{No} (gli inode sono locali al filesystem) & \textbf{Sì} \\
+\textbf{Supporta directory?} & \textbf{No} (vietato per evitare loop nel DAG) & \textbf{Sì} \\
+\textbf{Se elimini il file originale?} & I dati \textbf{sopravvivono} finché il link count non scende a \texttt{0} & Il link diventa \textbf{dangling (rotto)} \\
+\textbf{Dimensione su disco} & 0 byte aggiuntivi (condivide i blocchi) & Lunghezza in byte della stringa del percorso \\
+\bottomrule
+\end{tabularx}}
+\par\vspace{4pt}
+\begin{lstlisting}
+# Hard link
+ln /tmp/originale.txt /tmp/hard.txt
+
+# Soft link (usa SEMPRE path assoluti per evitare link rotti se sposti il symlink!)
+ln -s /etc/httpd/conf/httpd.conf /root/httpd.conf.link
+
+# Verifica inode (-i) e link count (seconda colonna)
+ls -li /tmp/originale.txt /tmp/hard.txt /root/httpd.conf.link
+\end{lstlisting}
+
+\section{6. Permessi Linux: UGO, Permessi Speciali, \texttt{umask} e ACL POSIX}
+
+\subsection{6.1 Permessi Standard (UGO --- User, Group, Others)}
+
+Ogni file/directory ha 9 bit base (\texttt{rwxrwxrwx}), valutati dal kernel in ordine stretto (\textbf{User $\rightarrow$ Group $\rightarrow$ Others}: il primo match vince e ferma la valutazione!).
+
+\par\vspace{4pt}
+{\footnotesize
+\begin{tabularx}{\textwidth}{>{\raggedright\arraybackslash}p{0.20\textwidth} >{\raggedright\arraybackslash}p{0.22\textwidth} >{\raggedright\arraybackslash}p{0.24\textwidth} >{\raggedright\arraybackslash}X}
+\toprule
+\textbf{Permesso} & \textbf{Valore Ottale} & \textbf{Effetto su File} & \textbf{Effetto su Directory} \\
+\midrule
+\texttt{r} (Read) & \texttt{4} & Leggere il contenuto & Elencare i nomi dei file (\texttt{ls}) \\
+\texttt{w} (Write) & \texttt{2} & Modificare il contenuto & Creare, rinominare o \textbf{eliminare} file nella directory (indipendentemente dai permessi del file stesso!) \\
+\texttt{x} (Execute) & \texttt{1} & Eseguire come binario/script & \textbf{Attraversare} (\texttt{cd}) e accedere agli inode dei file interni \\
+\bottomrule
+\end{tabularx}}
+\par\vspace{4pt}
+\begin{profbox}{Nota del Professore}
+Su una directory, \texttt{r} senza \texttt{x} permette di vedere i nomi ma non i metadati (\texttt{ls -l} dà errori); \texttt{x} senza \texttt{r} permette di aprire un file di cui conosci già il nome esatto, ma non di fare \texttt{ls}. Usare \texttt{X} maiuscola in \texttt{chmod -R g+rwX /dir} applica il bit \texttt{x} \textbf{solo alle directory} e ai file che lo avevano già, evitando di rendere eseguibili tutti i file di testo!
+\end{profbox}
+
+\subsection{6.2 Permessi Speciali: SUID, SGID e Sticky Bit}
+
+Oltre ai 9 bit UGO esistono 3 bit speciali (prima cifra ottale su 4 cifre, es. \texttt{2770}):
+
+\par\vspace{4pt}
+{\footnotesize
+\begin{tabularx}{\textwidth}{>{\raggedright\arraybackslash}p{0.16\textwidth} >{\raggedright\arraybackslash}X >{\raggedright\arraybackslash}X >{\raggedright\arraybackslash}X >{\raggedright\arraybackslash}X}
+\toprule
+\textbf{Permesso Speciale} & \textbf{Ottale} & \textbf{Simbolo} & \textbf{Effetto su File} & \textbf{Effetto su Directory} \\
+\midrule
+\textbf{SUID} (Set User ID) & \texttt{4000} & \texttt{u+s} (\texttt{rws} / \texttt{rwS}) & Il processo viene eseguito con l'EUID del \textbf{proprietario del file} (es. \texttt{/usr/bin/passwd}) & Nessun effetto su Linux \\
+\textbf{SGID} (Set Group ID) & \texttt{2000} & \texttt{g+s} (\texttt{rws} / \texttt{rwS}) & Il processo viene eseguito con l'EGID del gruppo del file & \textbf{Fondamentale EX200}: i nuovi file/sottodirectory creati all'interno \textbf{ereditano il gruppo della directory} invece del gruppo primario dell'utente \\
+\textbf{Sticky Bit} & \texttt{1000} & \texttt{o+t} (\texttt{rwt} / \texttt{rwT}) & Ignorato su Linux moderno & Solo il \textbf{proprietario del file}, il proprietario della directory o \texttt{root} possono \textbf{eliminare/rinominare} i file all'interno (es. \texttt{/tmp} con \texttt{1777}) \\
+\bottomrule
+\end{tabularx}}
+\par\vspace{4pt}
+*(Nota: la lettera minuscola \texttt{s}/\texttt{t} indica che anche il bit \texttt{x} sottostante è attivo; la maiuscola \texttt{S}/\texttt{T} indica che il bit \texttt{x} manca).*
+
+\textbf{Pattern d'esame --- Directory Collaborativa:}
+
+\begin{lstlisting}
+# Crea /shared/sysadmins di proprieta del gruppo sysadmins, accessibile solo al gruppo,
+# dove ogni file creato eredita il gruppo sysadmins e nessuno puo cancellare i file altrui
+mkdir -p /shared/sysadmins
+chown root:sysadmins /shared/sysadmins
+chmod 3770 /shared/sysadmins   # 3 = SGID (2) + Sticky (1), 770 = rwxrwx---
+\end{lstlisting}
+
+\subsection{6.3 \texttt{umask} (User File Creation Mask)}
+
+La \texttt{umask} sottrae (bitwise AND con il complemento) permessi dai valori massimi di creazione:
+
+\begin{itemize}
+  \item \textbf{File regolari}: base \texttt{0666} (mai eseguibili per default)
+  \item \textbf{Directory}: base \texttt{0777}
+\end{itemize}
+
+Esempi:
+
+\begin{itemize}
+  \item \texttt{umask 0022} (default per \texttt{root} e utenti di sistema) $\rightarrow$ file \texttt{0644} (\texttt{rw-r--r--}), directory \texttt{0755} (\texttt{rwxr-xr-x}).
+  \item \texttt{umask 0002} (default utenti regolari RHEL 9 con User Private Group) $\rightarrow$ file \texttt{0664} (\texttt{rw-rw-r--}), directory \texttt{0775} (\texttt{rwxrwxr-x}).
+  \item \texttt{umask 0027} $\rightarrow$ file \texttt{0640}, directory \texttt{0750}.
+\end{itemize}
+
+Per renderla persistente: per un singolo utente in \texttt{\textasciitilde{}/.bashrc}, per tutto il sistema in \texttt{/etc/profile} o \texttt{/etc/bashrc} (o file dedicato in \texttt{/etc/profile.d/umask.sh}).
+
+\subsection{6.4 ACL POSIX (\texttt{getfacl} e \texttt{setfacl})}
+
+I permessi UGO gestiscono un solo proprietario e un solo gruppo. Le \textbf{Access Control List (ACL)} estendono il modello permettendo di assegnare permessi granulari a multipli utenti e gruppi specifici. Un file con ACL mostra un \texttt{+} alla fine dei permessi in \texttt{ls -l} (es. \texttt{-rw-rwxr--+}).
+
+\begin{lstlisting}
+# Visualizza le ACL correnti di un file
+getfacl /var/tmp/fstab
+
+# Assegna lettura/scrittura a natasha e NESSUN permesso (---) a harry su /var/tmp/fstab
+setfacl -m u:natasha:rw-,u:harry:--- /var/tmp/fstab
+
+# Imposta ACL di DEFAULT (d:) su una directory: i nuovi file/dir creati erediteranno queste ACL!
+setfacl -m d:g:developers:rwx /srv/progetto
+
+# Rimuove una specifica entry (-x) o tutte le ACL estese (-b)
+setfacl -x u:harry /var/tmp/fstab
+setfacl -b /var/tmp/fstab
+\end{lstlisting}
+
+\begin{trapbox}{Attenzione \& Trappola di Produzione}
+**Il campo \texttt{mask} nelle ACL**: la \texttt{mask} rappresenta il \textbf{permesso massimo effettivo} che qualsiasi utente nominato (named user), il gruppo proprietario o qualsiasi gruppo nominato può ottenere. Se esegui \texttt{chmod g-w file} su un file con ACL, \texttt{chmod} modifica in realtà la \textbf{mask ACL}, limitando silenziosamente anche gli utenti con ACL \texttt{rw-} (che vedrai in \texttt{getfacl} come \texttt{\#effective:r--})! Usa \texttt{setfacl -m m::rwx file} per ripristinare la mask.
+\end{trapbox}
+
+\section{7. Bash Scripting per l'Esame EX200}
+
+Lo scripting all'EX200 non richiede programmi complessi, ma precisione assoluta su: \textbf{shebang}, \textbf{permessi di esecuzione}, \textbf{parametri posizionali}, \textbf{exit code}, \textbf{test condizionali} e \textbf{cicli}.
+
+\subsection{7.1 Variabili Speciali e Exit Codes}
+
+Ogni comando restituisce un \textbf{exit status} intero tra \texttt{0} (successo) e \texttt{1--255} (errore):
+
+\begin{itemize}
+  \item \texttt{\$?}: exit code dell'ultimo comando eseguito.
+  \item \texttt{\$0}: nome dello script.
+  \item \texttt{\$1}, \texttt{\$2}, ...: argomenti posizionali passati allo script.
+  \item \texttt{\$\#}: numero totale di argomenti passati.
+  \item \texttt{\$@}: tutti gli argomenti separati (usare sempre \texttt{"\$@"} tra virgolette).
+\end{itemize}
+
+\subsection{7.2 Test Condizionali (\texttt{[[ ... ]]} vs \texttt{[ ... ]})}
+
+In Bash preferisci sempre \texttt{[[ ... ]]} (costrutto interno più sicuro contro spazi e variabili vuote):
+
+\par\vspace{4pt}
+{\footnotesize
+\begin{tabularx}{\textwidth}{>{\raggedright\arraybackslash}p{0.32\textwidth} >{\raggedright\arraybackslash}X}
+\toprule
+\textbf{Test} & \textbf{Significato} \\
+\midrule
+\texttt{-e "\$f"} / \texttt{-f "\$f"} / \texttt{-d "\$f"} & Esiste / è file regolare / è directory \\
+\texttt{-r "\$f"} / \texttt{-w "\$f"} / \texttt{-x "\$f"} & Leggibile / scrivibile / eseguibile \\
+\texttt{-z "\$s"} / \texttt{-n "\$s"} & Stringa vuota / stringa non vuota \\
+\texttt{"\$a" == "\$b"} / \texttt{"\$a" != "\$b"} & Uguaglianza / disuguaglianza stringhe \\
+\texttt{-eq}, \texttt{-ne}, \texttt{-gt}, \texttt{-ge}, \texttt{-lt}, \texttt{-le} & Confronti \textbf{numerici interi} (\texttt{==}, \texttt{!=}, \texttt{>}, \texttt{>=}, \texttt{<}, \texttt{<=}) \\
+\texttt{\&\&} / `\textbackslash{} & \textbackslash{} \\
+\bottomrule
+\end{tabularx}}
+\par\vspace{4pt}
+\subsection{7.3 Esempio Completo in Stile Esame EX200}
+
+*"Crea uno script \texttt{/usr/local/bin/myresearch} che cerca tutti i file in \texttt{/usr} con dimensione inferiore a 10M e bit SGID attivo, scrivendone il percorso in \texttt{/root/myfiles}. Se lo script viene invocato con un argomento diverso da \texttt{start} o \texttt{stop}, stampa su stderr \texttt{Usage: \$0 \{start|stop\}} ed esce con codice 1."*
+
+\begin{lstlisting}
+#!/bin/bash
+# /usr/local/bin/check_env.sh
+set -u
+
+if [[ $# -ne 1 ]]; then
+    echo "Usage: $0 {redhat|fedora}" >&2
+    exit 1
+fi
+
+case "$1" in
+    redhat)
+        echo "fedora"
+        ;;
+    fedora)
+        echo "redhat"
+        ;;
+    *)
+        echo "Usage: $0 {redhat|fedora}" >&2
+        exit 1
+        ;;
+esac
+exit 0
+\end{lstlisting}
+
+Esempio con ciclo \texttt{for} e \texttt{while} per leggere un file riga per riga (es. creare utenti da lista):
+
+\begin{lstlisting}
+#!/bin/bash
+# /usr/local/bin/batch_users.sh
+USERLIST="${1:-/root/userlist.txt}"
+
+if [[ ! -r "$USERLIST" ]]; then
+    echo "Errore: file $USERLIST non leggibile" >&2
+    exit 2
+fi
+
+while IFS= read -r username; do
+    # Salta righe vuote o commenti
+    [[ -z "$username" || "$username" == \#* ]] && continue
+
+    if id "$username" &>/dev/null; then
+        echo "Utente $username gia esistente"
+    else
+        useradd -m -s /bin/bash "$username"
+        echo "Utente $username creato (exit=$?)"
+    fi
+done < "$USERLIST"
+\end{lstlisting}
+
+Non dimenticare mai:
+
+\begin{lstlisting}
+chmod +x /usr/local/bin/check_env.sh
+# Verifica sintassi senza eseguire lo script!
+bash -n /usr/local/bin/check_env.sh
+\end{lstlisting}
+
+\section{8. Documentazione Offline all'Esame}
+
+Senza Internet, la documentazione integrata in RHEL 9 è la tua arma segreta:
+
+\begin{lstlisting}
+# Aggiorna il database di ricerca man (se necessario)
+mandb
+
+# Cerca tutte le man page che menzionano "selinux" o "timer" (-k = apropos)
+man -k selinux
+man -k systemd.timer
+
+# Sezioni man piu utili:
+# 1 = comandi utente | 5 = formati file di configurazione | 8 = comandi di amministrazione
+man 5 passwd
+man 5 fstab
+man 5 crontab
+man 7 selinux
+man nmcli-examples
+
+# Documentazione ed esempi pronti dei pacchetti installati
+ls /usr/share/doc/
+\end{lstlisting}
+
+\section{9. Trappole d'Esame EX200}
+
+\begin{enumerate}
+  \item **Ordine errato di \texttt{2>\&1}**: scrivere \texttt{cmd 2>\&1 > out.log} manda \texttt{stderr} sul terminale e non nel file. Usa sempre \texttt{cmd > out.log 2>\&1} o \texttt{cmd \&> out.log}.
+  \item **Dimenticare \texttt{chmod +x} o lo shebang \texttt{\#!/bin/bash}** negli script: lo script fallisce con \texttt{Permission denied} quando il grader lo invoca direttamente come \texttt{/usr/local/bin/mioscript}.
+  \item **Output su \texttt{stdout} invece di \texttt{stderr}*\textit{: se il task specifica }"print to standard error"*, devi usare \texttt{echo "..." >\&2}.
+  \item **\texttt{find -exec cp} su file con lo stesso nome**: se il task chiede di copiare tutti i file dell'utente \texttt{X} in una directory, verifica se chiede di preservare la struttura o semplicemente copiarli con \texttt{cp -a \{\} /dest/ \textbackslash{};} (e assicurati che \texttt{/dest/} esista già con \texttt{mkdir -p}, altrimenti \texttt{cp} sovrascrive un file chiamato \texttt{/dest}!).
+  \item **ACL vs \texttt{chmod}**: impostare \texttt{setfacl} e poi eseguire \texttt{chmod g-w} altera la mask ACL e invalida i permessi effettivi degli utenti nominati. Imposta prima i permessi base (\texttt{chown}/\texttt{chmod}) e \textbf{per ultime} le ACL (\texttt{setfacl}), verificando sempre con \texttt{getfacl}.
+  \item \textbf{Symlink relativi}: creare \texttt{ln -s ../etc/hosts /tmp/h} si rompe se il symlink viene spostato; usa sempre percorsi assoluti come target del symlink.
+  \item \textbf{Caratteri invisibili / spazi nei script}: usare \texttt{[ \$VAR == "foo" ]} senza virgolette fallisce con errore di sintassi se \texttt{\$VAR} è vuota. Usa sempre \texttt{[[ "\$VAR" == "foo" ]]}.
+\end{enumerate}
+
+
+\end{document}

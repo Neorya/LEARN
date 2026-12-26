@@ -1,0 +1,209 @@
+\documentclass[aspectratio=169,10pt]{beamer}
+\usetheme{Madrid}
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage[italian]{babel}
+\usepackage{lmodern}
+\usepackage{booktabs}
+\usepackage{tabularx}
+\usepackage{array}
+\usepackage{xcolor}
+\usepackage{listings}
+
+\definecolor{navy}{HTML}{0F172A}
+\definecolor{academicblue}{HTML}{1D4ED8}
+\definecolor{tealaccent}{HTML}{0F766E}
+\definecolor{warmorange}{HTML}{C2410C}
+\definecolor{softbg}{HTML}{F1F5F9}
+
+\setbeamercolor{palette primary}{bg=navy,fg=white}
+\setbeamercolor{palette secondary}{bg=academicblue,fg=white}
+\setbeamercolor{palette tertiary}{bg=tealaccent,fg=white}
+\setbeamercolor{structure}{fg=academicblue}
+\setbeamercolor{frametitle}{bg=navy,fg=white}
+\setbeamercolor{title}{bg=navy,fg=white}
+\setbeamercolor{block title}{bg=academicblue,fg=white}
+\setbeamercolor{block body}{bg=softbg,fg=black}
+\setbeamercolor{block title example}{bg=tealaccent,fg=white}
+\setbeamercolor{block title alerted}{bg=warmorange,fg=white}
+\setbeamertemplate{navigation symbols}{}
+
+\lstset{
+    basicstyle=\ttfamily\scriptsize,
+    backgroundcolor=\color{softbg},
+    frame=single,
+    rulecolor=\color{navy!25},
+    breaklines=true,
+    columns=fullflexible
+}
+
+\title[CISCO CYBEROPS IOT --- Lez. 05]{Lezione 05: Modulo 05 --- Cisco IoT \& OT Security Architecture}
+\subtitle{Corso Universitario --- CISCO CYBEROPS IOT}
+\author[Accademia LEARN]{Accademia LEARN}
+\institute[LEARN]{Materiale Didattico Ufficiale}
+\date{A.A. 2026/2027}
+
+\begin{document}
+
+\begin{frame}
+    \titlepage
+\end{frame}
+
+\begin{frame}{Agenda della Lezione 05}
+    \begin{enumerate}
+        \item 1. Modello Purdue (ISA-95 / IEC 62443) e Differenze IT vs OT
+        \item 2. Cisco Cyber Vision --- Architettura e Industrial Asset Visibility
+        \item 3. Microsegmentazione Cisco TrustSec / SGT con Cisco ISE \& pxGrid
+        \item 4. Hardening IE Switches, IR Routers \& Secure Remote Access
+    \end{enumerate}
+\end{frame}
+
+\begin{frame}[fragile,allowframebreaks]{Inquadramento e Obiettivi}
+Questo modulo specialistico integra le competenze SOC del \texttt{200-201 CBROPS} con l'architettura \textbf{Cisco Industrial \& IoT Security}. Nelle reti OT (Operational Technology --- fabbriche, sottostazioni elettriche, oil \& gas, trasporti), le priorità di sicurezza sono invertite rispetto all'IT: \textbf{Safety \& Availability > Integrity > Confidentiality}.\par\smallskip
+\end{frame}
+
+\begin{frame}[fragile,allowframebreaks]{1. Modello Purdue (ISA-95 / IEC 62443) e Differenze IT vs OT}
+\begin{lstlisting}
++-------------------------------------------------------------------+
+| Level 5: Enterprise Network (Internet, Cloud, SOC, SIEM)          |  <-- IT
+| Level 4: Enterprise IT (ERP, Email, Active Directory, Cisco ISE)  |
++========================= IT / OT DMZ (Level 3.5) =================+  <-- Cisco Secure Firewall (IDMZ)
+| Level 3: Site Operations (Historian, Patch/Jump Server, CyberVis) |
+| Level 2: Area Supervisory Control (SCADA, HMI, Engineering WS)    |  <-- OT
+| Level 1: Basic Control (PLC, RTU, IED -- Modbus/S7/DNP3/CIP)       |
+| Level 0: Physical Process (Sensori, Attuatori, Valvole, Motori)   |
++-------------------------------------------------------------------+
+\end{lstlisting}
+\par\vspace{4pt}
+{\scriptsize
+\begin{tabularx}{\textwidth}{>{\raggedright\arraybackslash}p{0.24\textwidth} >{\raggedright\arraybackslash}p{0.28\textwidth} >{\raggedright\arraybackslash}X}
+\toprule
+\textbf{Aspetto} & \textbf{Rete IT Tradizionale} & \textbf{Rete OT / Industriale (ICS)} \\
+\midrule
+\textbf{Priorità CIA} & Confidentiality -> Integrity -> Availability & \textbf{Safety \& Availability} -> Integrity -> Confidentiality \\
+\textbf{Ciclo di vita asset} & 3--5 anni & \textbf{15--25 anni} (PLC legacy con protocolli in chiaro) \\
+\textbf{Scansioni attive (Nmap/Nessus)} & Standard & \textbf{PERICOLOSE!} Possono mandare in crash PLC/RTU causando fermi impianto \\
+\textbf{Patching} & Mensile / automatico & Solo durante finestre di manutenzione programmate; uso di \textbf{Virtual Patching} \\
+\textbf{Protocolli tipici} & HTTP/S, SMB, DNS, SSH, LDAP & \textbf{Modbus/TCP (502)}, \textbf{S7comm (102)}, \textbf{EtherNet/IP CIP (44818)}, \textbf{DNP3 (20000)}, \textbf{OPC-UA (4840)}, \textbf{BACnet (47808)} \\
+\bottomrule
+\end{tabularx}}
+\par\vspace{4pt}
+\begin{exampleblock}{Nota Accademica}
+\textbf{Trappola d'esame}: In ambiente OT/ICS, per costruire l'inventario degli asset industriali \textbf{non si usano mai scansioni attive invasive}. La best practice Cisco è il \textbf{Deep Packet Inspection (DPI) passivo} tramite \textbf{Cisco Cyber Vision}.
+\end{exampleblock}
+\end{frame}
+
+\begin{frame}[fragile,allowframebreaks]{2. Cisco Cyber Vision --- Architettura e Industrial Asset Visibility}
+\textbf{Cisco Cyber Vision} è la piattaforma Cisco progettata per portare visibilità completa, rilevamento delle minacce e gestione delle vulnerabilità negli ambienti OT senza aggiungere appliance hardware dedicati in ogni quadro elettrico.\par\smallskip
+\medskip\textbf{\textcolor{academicblue}{2.1 Componenti Architetturali}}\par\smallskip
+\begin{lstlisting}
+[ PLC / HMI / Sensori OT ]
+           |
+           v  (Traffico OT: Modbus, S7, CIP, DNP3...)
++-------------------------------------------------------+
+| Cisco Catalyst IE3300/IE3400 o IR1101/IR1800 / IC3000 |
+|  +-- [ Cyber Vision Sensor (IOx App integrata) ]      |  <-- DPI Passivo al bordo!
++-------------------------------------------------------+
+           |  (Metadati cifrati TLS, banda minima)
+           v
++-------------------------------------------------------+
+| Cisco Cyber Vision Center (On-Prem / Virtual)         |
+|  - Asset Inventory (Vendor, Firmware, Serial, CVE)    |
+|  - Communication Maps & Baseline OT                   |
+|  - Snort IDS integrato + Risk Score (0-100)           |
++-------------------------------------------------------+
+     |                    |                     |
+# ...
+\end{lstlisting}
+\begin{enumerate}
+  \item \textbf{Cyber Vision Sensors}: applicazioni containerizzate \textbf{Cisco IOx} eseguite \textit{direttamente dentro} gli switch industriali (\textbf{Catalyst IE3300 / IE3400 / IE9300}) e i router industriali (\textbf{IR1101 / IR1800}) o su gateway dedicati (\textbf{IC3000}). Eseguono \textbf{DPI passivo} estraendo metadati dai protocolli industriali senza interferire con il piano dati deterministico.
+  \item \textbf{Cyber Vision Center}: aggrega i metadati dai sensori e costruisce automaticamente: - \textbf{Inventario Asset OT}: modello PLC, versione firmware, numero seriale, slot hardware, MAC/IP. - \textbf{Mappa delle Comunicazioni}: chi parla con chi e con quale protocollo/funzione (es. Engineering Workstation che scrive ladder logic sul PLC tramite S7comm). - \textbf{Vulnerability \& Risk Scoring (0--100)}: correla i firmware scoperti con il database CVE e le advisories ICS-CERT/Talos, evidenziando configurazioni a rischio (es. PLC in stato \textit{PROGRAM} invece di \textit{RUN}). - \textbf{Anomaly \& Intrusion Detection}: motore \textbf{Snort} integrato + baseline comportamentale (rileva nuovi asset non autorizzati, comandi \texttt{Write Single Register} anomali su Modbus, cambio variabili critiche).
+\end{enumerate}
+\end{frame}
+
+\begin{frame}[fragile,allowframebreaks]{3. Microsegmentazione Cisco TrustSec / SGT con Cisco ISE \& pxGrid}
+Segmentare una rete OT usando solo VLAN e ACL basate su indirizzi IP è complesso e fragile quando gli impianti crescono. Cisco risolve il problema con \textbf{Cisco TrustSec (Software-Defined Segmentation)} orchestrato da \textbf{Cisco ISE (Identity Services Engine)}.\par\smallskip
+\medskip\textbf{\textcolor{academicblue}{3.1 Come Funziona TrustSec (Classification -> Propagation -> Enforcement)}}\par\smallskip
+\begin{enumerate}
+  \item \textbf{Classification (Classificazione)}: Cisco ISE assegna a ogni endpoint/asset un \textbf{SGT (Security Group Tag)} a 16 bit (es. \texttt{SGT 10 = PLC\_Line1}, \texttt{SGT 20 = HMI\_Operators}, \texttt{SGT 30 = Contractor\_VPN}). - \textit{Integrazione Cyber Vision -> ISE via }\textit{pxGrid}**: Cyber Vision scopre gli attributi OT del dispositivo (es. \texttt{Siemens S7-1500 PLC}) e li pubblica su \textbf{Cisco ISE tramite pxGrid}. ISE usa questi attributi nelle \textit{Authorization Policy} per assegnare automaticamente l'SGT corretto (anche per dispositivi OT che non supportano 802.1X, usando \textbf{MAB} --- MAC Authentication Bypass + profiling Cyber Vision!).
+  \item \textbf{Propagation (Propagazione)}: l'SGT viene trasportato lungo la rete in due modi: - \textbf{Inline Tagging (CMD --- Cisco Meta Data)}: inserito nell'header Ethernet Layer 2 (richiede hardware Catalyst compatibile). - \textbf{SXP (SGT Exchange Protocol)}: trasporto IP-to-SGT mapping su TCP porta \texttt{64999} attraverso apparati che non supportano il tagging inline.
+  \item \textbf{Enforcement (Applicazione Policy)}: gli switch Catalyst IE o i Cisco Secure Firewall applicano le \textbf{SGACL (Security Group ACL)} basate sulla coppia \texttt{(Source SGT -> Destination SGT)} indipendentemente dagli IP!
+\end{enumerate}
+\medskip\textbf{\textcolor{academicblue}{3.2 Esempio di Matrice SGACL e Configurazione Cisco IOS-XE (Catalyst IE3400)}}\par\smallskip
+Matrice Policy OT:\par\smallskip
+\begin{itemize}
+  \item \texttt{HMI\_Operators (SGT 20)} -> \texttt{PLC\_Line1 (SGT 10)}: \textbf{PERMIT} solo \texttt{TCP 502} (Modbus) e \texttt{TCP 102} (S7comm).
+  \item \texttt{Enterprise\_IT (SGT 50)} -> \texttt{PLC\_Line1 (SGT 10)}: \textbf{DENY ALL}.
+  \item \texttt{Engineering\_WS (SGT 15)} -> \texttt{PLC\_Line1 (SGT 10)}: \textbf{PERMIT} durante finestra di manutenzione.
+\end{itemize}
+\begin{lstlisting}
+! Abilitazione CTS (Cisco TrustSec) su Catalyst IE3400
+Switch(config)# cts authorization list CTS-LIST
+Switch(config)# cts role-based enforcement
+Switch(config)# cts role-based enforcement vlan-list 10,20
+
+! Definizione SGACL (applicata dinamicamente da ISE o localmente)
+Switch(config)# ip access-list role-based RBACL-HMI-TO-PLC
+Switch(config-rb-acl)# permit tcp dst eq 502
+Switch(config-rb-acl)# permit tcp dst eq 102
+Switch(config-rb-acl)# deny ip log
+
+! Applicazione nella matrice CTS (Source SGT 20 -> Dest SGT 10)
+Switch(config)# cts role-based permissions from 20 to 10 RBACL-HMI-TO-PLC
+
+! Verifica mappature IP-to-SGT e statistiche SGACL
+Switch# show cts role-based sgt-map all
+# ...
+\end{lstlisting}
+\begin{exampleblock}{Nota Accademica}
+\textbf{Trappola d'esame}: \textbf{pxGrid} (Platform Exchange Grid) è il protocollo Cisco basato su REST/WebSockets usato per condividere contesto di sicurezza in tempo reale tra \textbf{Cisco Cyber Vision}, \textbf{Cisco ISE}, \textbf{Cisco Secure Firewall (FMC)} e \textbf{Cisco Secure Network Analytics}. Non confonderlo con \textbf{SXP} (che propaga solo i mapping IP-to-SGT tra apparati di rete).
+\end{exampleblock}
+\end{frame}
+
+\begin{frame}[fragile,allowframebreaks]{4. Hardening IE Switches, IR Routers \& Secure Remote Access}
+\medskip\textbf{\textcolor{academicblue}{4.1 Hardening Cisco Catalyst IE (IE3200 / IE3300 / IE3400)}}\par\smallskip
+\begin{itemize}
+  \item \textbf{Controllo fisico e L2}: disabilitare porte inutilizzate (\texttt{shutdown}), abilitare \textbf{Port Security}, \textbf{DHCP Snooping}, \textbf{DAI}, \textbf{BPDU Guard} (\texttt{spanning-tree bpduguard enable}) e \textbf{Alarm Contacts} (rilevamento apertura armadio elettrico).
+  \item \textbf{Management Plane}: solo SSHv2 (\texttt{transport input ssh}), disabilitare Telnet/HTTP/CDP sulle porte edge, AAA centralizzato via TACACS+ (con fallback locale sicuro), Syslog verso SIEM, NTP autenticato.
+\end{itemize}
+\medskip\textbf{\textcolor{academicblue}{4.2 Secure Remote Access su Industrial Routers (IR1101 / IR1800)}}\par\smallskip
+I tecnici esterni (OEM/vendor) devono spesso accedere da remoto a un PLC per manutenzione. Dare loro una VPN flat verso l'intera rete OT è un rischio gravissimo (vettore di ransomware industriale).\par\smallskip
+Soluzioni Cisco ufficiali:\par\smallskip
+\begin{enumerate}
+  \item \textbf{Cisco Secure Equipment Access (SEA)} (gestito da \textbf{Cisco IoT Operations Dashboard}): - Approccio \textbf{Zero Trust Remote Access} \textit{agentless} (accesso browser RDP/VNC/SSH/HTTP/S verso il singolo asset OT autorizzato). - Eseguito come app containerizzata \textbf{IOx} direttamente sull'IR1101/IR1800 o Catalyst IE3400. - MFA obbligatoria, approvazione basata sul tempo (Just-In-Time access), \textbf{session recording} completo per audit e nessuna esposizione di porte pubbliche in ingresso (connessione outbound TLS verso cloud broker).
+  \item \textbf{IPsec FlexVPN / DMVPN (IKEv2)} su IR1101/IR1800: - Per collegamenti site-to-site sicuri tra siti remoti (sottostazioni, cabine LTE/5G) e il datacenter centrale (Headend), usando certificati X.509 (PKI), AES-256-GCM e SHA-256.
+\end{enumerate}
+\begin{lstlisting}
+! Verifica tunnel IPsec IKEv2 e stato IOx (Cyber Vision / SEA) su Cisco IR1101
+IR1101# show crypto ikev2 sa detailed
+IR1101# show crypto ipsec sa
+IR1101# show iox-service
+IR1101# show app-hosting list
+\end{lstlisting}
+\medskip\textbf{\textcolor{academicblue}{4.3 Tabella Comparativa: VPN Tradizionale vs Cisco Secure Equipment Access (SEA)}}\par\smallskip
+\par\vspace{4pt}
+{\scriptsize
+\begin{tabularx}{\textwidth}{>{\raggedright\arraybackslash}p{0.24\textwidth} >{\raggedright\arraybackslash}p{0.28\textwidth} >{\raggedright\arraybackslash}X}
+\toprule
+\textbf{Criterio} & \textbf{VPN Tradizionale (IPsec/SSL Client)} & \textbf{Cisco Secure Equipment Access (SEA)} \\
+\midrule
+\textbf{Granularità accesso} & Spesso a livello di subnet (rischio movimento laterale) & \textbf{Per singolo asset e singolo protocollo} (Zero Trust) \\
+\textbf{Client sul PC del tecnico} & Richiede client VPN installato e configurato & \textbf{Clientless} (browser web) o client leggero per tool OT nativi \\
+\textbf{Audit \& Compliance} & Solo log di connessione IP/durata & \textbf{Registrazione video/comandi} della sessione + approvazione JIT \\
+\textbf{Esposizione perimetrale} & Richiede IP pubblico/porte aperte sul router & \textbf{Nessuna porta aperta} (tunnel outbound cifrato da IOx) \\
+\bottomrule
+\end{tabularx}}
+\par\vspace{4pt}
+\end{frame}
+
+\begin{frame}{Riepilogo e Prossimi Passi}
+    \begin{exampleblock}{Metodo di Studio Universitario}
+        \begin{enumerate}
+            \item Rileggi la \textbf{Dispensa PDF} completa e gli appunti Markdown del capitolo.
+            \item Esegui i laboratori pratici nella cartella \texttt{labs/} del corso.
+            \item Mettiti alla prova con i quesiti in \texttt{exam\_prep/} (se presenti) e consulta i testi in \texttt{BOOKS\_FREE\_PDF/}.
+        \end{enumerate}
+    \end{exampleblock}
+\end{frame}
+
+\end{document}

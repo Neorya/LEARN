@@ -1,0 +1,234 @@
+\documentclass[11pt,a4paper]{article}
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage[italian]{babel}
+\usepackage{lmodern}
+\usepackage[margin=2.0cm, headheight=15pt]{geometry}
+\usepackage{xcolor}
+\usepackage[most]{tcolorbox}
+\usepackage{listings}
+\usepackage{fancyhdr}
+\usepackage{hyperref}
+\usepackage{booktabs}
+\usepackage{tabularx}
+\usepackage{array}
+\usepackage{enumitem}
+
+\definecolor{navy}{HTML}{0F172A}
+\definecolor{academicblue}{HTML}{1D4ED8}
+\definecolor{tealaccent}{HTML}{0F766E}
+\definecolor{warmorange}{HTML}{C2410C}
+\definecolor{dangerred}{HTML}{B91C1C}
+\definecolor{slate}{HTML}{334155}
+\definecolor{codebg}{HTML}{F8FAFC}
+\definecolor{bluebg}{HTML}{EFF6FF}
+\definecolor{tealbg}{HTML}{F0FDFA}
+\definecolor{warnbg}{HTML}{FFF7ED}
+\definecolor{redbg}{HTML}{FEF2F2}
+
+\hypersetup{colorlinks=true, linkcolor=academicblue, urlcolor=tealaccent}
+\lstset{
+    basicstyle=\ttfamily\footnotesize,
+    backgroundcolor=\color{codebg},
+    frame=single,
+    rulecolor=\color{slate!30},
+    breaklines=true,
+    columns=fullflexible,
+    keepspaces=true,
+    xleftmargin=4pt,
+    xrightmargin=4pt
+}
+
+\pagestyle{fancy}\fancyhf{}
+\fancyhead[L]{\textcolor{slate}{\small\textbf{AWS SAA C03 --- Lezione 05}}}
+\fancyhead[R]{\textcolor{slate}{\small Capitolo 05 --- Disaccoppiamento, Disaster Recovery e Cos...}}
+\fancyfoot[C]{\textcolor{slate}{\small Accademia LEARN --- Pagina \thepage}}
+\renewcommand{\headrulewidth}{0.4pt}
+
+\newtcolorbox{defbox}[1]{colback=bluebg, colframe=academicblue, fonttitle=\bfseries, title={#1}, arc=3pt, boxrule=0.8pt, breakable}
+\newtcolorbox{profbox}[1]{colback=tealbg, colframe=tealaccent, fonttitle=\bfseries, title={#1}, arc=3pt, boxrule=0.8pt, breakable}
+\newtcolorbox{trapbox}[1]{colback=redbg, colframe=dangerred, fonttitle=\bfseries, title={#1}, arc=3pt, boxrule=0.8pt, breakable}
+
+\setlength{\parskip}{0.5em}
+\setlength{\parindent}{0pt}
+\setlist[itemize]{leftmargin=1.4em, itemsep=2pt, topsep=3pt}
+\setlist[enumerate]{leftmargin=1.6em, itemsep=2pt, topsep=3pt}
+
+\begin{document}
+
+\begin{tcolorbox}[colback=navy, colframe=navy, coltext=white, arc=4pt, boxrule=0pt, top=11pt, bottom=11pt, left=14pt, right=14pt]
+    {\small\texttt{ACCADEMIA LEARN --- CORSO UNIVERSITARIO: AWS SAA C03}}\\[0.25cm]
+    {\LARGE\bfseries Lezione 05: Capitolo 05 --- Disaccoppiamento, Disaster Recovery e Cost Optimization}\\[0.25cm]
+    {\small\textcolor{cyan!70!white}{Dispensa Accademica \LaTeX/PDF $\bullet$ Sorgente: \texttt{docs/05\_Disaccoppiamento\_DR\_Cost\_Optimization.md}}}
+\end{tcolorbox}
+
+\tableofcontents
+\vspace{0.35cm}
+
+\begin{profbox}{Nota Accademica}
+\textbf{Domini coperti}: Dominio 2 (\textit{Resilient}), Dominio 3 (\textit{High-Performing}), Dominio 4 (\textit{Cost-Optimized} --- 20\% dell'esame).
+\end{profbox}
+
+\section{1. Disaccoppiamento Applicativo: SQS, SNS, EventBridge e Kinesis}
+
+Disaccoppiare produttori e consumatori elimina i \textit{Single Point of Failure}, assorbe picchi improvvisi di traffico e permette a ogni componente di scalare in modo indipendente.
+
+\subsection{Amazon SQS (Simple Queue Service) --- Modello Pull (Coda)}
+
+\par\vspace{4pt}
+{\footnotesize
+\begin{tabularx}{\textwidth}{>{\raggedright\arraybackslash}p{0.24\textwidth} >{\raggedright\arraybackslash}p{0.28\textwidth} >{\raggedright\arraybackslash}X}
+\toprule
+\textbf{Caratteristica} & \textbf{SQS Standard} & \textbf{SQS FIFO} \\
+\midrule
+\textbf{Throughput} & \textbf{Quasi illimitato} & 300 msg/s (3.000/s con batching; fino a 70.000/s con High Throughput) \\
+\textbf{Ordinamento} & Best-effort (può variare) & \textbf{Rigorosamente garantito} (per \texttt{MessageGroupId}) \\
+\textbf{Consegna} & \textit{At-Least-Once} (possibili duplicati) & \textbf{Exactly-Once} (finestra di deduplicazione di 5 min) \\
+\textbf{Caso d'uso} & Elaborazione ordini/immagini ad alto volume idempotente & Transazioni bancarie, sequenze di comandi dove l'ordine è critico \\
+\bottomrule
+\end{tabularx}}
+\par\vspace{4pt}
+\begin{itemize}
+  \item \textbf{Visibility Timeout} (default 30s, max 12h): Tempo durante il quale un messaggio letto da un consumer rimane nascosto agli altri consumer. Se il consumer va in crash prima di eliminarlo (\texttt{DeleteMessage}), il messaggio torna visibile.
+  \item \textbf{Long Polling} (\texttt{WaitTimeSeconds = 1..20}): Riduce le risposte vuote e \textbf{abbatte i costi API} rispetto allo Short Polling.
+  \item \textbf{Dead-Letter Queue (DLQ)}: Coda secondaria dove finiscono i messaggi che falliscono dopo \texttt{maxReceiveCount} tentativi, per debugging senza bloccare la coda principale.
+\end{itemize}
+
+\subsection{Amazon SNS (Simple Notification Service) --- Modello Push (Pub/Sub)}
+
+\begin{itemize}
+  \item Un messaggio pubblicato su un \textbf{Topic} viene recapitato simultaneamente a tutti i subscriber (SQS, Lambda, HTTP/S, Email, SMS, Mobile Push).
+  \item \textbf{Pattern Fan-Out (SNS + SQS)}: Un evento (es. "Nuovo Ordine") viene inviato a un Topic SNS che lo smista in parallelo a 3 code SQS indipendenti (Fatturazione, Magazzino, Email), garantendo persistenza e retry indipendenti per ciascun microservizio.
+\end{itemize}
+
+\subsection{Amazon EventBridge (ex CloudWatch Events)}
+
+\begin{itemize}
+  \item \textbf{Event Bus serverless} per architetture Event-Driven.
+  \item Supporta regole di filtraggio JSON avanzate, eventi nativi di oltre 200 servizi AWS, \textbf{integrazione SaaS di terze parti} (Zendesk, Datadog, Stripe, Auth0), \textbf{Schema Registry}, archiviazione/replay eventi e scheduling cron.
+  \item \textbf{SNS vs EventBridge}: Scegli \textbf{SNS} per fan-out ad altissimo throughput verso decine di migliaia di subscriber o SMS/email; scegli \textbf{EventBridge} per routing basato sul contenuto JSON, eventi AWS di sistema o integrazioni SaaS.
+\end{itemize}
+
+\subsection{Streaming Real-Time: Amazon Kinesis}
+
+\par\vspace{4pt}
+{\footnotesize
+\begin{tabularx}{\textwidth}{>{\raggedright\arraybackslash}p{0.24\textwidth} >{\raggedright\arraybackslash}p{0.28\textwidth} >{\raggedright\arraybackslash}X}
+\toprule
+\textbf{Servizio} & \textbf{Scopo} & \textbf{Note d'Esame} \\
+\midrule
+\textbf{Kinesis Data Streams (KDS)} & Ingestione streaming real-time ordinata (latenza \textasciitilde{}70--200 ms), retention 1--365 giorni, \textbf{più consumer indipendenti} & Capacità basata su \textbf{Shard} (1 MB/s write, 2 MB/s read) o modalità \textbf{On-Demand} \\
+\textbf{Amazon Data Firehose} & Delivery \textbf{near real-time} (buffer min 60s) completamente gestito verso \textbf{S3, Redshift, OpenSearch, Splunk} & Zero gestione shard; supporta trasformazione inline via Lambda e conversione automatica in \textbf{Parquet} \\
+\textbf{Amazon Managed Service for Apache Flink} & Analisi SQL/Java/Python in tempo reale su flussi KDS/MSK & Aggregazioni a finestra temporale (es. media ultimi 5 min) \\
+\bottomrule
+\end{tabularx}}
+\par\vspace{4pt}
+\section{2. Strategie di Disaster Recovery (RPO e RTO)}
+
+\begin{itemize}
+  \item \textbf{RPO (Recovery Point Objective)}: Massima perdita di dati accettabile nel tempo (es. 15 minuti).
+  \item \textbf{RTO (Recovery Time Objective)}: Tempo massimo di fermo accettabile per ripristinare il servizio (es. 1 ora).
+\end{itemize}
+
+\subsection{Le 4 Strategie DR su AWS (dalla più economica alla più resiliente)}
+
+\par\vspace{4pt}
+{\footnotesize
+\begin{tabularx}{\textwidth}{>{\raggedright\arraybackslash}p{0.20\textwidth} >{\raggedright\arraybackslash}p{0.22\textwidth} >{\raggedright\arraybackslash}p{0.24\textwidth} >{\raggedright\arraybackslash}X}
+\toprule
+\textbf{Strategia} & \textbf{RPO / RTO} & \textbf{Architettura nella Region DR} & \textbf{Costo} \\
+\midrule
+\textbf{1. Backup \& Restore} & Ore / Ore (fino a 24h) & Solo backup (S3, EBS/RDS Snapshots, AWS Backup) replicati in DR. Infrastruttura ricreata via CloudFormation/Terraform al disastro. & EUR \\
+\textbf{2. Pilot Light} & Minuti / Decine di minuti & \textbf{Solo i dati live} sono replicati (es. RDS Read Replica / Aurora Global DB). Compute spento o assente, avviato al failover. & EUREUR \\
+\textbf{3. Warm Standby} & Secondi--Minuti / Minuti & \textbf{Versione ridotta ma sempre attiva} (scaled-down) dell'intero stack in DR; al failover si fa scale-up rapido + switch Route 53. & EUREUREUR \\
+\textbf{4. Multi-Site Active-Active} & \textbf{Zero / Quasi Zero} & Entrambe le Region gestiscono traffico di produzione contemporaneamente (Route 53 + DynamoDB Global Tables / Aurora Global). & EUREUREUREUR \\
+\bottomrule
+\end{tabularx}}
+\par\vspace{4pt}
+\begin{profbox}{Nota Accademica}
+\textbf{AWS Elastic Disaster Recovery (DRS)}: Replica continua a livello di blocchi per server fisici/VM on-premises o EC2 verso un'area di staging economica su AWS, con failover rapido in minuti.
+\end{profbox}
+
+\section{3. Cost Optimization e FinOps (Dominio 4 --- 20\%)}
+
+\subsection{Strumenti AWS di Gestione Costi}
+
+\par\vspace{4pt}
+{\footnotesize
+\begin{tabularx}{\textwidth}{>{\raggedright\arraybackslash}p{0.32\textwidth} >{\raggedright\arraybackslash}X}
+\toprule
+\textbf{Strumento} & \textbf{Funzione Principale} \\
+\midrule
+\textbf{AWS Cost Explorer} & Analisi storica spese (12 mesi), \textbf{forecast} (12 mesi), raccomandazioni Rightsizing e Savings Plans/RI \\
+\textbf{AWS Budgets} & Imposta soglie di spesa/utilizzo e invia \textbf{alert proattivi} (email/SNS) quando il costo attuale o previsto supera il budget \\
+\textbf{AWS Cost \& Usage Report (CUR)} & Report granulare più dettagliato in assoluto (CSV/Parquet su S3, interrogabile con Athena/QuickSight) \\
+\textbf{AWS Compute Optimizer} & Analizza metriche CloudWatch con ML per suggerire il \textbf{rightsizing} di EC2, ASG, EBS, Lambda ed ECS \\
+\textbf{AWS Trusted Advisor} & Controlli automatici su 5 pilastri (Cost Optimization, Performance, Security, Fault Tolerance, Service Limits); check completi con piano \textbf{Business/Enterprise Support} \\
+\textbf{Cost Allocation Tags} & Tag attivati nel Billing per attribuire i costi a team, progetti o ambienti (\texttt{Env=Prod}, \texttt{CostCenter=Finanza}) \\
+\bottomrule
+\end{tabularx}}
+\par\vspace{4pt}
+\subsection{Leve Architetturali di Risparmio più Chieste all'Esame}
+
+\begin{enumerate}
+  \item \textbf{Compute}: Passare a \textbf{AWS Graviton (ARM)} (fino al 40\% miglior rapporto prezzo/prestazioni), usare \textbf{Spot Instances} per carichi fault-tolerant, \textbf{Compute Savings Plans} per carichi costanti, \textbf{Lambda/Fargate} per carichi intermittenti.
+  \item \textbf{Storage}: \textbf{S3 Intelligent-Tiering} per accessi imprevedibili, \textbf{S3 Lifecycle} verso Glacier Deep Archive per archivi, \textbf{EBS gp3} al posto di gp2, cancellare snapshot/volumi EBS orfani.
+  \item \textbf{Networking}: Eliminare il traffico S3/DynamoDB dal NAT Gateway usando \textbf{VPC Gateway Endpoints} (gratuiti); mettere \textbf{CloudFront} davanti a S3/ALB per ridurre Data Transfer Out e carico sull'origin; mantenere il traffico \textbf{nella stessa AZ} quando possibile per evitare costi cross-AZ (\textbackslash{}\$0.01/GB per direzione).
+  \item \textbf{Database}: \textbf{Aurora Serverless v2} o \textbf{DynamoDB On-Demand} per traffico sporadico; spegnere ambienti Dev/Test di notte con \textbf{Instance Scheduler} o EventBridge + Lambda.
+\end{enumerate}
+
+\section{4. AWS Well-Architected Framework (I 6 Pilastri)}
+
+\begin{enumerate}
+  \item \textbf{Operational Excellence}: Infrastructure as Code (CloudFormation/CDK), automazione, miglioramenti incrementali, game day.
+  \item \textbf{Security}: Principio del privilegio minimo, tracciabilità (CloudTrail), difesa in profondità, crittografia in transito e a riposo.
+  \item \textbf{Reliability}: Ripristino automatico da guasti, test delle procedure di recovery, scalabilità orizzontale, eliminare SPOF.
+  \item \textbf{Performance Efficiency}: Democratizzare tecnologie avanzate (servizi gestiti/serverless), andare globali in minuti (CloudFront/Global Tables), scegliere il servizio giusto per il workload.
+  \item \textbf{Cost Optimization}: Modello a consumo, misurare l'efficienza, eliminare risorse inutilizzate, usare servizi gestiti.
+  \item \textbf{Sustainability}: Ridurre l'impatto ambientale massimizzando l'utilizzo delle risorse (Graviton, rightsizing, Region con energia rinnovabile).
+\end{enumerate}
+
+\section{5. Approfondimento Tecnico: SQS Partial Batch Failure, EventBridge Rules \& FinOps CLI}
+
+\subsection{5.1 SQS + Lambda: Prevenire Riprocessamenti con \texttt{ReportBatchItemFailures}}
+
+Quando Lambda legge un batch di 10 messaggi da SQS e il 7\textdegree{} fallisce, per default Lambda fallisce \textbf{l'intero batch} facendo tornare visibili tutti i 10 messaggi. Abilitando **\texttt{--function-response-types ReportBatchItemFailures}** sull'Event Source Mapping, la funzione restituisce \texttt{\{"batchItemFailures": [\{"itemIdentifier": "<messageId>"\}]\}} e SQS rimette in coda \textbf{solo il messaggio fallito} (cruciale per evitare duplicati su SQS Standard e blocchi di coda su SQS FIFO).
+
+\subsection{5.2 Regola EventBridge JSON (Content-Based Filtering)}
+
+\begin{lstlisting}
+{
+  "source": ["com.ecommerce.orders"],
+  "detail-type": ["OrderCreated"],
+  "detail": {
+    "amount": [{ "numeric": [">=", 1000] }],
+    "country": ["IT", "DE", "FR"]
+  }
+}
+\end{lstlisting}
+
+\subsection{5.3 Comandi AWS CLI v2 Essenziali (SQS, EventBridge, Budgets, Cost Explorer)}
+
+\begin{lstlisting}
+# 1. Event Source Mapping SQS -> Lambda con ReportBatchItemFailures e concorrenza massima controllata
+aws lambda create-event-source-mapping \
+  --function-name order-processor \
+  --event-source-arn arn:aws:sqs:eu-west-1:111111111111:orders.fifo \
+  --batch-size 10 \
+  --function-response-types ReportBatchItemFailures \
+  --scaling-config MaximumConcurrency=20
+
+# 2. Query Cost Explorer via CLI (spesa mensile raggruppata per Servizio AWS)
+aws ce get-cost-and-usage \
+  --time-period Start=2026-11-01,End=2026-12-01 \
+  --granularity MONTHLY \
+  --metrics UnblendedCost \
+  --group-by Type=DIMENSION,Key=SERVICE
+
+# 3. Verifica raccomandazioni di rightsizing EC2 da AWS Compute Optimizer
+aws compute-optimizer get-ec2-instance-recommendations \
+  --filters name=Finding,values=OVER_PROVISIONED
+\end{lstlisting}
+
+
+\end{document}

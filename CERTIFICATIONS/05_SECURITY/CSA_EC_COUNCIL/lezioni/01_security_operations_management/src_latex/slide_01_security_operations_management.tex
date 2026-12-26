@@ -1,0 +1,186 @@
+\documentclass[aspectratio=169,10pt]{beamer}
+\usetheme{Madrid}
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage[italian]{babel}
+\usepackage{lmodern}
+\usepackage{booktabs}
+\usepackage{tabularx}
+\usepackage{array}
+\usepackage{xcolor}
+\usepackage{listings}
+
+\definecolor{navy}{HTML}{0F172A}
+\definecolor{academicblue}{HTML}{1D4ED8}
+\definecolor{tealaccent}{HTML}{0F766E}
+\definecolor{warmorange}{HTML}{C2410C}
+\definecolor{softbg}{HTML}{F1F5F9}
+
+\setbeamercolor{palette primary}{bg=navy,fg=white}
+\setbeamercolor{palette secondary}{bg=academicblue,fg=white}
+\setbeamercolor{palette tertiary}{bg=tealaccent,fg=white}
+\setbeamercolor{structure}{fg=academicblue}
+\setbeamercolor{frametitle}{bg=navy,fg=white}
+\setbeamercolor{title}{bg=navy,fg=white}
+\setbeamercolor{block title}{bg=academicblue,fg=white}
+\setbeamercolor{block body}{bg=softbg,fg=black}
+\setbeamercolor{block title example}{bg=tealaccent,fg=white}
+\setbeamercolor{block title alerted}{bg=warmorange,fg=white}
+\setbeamertemplate{navigation symbols}{}
+
+\lstset{
+    basicstyle=\ttfamily\scriptsize,
+    backgroundcolor=\color{softbg},
+    frame=single,
+    rulecolor=\color{navy!25},
+    breaklines=true,
+    columns=fullflexible
+}
+
+\title[CSA EC COUNCIL --- Lez. 01]{Lezione 01: Modulo 01 --- Security Operations \& Management}
+\subtitle{Corso Universitario --- CSA EC COUNCIL}
+\author[Accademia LEARN]{Accademia LEARN}
+\institute[LEARN]{Materiale Didattico Ufficiale}
+\date{A.A. 2026/2027}
+
+\begin{document}
+
+\begin{frame}
+    \titlepage
+\end{frame}
+
+\begin{frame}{Agenda della Lezione 01}
+    \begin{enumerate}
+        \item 1. Cos'è un SOC e i Tre Pilastri (People, Process, Technology)
+        \item 2. Struttura a Livelli (SOC Tiers) e Ruoli
+        \item 3. Modelli Operativi di SOC
+        \item 4. Metriche Operative: KPI, SLA e Generazioni SOC
+        \item 5. Scenario Pratico d'Esame
+        \item 6. Checklist Rapida Modulo 01
+    \end{enumerate}
+\end{frame}
+
+\begin{frame}[fragile,allowframebreaks]{Inquadramento e Obiettivi}
+Questo modulo copre le fondamenta organizzative e operative di un \textbf{Security Operations Center (SOC)}: ruoli, modelli di gestione, triade \textit{People-Process-Technology}, KPI/SLA e ciclo di maturità.\par\smallskip
+\end{frame}
+
+\begin{frame}[fragile,allowframebreaks]{1. Cos'è un SOC e i Tre Pilastri (People, Process, Technology)}
+Un \textbf{SOC} è una funzione centralizzata che monitora, rileva, analizza e risponde agli incidenti di sicurezza informatica in modo continuo (spesso 24/7/365).\par\smallskip
+\begin{lstlisting}
+                +-------------------------------------+
+                |         SECURITY OPERATIONS         |
+                |             CENTER (SOC)            |
+                +-------------------------------------+
+                   /               |               \
+                  v                v                v
+          +--------------+  +--------------+  +--------------+
+          |    PEOPLE    |  |   PROCESS    |  |  TECHNOLOGY  |
+          +--------------+  +--------------+  +--------------+
+          | Tier 1 / 2/3 |  | Playbooks    |  | SIEM / SOAR  |
+          | SOC Manager  |  | SLA / KPI    |  | EDR / IDS    |
+          | Threat Hunt  |  | Escalation   |  | TIP / Logs   |
+          +--------------+  +--------------+  +--------------+
+\end{lstlisting}
+\begin{itemize}
+  \item \textbf{People (Persone):} Competenze tecniche, turnazione anti-burnout, formazione continua.
+  \item \textbf{Process (Processi):} Standard Operating Procedures (SOP), Runbook, Playbook, gestione dei ticket, escalation path e \textit{lessons learned}.
+  \item \textbf{Technology (Tecnologia):} SIEM, SOAR, EDR, NDR, Threat Intelligence Platform (TIP), ticketing system.
+\end{itemize}
+\begin{exampleblock}{Nota Accademica}
+\textbf{Trappola d'esame}: All'esame CSA, se una domanda chiede quale sia la causa più frequente di fallimento di un SOC appena implementato, la risposta riguarda spesso \textbf{processi immaturi o alert fatigue} (eccesso di tecnologia non governata da processi e personale), non la semplice assenza di un tool costoso.
+\end{exampleblock}
+\end{frame}
+
+\begin{frame}[fragile,allowframebreaks]{2. Struttura a Livelli (SOC Tiers) e Ruoli}
+\par\vspace{4pt}
+{\scriptsize
+\begin{tabularx}{\textwidth}{>{\raggedright\arraybackslash}p{0.24\textwidth} >{\raggedright\arraybackslash}p{0.28\textwidth} >{\raggedright\arraybackslash}X}
+\toprule
+\textbf{Livello / Ruolo} & \textbf{Responsabilità Principali} & \textbf{Deliverable Tipico} \\
+\midrule
+\textbf{Tier 1 --- Alert Analyst (Triage)} & Monitoraggio continuo console SIEM, validazione iniziale (True Positive vs False Positive), arricchimento base, chiusura FP noti, escalation dei casi sospetti & Ticket arricchito con contesto base e severità iniziale \\
+\textbf{Tier 2 --- Incident Responder} & Indagine approfondita (deep-dive), correlazione multi-sorgente, contenimento ed eradicazione guidata, coordinamento con IT/System Owners & Root Cause Analysis (RCA) e piano di remediation \\
+\textbf{Tier 3 --- Threat Hunter / SME} & Threat hunting proattivo, analisi avanzata di artefatti sospetti, progettazione nuovi use case SIEM e miglioramenti architetturali & Nuove detection logic e report di hunting \\
+\textbf{SOC Manager} & Supervisione operativa, gestione budget/turni, reporting verso CISO/Management, revisione SLA/KPI & Dashboard esecutive e audit di conformità \\
+\bottomrule
+\end{tabularx}}
+\par\vspace{4pt}
+\medskip\textbf{\textcolor{academicblue}{Quando usare Escalation Tier 1 $\rightarrow$ Tier 2 vs Chiusura Diretta}}\par\smallskip
+\par\vspace{4pt}
+{\scriptsize
+\begin{tabularx}{\textwidth}{>{\raggedright\arraybackslash}p{0.24\textwidth} >{\raggedright\arraybackslash}p{0.28\textwidth} >{\raggedright\arraybackslash}X}
+\toprule
+\textbf{Scenario} & \textbf{Azione Corretta Tier 1} & \textbf{Motivazione} \\
+\midrule
+Alert scattato da scanner di vulnerabilità autorizzato in finestra di manutenzione & Chiusura come \textbf{Benign True Positive / False Positive} documentato & Comportamento atteso e verificabile tramite change ticket \\
+Attività anomala su account privilegiato fuori orario non giustificata & \textbf{Escalation immediata a Tier 2} con evidenze raccolte & Impatto potenziale elevato; richiede indagine approfondita e contenimento \\
+Dubbio su comportamento sospetto senza evidenza certa di benignità & \textbf{Escalation a Tier 2} con note chiare & Mai chiudere un alert incerto per ridurre la coda \\
+\bottomrule
+\end{tabularx}}
+\par\vspace{4pt}
+\end{frame}
+
+\begin{frame}[fragile,allowframebreaks]{3. Modelli Operativi di SOC}
+\par\vspace{4pt}
+{\scriptsize
+\begin{tabularx}{\textwidth}{>{\raggedright\arraybackslash}p{0.16\textwidth} >{\raggedright\arraybackslash}X >{\raggedright\arraybackslash}X >{\raggedright\arraybackslash}X >{\raggedright\arraybackslash}X}
+\toprule
+\textbf{Modello SOC} & \textbf{Descrizione} & \textbf{Pro} & \textbf{Contro} & \textbf{Quando sceglierlo} \\
+\midrule
+\textbf{Dedicated (In-House)} & Team interno dedicato 24/7 & Controllo totale, profonda conoscenza del business & Costi elevati di staffing e retention & Grandi enterprise e infrastrutture critiche \\
+\textbf{Virtual SOC} & Team distribuito senza sala fisica, spesso part-time & Basso costo fisso & Reattività limitata per eventi 24/7 & Piccole organizzazioni o fase iniziale \\
+\textbf{Co-Managed (Hybrid)} & Team interno affiancato da MSSP esterno & Copertura 24/7 ottimizzando costi e competenze & Richiede confini chiari (RACI) e SLA rigorosi & Medie-grandi aziende in crescita \\
+\textbf{Managed SOC (MSSP / MDR)} & Monitoraggio completamente esternalizzato & Avvio rapido, accesso a competenze specialistiche & Minore visibilità sul contesto interno & Aziende senza budget per team 24/7 interno \\
+\textbf{Command SOC (SOC of SOCs)} & Coordina più SOC regionali/settoriali & Visione strategica unificata & Complessità organizzativa elevata & Multinazionali o grandi gruppi governativi \\
+\bottomrule
+\end{tabularx}}
+\par\vspace{4pt}
+\end{frame}
+
+\begin{frame}[fragile,allowframebreaks]{4. Metriche Operative: KPI, SLA e Generazioni SOC}
+\medskip\textbf{\textcolor{academicblue}{Metriche Fondamentali}}\par\smallskip
+\begin{itemize}
+  \item \textbf{MTTD (Mean Time to Detect):} Tempo medio dall'inizio dell'evento anomalo alla sua rilevazione.
+  \item \textbf{MTTA (Mean Time to Acknowledge):} Tempo medio tra la generazione dell'alert e la presa in carico da parte dell'analista.
+  \item \textbf{MTTR (Mean Time to Respond / Remediate):} Tempo medio necessario per contenere e risolvere l'incidente.
+  \item \textbf{Dwell Time:} Tempo complessivo in cui un attaccante permane nell'ambiente prima di essere scoperto.
+  \item \textbf{False Positive Rate (FPR):} Percentuale di alert che non rappresentano minacce reali; un FPR elevato genera \textit{alert fatigue}.
+\end{itemize}
+\begin{exampleblock}{Nota Accademica}
+\textbf{Trappola d'esame}: Non confondere \textbf{MTTA} (presa in carico iniziale del ticket) con \textbf{MTTR} (contenimento/risoluzione completa). Gli SLA contrattuali verso il business misurano spesso entrambi separatamente per severità (Critical, High, Medium, Low).
+\end{exampleblock}
+\medskip\textbf{\textcolor{academicblue}{Generazioni di SOC (Evoluzione)}}\par\smallskip
+\begin{enumerate}
+  \item \textbf{1 Generazione:} Monitoraggio reattivo basato su log isolati e antivirus tradizionali.
+  \item \textbf{2 Generazione:} Introduzione di SIEM centralizzati e raccolta log strutturata.
+  \item \textbf{3 Generazione:} Integrazione di Threat Intelligence (CTI) e detection comportamentale.
+  \item \textbf{4 Generazione:} Analisi avanzata (UEBA), automazione (SOAR) e cloud visibility.
+  \item \textbf{5 Generazione:} SOC proattivo basato su threat hunting continuo, orchestrazione automatizzata e integrazione DevSecOps.
+\end{enumerate}
+\end{frame}
+
+\begin{frame}[fragile,allowframebreaks]{5. Scenario Pratico d'Esame}
+\textbf{Scenario:} Un'azienda finanziaria di medie dimensioni ha un team di sicurezza interno di 3 persone che lavora in orario d'ufficio (9:00--18:00), ma i requisiti normativi impongono monitoraggio 24/7 e tempi di risposta garantiti durante la notte e i weekend.\par\smallskip
+\textbf{Analisi:} Assumere un intero team in-house 24/7 (minimo 8--12 analisti per coprire turni, ferie e malattie) supera il budget. Il modello più adatto è il \textbf{Co-Managed SOC (Hybrid)}: il team interno gestisce contesto di business, tuning e incidenti diurni, mentre un MSSP garantisce monitoraggio e triage notturno/festivo secondo una matrice RACI condivisa.\par\smallskip
+\end{frame}
+
+\begin{frame}[fragile,allowframebreaks]{6. Checklist Rapida Modulo 01}
+\begin{itemize}
+  \item [ ] Conosco esattamente la differenza tra Tier 1, Tier 2, Tier 3 e SOC Manager.
+  \item [ ] So scegliere il modello SOC corretto (In-House, Hybrid, MSSP, Virtual, Command) dato uno scenario di business.
+  \item [ ] Distinguo chiaramente MTTD, MTTA, MTTR e Dwell Time.
+  \item [ ] Comprendo il ruolo di SOP, Playbook e matrice RACI nella gestione quotidiana.
+\end{itemize}
+\end{frame}
+
+\begin{frame}{Riepilogo e Prossimi Passi}
+    \begin{exampleblock}{Metodo di Studio Universitario}
+        \begin{enumerate}
+            \item Rileggi la \textbf{Dispensa PDF} completa e gli appunti Markdown del capitolo.
+            \item Esegui i laboratori pratici nella cartella \texttt{labs/} del corso.
+            \item Mettiti alla prova con i quesiti in \texttt{exam\_prep/} (se presenti) e consulta i testi in \texttt{BOOKS\_FREE\_PDF/}.
+        \end{enumerate}
+    \end{exampleblock}
+\end{frame}
+
+\end{document}

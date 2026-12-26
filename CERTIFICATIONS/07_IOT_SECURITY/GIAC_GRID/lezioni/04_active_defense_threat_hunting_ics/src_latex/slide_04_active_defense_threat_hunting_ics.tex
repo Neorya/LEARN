@@ -1,0 +1,153 @@
+\documentclass[aspectratio=169,10pt]{beamer}
+\usetheme{Madrid}
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage[italian]{babel}
+\usepackage{lmodern}
+\usepackage{booktabs}
+\usepackage{tabularx}
+\usepackage{array}
+\usepackage{xcolor}
+\usepackage{listings}
+
+\definecolor{navy}{HTML}{0F172A}
+\definecolor{academicblue}{HTML}{1D4ED8}
+\definecolor{tealaccent}{HTML}{0F766E}
+\definecolor{warmorange}{HTML}{C2410C}
+\definecolor{softbg}{HTML}{F1F5F9}
+
+\setbeamercolor{palette primary}{bg=navy,fg=white}
+\setbeamercolor{palette secondary}{bg=academicblue,fg=white}
+\setbeamercolor{palette tertiary}{bg=tealaccent,fg=white}
+\setbeamercolor{structure}{fg=academicblue}
+\setbeamercolor{frametitle}{bg=navy,fg=white}
+\setbeamercolor{title}{bg=navy,fg=white}
+\setbeamercolor{block title}{bg=academicblue,fg=white}
+\setbeamercolor{block body}{bg=softbg,fg=black}
+\setbeamercolor{block title example}{bg=tealaccent,fg=white}
+\setbeamercolor{block title alerted}{bg=warmorange,fg=white}
+\setbeamertemplate{navigation symbols}{}
+
+\lstset{
+    basicstyle=\ttfamily\scriptsize,
+    backgroundcolor=\color{softbg},
+    frame=single,
+    rulecolor=\color{navy!25},
+    breaklines=true,
+    columns=fullflexible
+}
+
+\title[GIAC GRID --- Lez. 04]{Lezione 04: 04 --- Active Defense \& Threat Hunting in Ambienti ICS}
+\subtitle{Corso Universitario --- GIAC GRID}
+\author[Accademia LEARN]{Accademia LEARN}
+\institute[LEARN]{Materiale Didattico Ufficiale}
+\date{A.A. 2026/2027}
+
+\begin{document}
+
+\begin{frame}
+    \titlepage
+\end{frame}
+
+\begin{frame}{Agenda della Lezione 04}
+    \begin{enumerate}
+        \item 1. La Sliding Scale of Cyber Security (SANS / Robert M. Lee)
+        \item 2. L'Active Cyber Defense Cycle (ACDC)
+        \item 3. Threat Hunting in Ambienti OT
+        \item 4. Raccolta Artefatti su HMI, EWS e PLC Senza Fermare l'Impianto
+    \end{enumerate}
+\end{frame}
+
+\begin{frame}[fragile,allowframebreaks]{1. La Sliding Scale of Cyber Security (SANS / Robert M. Lee)}
+La \textbf{Sliding Scale of Cyber Security} definisce cinque categorie di investimenti difensivi. La sicurezza efficace nasce dalla progressione ordinata da sinistra verso destra:\par\smallskip
+\begin{lstlisting}
++--------------+   +---------------+   +---------------+   +--------------+   +-----------+
+| Architecture |-->| Passive       |-->| Active        |-->| Intelligence |-->| Offense   |
+| (Progettaz.) |   | Defense       |   | Defense       |   | (CTI)        |   | (Solo     |
+|              |   | (Controlli)   |   | (Analisti)    |   |              |   |  Stati)   |
++--------------+   +---------------+   +---------------+   +--------------+   +-----------+
+  Purdue, IDMZ       Firewall, AV,       NSM, Hunting,       Sfruttare CTI      Fuori scope
+  Data Diodes        Whitelisting        IR, Asset Vis.      per guidare AD     aziendale
+\end{lstlisting}
+\medskip\textbf{\textcolor{academicblue}{Cosa significa "Active Defense" in GIAC GRID?}}\par\smallskip
+In ambito SANS ICS515 / GIAC GRID, \textbf{Active Defense} \textbf{NON} significa "hack-back" o contrattacco. Significa avere \textbf{analisti umani} che monitorano attivamente la rete, formulano ipotesi di minaccia, rispondono agli incidenti e imparano dall'avversario per migliorare continuamente l'architettura.\par\smallskip
+\begin{exampleblock}{Nota Accademica}
+\textbf{Trappola d'esame}: Se un'opzione definisce Active Defense come "contrattaccare l'infrastruttura dell'attaccante", è certamente errata. L'Active Defense è il ciclo continuo svolto dai difensori all'interno del proprio perimetro.
+\end{exampleblock}
+\end{frame}
+
+\begin{frame}[fragile,allowframebreaks]{2. L'Active Cyber Defense Cycle (ACDC)}
+L'\textbf{Active Cyber Defense Cycle} descrive il ciclo operativo continuo del team di difesa OT:\par\smallskip
+\begin{enumerate}
+  \item \textbf{Threat Intelligence Consumption}: comprendere quali avversari e capacità minacciano il proprio settore e i propri vendor.
+  \item \textbf{Asset Identification \& Network Security Monitoring}: conoscere cosa è presente in impianto (IP, firmware, ruoli, relazioni) e monitorarne il traffico.
+  \item \textbf{Incident Response}: contenere ed eradicare le anomalie identificate con sicurezza operativa.
+  \item \textbf{Threat \& Environment Manipulation}: modificare l'architettura o i controlli difensivi (es. segmentazione aggiuntiva, honeypot OT in IDMZ, rimozione di percorsi superflui) per aumentare il costo per l'avversario.
+\end{enumerate}
+\end{frame}
+
+\begin{frame}[fragile,allowframebreaks]{3. Threat Hunting in Ambienti OT}
+Il \textbf{Threat Hunting} è la ricerca proattiva di attività anomale che non hanno generato alert automatici. In OT si basa su \textbf{ipotesi concrete} legate al processo industriale:\par\smallskip
+\medskip\textbf{\textcolor{academicblue}{Esempi di Ipotesi di Hunting ICS}}\par\smallskip
+\begin{itemize}
+  \item \textit{Ipotesi 1 (Accesso Remoto)}: "Esistono connessioni RDP, VNC o VPN verso workstation di Level 3/2 al di fuori delle finestre di manutenzione approvate?"
+  \item \textit{Ipotesi 2 (Modifica Logica)}: "Qualche host diverso dalla Engineering Workstation autorizzata ha instaurato sessioni verso la porta di programmazione dei PLC?"
+  \item \textit{Ipotesi 3 (Falsificazione / Disallineamento)}: "I valori visualizzati sull'HMI coincidono con lo storico dello Historian e con le letture dirette di campo?"
+\end{itemize}
+\medskip\textbf{\textcolor{academicblue}{Metodologia di Hunting Non Invasivo}}\par\smallskip
+\begin{enumerate}
+  \item \textbf{Partire dai dati passivi}: log Zeek, PCAP storici, log firewall IDMZ, log Historian.
+  \item \textbf{Correlare con il calendario operativo (MoC)}: molte "anomalie" in OT sono interventi legittimi di manutenzione non comunicati al SOC; verificare sempre con gli ingegneri di impianto.
+  \item \textbf{Passare all'endpoint solo se necessario}: se un host Windows (HMI, EWS, Jump Host) mostra traffico sospetto, raccogliere artefatti live con strumenti leggeri e testati.
+\end{enumerate}
+\end{frame}
+
+\begin{frame}[fragile,allowframebreaks]{4. Raccolta Artefatti su HMI, EWS e PLC Senza Fermare l'Impianto}
+A differenza dell'IT, spegnere un'HMI o scollegare un PLC per acquisire un'immagine disco può compromettere la visibilità degli operatori o arrestare il processo.\par\smallskip
+\medskip\textbf{\textcolor{academicblue}{Tabella di Raccolta Sicura per Tipo di Asset}}\par\smallskip
+\par\vspace{4pt}
+{\scriptsize
+\begin{tabularx}{\textwidth}{>{\raggedright\arraybackslash}p{0.20\textwidth} >{\raggedright\arraybackslash}p{0.22\textwidth} >{\raggedright\arraybackslash}p{0.24\textwidth} >{\raggedright\arraybackslash}X}
+\toprule
+\textbf{Asset OT} & \textbf{Impatto Operativo} & \textbf{Artefatti Prioritari da Raccogliere} & \textbf{Precauzioni Critiche} \\
+\midrule
+\textbf{Jump Host / IDMZ (Level 3.5)} & Basso / Ridondato & Log autenticazione, processi attivi, connessioni di rete, cronologia sessioni RDP/SSH. & Verificare presenza di sessioni vendor attive prima di isolare. \\
+\textbf{Engineering Workstation (Level 3)} & Medio (spesso non in ciclo real-time) & File di progetto PLC (hash e timestamp), log software di programmazione, dispositivi USB collegati, servizi/task pianificati. & Non modificare i progetti; conservare una copia read-only per il confronto con i PLC. \\
+\textbf{HMI / SCADA Server (Level 2)} & Alto (visibilità operatore) & Connessioni di rete, processi in memoria, log applicativi SCADA/allarmi, file di configurazione schermate. & Verificare se esiste un'HMI ridondante prima di qualsiasi operazione che consumi CPU/I/O. \\
+\textbf{PLC / RTU / SIS (Level 1)} & \textbf{Critico} (controllo fisico diretto) & Diagnostica buffer PLC (via software vendor autorizzato), confronto checksum logica in esecuzione vs backup offline, traffico NSM. & \textbf{Mai} eseguire scansioni attive, riavvii non pianificati o dump non supportati dal vendor. \\
+\bottomrule
+\end{tabularx}}
+\par\vspace{4pt}
+\medskip\textbf{\textcolor{academicblue}{Raccolta Triage Leggera su Host Windows/Linux (Simulazione Comandi)}}\par\smallskip
+Su una EWS o un Jump Host, raccogliere informazioni volatili con comandi nativi a bassissimo impatto (senza installare software pesanti):\par\smallskip
+\begin{lstlisting}
+# Linux (es. NSM sensor, gateway OT, Linux HMI) -- raccolta volatile read-only
+mkdir -p /tmp/ot_triage_$(date +%Y%m%d)
+ss -tunap > /tmp/ot_triage_$(date +%Y%m%d)/network_sockets.txt
+ps -eo pid,ppid,user,lstart,cmd > /tmp/ot_triage_$(date +%Y%m%d)/processes.txt
+last -a > /tmp/ot_triage_$(date +%Y%m%d)/logins.txt
+sha256sum /opt/ics_projects/* > /tmp/ot_triage_$(date +%Y%m%d)/project_hashes.txt 2>/dev/null
+\end{lstlisting}
+Su workstation Windows (EWS/HMI) si utilizzano utility leggere eseguite da supporto fidato o script PowerShell read-only (\texttt{Get-NetTCPConnection}, \texttt{Get-Process}, \texttt{Get-FileHash} sui file di progetto PLC) evitando operazioni ad alto carico di disco durante fasi critiche di produzione.\par\smallskip
+\medskip\textbf{\textcolor{academicblue}{Confronto Integrità Logica PLC (Upload vs Offline Golden Backup)}}\par\smallskip
+Una tecnica cardine di GRID consiste nel verificare se la logica attualmente in esecuzione sul PLC corrisponde al \textbf{Golden Backup} approvato:\par\smallskip
+\begin{itemize}
+  \item Con il supporto dell'ingegnere di processo, si esegue un \textbf{Upload} (lettura dal PLC verso una EWS pulita --- attenzione: in terminologia PLC, \textit{Upload} = dal PLC al PC; \textit{Download} = dal PC al PLC!).
+  \item Si confrontano i blocchi logici e gli hash rispetto alla copia archiviata offline.
+\end{itemize}
+\begin{exampleblock}{Nota Accademica}
+\textbf{Trappola d'esame}: In ambito PLC/automazione, \textbf{Upload} significa leggere la logica \textit{dal} PLC \textit{verso} la workstation, mentre \textbf{Download} significa scrivere la logica \textit{dalla} workstation \textit{verso} il PLC. Confondere i due termini può portare a sovrascrivere un controller in produzione!
+\end{exampleblock}
+\end{frame}
+
+\begin{frame}{Riepilogo e Prossimi Passi}
+    \begin{exampleblock}{Metodo di Studio Universitario}
+        \begin{enumerate}
+            \item Rileggi la \textbf{Dispensa PDF} completa e gli appunti Markdown del capitolo.
+            \item Esegui i laboratori pratici nella cartella \texttt{labs/} del corso.
+            \item Mettiti alla prova con i quesiti in \texttt{exam\_prep/} (se presenti) e consulta i testi in \texttt{BOOKS\_FREE\_PDF/}.
+        \end{enumerate}
+    \end{exampleblock}
+\end{frame}
+
+\end{document}

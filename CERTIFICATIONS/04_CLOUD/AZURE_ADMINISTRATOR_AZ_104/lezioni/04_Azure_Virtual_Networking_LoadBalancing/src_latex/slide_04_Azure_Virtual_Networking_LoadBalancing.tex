@@ -1,0 +1,200 @@
+\documentclass[aspectratio=169,10pt]{beamer}
+\usetheme{Madrid}
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage[italian]{babel}
+\usepackage{lmodern}
+\usepackage{booktabs}
+\usepackage{tabularx}
+\usepackage{array}
+\usepackage{xcolor}
+\usepackage{listings}
+
+\definecolor{navy}{HTML}{0F172A}
+\definecolor{academicblue}{HTML}{1D4ED8}
+\definecolor{tealaccent}{HTML}{0F766E}
+\definecolor{warmorange}{HTML}{C2410C}
+\definecolor{softbg}{HTML}{F1F5F9}
+
+\setbeamercolor{palette primary}{bg=navy,fg=white}
+\setbeamercolor{palette secondary}{bg=academicblue,fg=white}
+\setbeamercolor{palette tertiary}{bg=tealaccent,fg=white}
+\setbeamercolor{structure}{fg=academicblue}
+\setbeamercolor{frametitle}{bg=navy,fg=white}
+\setbeamercolor{title}{bg=navy,fg=white}
+\setbeamercolor{block title}{bg=academicblue,fg=white}
+\setbeamercolor{block body}{bg=softbg,fg=black}
+\setbeamercolor{block title example}{bg=tealaccent,fg=white}
+\setbeamercolor{block title alerted}{bg=warmorange,fg=white}
+\setbeamertemplate{navigation symbols}{}
+
+\lstset{
+    basicstyle=\ttfamily\scriptsize,
+    backgroundcolor=\color{softbg},
+    frame=single,
+    rulecolor=\color{navy!25},
+    breaklines=true,
+    columns=fullflexible
+}
+
+\title[AZURE ADMINISTRATOR AZ 104 --- Lez. 04]{Lezione 04: Capitolo 04 --- Virtual Networking, Sicurezza di Rete e Load Balancing}
+\subtitle{Corso Universitario --- AZURE ADMINISTRATOR AZ 104}
+\author[Accademia LEARN]{Accademia LEARN}
+\institute[LEARN]{Materiale Didattico Ufficiale}
+\date{A.A. 2026/2027}
+
+\begin{document}
+
+\begin{frame}
+    \titlepage
+\end{frame}
+
+\begin{frame}{Agenda della Lezione 04}
+    \begin{enumerate}
+        \item 1. Virtual Networks (VNet), Subnet e VNet Peering
+        \item 2. Sicurezza di Rete: NSG, ASG, UDR e Azure Bastion
+        \item 3. Service Endpoints vs Private Endpoints e Connettività Ibrida
+        \item 4. Load Balancing e DNS su Azure
+        \item 5. Comandi CLI, Internals di Routing e Trappole d'Esame (Dominio 4)
+    \end{enumerate}
+\end{frame}
+
+\begin{frame}[fragile,allowframebreaks]{Inquadramento e Obiettivi}
+\begin{exampleblock}{Nota Accademica}
+\textbf{Dominio coperto}: Dominio 4 -- \textit{Implement and Manage Virtual Networking} (\textbf{15--20\%} dell'esame).
+\end{exampleblock}
+\end{frame}
+
+\begin{frame}[fragile,allowframebreaks]{1. Virtual Networks (VNet), Subnet e VNet Peering}
+Una \textbf{Azure VNet} è isolata in una singola Region e Subscription (può estendersi su tutte le Availability Zones della Region).\par\smallskip
+\begin{exampleblock}{Nota Accademica}
+\textbf{Regola degli IP riservati Azure}: Anche Azure riserva \textbf{5 indirizzi IP per ogni subnet}: \texttt{.0} (rete), \texttt{.1} (gateway), \texttt{.2} e \texttt{.3} (Azure DNS), \texttt{.255} (broadcast). Una \texttt{/24} ha quindi \textbf{251 IP utilizzabili}; una \texttt{/29} ha solo \textbf{3 IP utilizzabili}.
+\end{exampleblock}
+\medskip\textbf{\textcolor{academicblue}{VNet Peering (Regionale e Global)}}\par\smallskip
+\begin{itemize}
+  \item Collega due VNet direttamente sulla backbone Microsoft (anche cross-region e cross-subscription) a bassa latenza.
+  \item \textbf{Regole d'esame critiche}: 1. Gli spazi IP (CIDR) \textbf{NON possono sovrapporsi}. 2. Il peering va configurato in \textbf{entrambe le direzioni} (da VNet A$\rightarrow$B e da VNet B$\rightarrow$A) finché lo stato diventa \texttt{Connected}. 3. \textbf{NON è transitivo}! Se A è in peering con B e B è in peering con C, A \textit{non} vede C. Per abilitare topologie \textit{Hub-and-Spoke} (dove gli spoke usano il VPN/ExpressRoute Gateway dell'Hub), abilita **\texttt{Allow Gateway Transit}\textbf{ sull'Hub e }\texttt{Use Remote Gateways}** sugli Spoke (oppure instrada via Azure Firewall/NVA con UDR).
+\end{itemize}
+\end{frame}
+
+\begin{frame}[fragile,allowframebreaks]{2. Sicurezza di Rete: NSG, ASG, UDR e Azure Bastion}
+\medskip\textbf{\textcolor{academicblue}{Network Security Groups (NSG) \& Application Security Groups (ASG)}}\par\smallskip
+\begin{itemize}
+  \item \textbf{NSG}: Firewall \textbf{stateful} Layer 3/4 applicabile a \textbf{Subnet} e/o \textbf{NIC} (Network Interface).
+  \item Priorità regole: da \textbf{100 a 4096} (il numero più basso vince!).
+  \item Regole di default (65000--65500): consentono traffico intra-VNet, verso Azure Load Balancer e outbound verso Internet; negano tutto il resto (\texttt{DenyAllInBound}).
+  \item \textbf{Valutazione combinata}: Per il traffico \textbf{Inbound} viene valutato prima l'NSG della \textbf{Subnet}, poi quello della \textbf{NIC} (entrambi devono consentire!). Per \textbf{Outbound}, prima NIC poi Subnet.
+  \item \textbf{ASG (Application Security Group)}: Raggruppamento logico di NIC (es. \texttt{ASG-Web}, \texttt{ASG-DB}) che permette di scrivere regole NSG pulite senza elencare manualmente decine di IP. \textit{Regola}: tutte le NIC in un ASG devono trovarsi nella \textbf{stessa VNet}.
+\end{itemize}
+\medskip\textbf{\textcolor{academicblue}{User-Defined Routes (UDR) e System Routes}}\par\smallskip
+Azure crea automaticamente \textit{System Routes}. Per forzare tutto il traffico di una subnet a passare da una \textbf{Network Virtual Appliance (NVA)} o da \textbf{Azure Firewall}, crei una \textbf{Route Table} personalizzata (\texttt{0.0.0.0/0 -> Next Hop: Virtual Appliance -> IP Firewall}) e abiliti \textbf{IP Forwarding} sulla NIC della NVA!\par\smallskip
+\begin{itemize}
+  \item \textbf{Ordine di precedenza routing Azure}: \textbf{1. UDR} $\rightarrow$ \textbf{2. BGP} (VPN/ExpressRoute) $\rightarrow$ \textbf{3. System Routes}. A parità di tipo vince il \textbf{Longest Prefix Match} (es. \texttt{/24} batte \texttt{/16}).
+\end{itemize}
+\medskip\textbf{\textcolor{academicblue}{Azure Bastion}}\par\smallskip
+Accesso \textbf{RDP (3389)} e \textbf{SSH (22)} alle VM private direttamente dal portale Azure via \textbf{HTTPS (443)} senza assegnare alcun IP pubblico alle VM!\par\smallskip
+\begin{itemize}
+  \item \textbf{Requisito obbligatorio d'esame}: Richiede una subnet dedicata chiamata esattamente **\texttt{AzureBastionSubnet}\textbf{ con prefisso minimo }\texttt{/26}** (64 IP) nella stessa VNet (o in una VNet in peering con SKU Standard).
+\end{itemize}
+\end{frame}
+
+\begin{frame}[fragile,allowframebreaks]{3. Service Endpoints vs Private Endpoints e Connettività Ibrida}
+\par\vspace{4pt}
+{\scriptsize
+\begin{tabularx}{\textwidth}{>{\raggedright\arraybackslash}p{0.24\textwidth} >{\raggedright\arraybackslash}p{0.28\textwidth} >{\raggedright\arraybackslash}X}
+\toprule
+\textbf{Aspetto} & \textbf{Service Endpoint} & \textbf{Private Endpoint (Private Link)} \\
+\midrule
+\textbf{IP del servizio PaaS (es. Storage/SQL)} & Rimane \textbf{pubblico} (ma instradato sulla backbone Azure) & Ottiene un \textbf{IP privato della tua VNet} \\
+\textbf{Raggiungibile da On-Premises (VPN/ER)?} & \textbf{No} & \textbf{Sì} (pieno accesso privato da on-premises) \\
+\textbf{Protezione Data Exfiltration} & Limitata & \textbf{Massima} (legato a una singola risorsa specifica) \\
+\textbf{Costo} & Gratuito & A pagamento (orario + GB) \\
+\bottomrule
+\end{tabularx}}
+\par\vspace{4pt}
+\medskip\textbf{\textcolor{academicblue}{VPN Gateway vs ExpressRoute}}\par\smallskip
+\begin{itemize}
+  \item \textbf{Azure VPN Gateway}: Tunnel IPsec cifrato su Internet pubblico. Richiede subnet dedicata **\texttt{GatewaySubnet}** (consigliato \texttt{/27}). Supporta Site-to-Site (S2S) e Point-to-Site (P2S).
+  \item \textbf{Azure ExpressRoute}: Connessione fisica privata dedicata tramite provider (non passa su Internet), bassa latenza, fino a 100 Gbps. \textit{Non cifrato di default} (usa VPN over ExpressRoute o MACsec se serve crittografia).
+\end{itemize}
+\end{frame}
+
+\begin{frame}[fragile,allowframebreaks]{4. Load Balancing e DNS su Azure}
+\medskip\textbf{\textcolor{academicblue}{Matrice Decisionale Load Balancing (Fondamentale!)}}\par\smallskip
+\par\vspace{4pt}
+{\scriptsize
+\begin{tabularx}{\textwidth}{>{\raggedright\arraybackslash}p{0.20\textwidth} >{\raggedright\arraybackslash}p{0.22\textwidth} >{\raggedright\arraybackslash}p{0.24\textwidth} >{\raggedright\arraybackslash}X}
+\toprule
+\textbf{Servizio} & \textbf{Livello OSI} & \textbf{Scope} & \textbf{Caratteristiche Chiave d'Esame} \\
+\midrule
+\textbf{Azure Load Balancer (Standard)} & \textbf{Layer 4} (TCP/UDP) & Regionale & Zone-redundant, supporta Backend Pool fino a 1000 istanze, \textbf{richiede NSG esplicito} (secure by default!), HA Ports. (\textit{Basic SKU è deprecato/senza SLA}). \\
+\textbf{Azure Application Gateway} & \textbf{Layer 7} (HTTP/HTTPS) & Regionale & Path-based routing (\texttt{/video/*}), Multi-site hosting, SSL Offloading, Cookie-based affinity, \textbf{WAF integrato}, autoscaling (v2). Richiede subnet dedicata. \\
+\textbf{Azure Front Door} & \textbf{Layer 7} (HTTP/HTTPS) & \textbf{Globale} & Anycast Edge, failover istantaneo globale, caching CDN + WAF globale. \\
+\textbf{Azure Traffic Manager} & \textbf{DNS} & \textbf{Globale} & Routing DNS (\textit{Priority, Weighted, Performance, Geographic, Multivalue, Subnet}). Non vede il traffico dati (proxy-less). \\
+\bottomrule
+\end{tabularx}}
+\par\vspace{4pt}
+\medskip\textbf{\textcolor{academicblue}{Azure DNS e Network Watcher}}\par\smallskip
+\begin{itemize}
+  \item \textbf{Azure Private DNS Zones}: Risoluzione nomi interna alla VNet (\texttt{app.internal.local}). Con \textbf{Virtual Network Link} puoi abilitare \textbf{Auto-registration} delle VM nella VNet (una VNet può avere auto-registration solo verso \textit{una} Private DNS Zone).
+  \item \textbf{Azure Network Watcher}: Suite diagnostica di rete:
+  \item \textbf{IP Flow Verify}: Verifica istantaneamente se un pacchetto è consentito/bloccato da un NSG.
+  \item \textbf{Next Hop}: Mostra il prossimo hop di routing effettivo (UDR vs System Route).
+  \item \textbf{Connection Troubleshoot}: Verifica connettività TCP/ICMP live tra due endpoint.
+  \item \textbf{NSG Flow Logs / VNet Flow Logs}: Log del traffico IP archiviati su Storage Account e analizzabili con \textbf{Traffic Analytics}.
+\end{itemize}
+\end{frame}
+
+\begin{frame}[fragile,allowframebreaks]{5. Comandi CLI, Internals di Routing e Trappole d'Esame (Dominio 4)}
+\medskip\textbf{\textcolor{academicblue}{Comandi Operativi Azure CLI (Peering, UDR, Network Watcher)}}\par\smallskip
+\begin{lstlisting}
+# 1. VNet Peering bidirezionale Hub <-> Spoke con Gateway Transit
+az network vnet peering create \
+  --name hub-to-spoke1 --resource-group rg-hub --vnet-name vnet-hub \
+  --remote-vnet "/subscriptions/<SUB>/resourceGroups/rg-spoke1/providers/Microsoft.Network/virtualNetw...
+  --allow-vnet-access --allow-forwarded-traffic --allow-gateway-transit
+
+az network vnet peering create \
+  --name spoke1-to-hub --resource-group rg-spoke1 --vnet-name vnet-spoke1 \
+  --remote-vnet "/subscriptions/<SUB>/resourceGroups/rg-hub/providers/Microsoft.Network/virtualNetwork...
+  --allow-vnet-access --allow-forwarded-traffic --use-remote-gateways
+
+# 2. Creare una Route Table (UDR) per forzare il traffico verso Azure Firewall nell'Hub
+az network route-table create --name rt-spoke1-to-fw --resource-group rg-spoke1 --disable-bgp-route-pr...
+az network route-table route create \
+  --resource-group rg-spoke1 --route-table-name rt-spoke1-to-fw \
+  --name DefaultToFirewall --address-prefix 0.0.0.0/0 \
+# ...
+\end{lstlisting}
+\medskip\textbf{\textcolor{academicblue}{Flusso di Valutazione Pacchetto (NSG + Routing)}}\par\smallskip
+\begin{lstlisting}
+Pacchetto INBOUND verso VM:
+  Internet/VNet  [NSG Subnet (100..65500)]  [NSG NIC (100..65500)]  Guest OS Firewall
+                    (entrambi devono fare ALLOW!)
+
+Pacchetto OUTBOUND dalla VM:
+  Guest OS  [NSG NIC]  [NSG Subnet]  [Route Table: Longest Prefix Match]
+                                               (a parita di prefisso: UDR > BGP > System Route)
+\end{lstlisting}
+\medskip\textbf{\textcolor{academicblue}{Trappole d'Esame Frequenti (Dominio 4)}}\par\smallskip
+\begin{enumerate}
+  \item \textbf{Nomi esatti delle subnet riservate}: \texttt{GatewaySubnet} (VPN/ER), \texttt{AzureBastionSubnet} (min \texttt{/26}), \texttt{AzureFirewallSubnet} (min \texttt{/26}), \texttt{AzureFirewallManagementSubnet} (min \texttt{/26} per Forced Tunneling). Un nome errato impedisce il deploy!
+  \item \textbf{Standard Load Balancer non fa passare traffico}: Lo SKU Standard è \textit{secure by default} (chiude tutto): devi associare un \textbf{NSG} alle VM/subnet backend che consenta esplicitamente il traffico in ingresso! Inoltre, tutte le VM nel backend pool devono usare \textbf{Standard Public IP} (o nessun Public IP), mai Basic Public IP.
+  \item \textbf{Peering transitivo}: VNet A $\leftrightarrow$ Hub $\leftrightarrow$ VNet B \textbf{non} permette ad A di parlare con B solo con il peering: serve un \textbf{UDR} che punti ad Azure Firewall / NVA nell'Hub con \textbf{IP Forwarding} abilitato sulla NIC della NVA (e anche nel Guest OS della NVA, es. \texttt{net.ipv4.ip\_forward=1}).
+  \item \textbf{Effective Security Rules / Effective Routes}: Per risolvere conflitti complessi tra NSG di Subnet e NIC o tra UDR e BGP, controlla sempre \textbf{Effective security rules} ed \textbf{Effective routes} direttamente sulla \textbf{NIC della VM}.
+  \item \textbf{Private DNS Zone Auto-Registration}: Una singola VNet può avere \textbf{Auto-registration} abilitata verso \textbf{una sola} Private DNS Zone (mentre può avere \textit{Resolution} linkata a fino a 1.000 Private DNS Zones).
+  \item \textbf{Routing Asimmetrico con NVA}: Se una subnet ha UDR \texttt{0.0.0.0/0 -> NVA} ma la subnet di destinazione risponde direttamente via System Route senza passare dalla NVA, il firewall stateful droppa il traffico! Applica UDR coerenti su \textbf{entrambe} le direzioni (o usa SNAT sulla NVA).
+\end{enumerate}
+\end{frame}
+
+\begin{frame}{Riepilogo e Prossimi Passi}
+    \begin{exampleblock}{Metodo di Studio Universitario}
+        \begin{enumerate}
+            \item Rileggi la \textbf{Dispensa PDF} completa e gli appunti Markdown del capitolo.
+            \item Esegui i laboratori pratici nella cartella \texttt{labs/} del corso.
+            \item Mettiti alla prova con i quesiti in \texttt{exam\_prep/} (se presenti) e consulta i testi in \texttt{BOOKS\_FREE\_PDF/}.
+        \end{enumerate}
+    \end{exampleblock}
+\end{frame}
+
+\end{document}

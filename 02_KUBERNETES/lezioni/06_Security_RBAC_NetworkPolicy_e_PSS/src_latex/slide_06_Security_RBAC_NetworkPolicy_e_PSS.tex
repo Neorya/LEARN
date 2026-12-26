@@ -1,0 +1,170 @@
+\documentclass[aspectratio=169,10pt]{beamer}
+\usetheme{Madrid}
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage[italian]{babel}
+\usepackage{lmodern}
+\usepackage{booktabs}
+\usepackage{tabularx}
+\usepackage{array}
+\usepackage{xcolor}
+\usepackage{listings}
+
+\definecolor{navy}{HTML}{0F172A}
+\definecolor{academicblue}{HTML}{1D4ED8}
+\definecolor{tealaccent}{HTML}{0F766E}
+\definecolor{warmorange}{HTML}{C2410C}
+\definecolor{softbg}{HTML}{F1F5F9}
+
+\setbeamercolor{palette primary}{bg=navy,fg=white}
+\setbeamercolor{palette secondary}{bg=academicblue,fg=white}
+\setbeamercolor{palette tertiary}{bg=tealaccent,fg=white}
+\setbeamercolor{structure}{fg=academicblue}
+\setbeamercolor{frametitle}{bg=navy,fg=white}
+\setbeamercolor{title}{bg=navy,fg=white}
+\setbeamercolor{block title}{bg=academicblue,fg=white}
+\setbeamercolor{block body}{bg=softbg,fg=black}
+\setbeamercolor{block title example}{bg=tealaccent,fg=white}
+\setbeamercolor{block title alerted}{bg=warmorange,fg=white}
+\setbeamertemplate{navigation symbols}{}
+
+\lstset{
+    basicstyle=\ttfamily\scriptsize,
+    backgroundcolor=\color{softbg},
+    frame=single,
+    rulecolor=\color{navy!25},
+    breaklines=true,
+    columns=fullflexible
+}
+
+\title[02 KUBERNETES --- Lez. 07]{Lezione 07: Modulo 06: Security Hardening in Kubernetes --- RBAC, Pod Security Standards e \texttt{NetworkPolicy}}
+\subtitle{Corso Universitario --- 02 KUBERNETES}
+\author[Accademia LEARN]{Accademia LEARN}
+\institute[LEARN]{Materiale Didattico Ufficiale}
+\date{A.A. 2026/2027}
+
+\begin{document}
+
+\begin{frame}
+    \titlepage
+\end{frame}
+
+\begin{frame}{Agenda della Lezione 07}
+    \begin{enumerate}
+        \item 1. Identità e Autorizzazione: \texttt{ServiceAccount} e RBAC (Role-Based Access Control)
+        \item 2. Sicurezza del Container e del Pod: \texttt{securityContext} e Pod Security Standards (PSS)
+        \item 3. Segmentazione di Rete Zero-Trust: \texttt{NetworkPolicy} (Il Firewall L3/L4 dei Pod)
+    \end{enumerate}
+\end{frame}
+
+\begin{frame}[fragile,allowframebreaks]{Inquadramento e Obiettivi}
+\begin{exampleblock}{Nota Accademica}
+\textbf{Obiettivo per il System Designer}: Di default, un cluster Kubernetes appena installato è progettato per la \textbf{massima apertura}:\\ 1. \textbf{Qualsiasi Pod in qualsiasi Namespace può aprire connessioni TCP verso qualsiasi altro Pod} in qualsiasi altro Namespace (nessun isolamento di rete!).\\ 2. Ogni Pod riceve automaticamente montato un token **\texttt{ServiceAccount}** per parlare con l'API Server.\\ 3. I container possono girare come \texttt{root} se non bloccati da una policy.\\ In questo modulo blindiamo l'architettura sui 3 pilastri della sicurezza Kubernetes (\textbf{4C of Cloud-Native Security}: \textit{Cloud -> Cluster -> Container -> Code}).
+\end{exampleblock}
+\end{frame}
+
+\begin{frame}[fragile,allowframebreaks]{1. Identità e Autorizzazione: \texttt{ServiceAccount} e RBAC (Role-Based Access Control)}
+In Kubernetes esistono due tipi di identità:\par\smallskip
+\begin{itemize}
+  \item \textbf{Users (Umani)}: Sviluppatori e SRE autenticati tramite certificati X.509 o token OIDC aziendali (Okta, Google, Azure AD).
+  \item **\texttt{ServiceAccounts} (Macchine / Pod)**: Identità create dentro Kubernetes (\texttt{kind: ServiceAccount}) e assegnate ai Pod (\texttt{spec.serviceAccountName}).
+\end{itemize}
+\medskip\textbf{\textcolor{academicblue}{La Regola del Minimo Privilegio con RBAC}}\par\smallskip
+L'autorizzazione \textbf{RBAC} si basa su \textbf{4 oggetti} accoppiati a due a due:\par\smallskip
+\begin{itemize}
+  \item **\texttt{Role} + \texttt{RoleBinding}\textbf{: Concede permessi }esclusivamente dentro un singolo Namespace**.
+  \item **\texttt{ClusterRole} + \texttt{ClusterRoleBinding}\textbf{: Concede permessi }su tutti i Namespace** o su risorse cluster-wide (come \texttt{Nodes} o \texttt{PersistentVolumes}).
+\end{itemize}
+\begin{exampleblock}{Nota Accademica}
+[!SECURITY]\\ **Hardening Obbligatorio del \texttt{ServiceAccount} nei Pod Applicativi**:\\ Il 99\% dei normali microservizi web (es. \texttt{orders-api}, \texttt{nginx}, \texttt{redis}) \textbf{non ha alcun bisogno di chiamare l'API Server di Kubernetes}!\\ Eppure, di default, Kubernetes monta in ogni Pod il token JWT del \texttt{ServiceAccount} \texttt{default} in \texttt{/var/run/secrets/kubernetes.io/serviceaccount/token}. Se un attaccante compromette il Pod, usa subito quel token per interrogare \texttt{kube-apiserver}!\\ \textit{ }\textit{Fix}*: Disabilita sempre il montaggio automatico del token nei Pod che non sono Operator/Controller:
+\end{exampleblock}
+\end{frame}
+
+\begin{frame}[fragile,allowframebreaks]{2. Sicurezza del Container e del Pod: \texttt{securityContext} e Pod Security Standards (PSS)}
+Come applichiamo in Kubernetes tutti i principi di hardening del kernel Linux che abbiamo imparato nel Modulo 07 di Docker (\texttt{non-root}, \texttt{read\_only}, \texttt{cap\_drop: ALL}, \texttt{seccomp})? Tramite il blocco **\texttt{securityContext}** (a livello di Pod e a livello di Container):\par\smallskip
+\begin{lstlisting}
+apiVersion: v1
+kind: Pod
+metadata:
+  name: hardened-api
+spec:
+  automountServiceAccountToken: false
+  # 1. SecurityContext a livello di POD (vale per tutti i container e i volumi!)
+  securityContext:
+    runAsNonRoot: true
+    runAsUser: 10001
+    runAsGroup: 10001
+    fsGroup: 10001                # Kubernetes imposta automaticamente GID 10001 sui volumi PVC montati!
+    seccompProfile:
+      type: RuntimeDefault        # Attiva il filtro Seccomp delle syscall del kernel!
+
+  containers:
+# ...
+\end{lstlisting}
+\begin{exampleblock}{Nota del Professore}
+**La magia di \texttt{fsGroup: 10001}**:\\ Ricordi nel corso Docker quanto era scomodo risolvere i permessi \texttt{UID/GID} quando montavi un volume nuovo su un container non-root?\\ In Kubernetes basta aggiungere **\texttt{fsGroup: 10001}** nel \texttt{securityContext} del Pod: il \texttt{kubelet} cambia automaticamente il gruppo proprietario del volume \texttt{PVC} montato in \texttt{10001} prima di avviare il container!
+\end{exampleblock}
+\medskip\textbf{\textcolor{academicblue}{Imporre lo Standard a Livello di Namespace: Pod Security Admission (\texttt{PSS})}}\par\smallskip
+Per impedire a chiunque di distribuire un Pod non sicuro, basta aggiungere una \textbf{Label nativa} al Namespace per attivare il profilo **\texttt{restricted}** del Pod Security Admission Controller integrato nell'API Server:\par\smallskip
+\begin{lstlisting}
+kubectl label namespace production pod-security.kubernetes.io/enforce=restricted
+\end{lstlisting}
+Qualsiasi \texttt{Deployment} o \texttt{Pod} che non rispetti i requisiti \texttt{restricted} (\texttt{runAsNonRoot: true}, \texttt{allowPrivilegeEscalation: false}, \texttt{drop: ["ALL"]}, \texttt{seccompProfile}) verrà \textbf{rifiutato immediatamente dall'API Server}!\par\smallskip
+\end{frame}
+
+\begin{frame}[fragile,allowframebreaks]{3. Segmentazione di Rete Zero-Trust: \texttt{NetworkPolicy} (Il Firewall L3/L4 dei Pod)}
+\begin{exampleblock}{Nota Accademica}
+\textbf{Regola fondamentale}: In Kubernetes, **finché non crei almeno una \texttt{NetworkPolicy} in un Namespace, TUTTO il traffico in entrata (Ingress) e in uscita (Egress) da e verso qualsiasi Pod del cluster è PERMESSO!**\\ Non appena una \texttt{NetworkPolicy} seleziona un Pod (\texttt{podSelector}), quel Pod passa in modalità \textbf{Whitelist}: tutto ciò che non è esplicitamente permesso dalle policy viene \textbf{bloccato (DROP)} dal plugin CNI (Calico / Cilium)!
+\end{exampleblock}
+\medskip\textbf{\textcolor{academicblue}{Il Pattern Architetturale in 2 Passi per Blindare un Namespace di Produzione}}\par\smallskip
+\medskip\textbf{\textcolor{academicblue}{Passo 1: Applica la Policy "Default Deny All" sul Namespace}}\par\smallskip
+Questa policy seleziona \textbf{tutti i Pod} del namespace (\texttt{podSelector: \{\}}) e non elenca alcuna regola di permesso, bloccando quindi ogni connessione non autorizzata in entrata e in uscita:\par\smallskip
+\begin{lstlisting}
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: default-deny-all
+  namespace: production
+spec:
+  podSelector: {}                 # {} = Seleziona TUTTI i Pod nel namespace "production"
+  policyTypes:
+    - Ingress
+    - Egress
+\end{lstlisting}
+\medskip\textbf{\textcolor{academicblue}{Passo 2: Apri Solo i Canali Strettamente Necessari (Micro-Segmentation)}}\par\smallskip
+Ad esempio, permettiamo al database **\texttt{postgres}** (\texttt{role: db}) di ricevere connessioni sulla porta \texttt{5432} \textbf{esclusivamente} dai Pod che hanno l'etichetta **\texttt{app: orders-api}** nello stesso namespace:\par\smallskip
+\begin{lstlisting}
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: allow-api-to-postgres
+  namespace: production
+spec:
+  podSelector:
+    matchLabels:
+      role: db                    # Questa regola protegge i Pod "role: db"
+  policyTypes:
+    - Ingress
+  ingress:
+    - from:
+        - podSelector:
+            matchLabels:
+              app: orders-api     # Solo i Pod con label "app: orders-api" possono entrare...
+# ...
+\end{lstlisting}
+\begin{alertblock}{Attenzione \& Trappola di Produzione}
+**La Trappola di CoreDNS (Porta \texttt{53} UDP/TCP) quando blocchi \texttt{Egress}!**\\ Se attivi una \texttt{NetworkPolicy} che blocca il traffico in uscita (\texttt{policyTypes: [Egress]}), ricorda che i tuoi Pod devono poter interrogare \textbf{CoreDNS} (\texttt{kube-dns} nel namespace \texttt{kube-system} sulla porta \texttt{53} UDP/TCP) per risolvere i nomi dei servizi! Se non aggiungi una regola \texttt{egress} che permette la porta \texttt{53} verso \texttt{kube-system}, nessun Pod riuscirà più a risolvere i nomi DNS!
+\end{alertblock}
+\end{frame}
+
+\begin{frame}{Riepilogo e Prossimi Passi}
+    \begin{exampleblock}{Metodo di Studio Universitario}
+        \begin{enumerate}
+            \item Rileggi la \textbf{Dispensa PDF} completa e gli appunti Markdown del capitolo.
+            \item Esegui i laboratori pratici nella cartella \texttt{labs/} del corso.
+            \item Mettiti alla prova con i quesiti in \texttt{exam\_prep/} (se presenti) e consulta i testi in \texttt{BOOKS\_FREE\_PDF/}.
+        \end{enumerate}
+    \end{exampleblock}
+\end{frame}
+
+\end{document}

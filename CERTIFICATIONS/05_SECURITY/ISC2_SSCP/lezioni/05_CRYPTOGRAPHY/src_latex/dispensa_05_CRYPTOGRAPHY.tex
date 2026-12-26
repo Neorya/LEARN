@@ -1,0 +1,176 @@
+\documentclass[11pt,a4paper]{article}
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage[italian]{babel}
+\usepackage{lmodern}
+\usepackage[margin=2.0cm, headheight=15pt]{geometry}
+\usepackage{xcolor}
+\usepackage[most]{tcolorbox}
+\usepackage{listings}
+\usepackage{fancyhdr}
+\usepackage{hyperref}
+\usepackage{booktabs}
+\usepackage{tabularx}
+\usepackage{array}
+\usepackage{enumitem}
+
+\definecolor{navy}{HTML}{0F172A}
+\definecolor{academicblue}{HTML}{1D4ED8}
+\definecolor{tealaccent}{HTML}{0F766E}
+\definecolor{warmorange}{HTML}{C2410C}
+\definecolor{dangerred}{HTML}{B91C1C}
+\definecolor{slate}{HTML}{334155}
+\definecolor{codebg}{HTML}{F8FAFC}
+\definecolor{bluebg}{HTML}{EFF6FF}
+\definecolor{tealbg}{HTML}{F0FDFA}
+\definecolor{warnbg}{HTML}{FFF7ED}
+\definecolor{redbg}{HTML}{FEF2F2}
+
+\hypersetup{colorlinks=true, linkcolor=academicblue, urlcolor=tealaccent}
+\lstset{
+    basicstyle=\ttfamily\footnotesize,
+    backgroundcolor=\color{codebg},
+    frame=single,
+    rulecolor=\color{slate!30},
+    breaklines=true,
+    columns=fullflexible,
+    keepspaces=true,
+    xleftmargin=4pt,
+    xrightmargin=4pt
+}
+
+\pagestyle{fancy}\fancyhf{}
+\fancyhead[L]{\textcolor{slate}{\small\textbf{ISC2 SSCP --- Lezione 05}}}
+\fancyhead[R]{\textcolor{slate}{\small Dominio 5 --- Cryptography (9\%)}}
+\fancyfoot[C]{\textcolor{slate}{\small Accademia LEARN --- Pagina \thepage}}
+\renewcommand{\headrulewidth}{0.4pt}
+
+\newtcolorbox{defbox}[1]{colback=bluebg, colframe=academicblue, fonttitle=\bfseries, title={#1}, arc=3pt, boxrule=0.8pt, breakable}
+\newtcolorbox{profbox}[1]{colback=tealbg, colframe=tealaccent, fonttitle=\bfseries, title={#1}, arc=3pt, boxrule=0.8pt, breakable}
+\newtcolorbox{trapbox}[1]{colback=redbg, colframe=dangerred, fonttitle=\bfseries, title={#1}, arc=3pt, boxrule=0.8pt, breakable}
+
+\setlength{\parskip}{0.5em}
+\setlength{\parindent}{0pt}
+\setlist[itemize]{leftmargin=1.4em, itemsep=2pt, topsep=3pt}
+\setlist[enumerate]{leftmargin=1.6em, itemsep=2pt, topsep=3pt}
+
+\begin{document}
+
+\begin{tcolorbox}[colback=navy, colframe=navy, coltext=white, arc=4pt, boxrule=0pt, top=11pt, bottom=11pt, left=14pt, right=14pt]
+    {\small\texttt{ACCADEMIA LEARN --- CORSO UNIVERSITARIO: ISC2 SSCP}}\\[0.25cm]
+    {\LARGE\bfseries Lezione 05: Dominio 5 --- Cryptography (9\%)}\\[0.25cm]
+    {\small\textcolor{cyan!70!white}{Dispensa Accademica \LaTeX/PDF $\bullet$ Sorgente: \texttt{docs/05\_CRYPTOGRAPHY.md}}}
+\end{tcolorbox}
+
+\tableofcontents
+\vspace{0.35cm}
+
+Il Dominio 5 approfondisce i meccanismi crittografici pratici, la scelta degli algoritmi, le modalità operative dei cifrari a blocchi, l'infrastruttura PKI, i protocolli sicuri e la gestione sicura del ciclo di vita delle chiavi.
+
+\section{5.1 Concetti Fondamentali della Crittografia}
+
+\begin{itemize}
+  \item \textbf{Principio di Kerckhoffs}: la sicurezza di un sistema crittografico deve dipendere esclusivamente dalla segretezza della \textbf{chiave}, mai dalla segretezza dell'algoritmo (evitare la \textit{Security through Obscurity}).
+  \item \textbf{Confusione} (\textit{Confusion}): rende complessa la relazione tra chiave e testo cifrato (ottenuta tramite sostituzione).
+  \item \textbf{Diffusione} (\textit{Diffusion}): distribuisce l'influenza di ogni singolo bit di plaintext su molti bit di ciphertext (ottenuta tramite trasposizione/permutazione --- \textit{Avalanche Effect}).
+  \item \textbf{Work Factor}: stima del tempo e delle risorse computazionali necessarie per violare un algoritmo crittografico.
+  \item \textbf{IV (Initialization Vector) / Nonce}: valore casuale o univoco usato per garantire che lo stesso plaintext cifrato con la stessa chiave produca ciphertext diversi. \textbf{Mai riutilizzare un nonce/IV} in modalità GCM o CTR!
+\end{itemize}
+
+\section{5.2 Crittografia Simmetrica vs Asimmetrica}
+
+\subsection{Cifrari Simmetrici}
+
+\begin{itemize}
+  \item \textbf{A Blocchi (Block Ciphers)}: cifrano blocchi fissi (es. 128 bit).
+  \item \textbf{AES (Advanced Encryption Standard --- Rijndael)}: standard moderno (chiavi 128, 192, 256 bit).
+  \item \textit{Legacy da evitare}: DES (56 bit), 3DES (deprecato), Blowfish.
+  \item \textbf{A Flusso (Stream Ciphers)}: cifrano bit/byte in flusso continuo.
+  \item \textbf{ChaCha20} (abbinato a \textbf{Poly1305} per AEAD): velocissimo su CPU senza accelerazione AES-NI (mobile/IoT).
+  \item \textit{Legacy da evitare}: RC4 (violato).
+\end{itemize}
+
+\subsection{Modalità Operative dei Cifrari a Blocchi (Fondamentale!)}
+
+\par\vspace{4pt}
+{\footnotesize
+\begin{tabularx}{\textwidth}{>{\raggedright\arraybackslash}p{0.24\textwidth} >{\raggedright\arraybackslash}p{0.28\textwidth} >{\raggedright\arraybackslash}X}
+\toprule
+\textbf{Modalità} & \textbf{Caratteristiche} & \textbf{Sicurezza / Raccomandazione} \\
+\midrule
+\textbf{ECB (Electronic Codebook)} & Ogni blocco cifrato indipendentemente con la stessa chiave & \textbf{INSICURO}: blocchi identici producono ciphertext identici (preserva pattern visivi) \\
+\textbf{CBC (Cipher Block Chaining)} & Ogni blocco viene messo in XOR con il ciphertext precedente (usa IV) & Sicuro solo con MAC esterno (\textit{Encrypt-then-MAC}); vulnerabile a \textit{Padding Oracle} se mal implementato \\
+\textbf{CTR (Counter)} & Trasforma un cifrario a blocchi in uno stream cipher usando un contatore + nonce & Parallelo e veloce; richiede integrità separata \\
+\textbf{GCM (Galois/Counter Mode)} & \textbf{AEAD} (\textit{Authenticated Encryption with Associated Data}): confidenzialità + integrità/autenticità integrate & \textbf{RACCOMANDATO} (standard in TLS 1.3, IPsec moderno, WireGuard/ChaCha20-Poly1305) \\
+\bottomrule
+\end{tabularx}}
+\par\vspace{4pt}
+\subsection{Crittografia Asimmetrica (A Chiave Pubblica)}
+
+\begin{itemize}
+  \item \textbf{RSA}: basato sulla difficoltà di fattorizzare grandi numeri primi (chiavi minime 2048/3072 bit).
+  \item \textbf{ECC (Elliptic Curve Cryptography)}: basato sul logaritmo discreto su curve ellittiche. Offre la stessa sicurezza di RSA 3072 bit con soli \textbf{256 bit} (ideale per mobile, IoT e TLS moderno: \textbf{ECDHE}, \textbf{ECDSA}, \textbf{Ed25519}).
+  \item \textbf{Diffie-Hellman (DH / ECDHE)}: scambio sicuro di una chiave condivisa su un canale insicuro. La variante effimera (\textbf{ECDHE}) garantisce \textbf{Perfect Forward Secrecy (PFS)}: anche se la chiave privata del server venisse trafugata in futuro, il traffico passato catturato non potrà essere decifrato.
+\end{itemize}
+
+\section{5.3 Funzioni di Hash, HMAC e Firme Digitali}
+
+\begin{itemize}
+  \item \textbf{Proprietà di un buon Hash}: unidirezionale (\textit{pre-image resistance}), resistente alle collisioni (\textit{collision resistance}), effetto valanga.
+  \item \textbf{Algoritmi sicuri}: \textbf{SHA-2} (SHA-256, SHA-384, SHA-512), \textbf{SHA-3 (Keccak)}, \textbf{BLAKE3}. Evitare MD5 e SHA-1.
+  \item \textbf{Password Hashing}: usare sempre \textbf{Salt univoco} + algoritmo \textit{key stretching} (\textbf{Argon2id}, \textbf{bcrypt}, \textbf{scrypt}, \textbf{PBKDF2}).
+  \item \textbf{HMAC}: autentica il messaggio combinando hash e chiave simmetrica condivisa (integrità + autenticità, \textbf{non} fornisce non-ripudio perché entrambi condividono la chiave).
+  \item \textbf{Firma Digitale}: \texttt{Sign(Hash(msg), PrivKey\_Mittente)} \$\textbackslash{}rightarrow\$ verificata con \texttt{PubKey\_Mittente}. Fornisce \textbf{Integrità + Autenticità + Non-Ripudio}.
+\end{itemize}
+
+\section{5.4 PKI, Protocolli Sicuri e Key Management}
+
+\subsection{Public Key Infrastructure (PKI)}
+
+\begin{itemize}
+  \item \textbf{Componenti}: Root CA (offline, protetta in HSM), Intermediate CA, RA, Certificati \textbf{X.509 v3}, CSR.
+  \item \textbf{Revoca}: \textbf{CRL} (lista periodica), \textbf{OCSP} (controllo real-time), \textbf{OCSP Stapling} (risposta allegata dal server TLS).
+  \item \textbf{Certificate Pinning / Certificate Transparency (CT)}: mitigano l'emissione fraudolenta di certificati da CA compromesse.
+\end{itemize}
+
+\subsection{Protocolli Crittografici Applicati}
+
+\begin{itemize}
+  \item \textbf{TLS 1.3 (RFC 8446)}: rimuove algoritmi deboli (RC4, SHA-1, RSA key exchange statico, CBC), riduce l'handshake a \textbf{1-RTT}, impone \textbf{PFS} (ECDHE) e cipher \textbf{AEAD} (AES-GCM, ChaCha20-Poly1305).
+  \item \textbf{IPsec}: protegge il traffico a Layer 3 (\textbf{AH} solo integrità/autenticità; \textbf{ESP} confidenzialità + integrità; modalità \textbf{Transport} host-to-host vs \textbf{Tunnel} VPN site-to-site; negoziazione chiavi con \textbf{IKEv2}).
+  \item \textbf{SSHv2}: amministrazione remota sicura (porta 22) con autenticazione a chiave pubblica o certificati SSH.
+  \item \textbf{PGP / GPG \& S/MIME}: cifratura e firma end-to-end per email e file (PGP usa \textit{Web of Trust}, S/MIME usa PKI X.509).
+\end{itemize}
+
+\subsection{Gestione delle Chiavi e Post-Quantum}
+
+\begin{itemize}
+  \item \textbf{Ciclo di vita chiavi}: Generazione (CSPRNG) \$\textbackslash{}rightarrow\$ Distribuzione sicura \$\textbackslash{}rightarrow\$ Archiviazione (\textbf{HSM / TPM / KMS}) \$\textbackslash{}rightarrow\$ Uso \& Rotazione periodica \$\textbackslash{}rightarrow\$ Backup/Escrow \$\textbackslash{}rightarrow\$ Revoca \& Distruzione (\textit{Zeroization}).
+  \item \textbf{Post-Quantum Cryptography (PQC)}: migrazione verso algoritmi NIST resistenti ai computer quantistici (\textbf{ML-KEM / Kyber}, \textbf{ML-DSA / Dilithium}) per proteggere dati a lunga conservazione.
+\end{itemize}
+
+\section{5.5 Comandi OpenSSL Operativi e Trappole d'Esame (Dominio 5)}
+
+\begin{lstlisting}
+# Verifica TLS 1.3, cipher suite AEAD, PFS (ECDHE) e OCSP Stapling
+openssl s_client -connect api.corp.local:443 -tls1_3 -status -servername api.corp.local
+
+# Verifica catena PKI X.509 v3 (Root + Intermediate + Leaf)
+openssl verify -CAfile ca_bundle.pem server.crt
+
+# Calcolo HMAC-SHA256 (Integrita + Autenticita, NO Non-Repudiation)
+openssl dgst -sha256 -hmac "shared_secret_key" report.pdf
+\end{lstlisting}
+
+\begin{profbox}{Nota Accademica}
+\textbf{Trappole d'Esame Dominio 5}:
+
+- \textbf{HMAC} garantisce integrità e autenticità, ma \textbf{NON} fornisce \textit{Non-Repudiation} (serve la \textbf{Firma Digitale} con chiave privata del mittente).
+
+- \textbf{AES-GCM} è AEAD (confidenzialità + integrità), ma \textbf{riutilizzare lo stesso Nonce/IV} con la stessa chiave compromette totalmente sia la riservatezza sia l'autenticità.
+
+- \textbf{Certificati X.509 moderni}: i browser validano il campo \textbf{SAN (Subject Alternative Name)}, non più il solo CN. Vedi 99\_DEEP\_DIVE\_TECNICO\_E\_SCENARI\_ESAME.md per configurazioni Nginx/PKI complete.
+\end{profbox}
+
+
+\end{document}

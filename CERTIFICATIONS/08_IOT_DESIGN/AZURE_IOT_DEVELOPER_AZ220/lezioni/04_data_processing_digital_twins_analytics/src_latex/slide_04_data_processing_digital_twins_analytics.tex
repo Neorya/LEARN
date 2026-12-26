@@ -1,0 +1,238 @@
+\documentclass[aspectratio=169,10pt]{beamer}
+\usetheme{Madrid}
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage[italian]{babel}
+\usepackage{lmodern}
+\usepackage{booktabs}
+\usepackage{tabularx}
+\usepackage{array}
+\usepackage{xcolor}
+\usepackage{listings}
+
+\definecolor{navy}{HTML}{0F172A}
+\definecolor{academicblue}{HTML}{1D4ED8}
+\definecolor{tealaccent}{HTML}{0F766E}
+\definecolor{warmorange}{HTML}{C2410C}
+\definecolor{softbg}{HTML}{F1F5F9}
+
+\setbeamercolor{palette primary}{bg=navy,fg=white}
+\setbeamercolor{palette secondary}{bg=academicblue,fg=white}
+\setbeamercolor{palette tertiary}{bg=tealaccent,fg=white}
+\setbeamercolor{structure}{fg=academicblue}
+\setbeamercolor{frametitle}{bg=navy,fg=white}
+\setbeamercolor{title}{bg=navy,fg=white}
+\setbeamercolor{block title}{bg=academicblue,fg=white}
+\setbeamercolor{block body}{bg=softbg,fg=black}
+\setbeamercolor{block title example}{bg=tealaccent,fg=white}
+\setbeamercolor{block title alerted}{bg=warmorange,fg=white}
+\setbeamertemplate{navigation symbols}{}
+
+\lstset{
+    basicstyle=\ttfamily\scriptsize,
+    backgroundcolor=\color{softbg},
+    frame=single,
+    rulecolor=\color{navy!25},
+    breaklines=true,
+    columns=fullflexible
+}
+
+\title[AZURE IOT DEVELOPER AZ220 --- Lez. 04]{Lezione 04: Capitolo 4 --- Data Processing, Azure Digital Twins \& Analytics}
+\subtitle{Corso Universitario --- AZURE IOT DEVELOPER AZ220}
+\author[Accademia LEARN]{Accademia LEARN}
+\institute[LEARN]{Materiale Didattico Ufficiale}
+\date{A.A. 2026/2027}
+
+\begin{document}
+
+\begin{frame}
+    \titlepage
+\end{frame}
+
+\begin{frame}{Agenda della Lezione 04}
+    \begin{enumerate}
+        \item 1. Architettura Lambda IoT: Hot, Warm e Cold Path
+        \item 2. Azure Stream Analytics (ASA) --- Query SQL e Windowing
+        \item 3. Azure Digital Twins (ADT) \& DTDL
+        \item 4. Azure Data Explorer (ADX), Time Series Insights \& Fabric Real-Time Intelligence
+        \item 5. Riepilogo Rapido per l'Esame
+    \end{enumerate}
+\end{frame}
+
+\begin{frame}[fragile,allowframebreaks]{Inquadramento e Obiettivi}
+\begin{exampleblock}{Nota Accademica}
+\textbf{Peso d'esame AZ-220}: \textasciitilde{}15--20\% (Implement Business Integration, Data Processing \& Digital Twins)
+\end{exampleblock}
+Una volta che la telemetria entra in Azure IoT Hub, va elaborata in \textbf{real-time} (hot path), storicizzata per analisi temporali (warm path) o archiviata a basso costo (cold path), spesso alimentando un grafo digitale degli asset fisici con \textbf{Azure Digital Twins}.\par\smallskip
+\end{frame}
+
+\begin{frame}[fragile,allowframebreaks]{1. Architettura Lambda IoT: Hot, Warm e Cold Path}
+\par\vspace{4pt}
+{\scriptsize
+\begin{tabularx}{\textwidth}{>{\raggedright\arraybackslash}p{0.20\textwidth} >{\raggedright\arraybackslash}p{0.22\textwidth} >{\raggedright\arraybackslash}p{0.24\textwidth} >{\raggedright\arraybackslash}X}
+\toprule
+\textbf{Percorso} & \textbf{Latenza} & \textbf{Servizi Azure Tipici} & \textbf{Caso d'Uso} \\
+\midrule
+\textbf{Hot Path} (Real-Time) & Millisecondi -- Secondi & \textbf{Azure Stream Analytics (ASA)}, Azure Functions, Logic Apps, \textbf{Azure Digital Twins} & Rilevamento anomalie live, allarmi immediati, aggiornamento stato gemelli digitali \\
+\textbf{Warm Path} (Near Real-Time / Interactive) & Secondi -- Minuti & \textbf{Azure Data Explorer (ADX)}, \textbf{Microsoft Fabric Real-Time Intelligence} (Eventhouse/KQL), Cosmos DB & Analisi interattiva serie storiche (mesi/anni), dashboard Grafana/Power BI, root cause analysis \\
+\textbf{Cold Path} (Batch / Archive) & Ore -- Giorni & Azure Data Lake Storage Gen2 (Avro/Parquet/JSON), Azure Synapse / Databricks & Training modelli ML storici, compliance e audit normativo a lungo termine \\
+\bottomrule
+\end{tabularx}}
+\par\vspace{4pt}
+\end{frame}
+
+\begin{frame}[fragile,allowframebreaks]{2. Azure Stream Analytics (ASA) --- Query SQL e Windowing}
+\textbf{Azure Stream Analytics} è un motore di Complex Event Processing (CEP) serverless che legge direttamente da IoT Hub (o Event Hubs) e scrive verso multiple destinazioni (Blob Storage, ADX, Cosmos DB, Power BI, Service Bus, Azure Functions, SQL DB). Può anche essere eseguito localmente come \textbf{modulo su Azure IoT Edge}!\par\smallskip
+\medskip\textbf{\textcolor{academicblue}{Le 4 Finestre Temporali (Windowing Functions) --- Fondamentali all'Esame!}}\par\smallskip
+\begin{lstlisting}
+1. TUMBLING WINDOW (10s) -- Fisse, contigue, NON sovrapposte
+   |--- 0..10s ---|--- 10..20s ---|--- 20..30s ---|
+
+2. HOPPING WINDOW (size 10s, hop 5s) -- Sovrapposte a intervalli fissi
+   |--- 0..10s ---|
+        |--- 5..15s ---|
+             |--- 10..20s ---|
+
+3. SLIDING WINDOW (10s) -- Emette output SOLO quando un evento entra o esce dalla finestra
+   [evento t=2] -> finestra [0..10] -> [evento t=12 esce] -> ricalcola
+
+4. SESSION WINDOW (timeout 5m, maxDuration 10m) -- Raggruppa eventi vicini nel tempo, chiude dopo inat...
+   |--[e][e][e]--(gap > 5m)--|--[e][e]--|
+\end{lstlisting}
+\par\vspace{4pt}
+{\scriptsize
+\begin{tabularx}{\textwidth}{>{\raggedright\arraybackslash}p{0.20\textwidth} >{\raggedright\arraybackslash}p{0.22\textwidth} >{\raggedright\arraybackslash}p{0.24\textwidth} >{\raggedright\arraybackslash}X}
+\toprule
+\textbf{Finestra} & \textbf{Sovrapposizione} & \textbf{Quando emette un risultato} & \textbf{Sintassi SQL ASA} \\
+\midrule
+\textbf{Tumbling} & No & Alla fine di ogni intervallo fisso & \texttt{GROUP BY TumblingWindow(second, 10)} \\
+\textbf{Hopping} & Sì & Ogni \texttt{hopsize} secondi su una finestra di \texttt{windowsize} & \texttt{GROUP BY HoppingWindow(second, 10, 5)} \\
+\textbf{Sliding} & Sì & \textbf{Solo quando cambia il contenuto} della finestra (evento entra/esce) & \texttt{GROUP BY SlidingWindow(second, 10)} \\
+\textbf{Session} & No & Dopo un periodo di inattività (\texttt{timeout}) o al raggiungimento di \texttt{maxDuration} & \texttt{GROUP BY SessionWindow(minute, 5, 10)} \\
+\bottomrule
+\end{tabularx}}
+\par\vspace{4pt}
+\medskip\textbf{\textcolor{academicblue}{Esempio di Query ASA Completa (con \texttt{TIMESTAMP BY}, Reference Data Join e Multi-Output)}}\par\smallskip
+\begin{lstlisting}
+-- 1. Arricchimento stream IoT Hub con Reference Data statici (es. soglie per device da Blob/SQL)
+WITH EnrichedTelemetry AS (
+    SELECT
+        i.IoTHub.ConnectionDeviceId AS DeviceId,
+        i.temperature,
+        i.humidity,
+        r.maxTempThreshold,
+        r.plantName,
+        CAST(i.eventTime AS datetime) AS EventTime
+    FROM
+        [IoTHubInput] i TIMESTAMP BY eventTime
+    JOIN
+        [DeviceThresholdsRef] r
+        ON i.IoTHub.ConnectionDeviceId = r.deviceId
+)
+
+# ...
+\end{lstlisting}
+\begin{exampleblock}{Nota Accademica}
+\textbf{Trappola d'esame}:\\ 1. **\texttt{TIMESTAMP BY}\textbf{: se omesso, ASA usa il tempo di arrivo in IoT Hub (}Arrival Time** = \texttt{EventEnqueuedUtcTime}). Per usare il timestamp generato dal sensore (es. per dispositivi offline che inviano dati in ritardo), occorre specificare **\texttt{TIMESTAMP BY <campo\_tempo>}\textbf{ e configurare la policy }Late Arrival Tolerance** (fino a 20 giorni).\\ 2. \textbf{Streaming Units (SU)}: la capacità di ASA si misura in SU (1, 3, 6, 12...). Per scalare oltre 6 SU e parallelizzare la query su più partizioni IoT Hub, la query deve essere \textbf{partizionata} usando **\texttt{PARTITION BY PartitionId}**!
+\end{exampleblock}
+\end{frame}
+
+\begin{frame}[fragile,allowframebreaks]{3. Azure Digital Twins (ADT) \& DTDL}
+\textbf{Azure Digital Twins} è una piattaforma PaaS che consente di creare un \textbf{grafo di conoscenza (Knowledge Graph)} live di ambienti fisici (fabbriche, edifici, reti elettriche, flotte). I modelli degli oggetti sono descritti in \textbf{DTDL (Digital Twins Definition Language)}, basato su \textbf{JSON-LD}.\par\smallskip
+\medskip\textbf{\textcolor{academicblue}{I 5 Elementi Fondamentali di un Modello DTDL (v2 / v3)}}\par\smallskip
+\begin{enumerate}
+  \item **\texttt{@type: "Interface"}**: definisce il tipo di gemello (es. \texttt{dtmi:com:acme:FactoryFloor;1}). L'ID segue lo schema \textbf{DTMI} (\texttt{dtmi:<domain>:<path>;<version>}).
+  \item **\texttt{Property}**: stato persistente del gemello salvato nel grafo ADT (es. \texttt{temperature}, \texttt{isOperational}). Supporta \texttt{writable: true}.
+  \item **\texttt{Telemetry}\textbf{: flussi di eventi transienti che }non\textbf{ vengono salvati come stato nel twin ma propagati via }Event Routes**.
+  \item **\texttt{Relationship}**: archi diretti che collegano un twin a un altro twin (es. \texttt{Floor} ---\texttt{contains}$\rightarrow$ \texttt{Machine}), potenzialmente con proprietà proprie sull'arco.
+  \item **\texttt{Component}**: sotto-interfacce incluse direttamente nel twin (composizione stretta, non hanno un twin separato nel grafo; es. \texttt{Thermostat} dentro \texttt{Room}).
+\end{enumerate}
+\medskip\textbf{\textcolor{academicblue}{Esempio di Modello DTDL (\texttt{dtmi:com:acme:Pump;1})}}\par\smallskip
+\begin{lstlisting}
+{
+  "@context": "dtmi:dtdl:context;3",
+  "@id": "dtmi:com:acme:Pump;1",
+  "@type": "Interface",
+  "displayName": "Industrial Pump",
+  "contents": [
+    {
+      "@type": "Property",
+      "name": "status",
+      "schema": "string",
+      "writable": true
+    },
+    {
+      "@type": "Property",
+      "name": "currentTemperature",
+      "schema": "double"
+# ...
+\end{lstlisting}
+\medskip\textbf{\textcolor{academicblue}{Integrazione IoT Hub $\rightarrow$ Azure Digital Twins $\rightarrow$ Downstream}}\par\smallskip
+\begin{lstlisting}
+[IoT Hub] --(Event Grid: Device Telemetry)--> [Azure Function] --(PATCH Twin API)--> [Azure Digital Tw...
+                                                                                              |
+                                                                                   (Event Route / Data...
+                                                                                              v
+                                                                               [Azure Data Explorer (A...
+\end{lstlisting}
+\begin{lstlisting}
+# Caricare un modello DTDL su Azure Digital Twins
+az dt model create --dt-name adt-factory-eu --models ./pump.json
+
+# Creare un'istanza di Digital Twin
+az dt twin create \
+  --dt-name adt-factory-eu \
+  --dtmi "dtmi:com:acme:Pump;1" \
+  --twin-id "pump-001" \
+  --properties '{"status":"running","currentTemperature":42.5}'
+
+# Creare una relazione tra pump-001 e zone-A
+az dt twin relationship create \
+  --dt-name adt-factory-eu \
+  --twin-id "pump-001" \
+  --relationship-id "rel-pump001-zoneA" \
+  --relationship "locatedIn" \
+# ...
+\end{lstlisting}
+\begin{exampleblock}{Nota Accademica}
+\textbf{Trappola d'esame}: Azure Digital Twins \textbf{NON} riceve telemetria direttamente da IoT Hub senza intermediari: il pattern ufficiale prevede \textbf{Event Grid} (sottoscritto agli eventi \texttt{Microsoft.Devices.DeviceTelemetry} di IoT Hub) che innesca una \textbf{Azure Function} la quale chiama le API ADT (\texttt{UpdateDigitalTwinAsync} con JSON Patch). Per salvare automaticamente lo storico delle modifiche dei twin su serie temporali, ADT dispone della funzionalità nativa \textbf{Data History} collegata ad \textbf{Azure Data Explorer (ADX)}.
+\end{exampleblock}
+\end{frame}
+
+\begin{frame}[fragile,allowframebreaks]{4. Azure Data Explorer (ADX), Time Series Insights \& Fabric Real-Time Intelligence}
+\begin{itemize}
+  \item \textbf{Azure Time Series Insights (TSI Gen2)}: servizio storico presente in alcune domande legacy AZ-220 (Warm Store + Cold Store Parquet + Time Series Model basato su Time Series ID). \textbf{Ritirato ufficialmente a marzo 2025}; Microsoft raccomanda la migrazione verso \textbf{Azure Data Explorer (ADX)} o \textbf{Microsoft Fabric Real-Time Intelligence}.
+  \item \textbf{Azure Data Explorer (ADX)}: database colonnare ad altissime prestazioni per miliardi di record di telemetria IoT, interrogabile con \textbf{KQL (Kusto Query Language)} e collegabile nativamente a IoT Hub (Data Connection) e ad Azure Digital Twins (Data History + plugin \texttt{azure\_digital\_twins\_query\_request} in KQL!).
+  \item \textbf{Microsoft Fabric Real-Time Intelligence}: evoluzione SaaS di ADX + Eventstream (Eventhouse, KQL Queryset, Real-Time Dashboards, Data Activator per alert no-code).
+\end{itemize}
+\medskip\textbf{\textcolor{academicblue}{Esempio di Query KQL in ADX / Fabric Eventhouse}}\par\smallskip
+\begin{lstlisting}
+PumpTelemetry
+| where Timestamp > ago(24h)
+| summarize AvgTemp = avg(Temperature), P95Temp = percentile(Temperature, 95) by DeviceId, bin(Timesta...
+| where P95Temp > 85.0
+| order by Timestamp desc
+\end{lstlisting}
+\end{frame}
+
+\begin{frame}[fragile,allowframebreaks]{5. Riepilogo Rapido per l'Esame}
+\begin{itemize}
+  \item \textbf{ASA Tumbling}: non sovrapposta; \textbf{Hopping}: sovrapposta fissa; \textbf{Sliding}: emette solo al cambio contenuto; \textbf{Session}: basata su gap di inattività.
+  \item **ASA \texttt{PARTITION BY PartitionId}**: necessario per scalare la query in parallelo oltre 6 SU.
+  \item \textbf{DTDL}: \texttt{Property} (stato persistito), \texttt{Telemetry} (non persistito), \texttt{Relationship} (arco tra twin), \texttt{Component} (sotto-modello inline).
+  \item \textbf{ADT Data Ingestion}: IoT Hub $\rightarrow$ Event Grid $\rightarrow$ Azure Function $\rightarrow$ ADT API.
+  \item \textbf{ADT Storico}: ADT Data History $\rightarrow$ Azure Data Explorer (ADX) / KQL.
+\end{itemize}
+\end{frame}
+
+\begin{frame}{Riepilogo e Prossimi Passi}
+    \begin{exampleblock}{Metodo di Studio Universitario}
+        \begin{enumerate}
+            \item Rileggi la \textbf{Dispensa PDF} completa e gli appunti Markdown del capitolo.
+            \item Esegui i laboratori pratici nella cartella \texttt{labs/} del corso.
+            \item Mettiti alla prova con i quesiti in \texttt{exam\_prep/} (se presenti) e consulta i testi in \texttt{BOOKS\_FREE\_PDF/}.
+        \end{enumerate}
+    \end{exampleblock}
+\end{frame}
+
+\end{document}

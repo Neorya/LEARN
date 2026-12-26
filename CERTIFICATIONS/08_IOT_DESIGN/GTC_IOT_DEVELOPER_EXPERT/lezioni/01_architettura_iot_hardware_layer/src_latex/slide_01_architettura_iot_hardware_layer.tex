@@ -1,0 +1,253 @@
+\documentclass[aspectratio=169,10pt]{beamer}
+\usetheme{Madrid}
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage[italian]{babel}
+\usepackage{lmodern}
+\usepackage{booktabs}
+\usepackage{tabularx}
+\usepackage{array}
+\usepackage{xcolor}
+\usepackage{listings}
+
+\definecolor{navy}{HTML}{0F172A}
+\definecolor{academicblue}{HTML}{1D4ED8}
+\definecolor{tealaccent}{HTML}{0F766E}
+\definecolor{warmorange}{HTML}{C2410C}
+\definecolor{softbg}{HTML}{F1F5F9}
+
+\setbeamercolor{palette primary}{bg=navy,fg=white}
+\setbeamercolor{palette secondary}{bg=academicblue,fg=white}
+\setbeamercolor{palette tertiary}{bg=tealaccent,fg=white}
+\setbeamercolor{structure}{fg=academicblue}
+\setbeamercolor{frametitle}{bg=navy,fg=white}
+\setbeamercolor{title}{bg=navy,fg=white}
+\setbeamercolor{block title}{bg=academicblue,fg=white}
+\setbeamercolor{block body}{bg=softbg,fg=black}
+\setbeamercolor{block title example}{bg=tealaccent,fg=white}
+\setbeamercolor{block title alerted}{bg=warmorange,fg=white}
+\setbeamertemplate{navigation symbols}{}
+
+\lstset{
+    basicstyle=\ttfamily\scriptsize,
+    backgroundcolor=\color{softbg},
+    frame=single,
+    rulecolor=\color{navy!25},
+    breaklines=true,
+    columns=fullflexible
+}
+
+\title[GTC IOT DEVELOPER EXPERT --- Lez. 01]{Lezione 01: Dominio 1: Architettura IoT End-to-End \& Hardware Layer (20\%)}
+\subtitle{Corso Universitario --- GTC IOT DEVELOPER EXPERT}
+\author[Accademia LEARN]{Accademia LEARN}
+\institute[LEARN]{Materiale Didattico Ufficiale}
+\date{A.A. 2026/2027}
+
+\begin{document}
+
+\begin{frame}
+    \titlepage
+\end{frame}
+
+\begin{frame}{Agenda della Lezione 01}
+    \begin{enumerate}
+        \item 1. Architettura IoT End-to-End a 4/5 Livelli
+        \item 2. Sensori, Attuatori, ADC/DAC e PWM
+        \item 3. MCU vs SBC: Scelta della Piattaforma Hardware
+        \item 4. Bus di Comunicazione Hardware (Local / Field Buses)
+        \item 5. Power Budget, Deep Sleep \& Autonomia Batteria
+        \item 6. Progettazione Elettrica \& Protezione Segnali sul Campo
+    \end{enumerate}
+\end{frame}
+
+\begin{frame}[fragile,allowframebreaks]{1. Architettura IoT End-to-End a 4/5 Livelli}
+Un sistema IoT di produzione separa nettamente le responsabilità tra il livello fisico sul campo e le piattaforme analitiche cloud.\par\smallskip
+\begin{lstlisting}
++-----------------------------------------------------------------------------+
+|  [5] APPLICATION & BUSINESS LAYER                                           |
+|      Dashboard Grafana, Alerting, ERP/MES, Mobile App, ML/Predictive Maint. |
++-----------------------------------------------------------------------------+
+                                      ^
+                                      | REST / WebSockets / gRPC / SQL
++-----------------------------------------------------------------------------+
+|  [4] CLOUD INGESTION, DATA & DIGITAL TWIN LAYER                             |
+|      IoT Broker (EMQX/AWS IoT/Azure IoT Hub), Time-Series DB, Device Shadow |
++-----------------------------------------------------------------------------+
+                                      ^
+                                      | MQTT over TLS (8883) / HTTPS / CoAP-DTLS
++-----------------------------------------------------------------------------+
+|  [3] EDGE / GATEWAY LAYER                                                   |
+|      Protocol Translation (Modbus/BLE/LoRa -> MQTT), Filtering, Store&Fwd   |
++-----------------------------------------------------------------------------+
+# ...
+\end{lstlisting}
+\medskip\textbf{\textcolor{academicblue}{Ruolo Critico dei Livelli}}\par\smallskip
+\begin{itemize}
+  \item \textbf{Perception Layer}: trasduce grandezze fisiche (temperatura, vibrazione, pressione, corrente) in segnali elettrici e converte comandi digitali in azioni fisiche (motori, valvole, relè).
+  \item \textbf{Edge/Gateway Layer}: riduce la banda WAN (aggregazione, deadbanding, anomaly detection locale), garantisce continuità operativa offline (\textit{Store-and-Forward}) e isola i bus industriali non-IP dalla rete aziendale/Internet.
+\end{itemize}
+\end{frame}
+
+\begin{frame}[fragile,allowframebreaks]{2. Sensori, Attuatori, ADC/DAC e PWM}
+\medskip\textbf{\textcolor{academicblue}{Analog-to-Digital Converter (ADC)}}\par\smallskip
+Un sensore analogico (es. termistore NTC, potenziometro, sensore 4--20 mA su shunt) produce una tensione continua \$V\_\{in\}\$ che l'MCU campiona tramite ADC.\par\smallskip
+\begin{itemize}
+  \item \textbf{Risoluzione (\$n\$ bit)}: numero di livelli discreti \$= 2\^{}n\$.
+  \item 10-bit (ATmega328P / Arduino Uno): \$1024\$ livelli.
+  \item 12-bit (ESP32, STM32F4, RP2040): \$4096\$ livelli.
+  \item 16/24-bit (ADC esterni I2C/SPI come \texttt{ADS1115} o \texttt{HX711} per celle di carico): alta precisione.
+  \item \textbf{Step di quantizzazione (LSB)}: \$\$\textbackslash{}text\{LSB\} = \textbackslash{}frac\{V\_\{\textbackslash{}text\{ref\}\}\}\{2\^{}n - 1\} \textbackslash{}quad \textbackslash{}text\{(oppure \} \textbackslash{}frac\{V\_\{\textbackslash{}text\{ref\}\}\}\{2\^{}n\}\textbackslash{}text\{)\}\$\$ \textit{Esempio}: con \$V\_\{\textbackslash{}text\{ref\}\} = 3.3\textbackslash{}text\{ V\}\$ e ADC a 12-bit, \$\textbackslash{}text\{LSB\} \textbackslash{}approx \textbackslash{}frac\{3.3\}\{4095\} \textbackslash{}approx 0.806\textbackslash{}text\{ mV\}\$.
+  \item \textbf{Teorema di Nyquist-Shannon}: per ricostruire un segnale di frequenza massima \$f\_\{\textbackslash{}max\}\$ senza aliasing, la frequenza di campionamento deve soddisfare \$f\_s \textbackslash{}ge 2 \textbackslash{}cdot f\_\{\textbackslash{}max\}\$ (in pratica industriale \$f\_s \textbackslash{}ge 5\textbackslash{}text\{--\}10 \textbackslash{}cdot f\_\{\textbackslash{}max\}\$ + filtro anti-aliasing RC passa-basso).
+  \item \textbf{Attenzione ai loop industriali 4--20 mA}: si preferisce 4--20 mA a 0--10 V su lunghe distanze perché la corrente è immune alle cadute di tensione del cavo e \texttt{0 mA} identifica immediatamente un cavo interrotto (\textit{live zero}).
+\end{itemize}
+\medskip\textbf{\textcolor{academicblue}{Digital-to-Analog Converter (DAC) e PWM}}\par\smallskip
+\begin{itemize}
+  \item \textbf{DAC}: genera una tensione analogica reale (es. ESP32 ha 2 canali DAC 8-bit su GPIO25/26; STM32 fino a 12-bit) utile per audio o setpoint analogici 0--3.3 V.
+  \item \textbf{PWM (Pulse Width Modulation)}: simula un segnale analogico variando il \textbf{Duty Cycle} (\$D = \textbackslash{}frac\{T\_\{on\}\}\{T\_\{period\}\} \textbackslash{}times 100\textbackslash{}\%\$) a frequenza fissa \$f\_\{PWM\}\$.
+  \item Usato per dimming LED (1--5 kHz), controllo velocità motori DC tramite MOSFET/H-Bridge (15--25 kHz sopra la soglia udibile), posizionamento servomotori RC (50 Hz, impulso 1.0--2.0 ms).
+  \item La tensione media equivalente su carico filtrato è \$V\_\{\textbackslash{}text\{avg\}\} = D \textbackslash{}cdot V\_\{cc\}\$.
+\end{itemize}
+\begin{exampleblock}{Nota Accademica}
+\textbf{Trappola d'esame}: Un ADC a 12-bit su ESP32 non è lineare agli estremi (0--100 mV e 3.1--3.3 V) e ha rumore interno; per misure metrologiche o di precisione non basta "aumentare il sampling rate", serve calibrazione (eFuse \texttt{esp\_adc\_cal}), attenuazione corretta (\texttt{ADC\_ATTEN\_DB\_11}) o un ADC esterno dedicato (es. \texttt{ADS1115}).
+\end{exampleblock}
+\end{frame}
+
+\begin{frame}[fragile,allowframebreaks]{3. MCU vs SBC: Scelta della Piattaforma Hardware}
+\par\vspace{4pt}
+{\scriptsize
+\begin{tabularx}{\textwidth}{>{\raggedright\arraybackslash}p{0.24\textwidth} >{\raggedright\arraybackslash}p{0.28\textwidth} >{\raggedright\arraybackslash}X}
+\toprule
+\textbf{Criterio} & \textbf{MCU (ESP32, STM32, RP2040, nRF52)} & \textbf{SBC (Raspberry Pi 4/5, Jetson Nano, BeagleBone)} \\
+\midrule
+\textbf{Sistema Operativo} & Bare-metal o RTOS (FreeRTOS, Zephyr) & OS completo (Linux / Yocto / Ubuntu Core) \\
+\textbf{Determinismo Real-Time} & Alto (microsecondi, interrupt deterministici) & Basso/Medio (senza patch \texttt{PREEMPT\_RT}) \\
+\textbf{Consumo Energetico} & 5 \$\textbackslash{}mu\$A -- 250 mA (ideale a batteria) & 2 W -- 15 W (richiede alimentazione continua / PoE) \\
+\textbf{Tempo di Boot} & < 100 ms & 10 -- 45 secondi \\
+\textbf{Memoria RAM / Flash} & 256 KB -- 8 MB SRAM / 1--16 MB Flash & 512 MB -- 8 GB RAM / MicroSD o eMMC \\
+\textbf{Costo BOM (volumi)} & \textbackslash{}\$1 -- \textbackslash{}\$6 & \textbackslash{}\$35 -- \textbackslash{}\$150+ \\
+\textbf{Casi d'Uso Tipici} & Nodi sensore, wearables, attuatori smart, telemetria LPWAN & Edge Gateway, Computer Vision, Docker, broker locale \\
+\bottomrule
+\end{tabularx}}
+\par\vspace{4pt}
+\medskip\textbf{\textcolor{academicblue}{Confronto Rapido tra MCU Principali}}\par\smallskip
+\begin{itemize}
+  \item \textbf{ESP32 / ESP32-S3 / ESP32-C6}: Wi-Fi + BLE integrati (C6 aggiunge Thread/Zigbee 802.15.4), dual-core fino a 240 MHz, supporto Secure Boot v2 e Flash Encryption. Ottimo rapporto prezzo/connettività; consumo in deep sleep \textasciitilde{}10--20 \$\textbackslash{}mu\$A.
+  \item \textbf{STM32 (serie L4/U5/F4/H7)}: standard industriale automotive/medicale. Serie \textbf{L4/U5} ultra-low-power (< 1 \$\textbackslash{}mu\$A in Shutdown), periferiche industriali avanzate (CAN-FD, timer motor control, ADC precisi), ecosistemi certificabili.
+  \item \textbf{RP2040 / RP2350 (Raspberry Pi)}: dual Cortex-M0+ (o M33/RISC-V su RP2350), senza radio integrata (a meno della Pico W), punto di forza sono le \textbf{PIO (Programmable I/O)} state machines che implementano protocolli custom via hardware deterministico.
+\end{itemize}
+\end{frame}
+
+\begin{frame}[fragile,allowframebreaks]{4. Bus di Comunicazione Hardware (Local / Field Buses)}
+\par\vspace{4pt}
+{\scriptsize
+\begin{tabularx}{\textwidth}{>{\raggedright\arraybackslash}p{0.16\textwidth} >{\raggedright\arraybackslash}X >{\raggedright\arraybackslash}X >{\raggedright\arraybackslash}X >{\raggedright\arraybackslash}X}
+\toprule
+\textbf{Bus} & \textbf{Fili Segnale} & \textbf{Topologia} & \textbf{Velocità Tipica} & \textbf{Distanza Max} \\
+\midrule
+\textbf{I2C} & 2 (\texttt{SDA}, \texttt{SCL}) & Multi-master / Multi-slave & 100 kHz / 400 kHz / 1 MHz & < 1 m (PCB) \\
+\textbf{SPI} & 4 (\texttt{MOSI}, \texttt{MISO}, \texttt{SCLK}, \texttt{CS}) & Single-master / Multi-slave (1 CS per slave) & 1 -- 50+ MHz & < 30 cm (PCB) \\
+\textbf{UART} & 2 (\texttt{TX}, \texttt{RX}) & Point-to-Point (asincrono) & 9600 -- 921600 bps (fino a pochi Mbps) & < 2 m (TTL); fino a 1200 m via RS-485 \\
+\textbf{1-Wire} & 1 (\texttt{DQ}) + GND & Bus multi-drop (supporta Parasitic Power) & 16.3 kbps (Overdrive 142 kbps) & 50 -- 100 m \\
+\textbf{CAN} & 2 (\texttt{CAN\_H}, \texttt{CAN\_L}) differenziali & Bus multi-master lineare (terminazione 120 \$\textbackslash{}Omega\$ agli estremi) & 125 kbps -- 1 Mbps (CAN-FD fino a 8 Mbps) & 40 m @ 1 Mbps; 1 km @ 50 kbps \\
+\bottomrule
+\end{tabularx}}
+\par\vspace{4pt}
+\medskip\textbf{\textcolor{academicblue}{Dettagli Critici d'Esame sui Bus}}\par\smallskip
+\begin{enumerate}
+  \item \textbf{I2C Pull-Up Resistors}: \texttt{SDA} e \texttt{SCL} sono \textbf{open-drain}; richiedono resistori di pull-up esterni (tipicamente 4.7 k\$\textbackslash{}Omega\$ a 3.3 V per 100 kHz, 2.2 k\$\textbackslash{}Omega\$ per 400 kHz). Senza pull-up il bus resta bloccato a livello basso (\texttt{0 V}).
+  \item \textbf{SPI Modes (CPOL / CPHA)}: 4 modalità (Mode 0..3) determinate da \textit{Clock Polarity} (livello a riposo) e \textit{Clock Phase} (fronte di campionamento). Se master e slave usano mode diversi, i dati letti sono corrotti/shiftati.
+  \item \textbf{CAN Arbitration (CSMA/CR)}: non distruttiva. Il bit \texttt{0} (Dominant) vince sul bit \texttt{1} (Recessive). Pertanto un frame con \textbf{CAN ID numericamente più basso ha priorità più alta} (es. ID \texttt{0x100} batte \texttt{0x200} senza collisione distruttiva).
+\end{enumerate}
+\medskip\textbf{\textcolor{academicblue}{Comandi Reali di Diagnostica Bus su Linux / SBC (Raspberry Pi)}}\par\smallskip
+\begin{lstlisting}
+# Scansionare dispositivi connessi sul bus I2C #1 (es. BME280 a 0x76, ADS1115 a 0x48)
+i2cdetect -y 1
+
+# Leggere il registro Chip-ID (0xD0) di un sensore BME280 all'indirizzo 0x76 (atteso: 0x60)
+i2cget -y 1 0x76 0xD0
+
+# Verificare interfacce SPI abilitate
+ls -l /dev/spidev*
+
+# Configurare e monitorare un bus CAN (SocketCAN) a 500 kbps
+sudo ip link set can0 type can bitrate 500000
+sudo ip link set can0 up
+candump can0
+cansend can0 123#DEADBEEF
+\end{lstlisting}
+\begin{exampleblock}{Nota Accademica}
+\textbf{Trappola d'esame}: Se una domanda descrive un bus su PCB con 8 sensori e solo 2 pin GPIO disponibili, la risposta è \textbf{I2C} (non SPI, che richiederebbe 3 pin condivisi + 8 pin CS = 11 pin). Se invece serve trasferire 20 Mbps verso un display o un modulo radio LoRa, la risposta è \textbf{SPI} (full-duplex, push-pull).
+\end{exampleblock}
+\end{frame}
+
+\begin{frame}[fragile,allowframebreaks]{5. Power Budget, Deep Sleep \& Autonomia Batteria}
+Progettare un nodo IoT a batteria richiede il calcolo rigoroso del \textbf{Power Budget} basato sul duty cycle operativo.\par\smallskip
+\medskip\textbf{\textcolor{academicblue}{Stati di Alimentazione di un MCU (es. ESP32 / STM32)}}\par\smallskip
+\begin{enumerate}
+  \item \textbf{Active Mode (CPU + Radio TX)}: 80 -- 250 mA (picchi TX Wi-Fi fino a 350 mA; necessari condensatori di disaccoppiamento per evitare \textit{brownout reset}).
+  \item \textbf{Modem Sleep / Light Sleep}: CPU in pausa, RAM preservata, risveglio rapido (\textasciitilde{}1--3 ms): 0.8 -- 20 mA.
+  \item \textbf{Deep Sleep / Stop Mode}: CPU e radio spente, solo \textbf{RTC (Real-Time Clock)} e ULP (Ultra-Low-Power coprocessor) attivi: \textbf{5 -- 20 \$\textbackslash{}mu\$A}.
+  \item \textbf{Wake-up Sources}: Timer RTC, interrupt esterno GPIO (es. reed switch porta, accelerometro wake-on-motion), comparatore analogico.
+\end{enumerate}
+\medskip\textbf{\textcolor{academicblue}{Formula di Calcolo del Power Budget}}\par\smallskip
+Dato un periodo totale \$T\$ suddiviso in stati \$(I\_k, t\_k)\$: \$\$I\_\{\textbackslash{}text\{avg\}\} = \textbackslash{}frac\{\textbackslash{}sum (I\_k \textbackslash{}cdot t\_k)\}\{T\}\$\$ \$\$\textbackslash{}text\{Autonomia (ore)\} = \textbackslash{}frac\{C\_\{\textbackslash{}text\{batteria (mAh)\}\} \textbackslash{}cdot \textbackslash{}eta\}\{I\_\{\textbackslash{}text\{avg (mA)\}\}\}\$\$ dove \$\textbackslash{}eta\$ è il fattore di derating reale della batteria (tipicamente \texttt{0.70--0.85} per autoscarica, temperatura e tensione di cut-off).\par\smallskip
+\medskip\textbf{\textcolor{academicblue}{Esempio Svolto (Tipico Scenario d'Esame)}}\par\smallskip
+Un sensore agricolo alimentato da batteria Li-SOCl2 da \textbf{2400 mAh} (\$\textbackslash{}eta = 0.80\$) si sveglia ogni \textbf{1 ora (3600 s)}:\par\smallskip
+\begin{itemize}
+  \item \textbf{Active + Sensore + TX LoRaWAN}: \$I\_\{\textbackslash{}text\{active\}\} = 60\textbackslash{}text\{ mA\}\$ per \$t\_\{\textbackslash{}text\{active\}\} = 3\textbackslash{}text\{ s\}\$.
+  \item \textbf{Deep Sleep}: \$I\_\{\textbackslash{}text\{sleep\}\} = 0.015\textbackslash{}text\{ mA\}\$ (15 \$\textbackslash{}mu\$A) per \$t\_\{\textbackslash{}text\{sleep\}\} = 3597\textbackslash{}text\{ s\}\$.
+\end{itemize}
+Calcolo: \$\$I\_\{\textbackslash{}text\{avg\}\} = \textbackslash{}frac\{(60 \textbackslash{}times 3) + (0.015 \textbackslash{}times 3597)\}\{3600\} = \textbackslash{}frac\{180 + 53.955\}\{3600\} \textbackslash{}approx 0.065\textbackslash{}text\{ mA\}\$\$ \$\$\textbackslash{}text\{Ore\} = \textbackslash{}frac\{2400 \textbackslash{}times 0.80\}\{0.065\} \textbackslash{}approx 29\textbackslash{},538\textbackslash{}text\{ ore\} \textbackslash{}approx 1230\textbackslash{}text\{ giorni\} \textbackslash{}approx \textbackslash{}mathbf\{3.37\textbackslash{}text\{ anni\}\}\$\$\par\smallskip
+\medskip\textbf{\textcolor{academicblue}{Codice Firmware C/ESP-IDF: Lettura Sensore + Deep Sleep}}\par\smallskip
+\begin{lstlisting}
+#include "esp_sleep.h"
+#include "driver/adc.h"
+
+#define SLEEP_US (3600ULL * 1000000ULL) // 1 ora in microsecondi
+
+void app_main(void) {
+    adc1_config_width(ADC_WIDTH_BIT_12);
+    adc1_config_channel_atten(ADC1_CHANNEL_6, ADC_ATTEN_DB_11);
+    int raw = adc1_get_raw(ADC1_CHANNEL_6);
+
+    // ... invio pacchetto tramite radio (es. LoRa / ESP-NOW / MQTT) ...
+
+    // Configura risveglio da timer RTC ed entra in Deep Sleep
+    esp_sleep_enable_timer_wakeup(SLEEP_US);
+    esp_deep_sleep_start(); // Il risveglio esegue un reset pulito da app_main()
+}
+\end{lstlisting}
+\medskip\textbf{\textcolor{academicblue}{Best Practice Hardware per Ultra-Low-Power}}\par\smallskip
+\begin{itemize}
+  \item Usa un \textbf{regolatore LDO a bassa corrente di quiescenza} (\$I\_q < 2\textbackslash{} \textbackslash{}mu\textbackslash{}text\{A\}\$) o un \textbf{Buck converter} ad alta efficienza a bassi carichi; un comune \texttt{AMS1117} ha \$I\_q \textbackslash{}approx 5\textbackslash{}text\{ mA\}\$ e svuoterebbe la batteria in 15 giorni vanificando il deep sleep dell'MCU!
+  \item Spegni l'alimentazione dei sensori esterni tramite MOSFET P-channel (\textit{load switch}) durante il deep sleep.
+  \item Evita partitori resistivi di bassa impedenza connessi permanentemente alla batteria (usa resistenze nell'ordine dei M\$\textbackslash{}Omega\$ o uno switch MOSFET per leggere \texttt{VBAT}).
+\end{itemize}
+\begin{exampleblock}{Nota Accademica}
+\textbf{Trappola d'esame}: Quando un nodo IoT in deep sleep consuma comunque 4--6 mA nonostante \texttt{esp\_deep\_sleep\_start()}, la causa più probabile non è il codice, ma componenti esterni sempre alimentati sulla dev-board: \textbf{LED di power}, \textbf{bridge USB-UART} (\texttt{CP2102}/\texttt{CH340}) o un \textbf{LDO con alta quiescent current} (\texttt{AMS1117}).
+\end{exampleblock}
+\end{frame}
+
+\begin{frame}[fragile,allowframebreaks]{6. Progettazione Elettrica \& Protezione Segnali sul Campo}
+Quando un sistema IoT esce dal banco di laboratorio e entra in ambiente industriale o outdoor, l'affidabilità hardware dipende da dettagli di protezione spesso testati all'esame:\par\smallskip
+\begin{itemize}
+  \item \textbf{Decoupling Capacitors (Condensatori di Disaccoppiamento)}: posizionare condensatori ceramici da \texttt{100 nF} il più vicino possibile a ogni pin \texttt{VDD/GND} dell'MCU e un elettrolitico/tantalio da \texttt{100--470 uF} vicino al modulo radio (Wi-Fi/LTE-M) per assorbire i picchi di corrente impulsivi (350 mA--2 A) evitando \textit{Brownout Reset}.
+  \item \textbf{Protezione ESD e Sovratensioni}: diodi \textbf{TVS (Transient Voltage Suppressor)} su linee esposte (USB, RS-485, ingressi sensori esterni, pulsanti) per deviare scariche elettrostatiche (IEC 61000-4-2).
+  \item \textbf{Isolamento Galvanico (Optoisolatori / Isolatori Digitali)}: obbligatorio quando l'MCU (3.3 V) pilota relè industriali 24 V/230 V o legge ingressi da PLC remoti per prevenire \textit{ground loop} e danni da sovratensione.
+  \item \textbf{Watchdog Hardware Esterno vs Interno}: un \textit{External Watchdog Timer} (es. \texttt{TPL5010}) può resettare fisicamente l'alimentazione dell'MCU se il firmware entra in deadlock su un bus I2C bloccato (\textit{clock stretching infinito}).
+\end{itemize}
+\medskip\textbf{\textcolor{academicblue}{Scenario Reale di Debugging: Bus I2C Bloccato Dopo Reset}}\par\smallskip
+Se l'MCU si riavvia a metà di una transazione I2C mentre uno slave sta tenendo \texttt{SDA} basso (\texttt{0 V}), al boot successivo il master rileva \texttt{BUS\_BUSY} perenne. \textbf{Soluzione firmware standard}: prima di inizializzare la periferica I2C hardware, configurare \texttt{SCL} come GPIO output e generare \textbf{9 impulsi di clock manuali} seguiti da una condizione di \texttt{STOP}, forzando lo slave a rilasciare \texttt{SDA}.\par\smallskip
+\end{frame}
+
+\begin{frame}{Riepilogo e Prossimi Passi}
+    \begin{exampleblock}{Metodo di Studio Universitario}
+        \begin{enumerate}
+            \item Rileggi la \textbf{Dispensa PDF} completa e gli appunti Markdown del capitolo.
+            \item Esegui i laboratori pratici nella cartella \texttt{labs/} del corso.
+            \item Mettiti alla prova con i quesiti in \texttt{exam\_prep/} (se presenti) e consulta i testi in \texttt{BOOKS\_FREE\_PDF/}.
+        \end{enumerate}
+    \end{exampleblock}
+\end{frame}
+
+\end{document}

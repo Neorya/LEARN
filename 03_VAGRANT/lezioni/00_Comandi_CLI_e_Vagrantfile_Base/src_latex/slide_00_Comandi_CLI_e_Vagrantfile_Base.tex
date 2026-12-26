@@ -1,0 +1,171 @@
+\documentclass[aspectratio=169,10pt]{beamer}
+\usetheme{Madrid}
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage[italian]{babel}
+\usepackage{lmodern}
+\usepackage{booktabs}
+\usepackage{tabularx}
+\usepackage{array}
+\usepackage{xcolor}
+\usepackage{listings}
+
+\definecolor{navy}{HTML}{0F172A}
+\definecolor{academicblue}{HTML}{1D4ED8}
+\definecolor{tealaccent}{HTML}{0F766E}
+\definecolor{warmorange}{HTML}{C2410C}
+\definecolor{softbg}{HTML}{F1F5F9}
+
+\setbeamercolor{palette primary}{bg=navy,fg=white}
+\setbeamercolor{palette secondary}{bg=academicblue,fg=white}
+\setbeamercolor{palette tertiary}{bg=tealaccent,fg=white}
+\setbeamercolor{structure}{fg=academicblue}
+\setbeamercolor{frametitle}{bg=navy,fg=white}
+\setbeamercolor{title}{bg=navy,fg=white}
+\setbeamercolor{block title}{bg=academicblue,fg=white}
+\setbeamercolor{block body}{bg=softbg,fg=black}
+\setbeamercolor{block title example}{bg=tealaccent,fg=white}
+\setbeamercolor{block title alerted}{bg=warmorange,fg=white}
+\setbeamertemplate{navigation symbols}{}
+
+\lstset{
+    basicstyle=\ttfamily\scriptsize,
+    backgroundcolor=\color{softbg},
+    frame=single,
+    rulecolor=\color{navy!25},
+    breaklines=true,
+    columns=fullflexible
+}
+
+\title[03 VAGRANT --- Lez. 01]{Lezione 01: Modulo 00: Guida Completa ai Comandi CLI di Vagrant e al tuo Primo \texttt{Vagrantfile}}
+\subtitle{Corso Universitario --- 03 VAGRANT}
+\author[Accademia LEARN]{Accademia LEARN}
+\institute[LEARN]{Materiale Didattico Ufficiale}
+\date{A.A. 2026/2027}
+
+\begin{document}
+
+\begin{frame}
+    \titlepage
+\end{frame}
+
+\begin{frame}{Agenda della Lezione 01}
+    \begin{enumerate}
+        \item 1. Il Modello Mentale di Vagrant: "Docker Compose, ma per intere Macchine Virtuali!"
+        \item 2. Anatomia di un \texttt{Vagrantfile} Base Spiegato Riga per Riga
+        \item 3. Tutti i Comandi della CLI \texttt{vagrant} per Categoria
+    \end{enumerate}
+\end{frame}
+
+\begin{frame}[fragile,allowframebreaks]{Inquadramento e Obiettivi}
+\begin{exampleblock}{Nota Accademica}
+\textbf{Obiettivo del Modulo}: Capire cos'è Vagrant, perché risolve il problema della creazione manuale di Macchine Virtuali tramite interfaccia grafica, e padroneggiare tutti i comandi della CLI **\texttt{vagrant}\textbf{ e la struttura base di un }\texttt{Vagrantfile}**.
+\end{exampleblock}
+\end{frame}
+
+\begin{frame}[fragile,allowframebreaks]{1. Il Modello Mentale di Vagrant: "Docker Compose, ma per intere Macchine Virtuali!"}
+Se hai già visto Docker, ecco il parallelo perfetto per capire istantaneamente Vagrant:\par\smallskip
+\par\vspace{4pt}
+{\scriptsize
+\begin{tabularx}{\textwidth}{>{\raggedright\arraybackslash}p{0.24\textwidth} >{\raggedright\arraybackslash}p{0.28\textwidth} >{\raggedright\arraybackslash}X}
+\toprule
+\textbf{Concetto in Docker (Container)} & \textbf{Equivalente in Vagrant (Macchine Virtuali)} & \textbf{Cosa rappresenta} \\
+\midrule
+**\texttt{Dockerfile} / \texttt{compose.yaml}** & **\texttt{Vagrantfile}** & Il file di testo (versionato su Git) che descrive quante VM creare, con quanta RAM/CPU, quali schede di rete e quali software installare. \\
+**Immagine Base (\texttt{ubuntu:24.04})** & **Vagrant Box (\texttt{generic/ubuntu2204}, \texttt{debian/bookworm64})** & L'immagine base preinstallata del sistema operativo Guest (disco virtuale \texttt{.vmdk}/\texttt{.qcow2} + metadati). \\
+**Runtime (\texttt{containerd} / \texttt{runc})** & **Provider (\texttt{libvirt}/KVM, \texttt{virtualbox}, \texttt{vmware})** & L'Hypervisor reale che accende la Macchina Virtuale dietro le quinte. \\
+**Istruzioni \texttt{RUN} nel Dockerfile** & **Provisioner (\texttt{shell}, \texttt{ansible}, \texttt{docker})** & Gli script o playbook eseguiti automaticamente per installare e configurare i software dentro la VM appena accesa. \\
+\bottomrule
+\end{tabularx}}
+\par\vspace{4pt}
+\end{frame}
+
+\begin{frame}[fragile,allowframebreaks]{2. Anatomia di un \texttt{Vagrantfile} Base Spiegato Riga per Riga}
+Un \texttt{Vagrantfile} è scritto usando una sintassi pulitissima basata sul linguaggio \textbf{Ruby} (ma non serve conoscere Ruby per iniziare!). Vediamo le istruzioni fondamentali:\par\smallskip
+\begin{lstlisting}
+# -*- mode: ruby -*-
+# vi: set ft=ruby :
+
+# "2" indica la versione della configurazione di Vagrant (Vagrant 2.x)
+Vagrant.configure("2") do |config|
+
+  # 1. BOX: Quale Sistema Operativo base vogliamo installare nella VM?
+  config.vm.box = "debian/bookworm64"
+
+  # 2. HOSTNAME: Come si chiamera la macchina Linux quando ci entriamo?
+  config.vm.hostname = "api-node-01"
+
+  # 3. NETWORKING:
+  # a) Port Forwarding: collega la porta 8080 del tuo PC alla porta 80 della VM
+  config.vm.network "forwarded_port", guest: 80, host: 8080, host_ip: "127.0.0.1"
+  # b) Private Network: assegna un IP fisso dedicato raggiungibile dal tuo PC e da altre VM
+# ...
+\end{lstlisting}
+\end{frame}
+
+\begin{frame}[fragile,allowframebreaks]{3. Tutti i Comandi della CLI \texttt{vagrant} per Categoria}
+\medskip\textbf{\textcolor{academicblue}{3.1 Ciclo di Vita della Macchina Virtuale}}\par\smallskip
+\par\vspace{4pt}
+{\scriptsize
+\begin{tabularx}{\textwidth}{>{\raggedright\arraybackslash}p{0.32\textwidth} >{\raggedright\arraybackslash}X}
+\toprule
+\textbf{Comando} & \textbf{Cosa fa esattamente e quando usarlo} \\
+\midrule
+**\texttt{vagrant init <nome\_box>}** & Genera un nuovo \texttt{Vagrantfile} nella cartella corrente preconfigurato per la Box indicata (es. \texttt{vagrant init debian/bookworm64}). \\
+**\texttt{vagrant up}** & \textbf{Il comando principale}: se la VM non esiste, scarica la Box, crea la VM nell'Hypervisor, configura le schede di rete, avvia il kernel ed esegue i \texttt{provisioner}. Se la VM esiste già ed era spenta (\texttt{halt}), la riaccende semplicemente! \\
+**\texttt{vagrant up --provider=libvirt}** & Specifica esplicitamente quale Hypervisor usare (\texttt{libvirt} per KVM su Linux, oppure \texttt{virtualbox}). \\
+**\texttt{vagrant ssh}** & \textbf{Entra istantaneamente via SSH dentro la VM} senza dover ricordare indirizzi IP, porte o password! (In un ambiente con più VM: \texttt{vagrant ssh <nome\_vm>}). \\
+**\texttt{vagrant ssh -c "<comando>"}** & Esegue un singolo comando Linux dentro la VM e stampa l'output sul tuo terminale senza restare dentro (es. \texttt{vagrant ssh -c "uptime"}). \\
+**\texttt{vagrant status}** & Mostra lo stato attuale delle VM definite nel \texttt{Vagrantfile} della cartella corrente (\texttt{running}, \texttt{poweroff}, \texttt{saved}, \texttt{not created}). \\
+**\texttt{vagrant global-status --prune}** & \textbf{Comando salvavita!} Mostra \textbf{TUTTE le VM Vagrant attive su tutto il tuo computer} (anche in altre cartelle che avevi dimenticato aperte e che ti stanno consumando GB di RAM!). \\
+**\texttt{vagrant halt}** & Spegne la VM in modo pulito (invia il comando di shutdown al sistema operativo Guest). I tutti i file e dati dentro il disco della VM \textbf{rimangono salvati}; la RAM viene liberata. \\
+**\texttt{vagrant suspend}\textbf{ / }\texttt{vagrant resume}** & \textbf{Ibernazione rapida}: congela lo stato esatto della RAM della VM su disco in 2 secondi (\texttt{suspend}) e lo riprende esattamente da dove eri rimasto (\texttt{resume}). \\
+**\texttt{vagrant reload}** & Riavvia la VM (equivalente a \texttt{vagrant halt} + \texttt{vagrant up}) **applicando eventuali modifiche fatte al \texttt{Vagrantfile}** (es. cambio di RAM, nuove porte o nuove schede di rete!). \\
+\bottomrule
+\end{tabularx}}
+\par\vspace{4pt}
+\medskip\textbf{\textcolor{academicblue}{3.2 Gestione degli Snapshot (La "Macchina del Tempo" per i tuoi Test!)}}\par\smallskip
+Prima di testare un comando rischioso (es. modificare il firewall \texttt{iptables}, aggiornare un database o testare un exploit), non serve clonare l'intera VM: usa **\texttt{vagrant snapshot}**!\par\smallskip
+\par\vspace{4pt}
+{\scriptsize
+\begin{tabularx}{\textwidth}{>{\raggedright\arraybackslash}p{0.32\textwidth} >{\raggedright\arraybackslash}X}
+\toprule
+\textbf{Comando Snapshot} & \textbf{Cosa fa} \\
+\midrule
+**\texttt{vagrant snapshot save <nome>}** & Scatta una fotografia istantanea del disco e della RAM della VM (es. \texttt{vagrant snapshot save prima\_del\_firewall}). \\
+**\texttt{vagrant snapshot list}** & Elenca tutti gli snapshot salvati per la VM corrente. \\
+**\texttt{vagrant snapshot restore <nome>}** & \textbf{Torna indietro nel tempo in 3 secondi} riportando la VM esattamente allo stato in cui era quando hai fatto \texttt{save}! \\
+**\texttt{vagrant snapshot delete <nome>}** & Elimina uno snapshot quando non ti serve più. \\
+\bottomrule
+\end{tabularx}}
+\par\vspace{4pt}
+\medskip\textbf{\textcolor{academicblue}{3.3 Gestione delle Immagini Base (\texttt{vagrant box ...})}}\par\smallskip
+\par\vspace{4pt}
+{\scriptsize
+\begin{tabularx}{\textwidth}{>{\raggedright\arraybackslash}p{0.32\textwidth} >{\raggedright\arraybackslash}X}
+\toprule
+\textbf{Comando Box} & \textbf{Cosa fa} \\
+\midrule
+**\texttt{vagrant box list}** & Mostra tutte le Box base scaricate nella cache del tuo utente (\texttt{\textasciitilde{}/.vagrant.d/boxes/}). \\
+**\texttt{vagrant box add <nome>}** & Scarica una Box in anticipo senza avviare una VM. \\
+**\texttt{vagrant box outdated}\textbf{ / }\texttt{vagrant box update}** & Controlla se esiste una versione più recente della Box con patch di sicurezza e la scarica. \\
+**\texttt{vagrant box prune}** & Elimina le vecchie versioni non più utilizzate delle Box per liberare gigabyte sul tuo SSD. \\
+\bottomrule
+\end{tabularx}}
+\par\vspace{4pt}
+\begin{exampleblock}{Nota Accademica}
+ \textbf{Prossimo Passo Pratico}: Vai nel **Lab 00 (\texttt{labs/lab00-cli-e-prima-vm/README.md})** per provare questi comandi e creare la tua prima Macchina Virtuale dichiarativa!
+\end{exampleblock}
+\end{frame}
+
+\begin{frame}{Riepilogo e Prossimi Passi}
+    \begin{exampleblock}{Metodo di Studio Universitario}
+        \begin{enumerate}
+            \item Rileggi la \textbf{Dispensa PDF} completa e gli appunti Markdown del capitolo.
+            \item Esegui i laboratori pratici nella cartella \texttt{labs/} del corso.
+            \item Mettiti alla prova con i quesiti in \texttt{exam\_prep/} (se presenti) e consulta i testi in \texttt{BOOKS\_FREE\_PDF/}.
+        \end{enumerate}
+    \end{exampleblock}
+\end{frame}
+
+\end{document}

@@ -1,0 +1,236 @@
+\documentclass[aspectratio=169,10pt]{beamer}
+\usetheme{Madrid}
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage[italian]{babel}
+\usepackage{lmodern}
+\usepackage{booktabs}
+\usepackage{tabularx}
+\usepackage{array}
+\usepackage{xcolor}
+\usepackage{listings}
+
+\definecolor{navy}{HTML}{0F172A}
+\definecolor{academicblue}{HTML}{1D4ED8}
+\definecolor{tealaccent}{HTML}{0F766E}
+\definecolor{warmorange}{HTML}{C2410C}
+\definecolor{softbg}{HTML}{F1F5F9}
+
+\setbeamercolor{palette primary}{bg=navy,fg=white}
+\setbeamercolor{palette secondary}{bg=academicblue,fg=white}
+\setbeamercolor{palette tertiary}{bg=tealaccent,fg=white}
+\setbeamercolor{structure}{fg=academicblue}
+\setbeamercolor{frametitle}{bg=navy,fg=white}
+\setbeamercolor{title}{bg=navy,fg=white}
+\setbeamercolor{block title}{bg=academicblue,fg=white}
+\setbeamercolor{block body}{bg=softbg,fg=black}
+\setbeamercolor{block title example}{bg=tealaccent,fg=white}
+\setbeamercolor{block title alerted}{bg=warmorange,fg=white}
+\setbeamertemplate{navigation symbols}{}
+
+\lstset{
+    basicstyle=\ttfamily\scriptsize,
+    backgroundcolor=\color{softbg},
+    frame=single,
+    rulecolor=\color{navy!25},
+    breaklines=true,
+    columns=fullflexible
+}
+
+\title[KNX PARTNER --- Lez. 02]{Lezione 02: 02 --- Protocollo Bus TP1 \& Telegrammi KNX}
+\subtitle{Corso Universitario --- KNX PARTNER}
+\author[Accademia LEARN]{Accademia LEARN}
+\institute[LEARN]{Materiale Didattico Ufficiale}
+\date{A.A. 2026/2027}
+
+\begin{document}
+
+\begin{frame}
+    \titlepage
+\end{frame}
+
+\begin{frame}{Agenda della Lezione 02}
+    \begin{enumerate}
+        \item 1. Accesso al Bus: CSMA/CA con Arbitraggio a Priorità
+        \item 2. Priorità dei Telegrammi
+        \item 3. Struttura Completa del Telegramma KNX TP1 (Standard Frame)
+        \item 4. Indirizzi di Gruppo (Group Addresses)
+        \item 5. Datapoint Types (DPT) Fondamentali per l'Esame
+        \item 6. Formula di Decodifica DPT 9.001 (2-Byte Float)
+        \item 7. Checklist Rapida del Capitolo
+    \end{enumerate}
+\end{frame}
+
+\begin{frame}[fragile,allowframebreaks]{Inquadramento e Obiettivi}
+\begin{exampleblock}{Nota Accademica}
+\textbf{Dominio d'Esame}: KNX Bus Protocol TP1, Telegram Structure, Group Addresses \& Datapoint Types (\textasciitilde{}20\% dell'esame)
+\end{exampleblock}
+\end{frame}
+
+\begin{frame}[fragile,allowframebreaks]{1. Accesso al Bus: CSMA/CA con Arbitraggio a Priorità}
+Il bus KNX TP1 utilizza un accesso multiplo decentralizzato \textbf{CSMA/CA (Carrier Sense Multiple Access with Collision Avoidance)} con risoluzione deterministica delle collisioni \textbf{senza perdita di tempo né corruzione dei dati} (arbitraggio non distruttivo bit-a-bit).\par\smallskip
+\medskip\textbf{\textcolor{academicblue}{Meccanismo Fisico (Dominante vs Recessivo)}}\par\smallskip
+\begin{itemize}
+  \item **Bit logico \texttt{1} (Recessivo / Idle)\textbf{: il trasmettitore }non invia alcun impulso** sul bus (la tensione rimane a 29 V DC).
+  \item **Bit logico \texttt{0} (Dominante / Active)\textbf{: il trasmettitore assorbe un impulso di corrente, causando una }caduta di tensione di \textasciitilde{}5--9 V** sul bus (durata 35 $\mu$s), seguita da un impulso positivo di equalizzazione indotto dalla bobina choke (69 $\mu$s).
+  \item \textbf{Risoluzione collisioni}: ogni dispositivo \textbf{ascolta il bus mentre trasmette}. Se due dispositivi iniziano a trasmettere nello stesso istante (dopo l'attesa di bus libero \texttt{t\_free = 50 bit time} $\approx$ 5,2 ms):
+  \item Finché inviano gli stessi bit, continuano entrambi.
+  \item Al primo bit in cui il Dispositivo A invia \texttt{0} (dominante) e il Dispositivo B invia \texttt{1} (recessivo), il bus assume lo stato **\texttt{0}**.
+  \item Il Dispositivo B rileva \texttt{0} invece del proprio \texttt{1}, \textbf{cede immediatamente il bus} e ritrasmette il proprio telegramma appena il bus torna libero. Il Dispositivo A \textbf{vince l'arbitraggio senza subire alcun danno al proprio telegramma}.
+\end{itemize}
+\medskip\textbf{\textcolor{academicblue}{Bit Encoding e Temporizzazione (9600 bps)}}\par\smallskip
+\begin{itemize}
+  \item \textbf{Baud rate TP1}: \textbf{9600 bit/s} fissi.
+  \item \textbf{Durata di 1 bit}: \texttt{1 / 9600 s} $\approx$ \textbf{104 $\mu$s} (35 $\mu$s impulso attivo + 69 $\mu$s fase di equalizzazione).
+  \item \textbf{Formato del singolo carattere (UART-like, 11 bit per byte)}:
+  \item \texttt{1 Start bit} (logico \texttt{0})
+  \item \texttt{8 Data bit} (LSB first)
+  \item \texttt{1 Even Parity bit} (parità pari)
+  \item \texttt{1 Stop bit} (logico \texttt{1})
+  \item Intervallo tra byte successivi: \texttt{2 bit time} (totale \textbf{13 bit time} per byte = \textasciitilde{}1,35 ms/byte).
+  \item \textbf{Durata di un telegramma tipico} (es. comando ON/OFF luce, \textasciitilde{}9 byte + ACK): \textbf{\textasciitilde{}20 ms} (fino a \textasciitilde{}40 ms per telegrammi lunghi). Ciò consente circa \textbf{25--50 telegrammi/secondo} su una singola linea TP1.
+\end{itemize}
+\begin{lstlisting}
+  Tensione Bus (V)
+  35V |            ___                   (Equalizzazione da choke: 69 us)
+  29V |___________/   \_______________________________________  <-- Idle / Bit '1'
+  22V |   |___|                                                 <-- Impulso Bit '0' (35 us)
+      |<-- 104 us (1 bit @ 9600 bps) -->|
+\end{lstlisting}
+\end{frame}
+
+\begin{frame}[fragile,allowframebreaks]{2. Priorità dei Telegrammi}
+Poiché il bit \texttt{0} è dominante sul bit \texttt{1}, la priorità è codificata nei bit 3 e 2 del \textbf{Control Field} (il primo byte del telegramma). Chi ha uno \texttt{0} prima vince l'arbitraggio:\par\smallskip
+\par\vspace{4pt}
+{\scriptsize
+\begin{tabularx}{\textwidth}{>{\raggedright\arraybackslash}p{0.20\textwidth} >{\raggedright\arraybackslash}p{0.22\textwidth} >{\raggedright\arraybackslash}p{0.24\textwidth} >{\raggedright\arraybackslash}X}
+\toprule
+\textbf{Bit Priorità (b3 b2)} & \textbf{Nome Priorità} & \textbf{Ordine di Vittoria} & \textbf{Utilizzo Tipico} \\
+\midrule
+**\texttt{00}** & \textbf{System} & 1\textdegree{} (Massima) & Programmazione ETS, gestione rete, configurazione coupler. \\
+**\texttt{10}** & \textbf{Alarm (Urgent)} & 2\textdegree{} & Allarmi critici (vento forte su tapparelle, rilevazione fumi/perdite). \\
+**\texttt{01}** & \textbf{High (Normal)} & 3\textdegree{} & Comandi prioritari utente / sicurezza secondaria. \\
+**\texttt{11}** & \textbf{Low (Auto)} & 4\textdegree{} (Default) & Funzioni standard di automazione (luci, dimmer, tapparelle, HVAC). \\
+\bottomrule
+\end{tabularx}}
+\par\vspace{4pt}
+\begin{exampleblock}{Nota Accademica}
+\textbf{Trappola d'esame}: Attenzione all'ordine binario! **\texttt{10} (Alarm)\textbf{ ha priorità MAGGIORE di }\texttt{01} (High)\textbf{? No --- verifica l'ordine di trasmissione }LSB-first\textbf{! In KNX i byte viaggiano }dal bit 0 al bit 7\textbf{. Il bit 2 viene trasmesso }prima** del bit 3!\\ - \texttt{System = 00} -> trasmette \texttt{0}, poi \texttt{0} (vince sempre!)\\ - \texttt{Alarm  = 10} -> trasmette b2=\texttt{0}, poi b3=\texttt{1} (vince contro \texttt{01} e \texttt{11}!)\\ - \texttt{High   = 01} -> trasmette b2=\texttt{1}, poi b3=\texttt{0} (vince contro \texttt{11}!)\\ - \texttt{Low    = 11} -> trasmette b2=\texttt{1}, poi b3=\texttt{1} (perde contro tutti!)
+\end{exampleblock}
+\end{frame}
+
+\begin{frame}[fragile,allowframebreaks]{3. Struttura Completa del Telegramma KNX TP1 (Standard Frame)}
+Un telegramma KNX TP1 Standard (payload utile fino a \textbf{15 byte}) è composto da 8 campi principali, seguiti dall'Acknowledge (ACK):\par\smallskip
+\begin{lstlisting}
++---------+-------------+-------------+-----------+-----------+--------------+----------+------+-----+
+| Control | Source Addr |  Dest Addr  | AT|RC|Len | TPCI|APCI | Data Payload | Checksum |  t1  | ACK |
+| 1 byte  |   2 bytes   |   2 bytes   |  1 byte   |  2 bytes  | 0..14 bytes  |  1 byte  | 15bt | 1 B |
++---------+-------------+-------------+-----------+-----------+--------------+----------+------+-----+
+  Bit 5=0 se ripetuto                                          (<= 6 bit in APCI)        XOR    0xCC
+\end{lstlisting}
+\medskip\textbf{\textcolor{academicblue}{Dettaglio dei Singoli Campi}}\par\smallskip
+\begin{enumerate}
+  \item \textbf{Control Field (1 byte)}: - Bit 7 (\texttt{1}), Bit 6 (\texttt{0}): identifica Standard Frame (\texttt{10xx xx00}). Extended Frame usa \texttt{00xx xx00} (payload fino a 254 byte, usato da KNX Data Secure). - Bit 5 (**Repeat Flag --- \texttt{R}**): \texttt{1} = prima trasmissione; **\texttt{0} = telegramma ripetuto\textbf{ (in caso di mancato ACK, il mittente ripete fino a }3 volte\textbf{, quindi max 4 invii totali). - Bit 3--2: }Priority** (\texttt{00} System, \texttt{10} Alarm, \texttt{01} High, \texttt{11} Low).
+  \item \textbf{Source Address (2 byte)}: Indirizzo Fisico \texttt{A.L.D} del mittente (es. \texttt{1.1.5} = \texttt{0x1105}).
+  \item \textbf{Destination Address (2 byte)}: - Se **Address Type (\texttt{AT}) = \texttt{1}\textbf{: è un }Group Address** (es. \texttt{1/2/3}). - Se **Address Type (\texttt{AT}) = \texttt{0}\textbf{: è un }Individual Address** (es. \texttt{1.1.10}, usato da ETS).
+  \item \textbf{NPCI --- Byte 5 (1 byte)}: - Bit 7: \textbf{AT} (\texttt{1} = Group Address, \texttt{0} = Individual Address). - Bit 6--4: \textbf{Routing Counter (RC)} (3 bit: default \texttt{6}, decrementato dai coupler, \texttt{7} = no decrement). - Bit 3--0: \textbf{Length (L)} (4 bit: numero di byte di payload utile da \texttt{1} a \texttt{15}).
+  \item \textbf{TPCI / APCI + Data}: - \textbf{TPCI} (Transport Layer): indica se è comunicazione connectionless (multicast di gruppo) o connection-oriented (programmazione ETS). - \textbf{APCI} (Application Layer): indica il comando: - \texttt{GroupValueRead} (\texttt{0x0000}) --- richiesta lettura stato - \texttt{GroupValueResponse} (\texttt{0x0040}) --- risposta a una lettura - \texttt{GroupValueWrite} (\texttt{0x0080}) --- scrittura valore (il comando più comune: accendi luce, imposta dimmer, ecc.) - \textbf{Ottimizzazione dati <= 6 bit}: per dati brevi (es. 1 bit ON/OFF o 4 bit Dimming), il valore viene impacchettato \textbf{direttamente negli ultimi 6 bit del secondo byte APCI}, senza aggiungere byte di payload!
+  \item \textbf{Checksum / BCC (1 byte)}: - Verifica di integrità verticale (XOR invertito di tutti i byte precedenti; parità dispari su ogni colonna di bit).
+  \item **Intervallo \texttt{t1} (15 bit time $\approx$ 1,56 ms)\textbf{ + }Acknowledge (1 byte)\textbf{: - Ogni destinatario interessato al Group Address risponde }simultaneamente** (grazie al bit \texttt{0} dominante): - **\texttt{ACK} (\texttt{0xCC} / \texttt{11001100})\textbf{: ricevuto correttamente. - }\texttt{NACK} (\texttt{0x0C} / \texttt{00001100})**: errore di checksum/parità -> il mittente ripete il telegramma! (Poiché \texttt{0} domina su \texttt{1}, un solo \texttt{NACK} sovrascrive gli \texttt{ACK} di tutti gli altri!). - **\texttt{BUSY} (\texttt{0xC0} / \texttt{11000000})\textbf{: buffer pieno -> il mittente attende e ripete. - }Nessun ACK (timeout)**: nessun destinatario ha riconosciuto l'indirizzo -> il mittente ripete fino a 3 volte.
+\end{enumerate}
+\medskip\textbf{\textcolor{academicblue}{Esempio Reale di Decodifica Esadecimale}}\par\smallskip
+Telegramma: Sensore \texttt{1.1.5} invia \texttt{ON} (\texttt{1}) al Group Address \texttt{1/2/3} (\texttt{GroupValueWrite}, priorità Low):\par\smallskip
+\begin{lstlisting}
+HEX:  BC  11 05  0A 03  E1  00 81  2D   [ACK: CC]
+                              
+                               Checksum (BCC)
+                         TPCI=0x00, APCI=GroupValueWrite(0x80) + Data=1 -> 0x81
+                      AT=1 (Group), RC=6 (110), Length=1 -> 1_110_0001 = 0xE1
+                Dest Group 1/2/3 -> Main=1(00001), Mid=2(010), Sub=3(00000011) = 0x0A03
+          Source 1.1.5 -> Area=1, Line=1, Dev=5 = 0x1105
+       Control: 10111100 (Standard, Repeat=1 [1st tx], Priority=11 [Low])
+\end{lstlisting}
+\end{frame}
+
+\begin{frame}[fragile,allowframebreaks]{4. Indirizzi di Gruppo (Group Addresses)}
+I \textbf{Group Addresses} implementano il modello \textbf{Publish/Subscribe (Multicast)} di KNX: un sensore pubblica un valore su un indirizzo di gruppo; tutti gli attuatori "iscritti" a quell'indirizzo eseguono l'azione.\par\smallskip
+La rappresentazione in ETS6 è puramente logica (sul bus viaggiano sempre \textbf{16 bit}):\par\smallskip
+\par\vspace{4pt}
+{\scriptsize
+\begin{tabularx}{\textwidth}{>{\raggedright\arraybackslash}p{0.20\textwidth} >{\raggedright\arraybackslash}p{0.22\textwidth} >{\raggedright\arraybackslash}p{0.24\textwidth} >{\raggedright\arraybackslash}X}
+\toprule
+\textbf{Formato ETS6} & \textbf{Bit Allocation} & \textbf{Range Numerico} & \textbf{Uso Consigliato} \\
+\midrule
+\textbf{3 Livelli (Standard)} & \texttt{5 bit Main / 3 bit Middle / 8 bit Sub} & \texttt{0..31 / 0..7 / 0..255} & \textbf{Standard d'esame ETS6} (es. \texttt{1/2/10} = Piano 1 / Luci / Soggiorno ON-OFF). \\
+\textbf{2 Livelli} & \texttt{5 bit Main / 11 bit Sub} & \texttt{0..31 / 0..2047} & Impianti semplici legacy. \\
+\textbf{Free Level} & Personalizzabile in ETS6 & Qualsiasi partizione di 16 bit & Grandi progetti strutturati custom. \\
+\bottomrule
+\end{tabularx}}
+\par\vspace{4pt}
+\begin{itemize}
+  \item **\texttt{0/0/0} (\texttt{0x0000})\textbf{ è }riservato al Broadcast** di sistema (es. ricerca dispositivi in modalità programmazione) e non può essere assegnato a funzioni utente.
+  \item I Main Group \texttt{0..15} erano il limite dei vecchi ETS; da ETS4/5/6 il range completo è **\texttt{0..31}** (fino a 65.535 indirizzi di gruppo totali).
+\end{itemize}
+\end{frame}
+
+\begin{frame}[fragile,allowframebreaks]{5. Datapoint Types (DPT) Fondamentali per l'Esame}
+Un **Datapoint Type (\texttt{Main.Sub})\textbf{ definisce sia la }dimensione in bit/byte\textbf{ sia il }significato semantico e l'unità di misura** del dato trasportato dal telegramma. L'interoperabilità tra costruttori diversi è garantita solo se i Group Object collegati allo stesso Group Address usano lo stesso DPT.\par\smallskip
+\par\vspace{4pt}
+{\scriptsize
+\begin{tabularx}{\textwidth}{>{\raggedright\arraybackslash}p{0.16\textwidth} >{\raggedright\arraybackslash}X >{\raggedright\arraybackslash}X >{\raggedright\arraybackslash}X >{\raggedright\arraybackslash}X}
+\toprule
+\textbf{DPT} & \textbf{Dimensione} & \textbf{Nome Ufficiale} & \textbf{Codifica / Range} & \textbf{Utilizzo Pratico} \\
+\midrule
+**\texttt{1.001}** & 1 bit & \texttt{DPT\_Switch} & \texttt{0} = Off, \texttt{1} = On & Accensione/spegnimento luci, prese, stati binari. \\
+**\texttt{1.007}** & 1 bit & \texttt{DPT\_Step} & \texttt{0} = Decrease/Up, \texttt{1} = Increase/Down & Regolazione passo-passo / orientamento lamelle tapparelle (\textbf{Stop/Step}). \\
+**\texttt{1.008}** & 1 bit & \texttt{DPT\_UpDown} & \texttt{0} = Up (Salita), \texttt{1} = Down (Discesa) & Movimento completo tapparelle/veneziane (\textbf{Move}). \\
+**\texttt{1.010}** & 1 bit & \texttt{DPT\_Start} & \texttt{0} = Stop, \texttt{1} = Start & Avvio/arresto timer o sequenze. \\
+**\texttt{2.001}** & 2 bit & \texttt{DPT\_Switch\_Control} & Bit 1 = Control (Priority), Bit 0 = Value & Comando forzato / priorità (es. blocco manutenzione). \\
+**\texttt{3.007}** & 4 bit & \texttt{DPT\_Control\_Dimming} & Bit 3 = Dir (\texttt{0} down, \texttt{1} up); Bit 2..0 = Step (\texttt{000}=Stop, \texttt{001}..\texttt{111}=step) & \textbf{Dimming relativo} (pressione lunga pulsante: inizia/ferma variazione). \\
+**\texttt{5.001}** & 1 byte & \texttt{DPT\_Scaling} & \texttt{0..255} -> **\texttt{0\%..100\%}** (\texttt{val * 100 / 255}) & \textbf{Dimming assoluto}, posizione tapparella (0\%=aperta, 100\%=chiusa), apertura valvola HVAC. \\
+**\texttt{5.010}** & 1 byte & \texttt{DPT\_Value\_1\_Ucount} & \texttt{0..255} (intero senza segno) & Contatori, selettori numerici. \\
+**\texttt{9.001}** & 2 byte & \texttt{DPT\_Value\_Temp} & Float 16-bit KNX (\texttt{-273 \textdegree{}C} .. \texttt{+670760 \textdegree{}C}, ris. \texttt{0.01 \textdegree{}C}) & \textbf{Temperatura} (\textdegree{}C) da termostati e sonde. Formula: \texttt{(0.01 * M) * 2\^{}E}. \\
+**\texttt{14.056}** & 4 byte & \texttt{DPT\_Value\_Power} & IEEE 754 Single Precision Float & Potenza attiva in Watt (W) da energy meter. \\
+\bottomrule
+\end{tabularx}}
+\par\vspace{4pt}
+\begin{exampleblock}{Nota Accademica}
+\textbf{Trappola d'esame}:\\ 1. \textbf{DPT 18.001 (Scenari)}: Se in ETS6 configuri la \textbf{Scena 1}, sul bus viene trasmesso il byte \texttt{0x00} (valore \texttt{0}) per richiamarla e \texttt{0x80} (\texttt{128} = \texttt{0 + 128}) per salvarla! Per la \textbf{Scena 5}, sul bus viaggia \texttt{0x04} (recall) o \texttt{0x84} (save).\\ 2. \textbf{DPT 5.001 (Percentuale)}: \texttt{50\%} NON è il valore decimale \texttt{50}, ma \texttt{round(0.50 * 255) = 128} (\texttt{0x80})!\\ 3. \textbf{DPT 1.008 (Tapparelle)}: **\texttt{0} = UP (Su / Apri)\textbf{, }\texttt{1} = DOWN (Giù / Chiudi)**. Facile confonderli con ON/OFF!
+\end{exampleblock}
+\end{frame}
+
+\begin{frame}[fragile,allowframebreaks]{6. Formula di Decodifica DPT 9.001 (2-Byte Float)}
+La temperatura (e luminosità \texttt{9.004}, velocità vento \texttt{9.005}) usa il formato 2-byte float KNX:\par\smallskip
+\begin{lstlisting}
+Byte 0:  M E E E E M M M     (Bit 15 = Segno M in complemento a 2; Bit 14..11 = Esponente E [0..15])
+Byte 1:  M M M M M M M M     (Bit 10..0 = Mantissa M [-2048..+2047])
+Valore = (0.01 * M) * 2^E
+\end{lstlisting}
+\textbf{Esempio}: \texttt{0x0C 0x1A} = \texttt{0000 1100 0001 1010}:\par\smallskip
+\begin{itemize}
+  \item \texttt{E = 0001} = \texttt{1}
+  \item \texttt{M = 100 0001 1010} = \texttt{1050}
+  \item \texttt{Temperatura = (0.01 * 1050) * 2\^{}1 = 10.50 * 2 = +21.00 \textdegree{}C}.
+\end{itemize}
+\end{frame}
+
+\begin{frame}[fragile,allowframebreaks]{7. Checklist Rapida del Capitolo}
+\begin{itemize}
+  \item [ ] So spiegare perché il bit \texttt{0} è dominante sul bus TP1 e come questo garantisce CSMA/CA senza collisioni distruttive.
+  \item [ ] Ricordo velocità (\textbf{9600 bps}), durata bit (\textbf{104 $\mu$s}), 11 bit/carattere + 2 bit pausa, e i 4 livelli di priorità (\texttt{00}, \texttt{10}, \texttt{01}, \texttt{11}).
+  \item [ ] So leggere i campi di un telegramma KNX TP1 (Control, Source, Dest, AT/RC/Len, APCI, BCC, ACK/NACK/BUSY) e so che un \texttt{NACK} sovrascrive qualsiasi \texttt{ACK}.
+  \item [ ] Conosco a memoria i DPT chiave: \texttt{1.001}, \texttt{1.007}, \texttt{1.008}, \texttt{3.007}, \texttt{5.001}, \texttt{9.001}, \texttt{18.001}, \texttt{20.102}.
+\end{itemize}
+\end{frame}
+
+\begin{frame}{Riepilogo e Prossimi Passi}
+    \begin{exampleblock}{Metodo di Studio Universitario}
+        \begin{enumerate}
+            \item Rileggi la \textbf{Dispensa PDF} completa e gli appunti Markdown del capitolo.
+            \item Esegui i laboratori pratici nella cartella \texttt{labs/} del corso.
+            \item Mettiti alla prova con i quesiti in \texttt{exam\_prep/} (se presenti) e consulta i testi in \texttt{BOOKS\_FREE\_PDF/}.
+        \end{enumerate}
+    \end{exampleblock}
+\end{frame}
+
+\end{document}

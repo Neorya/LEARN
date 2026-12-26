@@ -63,3 +63,20 @@ Benvenuto nel corso completo in italiano per la certificazione vendor-neutral **
 1. **Memorizza porte, protocolli e standard di cablaggio (Dominio 1):** sono trasversali a tutto l'esame, incluse le domande PBQ.
 2. **Padroneggia la Metodologia di Troubleshooting in 7 Passi (Dominio 5 = 24%):** è il dominio più pesante; CompTIA chiede spesso *"Qual è il PROSSIMO passo da compiere?"* in uno scenario reale.
 3. **Usa sempre un approccio vendor-neutral:** a differenza del CCNA, Network+ non testa la sintassi proprietaria di un singolo vendor ma la comprensione architetturale, operativa e diagnostica universale (Linux, Windows, standard IEEE/IETF).
+
+---
+
+<!-- UNIVERSITY_LECTURES_START -->
+## 🎓 Lezioni Universitarie (Dispense LaTeX→PDF & Slide Beamer 16:9)
+
+Ogni capitolo del corso dispone di **Dispensa Universitaria PDF** e **Slide Beamer 16:9 PDF** (con sorgenti `.tex` in `lezioni/<capitolo>/src_latex/`):
+
+| Lez. | Argomento | Appunti MD | Dispensa PDF | Slide Beamer 16:9 |
+| :---: | :--- | :---: | :---: | :---: |
+| **01** | Dominio 1: Networking Concepts (23%) | [MD](./docs/01_NETWORKING_CONCEPTS.md) | [Dispensa PDF](./lezioni/01_NETWORKING_CONCEPTS/dispensa_01_NETWORKING_CONCEPTS.pdf) | [Slide PDF](./lezioni/01_NETWORKING_CONCEPTS/slide_01_NETWORKING_CONCEPTS.pdf) |
+| **02** | Dominio 2: Network Implementation (20%) | [MD](./docs/02_NETWORK_IMPLEMENTATION.md) | [Dispensa PDF](./lezioni/02_NETWORK_IMPLEMENTATION/dispensa_02_NETWORK_IMPLEMENTATION.pdf) | [Slide PDF](./lezioni/02_NETWORK_IMPLEMENTATION/slide_02_NETWORK_IMPLEMENTATION.pdf) |
+| **03** | Dominio 3: Network Operations (19%) | [MD](./docs/03_NETWORK_OPERATIONS.md) | [Dispensa PDF](./lezioni/03_NETWORK_OPERATIONS/dispensa_03_NETWORK_OPERATIONS.pdf) | [Slide PDF](./lezioni/03_NETWORK_OPERATIONS/slide_03_NETWORK_OPERATIONS.pdf) |
+| **04** | Dominio 4: Network Security (14%) | [MD](./docs/04_NETWORK_SECURITY.md) | [Dispensa PDF](./lezioni/04_NETWORK_SECURITY/dispensa_04_NETWORK_SECURITY.pdf) | [Slide PDF](./lezioni/04_NETWORK_SECURITY/slide_04_NETWORK_SECURITY.pdf) |
+| **05** | Dominio 5: Network Troubleshooting (24%) | [MD](./docs/05_NETWORK_TROUBLESHOOTING.md) | [Dispensa PDF](./lezioni/05_NETWORK_TROUBLESHOOTING/dispensa_05_NETWORK_TROUBLESHOOTING.pdf) | [Slide PDF](./lezioni/05_NETWORK_TROUBLESHOOTING/slide_05_NETWORK_TROUBLESHOOTING.pdf) |
+| **06** | Deep Dive Tecnico & Scenari d'Esame — CompTIA Network+ (N10-009) | [MD](./docs/99_DEEP_DIVE_TECNICO_E_SCENARI_ESAME.md) | [Dispensa PDF](./lezioni/99_DEEP_DIVE_TECNICO_E_SCENARI_ESAME/dispensa_99_DEEP_DIVE_TECNICO_E_SCENARI_ESAME.pdf) | [Slide PDF](./lezioni/99_DEEP_DIVE_TECNICO_E_SCENARI_ESAME/slide_99_DEEP_DIVE_TECNICO_E_SCENARI_ESAME.pdf) |
+<!-- UNIVERSITY_LECTURES_END -->

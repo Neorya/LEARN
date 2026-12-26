@@ -1,0 +1,291 @@
+\documentclass[11pt,a4paper]{article}
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage[italian]{babel}
+\usepackage{lmodern}
+\usepackage[margin=2.0cm, headheight=15pt]{geometry}
+\usepackage{xcolor}
+\usepackage[most]{tcolorbox}
+\usepackage{listings}
+\usepackage{fancyhdr}
+\usepackage{hyperref}
+\usepackage{booktabs}
+\usepackage{tabularx}
+\usepackage{array}
+\usepackage{enumitem}
+
+\definecolor{navy}{HTML}{0F172A}
+\definecolor{academicblue}{HTML}{1D4ED8}
+\definecolor{tealaccent}{HTML}{0F766E}
+\definecolor{warmorange}{HTML}{C2410C}
+\definecolor{dangerred}{HTML}{B91C1C}
+\definecolor{slate}{HTML}{334155}
+\definecolor{codebg}{HTML}{F8FAFC}
+\definecolor{bluebg}{HTML}{EFF6FF}
+\definecolor{tealbg}{HTML}{F0FDFA}
+\definecolor{warnbg}{HTML}{FFF7ED}
+\definecolor{redbg}{HTML}{FEF2F2}
+
+\hypersetup{colorlinks=true, linkcolor=academicblue, urlcolor=tealaccent}
+\lstset{
+    basicstyle=\ttfamily\footnotesize,
+    backgroundcolor=\color{codebg},
+    frame=single,
+    rulecolor=\color{slate!30},
+    breaklines=true,
+    columns=fullflexible,
+    keepspaces=true,
+    xleftmargin=4pt,
+    xrightmargin=4pt
+}
+
+\pagestyle{fancy}\fancyhf{}
+\fancyhead[L]{\textcolor{slate}{\small\textbf{OPENTEXT ENCE --- Lezione 03}}}
+\fancyhead[R]{\textcolor{slate}{\small Modulo 03 --- File Systems \& Low-Level Forensics in EnCas...}}
+\fancyfoot[C]{\textcolor{slate}{\small Accademia LEARN --- Pagina \thepage}}
+\renewcommand{\headrulewidth}{0.4pt}
+
+\newtcolorbox{defbox}[1]{colback=bluebg, colframe=academicblue, fonttitle=\bfseries, title={#1}, arc=3pt, boxrule=0.8pt, breakable}
+\newtcolorbox{profbox}[1]{colback=tealbg, colframe=tealaccent, fonttitle=\bfseries, title={#1}, arc=3pt, boxrule=0.8pt, breakable}
+\newtcolorbox{trapbox}[1]{colback=redbg, colframe=dangerred, fonttitle=\bfseries, title={#1}, arc=3pt, boxrule=0.8pt, breakable}
+
+\setlength{\parskip}{0.5em}
+\setlength{\parindent}{0pt}
+\setlist[itemize]{leftmargin=1.4em, itemsep=2pt, topsep=3pt}
+\setlist[enumerate]{leftmargin=1.6em, itemsep=2pt, topsep=3pt}
+
+\begin{document}
+
+\begin{tcolorbox}[colback=navy, colframe=navy, coltext=white, arc=4pt, boxrule=0pt, top=11pt, bottom=11pt, left=14pt, right=14pt]
+    {\small\texttt{ACCADEMIA LEARN --- CORSO UNIVERSITARIO: OPENTEXT ENCE}}\\[0.25cm]
+    {\LARGE\bfseries Lezione 03: Modulo 03 --- File Systems \& Low-Level Forensics in EnCase}\\[0.25cm]
+    {\small\textcolor{cyan!70!white}{Dispensa Accademica \LaTeX/PDF $\bullet$ Sorgente: \texttt{docs/03\_file\_systems\_low\_level\_forensics.md}}}
+\end{tcolorbox}
+
+\tableofcontents
+\vspace{0.35cm}
+
+\section{1. Struttura del Disco Fisico: MBR vs GPT nel Disk View}
+
+In EnCase, la vista \textbf{Disk View} (scheda \textit{Disk} nel View Pane) mostra i blocchi fisici del disco colorati per tipo (MBR/VBR, spazio allocato, unallocated, slack, bad sectors) e consente la navigazione diretta a settore.
+
+\subsection{Master Boot Record (MBR --- Settore Fisico 0, 512 byte)}
+
+\begin{lstlisting}
+Offset (Hex) | Lunghezza | Contenuto MBR
+-------------+-----------+--------------------------------------------------
+0x000 - 0x1BD| 446 byte  | Bootstrap Code (codice di avvio)
+0x1BE - 0x1CD|  16 byte  | Partition Entry 1 (Stato, CHS, Tipo, LBA, Size)
+0x1CE - 0x1DD|  16 byte  | Partition Entry 2
+0x1DE - 0x1ED|  16 byte  | Partition Entry 3
+0x1EE - 0x1FD|  16 byte  | Partition Entry 4 (Max 4 primarie o 3 + 1 estesa)
+0x1FE - 0x1FF|   2 byte  | Boot Signature: 55 AA (Little-Endian: 0xAA55)
+\end{lstlisting}
+
+\textbf{Anatomia di una Partition Entry MBR (16 byte)}:
+
+\begin{itemize}
+  \item Offset \texttt{+0x00} (1 byte): Bootable flag (\texttt{0x80} = attiva/avviabile, \texttt{0x00} = non avviabile).
+  \item Offset \texttt{+0x04} (1 byte): Partition Type (\texttt{0x07} = NTFS/exFAT, \texttt{0x0B}/\texttt{0x0C} = FAT32, \texttt{0x83} = Linux ext, \texttt{0x05}/\texttt{0x0F} = Extended, \texttt{0xEE} = Protective MBR per GPT).
+  \item Offset \texttt{+0x08} (4 byte, \textbf{Little-Endian}): \textbf{Starting LBA} (settore fisico iniziale della partizione).
+  \item Offset \texttt{+0x0C} (4 byte, \textbf{Little-Endian}): \textbf{Total Sectors} (dimensione partizione in settori).
+\end{itemize}
+
+\subsection{GUID Partition Table (GPT --- Dischi > 2 TiB e UEFI)}
+
+\begin{itemize}
+  \item \textbf{Settore 0}: Protective MBR (tipo \texttt{0xEE}) per impedire a vecchi tool MBR di sovrascrivere il disco.
+  \item \textbf{Settore 1}: GPT Header (signature \texttt{EFI PART} = \texttt{45 46 49 20 50 41 52 54}, CRC32, LBA del Backup GPT Header a fine disco).
+  \item \textbf{Settori 2--33}: Partition Entry Array (default \textbf{128 partizioni}, 128 byte ciascuna).
+  \item \textbf{Ultimi 33 settori del disco}: Backup Partition Array + Backup GPT Header (fondamentale per recuperare partizioni cancellate).
+\end{itemize}
+
+\begin{profbox}{Nota Accademica}
+\textbf{Trappola d'esame}: Tutti i campi multi-byte in MBR, GPT, FAT e NTFS sono memorizzati in \textbf{Little-Endian} (il byte meno significativo viene prima). Esempio: i byte \texttt{00 08 00 00} a offset \texttt{0x1C6} si leggono come \texttt{0x00000800} = \textbf{2048} (settore iniziale standard di Windows Vista/7/10/11).
+\end{profbox}
+
+\section{2. File System FAT (FAT12 / FAT16 / FAT32 / exFAT)}
+
+\par\vspace{4pt}
+{\footnotesize
+\begin{tabularx}{\textwidth}{>{\raggedright\arraybackslash}p{0.20\textwidth} >{\raggedright\arraybackslash}p{0.22\textwidth} >{\raggedright\arraybackslash}p{0.24\textwidth} >{\raggedright\arraybackslash}X}
+\toprule
+\textbf{Caratteristica} & \textbf{FAT16} & \textbf{FAT32} & \textbf{exFAT} \\
+\midrule
+\textbf{Dimensione massima file} & 2 GiB (4 GiB con 64 KiB cluster) & \textbf{4 GiB - 1 byte} & 16 EiB \\
+\textbf{Root Directory} & Area fissa subito dopo FAT2 & Catena di cluster dinamica (tipicamente Cluster 2) & Catena di cluster \\
+\textbf{Timestamp} & Local Time (risoluzione Written: \textbf{2 secondi}!) & Local Time (Created: 10 ms; Accessed: \textbf{solo data, no ora!}) & Local Time + campo Timezone offset \\
+\textbf{Directory Entry Size} & 32 byte (SFN) + multipli di 32 byte per LFN & 32 byte (SFN) + multipli di 32 byte per LFN & Entry sets da 32 byte (0x85, 0xC0, 0xC1) \\
+\bottomrule
+\end{tabularx}}
+\par\vspace{4pt}
+\subsection{Comportamento alla Cancellazione in FAT}
+
+\begin{enumerate}
+  \item Il \textbf{primo byte} del nome file nella Directory Entry (SFN e relative entry LFN) viene sovrascritto con **\texttt{0xE5}** (in EnCase il nome appare con \texttt{\_} al posto del primo carattere, es. \texttt{\_eport.docx}).
+  \item I cluster occupati nella \textbf{File Allocation Table (FAT1 e FAT2)} vengono azzerati (\texttt{0x00000000}).
+  \item \textbf{Problema critico}: poiché la catena dei cluster nella FAT viene azzerata, se il file cancellato era \textbf{frammentato}, EnCase conosce solo lo \textbf{Starting Cluster} (rimasto nella Directory Entry) e la dimensione logica; tenterà quindi di leggere cluster contigui a partire dallo Starting Cluster, recuperando dati corrotti dopo il primo frammento!
+\end{enumerate}
+
+\begin{profbox}{Nota Accademica}
+\textbf{Trappola d'esame}: Su FAT32, quando un file viene eliminato, i 2 byte alti dello Starting Cluster (\texttt{High Word} a offset \texttt{0x14} della Directory Entry) vengono spesso \textbf{azzerati da Windows}, rendendo impossibile il recupero diretto per file posizionati oltre il cluster \texttt{65535} senza carving o recupero dell'entry originale.
+\end{profbox}
+
+\section{3. File System NTFS e Master File Table (\texttt{\$MFT})}
+
+NTFS è il file system principale negli esami EnCE. In NTFS \textbf{tutto è un file}, inclusi i metadati del file system stesso.
+
+\subsection{File di Metadati NTFS Chiave (Primi Record \texttt{\$MFT})}
+
+\par\vspace{4pt}
+{\footnotesize
+\begin{tabularx}{\textwidth}{>{\raggedright\arraybackslash}p{0.24\textwidth} >{\raggedright\arraybackslash}p{0.28\textwidth} >{\raggedright\arraybackslash}X}
+\toprule
+\textbf{MFT Record \#} & \textbf{Nome} & \textbf{Funzione Forense} \\
+\midrule
+\textbf{0} & \texttt{\$MFT} & Master File Table: tabella di tutti i file e directory del volume (ogni record = \textbf{1024 byte}). \\
+\textbf{1} & \texttt{\$MFTMirr} & Copia dei primi 4 record critici della \texttt{\$MFT} per recovery. \\
+\textbf{2} & \texttt{\$LogFile} & Journal transazionale NTFS (operazioni recenti sui metadati). \\
+\textbf{3} & \texttt{\$Volume} & Nome volume, versione NTFS, Serial Number. \\
+\textbf{6} & \texttt{\$Bitmap} & Mappa di bit di tutti i cluster del volume (\texttt{1} = allocato, \texttt{0} = non allocato). \\
+\textbf{7} & \texttt{\$Boot} & Volume Boot Record (VBR, settore 0 del volume) + copia di backup all'ultimo settore del volume. \\
+\textbf{8} & \texttt{\$BadClus} & Elenco dei cluster danneggiati. \\
+\textbf{11} & \texttt{\$Extend} & Contiene \texttt{\$UsnJrnl} (Change Journal: \texttt{\$J} e \texttt{\$Max}), \texttt{\$ObjId}, \texttt{\$Quota}, \texttt{\$Reparse}. \\
+\bottomrule
+\end{tabularx}}
+\par\vspace{4pt}
+\subsection{Anatomia di un Record MFT (1024 byte)}
+
+\begin{lstlisting}
++-----------------------------------------------------------------------+
+| MFT Entry Header (48-56 byte):                                        |
+|  - Signature: "FILE" (46 49 4C 45)                                    |
+|  - Flags (offset 0x16): 0x00=Deleted File, 0x01=Active File,          |
+|                         0x02=Deleted Dir,  0x03=Active Dir            |
+|  - Sequence Number (incrementato al riutilizzo del record)            |
++-----------------------------------------------------------------------+
+| Attribute 0x10: $STANDARD_INFORMATION ($SI) -- Sempre Resident         |
+|  - Timestamps MACB (modificabili da API user-mode / timestomping!)    |
+|  - DOS Permissions, Security ID                                       |
++-----------------------------------------------------------------------+
+| Attribute 0x30: $FILE_NAME ($FN) -- Sempre Resident                    |
+|  - Nome file (UTF-16LE), Parent Directory MFT Reference               |
+|  - Timestamps MACB (aggiornati SOLO dal kernel NTFS!)                 |
++-----------------------------------------------------------------------+
+| Attribute 0x80: $DATA                                                 |
+|  - Resident: dati salvati DIRETTAMENTE dentro il record MFT (~<700 B) |
+|  - Non-Resident: contiene "Data Runs" (cluster runs su disco)         |
+|  - Possibili Alternate Data Streams (ADS), es. file.exe:Zone.Identifier|
++-----------------------------------------------------------------------+
+| End Marker: FF FF FF FF                                               |
++-----------------------------------------------------------------------+
+\end{lstlisting}
+
+\subsection{Analisi Forense: \texttt{\$STANDARD\_INFORMATION} vs \texttt{\$FILE\_NAME} (Timestomping)}
+
+\begin{itemize}
+  \item Strumenti anti-forensi (es. \texttt{timestomp}, \texttt{SetFileTime}) modificano i timestamp in **\texttt{\$STANDARD\_INFORMATION} (\texttt{0x10})\textbf{, ma }non\textbf{ riescono a modificare facilmente }\texttt{\$FILE\_NAME} (\texttt{0x30})**, che viene aggiornato solo dal kernel Windows.
+  \item \textbf{Indicatore di manipolazione}: se \texttt{Created} in \texttt{\$SI} è \textbf{precedente} a \texttt{Created} in \texttt{\$FN}, o se i nanosecondi in \texttt{\$SI} sono tutti zeri (\texttt{0000000}), è un forte indizio di \textbf{timestomping}!
+\end{itemize}
+
+\subsection{Resident vs Non-Resident Files e Comportamento alla Cancellazione}
+
+\begin{itemize}
+  \item \textbf{File Resident} (piccoli, circa <= 700 byte): vivono interamente dentro il record \texttt{\$MFT} (attributo \texttt{\$DATA} resident). Non occupano alcun cluster esterno e \textbf{non hanno file slack}!
+  \item \textbf{File Non-Resident}: l'attributo \texttt{\$DATA} contiene i \textbf{Data Runs} (coppie lunghezza/offset di cluster). Quando il file viene cancellato: 1. Il flag del record MFT cambia da \texttt{0x01} (Active) a \texttt{0x00} (Deleted). 2. I bit corrispondenti in \texttt{\$Bitmap} vengono impostati a \texttt{0} (liberi). 3. \textbf{I Data Runs nel record MFT rimangono intatti} finché il record MFT non viene riutilizzato! Per questo motivo su NTFS EnCase può recuperare anche file eliminati \textbf{frammentati}, a differenza di FAT.
+\end{itemize}
+
+\subsection{Alternate Data Streams (ADS)}
+
+In NTFS un file può avere più attributi \texttt{\$DATA} (uno anonimo predefinito e uno o più con nome):
+
+\begin{itemize}
+  \item Esempio legittimo ma forensicamente prezioso: \texttt{documento.pdf:Zone.Identifier} (creato dai browser Windows: \texttt{ZoneId=3} = Internet, contiene anche \texttt{ReferrerUrl} e \texttt{HostUrl}!).
+  \item Esempio malevolo: nascondere un eseguibile o testo in \texttt{note.txt:hidden.exe}. EnCase mostra gli ADS come figli/entry dedicate nella Table Pane.
+\end{itemize}
+
+\section{4. File Slack, Unallocated Clusters e Volume Slack}
+
+\begin{lstlisting}
+|<-------------- Cluster (es. 4096 byte = 8 settori da 512 B) -------------->|
++-------------------------------------------+--------------------------------+
+|  Dati Logici del File (es. 2200 byte)     |        FILE SLACK (1896 B)     |
+|                                           +---------------+----------------+
+|                                           | RAM Slack*    | Residual Slack |
+|                                           | (fine settore)| (settori 5-7)  |
++-------------------------------------------+---------------+----------------+
+|<---------- Logical Size (2200 B) -------->|<--------- Slack Space -------->|
+|<----------------------- Physical Size (4096 B) --------------------------->|
+\end{lstlisting}
+
+\textit{\textbackslash{}}Nota storica/esame\textit{: nei sistemi moderni Windows NT/10/11, lo spazio tra la fine logica del file e la fine del settore corrente viene riempito con }*zeri (\texttt{0x00})*\textit{ (non più byte casuali di RAM come in Windows 95/98). I settori residui del cluster (}Residual / Drive Slack\textit{) possono però contenere }\textit{frammenti di file precedentemente cancellati}*!
+
+\begin{itemize}
+  \item \textbf{Unallocated Clusters}: cluster marcati come liberi (\texttt{0} in \texttt{\$Bitmap} o \texttt{0x00} in FAT). Contengono dati di file cancellati non ancora sovrascritti.
+  \item \textbf{Volume Slack}: spazio tra la fine del file system (ultimo cluster indirizzabile dal volume) e la fine fisica della partizione (poiché la partizione può non essere un multiplo esatto della dimensione del cluster).
+  \item \textbf{Unpartitioned Space}: settori fisici del disco non assegnati ad alcuna partizione (es. tra MBR e LBA 2048, o dopo l'ultima partizione).
+\end{itemize}
+
+\section{5. File System Linux (\texttt{ext4}) e macOS (\texttt{APFS}), RAID e Compound Files}
+
+\subsection{Linux \texttt{ext2} / \texttt{ext3} / \texttt{ext4}}
+
+\begin{itemize}
+  \item \textbf{Superblock}: offset \texttt{1024 byte} dall'inizio della partizione (magic \texttt{0xEF53}), descrive block size (tipicamente 4096 B), inode count, block groups.
+  \item \textbf{Inode}: contiene permessi, UID/GID, dimensione, timestamp (\textbf{MACB}: \texttt{mtime}, \texttt{atime}, \texttt{ctime} = inode change, \texttt{crtime} = birth in ext4) e puntatori ai blocchi dati (\textbf{Extent Tree} in ext4).
+  \item \textbf{Cancellazione in ext3/ext4}: i puntatori ai blocchi nell'inode vengono azzerati e \texttt{dtime} (deletion time) viene valorizzato --- il recupero richiede carving o analisi del journal (\texttt{ext4} journal).
+\end{itemize}
+
+\subsection{Apple File System (\texttt{APFS})}
+
+\begin{itemize}
+  \item Usa \textbf{Container} (condivisione dinamica dello spazio tra volumi), \textbf{Copy-on-Write (CoW)}, \textbf{Snapshots}, crittografia nativa per file/volume e timestamp a risoluzione di \textbf{1 nanosecondo} (epoch Unix 1970).
+  \item EnCase supporta il parsing di container APFS non cifrati (o decifrati con password/recovery key) e l'esplorazione degli snapshot.
+\end{itemize}
+
+\subsection{Ricostruzione RAID in EnCase}
+
+EnCase permette di ricostruire array RAID software/hardware direttamente da più immagini \texttt{.E01} tramite \textit{Add Evidence -> Add Raw Image / Build RAID}:
+
+\begin{itemize}
+  \item \textbf{RAID 0 (Striping)}: nessuna ridondanza; servono \textbf{tutti} i dischi, l'ordine esatto dei dischi e la \textbf{Stripe Size} (es. 64 KiB, 128 KiB).
+  \item \textbf{RAID 1 (Mirroring)}: copia identica; basta \textbf{1 disco} integro.
+  \item \textbf{RAID 5 (Striping + Distributed Parity)}: tollera la perdita di \textbf{1 disco}; occorre configurare ordine dischi, Stripe Size e algoritmo di parità (\textbf{Left Synchronous}, Left Asynchronous, Right Synchronous, Right Asynchronous).
+\end{itemize}
+
+\subsection{Compound Files}
+
+File che agiscono come contenitori strutturati (archivi \texttt{.zip}/\texttt{.rar}, documenti Office OOXML/OLE2, \texttt{.pst}/\texttt{.ost}, Registry hives, \texttt{.evtx}). In EnCase, attivando \textbf{Expand Compound Files} (o tramite \textit{View File Structure} / \textit{Mount}), il file appare nel Tree Pane come una cartella espandibile.
+
+\section{6. Comandi CLI di Verifica File System (Sleuth Kit)}
+
+\begin{lstlisting}
+# 1. Ispezionare la tabella delle partizioni (MBR/GPT) di un'immagine E01
+mmls /mnt/dest/CASE2026_EV01.E01
+
+# 2. Informazioni dettagliate sul file system NTFS (offset partizione = 2048 settori)
+fsstat -o 2048 /mnt/dest/CASE2026_EV01.E01
+
+# 3. Elencare file attivi e cancellati (*) con numeri di inode/MFT
+fls -r -p -o 2048 /mnt/dest/CASE2026_EV01.E01
+
+# 4. Ispezionare i dettagli di un singolo record MFT (es. MFT entry #42: $SI vs $FN, Data Runs)
+istat -o 2048 /mnt/dest/CASE2026_EV01.E01 42
+
+# 5. Estrarre un file (anche eliminato) tramite il suo numero di MFT
+icat -o 2048 /mnt/dest/CASE2026_EV01.E01 42 > /tmp/recovered_42.bin
+\end{lstlisting}
+
+\section{7. Riepilogo Rapido per l'Esame (Modulo 03)}
+
+\begin{itemize}
+  \item \textbf{MBR}: 512 byte, 4 partition entries da 16 byte a \texttt{0x1BE}, firma \texttt{55 AA} a \texttt{0x1FE}, campi in \textbf{Little-Endian}.
+  \item **NTFS \texttt{\$MFT}**: record da 1024 byte, firma \texttt{FILE}. \texttt{\$SI} (\texttt{0x10}) manipolabile da timestomping; \texttt{\$FN} (\texttt{0x30}) gestito dal kernel.
+  \item \textbf{Resident vs Non-Resident}: i file resident vivono nella \texttt{\$MFT} e non hanno slack space.
+  \item \textbf{ADS}: \texttt{Zone.Identifier} (\texttt{ZoneId=3}) prova il download da Internet.
+  \item \textbf{FAT Deletion}: primo byte = \texttt{0xE5}, catena FAT azzerata (difficile recuperare file frammentati).
+  \item \textbf{RAID 5}: ricostruibile anche con 1 disco mancante conoscendo ordine, stripe size e rotazione parità.
+\end{itemize}
+
+
+\end{document}

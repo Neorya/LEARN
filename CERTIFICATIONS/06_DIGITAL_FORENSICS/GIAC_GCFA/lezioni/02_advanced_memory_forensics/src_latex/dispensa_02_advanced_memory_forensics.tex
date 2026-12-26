@@ -1,0 +1,223 @@
+\documentclass[11pt,a4paper]{article}
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage[italian]{babel}
+\usepackage{lmodern}
+\usepackage[margin=2.0cm, headheight=15pt]{geometry}
+\usepackage{xcolor}
+\usepackage[most]{tcolorbox}
+\usepackage{listings}
+\usepackage{fancyhdr}
+\usepackage{hyperref}
+\usepackage{booktabs}
+\usepackage{tabularx}
+\usepackage{array}
+\usepackage{enumitem}
+
+\definecolor{navy}{HTML}{0F172A}
+\definecolor{academicblue}{HTML}{1D4ED8}
+\definecolor{tealaccent}{HTML}{0F766E}
+\definecolor{warmorange}{HTML}{C2410C}
+\definecolor{dangerred}{HTML}{B91C1C}
+\definecolor{slate}{HTML}{334155}
+\definecolor{codebg}{HTML}{F8FAFC}
+\definecolor{bluebg}{HTML}{EFF6FF}
+\definecolor{tealbg}{HTML}{F0FDFA}
+\definecolor{warnbg}{HTML}{FFF7ED}
+\definecolor{redbg}{HTML}{FEF2F2}
+
+\hypersetup{colorlinks=true, linkcolor=academicblue, urlcolor=tealaccent}
+\lstset{
+    basicstyle=\ttfamily\footnotesize,
+    backgroundcolor=\color{codebg},
+    frame=single,
+    rulecolor=\color{slate!30},
+    breaklines=true,
+    columns=fullflexible,
+    keepspaces=true,
+    xleftmargin=4pt,
+    xrightmargin=4pt
+}
+
+\pagestyle{fancy}\fancyhf{}
+\fancyhead[L]{\textcolor{slate}{\small\textbf{GIAC GCFA --- Lezione 02}}}
+\fancyhead[R]{\textcolor{slate}{\small Dominio 2: Advanced Memory Forensics con Volatility 3}}
+\fancyfoot[C]{\textcolor{slate}{\small Accademia LEARN --- Pagina \thepage}}
+\renewcommand{\headrulewidth}{0.4pt}
+
+\newtcolorbox{defbox}[1]{colback=bluebg, colframe=academicblue, fonttitle=\bfseries, title={#1}, arc=3pt, boxrule=0.8pt, breakable}
+\newtcolorbox{profbox}[1]{colback=tealbg, colframe=tealaccent, fonttitle=\bfseries, title={#1}, arc=3pt, boxrule=0.8pt, breakable}
+\newtcolorbox{trapbox}[1]{colback=redbg, colframe=dangerred, fonttitle=\bfseries, title={#1}, arc=3pt, boxrule=0.8pt, breakable}
+
+\setlength{\parskip}{0.5em}
+\setlength{\parindent}{0pt}
+\setlist[itemize]{leftmargin=1.4em, itemsep=2pt, topsep=3pt}
+\setlist[enumerate]{leftmargin=1.6em, itemsep=2pt, topsep=3pt}
+
+\begin{document}
+
+\begin{tcolorbox}[colback=navy, colframe=navy, coltext=white, arc=4pt, boxrule=0pt, top=11pt, bottom=11pt, left=14pt, right=14pt]
+    {\small\texttt{ACCADEMIA LEARN --- CORSO UNIVERSITARIO: GIAC GCFA}}\\[0.25cm]
+    {\LARGE\bfseries Lezione 02: Dominio 2: Advanced Memory Forensics con Volatility 3}\\[0.25cm]
+    {\small\textcolor{cyan!70!white}{Dispensa Accademica \LaTeX/PDF $\bullet$ Sorgente: \texttt{docs/02\_advanced\_memory\_forensics.md}}}
+\end{tcolorbox}
+
+\tableofcontents
+\vspace{0.35cm}
+
+L'analisi della memoria volatile (RAM) permette di rilevare minacce \textit{fileless}, codice iniettato, connessioni di rete attive, processi nascosti e artefatti decifrati che non compaiono mai su disco. L'esame GCFA richiede padronanza operativa di \textbf{Volatility 3} su immagini Windows.
+
+\section{1. Architettura di Volatility 3 e Workflow Operativo}
+
+A differenza di Volatility 2, \textbf{Volatility 3} non richiede più il flag \texttt{--profile}: identifica automaticamente il sistema operativo tramite gli \textbf{ISF (Intermediate Symbol Format)} scaricati o salvati localmente.
+
+\subsection{Il Processo in 6 Passi (SANS Memory Analysis Methodology)}
+
+\begin{enumerate}
+  \item \textbf{Identificare processi anomali} (\texttt{windows.pslist}, \texttt{windows.pstree}, \texttt{windows.psscan}).
+  \item \textbf{Analizzare DLL, handle e linea di comando} (\texttt{windows.cmdline}, \texttt{windows.dlllist}, \texttt{windows.handles}).
+  \item \textbf{Verificare le connessioni di rete} (\texttt{windows.netscan}, \texttt{windows.netstat}).
+  \item \textbf{Cercare iniezioni di codice e anomalie di memoria} (\texttt{windows.malfind}, \texttt{windows.ldrmodules}).
+  \item \textbf{Indagare meccanismi di occultamento e rootkit} (\texttt{windows.ssdt}, \texttt{windows.modules}, \texttt{windows.driverscan}).
+  \item \textbf{Estrarre binari e dumpare artefatti sospetti} (\texttt{--dump} sui plugin supportati).
+\end{enumerate}
+
+\section{2. Analisi dei Processi: \texttt{pslist} vs \texttt{psscan} vs \texttt{pstree}}
+
+\par\vspace{4pt}
+{\footnotesize
+\begin{tabularx}{\textwidth}{>{\raggedright\arraybackslash}p{0.20\textwidth} >{\raggedright\arraybackslash}p{0.22\textwidth} >{\raggedright\arraybackslash}p{0.24\textwidth} >{\raggedright\arraybackslash}X}
+\toprule
+\textbf{Plugin Volatility 3} & \textbf{Fonte Dati in Memoria} & \textbf{Cosa Rivela} & \textbf{Limiti} \\
+\midrule
+\texttt{windows.pslist} & Lista doppiamente concatenata \texttt{ActiveProcessLinks} (\texttt{EPROCESS}) & Processi attivi ordinati per creazione & Non vede processi scollegati (DKOM unlinking) o terminati \\
+\texttt{windows.pstree} & Stessa fonte di \texttt{pslist}, organizzata per relazione \texttt{PPID -> PID} & Gerarchie anomale (es. \texttt{cmd.exe} figlio di un processo inatteso) & Non mostra processi unlinked \\
+\texttt{windows.psscan} & Pool tag scanning nella RAM fisica per strutture \texttt{EPROCESS} & Processi terminati recentemente e processi nascosti via \textbf{DKOM} & Può produrre artefatti residui di vecchi processi \\
+\bottomrule
+\end{tabularx}}
+\par\vspace{4pt}
+\subsection{Comandi CLI Principali}
+
+\begin{lstlisting}
+# 1. Informazioni di base sull'immagine di memoria
+vol -f memory.raw windows.info
+
+# 2. Albero dei processi e linee di comando
+vol -f memory.raw windows.pstree
+vol -f memory.raw windows.cmdline --pid 4120
+
+# 3. Confronto per rilevare processi nascosti (presenti in psscan ma assenti in pslist)
+vol -f memory.raw windows.pslist > pslist.txt
+vol -f memory.raw windows.psscan > psscan.txt
+\end{lstlisting}
+
+\subsection{Baseline Processi Core di Windows (Know Normal to Find Evil)}
+
+Riconoscere le relazioni padre-figlio legittime è fondamentale per GCFA:
+
+\begin{lstlisting}
+System (PID 4)
+  smss.exe (Session Manager, 1 istanza master)
+       csrss.exe (per sessione)
+       wininit.exe (Session 0)
+           services.exe
+               svchost.exe (sempre figlio di services.exe, con flag -k)
+               spoolsv.exe
+           lsass.exe (1 sola istanza, percorso C:\Windows\System32\lsass.exe)
+       winlogon.exe (Session 1+)
+            userinit.exe -> explorer.exe
+\end{lstlisting}
+
+\begin{profbox}{Nota Accademica}
+\textbf{Trappola d'esame}: Un'istanza di \texttt{svchost.exe} senza il parametro \texttt{-k}, o con un genitore diverso da \texttt{services.exe}, oppure più di una istanza di \texttt{lsass.exe} (o un \texttt{lsass.exe} lanciato da una directory diversa da \texttt{System32}) è un indicatore diretto di anomalia.
+\end{profbox}
+
+\section{3. Rete, DLL e Handle}
+
+\begin{lstlisting}
+# Connessioni TCP/UDP attive e listener (include connessioni chiuse di recente)
+vol -f memory.raw windows.netscan
+
+# Lista delle DLL caricate da un processo specifico (dalla PEB)
+vol -f memory.raw windows.dlllist --pid 4120
+
+# Confronto tra le 3 liste PEB e le VAD (rileva DLL unlinked o iniettate)
+vol -f memory.raw windows.ldrmodules --pid 4120
+
+# Handle aperti (file, mutex, chiavi di registro, sezioni)
+vol -f memory.raw windows.handles --pid 4120
+\end{lstlisting}
+
+\subsection{Interpretazione di \texttt{windows.ldrmodules}}
+
+Il plugin confronta tre liste nella \textbf{PEB} (\texttt{InLoad}, \texttt{InInit}, \texttt{InMem}) con i file mappati nei \textbf{VAD} (Virtual Address Descriptors):
+
+\begin{itemize}
+  \item \textbf{Normale}: \texttt{True | True | True} per le DLL standard (l'eseguibile principale del processo ha normalmente \texttt{InInit = False}).
+  \item \textbf{Sospetto (Unlinked DLL)}: \texttt{False | False | False} con un percorso file mappato nel VAD.
+  \item \textbf{Sospetto (Process Hollowing / Injection)}: regione eseguibile mappata senza corrispondente voce nelle liste PEB o senza file su disco.
+\end{itemize}
+
+\section{4. Rilevazione di Code Injection: \texttt{malfind}, Process Hollowing e Reflective DLL}
+
+\subsection{\texttt{windows.malfind}}
+
+\texttt{malfind} ispeziona i \textbf{VAD} dei processi alla ricerca di regioni di memoria che presentano contemporaneamente:
+
+\begin{enumerate}
+  \item Protezione **\texttt{PAGE\_EXECUTE\_READWRITE} (RWX)** (o permessi di esecuzione anomali).
+  \item Tipo di memoria \textbf{Privata} (\texttt{VadS} / non mappata a un file legittimo su disco).
+  \item Contenuto sospetto, come un header PE (\texttt{MZ} / \texttt{4D 5A}) o codice eseguibile disassemblato.
+\end{enumerate}
+
+\begin{lstlisting}
+# Esecuzione di malfind con estrazione (dump) delle regioni sospette su disco
+vol -f memory.raw -o /tmp/mem_dump windows.malfind --pid 4120 --dump
+\end{lstlisting}
+
+\subsection{Confronto tra Tecniche di Iniezione (Prospettiva Forense)}
+
+\par\vspace{4pt}
+{\footnotesize
+\begin{tabularx}{\textwidth}{>{\raggedright\arraybackslash}p{0.24\textwidth} >{\raggedright\arraybackslash}p{0.28\textwidth} >{\raggedright\arraybackslash}X}
+\toprule
+\textbf{Tecnica} & \textbf{Come appare in Volatility 3} & \textbf{Plugin Chiave} \\
+\midrule
+\textbf{Classic DLL Injection} & La DLL appare in \texttt{dlllist} e nelle liste PEB, spesso caricata da percorsi insoliti (\texttt{\%TEMP\%}, \texttt{ProgramData}) & \texttt{dlllist}, \texttt{ldrmodules} \\
+\textbf{Reflective DLL Injection} & La DLL viene caricata direttamente in memoria senza usare il loader di Windows: \textbf{assente} da \texttt{dlllist}, ma rilevata da \texttt{malfind} come regione RWX con header \texttt{MZ} & \texttt{malfind}, \texttt{ldrmodules} \\
+\textbf{Process Hollowing} & Un processo legittimo viene avviato sospeso e la sua immagine in memoria viene sostituita: discrepanza tra percorso PEB (\texttt{cmdline}/\texttt{dlllist}) e file effettivamente mappato nel VAD (\texttt{vadinfo}/\texttt{ldrmodules}) & \texttt{malfind}, \texttt{ldrmodules}, \texttt{vadinfo} \\
+\bottomrule
+\end{tabularx}}
+\par\vspace{4pt}
+\begin{profbox}{Nota Accademica}
+\textbf{Trappola d'esame}: Non tutte le regioni segnalate da \texttt{malfind} sono malevole: processi con compilatori JIT (es. browser, .NET, Java) allocano legittimamente pagine \texttt{PAGE\_EXECUTE\_READWRITE}. Occorre sempre verificare l'eventuale presenza di header \texttt{MZ}, shellcode o l'assenza di un legittimo runtime JIT.
+\end{profbox}
+
+\section{5. Rootkit Detection in Memoria}
+
+I rootkit in modalità kernel mirano a nascondere processi, driver o file manipolando le strutture interne del SO:
+
+\begin{itemize}
+  \item \textbf{DKOM (Direct Kernel Object Manipulation)}: scollega un processo da \texttt{ActiveProcessLinks}. Si rileva confrontando \texttt{windows.pslist} con \texttt{windows.psscan}.
+  \item \textbf{Driver nascosti}: confrontare \texttt{windows.modules} (lista driver caricati) con \texttt{windows.driverscan} (pool scanning degli oggetti \texttt{DRIVER\_OBJECT}).
+  \item \textbf{SSDT Hooking}: manipolazione della \textit{System Service Descriptor Table} per intercettare chiamate di sistema; verificabile con \texttt{windows.ssdt} cercando puntatori che non risiedono in \texttt{ntoskrnl.exe} o \texttt{win32k.sys}.
+\end{itemize}
+
+\begin{lstlisting}
+# Verifica moduli kernel e driver nascosti
+vol -f memory.raw windows.modules
+vol -f memory.raw windows.driverscan
+vol -f memory.raw windows.ssdt
+\end{lstlisting}
+
+\section{6. Checklist Rapida Dominio 2}
+
+\begin{itemize}
+  \item Usare \texttt{psscan} vs \texttt{pslist} per individuare processi nascosti tramite DKOM.
+  \item Conoscere la gerarchia normale dei processi core di Windows (\texttt{smss}, \texttt{wininit}, \texttt{services}, \texttt{svchost}, \texttt{lsass}).
+  \item Riconoscere i segnali di \texttt{malfind}: memoria privata + \texttt{PAGE\_EXECUTE\_READWRITE} + header \texttt{MZ} o codice eseguibile.
+  \item Usare \texttt{ldrmodules} per smascherare DLL unlinked e \textbf{Process Hollowing}.
+\end{itemize}
+
+
+\end{document}

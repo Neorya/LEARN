@@ -65,3 +65,20 @@ Guida completa, indipendente e autosufficiente alla preparazione per l'esame pra
 2. **Minuti 20–60**: installa subito le collections e i ruoli da `requirements.yml` (`ansible-galaxy collection install` / `ansible-galaxy role install`) e i pacchetti `rhel-system-roles` sul control node, così saranno pronti per tutti i task successivi.
 3. **Minuti 60–190**: esegui i task uno per uno nell'ordine più pulito (utenti & vault, ruoli custom, RHEL System Roles, template Jinja2, storage LVM con `block/rescue`, sicurezza SELinux/Firewalld, cron/facts).
 4. **Ultimi 50 minuti**: riesegui **tutti** i playbook per verificare l'idempotenza, controlla lo stato sui managed nodes con ad-hoc commands (`lsblk`, `lvs`, `df -h`, `firewall-cmd --list-all`, `getenforce`, `semanage fcontext -l -C`, `crontab -l -u ...`, `curl`), e verifica che nessun file temporaneo o sintassi errata comprometta la valutazione.
+
+---
+
+<!-- UNIVERSITY_LECTURES_START -->
+## 🎓 Lezioni Universitarie (Dispense LaTeX→PDF & Slide Beamer 16:9)
+
+Ogni capitolo del corso dispone di **Dispensa Universitaria PDF** e **Slide Beamer 16:9 PDF** (con sorgenti `.tex` in `lezioni/<capitolo>/src_latex/`):
+
+| Lez. | Argomento | Appunti MD | Dispensa PDF | Slide Beamer 16:9 |
+| :---: | :--- | :---: | :---: | :---: |
+| **01** | Capitolo 01 — Architettura Ansible, `ansible-navigator`, Configurazione e Inventory | [MD](./docs/01_architettura_ansible_navigator_config.md) | [Dispensa PDF](./lezioni/01_architettura_ansible_navigator_config/dispensa_01_architettura_ansible_navigator_config.pdf) | [Slide PDF](./lezioni/01_architettura_ansible_navigator_config/slide_01_architettura_ansible_navigator_config.pdf) |
+| **02** | Capitolo 02 — Playbook, Variabili, Facts, Magic Variables e Controllo di Flusso | [MD](./docs/02_playbooks_variabili_facts_controllo_flusso.md) | [Dispensa PDF](./lezioni/02_playbooks_variabili_facts_controllo_flusso/dispensa_02_playbooks_variabili_facts_controllo_flusso.pdf) | [Slide PDF](./lezioni/02_playbooks_variabili_facts_controllo_flusso/slide_02_playbooks_variabili_facts_controllo_flusso.pdf) |
+| **03** | Capitolo 03 — Jinja2 Templates, Filtri Essenziali, Lookup Plugins e Ansible Vault | [MD](./docs/03_jinja2_templates_filtri_vault.md) | [Dispensa PDF](./lezioni/03_jinja2_templates_filtri_vault/dispensa_03_jinja2_templates_filtri_vault.pdf) | [Slide PDF](./lezioni/03_jinja2_templates_filtri_vault/slide_03_jinja2_templates_filtri_vault.pdf) |
+| **04** | Capitolo 04 — Roles, Collections (FQCN) e RHEL System Roles | [MD](./docs/04_roles_collections_system_roles.md) | [Dispensa PDF](./lezioni/04_roles_collections_system_roles/dispensa_04_roles_collections_system_roles.pdf) | [Slide PDF](./lezioni/04_roles_collections_system_roles/slide_04_roles_collections_system_roles.pdf) |
+| **05** | Capitolo 05 — Automazione di Sistema RHEL 9: Pacchetti, Utenti, Servizi, Storage/LVM, SELinux e Firewalld | [MD](./docs/05_automazione_sistema_rhel9_storage_sicurezza.md) | [Dispensa PDF](./lezioni/05_automazione_sistema_rhel9_storage_sicurezza/dispensa_05_automazione_sistema_rhel9_storage_sicurezza.pdf) | [Slide PDF](./lezioni/05_automazione_sistema_rhel9_storage_sicurezza/slide_05_automazione_sistema_rhel9_storage_sicurezza.pdf) |
+| **06** | Capitolo 99 — Deep Dive Tecnico, Internals, Matrici Decisionali e Scenari d'Esame EX294 | [MD](./docs/99_DEEP_DIVE_TECNICO_E_SCENARI_ESAME.md) | [Dispensa PDF](./lezioni/99_DEEP_DIVE_TECNICO_E_SCENARI_ESAME/dispensa_99_DEEP_DIVE_TECNICO_E_SCENARI_ESAME.pdf) | [Slide PDF](./lezioni/99_DEEP_DIVE_TECNICO_E_SCENARI_ESAME/slide_99_DEEP_DIVE_TECNICO_E_SCENARI_ESAME.pdf) |
+<!-- UNIVERSITY_LECTURES_END -->

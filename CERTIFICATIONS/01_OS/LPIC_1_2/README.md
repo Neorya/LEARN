@@ -94,3 +94,20 @@ Per ottenere ciascuna certificazione è necessario superare **entrambi** gli esa
 
 - **[Mock Exam LPIC-1 & LPIC-2 con Soluzioni Dettagliate](./exam_prep/MOCK_EXAM_CON_SOLUZIONI.md)** — 23 domande a scenario realistiche (scelta multipla, PBQ/troubleshooting e *fill-in-the-blank*) con spiegazioni approfondite di risposte corrette e distrattori.
 - **[LPIC-1 & LPIC-2 Study Guide (PDF)](./LPIC_1_2_Study_Guide.pdf)** — Guida di studio impaginata in LaTeX pronta per la stampa e il ripasso rapido pre-esame.
+
+---
+
+<!-- UNIVERSITY_LECTURES_START -->
+## 🎓 Lezioni Universitarie (Dispense LaTeX→PDF & Slide Beamer 16:9)
+
+Ogni capitolo del corso dispone di **Dispensa Universitaria PDF** e **Slide Beamer 16:9 PDF** (con sorgenti `.tex` in `lezioni/<capitolo>/src_latex/`):
+
+| Lez. | Argomento | Appunti MD | Dispensa PDF | Slide Beamer 16:9 |
+| :---: | :--- | :---: | :---: | :---: |
+| **01** | 01 — LPIC-1 (101-500): Architettura di Sistema, Boot, Pacchetti, GNU/Unix e Filesystem | [MD](./docs/01_lpic1_architettura_boot_package_e_gnu.md) | [Dispensa PDF](./lezioni/01_lpic1_architettura_boot_package_e_gnu/dispensa_01_lpic1_architettura_boot_package_e_gnu.pdf) | [Slide PDF](./lezioni/01_lpic1_architettura_boot_package_e_gnu/slide_01_lpic1_architettura_boot_package_e_gnu.pdf) |
+| **02** | 02 — LPIC-1 (102-500): Shell, Scripting, SQL, Servizi di Sistema, Rete e Sicurezza | [MD](./docs/02_lpic1_shell_servizi_rete_e_sicurezza.md) | [Dispensa PDF](./lezioni/02_lpic1_shell_servizi_rete_e_sicurezza/dispensa_02_lpic1_shell_servizi_rete_e_sicurezza.pdf) | [Slide PDF](./lezioni/02_lpic1_shell_servizi_rete_e_sicurezza/slide_02_lpic1_shell_servizi_rete_e_sicurezza.pdf) |
+| **03** | 03 — LPIC-2 (201-450): Capacity Planning, Kernel Linux, System Startup e Storage Avanzato | [MD](./docs/03_lpic2_capacity_kernel_startup_e_storage.md) | [Dispensa PDF](./lezioni/03_lpic2_capacity_kernel_startup_e_storage/dispensa_03_lpic2_capacity_kernel_startup_e_storage.pdf) | [Slide PDF](./lezioni/03_lpic2_capacity_kernel_startup_e_storage/slide_03_lpic2_capacity_kernel_startup_e_storage.pdf) |
+| **04** | 04 — LPIC-2 (201/202-450): Networking Avanzato, DNS (BIND 9), Web Services e File Sharing | [MD](./docs/04_lpic2_networking_dns_web_e_file_sharing.md) | [Dispensa PDF](./lezioni/04_lpic2_networking_dns_web_e_file_sharing/dispensa_04_lpic2_networking_dns_web_e_file_sharing.pdf) | [Slide PDF](./lezioni/04_lpic2_networking_dns_web_e_file_sharing/slide_04_lpic2_networking_dns_web_e_file_sharing.pdf) |
+| **05** | 05 — LPIC-2 (202-450): Network Client Management, E-Mail Services e System Security | [MD](./docs/05_lpic2_client_management_mail_e_sicurezza.md) | [Dispensa PDF](./lezioni/05_lpic2_client_management_mail_e_sicurezza/dispensa_05_lpic2_client_management_mail_e_sicurezza.pdf) | [Slide PDF](./lezioni/05_lpic2_client_management_mail_e_sicurezza/slide_05_lpic2_client_management_mail_e_sicurezza.pdf) |
+| **06** | 99 — Deep Dive Tecnico, Architetture, Matrici Decisionali e Playbook di Troubleshooting (LPIC-1 & LPIC-2) | [MD](./docs/99_DEEP_DIVE_TECNICO_E_SCENARI_ESAME.md) | [Dispensa PDF](./lezioni/99_DEEP_DIVE_TECNICO_E_SCENARI_ESAME/dispensa_99_DEEP_DIVE_TECNICO_E_SCENARI_ESAME.pdf) | [Slide PDF](./lezioni/99_DEEP_DIVE_TECNICO_E_SCENARI_ESAME/slide_99_DEEP_DIVE_TECNICO_E_SCENARI_ESAME.pdf) |
+<!-- UNIVERSITY_LECTURES_END -->

@@ -1,0 +1,157 @@
+\documentclass[aspectratio=169,10pt]{beamer}
+\usetheme{Madrid}
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage[italian]{babel}
+\usepackage{lmodern}
+\usepackage{booktabs}
+\usepackage{tabularx}
+\usepackage{array}
+\usepackage{xcolor}
+\usepackage{listings}
+
+\definecolor{navy}{HTML}{0F172A}
+\definecolor{academicblue}{HTML}{1D4ED8}
+\definecolor{tealaccent}{HTML}{0F766E}
+\definecolor{warmorange}{HTML}{C2410C}
+\definecolor{softbg}{HTML}{F1F5F9}
+
+\setbeamercolor{palette primary}{bg=navy,fg=white}
+\setbeamercolor{palette secondary}{bg=academicblue,fg=white}
+\setbeamercolor{palette tertiary}{bg=tealaccent,fg=white}
+\setbeamercolor{structure}{fg=academicblue}
+\setbeamercolor{frametitle}{bg=navy,fg=white}
+\setbeamercolor{title}{bg=navy,fg=white}
+\setbeamercolor{block title}{bg=academicblue,fg=white}
+\setbeamercolor{block body}{bg=softbg,fg=black}
+\setbeamercolor{block title example}{bg=tealaccent,fg=white}
+\setbeamercolor{block title alerted}{bg=warmorange,fg=white}
+\setbeamertemplate{navigation symbols}{}
+
+\lstset{
+    basicstyle=\ttfamily\scriptsize,
+    backgroundcolor=\color{softbg},
+    frame=single,
+    rulecolor=\color{navy!25},
+    breaklines=true,
+    columns=fullflexible
+}
+
+\title[04 TERRAFORM --- Lez. 03]{Lezione 03: Modulo 02: Sistema dei Tipi, Variables, Validation Rules, Locals, Outputs e Funzioni Built-in}
+\subtitle{Corso Universitario --- 04 TERRAFORM}
+\author[Accademia LEARN]{Accademia LEARN}
+\institute[LEARN]{Materiale Didattico Ufficiale}
+\date{A.A. 2026/2027}
+
+\begin{document}
+
+\begin{frame}
+    \titlepage
+\end{frame}
+
+\begin{frame}{Agenda della Lezione 03}
+    \begin{enumerate}
+        \item 1. Il Type System di HCL: Tipi Primitivi, Collezioni e Tipi Strutturali
+        \item 2. Ordine di Precedenza delle Variabili (Chi Vince?)
+        \item 3. \texttt{variable} vs \texttt{locals}: Quando Usare l'Uno e Quando l'Altro?
+        \item 4. Espressioni \texttt{for}, Splat \texttt{[*]} e le 8 Funzioni Built-in Indispensabili
+    \end{enumerate}
+\end{frame}
+
+\begin{frame}[fragile,allowframebreaks]{Inquadramento e Obiettivi}
+\begin{exampleblock}{Nota Accademica}
+\textbf{Obiettivo per il System Designer}: Scrivere codice Infrastructure-as-Code \textbf{tipizzato, auto-validante e DRY (Don't Repeat Yourself)}. Un modulo Terraform ben progettato non accetta input spazzatura che falliscono dopo 15 minuti di chiamate alle API cloud: intercetta gli errori in \textbf{0.1 secondi} tramite il type system di HCL e i blocchi **\texttt{validation}**.
+\end{exampleblock}
+\end{frame}
+
+\begin{frame}[fragile,allowframebreaks]{1. Il Type System di HCL: Tipi Primitivi, Collezioni e Tipi Strutturali}
+In Terraform ogni \texttt{variable} dovrebbe dichiarare esplicitamente il proprio \texttt{type}:\par\smallskip
+\par\vspace{4pt}
+{\scriptsize
+\begin{tabularx}{\textwidth}{>{\raggedright\arraybackslash}p{0.24\textwidth} >{\raggedright\arraybackslash}p{0.28\textwidth} >{\raggedright\arraybackslash}X}
+\toprule
+\textbf{Categoria} & \textbf{Tipo HCL} & \textbf{Descrizione ed Esempio Architetturale} \\
+\midrule
+\textbf{Primitivi} & \texttt{string}, \texttt{number}, \texttt{bool} & Valori singoli (\texttt{"eu-west-1"}, \texttt{8080}, \texttt{true}). Terraform converte automaticamente \texttt{"8080"} \$\textbackslash{}leftrightarrow\$ \texttt{8080} se necessario, ma è buona pratica usare il tipo esatto. \\
+\textbf{Collezioni Omogenee} & **\texttt{list(<type>)}** & Sequenza ordinata indicizzata per posizione (\texttt{0, 1, 2...}), es. \texttt{list(string)} per \texttt{["10.0.1.0/24", "10.0.2.0/24"]}. \\
+\textbf{Collezioni Omogenee} & **\texttt{set(<type>)}** & Collezione \textbf{senza duplicati e senza ordine posizionale} --- **fondamentale per \texttt{for\_each}**! \\
+\textbf{Collezioni Omogenee} & **\texttt{map(<type>)}** & Dizionario chiave-valore in cui tutte le chiavi sono stringhe e tutti i valori hanno lo stesso tipo, es. \texttt{map(string)} per i tag/labels. \\
+\textbf{Strutturali (Tipi Forti)} & **\texttt{object(\{ ... \})}** & Schema rigoroso con attributi nominati di tipi diversi (e campi opzionali con default tramite \texttt{optional(type, default)}!). \textbf{Lo standard aureo per configurare microservizi o subnet in modo strutturato.} \\
+\bottomrule
+\end{tabularx}}
+\par\vspace{4pt}
+\medskip\textbf{\textcolor{academicblue}{Esempio Enterprise: Variabile Strutturata \texttt{object} + Blocco \texttt{validation} (Fail-Fast!)}}\par\smallskip
+\begin{lstlisting}
+variable "service_config" {
+  description = "Configurazione architetturale del microservizio"
+  type = object({
+    environment = string
+    replicas    = number
+    memory_mb   = number
+    expose_port = optional(number, 8000)
+  })
+
+  # Regola 1: Impedisce nomi di ambiente inventati o errati!
+  validation {
+    condition     = contains(["dev", "staging", "prod"], var.service_config.environment)
+    error_message = "L'ambiente deve essere rigorosamente uno tra: 'dev', 'staging' o 'prod'."
+  }
+
+  # Regola 2: Impone i requisiti di High Availability in Produzione!
+# ...
+\end{lstlisting}
+\begin{exampleblock}{Nota Accademica}
+**Perché quella seconda regola \texttt{validation} è straordinaria?**\\ Hai codificato un \textbf{requisito di System Design (No SPOF in Produzione)} direttamente nel compilatore Terraform! Se uno sviluppatore prova a fare un deploy in \texttt{prod} con \texttt{replicas = 1}, \texttt{terraform plan} e \texttt{terraform validate} bloccano subito il deploy con il tuo messaggio esplicativo senza nemmeno contattare il Cloud!
+\end{exampleblock}
+\end{frame}
+
+\begin{frame}[fragile,allowframebreaks]{2. Ordine di Precedenza delle Variabili (Chi Vince?)}
+In Terraform puoi passare il valore di una variabile \texttt{var.x} in 5 modi diversi. Terraform li valuta dal meno prioritario al \textbf{più prioritario (il numero 5 vince su tutti)}:\par\smallskip
+\begin{enumerate}
+  \item **\texttt{default}** dentro il blocco \texttt{variable "x" \{\}} (priorità minima).
+  \item **Variabile d'ambiente del terminale \texttt{TF\_VAR\_<nome>}** (es. \texttt{export TF\_VAR\_external\_port=9090} --- comodissima nelle pipeline CI/CD!).
+  \item Il file **\texttt{terraform.tfvars}\textbf{ (letto e caricato }automaticamente** da Terraform se presente nella cartella!).
+  \item Qualsiasi file **\texttt{*.auto.tfvars}** (anch'esso caricato automaticamente in ordine alfabetico).
+  \item Flag espliciti da riga di comando **\texttt{-var="x=val"}\textbf{ o }\texttt{-var-file="prod.tfvars"}\textbf{ (priorità }massima**: vince sempre su tutto!).
+\end{enumerate}
+\end{frame}
+
+\begin{frame}[fragile,allowframebreaks]{3. \texttt{variable} vs \texttt{locals}: Quando Usare l'Uno e Quando l'Altro?}
+\begin{itemize}
+  \item **\texttt{variable} (\texttt{var.<nome>})\textbf{: Sono gli }Input esterni** che chi usa il tuo progetto/modulo può cambiare da fuori (tramite \texttt{.tfvars} o \texttt{-var}). Non possono contenere riferimenti ad altre variabili o risorse nel proprio \texttt{default}.
+  \item **\texttt{locals} (\texttt{local.<nome>})*\textit{ }(nota: il blocco si dichiara al plurale \texttt{locals \{\}}, ma si legge al singolare \texttt{local.x}!)\textit{: Sono le }\textit{costanti e formule interne}* calcolate a partire da \texttt{var.*}, \texttt{data.*} o \texttt{resource.*}. Chi usa il modulo dall'esterno \textbf{non può sovrascriverle}, garantendo che le convenzioni di naming aziendali non vengano violate.
+\end{itemize}
+\end{frame}
+
+\begin{frame}[fragile,allowframebreaks]{4. Espressioni \texttt{for}, Splat \texttt{[*]} e le 8 Funzioni Built-in Indispensabili}
+In Terraform non puoi installare librerie esterne per manipolare stringhe, JSON o reti IP: tutte le funzioni sono \textbf{built-in} nel motore Core (puoi provarle tutte dal vivo aprendo \texttt{terraform console}!):\par\smallskip
+\par\vspace{4pt}
+{\scriptsize
+\begin{tabularx}{\textwidth}{>{\raggedright\arraybackslash}p{0.24\textwidth} >{\raggedright\arraybackslash}p{0.28\textwidth} >{\raggedright\arraybackslash}X}
+\toprule
+\textbf{Funzione Built-in} & \textbf{Esempio in HCL} & \textbf{Perché è indispensabile nel System Design} \\
+\midrule
+**\texttt{cidrsubnet(prefix, newbits, netnum)}** & \texttt{cidrsubnet("10.0.0.0/16", 8, 2)} \$\textbackslash{}rightarrow\$ \texttt{"10.0.2.0/24"} & Calcola matematicamente le subnet di una rete VPC senza dover fare calcoli binari IP a mano o rischiare sovrapposizioni! \\
+**\texttt{merge(map1, map2)}** & \texttt{merge(local.common\_tags, var.custom\_tags)} & Unisce i tag aziendali obbligatori (\texttt{Environment}, \texttt{CostCenter}) con quelli specifici della singola risorsa. \\
+**\texttt{lookup(map, key, default)}\textbf{ / }\texttt{try(expr, fallback)}** & \texttt{try(var.config.optional\_key, "default")} & Evita crash se una chiave annidata in una mappa o JSON non è presente. \\
+**\texttt{templatefile(path, vars\_map)}** & \texttt{templatefile("\$\{path.module\}/nginx.tftpl", \{ backends = local.ips \})} & \textbf{Generazione dinamica di file di configurazione}: inietta gli IP o le porte calcolate da Terraform dentro un template \texttt{nginx.conf}, \texttt{cloud-init.yaml} o script Bash! \\
+**\texttt{jsonencode(val)} / \texttt{yamlencode(val)}** & \texttt{jsonencode(\{ Version = "2012-10-17", Statement = [...] \})} & Scrive policy IAM, payload JSON o file di configurazione partendo da strutture dati HCL native (niente più errori di virgole o virgolette nei JSON multiline!). \\
+**\texttt{toset(list)}** & \texttt{for\_each = toset(["api", "worker", "cron"])} & Converte una lista \texttt{["a", "b"]} in un \texttt{set} per poterla iterare con \texttt{for\_each}. \\
+**\texttt{flatten(list\_of\_lists)}** & \texttt{flatten([["a", "b"], ["c"]])} \$\textbackslash{}rightarrow\$ \texttt{["a", "b", "c"]} & Appiattisce strutture annidate generate da doppi cicli \texttt{for}. \\
+**\texttt{file(path)} / \texttt{filesha256(path)}** & \texttt{triggers = \{ config\_hash = filesha256("nginx.conf") \}} & Legge il contenuto o calcola l'hash SHA-256 di un file locale: così se il file \texttt{nginx.conf} cambia, l'hash cambia e Terraform sa che deve ricreare o ricaricare il container! \\
+\bottomrule
+\end{tabularx}}
+\par\vspace{4pt}
+\end{frame}
+
+\begin{frame}{Riepilogo e Prossimi Passi}
+    \begin{exampleblock}{Metodo di Studio Universitario}
+        \begin{enumerate}
+            \item Rileggi la \textbf{Dispensa PDF} completa e gli appunti Markdown del capitolo.
+            \item Esegui i laboratori pratici nella cartella \texttt{labs/} del corso.
+            \item Mettiti alla prova con i quesiti in \texttt{exam\_prep/} (se presenti) e consulta i testi in \texttt{BOOKS\_FREE\_PDF/}.
+        \end{enumerate}
+    \end{exampleblock}
+\end{frame}
+
+\end{document}

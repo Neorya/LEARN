@@ -1,0 +1,235 @@
+\documentclass[11pt,a4paper]{article}
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage[italian]{babel}
+\usepackage{lmodern}
+\usepackage[margin=2.0cm, headheight=15pt]{geometry}
+\usepackage{xcolor}
+\usepackage[most]{tcolorbox}
+\usepackage{listings}
+\usepackage{fancyhdr}
+\usepackage{hyperref}
+\usepackage{booktabs}
+\usepackage{tabularx}
+\usepackage{array}
+\usepackage{enumitem}
+
+\definecolor{navy}{HTML}{0F172A}
+\definecolor{academicblue}{HTML}{1D4ED8}
+\definecolor{tealaccent}{HTML}{0F766E}
+\definecolor{warmorange}{HTML}{C2410C}
+\definecolor{dangerred}{HTML}{B91C1C}
+\definecolor{slate}{HTML}{334155}
+\definecolor{codebg}{HTML}{F8FAFC}
+\definecolor{bluebg}{HTML}{EFF6FF}
+\definecolor{tealbg}{HTML}{F0FDFA}
+\definecolor{warnbg}{HTML}{FFF7ED}
+\definecolor{redbg}{HTML}{FEF2F2}
+
+\hypersetup{colorlinks=true, linkcolor=academicblue, urlcolor=tealaccent}
+\lstset{
+    basicstyle=\ttfamily\footnotesize,
+    backgroundcolor=\color{codebg},
+    frame=single,
+    rulecolor=\color{slate!30},
+    breaklines=true,
+    columns=fullflexible,
+    keepspaces=true,
+    xleftmargin=4pt,
+    xrightmargin=4pt
+}
+
+\pagestyle{fancy}\fancyhf{}
+\fancyhead[L]{\textcolor{slate}{\small\textbf{02 KUBERNETES --- Lezione 07}}}
+\fancyhead[R]{\textcolor{slate}{\small Modulo 06: Security Hardening in Kubernetes --- RBAC, Pod...}}
+\fancyfoot[C]{\textcolor{slate}{\small Accademia LEARN --- Pagina \thepage}}
+\renewcommand{\headrulewidth}{0.4pt}
+
+\newtcolorbox{defbox}[1]{colback=bluebg, colframe=academicblue, fonttitle=\bfseries, title={#1}, arc=3pt, boxrule=0.8pt, breakable}
+\newtcolorbox{profbox}[1]{colback=tealbg, colframe=tealaccent, fonttitle=\bfseries, title={#1}, arc=3pt, boxrule=0.8pt, breakable}
+\newtcolorbox{trapbox}[1]{colback=redbg, colframe=dangerred, fonttitle=\bfseries, title={#1}, arc=3pt, boxrule=0.8pt, breakable}
+
+\setlength{\parskip}{0.5em}
+\setlength{\parindent}{0pt}
+\setlist[itemize]{leftmargin=1.4em, itemsep=2pt, topsep=3pt}
+\setlist[enumerate]{leftmargin=1.6em, itemsep=2pt, topsep=3pt}
+
+\begin{document}
+
+\begin{tcolorbox}[colback=navy, colframe=navy, coltext=white, arc=4pt, boxrule=0pt, top=11pt, bottom=11pt, left=14pt, right=14pt]
+    {\small\texttt{ACCADEMIA LEARN --- CORSO UNIVERSITARIO: 02 KUBERNETES}}\\[0.25cm]
+    {\LARGE\bfseries Lezione 07: Modulo 06: Security Hardening in Kubernetes --- RBAC, Pod Security Standards e \texttt{NetworkPolicy}}\\[0.25cm]
+    {\small\textcolor{cyan!70!white}{Dispensa Accademica \LaTeX/PDF $\bullet$ Sorgente: \texttt{docs/06\_Security\_RBAC\_NetworkPolicy\_e\_PSS.md}}}
+\end{tcolorbox}
+
+\tableofcontents
+\vspace{0.35cm}
+
+\begin{profbox}{Nota Accademica}
+\textbf{Obiettivo per il System Designer}: Di default, un cluster Kubernetes appena installato è progettato per la \textbf{massima apertura}:
+
+1. \textbf{Qualsiasi Pod in qualsiasi Namespace può aprire connessioni TCP verso qualsiasi altro Pod} in qualsiasi altro Namespace (nessun isolamento di rete!).
+
+2. Ogni Pod riceve automaticamente montato un token **\texttt{ServiceAccount}** per parlare con l'API Server.
+
+3. I container possono girare come \texttt{root} se non bloccati da una policy.
+
+In questo modulo blindiamo l'architettura sui 3 pilastri della sicurezza Kubernetes (\textbf{4C of Cloud-Native Security}: \textit{Cloud -> Cluster -> Container -> Code}).
+\end{profbox}
+
+\section{1. Identità e Autorizzazione: \texttt{ServiceAccount} e RBAC (Role-Based Access Control)}
+
+In Kubernetes esistono due tipi di identità:
+
+\begin{itemize}
+  \item \textbf{Users (Umani)}: Sviluppatori e SRE autenticati tramite certificati X.509 o token OIDC aziendali (Okta, Google, Azure AD).
+  \item **\texttt{ServiceAccounts} (Macchine / Pod)**: Identità create dentro Kubernetes (\texttt{kind: ServiceAccount}) e assegnate ai Pod (\texttt{spec.serviceAccountName}).
+\end{itemize}
+
+\subsection{La Regola del Minimo Privilegio con RBAC}
+
+L'autorizzazione \textbf{RBAC} si basa su \textbf{4 oggetti} accoppiati a due a due:
+
+\begin{itemize}
+  \item **\texttt{Role} + \texttt{RoleBinding}\textbf{: Concede permessi }esclusivamente dentro un singolo Namespace**.
+  \item **\texttt{ClusterRole} + \texttt{ClusterRoleBinding}\textbf{: Concede permessi }su tutti i Namespace** o su risorse cluster-wide (come \texttt{Nodes} o \texttt{PersistentVolumes}).
+\end{itemize}
+
+\begin{profbox}{Nota Accademica}
+[!SECURITY]
+
+**Hardening Obbligatorio del \texttt{ServiceAccount} nei Pod Applicativi**:
+
+Il 99\% dei normali microservizi web (es. \texttt{orders-api}, \texttt{nginx}, \texttt{redis}) \textbf{non ha alcun bisogno di chiamare l'API Server di Kubernetes}!
+
+Eppure, di default, Kubernetes monta in ogni Pod il token JWT del \texttt{ServiceAccount} \texttt{default} in \texttt{/var/run/secrets/kubernetes.io/serviceaccount/token}. Se un attaccante compromette il Pod, usa subito quel token per interrogare \texttt{kube-apiserver}!
+
+\textit{ }\textit{Fix}*: Disabilita sempre il montaggio automatico del token nei Pod che non sono Operator/Controller:
+
+```yaml
+
+spec:
+
+automountServiceAccountToken: false
+
+\texttt{`}
+\end{profbox}
+
+\section{2. Sicurezza del Container e del Pod: \texttt{securityContext} e Pod Security Standards (PSS)}
+
+Come applichiamo in Kubernetes tutti i principi di hardening del kernel Linux che abbiamo imparato nel Modulo 07 di Docker (\texttt{non-root}, \texttt{read\_only}, \texttt{cap\_drop: ALL}, \texttt{seccomp})? Tramite il blocco **\texttt{securityContext}** (a livello di Pod e a livello di Container):
+
+\begin{lstlisting}
+apiVersion: v1
+kind: Pod
+metadata:
+  name: hardened-api
+spec:
+  automountServiceAccountToken: false
+  # 1. SecurityContext a livello di POD (vale per tutti i container e i volumi!)
+  securityContext:
+    runAsNonRoot: true
+    runAsUser: 10001
+    runAsGroup: 10001
+    fsGroup: 10001                # Kubernetes imposta automaticamente GID 10001 sui volumi PVC montati!
+    seccompProfile:
+      type: RuntimeDefault        # Attiva il filtro Seccomp delle syscall del kernel!
+
+  containers:
+    - name: api
+      image: myorg/api:1.4.0
+      # 2. SecurityContext a livello di singolo CONTAINER
+      securityContext:
+        allowPrivilegeEscalation: false   # Equivalente a no-new-privileges:true in Docker!
+        readOnlyRootFilesystem: true      # Equivalente a --read-only in Docker!
+        capabilities:
+          drop: ["ALL"]                   # Equivalente a --cap-drop=ALL!
+      volumeMounts:
+        - name: tmp-vol
+          mountPath: /tmp
+  volumes:
+    - name: tmp-vol
+      emptyDir:
+        medium: Memory                    # Equivalente a tmpfs in RAM!
+        sizeLimit: 32Mi
+\end{lstlisting}
+
+\begin{profbox}{Nota del Professore}
+**La magia di \texttt{fsGroup: 10001}**:
+
+Ricordi nel corso Docker quanto era scomodo risolvere i permessi \texttt{UID/GID} quando montavi un volume nuovo su un container non-root?
+
+In Kubernetes basta aggiungere **\texttt{fsGroup: 10001}** nel \texttt{securityContext} del Pod: il \texttt{kubelet} cambia automaticamente il gruppo proprietario del volume \texttt{PVC} montato in \texttt{10001} prima di avviare il container!
+\end{profbox}
+
+\subsection{Imporre lo Standard a Livello di Namespace: Pod Security Admission (\texttt{PSS})}
+
+Per impedire a chiunque di distribuire un Pod non sicuro, basta aggiungere una \textbf{Label nativa} al Namespace per attivare il profilo **\texttt{restricted}** del Pod Security Admission Controller integrato nell'API Server:
+
+\begin{lstlisting}
+kubectl label namespace production pod-security.kubernetes.io/enforce=restricted
+\end{lstlisting}
+
+Qualsiasi \texttt{Deployment} o \texttt{Pod} che non rispetti i requisiti \texttt{restricted} (\texttt{runAsNonRoot: true}, \texttt{allowPrivilegeEscalation: false}, \texttt{drop: ["ALL"]}, \texttt{seccompProfile}) verrà \textbf{rifiutato immediatamente dall'API Server}!
+
+\section{3. Segmentazione di Rete Zero-Trust: \texttt{NetworkPolicy} (Il Firewall L3/L4 dei Pod)}
+
+\begin{profbox}{Nota Accademica}
+\textbf{Regola fondamentale}: In Kubernetes, **finché non crei almeno una \texttt{NetworkPolicy} in un Namespace, TUTTO il traffico in entrata (Ingress) e in uscita (Egress) da e verso qualsiasi Pod del cluster è PERMESSO!**
+
+Non appena una \texttt{NetworkPolicy} seleziona un Pod (\texttt{podSelector}), quel Pod passa in modalità \textbf{Whitelist}: tutto ciò che non è esplicitamente permesso dalle policy viene \textbf{bloccato (DROP)} dal plugin CNI (Calico / Cilium)!
+\end{profbox}
+
+\subsection{Il Pattern Architetturale in 2 Passi per Blindare un Namespace di Produzione}
+
+\subsection{Passo 1: Applica la Policy "Default Deny All" sul Namespace}
+
+Questa policy seleziona \textbf{tutti i Pod} del namespace (\texttt{podSelector: \{\}}) e non elenca alcuna regola di permesso, bloccando quindi ogni connessione non autorizzata in entrata e in uscita:
+
+\begin{lstlisting}
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: default-deny-all
+  namespace: production
+spec:
+  podSelector: {}                 # {} = Seleziona TUTTI i Pod nel namespace "production"
+  policyTypes:
+    - Ingress
+    - Egress
+\end{lstlisting}
+
+\subsection{Passo 2: Apri Solo i Canali Strettamente Necessari (Micro-Segmentation)}
+
+Ad esempio, permettiamo al database **\texttt{postgres}** (\texttt{role: db}) di ricevere connessioni sulla porta \texttt{5432} \textbf{esclusivamente} dai Pod che hanno l'etichetta **\texttt{app: orders-api}** nello stesso namespace:
+
+\begin{lstlisting}
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: allow-api-to-postgres
+  namespace: production
+spec:
+  podSelector:
+    matchLabels:
+      role: db                    # Questa regola protegge i Pod "role: db"
+  policyTypes:
+    - Ingress
+  ingress:
+    - from:
+        - podSelector:
+            matchLabels:
+              app: orders-api     # Solo i Pod con label "app: orders-api" possono entrare...
+      ports:
+        - protocol: TCP
+          port: 5432              # ...e SOLO sulla porta TCP 5432!
+\end{lstlisting}
+
+\begin{trapbox}{Attenzione \& Trappola di Produzione}
+**La Trappola di CoreDNS (Porta \texttt{53} UDP/TCP) quando blocchi \texttt{Egress}!**
+
+Se attivi una \texttt{NetworkPolicy} che blocca il traffico in uscita (\texttt{policyTypes: [Egress]}), ricorda che i tuoi Pod devono poter interrogare \textbf{CoreDNS} (\texttt{kube-dns} nel namespace \texttt{kube-system} sulla porta \texttt{53} UDP/TCP) per risolvere i nomi dei servizi! Se non aggiungi una regola \texttt{egress} che permette la porta \texttt{53} verso \texttt{kube-system}, nessun Pod riuscirà più a risolvere i nomi DNS!
+\end{trapbox}
+
+
+\end{document}

@@ -1,0 +1,225 @@
+\documentclass[aspectratio=169,10pt]{beamer}
+\usetheme{Madrid}
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage[italian]{babel}
+\usepackage{lmodern}
+\usepackage{booktabs}
+\usepackage{tabularx}
+\usepackage{array}
+\usepackage{xcolor}
+\usepackage{listings}
+
+\definecolor{navy}{HTML}{0F172A}
+\definecolor{academicblue}{HTML}{1D4ED8}
+\definecolor{tealaccent}{HTML}{0F766E}
+\definecolor{warmorange}{HTML}{C2410C}
+\definecolor{softbg}{HTML}{F1F5F9}
+
+\setbeamercolor{palette primary}{bg=navy,fg=white}
+\setbeamercolor{palette secondary}{bg=academicblue,fg=white}
+\setbeamercolor{palette tertiary}{bg=tealaccent,fg=white}
+\setbeamercolor{structure}{fg=academicblue}
+\setbeamercolor{frametitle}{bg=navy,fg=white}
+\setbeamercolor{title}{bg=navy,fg=white}
+\setbeamercolor{block title}{bg=academicblue,fg=white}
+\setbeamercolor{block body}{bg=softbg,fg=black}
+\setbeamercolor{block title example}{bg=tealaccent,fg=white}
+\setbeamercolor{block title alerted}{bg=warmorange,fg=white}
+\setbeamertemplate{navigation symbols}{}
+
+\lstset{
+    basicstyle=\ttfamily\scriptsize,
+    backgroundcolor=\color{softbg},
+    frame=single,
+    rulecolor=\color{navy!25},
+    breaklines=true,
+    columns=fullflexible
+}
+
+\title[CEH V13 --- Lez. 03]{Lezione 03: 03 --- System Hacking, Malware \& Privilege Escalation (Moduli 06--07)}
+\subtitle{Corso Universitario --- CEH V13}
+\author[Accademia LEARN]{Accademia LEARN}
+\institute[LEARN]{Materiale Didattico Ufficiale}
+\date{A.A. 2026/2027}
+
+\begin{document}
+
+\begin{frame}
+    \titlepage
+\end{frame}
+
+\begin{frame}{Agenda della Lezione 03}
+    \begin{enumerate}
+        \item 1. Metodologia di System Hacking (Modulo 06)
+        \item 2. Autenticazione, Hashing e Protezione delle Credenziali
+        \item 3. Concetti Chiave di Active Directory e Post-Accesso
+        \item 4. Privilege Escalation (Windows \& Linux)
+        \item 5. Malware Threats (Modulo 07)
+        \item 6. Riepilogo Difensivo (System Hardening)
+    \end{enumerate}
+\end{frame}
+
+\begin{frame}[fragile,allowframebreaks]{Inquadramento e Obiettivi}
+Questo capitolo approfondisce i meccanismi di accesso ai sistemi, la gestione e protezione delle credenziali su Windows/Active Directory e Linux, le tecniche concettuali di \textbf{Privilege Escalation}, la tassonomia del \textbf{Malware} e le strategie di difesa e hardening.\par\smallskip
+\end{frame}
+
+\begin{frame}[fragile,allowframebreaks]{1. Metodologia di System Hacking (Modulo 06)}
+Il \textbf{System Hacking} comprende quattro sotto-fasi fondamentali:\par\smallskip
+\begin{enumerate}
+  \item \textbf{Gaining Access}: Ottenimento dell'accesso iniziale (es. credenziali deboli, vulnerabilità software, configurazioni errate).
+  \item \textbf{Escalating Privileges}: Passaggio da un account a bassi privilegi (\texttt{User} / \texttt{www-data}) a privilegi amministrativi (\texttt{SYSTEM} / \texttt{Administrator} / \texttt{root}).
+  \item \textbf{Maintaining Access \& Lateral Movement}: Comprensione dei meccanismi di persistenza (servizi, task pianificati, chiavi di avvio) e movimento tra host nella stessa rete per progettarne la rilevazione.
+  \item \textbf{Covering Tracks \& Forensics}: Analisi di come i log (Event Viewer, \texttt{/var/log}, NTFS Alternate Data Streams) vengono manipolati e come proteggerli tramite log forwarding centralizzato (SIEM).
+\end{enumerate}
+\end{frame}
+
+\begin{frame}[fragile,allowframebreaks]{2. Autenticazione, Hashing e Protezione delle Credenziali}
+\medskip\textbf{\textcolor{academicblue}{2.1 Architettura delle Credenziali Windows vs Linux}}\par\smallskip
+\par\vspace{4pt}
+{\scriptsize
+\begin{tabularx}{\textwidth}{>{\raggedright\arraybackslash}p{0.24\textwidth} >{\raggedright\arraybackslash}p{0.28\textwidth} >{\raggedright\arraybackslash}X}
+\toprule
+\textbf{Caratteristica} & \textbf{Windows (Locale \& AD)} & \textbf{Linux} \\
+\midrule
+\textbf{Archivio Hash} & \texttt{C:\textbackslash{}Windows\textbackslash{}System32\textbackslash{}config\textbackslash{}SAM} (protetto da \texttt{SYSTEM} key) e \texttt{NTDS.dit} su Domain Controller & \texttt{/etc/shadow} (leggibile solo da \texttt{root}), utenti in \texttt{/etc/passwd} \\
+\textbf{Processo in Memoria} & \textbf{LSASS} (\texttt{lsass.exe} --- Local Security Authority Subsystem Service) & PAM (\texttt{pam\_unix}, \texttt{sssd}) \\
+\textbf{Algoritmi Hash} & \textbf{NTLM} (MD4 su UTF-16LE, senza salt) --- LM obsoleto; Kerberos (AES-256/RC4) & \texttt{\$6\$} (SHA-512 crypt), \texttt{\$y\$} (\textbf{yescrypt}), \texttt{\$2b\$} (bcrypt) --- tutti \textbf{con salt} \\
+\textbf{Protezione Moderna} & \textbf{Credential Guard} (VBS), LSA Protection (\texttt{RunAsPPL}), Tiering AD & Permessi \texttt{0640}/\texttt{0000} su \texttt{/etc/shadow}, MFA PAM, SSH key-only \\
+\bottomrule
+\end{tabularx}}
+\par\vspace{4pt}
+\medskip\textbf{\textcolor{academicblue}{2.2 Categorie di Attacchi alle Password (Concettuali)}}\par\smallskip
+\begin{itemize}
+  \item \textbf{Non-Electronic}: Shoulder surfing, social engineering, dumpster diving.
+  \item \textbf{Active Online}: Password spraying (pochi tentativi su molti account per evitare lockout), brute force, dictionary attack, credential stuffing (riuso di credenziali da breach esterni).
+  \item \textbf{Passive Online}: Wire sniffing di protocolli in chiaro (Telnet, FTP, HTTP), MITM, replay.
+  \item \textbf{Offline}: Analisi di hash estratti tramite dizionari/regole (es. audit password con \texttt{hashcat} o \texttt{john} su hash autorizzati) o \textbf{Rainbow Tables} (tabelle precalcolate di catene di hash, neutralizzate dal \textbf{Salting}).
+\end{itemize}
+\begin{exampleblock}{Nota Accademica}
+\textbf{Trappola d'esame}: \textbf{Password Spraying} testa \textbf{una sola password comune su moltissimi account} (es. \texttt{Estate2026!} su 500 utenti) proprio per evitare di far scattare la soglia di \textbf{Account Lockout} su un singolo utente. Il \textbf{Credential Stuffing} invece usa coppie \texttt{email:password} già trafugate da altri siti sfruttando il riutilizzo delle password.
+\end{exampleblock}
+\end{frame}
+
+\begin{frame}[fragile,allowframebreaks]{3. Concetti Chiave di Active Directory e Post-Accesso}
+In CEH v13 (e soprattutto nel CEH Practical) è essenziale comprendere l'architettura di \textbf{Kerberos} e dei protocolli Windows per riconoscere e mitigare gli abusi più diffusi.\par\smallskip
+\medskip\textbf{\textcolor{academicblue}{3.1 Flusso Kerberos Semplificato}}\par\smallskip
+\begin{lstlisting}
+ [ Client ] --(1) AS-REQ (Auth)----------> [ KDC: AS (Domain Controller) ]
+ [ Client ] <--(2) AS-REP (TGT)----------- [ KDC: AS ]
+ [ Client ] --(3) TGS-REQ (TGT + SPN)----> [ KDC: TGS ]
+ [ Client ] <--(4) TGS-REP (Service Tkt)-- [ KDC: TGS ]
+ [ Client ] --(5) AP-REQ (Service Tkt)---> [ Application / File Server ]
+\end{lstlisting}
+\medskip\textbf{\textcolor{academicblue}{3.2 Tecniche Concettuali d'Esame e Contromisure}}\par\smallskip
+\par\vspace{4pt}
+{\scriptsize
+\begin{tabularx}{\textwidth}{>{\raggedright\arraybackslash}p{0.24\textwidth} >{\raggedright\arraybackslash}p{0.28\textwidth} >{\raggedright\arraybackslash}X}
+\toprule
+\textbf{Tecnica (Concetto)} & \textbf{Meccanismo Architetturale} & \textbf{Contromisura Principale} \\
+\midrule
+\textbf{Pass-the-Hash (PtH)} & In NTLM l'autenticazione accetta l'hash NT dell'utente senza richiedere la password in chiaro. & Disabilitare NTLM dove possibile, usare \textbf{LAPS} (password admin locali univoche), Windows Defender \textbf{Credential Guard}, gruppo \textit{Protected Users}. \\
+\textbf{Pass-the-Ticket (PtT)} & Riutilizzo di un ticket Kerberos (TGT o TGS) valido ottenuto dalla memoria di una sessione compromessa. & Ridurre la durata dei ticket Kerberos, \textbf{Credential Guard}, segmentazione amministrativa (Tier 0/1/2), monitoraggio EDR su LSASS. \\
+\textbf{Kerberoasting} & Qualsiasi utente autenticato di dominio può richiedere un ticket \textbf{TGS} per un account di servizio con \textbf{SPN} (Service Principal Name); il ticket è cifrato con l'hash dell'account di servizio e analizzabile offline se la password è debole. & Usare \textbf{gMSA} (Group Managed Service Accounts) con password lunghe e ruotate automaticamente, imporre cifratura \textbf{AES-256} invece di RC4 (\texttt{RC4-HMAC}). \\
+\textbf{AS-REP Roasting} & Sfrutta account configurati con \texttt{Do not require Kerberos preauthentication}: il KDC restituisce materiale cifrato senza verificare prima l'identità. & Abilitare sempre \textbf{Kerberos Pre-Authentication} su tutti gli account utente e monitorare modifiche all'attributo \texttt{userAccountControl}. \\
+\textbf{Credential Dumping (es. Mimikatz concettuale)} & Lettura della memoria del processo \texttt{lsass.exe} o dei file SAM/NTDS per estrarre hash o ticket Kerberos. & Abilitare **LSA Protection (\texttt{RunAsPPL})\textbf{, }Credential Guard**, rimuovere \texttt{SeDebugPrivilege} agli utenti non necessari, disabilitare WDigest (\texttt{UseLogonCredential=0}). \\
+\textbf{Golden / Silver Ticket} & Forgiatura concettuale di un TGT (usando l'hash dell'account \texttt{krbtgt} --- Golden) o di un TGS (usando l'hash di un singolo servizio --- Silver). & Proteggere rigorosamente i Domain Controller (Tier 0); in caso di compromissione resettare la password di \texttt{krbtgt} \textbf{due volte} a distanza di almeno 10 ore. \\
+\bottomrule
+\end{tabularx}}
+\par\vspace{4pt}
+\begin{exampleblock}{Nota Accademica}
+\textbf{Trappola d'esame}: Per invalidare un \textbf{Golden Ticket} occorre cambiare la password dell'account \texttt{krbtgt} \textbf{DUE volte} (perché Active Directory conserva sia la password corrente sia la precedente per la validazione dei ticket in transito).
+\end{exampleblock}
+\end{frame}
+
+\begin{frame}[fragile,allowframebreaks]{4. Privilege Escalation (Windows \& Linux)}
+La \textbf{Privilege Escalation} si divide in:\par\smallskip
+\begin{itemize}
+  \item \textbf{Verticale}: Da utente standard a \texttt{root} / \texttt{SYSTEM}.
+  \item \textbf{Orizzontale}: Da un utente standard A a un altro utente standard B con accesso a dati differenti.
+\end{itemize}
+\medskip\textbf{\textcolor{academicblue}{4.1 Vettori Comuni e Verifiche Difensive su Linux}}\par\smallskip
+Un auditor verifica le configurazioni di sistema per individuare debolezze che consentono l'escalation locale:\par\smallskip
+\begin{lstlisting}
+# 1. Verificare privilegi sudo assegnati all'utente corrente (audit principio minimo privilegio)
+sudo -l
+
+# 2. Individuare binari con bit SUID/SGID attivi (eseguono con i permessi del proprietario)
+find / -perm -4000 -type f 2>/dev/null
+
+# 3. Controllare permessi su cron job e script pianificati
+ls -la /etc/crontab /etc/cron.d/ /var/spool/cron/crontabs/ 2>/dev/null
+
+# 4. Verificare capabilities Linux assegnate ai binari (es. cap_setuid)
+getcap -r / 2>/dev/null
+
+# 5. Verificare versione del kernel e patch level
+uname -a && cat /etc/os-release
+\end{lstlisting}
+\medskip\textbf{\textcolor{academicblue}{4.2 Vettori Comuni e Verifiche Difensive su Windows}}\par\smallskip
+\begin{itemize}
+  \item \textbf{Unquoted Service Paths}: Servizi configurati con percorsi contenenti spazi non racchiusi tra virgolette (es. \texttt{C:\textbackslash{}Program Files\textbackslash{}My App\textbackslash{}service.exe}) insieme a permessi di scrittura su directory intermedie.
+  \item \textbf{Weak Service Permissions}: Servizi modificabili da utenti non privilegiati (es. \texttt{Authenticated Users} con permesso \texttt{SERVICE\_CHANGE\_CONFIG}).
+  \item \textbf{AlwaysInstallElevated}: Policy di registro (\texttt{HKLM} e \texttt{HKCU}) che consente ai pacchetti \texttt{.msi} di installarsi con privilegi \texttt{SYSTEM} --- deve essere disabilitata.
+  \item **Token Impersonation (\texttt{SeImpersonatePrivilege})**: Privilegio spesso concesso ad account di servizio (IIS/SQL); va limitato strettamente agli account indispensabili.
+  \item \textbf{Hardening}: Applicare \textit{Principle of Least Privilege}, UAC al livello massimo, AppLocker / Windows Defender Application Control (WDAC) e patch management costante.
+\end{itemize}
+\end{frame}
+
+\begin{frame}[fragile,allowframebreaks]{5. Malware Threats (Modulo 07)}
+Il Modulo 07 classifica le famiglie di malware, le loro fasi di infezione e le metodologie di \textbf{Malware Analysis} (statica e dinamica).\par\smallskip
+\medskip\textbf{\textcolor{academicblue}{5.1 Tassonomia delle Principali Categorie}}\par\smallskip
+\par\vspace{4pt}
+{\scriptsize
+\begin{tabularx}{\textwidth}{>{\raggedright\arraybackslash}p{0.32\textwidth} >{\raggedright\arraybackslash}X}
+\toprule
+\textbf{Categoria} & \textbf{Caratteristica Distintiva} \\
+\midrule
+\textbf{Virus} & Richiede un file host e l'intervento dell'utente per replicarsi e diffondersi. \\
+\textbf{Worm} & Autonomo: si propaga automaticamente sulla rete sfruttando vulnerabilità o share senza file host. \\
+\textbf{Trojan (RAT)} & Si camuffa da software legittimo; non si autoreplica ma apre accesso remoto non autorizzato. \\
+\textbf{Rootkit} & Nasconde la presenza di processi, file o connessioni operando in \textit{User-Mode} (API hooking) o \textit{Kernel-Mode} (driver/DKOM). \\
+\textbf{Ransomware} & Cifra dati o blocca sistemi richiedendo un riscatto (spesso con doppia estorsione: cifratura + minaccia di pubblicazione). \\
+\textbf{Fileless Malware} & Risiede esclusivamente in RAM sfruttando strumenti legittimi di sistema (\textit{Living off the Land} --- PowerShell, WMI, registro). \\
+\textbf{Logic Bomb} & Codice dormiente che si attiva solo al verificarsi di una condizione specifica (data, rimozione account). \\
+\textbf{Botnet / C2} & Rete di sistemi compromessi coordinati da un'infrastruttura di Command \& Control (es. per DDoS o spam). \\
+\bottomrule
+\end{tabularx}}
+\par\vspace{4pt}
+\medskip\textbf{\textcolor{academicblue}{5.2 Analisi Statica vs Dinamica del Malware}}\par\smallskip
+\par\vspace{4pt}
+{\scriptsize
+\begin{tabularx}{\textwidth}{>{\raggedright\arraybackslash}p{0.24\textwidth} >{\raggedright\arraybackslash}p{0.28\textwidth} >{\raggedright\arraybackslash}X}
+\toprule
+\textbf{Metodo} & \textbf{Descrizione} & \textbf{Strumenti Tipici} \\
+\midrule
+\textbf{Static Analysis (Basic/Advanced)} & Esame del campione \textbf{senza eseguirlo}: hash crittografici, stringhe, header PE/ELF, import table, entropia (rilevamento packer come UPX), disassemblaggio. & \texttt{sha256sum}, \texttt{strings}, \texttt{file}, PEStudio, Ghidra, IDA \\
+\textbf{Dynamic Analysis (Behavioral)} & Esecuzione controllata in \textbf{sandbox isolata} (snapshot VM, rete simulata) osservando modifiche a file system, registro, processi e traffico DNS/HTTP. & Process Monitor (Procmon), Process Explorer, Regshot, Wireshark, INetSim \\
+\bottomrule
+\end{tabularx}}
+\par\vspace{4pt}
+\medskip\textbf{\textcolor{academicblue}{5.3 Alternate Data Streams (NTFS ADS) e Steganografia}}\par\smallskip
+\begin{itemize}
+  \item \textbf{NTFS ADS}: Funzionalità legittima del file system NTFS che associa metadati secondari a un file (es. \texttt{Zone.Identifier} per file scaricati da Internet). Può essere ispezionata su Windows con \texttt{dir /R} o PowerShell \texttt{Get-Item -Path file.txt -Stream *}.
+  \item \textbf{Steganografia}: Occultamento di dati all'interno di file multimediali (immagini PNG/BMP tramite tecnica \textbf{LSB --- Least Significant Bit}, audio, video). La tecnica per rilevarla è la \textbf{Steganalysis} (analisi statistica e dell'istogramma).
+\end{itemize}
+\end{frame}
+
+\begin{frame}[fragile,allowframebreaks]{6. Riepilogo Difensivo (System Hardening)}
+\begin{itemize}
+  \item \textbf{Centralizzazione Log}: Inoltrare Event Log Windows (Security, Sysmon) e syslog Linux verso un SIEM immutabile per vanificare tentativi di cancellazione locale.
+  \item \textbf{Difesa in Profondità}: Combinare EDR comportamentale, MFA resistente al phishing (FIDO2), segmentazione di rete e backup offline/immutabili (regola 3-2-1-1-0).
+\end{itemize}
+\end{frame}
+
+\begin{frame}{Riepilogo e Prossimi Passi}
+    \begin{exampleblock}{Metodo di Studio Universitario}
+        \begin{enumerate}
+            \item Rileggi la \textbf{Dispensa PDF} completa e gli appunti Markdown del capitolo.
+            \item Esegui i laboratori pratici nella cartella \texttt{labs/} del corso.
+            \item Mettiti alla prova con i quesiti in \texttt{exam\_prep/} (se presenti) e consulta i testi in \texttt{BOOKS\_FREE\_PDF/}.
+        \end{enumerate}
+    \end{exampleblock}
+\end{frame}
+
+\end{document}

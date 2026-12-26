@@ -1,0 +1,312 @@
+\documentclass[11pt,a4paper]{article}
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage[italian]{babel}
+\usepackage{lmodern}
+\usepackage[margin=2.0cm, headheight=15pt]{geometry}
+\usepackage{xcolor}
+\usepackage[most]{tcolorbox}
+\usepackage{listings}
+\usepackage{fancyhdr}
+\usepackage{hyperref}
+\usepackage{booktabs}
+\usepackage{tabularx}
+\usepackage{array}
+\usepackage{enumitem}
+
+\definecolor{navy}{HTML}{0F172A}
+\definecolor{academicblue}{HTML}{1D4ED8}
+\definecolor{tealaccent}{HTML}{0F766E}
+\definecolor{warmorange}{HTML}{C2410C}
+\definecolor{dangerred}{HTML}{B91C1C}
+\definecolor{slate}{HTML}{334155}
+\definecolor{codebg}{HTML}{F8FAFC}
+\definecolor{bluebg}{HTML}{EFF6FF}
+\definecolor{tealbg}{HTML}{F0FDFA}
+\definecolor{warnbg}{HTML}{FFF7ED}
+\definecolor{redbg}{HTML}{FEF2F2}
+
+\hypersetup{colorlinks=true, linkcolor=academicblue, urlcolor=tealaccent}
+\lstset{
+    basicstyle=\ttfamily\footnotesize,
+    backgroundcolor=\color{codebg},
+    frame=single,
+    rulecolor=\color{slate!30},
+    breaklines=true,
+    columns=fullflexible,
+    keepspaces=true,
+    xleftmargin=4pt,
+    xrightmargin=4pt
+}
+
+\pagestyle{fancy}\fancyhf{}
+\fancyhead[L]{\textcolor{slate}{\small\textbf{01 FOUNDATIONS CPP MATH AND SOFTWARE RENDERING --- Lezione 01}}}
+\fancyhead[R]{\textcolor{slate}{\small 01 --- Modern C++, Data-Oriented Design, Cache Locality \&...}}
+\fancyfoot[C]{\textcolor{slate}{\small Accademia LEARN --- Pagina \thepage}}
+\renewcommand{\headrulewidth}{0.4pt}
+
+\newtcolorbox{defbox}[1]{colback=bluebg, colframe=academicblue, fonttitle=\bfseries, title={#1}, arc=3pt, boxrule=0.8pt, breakable}
+\newtcolorbox{profbox}[1]{colback=tealbg, colframe=tealaccent, fonttitle=\bfseries, title={#1}, arc=3pt, boxrule=0.8pt, breakable}
+\newtcolorbox{trapbox}[1]{colback=redbg, colframe=dangerred, fonttitle=\bfseries, title={#1}, arc=3pt, boxrule=0.8pt, breakable}
+
+\setlength{\parskip}{0.5em}
+\setlength{\parindent}{0pt}
+\setlist[itemize]{leftmargin=1.4em, itemsep=2pt, topsep=3pt}
+\setlist[enumerate]{leftmargin=1.6em, itemsep=2pt, topsep=3pt}
+
+\begin{document}
+
+\begin{tcolorbox}[colback=navy, colframe=navy, coltext=white, arc=4pt, boxrule=0pt, top=11pt, bottom=11pt, left=14pt, right=14pt]
+    {\small\texttt{ACCADEMIA LEARN --- CORSO UNIVERSITARIO: 01 FOUNDATIONS CPP MATH AND SOFTWARE RENDERING}}\\[0.25cm]
+    {\LARGE\bfseries Lezione 01: 01 --- Modern C++, Data-Oriented Design, Cache Locality \& Bit Twiddling}\\[0.25cm]
+    {\small\textcolor{cyan!70!white}{Dispensa Accademica \LaTeX/PDF $\bullet$ Sorgente: \texttt{docs/01\_MODERN\_CPP\_AND\_DATA\_ORIENTED\_DESIGN.md}}}
+\end{tcolorbox}
+
+\tableofcontents
+\vspace{0.35cm}
+
+Nel Graphics Programming ad alte prestazioni il collo di bottiglia raramente è la sola potenza aritmetica della ALU: quasi sempre è la \textbf{banda di memoria} e la \textbf{latenza delle cache}. Un singolo \textit{cache miss} fino alla RAM principale costa circa \textbf{200--300 cicli di clock}, durante i quali una CPU moderna potrebbe eseguire oltre 600 operazioni floating-point SIMD.
+
+\section{1. Gerarchia di Memoria CPU e Cache Locality}
+
+\par\vspace{4pt}
+{\footnotesize
+\begin{tabularx}{\textwidth}{>{\raggedright\arraybackslash}p{0.20\textwidth} >{\raggedright\arraybackslash}p{0.22\textwidth} >{\raggedright\arraybackslash}p{0.24\textwidth} >{\raggedright\arraybackslash}X}
+\toprule
+\textbf{Livello} & \textbf{Capacità tipica (per core / condivisa)} & \textbf{Latenza approssimativa} & \textbf{Cicli di clock (\textasciitilde{}4 GHz)} \\
+\midrule
+Registri CPU (GPR / XMM / YMM) & \textasciitilde{}2--8 KB & \textasciitilde{}0.25 ns & 1 ciclo \\
+Cache L1d (dati) & 32--48 KB / core & \textasciitilde{}1 ns & 4 cicli \\
+Cache L2 & 256 KB -- 2 MB / core & \textasciitilde{}3--5 ns & 12--16 cicli \\
+Cache L3 (LLC, condivisa) & 16--96 MB & \textasciitilde{}10--20 ns & 40--60 cicli \\
+RAM Principale (DDR5) & 16--128 GB & \textasciitilde{}60--100 ns & 240--400 cicli \\
+\bottomrule
+\end{tabularx}}
+\par\vspace{4pt}
+La CPU \textbf{non legge mai un singolo byte} dalla RAM: trasferisce intere \textbf{Cache Lines} da \textbf{64 byte} (128 byte su Apple Silicon). Sfruttare questa realtà richiede due tipi di località:
+
+\begin{itemize}
+  \item \textbf{Spatial Locality:} accedere ad indirizzi di memoria contigui (\texttt{arr[i]}, \texttt{arr[i+1]}), così da sfruttare tutti i 64 byte già caricati e attivare l'\textit{hardware prefetcher}.
+  \item \textbf{Temporal Locality:} riutilizzare i dati già presenti in L1/L2 prima che vengano espulsi (\textit{evicted}).
+\end{itemize}
+
+\section{2. Data-Oriented Design (DOD): AoS vs SoA vs AoSoA}
+
+Nella programmazione Object-Oriented (OOP) classica si tende a modellare ogni entità (es. un triangolo, una particella o un nodo di scena) come una classe con funzioni virtuali (\texttt{vtable}) allocata separatamente sullo heap (\texttt{std::vector<std::unique\_ptr<Entity>>}). In grafica questo è \textbf{catastrofico}:
+
+\begin{enumerate}
+  \item \textit{Pointer chasing} su indirizzi sparsi nello heap distrugge il prefetcher.
+  \item Campi "freddi" (\textit{cold data}, come il nome stringa o l'ID di debug) inquinano le cache line usate dal loop caldo (\textit{hot loop}, come il frustum culling o il ray-AABB test).
+  \item Le chiamate virtuali impediscono l'\textit{inlining} e la vettorizzazione SIMD.
+\end{enumerate}
+
+\subsection{Confronto dei Layout di Memoria}
+
+\begin{lstlisting}
+#include <cstdint>
+#include <vector>
+#include <immintrin.h> // AVX2 su x86_64
+
+// --- 1. AoS (Array of Structures): 64 byte per particella, ma per aggiornare pos
+//        carichiamo inutilmente colore, lifetime e metadata!
+struct ParticleAoS {
+    float x, y, z;
+    float vx, vy, vz;
+    float r, g, b, a;
+    float lifetime;
+    uint32_t materialId;
+    char debugName[16];
+};
+
+// --- 2. SoA (Structure of Arrays): separazione Hot / Cold data
+struct ParticlesSoA {
+    std::vector<float> x, y, z;
+    std::vector<float> vx, vy, vz;
+    // Cold data separati (usati solo in rendering/debug)
+    std::vector<uint32_t> colorRGBA8;
+    std::vector<float> lifetime;
+
+    void integrate(float dt) noexcept {
+        const size_t n = x.size();
+        // Auto-vettorizzabile dal compilatore (AVX2/NEON) senza gather/scatter!
+        for (size_t i = 0; i < n; ++i) {
+            x[i] += vx[i] * dt;
+            y[i] += vy[i] * dt;
+            z[i] += vz[i] * dt;
+        }
+    }
+};
+
+// --- 3. AoSoA: ideale per BVH wide (BVH4 / BVH8 in Embree)
+struct alignas(32) AABB8 {
+    float minX[8], minY[8], minZ[8];
+    float maxX[8], maxY[8], maxZ[8];
+};
+\end{lstlisting}
+
+\begin{profbox}{Nota Accademica}
+\textbf{Trappola di Performance --- False Sharing:}
+
+Se due thread scrivono su due variabili distinte \texttt{counterA} e \texttt{counterB} che risiedono nella \textbf{stessa cache line da 64 byte}, il protocollo di coerenza MESI invaliderà continuamente la cache line tra i core (\textit{cache line bouncing}). Soluzione C++17+:
+
+```cpp
+
+struct alignas(std::hardware\_destructive\_interference\_size) ThreadStats \{
+
+uint64\_t raysTraced = 0;
+
+uint64\_t bvhNodesVisited = 0;
+
+\};
+
+\texttt{`}
+\end{profbox}
+
+\section{3. Modern C++20/23 per Graphics Engines}
+
+Non tutto il C++ moderno ha costo zero se usato impropriamente. Ecco i costrutti essenziali e sicuri in un renderer:
+
+\begin{enumerate}
+  \item **\texttt{std::span<T>} (C++20):** vista non-owning contigua \texttt{\{ptr, size\}}. Sostituisce \texttt{const std::vector<T>\&} nelle interfacce evitando allocazioni e permettendo di passare array statici, sotto-slice o buffer raw.
+  \item **\texttt{constexpr} / \texttt{consteval}:** calcolo a tempo di compilazione di tabelle trigonometriche, matrici costanti, hash di stringhe per asset ID (es. FNV-1a).
+  \item **\texttt{std::bit\_cast<To>(from)} (C++20):** reinterpreta i bit di un \texttt{float} come \texttt{uint32\_t} \textbf{senza Undefined Behavior} (a differenza del punning con \texttt{reinterpret\_cast} o \texttt{union} che viola lo \textit{strict aliasing}).
+  \item **\texttt{[[likely]]} / \texttt{[[unlikely]]} e \texttt{noexcept}:** guidano la predizione dei salti e permettono a \texttt{std::vector} di usare il \textit{move constructor} invece della copia durante la riallocazione.
+  \item **Evitare eccezioni e RTTI (\texttt{-fno-exceptions -fno-rtti})** nei loop di rendering critici per ridurre overhead di codice e dimensioni binarie.
+\end{enumerate}
+
+\section{4. Allocatori Custom (Zero \texttt{malloc}/\texttt{new} per Frame)}
+
+Chiamare \texttt{new} o \texttt{malloc} durante il rendering di un frame introduce lock globali, frammentazione e latenza imprevedibile. Un engine grafico usa allocatori specializzati:
+
+\subsection{Linear / Arena Allocator (per dati temporanei di un singolo frame)}
+
+\begin{lstlisting}
+#include <cstddef>
+#include <cstdint>
+#include <cassert>
+
+class FrameArena {
+    uint8_t* m_base = nullptr;
+    size_t   m_capacity = 0;
+    size_t   m_offset = 0;
+
+public:
+    FrameArena(void* memory, size_t capacity)
+        : m_base(static_cast<uint8_t*>(memory)), m_capacity(capacity) {}
+
+    void* allocate(size_t size, size_t alignment = alignof(std::max_align_t)) noexcept {
+        // Formula bit-twiddling di allineamento (alignment deve essere potenza di 2)
+        const size_t alignedOffset = (m_offset + (alignment - 1)) & ~(alignment - 1);
+        assert(alignedOffset + size <= m_capacity && "FrameArena OOM");
+        void* ptr = m_base + alignedOffset;
+        m_offset = alignedOffset + size;
+        return ptr;
+    }
+
+    template <typename T, typename... Args>
+    T* emplace(Args&&... args) {
+        void* mem = allocate(sizeof(T), alignof(T));
+        return new (mem) T(std::forward<Args>(args)...);
+    }
+
+    // O(1) reset a fine frame: nessun free() necessario!
+    void reset() noexcept { m_offset = 0; }
+};
+\end{lstlisting}
+
+\par\vspace{4pt}
+{\footnotesize
+\begin{tabularx}{\textwidth}{>{\raggedright\arraybackslash}p{0.20\textwidth} >{\raggedright\arraybackslash}p{0.22\textwidth} >{\raggedright\arraybackslash}p{0.24\textwidth} >{\raggedright\arraybackslash}X}
+\toprule
+\textbf{Allocatore} & \textbf{Complessità Alloc} & \textbf{Complessità Free} & \textbf{Uso tipico in Grafica} \\
+\midrule
+\textbf{Linear / Arena} & \$O(1)\$ & \$O(1)\$ (reset totale) & Draw commands per frame, liste temporanee culling \\
+\textbf{Stack Allocator} & \$O(1)\$ & \$O(1)\$ (LIFO) & Risorse temporanee annidate, traversal stack \\
+\textbf{Pool / Slab Allocator} & \$O(1)\$ & \$O(1)\$ (free-list) & Nodi BVH, Materiali, Texture Handles, Particelle \\
+\textbf{TLSF / Buddy} & \$O(1)\$ / \$O(\textbackslash{}log N)\$ & \$O(1)\$ / \$O(\textbackslash{}log N)\$ & Allocazione VRAM GPU (VMA / D3D12MA) \\
+\bottomrule
+\end{tabularx}}
+\par\vspace{4pt}
+\section{5. Bit Twiddling \& Rappresentazione IEEE-754}
+
+In computer grafica la manipolazione a livello di bit è fondamentale per compressione di vertici, indicizzazione spaziale, packing di colori e comprensione degli errori di precisione.
+
+\subsection{5.1 IEEE-754 Single Precision (\texttt{float}, 32 bit)}
+
+Un \texttt{float} è composto da:
+
+\begin{itemize}
+  \item \textbf{1 bit di segno} \$S\$ (bit 31)
+  \item \textbf{8 bit di esponente} \$E\$ con bias 127 (bit 30..23)
+  \item \textbf{23 bit di mantissa} \$M\$ con bit implicito \texttt{1.} per numeri normalizzati (bit 22..0)
+\end{itemize}
+
+\$\$\textbackslash{}text\{valore\} = (-1)\^{}S \textbackslash{}times \textbackslash{}left(1 + \textbackslash{}frac\{M\}\{2\^{}\{23\}\}\textbackslash{}right) \textbackslash{}times 2\^{}\{E - 127\}\$\$
+
+\textbf{Proprietà cruciale per la grafica:} la densità dei numeri rappresentabili è \textbf{logaritmica}! Ci sono tanti \texttt{float} tra \$0.5\$ e \$1.0\$ quanti ce ne sono tra \$1.0\$ e \$2.0\$, o tra \$0.0001\$ e \$0.0002\$. È esattamente questa proprietà a rendere il \textbf{Reverse-Z} (Capitolo 2) enormemente più preciso dello Z-Buffer standard.
+
+\subsection{5.2 Bit Twiddling Essenziale in C++20}
+
+\begin{lstlisting}
+#include <bit>
+#include <cstdint>
+
+// 1. Verifica potenza di 2 (es. dimensioni texture mipmap)
+constexpr bool isPowerOfTwo(uint32_t x) noexcept {
+    return x != 0 && (x & (x - 1)) == 0;
+}
+
+// 2. Arrotondamento alla prossima potenza di 2 (C++20 <bit>)
+constexpr uint32_t nextPow2(uint32_t x) noexcept {
+    return std::bit_ceil(x);
+}
+
+// 3. Calcolo numero di Mipmap levels da dimensione massima texture
+constexpr uint32_t calcMipLevels(uint32_t width, uint32_t height) noexcept {
+    uint32_t maxDim = width > height ? width : height;
+    return maxDim == 0 ? 0 : static_cast<uint32_t>(std::bit_width(maxDim));
+}
+
+// 4. Packing/Unpacking colore RGBA8888 (little-endian: 0xAABBGGRR)
+constexpr uint32_t packRGBA8(uint8_t r, uint8_t g, uint8_t b, uint8_t a = 255) noexcept {
+    return uint32_t(r) | (uint32_t(g) << 8) | (uint32_t(b) << 16) | (uint32_t(a) << 24);
+}
+
+// 5. Morton Code 3D (Z-Order Curve) per BVH LBVH e Texture Swizzling
+//    Interlaccia 10 bit per ciascuna coordinata (x, y, z) in un uint32_t a 30 bit
+constexpr uint32_t expandBits10(uint32_t v) noexcept {
+    v = (v * 0x00010001u) & 0xFF0000FFu;
+    v = (v * 0x00000101u) & 0x0F00F00Fu;
+    v = (v * 0x00000011u) & 0xC30C30C3u;
+    v = (v * 0x00000005u) & 0x49249249u;
+    return v;
+}
+
+constexpr uint32_t morton3D(uint32_t x, uint32_t y, uint32_t z) noexcept {
+    return (expandBits10(x) << 2) | (expandBits10(y) << 1) | expandBits10(z);
+}
+
+// 6. Next representable float (utile per ray origin offset contro shadow acne!)
+inline float nextFloatUp(float v) noexcept {
+    if (v == -0.0f) v = 0.0f;
+    uint32_t ui = std::bit_cast<uint32_t>(v);
+    ui = (v >= 0.0f) ? (ui + 1) : (ui - 1);
+    return std::bit_cast<float>(ui);
+}
+\end{lstlisting}
+
+\subsection{Perché i Morton Codes sono ovunque in Grafica?}
+
+Una matrice 2D memorizzata per righe (\textit{row-major}) ha ottima località lungo \$X\$, ma pessima lungo \$Y\$: leggere il pixel \$(x, y+1)\$ può saltare di diversi kilobyte causando un \textit{cache miss}. Le \textbf{Z-Order Curves (Morton Codes)} mappano coordinate 2D/3D in 1D preservando la località in tutte le dimensioni. Le GPU usano esattamente questo principio (\textit{Tiled / Swizzled Texture Memory}) per rendere velocissimo il filtraggio bilineare 2x2 e per costruire alberi \textbf{LBVH} (Linear BVH) in parallelo tramite \textit{radix sort} sui Morton codes dei centroidi.
+
+\section{6. Trappole di Performance Comuni in C++ Grafico}
+
+\begin{enumerate}
+  \item \textbf{Denormal / Subnormal Floats:} numeri vicinissimi a zero (\$< 1.175 \textbackslash{}times 10\^{}\{-38\}\$) possono causare penalità fino a 100x su vecchie CPU se non si abilita FTZ/DAZ (\textit{Flush-To-Zero / Denormals-Are-Zero}).
+  \item \textbf{Branch Misprediction nei loop interni:} una condizione imprevedibile (es. 50\% hit / 50\% miss nel ray-tracing) svuota la pipeline CPU (\textasciitilde{}15--20 cicli persi). Preferire operazioni \textit{branchless} (\texttt{std::min}, \texttt{std::max}, \texttt{cmov}, maschere SIMD).
+  \item **\texttt{std::pow} e \texttt{std::sqrt} superflui:** per confrontare distanze usa sempre la distanza al quadrato (\texttt{dot(d, d) < r*r}). Per \texttt{pow(x, 5.0f)} in Schlick Fresnel usa 3 moltiplicazioni: \texttt{float x2 = x*x; return x2*x2*x;}.
+  \item \textbf{Copie involontarie e Padding:} ordina sempre i membri di una \texttt{struct} dal più grande al più piccolo (\texttt{double}/\texttt{ptr} $\rightarrow$ \texttt{float}/\texttt{uint32\_t} $\rightarrow$ \texttt{uint16\_t} $\rightarrow$ \texttt{uint8\_t}) per minimizzare i byte di padding invisibili.
+\end{enumerate}
+
+
+\end{document}

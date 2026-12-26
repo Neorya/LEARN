@@ -1,0 +1,148 @@
+\documentclass[11pt,a4paper]{article}
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage[italian]{babel}
+\usepackage{lmodern}
+\usepackage[margin=2.0cm, headheight=15pt]{geometry}
+\usepackage{xcolor}
+\usepackage[most]{tcolorbox}
+\usepackage{listings}
+\usepackage{fancyhdr}
+\usepackage{hyperref}
+\usepackage{booktabs}
+\usepackage{tabularx}
+\usepackage{array}
+\usepackage{enumitem}
+
+\definecolor{navy}{HTML}{0F172A}
+\definecolor{academicblue}{HTML}{1D4ED8}
+\definecolor{tealaccent}{HTML}{0F766E}
+\definecolor{warmorange}{HTML}{C2410C}
+\definecolor{dangerred}{HTML}{B91C1C}
+\definecolor{slate}{HTML}{334155}
+\definecolor{codebg}{HTML}{F8FAFC}
+\definecolor{bluebg}{HTML}{EFF6FF}
+\definecolor{tealbg}{HTML}{F0FDFA}
+\definecolor{warnbg}{HTML}{FFF7ED}
+\definecolor{redbg}{HTML}{FEF2F2}
+
+\hypersetup{colorlinks=true, linkcolor=academicblue, urlcolor=tealaccent}
+\lstset{
+    basicstyle=\ttfamily\footnotesize,
+    backgroundcolor=\color{codebg},
+    frame=single,
+    rulecolor=\color{slate!30},
+    breaklines=true,
+    columns=fullflexible,
+    keepspaces=true,
+    xleftmargin=4pt,
+    xrightmargin=4pt
+}
+
+\pagestyle{fancy}\fancyhf{}
+\fancyhead[L]{\textcolor{slate}{\small\textbf{03 VAGRANT --- Lezione 03}}}
+\fancyhead[R]{\textcolor{slate}{\small Modulo 02: Ingegneria del `Vagrantfile` (Ruby DSL), Ges...}}
+\fancyfoot[C]{\textcolor{slate}{\small Accademia LEARN --- Pagina \thepage}}
+\renewcommand{\headrulewidth}{0.4pt}
+
+\newtcolorbox{defbox}[1]{colback=bluebg, colframe=academicblue, fonttitle=\bfseries, title={#1}, arc=3pt, boxrule=0.8pt, breakable}
+\newtcolorbox{profbox}[1]{colback=tealbg, colframe=tealaccent, fonttitle=\bfseries, title={#1}, arc=3pt, boxrule=0.8pt, breakable}
+\newtcolorbox{trapbox}[1]{colback=redbg, colframe=dangerred, fonttitle=\bfseries, title={#1}, arc=3pt, boxrule=0.8pt, breakable}
+
+\setlength{\parskip}{0.5em}
+\setlength{\parindent}{0pt}
+\setlist[itemize]{leftmargin=1.4em, itemsep=2pt, topsep=3pt}
+\setlist[enumerate]{leftmargin=1.6em, itemsep=2pt, topsep=3pt}
+
+\begin{document}
+
+\begin{tcolorbox}[colback=navy, colframe=navy, coltext=white, arc=4pt, boxrule=0pt, top=11pt, bottom=11pt, left=14pt, right=14pt]
+    {\small\texttt{ACCADEMIA LEARN --- CORSO UNIVERSITARIO: 03 VAGRANT}}\\[0.25cm]
+    {\LARGE\bfseries Lezione 03: Modulo 02: Ingegneria del \texttt{Vagrantfile} (Ruby DSL), Gestione Box e Performance delle Synced Folders}\\[0.25cm]
+    {\small\textcolor{cyan!70!white}{Dispensa Accademica \LaTeX/PDF $\bullet$ Sorgente: \texttt{docs/02\_Vagrantfile\_DSL\_Boxes\_e\_Synced\_Folders.md}}}
+\end{tcolorbox}
+
+\tableofcontents
+\vspace{0.35cm}
+
+\begin{profbox}{Nota Accademica}
+\textbf{Obiettivo per il System Designer}: Sfruttare il fatto che un \texttt{Vagrantfile} non è un file statico JSON/YAML ma un vero \textbf{programma Ruby eseguibile} (permettendo parametrizzazione, cicli e caricamento dinamico), comprendere l'architettura interna delle \textbf{Vagrant Boxes} e risolvere il \textbf{collo di bottiglia I/O delle Synced Folders} scegliendo il driver giusto (\texttt{virtiofs}/\texttt{9p}, \texttt{NFS}, \texttt{rsync}, \texttt{vboxsf}).
+\end{profbox}
+
+\section{1. L'Ordine di Caricamento e Merge dei \texttt{Vagrantfile}}
+
+Quando esegui \texttt{vagrant up}, Vagrant non legge un solo \texttt{Vagrantfile}, ma **unisce (merge) fino a 4 \texttt{Vagrantfile} in cascata** (l'ultimo sovrascrive i precedenti):
+
+\begin{enumerate}
+  \item **Il \texttt{Vagrantfile} impacchettato dentro la \texttt{.box}** (definisce i default del creatore della Box, es. MAC address o user \texttt{vagrant}).
+  \item **Il \texttt{Vagrantfile} globale del tuo utente** (\texttt{\textasciitilde{}/.vagrant.d/Vagrantfile} --- utilissimo per impostare plugin, proxy aziendali o chiavi SSH comuni a tutti i tuoi progetti!).
+  \item **Il \texttt{Vagrantfile} della directory del tuo progetto** (quello che committi su Git).
+  \item \textbf{Eventuali configurazioni Provider-Specific} dentro il blocco \texttt{config.vm.provider}.
+\end{enumerate}
+
+\section{2. Scrivere \texttt{Vagrantfile} Dinamici e Parametrizzati (Ruby DSL Pattern)}
+
+Poiché il \texttt{Vagrantfile} è codice Ruby, un System Designer evita di copiare-incollare blocchi ripetitivi e separa i \textbf{Dati della Topologia} dalla \textbf{Logica di Creazione}:
+
+\begin{lstlisting}
+# -*- mode: ruby -*-
+# vi: set ft=ruby :
+
+# Possiamo leggere variabili d'ambiente dal terminale (es: VM_RAM=2048 vagrant up)!
+DEFAULT_RAM  = ENV.fetch("VM_RAM", "1024").to_i
+DEFAULT_CPUS = ENV.fetch("VM_CPUS", "2").to_i
+BOX_IMAGE    = "debian/bookworm64"
+
+Vagrant.configure("2") do |config|
+  config.vm.box = BOX_IMAGE
+  # Disabilita il check di aggiornamento a ogni avvio per velocizzare i lab offline:
+  config.vm.box_check_update = false
+
+  # Supporto simultaneo Multi-Provider (funziona sia su VirtualBox che su KVM/libvirt!)
+  config.vm.provider "virtualbox" do |vb|
+    vb.memory = DEFAULT_RAM
+    vb.cpus   = DEFAULT_CPUS
+    vb.customize ["modifyvm", :id, "--natdnshostresolver1", "on"]
+  end
+
+  config.vm.provider "libvirt" do |lv|
+    lv.memory = DEFAULT_RAM
+    lv.cpus   = DEFAULT_CPUS
+  end
+end
+\end{lstlisting}
+
+\section{3. Il Collo di Bottiglia delle \texttt{Synced Folders}: Matrice delle Performance I/O}
+
+Di default, Vagrant monta automaticamente la cartella del tuo progetto (dove si trova il \texttt{Vagrantfile}, cioè \texttt{.}) dentro la Macchina Virtuale sul percorso **\texttt{/vagrant}**:
+
+\begin{lstlisting}
+config.vm.synced_folder ".", "/vagrant"
+\end{lstlisting}
+
+\textbf{Il Problema Architetturale}: Se dentro \texttt{/vagrant} esegui un'applicazione con \textbf{migliaia di piccoli file} (es. \texttt{node\_modules} di Node.js, \texttt{vendor/} di PHP/Composer, \texttt{.venv} di Python, o un build \texttt{cargo}/\texttt{webpack}), con il driver di default di VirtualBox (\texttt{vboxsf}) le prestazioni di lettura/scrittura possono crollare di \textbf{10x--50x} rispetto al disco nativo della VM!
+
+\subsection{Matrice Decisionale dei Driver \texttt{synced\_folder}}
+
+\par\vspace{4pt}
+{\footnotesize
+\begin{tabularx}{\textwidth}{>{\raggedright\arraybackslash}p{0.20\textwidth} >{\raggedright\arraybackslash}p{0.22\textwidth} >{\raggedright\arraybackslash}p{0.24\textwidth} >{\raggedright\arraybackslash}X}
+\toprule
+\textbf{Tipo di Synced Folder} & \textbf{Direzione Sincronizzazione} & \textbf{Performance su Migliaia di File} & \textbf{Configurazione \& Quando Sceglierla} \\
+\midrule
+**Default (\texttt{vboxsf})** & Bidirezionale in tempo reale & \textbf{Bassa} (elevato overhead per ogni syscall \texttt{stat()}/\texttt{open()}). & Va bene per script di configurazione, pochi file sorgente o log. **Evitare per \texttt{node\_modules} o database!** \\
+**\texttt{virtiofs} / \texttt{9p}*\textit{ }(KVM / \texttt{libvirt})* & Bidirezionale in tempo reale & \textbf{Molto Alta} (usa la memoria condivisa dell'Hypervisor KVM). & \texttt{type: "virtiofs"} o \texttt{type: "9p"}: la scelta migliore su Linux con \texttt{vagrant-libvirt}. \\
+**\texttt{nfs}** & Bidirezionale in tempo reale & \textbf{Alta} (caching del protocollo NFS nel kernel Linux). & \texttt{type: "nfs"}: richiede una \texttt{private\_network} e \texttt{nfs-kernel-server} sull'host. \\
+**\texttt{rsync}** & **Unidirezionale (\texttt{Host -> Guest})** (al boot o con \texttt{vagrant rsync-auto}) & \textbf{Massima (100\% Nativa!)} perché i file vengono copiati sul vero disco \texttt{ext4}/\texttt{xfs} interno della VM! & \texttt{type: "rsync"}, \texttt{rsync\_\_exclude: [".git/", "node\_modules/"]}. Ideale quando vuoi zero penalità I/O dentro la VM. \\
+**Disabilitata (\texttt{disabled: true})** & Nessuna & N/A & \texttt{config.vm.synced\_folder ".", "/vagrant", disabled: true} --- \textbf{Best practice per VM di database o nodi cluster puri} che non devono accedere ai file dell'Host! \\
+\bottomrule
+\end{tabularx}}
+\par\vspace{4pt}
+\begin{trapbox}{Attenzione \& Trappola di Produzione}
+**Non mettere MAI la directory dati di un Database (\texttt{/var/lib/postgresql/data} o \texttt{/var/lib/mysql}) dentro \texttt{/vagrant} (Synced Folder)!**
+
+I database richiedono lock atomici sugli inode, \texttt{fsync()} diretti e permessi \texttt{UID/GID} precisi che i filesystem condivisi (\texttt{vboxsf}/\texttt{NFS}) non supportano correttamente, portando a corruzione del database o errori \texttt{Operation not permitted}. I dati del database devono risiedere \textbf{sempre sul disco virtuale interno nativo della VM}!
+\end{trapbox}
+
+
+\end{document}

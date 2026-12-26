@@ -1,0 +1,212 @@
+\documentclass[11pt,a4paper]{article}
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage[italian]{babel}
+\usepackage{lmodern}
+\usepackage[margin=2.0cm, headheight=15pt]{geometry}
+\usepackage{xcolor}
+\usepackage[most]{tcolorbox}
+\usepackage{listings}
+\usepackage{fancyhdr}
+\usepackage{hyperref}
+\usepackage{booktabs}
+\usepackage{tabularx}
+\usepackage{array}
+\usepackage{enumitem}
+
+\definecolor{navy}{HTML}{0F172A}
+\definecolor{academicblue}{HTML}{1D4ED8}
+\definecolor{tealaccent}{HTML}{0F766E}
+\definecolor{warmorange}{HTML}{C2410C}
+\definecolor{dangerred}{HTML}{B91C1C}
+\definecolor{slate}{HTML}{334155}
+\definecolor{codebg}{HTML}{F8FAFC}
+\definecolor{bluebg}{HTML}{EFF6FF}
+\definecolor{tealbg}{HTML}{F0FDFA}
+\definecolor{warnbg}{HTML}{FFF7ED}
+\definecolor{redbg}{HTML}{FEF2F2}
+
+\hypersetup{colorlinks=true, linkcolor=academicblue, urlcolor=tealaccent}
+\lstset{
+    basicstyle=\ttfamily\footnotesize,
+    backgroundcolor=\color{codebg},
+    frame=single,
+    rulecolor=\color{slate!30},
+    breaklines=true,
+    columns=fullflexible,
+    keepspaces=true,
+    xleftmargin=4pt,
+    xrightmargin=4pt
+}
+
+\pagestyle{fancy}\fancyhf{}
+\fancyhead[L]{\textcolor{slate}{\small\textbf{GAME DESIGN AND SYSTEMS --- Lezione 03}}}
+\fancyhead[R]{\textcolor{slate}{\small Capitolo 03: System Design, Balancing Matematico ed Eco...}}
+\fancyfoot[C]{\textcolor{slate}{\small Accademia LEARN --- Pagina \thepage}}
+\renewcommand{\headrulewidth}{0.4pt}
+
+\newtcolorbox{defbox}[1]{colback=bluebg, colframe=academicblue, fonttitle=\bfseries, title={#1}, arc=3pt, boxrule=0.8pt, breakable}
+\newtcolorbox{profbox}[1]{colback=tealbg, colframe=tealaccent, fonttitle=\bfseries, title={#1}, arc=3pt, boxrule=0.8pt, breakable}
+\newtcolorbox{trapbox}[1]{colback=redbg, colframe=dangerred, fonttitle=\bfseries, title={#1}, arc=3pt, boxrule=0.8pt, breakable}
+
+\setlength{\parskip}{0.5em}
+\setlength{\parindent}{0pt}
+\setlist[itemize]{leftmargin=1.4em, itemsep=2pt, topsep=3pt}
+\setlist[enumerate]{leftmargin=1.6em, itemsep=2pt, topsep=3pt}
+
+\begin{document}
+
+\begin{tcolorbox}[colback=navy, colframe=navy, coltext=white, arc=4pt, boxrule=0pt, top=11pt, bottom=11pt, left=14pt, right=14pt]
+    {\small\texttt{ACCADEMIA LEARN --- CORSO UNIVERSITARIO: GAME DESIGN AND SYSTEMS}}\\[0.25cm]
+    {\LARGE\bfseries Lezione 03: Capitolo 03: System Design, Balancing Matematico ed Economia di Gioco}\\[0.25cm]
+    {\small\textcolor{cyan!70!white}{Dispensa Accademica \LaTeX/PDF $\bullet$ Sorgente: \texttt{docs/03\_system\_design\_balancing\_economia\_matematica.md}}}
+\end{tcolorbox}
+
+\tableofcontents
+\vspace{0.35cm}
+
+\section{1. Cos'è il Game System Design?}
+
+Il \textbf{System Design} si occupa di progettare le \textbf{strutture interconnesse di regole, risorse, formule e probabilità} che governano il gioco nel medio e lungo periodo: sistemi di combattimento, alberi delle abilità, progressione del personaggio, economie virtuali, loot e crafting.
+
+Mentre il \textit{Combat/Feel Designer} lavora su millisecondi e sensazioni, il \textit{System Designer} lavora su \textbf{modelli matematici, fogli di calcolo, grafi di flusso e simulazioni Monte Carlo} per garantire che il gioco resti equilibrato, profondo e privo di exploit dopo 50 o 500 ore di gioco.
+
+\section{2. Economie di Gioco: Faucets, Sinks e Framework Machinations}
+
+Qualsiasi risorsa accumulabile e spendibile (oro, mana, munizioni, legna, gemme, punti abilità) forma un'\textbf{economia di gioco}. Il modello standard per analizzarla (formalizzato da Ernest Adams e Joris Dormans nel framework \textbf{Machinations}) si basa su quattro nodi fondamentali:
+
+\subsection{2.1 I Quattro Elementi Economici}
+
+\begin{enumerate}
+  \item \textbf{Faucet (Sorgente / Rubinetto):} Genera nuove risorse dal nulla nel sistema (es. oro lasciato dai mostri, ricompense quest, rigenerazione passiva di mana).
+  \item \textbf{Sink (Pozzo / Scarico):} Distrugge permanentemente risorse rimuovendole dal sistema (es. costo di riparazione dell'armatura, pozioni consumate, tasse del 5\% sulla casa d'aste, costo di viaggio rapido).
+  \item \textbf{Converter (Convertitore):} Trasforma una risorsa in un'altra (es. 10 minerali di ferro -> 1 spada).
+  \item \textbf{Trader (Mercato P2P):} Sposta risorse da un giocatore all'altro. \textbf{Errore critico:} una casa d'aste tra giocatori \textbf{non è un Sink}, perché l'oro cambia solo proprietario! Solo la \textit{tassa di transazione} trattenuta dal sistema funge da Sink.
+\end{enumerate}
+
+\subsection{2.2 Equilibrio Economico e Mudflation}
+
+In un gioco single-player o MMO, la quantità totale di valuta \$M(t)\$ nel tempo segue: \$\$\textbackslash{}frac\{dM\}\{dt\} = \textbackslash{}text\{Faucets\}(t) - \textbackslash{}text\{Sinks\}(t)\$\$
+
+\begin{itemize}
+  \item Se \$\textbackslash{}text\{Faucets\} \textbackslash{}gg \textbackslash{}text\{Sinks\}\$: si verifica \textbf{Mudflation} (inflazione della valuta di gioco). L'oro perde valore, i prezzi tra giocatori esplodono e i nuovi giocatori non possono accedere al mercato.
+  \item Se \$\textbackslash{}text\{Sinks\} \textbackslash{}gg \textbackslash{}text\{Faucets\}\$: si verifica \textbf{Deflazione / Scarsità eccessiva}, costringendo i giocatori a un \textit{grinding} punitivo per mantenere l'equipaggiamento base.
+  \item \textbf{Feedback Loop Negativo (Stabilizzatore):} I migliori sistemi legano i Sink alla ricchezza/livello (es. riparazioni o tasse percentuali, oggetti cosmetici di prestigio ad altissimo costo per giocatori endgame).
+\end{itemize}
+
+\section{3. Curve di Progressione e Formule XP}
+
+Le curve di progressione determinano il ritmo con cui il giocatore cresce di livello o sblocca potenziamenti.
+
+\par\vspace{4pt}
+{\footnotesize
+\begin{tabularx}{\textwidth}{>{\raggedright\arraybackslash}p{0.20\textwidth} >{\raggedright\arraybackslash}p{0.22\textwidth} >{\raggedright\arraybackslash}p{0.24\textwidth} >{\raggedright\arraybackslash}X}
+\toprule
+\textbf{Tipo di Curva} & \textbf{Formula Tipo} & \textbf{Caratteristiche} & \textbf{Uso Tipico} \\
+\midrule
+\textbf{Lineare} & \$XP(L) = a \textbackslash{}cdot L + b\$ & Crescita costante e prevedibile; tende a diventare troppo facile se le ricompense crescono. & Battle Pass, sistemi a step fissi. \\
+\textbf{Polinomiale (Quadratica/Cubica)} & \$XP(L) = a \textbackslash{}cdot L\^{}p + b\$ (con \$p \textbackslash{}in [1.5, 3]\$) & Inizio rapido (gratificazione iniziale), rallentamento controllato e gestibile nell'endgame. & RPG classici (\textit{D\&D}, \textit{Pokémon}, \textit{Elden Ring}). \\
+\textbf{Esponenziale} & \$XP(L) = a \textbackslash{}cdot r\^{}L\$ (con \$r > 1\$, es. \$1.15\$) & Crescita esplosiva; crea un "soft cap" naturale oltre il quale livellare è quasi impossibile. & Idle/Clicker games, MMO con soft cap. \\
+\textbf{Logaritmica / Sigmoidale (S-Curve)} & \$V(L) = V\_\{\textbackslash{}max\} \textbackslash{}cdot \textbackslash{}frac\{1\}\{1 + e\^{}\{-k(L - L\_0)\}\}\$ & Rendimenti decrescenti verso un tetto massimo (\$V\_\{\textbackslash{}max\}\$). & Statistiche di abilità, curve di armatura, MMR. \\
+\bottomrule
+\end{tabularx}}
+\par\vspace{4pt}
+\subsection{3.1 Accoppiamento Curva XP e Curva Ricompense}
+
+Il parametro che conta davvero per il giocatore non è il numero assoluto di XP, ma il \textbf{Tempo per Salire di Livello} (\textit{Time To Level}, \$TTL\$): \$\$TTL(L) = \textbackslash{}frac\{XP\_\{\textbackslash{}text\{richiesti\}\}(L)\}\{XP\_\{\textbackslash{}text\{guadagnati/minuto\}\}(L)\}\$\$
+
+Se \$XP\_\{\textbackslash{}text\{richiesti\}\}(L)\$ cresce come \$100 \textbackslash{}cdot L\^{}2\$ e l'XP data dai nemici cresce linearmente come \$20 \textbackslash{}cdot L\$, allora il tempo per salire di livello cresce linearmente come \$5 \textbackslash{}cdot L\$: una sensazione di rallentamento graduale e naturale.
+
+\section{4. Bilanciamento Matematico del Combattimento}
+
+\subsection{4.1 DPS, TTK ed EHP}
+
+Tre metriche universali governano il bilanciamento di shooter, MOBA, RPG e strategici:
+
+\begin{enumerate}
+  \item \textbf{DPS (Damage Per Second):} \$\$\textbackslash{}text\{DPS\} = \textbackslash{}text\{Danno per Colpo\} \textbackslash{}times \textbackslash{}text\{Colpi al Secondo\} \textbackslash{}times \textbackslash{}left(1 + P\_\{\textbackslash{}text\{crit\}\} \textbackslash{}cdot (M\_\{\textbackslash{}text\{crit\}\} - 1)\textbackslash{}right)\$\$ *(Dove \$P\_\{\textbackslash{}text\{crit\}\}\$ è la probabilità di critico e \$M\_\{\textbackslash{}text\{crit\}\}\$ il moltiplicatore, es. \texttt{2.0} per +100\% danno).\textit{ Per armi con caricatore (FPS), si distingue tra }\textit{Burst DPS}\textit{ (senza ricarica) e }\textit{Sustained DPS}*: \$\$\textbackslash{}text\{Sustained DPS\} = \textbackslash{}frac\{\textbackslash{}text\{Danno\} \textbackslash{}times \textbackslash{}text\{Dimensione Caricatore\}\}\{\textbackslash{}frac\{\textbackslash{}text\{Dimensione Caricatore\}\}\{\textbackslash{}text\{Rateo\}\} + T\_\{\textbackslash{}text\{ricarica\}\}\}\$\$
+\end{enumerate}
+
+\begin{enumerate}
+  \item \textbf{EHP (Effective Health Points):} La quantità reale di danno \textit{grezzo} (pre-mitigazione) necessaria per uccidere un bersaglio dotato di armatura o riduzione danni (\$DR \textbackslash{}in [0, 1)\$): \$\$\textbackslash{}text\{EHP\} = \textbackslash{}frac\{\textbackslash{}text\{HP\}\}\{1 - DR\}\$\$
+\end{enumerate}
+
+\begin{enumerate}
+  \item \textbf{TTK (Time To Kill):} Il tempo necessario a un attaccante per eliminare un difensore: \$\$\textbackslash{}text\{TTK\} = \textbackslash{}frac\{\textbackslash{}text\{EHP\}\_\{\textbackslash{}text\{difensore\}\}\}\{\textbackslash{}text\{DPS\}\_\{\textbackslash{}text\{attaccante\}\}\}\$\$ - \textbf{TTK Basso} (es. \textit{Counter-Strike}, \textit{Valorant}: 0.1--0.4 s): premia posizionamento, riflessi e mira iniziale. - \textbf{TTK Alto} (es. \textit{Apex Legends}, \textit{Overwatch}, \textit{Halo}: 1.5--4.0 s): premia tracking continuo, movimento, uso di abilità e gioco di squadra.
+\end{enumerate}
+
+\subsection{4.2 La Formula dell'Armatura a Rendimenti Decrescenti (Hyperbolic Scaling)}
+
+\textbf{Errore classico:} Usare una riduzione percentuale lineare (es. 1 punto armatura = 1\% riduzione danno). Passare da 80\% a 90\% di riduzione \textbf{raddoppia} l'EHP (da \$5\textbackslash{}times\$ a \$10\textbackslash{}times\$), e arrivare al 100\% rende invincibili!
+
+\textbf{Soluzione professionale} (usata in \textit{League of Legends}, \textit{Dota 2}, \textit{World of Warcraft}): \$\$DR(A) = \textbackslash{}frac\{A\}\{A + K\}\$\$ dove \$A\$ è l'armatura e \$K\$ è una costante di scala (es. \$K = 100\$).
+
+Sostituendo \$DR(A)\$ nella formula dell'EHP otteniamo una proprietà matematica straordinaria: \$\$\textbackslash{}text\{EHP\} = \textbackslash{}frac\{\textbackslash{}text\{HP\}\}\{1 - \textbackslash{}frac\{A\}\{A + K\}\} = \textbackslash{}text\{HP\} \textbackslash{}cdot \textbackslash{}left(1 + \textbackslash{}frac\{A\}\{K\}\textbackslash{}right)\$\$
+
+\textbf{Significato:} Anche se la \textit{percentuale} di riduzione danni mostra rendimenti decrescenti (100 armatura = 50\% DR, 200 armatura = 66.7\% DR), \textbf{ogni punto di armatura aumenta l'EHP in modo perfettamente lineare} (+1\% di HP base per ogni punto di armatura se \$K=100\$). Non si raggiunge mai il 100\% di immunità e non c'è esplosione iperbolica!
+
+\subsection{4.3 Budget dei Punti (Cost Curve / Power Budget)}
+
+Per bilanciare carte (\textit{Hearthstone}, \textit{Magic}), unità RTS o armi, si assegna un \textbf{valore in punti} a ogni statistica (es. 1 Mana = 2 punti di budget; 1 Attacco = 1 punto; 1 Salute = 1 punto; abilità \textit{Taunt} = 0.5 punti). Questo fornisce una \textbf{baseline matematica} da cui poi deviare intenzionalmente per creare identità di classe e sinergie.
+
+\section{5. Probabilità, RNG e Percezione Umana}
+
+\subsection{5.1 Input Randomness vs Output Randomness}
+
+\begin{itemize}
+  \item \textbf{Input Randomness:} Il caso determina la \textit{situazione iniziale} prima che il giocatore decida (es. la mano di carte pescata in \textit{Slay the Spire}, la generazione procedurale di una stanza in \textit{Spelunky}). Il giocatore usa l'abilità per adattarsi. \textbf{Generalmente percepita come equa e strategica.}
+  \item \textbf{Output Randomness:} Il caso determina l'\textit{esito} dopo che il giocatore ha preso una decisione (es. colpo mancato al 95\% in \textit{XCOM}, colpo critico casuale). Se eccessiva, genera frustrazione perché punisce decisioni corrette.
+\end{itemize}
+
+\subsection{5.2 Bias Cognitivi e PRD (Pseudo-Random Distribution)}
+
+Il cervello umano interpreta male la probabilità indipendente: se un attacco ha il 25\% di critico, la probabilità di non fare \textit{nessun} critico in 8 colpi consecutivi è \$(0.75)\^{}8 \textbackslash{}approx 10\textbackslash{}\%\$, un evento frequente che il giocatore percepisce come "il gioco è truccato".
+
+Per correggere le serie estreme (\textit{clumping} e \textit{droughts}), \textit{Warcraft III} e \textit{Dota 2} usano la \textbf{PRD (Pseudo-Random Distribution)}: \$\$P(N) = C \textbackslash{}cdot N\$\$ dove \$N\$ è il numero di tentativi dal precedente successo e \$C\$ è una costante tarata affinché la media a lungo termine coincida con la probabilità nominale (es. per un 25\% reale, \$C \textbackslash{}approx 0.08475\$: al 1\textdegree{} colpo 8.5\%, al 2\textdegree{} 17\%, al 3\textdegree{} 25.4\%... fino a superare il 100\% al 12\textdegree{} colpo). Quando il critico scatta, \$N\$ torna a 1.
+
+\subsection{5.3 Pity Timer (Bad Luck Protection) e Loot Tables Pesate}
+
+Nei sistemi di loot/gacha (es. \textit{Hearthstone}, \textit{Genshin Impact}), si applica un \textbf{Pity Timer}:
+
+\begin{itemize}
+  \item \textbf{Soft Pity:} Dopo \$N\_\{\textbackslash{}text\{soft\}\}\$ tentativi falliti, la probabilità dell'oggetto raro aumenta linearmente ad ogni estrazione.
+  \item \textbf{Hard Pity:} Al tentativo \$N\_\{\textbackslash{}text\{hard\}\}\$, la probabilità raggiunge forzatamente il \texttt{100\%}, garantendo il drop.
+\end{itemize}
+
+Per estrarre oggetti da una \textbf{Loot Table Pesata} (dove ogni oggetto ha un peso \$w\_i\$ anziché una percentuale rigida che deve sommare a 100):
+
+\begin{enumerate}
+  \item Calcola \$W\_\{\textbackslash{}text\{tot\}\} = \textbackslash{}sum w\_i\$.
+  \item Genera \$r \textbackslash{}in [0, W\_\{\textbackslash{}text\{tot\}\})\$.
+  \item Scorri gli oggetti sottraendo \$w\_i\$ da \$r\$ finché \$r < 0\$.
+\end{enumerate}
+
+Vantaggio: aggiungere un nuovo oggetto alla tabella non richiede di ricalcolare tutte le percentuali esistenti.
+
+\section{6. Anti-Pattern Comuni nel System Design}
+
+\par\vspace{4pt}
+{\footnotesize
+\begin{tabularx}{\textwidth}{>{\raggedright\arraybackslash}p{0.24\textwidth} >{\raggedright\arraybackslash}p{0.28\textwidth} >{\raggedright\arraybackslash}X}
+\toprule
+\textbf{Anti-Pattern} & \textbf{Descrizione del Problema} & \textbf{Soluzione Corretta} \\
+\midrule
+\textbf{Power Creep} & Ogni nuovo aggiornamento introduce armi/personaggi più forti dei precedenti, rendendo obsoleti i contenuti vecchi. & Preferire \textbf{espansione orizzontale} (nuove meccaniche, nicchie situazionali, sinergie) anziché puramente verticale (+10\% numeri). \\
+\textbf{Dominant Strategy (Meta Stagnante)} & Una singola build/arma domina in tutti gli scenari, annullando la varietà del sistema. & Progettare relazioni non transitive (Sasso-Carta-Forbice / \textit{Hard \& Soft Counters}) e verificare con telemetria win-rate/pick-rate. \\
+\textbf{Riduzione Danni Lineare} & Permettere al giocatore di sommare percentuali di riduzione fino al 95--100\%, rompendo la matematica del gioco. & Usare formule iperboliche \$A/(A+K)\$ oppure stacking moltiplicativo: \$DR\_\{\textbackslash{}text\{tot\}\} = 1 - \textbackslash{}prod(1 - DR\_i)\$. \\
+\textbf{Economia Senza Sink Endgame} & I giocatori accumulano milioni di monete senza nulla su cui spenderle. & Progettare sink scalabili (cosmetici di prestigio, reroll statistiche, consumabili avanzati, tasse di mercato). \\
+\textbf{Bilanciamento Basato Solo su Sensazioni} & Modificare numeri "a occhio" senza misurare impatti a cascata (es. aumentare la velocità d'attacco rompe abilità \textit{on-hit}). & Usare fogli di calcolo collegati e simulazioni Monte Carlo prima di toccare i parametri in produzione. \\
+\bottomrule
+\end{tabularx}}
+\par\vspace{4pt}
+\section{7. Checklist di Revisione del Capitolo}
+
+\begin{itemize}
+  \item [ ] Perché una casa d'aste P2P non è un \textit{Sink} ma un \textit{Trader}?
+  \item [ ] Sai dimostrare perché \$DR = A / (A + K)\$ produce una crescita lineare dell'EHP?
+  \item [ ] Qual è la differenza tra \textit{Input Randomness} e \textit{Output Randomness}?
+  \item [ ] In che modo la distribuzione PRD (\$P(N) = C \textbackslash{}cdot N\$) migliora la percezione di equità rispetto all'RNG puro?
+\end{itemize}
+
+
+\end{document}

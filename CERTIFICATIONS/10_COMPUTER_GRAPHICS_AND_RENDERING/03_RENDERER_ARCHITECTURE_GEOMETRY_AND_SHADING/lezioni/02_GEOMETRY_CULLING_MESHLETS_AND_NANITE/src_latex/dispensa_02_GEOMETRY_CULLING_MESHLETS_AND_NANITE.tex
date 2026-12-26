@@ -1,0 +1,254 @@
+\documentclass[11pt,a4paper]{article}
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage[italian]{babel}
+\usepackage{lmodern}
+\usepackage[margin=2.0cm, headheight=15pt]{geometry}
+\usepackage{xcolor}
+\usepackage[most]{tcolorbox}
+\usepackage{listings}
+\usepackage{fancyhdr}
+\usepackage{hyperref}
+\usepackage{booktabs}
+\usepackage{tabularx}
+\usepackage{array}
+\usepackage{enumitem}
+
+\definecolor{navy}{HTML}{0F172A}
+\definecolor{academicblue}{HTML}{1D4ED8}
+\definecolor{tealaccent}{HTML}{0F766E}
+\definecolor{warmorange}{HTML}{C2410C}
+\definecolor{dangerred}{HTML}{B91C1C}
+\definecolor{slate}{HTML}{334155}
+\definecolor{codebg}{HTML}{F8FAFC}
+\definecolor{bluebg}{HTML}{EFF6FF}
+\definecolor{tealbg}{HTML}{F0FDFA}
+\definecolor{warnbg}{HTML}{FFF7ED}
+\definecolor{redbg}{HTML}{FEF2F2}
+
+\hypersetup{colorlinks=true, linkcolor=academicblue, urlcolor=tealaccent}
+\lstset{
+    basicstyle=\ttfamily\footnotesize,
+    backgroundcolor=\color{codebg},
+    frame=single,
+    rulecolor=\color{slate!30},
+    breaklines=true,
+    columns=fullflexible,
+    keepspaces=true,
+    xleftmargin=4pt,
+    xrightmargin=4pt
+}
+
+\pagestyle{fancy}\fancyhf{}
+\fancyhead[L]{\textcolor{slate}{\small\textbf{03 RENDERER ARCHITECTURE GEOMETRY AND SHADING --- Lezione 02}}}
+\fancyhead[R]{\textcolor{slate}{\small 02 --- Geometry, Culling, Meshlets, Mesh Shaders \& Nanite}}
+\fancyfoot[C]{\textcolor{slate}{\small Accademia LEARN --- Pagina \thepage}}
+\renewcommand{\headrulewidth}{0.4pt}
+
+\newtcolorbox{defbox}[1]{colback=bluebg, colframe=academicblue, fonttitle=\bfseries, title={#1}, arc=3pt, boxrule=0.8pt, breakable}
+\newtcolorbox{profbox}[1]{colback=tealbg, colframe=tealaccent, fonttitle=\bfseries, title={#1}, arc=3pt, boxrule=0.8pt, breakable}
+\newtcolorbox{trapbox}[1]{colback=redbg, colframe=dangerred, fonttitle=\bfseries, title={#1}, arc=3pt, boxrule=0.8pt, breakable}
+
+\setlength{\parskip}{0.5em}
+\setlength{\parindent}{0pt}
+\setlist[itemize]{leftmargin=1.4em, itemsep=2pt, topsep=3pt}
+\setlist[enumerate]{leftmargin=1.6em, itemsep=2pt, topsep=3pt}
+
+\begin{document}
+
+\begin{tcolorbox}[colback=navy, colframe=navy, coltext=white, arc=4pt, boxrule=0pt, top=11pt, bottom=11pt, left=14pt, right=14pt]
+    {\small\texttt{ACCADEMIA LEARN --- CORSO UNIVERSITARIO: 03 RENDERER ARCHITECTURE GEOMETRY AND SHADING}}\\[0.25cm]
+    {\LARGE\bfseries Lezione 02: 02 --- Geometry, Culling, Meshlets, Mesh Shaders \& Nanite}\\[0.25cm]
+    {\small\textcolor{cyan!70!white}{Dispensa Accademica \LaTeX/PDF $\bullet$ Sorgente: \texttt{docs/02\_GEOMETRY\_CULLING\_MESHLETS\_AND\_NANITE.md}}}
+\end{tcolorbox}
+
+\tableofcontents
+\vspace{0.35cm}
+
+Nelle scene cinematografiche e nei giochi AAA next-gen (decine o centinaia di milioni di poligoni), la pipeline geometrica tradizionale (Vertex Buffer -> Input Assembler -> Vertex Shader -> Rasterizer) crolla per over-shading, inefficienza delle cache e micro-triangoli sub-pixel.
+
+\section{1. Frustum Culling \& Two-Pass Hi-Z Occlusion Culling}
+
+\subsection{1.1 Frustum Culling su GPU (Estrazione Piani Gribb-Hartmann)}
+
+Data la matrice combinata \$M = P \textbackslash{}cdot V\$ (righe \$r\_0, r\_1, r\_2, r\_3\$), i 6 piani del frustum in spazio world (per clip-space Vulkan/DX12 \$z \textbackslash{}in [0, w]\$) sono:
+
+\begin{itemize}
+  \item \textbf{Left:} \$r\_3 + r\_0 \textbackslash{}ge 0\$
+  \item \textbf{Right:} \$r\_3 - r\_0 \textbackslash{}ge 0\$
+  \item \textbf{Bottom:} \$r\_3 + r\_1 \textbackslash{}ge 0\$
+  \item \textbf{Top:} \$r\_3 - r\_1 \textbackslash{}ge 0\$
+  \item \textbf{Near:} \$r\_2 \textbackslash{}ge 0\$ \textit{(o \$r\_3 + r\_2\$ in OpenGL \$[-w, w]\$)}
+  \item \textbf{Far:} \$r\_3 - r\_2 \textbackslash{}ge 0\$
+\end{itemize}
+
+Ogni piano \$(a, b, c, d)\$ viene normalizzato dividendo per \$\textbackslash{}sqrt\{a\^{}2+b\^{}2+c\^{}2\}\$. Per testare una Bounding Sphere \$(C, R)\$: \$\$\textbackslash{}text\{visibile\} \textbackslash{}iff \textbackslash{}forall i \textbackslash{}in [0, 5], \textbackslash{}quad \textbackslash{}mathbf\{n\}\_i \textbackslash{}cdot C + d\_i \textbackslash{}ge -R\$\$
+
+\subsection{1.2 Two-Pass Hi-Z Occlusion Culling (Temporal Occlusion Culling)}
+
+Il frustum culling non scarta gli oggetti nascosti dietro un muro o una montagna. Il \textbf{Two-Pass Hi-Z Culling} (usato in \textit{Ubisoft Snowdrop}, \textit{UE5}, \textit{Decima}) risolve il problema interamente su GPU senza readback alla CPU e \textbf{senza pop-in di 1 frame}:
+
+\subsection{Costruzione della Piramide Hi-Z (Depth Pyramid)}
+
+Si genera una catena di mipmap del Depth Buffer usando un filtro \textbf{Min} (in Reverse-Z, dove \texttt{0.0} è lontano e \texttt{1.0} è vicino; si usa \textbf{Max} in Standard-Z).
+
+\begin{itemize}
+  \item Per ogni pixel del livello mip \$m+1\$, si prende il \texttt{min} dei 4 texel del livello \$m\$ (e dei bordi dispari con campionamento 3x3 se la risoluzione non è potenza di 2, per garantire conservatività!).
+\end{itemize}
+
+\subsection{Test Occlusion su Hi-Z in Compute Shader}
+
+\begin{enumerate}
+  \item Proietta gli 8 vertici dell'AABB dell'oggetto (o la sfera tramite algoritmo di Mara/McGuire) in screen-space ottenendo il rettangolo \texttt{[minX, maxX] x [minY, maxY]} e la profondità più vicina \texttt{zNearest} (massima in Reverse-Z).
+  \item Calcola il livello mip \texttt{mipLevel} in cui il rettangolo copre al massimo \texttt{2x2} texel: \$\$\textbackslash{}text\{mipLevel\} = \textbackslash{}left\textbackslash{}lceil \textbackslash{}log\_2\textbackslash{}left(\textbackslash{}max(\textbackslash{}text\{width\}\_\{\textbackslash{}text\{px\}\}, \textbackslash{}text\{height\}\_\{\textbackslash{}text\{px\}\})\textbackslash{}right) \textbackslash{}right\textbackslash{}rceil\$\$
+  \item Campiona i 4 texel del livello \texttt{mipLevel} e prendi il valore più lontano \texttt{zOccluder = min(d0, d1, d2, d3)} (in Reverse-Z).
+  \item Se \texttt{zNearest < zOccluder}, l'intero AABB è più lontano del punto più lontano dell'occluder -> \textbf{CULLATO!}
+\end{enumerate}
+
+\begin{lstlisting}
+bool isOccludedHiZ(vec2 minUV, vec2 maxUV, float nearestZ_ReverseZ, sampler2D hizPyramid, vec2 hizSize) {
+    vec2 sizePx = (maxUV - minUV) * hizSize;
+    float mip = ceil(log2(max(sizePx.x, sizePx.y)));
+    
+    // Campionamento 4 angoli sul mip calcolato
+    float d0 = textureLod(hizPyramid, vec2(minUV.x, minUV.y), mip).r;
+    float d1 = textureLod(hizPyramid, vec2(maxUV.x, minUV.y), mip).r;
+    float d2 = textureLod(hizPyramid, vec2(minUV.x, maxUV.y), mip).r;
+    float d3 = textureLod(hizPyramid, vec2(maxUV.x, maxUV.y), mip).r;
+    float furthestOccluderZ = min(min(d0, d1), min(d2, d3));
+    
+    // In Reverse-Z (1 = near, 0 = far): se l'oggetto e' piu' piccolo del depth buffer, e' dietro!
+    return nearestZ_ReverseZ < furthestOccluderZ;
+}
+\end{lstlisting}
+
+\section{2. Vertex Cache Optimization (\texttt{meshoptimizer})}
+
+Anche prima dei Mesh Shader, l'ordine dei triangoli e dei vertici nell'Index/Vertex Buffer impatta enormemente sulle prestazioni:
+
+\begin{enumerate}
+  \item \textbf{Post-Transform Vertex Cache Optimization (Algoritmo di Forsyth / Tom Forsyth 2006):} - Le GPU mantengono una cache FIFO/LRU (tipicamente 16--32 vertici) dei vertici già trasformati dal Vertex Shader. - Metriche: \textbf{ACMR} (\textit{Average Cache Miss Ratio}, vertici trasformati / triangoli; ideale \$\textbackslash{}approx 0.5\$, pessimo \$3.0\$) e \textbf{ATVR} (\textit{Average Transform to Vertex Ratio}, ideale \$\textbackslash{}approx 1.0\$). - \texttt{meshopt\_optimizeVertexCache} riordina gli indici assegnando uno score euristico ai vertici in base alla posizione nella cache e al numero di triangoli rimanenti che li usano.
+  \item **Overdraw Optimization (\texttt{meshopt\_optimizeOverdraw}):\textbf{ - Riordina i cluster di triangoli dall'esterno verso l'interno per massimizzare l'}Early-Z Rejection**, mantenendo l'ACMR entro una soglia (es. \texttt{1.05x}).
+  \item **Vertex Fetch Optimization (\texttt{meshopt\_optimizeVertexFetch}):** - Riordina fisicamente il Vertex Buffer nell'ordine in cui i vertici vengono incontrati nell'Index Buffer per massimizzare la località della cache L1/L2 durante i memory fetch.
+\end{enumerate}
+
+\section{3. Meshlets e Task / Mesh Shaders}
+
+La pipeline classica (\texttt{IA -> VS -> Tess -> GS -> Rasterizer}) usa hardware fisso poco flessibile. Con \textbf{DX12 Mesh Shaders} e **Vulkan \texttt{VK\_EXT\_mesh\_shader}\textbf{, l'intera fase geometrica diventa un modello }compute-like** a due stadi:
+
+\subsection{3.1 Cosa è un Meshlet?}
+
+Una mesh viene pre-partizionata offline (es. con \texttt{meshopt\_buildMeshlets}) in piccoli cluster spazialmente coerenti chiamati \textbf{Meshlets}:
+
+\begin{itemize}
+  \item \textbf{Dimensioni ottimali hardware:}
+  \item \textbf{NVIDIA Turing/Ada/Blackwell:} max \texttt{64} vertici, \texttt{126} triangoli (multipli di warp 32).
+  \item \textbf{AMD RDNA2/3:} max \texttt{64} vertici, \texttt{124} triangoli (o 128, wavefront 32/64).
+  \item \textbf{Struttura dati compatta:}
+  \item \texttt{vertexOffset}, \texttt{vertexCount} (indici globali)
+  \item \texttt{triangleOffset}, \texttt{triangleCount} (indici locali \texttt{uint8\_t} da 0 a 63 -> solo 3 byte per triangolo!)
+  \item \textbf{Bounding Sphere} \$(C, R)\$ per Frustum \& Hi-Z Culling a livello di meshlet.
+  \item \textbf{Normal Cone} \$(\textbackslash{}text\{axis\}, \textbackslash{}text\{cutoff\})\$ per \textbf{Cluster Backface Culling}.
+\end{itemize}
+
+\subsection{3.2 Cluster Backface Culling (Normal Cone)}
+
+Se tutti i triangoli di un meshlet puntano lontano dalla camera, possiamo scartare l'intero meshlet (124 triangoli!) in un singolo \texttt{dot product} nel \textbf{Task Shader}!
+
+Dato il centro della sfera \$C\$, il raggio \$R\$, la posizione della camera \$P\_\{\textbackslash{}text\{cam\}\}\$, l'asse medio delle normali \$\textbackslash{}mathbf\{a\}\$ e il coseno dell'angolo massimo di apertura \$\textbackslash{}text\{cutoff\} = \textbackslash{}sin(\textbackslash{}theta\_\{\textbackslash{}max\})\$:
+
+\$\$\textbackslash{}text\{backfacing\} \textbackslash{}iff \textbackslash{}frac\{C - P\_\{\textbackslash{}text\{cam\}\}\}\{\textbackslash{}|C - P\_\{\textbackslash{}text\{cam\}\}\textbackslash{}|\} \textbackslash{}cdot \textbackslash{}mathbf\{a\} \textbackslash{}ge \textbackslash{}text\{cutoff\} + \textbackslash{}frac\{R\}\{\textbackslash{}|C - P\_\{\textbackslash{}text\{cam\}\}\textbackslash{}|\}\$\$
+
+\begin{lstlisting}
+// Task Shader (GLSL VK_EXT_mesh_shader)
+#version 460
+#extension GL_EXT_mesh_shader : require
+
+layout(local_size_x = 32) in;
+
+struct TaskPayload {
+    uint meshletIndices[32];
+};
+taskPayloadSharedEXT TaskPayload payload;
+shared uint visibleCount;
+
+void main() {
+    uint tid = gl_LocalInvocationID.x;
+    if (tid == 0) visibleCount = 0;
+    barrier();
+
+    uint meshletID = gl_WorkGroupID.x * 32 + tid;
+    if (meshletID < totalMeshlets && isMeshletVisible(meshletID)) {
+        uint idx = atomicAdd(visibleCount, 1);
+        payload.meshletIndices[idx] = meshletID;
+    }
+    barrier();
+
+    // Lancia un workgroup di Mesh Shader per ogni meshlet sopravvissuto
+    if (tid == 0) {
+        EmitMeshTasksEXT(visibleCount, 1, 1);
+    }
+}
+\end{lstlisting}
+
+\section{4. Nanite Virtualized Geometry (Unreal Engine 5)}
+
+\textbf{Nanite} (Brian Karis, SIGGRAPH 2021) elimina il concetto tradizionale di LOD discreti e il limite di polycount, renderizzando asset da decine di milioni di triangoli a \textbf{scala sub-pixel} (1 triangolo \$\textbackslash{}approx\$ 1 pixel) a 60 FPS.
+
+\subsection{4.1 I 4 Pilastri di Nanite}
+
+\subsection{1. Cluster Hierarchy come DAG (Directed Acyclic Graph)}
+
+I LOD tradizionali su singoli cluster creano \textbf{cracks (fessure)} lungo i bordi tra cluster adiacenti a livelli di dettaglio diversi. Nanite risolve il problema costruendo un \textbf{DAG}:
+
+\begin{enumerate}
+  \item La mesh ad alta risoluzione viene divisa in \textbf{Cluster} da \textasciitilde{}128 triangoli (LOD 0).
+  \item Gruppi di 4--8 cluster adiacenti vengono uniti, \textbf{bloccando i vertici sul bordo esterno del gruppo}, e semplificati a metà triangoli (riduzione 2:1) tramite Quadric Error Metrics (QEM).
+  \item Il risultato viene ridiviso in 2--4 nuovi cluster padre (LOD 1).
+  \item Si ripete fino a raggiungere un singolo cluster radice.
+\end{enumerate}
+
+Poiché i bordi condivisi tra i figli vengono fusi e semplificati insieme, i bordi esterni coincidono \textbf{esattamente} tra genitori e figli: \textbf{zero cracks senza bisogno di geomorphing o stitching!}
+
+\subsection{2. Cut Dinamico del DAG in Screen-Space}
+
+A runtime, un nodo del DAG viene selezionato per il rendering se e solo se: \$\$\textbackslash{}text\{Error\}\_\{\textbackslash{}text\{screen\}\}(\textbackslash{}text\{Cluster\}) \textbackslash{}le \textbackslash{}tau \textbackslash{}quad \textbackslash{}land \textbackslash{}quad \textbackslash{}text\{Error\}\_\{\textbackslash{}text\{screen\}\}(\textbackslash{}text\{ParentGroup\}) > \textbackslash{}tau\$\$ dove \$\textbackslash{}tau \textbackslash{}approx 1\textbackslash{}text\{ pixel\}\$ (proiezione dell'errore geometrico 3D sulla camera). Questo garantisce che ogni cluster nel \textit{cut} sia indipendente e decidibile in parallelo sulla GPU senza comunicazione tra nodi.
+
+\subsection{3. Persistent Threads BVH Traversal + Two-Pass Hi-Z}
+
+Una gerarchia BVH di cluster viene attraversata in un Compute Shader con \textbf{Persistent Threads} (una coda di lavoro lock-free in memoria globale) eseguendo Frustum Culling, Occlusion Culling (Two-Pass Hi-Z) e LOD Cut in un'unica passata GPU.
+
+\subsection{4. Software Rasterizer di Micro-Triangoli vs Hardware Rasterizer}
+
+Perché la rasterizzazione hardware è lenta sui micro-triangoli (dimensione 1--4 pixel)?
+
+\begin{itemize}
+  \item L'hardware rasterizza sempre in \textbf{2x2 pixel quads} per calcolare le derivate \texttt{ddx/ddy}: un triangolo di 1 pixel spreca il \textbf{75\% dei thread} (helper lanes).
+  \item Inoltre, l'hardware ha limiti di throughput sui triangoli (2--4 triangoli/clock).
+\end{itemize}
+
+\textbf{Soluzione Nanite:} Dopo il culling dei cluster, Nanite smista ogni cluster in due code:
+
+\begin{itemize}
+  \item \textbf{Triangoli grandi (es. > 32 pixel o che intersecano il near plane):} Inviati al \textbf{Hardware Rasterizer} classico.
+  \item \textbf{Micro-triangoli (la stragrande maggioranza!):} Rasterizzati da un \textbf{Compute Shader Software Rasterizer}!
+  \item Ogni thread del compute shader rasterizza un triangolo intero calcolando il bounding box in pixel e iterando i pixel coperti tramite edge functions.
+  \item Scrive in un \textbf{64-bit Visibility Buffer} (\texttt{R64\_UINT}) impacchettando \texttt{(Depth << 32) | (ClusterID << 7) | TriangleID} con una singola istruzione atomica \texttt{InterlockedMax(visBuffer[pixel], packedValue)} (in Reverse-Z, il valore \texttt{Depth} maggiore vince automaticamente il depth test!).
+  \item \textbf{Risultato:} Fino a \textbf{3x più veloce} del rasterizzatore hardware su micro-triangoli, con \textbf{zero helper lanes} e zero quad overdraw!
+\end{itemize}
+
+\begin{lstlisting}
+// Core concettuale del Software Rasterizer 64-bit di Nanite (HLSL)
+uint64_t packedVis = (uint64_t(asuint(depthReverseZ)) << 32) |
+                     (uint64_t(clusterIndex) << 7) |
+                     uint64_t(triangleIndex);
+// Test di profondita' e scrittura Visibility Buffer in un'unica operazione atomica!
+InterlockedMax(RWVisibilityBuffer64[pixelCoord], packedVis);
+\end{lstlisting}
+
+\subsection{4.2 Streaming a Pagine e Compressione}
+
+I cluster sono raggruppati in \textbf{pagine da 128 KB} compresse (quantizzazione adattiva delle posizioni in coordinate locali del cluster a \textasciitilde{}10--14 bit per componente + codifica differenziale degli indici). Le pagine mancanti vengono richieste asincronamente dalla CPU tramite un feedback buffer, consentendo streaming istantaneo da SSD NVMe senza caricamenti bloccanti.
+
+
+\end{document}

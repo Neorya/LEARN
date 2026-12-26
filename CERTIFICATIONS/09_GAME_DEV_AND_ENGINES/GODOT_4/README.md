@@ -42,3 +42,19 @@ Al termine di questo percorso sarai in grado di:
 - **Mock Exam (18 Scenari con Soluzioni Dettagliate):** [MOCK_EXAM_CON_SOLUZIONI.md](./exam_prep/MOCK_EXAM_CON_SOLUZIONI.md)
 - **Study Guide Compilata in PDF:** [GODOT_4_Study_Guide.pdf](./GODOT_4_Study_Guide.pdf)
 - **Sorgente LaTeX della Guida:** [src_pdf/study_guide.tex](./src_pdf/study_guide.tex)
+
+---
+
+<!-- UNIVERSITY_LECTURES_START -->
+## 🎓 Lezioni Universitarie (Dispense LaTeX→PDF & Slide Beamer 16:9)
+
+Ogni capitolo del corso dispone di **Dispensa Universitaria PDF** e **Slide Beamer 16:9 PDF** (con sorgenti `.tex` in `lezioni/<capitolo>/src_latex/`):
+
+| Lez. | Argomento | Appunti MD | Dispensa PDF | Slide Beamer 16:9 |
+| :---: | :--- | :---: | :---: | :---: |
+| **01** | Capitolo 01: Architettura di Godot 4 — Scene Tree, Nodes, Signals e Resources | [MD](./docs/01_architettura_scene_tree_nodes_signals.md) | [Dispensa PDF](./lezioni/01_architettura_scene_tree_nodes_signals/dispensa_01_architettura_scene_tree_nodes_signals.pdf) | [Slide PDF](./lezioni/01_architettura_scene_tree_nodes_signals/slide_01_architettura_scene_tree_nodes_signals.pdf) |
+| **02** | Capitolo 02: GDScript 2.0 Tipizzato, C# (.NET 8) e Design Pattern | [MD](./docs/02_gdscript_tipizzato_csharp_pattern.md) | [Dispensa PDF](./lezioni/02_gdscript_tipizzato_csharp_pattern/dispensa_02_gdscript_tipizzato_csharp_pattern.pdf) | [Slide PDF](./lezioni/02_gdscript_tipizzato_csharp_pattern/slide_02_gdscript_tipizzato_csharp_pattern.pdf) |
+| **03** | Capitolo 03: Fisica 2D/3D, CharacterBody e TileMapLayer | [MD](./docs/03_fisica_2d_3d_characterbody_tilemaplayer.md) | [Dispensa PDF](./lezioni/03_fisica_2d_3d_characterbody_tilemaplayer/dispensa_03_fisica_2d_3d_characterbody_tilemaplayer.pdf) | [Slide PDF](./lezioni/03_fisica_2d_3d_characterbody_tilemaplayer/slide_03_fisica_2d_3d_characterbody_tilemaplayer.pdf) |
+| **04** | Capitolo 04: AnimationTree, UI, Godot Shading Language e Rendering | [MD](./docs/04_animationtree_state_machines_ui_shaders.md) | [Dispensa PDF](./lezioni/04_animationtree_state_machines_ui_shaders/dispensa_04_animationtree_state_machines_ui_shaders.pdf) | [Slide PDF](./lezioni/04_animationtree_state_machines_ui_shaders/slide_04_animationtree_state_machines_ui_shaders.pdf) |
+| **05** | Capitolo 05: Ottimizzazione, Profiling e High-Level Multiplayer | [MD](./docs/05_ottimizzazione_profiling_multiplayer.md) | [Dispensa PDF](./lezioni/05_ottimizzazione_profiling_multiplayer/dispensa_05_ottimizzazione_profiling_multiplayer.pdf) | [Slide PDF](./lezioni/05_ottimizzazione_profiling_multiplayer/slide_05_ottimizzazione_profiling_multiplayer.pdf) |
+<!-- UNIVERSITY_LECTURES_END -->

@@ -1,0 +1,346 @@
+\documentclass[11pt,a4paper]{article}
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage[italian]{babel}
+\usepackage{lmodern}
+\usepackage[margin=2.0cm, headheight=15pt]{geometry}
+\usepackage{xcolor}
+\usepackage[most]{tcolorbox}
+\usepackage{listings}
+\usepackage{fancyhdr}
+\usepackage{hyperref}
+\usepackage{booktabs}
+\usepackage{tabularx}
+\usepackage{array}
+\usepackage{enumitem}
+
+\definecolor{navy}{HTML}{0F172A}
+\definecolor{academicblue}{HTML}{1D4ED8}
+\definecolor{tealaccent}{HTML}{0F766E}
+\definecolor{warmorange}{HTML}{C2410C}
+\definecolor{dangerred}{HTML}{B91C1C}
+\definecolor{slate}{HTML}{334155}
+\definecolor{codebg}{HTML}{F8FAFC}
+\definecolor{bluebg}{HTML}{EFF6FF}
+\definecolor{tealbg}{HTML}{F0FDFA}
+\definecolor{warnbg}{HTML}{FFF7ED}
+\definecolor{redbg}{HTML}{FEF2F2}
+
+\hypersetup{colorlinks=true, linkcolor=academicblue, urlcolor=tealaccent}
+\lstset{
+    basicstyle=\ttfamily\footnotesize,
+    backgroundcolor=\color{codebg},
+    frame=single,
+    rulecolor=\color{slate!30},
+    breaklines=true,
+    columns=fullflexible,
+    keepspaces=true,
+    xleftmargin=4pt,
+    xrightmargin=4pt
+}
+
+\pagestyle{fancy}\fancyhf{}
+\fancyhead[L]{\textcolor{slate}{\small\textbf{CKA KUBERNETES --- Lezione 05}}}
+\fancyhead[R]{\textcolor{slate}{\small Capitolo 05 --- Troubleshooting Sistematico: Control Plan...}}
+\fancyfoot[C]{\textcolor{slate}{\small Accademia LEARN --- Pagina \thepage}}
+\renewcommand{\headrulewidth}{0.4pt}
+
+\newtcolorbox{defbox}[1]{colback=bluebg, colframe=academicblue, fonttitle=\bfseries, title={#1}, arc=3pt, boxrule=0.8pt, breakable}
+\newtcolorbox{profbox}[1]{colback=tealbg, colframe=tealaccent, fonttitle=\bfseries, title={#1}, arc=3pt, boxrule=0.8pt, breakable}
+\newtcolorbox{trapbox}[1]{colback=redbg, colframe=dangerred, fonttitle=\bfseries, title={#1}, arc=3pt, boxrule=0.8pt, breakable}
+
+\setlength{\parskip}{0.5em}
+\setlength{\parindent}{0pt}
+\setlist[itemize]{leftmargin=1.4em, itemsep=2pt, topsep=3pt}
+\setlist[enumerate]{leftmargin=1.6em, itemsep=2pt, topsep=3pt}
+
+\begin{document}
+
+\begin{tcolorbox}[colback=navy, colframe=navy, coltext=white, arc=4pt, boxrule=0pt, top=11pt, bottom=11pt, left=14pt, right=14pt]
+    {\small\texttt{ACCADEMIA LEARN --- CORSO UNIVERSITARIO: CKA KUBERNETES}}\\[0.25cm]
+    {\LARGE\bfseries Lezione 05: Capitolo 05 --- Troubleshooting Sistematico: Control Plane, Nodi, Pod, Storage \& Rete}\\[0.25cm]
+    {\small\textcolor{cyan!70!white}{Dispensa Accademica \LaTeX/PDF $\bullet$ Sorgente: \texttt{docs/05\_troubleshooting\_cluster\_nodi\_pod\_rete.md}}}
+\end{tcolorbox}
+
+\tableofcontents
+\vspace{0.35cm}
+
+\begin{profbox}{Nota Accademica}
+\textbf{Peso Ufficiale d'Esame (Dominio 5 --- Troubleshooting): 30\% --- IL DOMINIO PIÙ PESANTE DELL'INTERO ESAME!}
+\end{profbox}
+
+\section{1. Metodologia Sistematica di Troubleshooting (Top-Down)}
+
+All'esame CKA non tirare a indovinare. Segui sempre questa catena diagnostica ordinata in meno di 2 minuti per isolare la root cause:
+
+\begin{enumerate}
+  \item **\texttt{kubectl} funziona?\textbf{ - }NO** (\texttt{The connection to the server ... was refused}) $\rightarrow$ Problema sul \textbf{Control Plane} (\texttt{kube-apiserver}, \texttt{etcd}, \texttt{kubelet} sul master, certificati o \texttt{\textasciitilde{}/.kube/config}). - \textbf{SÌ} $\rightarrow$ Passa allo step 2.
+  \item **I Nodi sono tutti \texttt{Ready}?** (\texttt{kubectl get nodes}) - \textbf{NO} (\texttt{NotReady}) $\rightarrow$ SSH sul nodo $\rightarrow$ controlla \texttt{kubelet}, \texttt{containerd}, CNI, spazio disco/memoria. - \textbf{SÌ} $\rightarrow$ Passa allo step 3.
+  \item **I Pod di sistema in \texttt{kube-system} sono \texttt{Running}?** (\texttt{kubectl get pods -n kube-system}) - Controlla \texttt{kube-scheduler}, \texttt{kube-controller-manager}, \texttt{coredns}, \texttt{kube-proxy}, CNI pods.
+  \item **I Pod applicativi sono \texttt{Running} e \texttt{Ready}?** (\texttt{kubectl get pods -A}) - Usa \texttt{kubectl describe pod} (Eventi in fondo!) e \texttt{kubectl logs <pod> [-c <container>] [--previous]}.
+  \item \textbf{Il traffico di rete / Service / DNS funziona?} - Controlla \texttt{kubectl get svc,ep,netpol,ingress,httproute} e testa con un pod effimero (\texttt{busybox} / \texttt{curl}).
+\end{enumerate}
+
+\section{2. Troubleshooting del Control Plane}
+
+Nei cluster \texttt{kubeadm}, \texttt{kube-apiserver}, \texttt{etcd}, \texttt{kube-scheduler} e \texttt{kube-controller-manager} sono \textbf{Static Pods} gestiti da \texttt{kubelet} tramite i file in **\texttt{/etc/kubernetes/manifests/}**.
+
+\subsection{2.1 Diagnosi quando \texttt{kubectl} non risponde}
+
+Poiché \texttt{kube-apiserver} è giù, \texttt{kubectl} non funziona. Devi operare sul nodo Control Plane tramite **\texttt{crictl}\textbf{, }\texttt{journalctl}** e i manifest statici:
+
+\begin{lstlisting}
+# 1. Verifica che kubelet e containerd siano attivi sul Control Plane
+sudo systemctl status containerd kubelet
+
+# 2. Lista TUTTI i container (anche quelli exited/crashati!) tramite CRI
+sudo crictl ps -a
+
+# 3. Leggi i log del container crashato (es. kube-apiserver o etcd)
+sudo crictl logs <CONTAINER_ID>
+
+# 4. In alternativa leggi i log direttamente da disco o systemd
+sudo ls -la /var/log/pods/kube-system_kube-apiserver*/kube-apiserver/
+sudo tail -n 50 /var/log/pods/kube-system_kube-apiserver*/kube-apiserver/0.log
+sudo journalctl -u kubelet -n 50 --no-pager
+\end{lstlisting}
+
+\subsection{2.2 Guasti Tipici del Control Plane all'Esame}
+
+\par\vspace{4pt}
+{\footnotesize
+\begin{tabularx}{\textwidth}{>{\raggedright\arraybackslash}p{0.24\textwidth} >{\raggedright\arraybackslash}p{0.28\textwidth} >{\raggedright\arraybackslash}X}
+\toprule
+\textbf{Sintomo} & \textbf{Causa Comune in \texttt{/etc/kubernetes/manifests/*.yaml}} & \textbf{Come Risolvere} \\
+\midrule
+\texttt{kubectl} restituisce \texttt{connection refused :6443} & Typo in un flag di \texttt{kube-apiserver.yaml} (es. \texttt{--etcd-servers=https://127.0.0.1:2380} invece di \texttt{2379}, \texttt{--client-ca-file} errato, certificato mancante). & Controlla \texttt{crictl logs} del container \texttt{kube-apiserver} exited, correggi \texttt{/etc/kubernetes/manifests/kube-apiserver.yaml}. \texttt{kubelet} ricrea il pod in \textasciitilde{}10s. \\
+\texttt{kube-apiserver} crasha con \texttt{x509: certificate has expired} & Certificati del control plane scaduti. & \texttt{sudo kubeadm certs check-expiration} $\rightarrow$ \texttt{sudo kubeadm certs renew all} $\rightarrow$ riavvia static pod e \texttt{kubelet}. \\
+Tutti i nuovi Pod restano in stato \texttt{Pending} (anche con nodi \texttt{Ready}) & \texttt{kube-scheduler} è fermo o crashato (\texttt{command: kube-schedulerr} typo, porta sbagliata, \texttt{--kubeconfig} errato). & \texttt{kubectl -n kube-system get pods}, \texttt{kubectl -n kube-system logs kube-scheduler-<node>} e correggi \texttt{/etc/kubernetes/manifests/kube-scheduler.yaml}. \\
+I Deployment non creano ReplicaSet / i ReplicaSet non creano Pod & \texttt{kube-controller-manager} è in crash (\texttt{--kubeconfig} sbagliato, path certificati \texttt{/etc/kubernetes/pki} errato nei \texttt{volumes}). & Ispeziona \texttt{/etc/kubernetes/manifests/kube-controller-manager.yaml} e i suoi log. \\
+\texttt{etcd} in CrashLoop & \texttt{--data-dir} errato dopo restore, certificati errati (\texttt{--cert-file}/\texttt{--key-file}), porta \texttt{2379} occupata o permessi directory \texttt{/var/lib/etcd}. & Controlla \texttt{crictl logs <etcd-id>} e \texttt{/etc/kubernetes/manifests/etcd.yaml}. \\
+\bottomrule
+\end{tabularx}}
+\par\vspace{4pt}
+\begin{profbox}{Nota Accademica}
+\textbf{Trucco Salva-Vita}: Quando modifichi un manifest in \texttt{/etc/kubernetes/manifests/}, se \texttt{kubelet} sembra non ricaricarlo subito, sposta temporaneamente il file in \texttt{/tmp/}, attendi 5 secondi e rispostalo in \texttt{/etc/kubernetes/manifests/}. **Non lasciare MAI file di backup (\texttt{.bak}, \texttt{.yaml.old}) dentro \texttt{/etc/kubernetes/manifests/}**, perché \texttt{kubelet} proverà a eseguirli come Pod!
+\end{profbox}
+
+\section{3. Troubleshooting dei Worker Nodes (\texttt{NotReady})}
+
+Quando \texttt{kubectl get nodes} mostra un nodo in stato **\texttt{NotReady}**:
+
+\begin{lstlisting}
+# 1. Dal control plane, guarda le Conditions del nodo (Ready, MemoryPressure, DiskPressure, PIDPressure)
+kubectl describe node <worker-node>
+
+# 2. SSH sul worker node
+ssh <worker-node>
+
+# 3. Controlla lo stato dei servizi systemd
+sudo systemctl status kubelet
+sudo systemctl status containerd
+
+# 4. Se kubelet e inactive/failed/restarting, leggi i log dettagliati!
+sudo journalctl -u kubelet -xe --no-pager | tail -n 60
+\end{lstlisting}
+
+\subsection{3.1 Guasti Tipici sui Worker Nodes all'Esame}
+
+\begin{enumerate}
+  \item **\texttt{kubelet} fermo o disabilitato**:
+\end{enumerate}
+
+\begin{lstlisting}
+   sudo systemctl enable --now kubelet
+\end{lstlisting}
+
+\begin{enumerate}
+  \item **File di configurazione \texttt{kubelet} errato**: - Controlla il file di drop-in systemd: \texttt{/usr/lib/systemd/system/kubelet.service.d/10-kubeadm.conf} (o \texttt{/etc/systemd/system/kubelet.service.d/10-kubeadm.conf}). - Controlla \texttt{/var/lib/kubelet/config.yaml} (es. \texttt{cgroupDriver: systemd}, \texttt{clientCAFile: /etc/kubernetes/pki/ca.crt}, \texttt{staticPodPath}). - Controlla \texttt{/etc/kubernetes/kubelet.conf}: verifica che \texttt{server: https://<controlplane-ip>:6443} abbia l'IP e la porta \textbf{6443} corretti! - Dopo ogni modifica: \texttt{sudo systemctl daemon-reload \&\& sudo systemctl restart kubelet}.
+  \item **\texttt{containerd} fermo o socket CRI errato**:
+\end{enumerate}
+
+\begin{lstlisting}
+   sudo systemctl enable --now containerd
+   sudo ls -la /run/containerd/containerd.sock
+\end{lstlisting}
+
+\begin{enumerate}
+  \item \textbf{DiskPressure / MemoryPressure / Swap attiva}:
+\end{enumerate}
+
+\begin{lstlisting}
+   df -h          # Disco pieno al 100%? Pulisci immagini/log inutili con `crictl rmi --prune`
+   free -m        # Verifica che Swap sia 0 (`sudo swapoff -a`)
+\end{lstlisting}
+
+\begin{enumerate}
+  \item \textbf{CNI non installato o rotto}: - Se \texttt{kubectl describe node} mostra \texttt{NetworkPluginNotReady: cni plugin not initialized}, controlla i Pod CNI in \texttt{kube-system} (es. \texttt{calico-node}, \texttt{kube-flannel}) e \texttt{/etc/cni/net.d/}.
+\end{enumerate}
+
+\section{4. Troubleshooting di Applicazioni e Pod}
+
+\subsection{4.1 Tabella Rapida degli Stati di Errore dei Pod}
+
+\par\vspace{4pt}
+{\footnotesize
+\begin{tabularx}{\textwidth}{>{\raggedright\arraybackslash}p{0.24\textwidth} >{\raggedright\arraybackslash}p{0.28\textwidth} >{\raggedright\arraybackslash}X}
+\toprule
+\textbf{Stato del Pod} & \textbf{Significato} & \textbf{Comandi Diagnostici \& Fix Tipici} \\
+\midrule
+**\texttt{Pending}** & Lo scheduler non riesce a posizionare il Pod su alcun nodo. & \texttt{kubectl describe pod <pod>} $\rightarrow$ leggi \texttt{Events}: CPU/RAM insufficienti, Taint senza Toleration, \texttt{nodeSelector}/\texttt{nodeAffinity} non soddisfatto, PVC non \texttt{Bound}, oppure \texttt{kube-scheduler} down. \\
+**\texttt{ImagePullBackOff} / \texttt{ErrImagePull}** & \texttt{kubelet} non riesce a scaricare l'immagine. & Typo nel nome/tag dell'immagine, registry privato senza \texttt{imagePullSecrets}, o assenza di rete. \\
+**\texttt{CrashLoopBackOff}** & Il container si avvia e termina subito con errore in loop. & \texttt{kubectl logs <pod> --previous} (log dell'istanza precedente crashata!), \texttt{kubectl describe pod} (Exit Code: \texttt{1} errore app, \texttt{127} comando non trovato, \texttt{137} OOMKilled). \\
+**\texttt{OOMKilled}** & Il container ha superato \texttt{resources.limits.memory} (Exit Code 137). & Aumenta \texttt{limits.memory} nel Deployment/Pod (verifica eventuali \texttt{LimitRange} / \texttt{ResourceQuota}). \\
+**\texttt{CreateContainerConfigError}** & ConfigMap o Secret referenziato (come \texttt{envFrom} o \texttt{env}) non esiste nel namespace. & \texttt{kubectl describe pod <pod>} $\rightarrow$ crea la ConfigMap/Secret mancante o correggi il nome nel manifest. \\
+**\texttt{ContainerCreating} (bloccato)** & \texttt{kubelet} non riesce a montare volumi o configurare la rete CNI. & \texttt{kubectl describe pod} $\rightarrow$ controlla \texttt{FailedMount} (Secret/ConfigMap volume mancante, PVC su altro nodo) o errori CNI. \\
+**\texttt{Running} ma \texttt{0/1 Ready}** & Il container gira ma la \textbf{Readiness Probe} sta fallendo. & \texttt{kubectl describe pod} $\rightarrow$ controlla porta/path/comando della \texttt{readinessProbe} (e \texttt{livenessProbe} se causa continui restart). \\
+\bottomrule
+\end{tabularx}}
+\par\vspace{4pt}
+\subsection{4.2 Comandi Diagnostici Essenziali per Pod}
+
+\begin{lstlisting}
+# Eventi ordinati cronologicamente nel namespace
+kubectl get events -n <ns> --sort-by='.lastTimestamp'
+
+# Log del container corrente e del container precedente crashato
+kubectl logs <pod> -c <container> -n <ns>
+kubectl logs <pod> -c <container> -n <ns> --previous
+
+# Debug interattivo con Ephemeral Container (utile per immagini distroless senza shell!)
+kubectl debug -it <pod> -n <ns> --image=busybox:1.36 --target=<container>
+
+# Debug di un nodo tramite container privilegiato (alternativa se SSH non e comodo)
+kubectl debug node/<worker-node> -it --image=ubuntu
+\end{lstlisting}
+
+\section{5. Troubleshooting di Networking, Services e DNS}
+
+\subsection{5.1 Service Irraggiungibile (Checklist in 4 Passi)}
+
+\begin{enumerate}
+  \item \textbf{Il Service ha Endpoints?}
+\end{enumerate}
+
+\begin{lstlisting}
+   kubectl get endpoints <svc-name> -n <ns>
+\end{lstlisting}
+
+\begin{itemize}
+  \item Se \texttt{<none>} $\rightarrow$ \textbf{Label mismatch} tra \texttt{svc.spec.selector} e \texttt{pod.metadata.labels} (oppure i Pod non sono \texttt{Ready} a causa di una Readiness Probe fallita!).
+\end{itemize}
+
+\begin{enumerate}
+  \item \textbf{Le porte coincidono?} - Confronta \texttt{svc.spec.ports[].targetPort} con \texttt{pod.spec.containers[].ports[].containerPort} (e con la porta su cui ascolta davvero il processo dentro il container).
+  \item **C'è una \texttt{NetworkPolicy} che blocca il traffico?**
+\end{enumerate}
+
+\begin{lstlisting}
+   kubectl get netpol -n <ns>
+   kubectl describe netpol -n <ns>
+\end{lstlisting}
+
+\begin{itemize}
+  \item Controlla sia Ingress sul Pod destinazione sia Egress sul Pod sorgente (inclusa porta 53 UDP/TCP per DNS!).
+\end{itemize}
+
+\begin{enumerate}
+  \item **\texttt{kube-proxy} è sano?**
+\end{enumerate}
+
+\begin{lstlisting}
+   kubectl -n kube-system get pods -l k8s-app=kube-proxy
+   kubectl -n kube-system logs -l k8s-app=kube-proxy --tail=30
+\end{lstlisting}
+
+\subsection{5.2 Test Rapido di Rete e DNS da Pod Effimero}
+
+All'esame, usa questo one-liner per testare connettività TCP, HTTP e risoluzione DNS in 5 secondi:
+
+\begin{lstlisting}
+# Test DNS e TCP con busybox
+kubectl run net-debug --rm -it --image=busybox:1.36 -n <ns> -- sh
+# Dentro il pod:
+nslookup kubernetes.default.svc.cluster.local
+nslookup <svc-name>.<ns>.svc.cluster.local
+wget -qO- --timeout=3 http://<svc-name>:<port>
+nc -zv -w 3 <svc-ip> <port>
+\end{lstlisting}
+
+\subsection{5.3 Troubleshooting CoreDNS}
+
+Se \texttt{nslookup} va in timeout da tutti i Pod:
+
+\begin{lstlisting}
+# 1. Verifica stato Pod CoreDNS e Service kube-dns
+kubectl -n kube-system get pods -l k8s-app=kube-dns
+kubectl -n kube-system get svc kube-dns
+kubectl -n kube-system get ep kube-dns
+
+# 2. Controlla i log di CoreDNS (cerca errori "loop" o "i/o timeout")
+kubectl -n kube-system logs -l k8s-app=kube-dns
+
+# 3. Controlla il Corefile nella ConfigMap
+kubectl -n kube-system get cm coredns -o yaml
+\end{lstlisting}
+
+\section{6. Troubleshooting Storage, Ingress \& Gateway API}
+
+\subsection{6.1 Troubleshooting Storage (PV / PVC / \texttt{FailedMount})}
+
+\begin{itemize}
+  \item **PVC bloccato in \texttt{Pending}**: 1. Esegui \texttt{kubectl describe pvc <pvc> -n <ns>}. 2. Se vedi \texttt{waiting for first consumer to be created before binding}, è normale (\texttt{WaitForFirstConsumer}): crea il Pod consumer. 3. Se vedi \texttt{no persistent volumes available for this claim and no storage class is set}, verifica che \texttt{storageClassName}, \texttt{accessModes} e \texttt{capacity} corrispondano al PV statico o che esista una StorageClass di default.
+  \item **Pod bloccato in \texttt{ContainerCreating} con \texttt{Multi-Attach error}**:
+  \item Un volume \texttt{ReadWriteOnce} (\texttt{RWO}) è già montato su un altro nodo (es. durante un \texttt{RollingUpdate} di un Deployment con PVC \texttt{RWO}). Usa \texttt{strategy.type: Recreate} oppure \texttt{StatefulSet}.
+  \item **PVC bloccato in \texttt{Terminating}**:
+  \item Un Pod sta ancora referenziando il PVC (\texttt{kubernetes.io/pvc-protection} finalizer). Individua e rimuovi prima il Pod (\texttt{kubectl get pods -n <ns> -o json | grep <pvc-name>}).
+\end{itemize}
+
+\subsection{6.2 Troubleshooting Ingress e Gateway API}
+
+\begin{itemize}
+  \item **Ingress restituisce \texttt{404} o \texttt{503}**:
+  \item \texttt{404}: controlla \texttt{host} (header \texttt{Host:} nella richiesta \texttt{curl -H "Host: shop.example.com" ...}), \texttt{path}, \texttt{pathType} e \texttt{ingressClassName}.
+  \item \texttt{503 Service Temporarily Unavailable}: il Service backend non ha Endpoints sani (\texttt{kubectl get ep <svc>}).
+  \item **Gateway API \texttt{HTTPRoute} non funziona**:
+  \item Controlla \texttt{kubectl describe httproute <route> -n <ns>} $\rightarrow$ sezione \texttt{Status.Parents.Conditions}:
+  \item \texttt{Accepted: False} $\rightarrow$ controlla \texttt{parentRefs} (nome/namespace del Gateway), \texttt{hostnames} e \texttt{allowedRoutes.namespaces.from} nel \texttt{Gateway}.
+  \item \texttt{ResolvedRefs: False} $\rightarrow$ il Service backend non esiste, ha porta errata, oppure manca un \texttt{ReferenceGrant} per backend in un altro namespace.
+\end{itemize}
+
+\section{7. Comandi \texttt{kubectl} Avanzati: Metriche, Sorting \& \texttt{jsonpath}}
+
+Molti task CKA chiedono di estrarre informazioni specifiche dal cluster e salvarle in un file (es. \texttt{/opt/high-cpu-pod.txt}).
+
+\begin{lstlisting}
+# Trovare il Pod con piu consumo di CPU in un namespace (richiede metrics-server)
+kubectl top pods -n prod --sort-by=cpu --no-headers | head -n 1
+
+# Trovare i nodi con piu uso di memoria
+kubectl top nodes --sort-by=memory
+
+# Ordinare PV per capacita crescente
+kubectl get pv --sort-by=.spec.capacity.storage
+
+# Estrarre nomi e IP interni dei nodi con jsonpath
+kubectl get nodes -o jsonpath='{range .items[*]}{.metadata.name}{"\t"}{.status.addresses[?(@.type=="In...
+
+# Estrarre la versione OS di tutti i nodi con custom-columns (spesso piu leggibile di jsonpath!)
+kubectl get nodes -o custom-columns=NAME:.metadata.name,OS:.status.nodeInfo.osImage,STATUS:.status.con...
+
+# Trovare nodi senza taint NoSchedule (schedulabili)
+kubectl get nodes -o jsonpath='{range .items[*]}{.metadata.name}{"\t"}{.spec.taints}{"\n"}{end}'
+\end{lstlisting}
+
+\section{8. Trappole d'Esame (Dominio 5)}
+
+\begin{enumerate}
+  \item \textbf{Modificare il file sbagliato sul nodo}: Se un task dice di riparare \texttt{worker01}, assicurati di fare \texttt{ssh worker01} prima di eseguire \texttt{systemctl status kubelet} --- non riavviare per sbaglio il \texttt{kubelet} del control plane! E ricordati di fare \texttt{exit} per tornare alla workstation al termine.
+  \item **Dimenticare \texttt{systemctl daemon-reload}**: Se modifichi un file unit di systemd (es. \texttt{/usr/lib/systemd/system/kubelet.service.d/10-kubeadm.conf}), \texttt{systemctl restart kubelet} \textbf{ignora} le modifiche finché non lanci \texttt{sudo systemctl daemon-reload}.
+  \item \textbf{Readiness Probe vs Liveness Probe}: Una \texttt{readinessProbe} fallita \textbf{NON riavvia} il container, ma rimuove il Pod dagli \texttt{Endpoints} del Service! Una \texttt{livenessProbe} fallita \textbf{uccide e riavvia} il container causando \texttt{CrashLoopBackOff}.
+  \item \textbf{Cercare i log sbagliati in un Pod multi-container}: Se il Pod ha 2 container, \texttt{kubectl logs <pod>} fallisce chiedendo \texttt{-c <container>}. Usa \texttt{kubectl describe pod <pod>} o \texttt{kubectl get pod <pod> -o jsonpath='\{.spec.containers[*].name\}'}.
+  \item **Non controllare \texttt{\textasciitilde{}/.kube/config} o i context**: A volte un task di troubleshooting rompe intenzionalmente la porta o il percorso certificato nel file kubeconfig fornito, oppure ti trovi ancora nel context della domanda precedente!
+\end{enumerate}
+
+
+\end{document}

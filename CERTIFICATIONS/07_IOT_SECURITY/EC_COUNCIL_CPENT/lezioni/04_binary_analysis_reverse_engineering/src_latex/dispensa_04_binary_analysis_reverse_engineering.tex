@@ -1,0 +1,211 @@
+\documentclass[11pt,a4paper]{article}
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage[italian]{babel}
+\usepackage{lmodern}
+\usepackage[margin=2.0cm, headheight=15pt]{geometry}
+\usepackage{xcolor}
+\usepackage[most]{tcolorbox}
+\usepackage{listings}
+\usepackage{fancyhdr}
+\usepackage{hyperref}
+\usepackage{booktabs}
+\usepackage{tabularx}
+\usepackage{array}
+\usepackage{enumitem}
+
+\definecolor{navy}{HTML}{0F172A}
+\definecolor{academicblue}{HTML}{1D4ED8}
+\definecolor{tealaccent}{HTML}{0F766E}
+\definecolor{warmorange}{HTML}{C2410C}
+\definecolor{dangerred}{HTML}{B91C1C}
+\definecolor{slate}{HTML}{334155}
+\definecolor{codebg}{HTML}{F8FAFC}
+\definecolor{bluebg}{HTML}{EFF6FF}
+\definecolor{tealbg}{HTML}{F0FDFA}
+\definecolor{warnbg}{HTML}{FFF7ED}
+\definecolor{redbg}{HTML}{FEF2F2}
+
+\hypersetup{colorlinks=true, linkcolor=academicblue, urlcolor=tealaccent}
+\lstset{
+    basicstyle=\ttfamily\footnotesize,
+    backgroundcolor=\color{codebg},
+    frame=single,
+    rulecolor=\color{slate!30},
+    breaklines=true,
+    columns=fullflexible,
+    keepspaces=true,
+    xleftmargin=4pt,
+    xrightmargin=4pt
+}
+
+\pagestyle{fancy}\fancyhf{}
+\fancyhead[L]{\textcolor{slate}{\small\textbf{EC COUNCIL CPENT --- Lezione 04}}}
+\fancyhead[R]{\textcolor{slate}{\small 04 --- Binary Analysis, Fuzzing \& Reverse Engineering}}
+\fancyfoot[C]{\textcolor{slate}{\small Accademia LEARN --- Pagina \thepage}}
+\renewcommand{\headrulewidth}{0.4pt}
+
+\newtcolorbox{defbox}[1]{colback=bluebg, colframe=academicblue, fonttitle=\bfseries, title={#1}, arc=3pt, boxrule=0.8pt, breakable}
+\newtcolorbox{profbox}[1]{colback=tealbg, colframe=tealaccent, fonttitle=\bfseries, title={#1}, arc=3pt, boxrule=0.8pt, breakable}
+\newtcolorbox{trapbox}[1]{colback=redbg, colframe=dangerred, fonttitle=\bfseries, title={#1}, arc=3pt, boxrule=0.8pt, breakable}
+
+\setlength{\parskip}{0.5em}
+\setlength{\parindent}{0pt}
+\setlist[itemize]{leftmargin=1.4em, itemsep=2pt, topsep=3pt}
+\setlist[enumerate]{leftmargin=1.6em, itemsep=2pt, topsep=3pt}
+
+\begin{document}
+
+\begin{tcolorbox}[colback=navy, colframe=navy, coltext=white, arc=4pt, boxrule=0pt, top=11pt, bottom=11pt, left=14pt, right=14pt]
+    {\small\texttt{ACCADEMIA LEARN --- CORSO UNIVERSITARIO: EC COUNCIL CPENT}}\\[0.25cm]
+    {\LARGE\bfseries Lezione 04: 04 --- Binary Analysis, Fuzzing \& Reverse Engineering}\\[0.25cm]
+    {\small\textcolor{cyan!70!white}{Dispensa Accademica \LaTeX/PDF $\bullet$ Sorgente: \texttt{docs/04\_binary\_analysis\_reverse\_engineering.md}}}
+\end{tcolorbox}
+
+\tableofcontents
+\vspace{0.35cm}
+
+\section{1. Obiettivi del Dominio CPENT}
+
+Il quarto dominio CPENT valuta la comprensione dell'architettura della memoria dei processi, delle tecniche di analisi statica e dinamica dei binari (ELF/PE), del fuzzing per la scoperta di difetti di robustezza e dei moderni meccanismi di protezione del compilatore e del sistema operativo.
+
+\section{2. Layout della Memoria di un Processo (Linux ELF)}
+
+Comprendere come un eseguibile ELF viene mappato nello spazio di indirizzamento virtuale è essenziale per analizzare bug di gestione della memoria e verificare le mitigazioni attive.
+
+\begin{lstlisting}
+Indirizzi Alti
++-----------------------------------+
+| Stack (cresce verso il basso)     |  Variabili locali, frame di chiamata,
+|  [saved RBP | return address]     |  indirizzi di ritorno, canary
++-----------------------------------+
+|                v                  |
+|   Librerie Condivise (libc, etc.) |  Mappate via mmap() (randomizzate da ASLR)
+|                ^                  |
++-----------------------------------+
+| Heap (cresce verso l'alto)        |  Allocazioni dinamiche (malloc/free)
++-----------------------------------+
+| .bss  (variabili non iniz.)       |
+| .data (variabili globali iniz.)   |
+| .rodata (costanti/stringhe)       |
+| .text (codice eseguibile)         |  Sezione in sola lettura + esecuzione
++-----------------------------------+
+Indirizzi Bassi
+\end{lstlisting}
+
+\section{3. Protezioni di Compilazione e Sistema Operativo}
+
+I moderni compilatori (GCC/Clang) e kernel integrano molteplici difese per impedire la corruzione del flusso di controllo (Control Flow Integrity):
+
+\par\vspace{4pt}
+{\footnotesize
+\begin{tabularx}{\textwidth}{>{\raggedright\arraybackslash}p{0.20\textwidth} >{\raggedright\arraybackslash}p{0.22\textwidth} >{\raggedright\arraybackslash}p{0.24\textwidth} >{\raggedright\arraybackslash}X}
+\toprule
+\textbf{Protezione} & \textbf{Livello} & \textbf{Meccanismo Concettuale} & \textbf{Flag GCC (Abilitazione)} \\
+\midrule
+\textbf{NX / DEP} & CPU / OS & Impedisce l'esecuzione di codice in regioni dati (Stack/Heap) & Attivo di default (\texttt{-z noexecstack}) \\
+\textbf{ASLR} & OS (Kernel) & Randomizza gli indirizzi base di Stack, Heap e librerie a ogni avvio & \texttt{/proc/sys/kernel/randomize\_va\_space=2} \\
+\textbf{PIE} & Compilatore & Compila l'eseguibile come \textit{Position Independent} per randomizzare anche \texttt{.text} & \texttt{-fPIE -pie} \\
+\textbf{Stack Canary} & Compilatore & Inserisce un valore casuale prima dell'indirizzo di ritorno e lo verifica al rientro & \texttt{-fstack-protector-strong} \\
+\textbf{Full RELRO} & Linker & Risolve la GOT all'avvio e la marca in sola lettura (\texttt{RO}) & \texttt{-Wl,-z,relro,-z,now} \\
+\bottomrule
+\end{tabularx}}
+\par\vspace{4pt}
+\subsection{Ispezione delle Protezioni con Strumenti Standard}
+
+\begin{lstlisting}
+# Verificare architettura e linking dinamico
+file ./app_bin
+
+# Ispezionare gli header di programma (es. GNU_STACK per verificare NX)
+readelf -l ./app_bin | grep -E "GNU_STACK|GNU_RELRO"
+
+# Verificare i simboli di sicurezza (es. __stack_chk_fail per Stack Canary)
+nm -D ./app_bin 2>/dev/null | grep stack_chk
+
+# Controllo rapido delle protezioni tramite checksec (se installato)
+checksec --file=./app_bin
+\end{lstlisting}
+
+\section{4. Classi Concettuali di Difetti di Memoria e Mitigazioni}
+
+\subsection{4.1 Buffer Overflow e Stack Corruption}
+
+Si verifica quando un programma copia più dati in un buffer di dimensione fissa rispetto alla capacità allocata (es. uso improprio di funzioni C non limitate come \texttt{strcpy} o \texttt{gets}), sovrascrivendo variabili adiacenti o metadati dello stack frame.
+
+\begin{itemize}
+  \item \textbf{Rimedio nel codice}: usare funzioni con controllo esplicito dei limiti (\texttt{strncpy}, \texttt{snprintf}, \texttt{fgets}), abilitare \textbf{Stack Canary}, \textbf{NX}, \textbf{PIE} e \textbf{ASLR}, o adottare linguaggi memory-safe (Rust, Go).
+\end{itemize}
+
+\subsection{4.2 Return-Oriented Programming (ROP) --- Concetto Architetturale}
+
+Quando \textbf{NX/DEP} impedisce di eseguire istruzioni dallo stack, la tecnica concettuale chiamata \textbf{ROP} riutilizza brevi sequenze di istruzioni già presenti nella sezione \texttt{.text} o nelle librerie legittime terminanti con \texttt{ret} (chiamate \textit{gadget}).
+
+\begin{itemize}
+  \item \textbf{Mitigazioni moderne}: \textbf{ASLR + PIE} (impediscono di conoscere gli indirizzi fissi dei gadget), \textbf{Full RELRO}, \textbf{Intel CET / ARM PAC (Pointer Authentication)} e \textbf{Control Flow Integrity (CFI)}.
+\end{itemize}
+
+\subsection{4.3 Format String Vulnerabilities}
+
+Nasce quando un input controllato dall'utente viene passato direttamente come primo argomento (stringa di formato) a funzioni variadiche come \texttt{printf(user\_input)} invece di \texttt{printf("\%s", user\_input)}.
+
+\begin{itemize}
+  \item \textbf{Impatto concettuale}: può causare lettura indesiderata di dati dallo stack o alterazione della memoria interna del processo.
+  \item \textbf{Rimedio nel codice}: specificare sempre una stringa di formato costante (\texttt{printf("\%s", buf)}) e compilare con \texttt{-Wformat -Wformat-security -Werror=format-security} e \texttt{-D\_FORTIFY\_SOURCE=2}.
+\end{itemize}
+
+\section{5. Analisi Statica, Dinamica e Fuzzing}
+
+\subsection{Strumenti Principali a Confronto}
+
+\par\vspace{4pt}
+{\footnotesize
+\begin{tabularx}{\textwidth}{>{\raggedright\arraybackslash}p{0.20\textwidth} >{\raggedright\arraybackslash}p{0.22\textwidth} >{\raggedright\arraybackslash}p{0.24\textwidth} >{\raggedright\arraybackslash}X}
+\toprule
+\textbf{Strumento} & \textbf{Categoria} & \textbf{Punti di Forza} & \textbf{Caso d'Uso Tipico} \\
+\midrule
+\textbf{Ghidra} & Analisi Statica / Decompilatore & Decompilazione ad alto livello (pseudo-C), supporto multi-architettura (x86, ARM, MIPS) & Comprensione rapida della logica applicativa complessa \\
+\textbf{Radare2 / Rizin} & Analisi Statica CLI & Leggero, scriptabile da terminale, ottimo per automazione & Ispezione rapida di sezioni, simboli e xref via CLI \\
+\textbf{GDB + pwndbg / PEDA} & Analisi Dinamica (Debugger) & Visualizzazione in tempo reale di registri, stack, disassembly e mappa memoria & Analisi di crash, verifica del flusso di esecuzione a runtime \\
+\textbf{AFL++ / libFuzzer} & Coverage-Guided Fuzzing & Mutazione automatica degli input guidata dalla copertura del codice & Individuazione sistematica di crash e bug di parsing \\
+\bottomrule
+\end{tabularx}}
+\par\vspace{4pt}
+\subsection{Comandi Base di Analisi Statica e Dinamica}
+
+\begin{lstlisting}
+# Disassemblare la funzione main con objdump
+objdump -d -M intel ./app_bin | sed -n '/<main>:/,/^$/p'
+
+# Avviare una sessione di debug diagnostico con GDB
+gdb -q ./app_bin
+# All'interno di GDB:
+# (gdb) info functions
+# (gdb) disassemble main
+# (gdb) break main
+# (gdb) run
+# (gdb) info registers
+\end{lstlisting}
+
+\subsection{Integrazione dei Sanitizer in Fase di Test (Fuzzing \& QA)}
+
+Durante la verifica di robustezza del software, compilare il codice sorgente con \textbf{AddressSanitizer (ASan)} e \textbf{UndefinedBehaviorSanitizer (UBSan)} consente di intercettare immediatamente accessi fuori limite e \textit{use-after-free}:
+
+\begin{lstlisting}
+gcc -fsanitize=address,undefined -g -O1 parser.c -o parser_asan
+\end{lstlisting}
+
+\begin{profbox}{Nota Accademica}
+\textbf{Trappola d'esame}: Disabilitare \textbf{ASLR} a livello di kernel o compilare senza \textbf{PIE} sono due concetti distinti. Anche se ASLR è attivo sul sistema operativo (\texttt{randomize\_va\_space=2}), un binario compilato \textbf{senza PIE} mantiene indirizzi fissi per la propria sezione \texttt{.text} e la propria GOT, riducendo l'efficacia complessiva della randomizzazione.
+\end{profbox}
+
+\section{6. Checklist Rapida del Capitolo}
+
+\begin{itemize}
+  \item [ ] Verificare sempre le 5 protezioni principali (\texttt{NX}, \texttt{ASLR}, \texttt{PIE}, \texttt{Canary}, \texttt{Full RELRO}) su ogni binario analizzato.
+  \item [ ] Saper distinguere il ruolo di Ghidra (analisi statica/decompilazione), GDB (analisi dinamica) e AFL++ (fuzzing).
+  \item [ ] Riconoscere i pattern insicuri in C (funzioni senza controllo lunghezza, format string non costante) e le relative correzioni di compilazione.
+\end{itemize}
+
+
+\end{document}

@@ -1,0 +1,154 @@
+\documentclass[aspectratio=169,10pt]{beamer}
+\usetheme{Madrid}
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage[italian]{babel}
+\usepackage{lmodern}
+\usepackage{booktabs}
+\usepackage{tabularx}
+\usepackage{array}
+\usepackage{xcolor}
+\usepackage{listings}
+
+\definecolor{navy}{HTML}{0F172A}
+\definecolor{academicblue}{HTML}{1D4ED8}
+\definecolor{tealaccent}{HTML}{0F766E}
+\definecolor{warmorange}{HTML}{C2410C}
+\definecolor{softbg}{HTML}{F1F5F9}
+
+\setbeamercolor{palette primary}{bg=navy,fg=white}
+\setbeamercolor{palette secondary}{bg=academicblue,fg=white}
+\setbeamercolor{palette tertiary}{bg=tealaccent,fg=white}
+\setbeamercolor{structure}{fg=academicblue}
+\setbeamercolor{frametitle}{bg=navy,fg=white}
+\setbeamercolor{title}{bg=navy,fg=white}
+\setbeamercolor{block title}{bg=academicblue,fg=white}
+\setbeamercolor{block body}{bg=softbg,fg=black}
+\setbeamercolor{block title example}{bg=tealaccent,fg=white}
+\setbeamercolor{block title alerted}{bg=warmorange,fg=white}
+\setbeamertemplate{navigation symbols}{}
+
+\lstset{
+    basicstyle=\ttfamily\scriptsize,
+    backgroundcolor=\color{softbg},
+    frame=single,
+    rulecolor=\color{navy!25},
+    breaklines=true,
+    columns=fullflexible
+}
+
+\title[ISC2 SSCP --- Lez. 07]{Lezione 07: Dominio 7 --- Systems and Application Security (15\%)}
+\subtitle{Corso Universitario --- ISC2 SSCP}
+\author[Accademia LEARN]{Accademia LEARN}
+\institute[LEARN]{Materiale Didattico Ufficiale}
+\date{A.A. 2026/2027}
+
+\begin{document}
+
+\begin{frame}
+    \titlepage
+\end{frame}
+
+\begin{frame}{Agenda della Lezione 07}
+    \begin{enumerate}
+        \item 7.1 Endpoint Security e Difesa dal Malware
+        \item 7.2 Sicurezza Cloud, Virtualizzazione e Container
+        \item 7.3 Sicurezza delle Applicazioni e Secure SDLC
+        \item 7.4 Sicurezza Mobile, IoT e OT/ICS/SCADA
+        \item 7.5 Hardening Container / Kubernetes e Trappole d'Esame (Dominio 7)
+    \end{enumerate}
+\end{frame}
+
+\begin{frame}[fragile,allowframebreaks]{Inquadramento e Obiettivi}
+Il Dominio 7 copre l'hardening degli endpoint e dei server, la difesa dal malware, la sicurezza del cloud e della virtualizzazione, lo sviluppo sicuro del software (SDLC/DevSecOps) e la protezione di dispositivi mobili, IoT e sistemi OT/ICS.\par\smallskip
+\end{frame}
+
+\begin{frame}[fragile,allowframebreaks]{7.1 Endpoint Security e Difesa dal Malware}
+\medskip\textbf{\textcolor{academicblue}{Hardening di Endpoint e Server}}\par\smallskip
+\begin{itemize}
+  \item Applicazione di \textbf{Security Baselines} (CIS Benchmarks, DISA STIG).
+  \item Rimozione di software, servizi, porte e account non necessari (\textit{Attack Surface Reduction}).
+  \item \textbf{Full-Disk Encryption (FDE)} con \textbf{TPM} (BitLocker, LUKS, FileVault) e \textbf{Secure Boot (UEFI)} per impedire bootkit/rootkit pre-OS.
+  \item \textbf{Application Allowlisting} (es. Windows AppLocker / WDAC): consente l'esecuzione solo di binari firmati o approvati.
+  \item \textbf{Host-Based Firewall} e \textbf{HIDS / HIPS}.
+\end{itemize}
+\medskip\textbf{\textcolor{academicblue}{Difesa Anti-Malware Moderna}}\par\smallskip
+\begin{itemize}
+  \item \textbf{EPP (Endpoint Protection Platform)}: antivirus tradizionale basato su firme ed euristiche per prevenire infezioni note.
+  \item \textbf{EDR (Endpoint Detection and Response)}: monitoraggio comportamentale continuo, rilevamento di \textbf{Fileless Malware / Living off the Land (LotL)}, telemetria dettagliata e risposta remota (isolamento immediato dell'host).
+  \item \textbf{Sandboxing}: esecuzione di allegati o binari sospetti in un ambiente isolato per osservarne il comportamento prima della consegna all'utente.
+  \item \textbf{Patch Management}: ciclo strutturato di inventario, valutazione gravità, test in staging, deploy scaglionato e verifica post-patch.
+\end{itemize}
+\end{frame}
+
+\begin{frame}[fragile,allowframebreaks]{7.2 Sicurezza Cloud, Virtualizzazione e Container}
+\begin{itemize}
+  \item \textbf{Shared Responsibility Model}: in IaaS, PaaS e SaaS il cliente rimane sempre responsabile della sicurezza di \textbf{dati, identità (IAM), configurazione del tenant ed endpoint}.
+  \item \textbf{Cloud Security Controls}:
+  \item \textbf{CSPM (Cloud Security Posture Management)}: rileva automaticamente misconfigurazioni cloud (bucket pubblici, security group \texttt{0.0.0.0/0}, IAM eccessivi).
+  \item \textbf{CASB (Cloud Access Security Broker)}: visibilità su Shadow IT, DLP e controllo accessi verso app SaaS.
+  \item \textbf{CWPP (Cloud Workload Protection Platform)}: protegge VM, container e funzioni serverless.
+  \item \textbf{Virtualization Security}: proteggere la console di gestione dell'hypervisor (rete management isolata + MFA), prevenire \textbf{VM Escape} e \textbf{VM Sprawl} (proliferazione incontrollata di VM non patchate).
+  \item \textbf{Container Security (Docker / Kubernetes)}:
+  \item Usare immagini base minimali e firmate, scansionare le immagini nella pipeline CI/CD contro CVE.
+  \item Non eseguire mai container come \texttt{root}; applicare \textbf{read-only root filesystem}, limitazioni risorse (\texttt{cgroups}), \textbf{seccomp/AppArmor} e \textbf{Kubernetes NetworkPolicies}.
+\end{itemize}
+\end{frame}
+
+\begin{frame}[fragile,allowframebreaks]{7.3 Sicurezza delle Applicazioni e Secure SDLC}
+\medskip\textbf{\textcolor{academicblue}{Integrazione della Sicurezza nell'SDLC (DevSecOps --- "Shift Left")}}\par\smallskip
+Inserire i controlli di sicurezza fin dalle prime fasi costa enormemente meno rispetto a correggere vulnerabilità in produzione:\par\smallskip
+\begin{enumerate}
+  \item \textbf{Requirements}: definire requisiti di sicurezza e privacy (Privacy by Design).
+  \item \textbf{Design}: eseguire \textbf{Threat Modeling} (es. \textbf{STRIDE}: Spoofing, Tampering, Repudiation, Information Disclosure, Denial of Service, Elevation of Privilege).
+  \item \textbf{Implementation}: \textit{Secure Coding Guidelines}, peer code review, \textbf{SAST} (\textit{Static Application Security Testing} --- analizza il codice sorgente) e \textbf{SCA} (\textit{Software Composition Analysis} --- controlla librerie open-source e genera \textbf{SBOM}).
+  \item \textbf{Testing}: \textbf{DAST} (\textit{Dynamic Application Security Testing} --- testa l'app in esecuzione dall'esterno), \textbf{IAST} (strumentazione interna durante i test), \textbf{Fuzzing} (input casuali/malformati).
+  \item \textbf{Deployment \& Maintenance}: separazione rigorosa degli ambienti (\textit{Dev / Test / Staging / Prod} --- mai usare dati reali di produzione in Dev!), WAF, gestione segreti (Vault) e monitoraggio continuo.
+\end{enumerate}
+\medskip\textbf{\textcolor{academicblue}{Vulnerabilità Applicative Critiche (OWASP Top 10) e Rimedi}}\par\smallskip
+\begin{itemize}
+  \item \textbf{Broken Access Control (A01)}: applicare controlli di autorizzazione lato server per ogni richiesta (\textit{deny by default}).
+  \item \textbf{Cryptographic Failures (A02)}: TLS 1.3 in transito, AES-256-GCM at rest, Argon2id per password.
+  \item \textbf{Injection (SQLi, Command Injection --- A03)}: \textbf{Parameterized Queries / Prepared Statements} e rigorosa \textbf{Input Validation} (allow list).
+  \item \textbf{XSS (Cross-Site Scripting)}: \textbf{Context-Aware Output Encoding}, \textbf{Content Security Policy (CSP)}, cookie \texttt{HttpOnly}.
+  \item \textbf{CSRF}: Anti-CSRF token sincronizzato + cookie \texttt{SameSite=Strict/Lax}.
+  \item \textbf{SSRF (Server-Side Request Forgery)}: validare e filtrare gli URL/IP verso cui il server può effettuare richieste in uscita (bloccare \texttt{169.254.169.254}).
+  \item \textbf{Insecure Design \& Misconfiguration}: disabilitare debug/stack trace in produzione, applicare security headers (\texttt{HSTS}, \texttt{X-Content-Type-Options}, \texttt{CSP}).
+\end{itemize}
+\end{frame}
+
+\begin{frame}[fragile,allowframebreaks]{7.4 Sicurezza Mobile, IoT e OT/ICS/SCADA}
+\begin{itemize}
+  \item \textbf{Mobile Security (MDM / UEM)}: containerizzazione dei dati aziendali (\textit{BYOD}), cifratura obbligatoria, blocco remoto e \textit{selective wipe} (cancella solo i dati aziendali senza toccare le foto personali), rilevamento rooting/jailbreak, installazione app solo da store approvati.
+  \item \textbf{IoT \& Embedded Devices}: cambiare immediatamente credenziali di default, aggiornare firmware firmato, isolare i dispositivi in VLAN dedicata priva di accesso alla rete corporate.
+  \item \textbf{OT / ICS / SCADA}: priorità assoluta a \textbf{Safety (sicurezza fisica delle persone)} e \textbf{Availability}. Utilizzare segmentazione rigorosa (\textbf{Purdue Model}), firewall industriali, monitoraggio passivo (evitare scansioni attive invasive che possono bloccare i PLC!) e air-gapping dove richiesto.
+\end{itemize}
+\end{frame}
+
+\begin{frame}[fragile,allowframebreaks]{7.5 Hardening Container / Kubernetes e Trappole d'Esame (Dominio 7)}
+\begin{lstlisting}
+# Esempio Kubernetes Pod Security Context (Least Privilege + Immutable Root FS)
+securityContext:
+  runAsNonRoot: true
+  runAsUser: 10001
+  readOnlyRootFilesystem: true
+  allowPrivilegeEscalation: false
+  capabilities:
+    drop: ["ALL"]
+\end{lstlisting}
+\begin{exampleblock}{Nota Accademica}
+\textbf{Trappole d'Esame Dominio 7}:\\ - \textbf{SAST vs SCA vs DAST}: SAST analizza il \textit{tuo} codice sorgente, SCA analizza le \textit{librerie di terze parti} (e produce l'SBOM), DAST testa l'app \textit{in esecuzione} dall'esterno.\\ - \textbf{SSRF su Cloud (AWS/GCP/Azure)}: mitigare bloccando richieste verso l'endpoint di metadata \texttt{169.254.169.254} e imponendo \textbf{IMDSv2} (token di sessione obbligatorio).\\ - \textbf{OT/ICS}: mai usare scanner attivi invasivi su PLC live; usare monitoraggio passivo e segmentazione \textbf{Purdue Model (Livello 3.5 IDMZ)}. Vedi 99\_DEEP\_DIVE\_TECNICO\_E\_SCENARI\_ESAME.md.
+\end{exampleblock}
+\end{frame}
+
+\begin{frame}{Riepilogo e Prossimi Passi}
+    \begin{exampleblock}{Metodo di Studio Universitario}
+        \begin{enumerate}
+            \item Rileggi la \textbf{Dispensa PDF} completa e gli appunti Markdown del capitolo.
+            \item Esegui i laboratori pratici nella cartella \texttt{labs/} del corso.
+            \item Mettiti alla prova con i quesiti in \texttt{exam\_prep/} (se presenti) e consulta i testi in \texttt{BOOKS\_FREE\_PDF/}.
+        \end{enumerate}
+    \end{exampleblock}
+\end{frame}
+
+\end{document}

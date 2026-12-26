@@ -1,0 +1,163 @@
+\documentclass[aspectratio=169,10pt]{beamer}
+\usetheme{Madrid}
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage[italian]{babel}
+\usepackage{lmodern}
+\usepackage{booktabs}
+\usepackage{tabularx}
+\usepackage{array}
+\usepackage{xcolor}
+\usepackage{listings}
+
+\definecolor{navy}{HTML}{0F172A}
+\definecolor{academicblue}{HTML}{1D4ED8}
+\definecolor{tealaccent}{HTML}{0F766E}
+\definecolor{warmorange}{HTML}{C2410C}
+\definecolor{softbg}{HTML}{F1F5F9}
+
+\setbeamercolor{palette primary}{bg=navy,fg=white}
+\setbeamercolor{palette secondary}{bg=academicblue,fg=white}
+\setbeamercolor{palette tertiary}{bg=tealaccent,fg=white}
+\setbeamercolor{structure}{fg=academicblue}
+\setbeamercolor{frametitle}{bg=navy,fg=white}
+\setbeamercolor{title}{bg=navy,fg=white}
+\setbeamercolor{block title}{bg=academicblue,fg=white}
+\setbeamercolor{block body}{bg=softbg,fg=black}
+\setbeamercolor{block title example}{bg=tealaccent,fg=white}
+\setbeamercolor{block title alerted}{bg=warmorange,fg=white}
+\setbeamertemplate{navigation symbols}{}
+
+\lstset{
+    basicstyle=\ttfamily\scriptsize,
+    backgroundcolor=\color{softbg},
+    frame=single,
+    rulecolor=\color{navy!25},
+    breaklines=true,
+    columns=fullflexible
+}
+
+\title[02 KUBERNETES --- Lez. 08]{Lezione 08: Modulo 07: System Design Patterns Cloud-Native, GitOps, High Availability e Case Studies}
+\subtitle{Corso Universitario --- 02 KUBERNETES}
+\author[Accademia LEARN]{Accademia LEARN}
+\institute[LEARN]{Materiale Didattico Ufficiale}
+\date{A.A. 2026/2027}
+
+\begin{document}
+
+\begin{frame}
+    \titlepage
+\end{frame}
+
+\begin{frame}{Agenda della Lezione 08}
+    \begin{enumerate}
+        \item 1. Sopravvivere alle Manutenzioni del Cluster: \texttt{PodDisruptionBudget} (PDB)
+        \item 2. Il Pattern \texttt{Operator} + \texttt{CRD} (Custom Resource Definition)
+        \item 3. GitOps Architecture (ArgoCD / Flux): Addio a \texttt{kubectl apply} Manuale
+        \item 4. Tre Case Studies di System Design su Kubernetes
+        \item 5. Checklist Finale di Produzione Kubernetes (12 Punti per il System Designer)
+    \end{enumerate}
+\end{frame}
+
+\begin{frame}[fragile,allowframebreaks]{Inquadramento e Obiettivi}
+\begin{exampleblock}{Nota Accademica}
+\textbf{Obiettivo per il System Designer}: Completare la visione architetturale di Kubernetes affrontando come si progetta la sopravvivenza ai guasti e alle manutenzioni dei server (**\texttt{PodDisruptionBudget}\textbf{), come funziona il pattern }Operator + CRD\textbf{ per automatizzare database complessi, come si gestiscono i rilasci }GitOps (ArgoCD) e Canary\textbf{, e come rispondere a }3 Case Studies di System Design su Kubernetes**.
+\end{exampleblock}
+\end{frame}
+
+\begin{frame}[fragile,allowframebreaks]{1. Sopravvivere alle Manutenzioni del Cluster: \texttt{PodDisruptionBudget} (PDB)}
+In Kubernetes esistono due tipi di interruzioni (\textit{Disruptions}):\par\smallskip
+\begin{enumerate}
+  \item \textbf{Involuntary Disruptions}: Un cavo di rete si rompe, un server fisico va in kernel panic, un alimentatore brucia. Contro questi guasti ti difendi avendo \texttt{replicas >= 3} distribuite su 3 Availability Zones (\texttt{topologySpreadConstraints}).
+  \item \textbf{Voluntary Disruptions}: L'amministratore del cluster esegue **\texttt{kubectl drain <node>}\textbf{ per aggiornare il kernel Linux dei nodi, oppure il }Cluster Autoscaler** spegne due nodi sottoutilizzati per risparmiare costi cloud e sposta i Pod.
+\end{enumerate}
+**Cosa succede senza un \texttt{PodDisruptionBudget}?** Se per caso tutte e 3 le repliche di \texttt{orders-api} si trovano su due nodi che vengono svuotati (\texttt{kubectl drain}) contemporaneamente, Kubernetes può terminare tutte e 3 le repliche nello stesso istante per ricrearle altrove, causando un \textbf{downtime di 20 secondi} mentre le nuove repliche si avviano!\par\smallskip
+\medskip\textbf{\textcolor{academicblue}{ La Soluzione: \texttt{PodDisruptionBudget} (PDB)}}\par\smallskip
+Un \texttt{PDB} impone un contratto inviolabile all'API Server durante qualsiasi operazione volontaria (\texttt{drain} / downscaling nodi):\par\smallskip
+\begin{lstlisting}
+apiVersion: policy/v1
+kind: PodDisruptionBudget
+metadata:
+  name: orders-api-pdb
+  namespace: production
+spec:
+  minAvailable: 2          # Oppure: maxUnavailable: 1 (o "25%")
+  selector:
+    matchLabels:
+      app: orders-api
+\end{lstlisting}
+Con \texttt{minAvailable: 2} su 3 repliche, quando viene eseguito \texttt{kubectl drain}, Kubernetes evacua \textbf{un solo Pod alla volta} e \textbf{blocca lo svuotamento del nodo} finché la nuova replica sul nuovo nodo non ha superato la \texttt{readinessProbe}!\par\smallskip
+\end{frame}
+
+\begin{frame}[fragile,allowframebreaks]{2. Il Pattern \texttt{Operator} + \texttt{CRD} (Custom Resource Definition)}
+Un **\texttt{StatefulSet}** fornisce dischi dedicati (\texttt{db-0}, \texttt{db-1}, \texttt{db-2}) e nomi DNS stabili, ma \textbf{non conosce la logica interna di PostgreSQL, Kafka o Redis}! Uno \texttt{StatefulSet} da solo non sa:\par\smallskip
+\begin{itemize}
+  \item Come promuovere automaticamente la replica \texttt{db-1} a \textit{Primary} se \texttt{db-0} muore (\textit{Automated Failover}),
+  \item Come riconfigurare \texttt{db-2} per replicare dal nuovo Primary,
+  \item Come eseguire backup incrementali del WAL su S3 o Point-In-Time Recovery.
+\end{itemize}
+\medskip\textbf{\textcolor{academicblue}{Come funziona un Kubernetes Operator?}}\par\smallskip
+Il pattern \textbf{Operator} estende il cervello di Kubernetes aggiungendo:\par\smallskip
+\begin{enumerate}
+  \item **\texttt{CRD} (\textit{Custom Resource Definition})**: Insegna all'API Server un nuovo tipo di oggetto YAML (es. \texttt{kind: Cluster} di \textbf{CloudNativePG} per PostgreSQL, o \texttt{kind: Kafka} di \textbf{Strimzi}).
+  \item \textbf{Custom Controller (Il Pod dell'Operator)}: Un controller specializzato che gira nel cluster ed esegue un \textbf{Control Loop} con l'intelligenza operativa di un Senior DBA umano!
+\end{enumerate}
+\end{frame}
+
+\begin{frame}[fragile,allowframebreaks]{3. GitOps Architecture (ArgoCD / Flux): Addio a \texttt{kubectl apply} Manuale}
+In un'architettura di produzione moderna, **nessun essere umano (e nemmeno la pipeline CI di GitHub Actions/GitLab) dovrebbe avere le credenziali \texttt{cluster-admin} per lanciare \texttt{kubectl apply} dall'esterno verso il cluster di produzione**!\par\smallskip
+\medskip\textbf{\textcolor{academicblue}{Il Modello Push-Based (CI tradizionale) vs Pull-Based (GitOps)}}\par\smallskip
+\textbf{I 4 Vantaggi di System Design di GitOps}:\par\smallskip
+\begin{enumerate}
+  \item \textbf{Sicurezza Zero-Trust}: Le chiavi di amministrazione del cluster non escono mai dal cluster. È \textbf{ArgoCD} (dall'interno del cluster) a fare \texttt{git pull} dal repository dei manifesti YAML.
+  \item \textbf{Auto-Healing contro il Configuration Drift}: Se qualcuno modifica manualmente un oggetto nel cluster (\texttt{kubectl edit}), ArgoCD rileva immediatamente la divergenza rispetto a Git (\texttt{OutOfSync}) e ripristina lo stato dichiarato su Git!
+  \item **Audit Trail \& Rollback con \texttt{git revert}**: Ogni modifica in produzione è un commit Git firmato. Per fare un rollback dell'intera architettura a ieri sera basta fare \texttt{git revert}!
+\end{enumerate}
+\end{frame}
+
+\begin{frame}[fragile,allowframebreaks]{4. Tre Case Studies di System Design su Kubernetes}
+\medskip\textbf{\textcolor{academicblue}{Case Study 1: Architettura FinTech Multi-AZ a Zero-Downtime (99.99\% SLA)}}\par\smallskip
+\begin{itemize}
+  \item \textbf{Problema}: Progettare su Kubernetes il backend core di una banca digitale che deve tollerare la perdita completa di un intero data center (Availability Zone), fare 20 deploy al giorno senza perdere una sola richiesta HTTP e garantire la massima sicurezza.
+  \item \textbf{Architettura}: 1. \textbf{Control Plane \& Nodi Multi-AZ}: Cluster distribuito su 3 Availability Zones (\texttt{az-a}, \texttt{az-b}, \texttt{az-c}) con \texttt{etcd} a 3 nodi. 2. \textbf{Pod Topology \& QoS}: Il \texttt{Deployment} \texttt{payments-api} ha \texttt{replicas: 6} (minimo), classe QoS **\texttt{Guaranteed}** (\texttt{requests == limits}), \texttt{topologySpreadConstraints} su \texttt{topology.kubernetes.io/zone} (\texttt{maxSkew: 1} $\rightarrow$ esattamente 2 Pod per AZ) e **\texttt{PodDisruptionBudget}** con \texttt{minAvailable: 4}. 3. \textbf{Zero-Downtime Lifecycle}: \texttt{readinessProbe} HTTP + hook \texttt{lifecycle.preStop: ["sh", "-c", "sleep 5"]} + gestione \texttt{SIGTERM} nel codice (\texttt{terminationGracePeriodSeconds: 30}). 4. \textbf{Zero-Trust Security}: Namespace con Pod Security Standard \texttt{enforce=restricted}, \texttt{automountServiceAccountToken: false}, \texttt{NetworkPolicy} \texttt{default-deny-all} + whitelist esplicita L4/L7 e mTLS automatico tramite \textbf{Cilium / Linkerd}.
+\end{itemize}
+\medskip\textbf{\textcolor{academicblue}{Case Study 2: Sistema Event-Driven di Elaborazione Ordini con Picchi 50x (Black Friday)}}\par\smallskip
+\begin{itemize}
+  \item \textbf{Problema}: Durante i flash-sale il traffico passa da 100 ordini/minuto a 5.000 ordini/minuto in 10 secondi.
+  \item \textbf{Architettura}: 1. **Tier Sincrono (\texttt{checkout-api})**: \texttt{Deployment} leggero che valida la richiesta, scrive l'evento su \textbf{Kafka / Redis Streams} e restituisce \texttt{202 Accepted}. Scalato da un **\texttt{HPA}** basato su CPU (60\%) e RPS custom (\texttt{minReplicas: 3}, \texttt{maxReplicas: 40}). 2. **Tier Asincrono (\texttt{fulfillment-worker})**: \texttt{Deployment} scalato da **KEDA (\texttt{ScaledObject})*\textit{ collegato direttamente al }Consumer Lag* del topic Kafka / lunghezza coda Redis (\texttt{minReplicas: 2}, \texttt{maxReplicas: 100}). 3. \textbf{Node Autoscaling Rapido}: \textbf{Karpenter} configurato sul cluster: quando KEDA scala i worker da 2 a 80 Pod in 15 secondi e i nodi esistenti si riempiono, Karpenter provisiona nuove VM worker ottimizzate in \textasciitilde{}40 secondi (usando istanze \textbf{Spot} per i worker stateless idempotenti, risparmiando il 70\% sui costi cloud!) e le spegne appena la coda torna a zero.
+\end{itemize}
+\medskip\textbf{\textcolor{academicblue}{Case Study 3: Architettura Multi-Tenant SaaS Isolata nello Stesso Cluster}}\par\smallskip
+\begin{itemize}
+  \item \textbf{Problema}: Ospitare 50 aziende clienti (Tenant) sullo stesso cluster Kubernetes evitando che il Tenant A possa mai leggere i dati, rubare risorse o contattare i Pod del Tenant B.
+  \item *\textit{Architettura (}Namespace-per-Tenant Isolation\textit{)}*: 1. Ogni cliente ottiene un Namespace dedicato (\texttt{tenant-acme}, \texttt{tenant-globex}). 2. **\texttt{ResourceQuota} \& \texttt{LimitRange} per Namespace**: Impone un tetto massimo aggregato per l'intero namespace del cliente (es. max \texttt{16 vCPU}, \texttt{32Gi RAM}, \texttt{10 PVC}), impedendo a un singolo cliente di monopolizzare il cluster (\textit{Noisy Neighbor a livello Tenant}). 3. **\texttt{NetworkPolicy} di Isolamento Cross-Namespace**: Ogni namespace nasce con una \texttt{NetworkPolicy} che blocca tutto il traffico proveniente da altri namespace (eccetto dal namespace \texttt{ingress-nginx} e verso \texttt{kube-system} CoreDNS). 4. \textbf{RBAC Isolato}: Il team o i workload del \texttt{tenant-acme} hanno solo \texttt{Role} e \texttt{RoleBinding} confinati al proprio namespace.
+\end{itemize}
+\end{frame}
+
+\begin{frame}[fragile,allowframebreaks]{5. Checklist Finale di Produzione Kubernetes (12 Punti per il System Designer)}
+\begin{itemize}
+  \item [ ] \textbf{Mai Pod nudi}: Tutti i carichi sono gestiti da \texttt{Deployment}, \texttt{StatefulSet}, \texttt{DaemonSet} o \texttt{Job}.
+  \item [ ] \textbf{Tre Probes distinte}: \texttt{startupProbe} (per avvii lenti), \texttt{livenessProbe} (solo check locale, \textbf{mai} DB esterni!), \texttt{readinessProbe} (rimuove dal Service LB).
+  \item [ ] \textbf{Zero-Downtime Shutdown}: Hook \texttt{lifecycle.preStop} (\texttt{sleep 5}) + handler \texttt{SIGTERM} + \texttt{RollingUpdate} (\texttt{maxUnavailable: 0}).
+  \item [ ] \textbf{Resources \& QoS}: Tutti i container hanno \texttt{requests} e \texttt{limits} definiti (\texttt{requests.memory == limits.memory}).
+  \item [ ] \textbf{Anti-SPOF Topologico}: \texttt{replicas >= 2}, \texttt{topologySpreadConstraints} o \texttt{podAntiAffinity} tra nodi/zone, e **\texttt{PodDisruptionBudget} (PDB)** configurato.
+  \item [ ] **Security Context (\texttt{Restricted})**: \texttt{runAsNonRoot: true}, \texttt{readOnlyRootFilesystem: true}, \texttt{allowPrivilegeEscalation: false}, \texttt{capabilities.drop: ["ALL"]}, \texttt{seccompProfile: RuntimeDefault}.
+  \item [ ] \textbf{RBAC \& ServiceAccount}: \texttt{automountServiceAccountToken: false} sui Pod normali; niente permessi \texttt{cluster-admin} alle app.
+  \item [ ] \textbf{Network Segmentation}: \texttt{NetworkPolicy} \texttt{default-deny-all} su ogni namespace di produzione + whitelist esplicite (ricordando la porta \texttt{53} verso CoreDNS!).
+  \item [ ] \textbf{Storage \& Stateful}: \texttt{StorageClass} con \texttt{WaitForFirstConsumer} e \texttt{reclaimPolicy: Retain} per database; Operator certificato (es. CloudNativePG) per DB critici.
+  \item [ ] \textbf{Namespace Quotas}: \texttt{ResourceQuota} e \texttt{LimitRange} configurati su ogni namespace per prevenire l'esaurimento del cluster.
+  \item [ ] \textbf{Segreti Sicuri}: Nessun \texttt{Secret} in chiaro su Git (\texttt{ExternalSecrets} / \texttt{SealedSecrets}) + Encryption at Rest in \texttt{etcd}.
+  \item [ ] \textbf{GitOps Delivery}: Tutte le modifiche al cluster passano per Pull Request su Git sincronizzate da ArgoCD / Flux.
+\end{itemize}
+\end{frame}
+
+\begin{frame}{Riepilogo e Prossimi Passi}
+    \begin{exampleblock}{Metodo di Studio Universitario}
+        \begin{enumerate}
+            \item Rileggi la \textbf{Dispensa PDF} completa e gli appunti Markdown del capitolo.
+            \item Esegui i laboratori pratici nella cartella \texttt{labs/} del corso.
+            \item Mettiti alla prova con i quesiti in \texttt{exam\_prep/} (se presenti) e consulta i testi in \texttt{BOOKS\_FREE\_PDF/}.
+        \end{enumerate}
+    \end{exampleblock}
+\end{frame}
+
+\end{document}

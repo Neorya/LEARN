@@ -1,0 +1,412 @@
+\documentclass[11pt,a4paper]{article}
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage[italian]{babel}
+\usepackage{lmodern}
+\usepackage[margin=2.0cm, headheight=15pt]{geometry}
+\usepackage{xcolor}
+\usepackage[most]{tcolorbox}
+\usepackage{listings}
+\usepackage{fancyhdr}
+\usepackage{hyperref}
+\usepackage{booktabs}
+\usepackage{tabularx}
+\usepackage{array}
+\usepackage{enumitem}
+
+\definecolor{navy}{HTML}{0F172A}
+\definecolor{academicblue}{HTML}{1D4ED8}
+\definecolor{tealaccent}{HTML}{0F766E}
+\definecolor{warmorange}{HTML}{C2410C}
+\definecolor{dangerred}{HTML}{B91C1C}
+\definecolor{slate}{HTML}{334155}
+\definecolor{codebg}{HTML}{F8FAFC}
+\definecolor{bluebg}{HTML}{EFF6FF}
+\definecolor{tealbg}{HTML}{F0FDFA}
+\definecolor{warnbg}{HTML}{FFF7ED}
+\definecolor{redbg}{HTML}{FEF2F2}
+
+\hypersetup{colorlinks=true, linkcolor=academicblue, urlcolor=tealaccent}
+\lstset{
+    basicstyle=\ttfamily\footnotesize,
+    backgroundcolor=\color{codebg},
+    frame=single,
+    rulecolor=\color{slate!30},
+    breaklines=true,
+    columns=fullflexible,
+    keepspaces=true,
+    xleftmargin=4pt,
+    xrightmargin=4pt
+}
+
+\pagestyle{fancy}\fancyhf{}
+\fancyhead[L]{\textcolor{slate}{\small\textbf{RHCSA EX200 --- Lezione 04}}}
+\fancyhead[R]{\textcolor{slate}{\small Capitolo 04 --- Networking, Firewalld, SELinux e Gestione...}}
+\fancyfoot[C]{\textcolor{slate}{\small Accademia LEARN --- Pagina \thepage}}
+\renewcommand{\headrulewidth}{0.4pt}
+
+\newtcolorbox{defbox}[1]{colback=bluebg, colframe=academicblue, fonttitle=\bfseries, title={#1}, arc=3pt, boxrule=0.8pt, breakable}
+\newtcolorbox{profbox}[1]{colback=tealbg, colframe=tealaccent, fonttitle=\bfseries, title={#1}, arc=3pt, boxrule=0.8pt, breakable}
+\newtcolorbox{trapbox}[1]{colback=redbg, colframe=dangerred, fonttitle=\bfseries, title={#1}, arc=3pt, boxrule=0.8pt, breakable}
+
+\setlength{\parskip}{0.5em}
+\setlength{\parindent}{0pt}
+\setlist[itemize]{leftmargin=1.4em, itemsep=2pt, topsep=3pt}
+\setlist[enumerate]{leftmargin=1.6em, itemsep=2pt, topsep=3pt}
+
+\begin{document}
+
+\begin{tcolorbox}[colback=navy, colframe=navy, coltext=white, arc=4pt, boxrule=0pt, top=11pt, bottom=11pt, left=14pt, right=14pt]
+    {\small\texttt{ACCADEMIA LEARN --- CORSO UNIVERSITARIO: RHCSA EX200}}\\[0.25cm]
+    {\LARGE\bfseries Lezione 04: Capitolo 04 --- Networking, Firewalld, SELinux e Gestione Pacchetti DNF}\\[0.25cm]
+    {\small\textcolor{cyan!70!white}{Dispensa Accademica \LaTeX/PDF $\bullet$ Sorgente: \texttt{docs/04\_networking\_firewalld\_selinux\_e\_dnf.md}}}
+\end{tcolorbox}
+
+\tableofcontents
+\vspace{0.35cm}
+
+Questo capitolo affronta quattro pilastri interconnessi di RHEL 9: la configurazione di rete con \textbf{NetworkManager}, la sincronizzazione temporale con \textbf{chronyd}, il firewalling con \textbf{firewalld}, la sicurezza obbligatoria con \textbf{SELinux} e la gestione software con \textbf{DNF}.
+
+\section{1. Networking su RHEL 9 con NetworkManager}
+
+Su RHEL 9 i vecchi script \texttt{ifcfg-*} in \texttt{/etc/sysconfig/network-scripts/} sono stati \textbf{deprecati e sostituiti} dai \textbf{keyfile} in formato INI salvati in \texttt{/etc/NetworkManager/system-connections/<nome>.nmconnection} (permessi obbligatori \texttt{0600} di proprietà di \texttt{root:root}).
+
+\subsection{1.1 Comandi \texttt{nmcli} Essenziali (e \texttt{nmtui})}
+
+\begin{lstlisting}
+# Stato dei dispositivi fisici e dei profili di connessione
+nmcli device status
+nmcli connection show
+nmcli connection show eth0
+
+# Configura IPv4 statico, gateway, DNS e dominio di ricerca su una connessione esistente
+nmcli connection modify eth0 \
+    ipv4.addresses 192.168.122.10/24 \
+    ipv4.gateway 192.168.122.1 \
+    ipv4.dns "192.168.122.1 8.8.8.8" \
+    ipv4.dns-search example.com \
+    ipv4.method manual \
+    connection.autoconnect yes
+
+# Aggiunge un secondo indirizzo IP (+ipv4.addresses) o una rotta statica (+ipv4.routes)
+nmcli connection modify eth0 +ipv4.addresses 192.168.122.20/24
+nmcli connection modify eth0 +ipv4.routes "10.20.0.0/16 192.168.122.254"
+
+# APPLICA le modifiche (necessario dopo nmcli con mod!)
+nmcli connection up eth0
+\end{lstlisting}
+
+\begin{profbox}{Nota del Professore}
+Se preferisci un'interfaccia testuale guidata a menu, \texttt{nmtui} è installato di default su RHEL 9 e genera esattamente gli stessi keyfile \texttt{.nmconnection} di \texttt{nmcli}. Dopo aver salvato in \texttt{nmtui}, esegui comunque \texttt{nmcli con up <nome>} (o "Activate a connection") per applicare le modifiche.
+\end{profbox}
+
+\subsection{1.2 Esempio di Keyfile \texttt{/etc/NetworkManager/system-connections/eth0.nmconnection}}
+
+\begin{lstlisting}
+[connection]
+id=eth0
+type=ethernet
+interface-name=eth0
+autoconnect=true
+
+[ipv4]
+address1=192.168.122.10/24,192.168.122.1
+dns=192.168.122.1;
+dns-search=example.com;
+method=manual
+
+[ipv6]
+method=auto
+\end{lstlisting}
+
+*(Se modifichi manualmente un keyfile, esegui \texttt{chmod 600 <file>}, \texttt{nmcli connection reload} e \texttt{nmcli connection up eth0}).*
+
+\subsection{1.3 Hostname, \texttt{/etc/hosts} e Diagnostica (\texttt{ip}, \texttt{ss})}
+
+\begin{lstlisting}
+# Imposta hostname statico persistente (scrive in /etc/hostname)
+hostnamectl set-hostname node1.example.com
+hostnamectl status
+
+# Verifica indirizzi IP e tabella di routing
+ip -br addr show
+ip route show
+
+# Verifica porte TCP/UDP in ascolto e processi associati (sostituisce netstat)
+ss -tulpn
+# -t: TCP | -u: UDP | -l: listening | -p: processo/PID | -n: numerico (veloce)
+
+# Verifica risoluzione DNS
+getent hosts node1.example.com
+dig +short node1.example.com
+\end{lstlisting}
+
+\section{2. Sincronizzazione Oraria con \texttt{chronyd} (NTP)}
+
+Su RHEL 9 \texttt{chrony} è l'unica implementazione NTP supportata.
+
+\begin{enumerate}
+  \item Modifica \texttt{/etc/chrony.conf} sostituendo o aggiungendo il server NTP richiesto dall'esame:
+\end{enumerate}
+
+\begin{lstlisting}
+   # /etc/chrony.conf
+   server ntp.example.com iburst
+   driftfile /var/lib/chrony/drift
+   makestep 1.0 3
+   rtcsync
+\end{lstlisting}
+
+*(Nota: \texttt{iburst} accelera la sincronizzazione iniziale inviando una raffica di pacchetti al boot).*
+
+\begin{enumerate}
+  \item Riavvia e verifica:
+\end{enumerate}
+
+\begin{lstlisting}
+   systemctl enable --now chronyd
+   systemctl restart chronyd
+
+   # Verifica sorgenti NTP (* = sincronizzato con successo, ? = irraggiungibile)
+   chronyc sources -v
+   chronyc tracking
+   timedatectl status
+\end{lstlisting}
+
+\section{3. Firewalling con \texttt{firewalld}}
+
+\texttt{firewalld} è il frontend dinamico per \texttt{nftables} su RHEL 9. Organizza le regole in \textbf{zone} (es. \texttt{public} di default, \texttt{internal}, \texttt{dmz}, \texttt{trusted}, \texttt{drop}) e separa nettamente la configurazione \textbf{runtime} (immediata, persa al reboot) da quella \textbf{permanent} (salvata in \texttt{/etc/firewalld/zones/}, caricata al reload/reboot).
+
+\begin{lstlisting}
+# Assicurati che firewalld sia attivo e abilitato
+systemctl enable --now firewalld
+
+# Ispeziona la zona attiva e tutte le regole
+firewall-cmd --get-default-zone
+firewall-cmd --get-active-zones
+firewall-cmd --list-all
+
+# Apri un servizio predefinito (es. http, https) o una porta custom (es. 82/tcp) in modo PERMANENTE
+firewall-cmd --permanent --add-service=http
+firewall-cmd --permanent --add-port=82/tcp
+
+# Rich Rule: consenti SSH (22/tcp) solo dalla subnet 192.168.122.0/24, rifiuta altri IP
+firewall-cmd --permanent --add-rich-rule='rule family="ipv4" source address="192.168.122.0/24" service...
+
+# Port forwarding: inoltra porta 8080/tcp locale verso 80/tcp
+firewall-cmd --permanent --add-forward-port=port=8080:proto=tcp:toport=80
+
+# OBBLIGATORIO: applica la configurazione permanente al runtime!
+firewall-cmd --reload
+
+# Trucco salvavita: se hai fatto modifiche a runtime (senza --permanent) e funzionano,
+# puoi salvarle tutte su disco in un solo comando:
+firewall-cmd --runtime-to-permanent
+
+# Verifica finale
+firewall-cmd --list-all
+\end{lstlisting}
+
+\begin{trapbox}{Attenzione \& Trappola di Produzione}
+\textbf{Errore classico EX200}: eseguire \texttt{firewall-cmd --permanent --add-port=82/tcp} e dimenticare \texttt{firewall-cmd --reload} (la porta non è ancora aperta ora!), oppure omettere \texttt{--permanent} (la porta si chiude al reboot!). Esegui sempre \texttt{--permanent} seguito da \texttt{--reload}.
+\end{trapbox}
+
+\section{4. SELinux (Security-Enhanced Linux) Approfondito}
+
+SELinux è il sistema di \textbf{Mandatory Access Control (MAC)} integrato nel kernel Linux.
+
+\subsection{4.1 DAC vs MAC}
+
+\begin{itemize}
+  \item \textbf{DAC (Discretionary Access Control)}: sono i permessi tradizionali UGO e ACL. Se un servizio compromesso gira come \texttt{root} (o come utente proprietario), può leggere qualsiasi file consentito dai bit \texttt{rwx}.
+  \item \textbf{MAC (Mandatory Access Control --- SELinux)}: anche se DAC autorizza un'azione, il kernel consulta la policy SELinux (\textit{targeted} su RHEL 9). Ogni processo ha un \textbf{domain} (es. \texttt{httpd\_t}) e ogni risorsa (file, directory, porta TCP) ha un \textbf{type} (es. \texttt{httpd\_sys\_content\_t}, \texttt{http\_port\_t}). \textbf{Tutto ciò che non è esplicitamente permesso dalla policy è negato (default deny).}
+\end{itemize}
+
+\subsection{4.2 Anatomia di un Contesto SELinux (\texttt{u:r:t:l})}
+
+Usa il flag **\texttt{-Z}** in \texttt{ls}, \texttt{ps}, \texttt{id}, \texttt{ss} per vedere i contesti SELinux:
+
+\begin{lstlisting}
+ls -Z /var/www/html/index.html
+# system_u:object_r:httpd_sys_content_t:s0 /var/www/html/index.html
+\end{lstlisting}
+
+\par\vspace{4pt}
+{\footnotesize
+\begin{tabularx}{\textwidth}{>{\raggedright\arraybackslash}p{0.24\textwidth} >{\raggedright\arraybackslash}p{0.28\textwidth} >{\raggedright\arraybackslash}X}
+\toprule
+\textbf{Campo} & \textbf{Esempio} & \textbf{Significato} \\
+\midrule
+\textbf{User} & \texttt{system\_u}, \texttt{unconfined\_u} & Utente SELinux (mappato dagli utenti Linux) \\
+\textbf{Role} & \texttt{object\_r}, \texttt{system\_r} & Ruolo RBAC (per file è quasi sempre \texttt{object\_r}) \\
+\textbf{Type} & \texttt{httpd\_sys\_content\_t}, \texttt{httpd\_t} & \textbf{Campo più importante} nella policy \textit{targeted} (Type Enforcement) \\
+\textbf{Level} & \texttt{s0}, \texttt{s0:c123,c456} & Livello MCS/MLS (usato anche da Podman per isolare i container tra loro!) \\
+\bottomrule
+\end{tabularx}}
+\par\vspace{4pt}
+\subsection{4.3 Modalità SELinux (\texttt{Enforcing}, \texttt{Permissive}, \texttt{Disabled})}
+
+\begin{lstlisting}
+# Verifica stato attuale
+getenforce
+sestatus
+
+# Cambia modalita a runtime (1 = Enforcing, 0 = Permissive; NON persistente)
+setenforce 1
+
+# Configurazione PERSISTENTE in /etc/selinux/config:
+# SELINUX=enforcing
+# SELINUXTYPE=targeted
+\end{lstlisting}
+
+*(Su RHEL 9 \texttt{SELINUX=disabled} in \texttt{/etc/selinux/config} è deprecato; all'esame SELinux deve essere **SEMPRE \texttt{enforcing}*\textit{).}
+
+\subsection{4.4 Gestione Contesti File: \texttt{semanage fcontext} + \texttt{restorecon} (Mai \texttt{chcon}!)}
+
+Il comando \texttt{chcon} cambia il contesto solo nell'inode corrente: \textbf{viene perso} al primo \texttt{restorecon} o relabel! Il metodo ufficiale e persistente usa \texttt{semanage fcontext} (pacchetto \texttt{policycoreutils-python-utils}):
+
+\textbf{Scenario tipico EX200}: Apache (\texttt{httpd}) deve servire file dalla directory custom \texttt{/srv/myweb}:
+
+\begin{lstlisting}
+# 1. Verifica che il pacchetto semanage sia installato
+dnf install -y policycoreutils-python-utils
+
+# 2. Aggiungi la regola regex persistente al database SELinux
+# NOTA: '(/.*)?' applica il contesto sia alla directory stessa sia a tutto il suo contenuto ricorsivo!
+semanage fcontext -a -t httpd_sys_content_t "/srv/myweb(/.*)?"
+
+# 3. Applica effettivamente la regola sul filesystem (-R ricorsivo, -v verbose, -F force)
+restorecon -Rv /srv/myweb
+
+# 4. Verifica le personalizzazioni locali registrate
+semanage fcontext -l -C
+
+# 5. Alternativa potentissima -- Regola di EQUIVALENZA (-e):
+# Clona tutte le regole SELinux di /var/www (inclusi html, cgi-bin, ecc.) su /srv/myweb!
+semanage fcontext -a -e /var/www /srv/myweb
+restorecon -Rv /srv/myweb
+\end{lstlisting}
+
+\subsection{4.5 Gestione Porte SELinux (\texttt{semanage port})}
+
+\textbf{Scenario tipico EX200}: Apache (\texttt{httpd}) deve ascoltare sulla porta non standard **\texttt{82/tcp}**. Anche se \texttt{firewalld} la apre, \texttt{httpd} non si avvierà (\texttt{Permission denied: make\_sock: could not bind to address [::]:82}) finché la porta non è etichettata \texttt{http\_port\_t}:
+
+\begin{lstlisting}
+# Elenca le porte attualmente consentite per http_port_t
+semanage port -l | grep -w http_port_t
+# Output: http_port_t  tcp  80, 81, 443, 488, 8008, 8009, 8443, 9000
+
+# Aggiungi la porta 82/tcp a http_port_t (-a add, -t type, -p protocol)
+semanage port -a -t http_port_t -p tcp 82
+
+# Se la porta e gia assegnata a un altro tipo, usa -m (modify) al posto di -a!
+\end{lstlisting}
+
+\subsection{4.6 Booleani SELinux (\texttt{getsebool} / \texttt{setsebool -P})}
+
+I booleani sono interruttori on/off nella policy che abilitano funzionalità comuni senza scrivere moduli custom (es. consentire ad Apache di leggere le home directory o connettersi via rete a un DB):
+
+\begin{lstlisting}
+# Cerca booleani relativi a httpd o nfs
+getsebool -a | grep httpd
+semanage boolean -l | grep httpd_enable_homedirs
+
+# Abilita un booleano in modo PERSISTENTE (-P e OBBLIGATORIO!)
+setsebool -P httpd_enable_homedirs on
+setsebool -P use_nfs_home_dirs on
+\end{lstlisting}
+
+\subsection{4.7 Troubleshooting SELinux (\texttt{ausearch}, \texttt{sealert}, \texttt{audit.log})}
+
+Quando un servizio fallisce inspiegabilmente con \texttt{Permission denied} nonostante \texttt{chmod 755}:
+
+\begin{lstlisting}
+# 1. Cerca gli ultimi denial AVC nel log di audit
+ausearch -m AVC,USER_AVC -ts recent
+
+# 2. Analisi leggibile in italiano/inglese con comando esatto suggerito (richiede setroubleshoot-server)
+sealert -a /var/log/audit/audit.log
+
+# 3. Oppure controlla journald per messaggi setroubleshoot
+journalctl -t setroubleshoot --since "10 minutes ago"
+\end{lstlisting}
+
+\section{5. Gestione Pacchetti e Repository DNF}
+
+All'esame EX200 \textbf{non c'è accesso a Internet}: i due repository locali \textbf{BaseOS} e \textbf{AppStream} vengono forniti tramite URL HTTP/FTP interno (es. \texttt{http://repo.example.com/BaseOS} e \texttt{http://repo.example.com/AppStream}). Configurarli correttamente nei primi 5 minuti è vitale.
+
+\subsection{5.1 Configurazione Repository DNF (\texttt{/etc/yum.repos.d/})}
+
+Puoi crearli con \texttt{dnf config-manager} oppure scrivendo direttamente un file \texttt{.repo} in \texttt{/etc/yum.repos.d/}:
+
+\begin{lstlisting}
+# /etc/yum.repos.d/local.repo
+[BaseOS]
+name=RHEL 9 BaseOS Local Repository
+baseurl=http://content.example.com/rhel9.0/x86_64/dvd/BaseOS
+enabled=1
+gpgcheck=0
+
+[AppStream]
+name=RHEL 9 AppStream Local Repository
+baseurl=http://content.example.com/rhel9.0/x86_64/dvd/AppStream
+enabled=1
+gpgcheck=0
+\end{lstlisting}
+
+*(Se l'esame specifica \texttt{gpgcheck=1}, devi indicare anche \texttt{gpgkey=file:///etc/pki/rpm-gpg/RPM-GPG-KEY-redhat-release} oppure l'URL della chiave GPG fornita).*
+
+Oppure tramite CLI:
+
+\begin{lstlisting}
+dnf config-manager --add-repo http://content.example.com/rhel9.0/x86_64/dvd/BaseOS
+# Poi disabilita gpgcheck se richiesto:
+dnf config-manager --save --setopt="*BaseOS*.gpgcheck=0"
+\end{lstlisting}
+
+\subsection{5.2 Comandi DNF, Moduli e RPM Fondamentali}
+
+\begin{lstlisting}
+# Pulisci cache e verifica i repo attivi
+dnf clean all
+dnf repolist all
+
+# Scopri quale pacchetto fornisce un comando mancante (es. semanage o dig)
+dnf provides "*/semanage"
+dnf provides "*/dig"
+
+# Installazione pacchetti e gruppi
+dnf install -y httpd policycoreutils-python-utils
+dnf group list
+dnf group install -y "Server with GUI"
+
+# Moduli / AppStream (versioni multiple dello stesso runtime, es. nodejs, php, ruby)
+dnf module list
+dnf module list php
+dnf module enable -y php:8.1
+dnf module install -y php:8.1/common
+
+# Query RPM locali (utilissime per trovare file di configurazione e documentazione di un pacchetto)
+rpm -qc httpd          # Mostra SOLO i file di configurazione (-c) del pacchetto httpd
+rpm -qd chrony         # Mostra SOLO la documentazione (-d) di chrony
+rpm -qf /usr/bin/ss    # A quale pacchetto appartiene /usr/bin/ss?
+\end{lstlisting}
+
+\subsection{5.3 Flatpak (Cenni RHEL 9)}
+
+Per applicazioni desktop isolate su RHEL 9, Flatpak permette di gestire repository remoti e installazioni per-utente o di sistema (\texttt{flatpak remote-add}, \texttt{flatpak search}, \texttt{flatpak install}, \texttt{flatpak list}).
+
+\section{6. Trappole d'Esame EX200}
+
+\begin{enumerate}
+  \item **Usare \texttt{chcon} invece di \texttt{semanage fcontext} + \texttt{restorecon}**: se il grader o un aggiornamento esegue \texttt{restorecon}, il contesto impostato con \texttt{chcon} viene sovrascritto e il servizio smette di funzionare.
+  \item **Dimenticare \texttt{(/.*)?} in \texttt{semanage fcontext}**: scrivere \texttt{"/srv/web"} etichetta \textbf{solo la directory}, non i file al suo interno! Usa sempre \texttt{"/srv/web(/.*)?"} e poi \texttt{restorecon -Rv /srv/web}.
+  \item **Dimenticare \texttt{-P} in \texttt{setsebool}**: \texttt{setsebool httpd\_can\_network\_connect on} senza \texttt{-P} svanisce al reboot!
+  \item **Dimenticare \texttt{firewall-cmd --reload}** dopo \texttt{--permanent}, oppure omettere \texttt{--permanent}.
+  \item **Dimenticare \texttt{nmcli connection up <con>}** dopo \texttt{nmcli connection modify}: le modifiche vengono scritte nel keyfile ma non applicate subito (anche se si applicheranno al reboot, meglio testarle subito!).
+  \item **File \texttt{.nmconnection} modificato a mano con permessi errati\textbf{: NetworkManager }ignora completamente** i keyfile che non hanno permessi \texttt{0600} (\texttt{chmod 600}).
+  \item \textbf{Copiare file vs spostare file e contesti SELinux}: \texttt{cp} fa \textbf{ereditare} al file il contesto della directory di destinazione (corretto per \texttt{/var/www/html}); **\texttt{mv} mantiene il contesto originale** (es. \texttt{user\_home\_t} da \texttt{/root}!), causando un \texttt{403 Forbidden} su Apache! Se usi \texttt{mv}, esegui sempre \texttt{restorecon -Rv} sulla destinazione.
+\end{enumerate}
+
+
+\end{document}

@@ -1,0 +1,133 @@
+\documentclass[aspectratio=169,10pt]{beamer}
+\usetheme{Madrid}
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage[italian]{babel}
+\usepackage{lmodern}
+\usepackage{booktabs}
+\usepackage{tabularx}
+\usepackage{array}
+\usepackage{xcolor}
+\usepackage{listings}
+
+\definecolor{navy}{HTML}{0F172A}
+\definecolor{academicblue}{HTML}{1D4ED8}
+\definecolor{tealaccent}{HTML}{0F766E}
+\definecolor{warmorange}{HTML}{C2410C}
+\definecolor{softbg}{HTML}{F1F5F9}
+
+\setbeamercolor{palette primary}{bg=navy,fg=white}
+\setbeamercolor{palette secondary}{bg=academicblue,fg=white}
+\setbeamercolor{palette tertiary}{bg=tealaccent,fg=white}
+\setbeamercolor{structure}{fg=academicblue}
+\setbeamercolor{frametitle}{bg=navy,fg=white}
+\setbeamercolor{title}{bg=navy,fg=white}
+\setbeamercolor{block title}{bg=academicblue,fg=white}
+\setbeamercolor{block body}{bg=softbg,fg=black}
+\setbeamercolor{block title example}{bg=tealaccent,fg=white}
+\setbeamercolor{block title alerted}{bg=warmorange,fg=white}
+\setbeamertemplate{navigation symbols}{}
+
+\lstset{
+    basicstyle=\ttfamily\scriptsize,
+    backgroundcolor=\color{softbg},
+    frame=single,
+    rulecolor=\color{navy!25},
+    breaklines=true,
+    columns=fullflexible
+}
+
+\title[03 RENDERER ARCHITECTURE G --- Lez. 05]{Lezione 05: 05 --- Production Case Studies: AAA Engines \& Cinema VFX}
+\subtitle{Corso Universitario --- 03 RENDERER ARCHITECTURE GEOMETRY AND SHADING}
+\author[Accademia LEARN]{Accademia LEARN}
+\institute[LEARN]{Materiale Didattico Ufficiale}
+\date{A.A. 2026/2027}
+
+\begin{document}
+
+\begin{frame}
+    \titlepage
+\end{frame}
+
+\begin{frame}{Agenda della Lezione 05}
+    \begin{enumerate}
+        \item 1. Unreal Engine 5 (Nanite + Visibility Buffer + VSM + Substrate)
+        \item 2. EA Frostbite (FrameGraph, Clustered Deferred \& Physically Based Lighting)
+        \item 3. id Tech 7 (\textit{DOOM Eternal}) --- Pure Clustered Forward+
+        \item 4. Guerrilla Games Decima Engine (\textit{Horizon Forbidden West})
+        \item 5. Cinema \& VFX LookDev: Pixar RenderMan, OpenPBR \& MaterialX
+    \end{enumerate}
+\end{frame}
+
+\begin{frame}[fragile,allowframebreaks]{Inquadramento e Obiettivi}
+Come si combinano tutte le tecnologie viste nei capitoli 01--04 nei motori di produzione reali? Questo capitolo analizza cinque architetture di riferimento dell'industria dei videogiochi e del cinema.\par\smallskip
+\end{frame}
+
+\begin{frame}[fragile,allowframebreaks]{1. Unreal Engine 5 (Nanite + Visibility Buffer + VSM + Substrate)}
+Unreal Engine 5 rappresenta il cambio di paradigma verso una pipeline \textbf{completamente GPU-driven e orientata al Visibility Buffer}:\par\smallskip
+\begin{itemize}
+  \item **Render Graph (\texttt{FRDGBuilder}):** Ogni pass di UE5 è dichiarato nel Render Dependency Graph; gestisce automaticamente memory aliasing su console (PS5/Xbox Series X) e async compute overlaps (es. Lumen Radiance Cache in parallelo al Base Pass).
+  \item \textbf{Visibility Buffer vs G-Buffer:} Nanite scrive nel \texttt{64-bit Visibility Buffer} e poi esegue un pass di material shading che popola il G-Buffer (o valuta direttamente il nuovo sistema \textbf{Substrate} a strati multi-lobo, equivalente real-time di OpenPBR) eseguendo lo shading \textbf{una sola volta per pixel visibile} (zero overdraw!).
+  \item \textbf{Virtual Shadow Maps (VSM):} Integra direttamente Nanite nel rendering delle pagine 128x128 delle shadow map virtuali, usando lo stesso culling Hi-Z e software rasterizer anche per le ombre.
+\end{itemize}
+\end{frame}
+
+\begin{frame}[fragile,allowframebreaks]{2. EA Frostbite (FrameGraph, Clustered Deferred \& Physically Based Lighting)}
+Frostbite (\textit{Battlefield}, \textit{Star Wars Battlefront}, \textit{Dead Space Remake}) ha definito gli standard moderni per l'ingegneria dei motori AAA:\par\smallskip
+\begin{itemize}
+  \item \textbf{FrameGraph Originale:} Nato per gestire centinaia di render pass e decine di configurazioni hardware senza bug di sincronizzazione e risparmiando oltre 500 MB di VRAM tramite aliasing.
+  \item \textbf{Photometric Units Everywhere:} Tutte le luci in Frostbite usano unità fisiche reali (Sole: \texttt{100,000 lux}, cielo coperto: \texttt{10,000 lux}, lampadina: \texttt{1,600 lumen}) accoppiate a una camera fisica (EV100, ISO, Apertura f-stop, Shutter speed). Questo elimina il "tweaking magico" degli artisti quando si passa da interni bui a esterni soleggiati.
+  \item \textbf{Clustered Deferred + Forward Transparents:} Un'unica struttura 3D clusterizzata (\texttt{16x9x24}) alimenta opachi, trasparenti, particelle e volumetric fog.
+\end{itemize}
+\end{frame}
+
+\begin{frame}[fragile,allowframebreaks]{3. id Tech 7 (\textit{DOOM Eternal}) --- Pure Clustered Forward+}
+A differenza della maggioranza dei motori AAA che usano Deferred o Visibility Buffer, \textbf{id Tech 7} dimostra che un \textbf{Forward+ Clustered} puro su Vulkan può girare a \textbf{120--240 FPS} con qualità cinematografica:\par\smallskip
+\begin{itemize}
+  \item \textbf{Nessun G-Buffer pesante:} Riduce drasticamente la bandwidth VRAM. Un leggero Depth Pre-Pass + Normal/Roughness buffer serve per SSAO e Screen-Space Reflections.
+  \item \textbf{Mega-Cluster:} Un singolo compute shader culla in una passata \textbf{luci, decalcomanie (decals) e environment probes} nei cluster 3D.
+  \item \textbf{Zero Shader Permutations Esplosive (Uber-Shader):} Grazie a Vulkan bindless e a un'architettura di shading unificata, id Tech 7 riduce drasticamente gli stall da PSO (Pipeline State Object) compilation.
+  \item \textbf{Virtual Texturing (Clipmaps):} Permette asset con dettagli unici senza limiti di VRAM, streammando pagine di texture solo dove la GPU le richiede.
+\end{itemize}
+\end{frame}
+
+\begin{frame}[fragile,allowframebreaks]{4. Guerrilla Games Decima Engine (\textit{Horizon Forbidden West})}
+Famoso per la densità della vegetazione e dei panorami fotorealistici a 60 FPS:\par\smallskip
+\begin{itemize}
+  \item \textbf{GPU-Driven Culling Gerarchico:} Istanziano milioni di fili d'erba, rocce e foglie tramite compute shader che eseguono frustum culling, distance fade, Hi-Z culling e LOD selection, generando buffer \texttt{MultiDrawIndirect}.
+  \item \textbf{Sub-pixel Foliage \& Alpha-to-Coverage:} Per evitare l'overdraw massiccio delle foglie trasparenti, Decima usa geometria ritagliata strettamente (\textit{tightly fitted cutouts}) e un Visibility Buffer/Deferred ibrido per il fogliame.
+  \item \textbf{Async Compute Aggressive Overlap:} Calcolo delle nuvole volumetriche (Nubis) e culling delle luci vengono sovrapposti al rendering delle shadow map, saturando le Compute Units (CU) lasciate libere dai pass geometry-bound.
+\end{itemize}
+\end{frame}
+
+\begin{frame}[fragile,allowframebreaks]{5. Cinema \& VFX LookDev: Pixar RenderMan, OpenPBR \& MaterialX}
+Nel cinema VFX (Pixar, ILM, Weta FX, Sony Imageworks), il focus non è 16.6 ms per frame ma la \textbf{fedeltà fisica assoluta} e l'\textbf{interoperabilità tra reparti e software} (Maya, Houdini, Katana, Blender, UE5):\par\smallskip
+\par\vspace{4pt}
+{\scriptsize
+\begin{tabularx}{\textwidth}{>{\raggedright\arraybackslash}p{0.24\textwidth} >{\raggedright\arraybackslash}p{0.28\textwidth} >{\raggedright\arraybackslash}X}
+\toprule
+\textbf{Aspetto} & \textbf{Real-Time AAA Engine} & \textbf{Cinema / VFX Pipeline} \\
+\midrule
+\textbf{Standard Materiali} & PBR Metallic-Roughness / UE5 Substrate & \textbf{OpenPBR Surface} / Pixar \texttt{PxrSurface} / \textbf{MaterialX} \\
+\textbf{Texture Layout} & Atlases, Virtual Texturing, BC7/ASTC & \textbf{UDIM} (decine di tile 4K/8K \texttt{.exr} / \texttt{.tx} mipmapped con OpenImageIO) \\
+\textbf{Geometria} & Meshlets / Nanite DAG & \textbf{OpenSubdiv} (Catmull-Clark Subdivision Surfaces) + Micro-polygon Displacement \\
+\textbf{Spazio Colore} & Linear Rec.709 / ACES Filmic & \textbf{ACEScg} (AP1 primaries, scene-referred HDR lineare) \\
+\textbf{Shading} & Cook-Torrance GGX + IBL Split-Sum + LTC & Path-traced multi-layer BSDF + Random-Walk SSS + Spectral / Dispersion \\
+\bottomrule
+\end{tabularx}}
+\par\vspace{4pt}
+\medskip\textbf{\textcolor{academicblue}{Perché OpenPBR + MaterialX + USD stanno unificando Cinema e Giochi}}\par\smallskip
+Con \textbf{OpenUSD} e \textbf{MaterialX}, uno studio di animazione o VFX può creare un asset con shader \textbf{OpenPBR} in Houdini/Maya, renderizzarlo in Arnold/RenderMan per il film e \textbf{importarlo direttamente in Unreal Engine 5} (via Substrate) per Virtual Production in tempo reale (LED Volume / StageCraft) con aspetto visivo quasi identico!\par\smallskip
+\end{frame}
+
+\begin{frame}{Riepilogo e Prossimi Passi}
+    \begin{exampleblock}{Metodo di Studio Universitario}
+        \begin{enumerate}
+            \item Rileggi la \textbf{Dispensa PDF} completa e gli appunti Markdown del capitolo.
+            \item Esegui i laboratori pratici nella cartella \texttt{labs/} del corso.
+            \item Mettiti alla prova con i quesiti in \texttt{exam\_prep/} (se presenti) e consulta i testi in \texttt{BOOKS\_FREE\_PDF/}.
+        \end{enumerate}
+    \end{exampleblock}
+\end{frame}
+
+\end{document}

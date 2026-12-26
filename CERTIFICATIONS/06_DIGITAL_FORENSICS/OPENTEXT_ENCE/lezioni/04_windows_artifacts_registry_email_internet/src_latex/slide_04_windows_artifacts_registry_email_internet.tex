@@ -1,0 +1,238 @@
+\documentclass[aspectratio=169,10pt]{beamer}
+\usetheme{Madrid}
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage[italian]{babel}
+\usepackage{lmodern}
+\usepackage{booktabs}
+\usepackage{tabularx}
+\usepackage{array}
+\usepackage{xcolor}
+\usepackage{listings}
+
+\definecolor{navy}{HTML}{0F172A}
+\definecolor{academicblue}{HTML}{1D4ED8}
+\definecolor{tealaccent}{HTML}{0F766E}
+\definecolor{warmorange}{HTML}{C2410C}
+\definecolor{softbg}{HTML}{F1F5F9}
+
+\setbeamercolor{palette primary}{bg=navy,fg=white}
+\setbeamercolor{palette secondary}{bg=academicblue,fg=white}
+\setbeamercolor{palette tertiary}{bg=tealaccent,fg=white}
+\setbeamercolor{structure}{fg=academicblue}
+\setbeamercolor{frametitle}{bg=navy,fg=white}
+\setbeamercolor{title}{bg=navy,fg=white}
+\setbeamercolor{block title}{bg=academicblue,fg=white}
+\setbeamercolor{block body}{bg=softbg,fg=black}
+\setbeamercolor{block title example}{bg=tealaccent,fg=white}
+\setbeamercolor{block title alerted}{bg=warmorange,fg=white}
+\setbeamertemplate{navigation symbols}{}
+
+\lstset{
+    basicstyle=\ttfamily\scriptsize,
+    backgroundcolor=\color{softbg},
+    frame=single,
+    rulecolor=\color{navy!25},
+    breaklines=true,
+    columns=fullflexible
+}
+
+\title[OPENTEXT ENCE --- Lez. 04]{Lezione 04: Modulo 04 --- Windows Artifacts, Registry, Email \& Internet Artifacts con EnCase}
+\subtitle{Corso Universitario --- OPENTEXT ENCE}
+\author[Accademia LEARN]{Accademia LEARN}
+\institute[LEARN]{Materiale Didattico Ufficiale}
+\date{A.A. 2026/2027}
+
+\begin{document}
+
+\begin{frame}
+    \titlepage
+\end{frame}
+
+\begin{frame}{Agenda della Lezione 04}
+    \begin{enumerate}
+        \item 1. Windows Registry Forensics nel Registry Viewer di EnCase
+        \item 2. Artefatti Windows Critici: LNK, Jump Lists, Recycle Bin ed Event Logs
+        \item 3. Email Forensics in EnCase (\texttt{.pst}, \texttt{.ost}, \texttt{.eml}, \texttt{.mbox})
+        \item 4. Internet \& Browser Artifacts (SQLite \& Cache)
+        \item 5. Conditions, Filters ed EnScripts in EnCase
+        \item 6. Riepilogo Rapido per l'Esame (Modulo 04)
+    \end{enumerate}
+\end{frame}
+
+\begin{frame}[fragile,allowframebreaks]{1. Windows Registry Forensics nel Registry Viewer di EnCase}
+In EnCase, i file Registry hive (header \texttt{regf} = \texttt{72 65 67 66}) sono \textbf{Compound Files}: espandendoli tramite \textit{View File Structure} o l'Evidence Processor, EnCase li monta nel Tree Pane consentendo di esplorare chiavi, valori e soprattutto il \textbf{Last Written Timestamp} di ciascuna chiave (memorizzato in UTC \texttt{FILETIME}).\par\smallskip
+\medskip\textbf{\textcolor{academicblue}{Posizione dei File Hive Principali su Windows}}\par\smallskip
+\par\vspace{4pt}
+{\scriptsize
+\begin{tabularx}{\textwidth}{>{\raggedright\arraybackslash}p{0.24\textwidth} >{\raggedright\arraybackslash}p{0.28\textwidth} >{\raggedright\arraybackslash}X}
+\toprule
+\textbf{Hive} & \textbf{Percorso su Disco} & \textbf{Valore Investigativo Principale} \\
+\midrule
+**\texttt{SYSTEM}** & \texttt{C:\textbackslash{}Windows\textbackslash{}System32\textbackslash{}config\textbackslash{}SYSTEM} & ComputerName, TimeZoneInformation, USBSTOR, MountedDevices, Servizi, Rete \\
+**\texttt{SOFTWARE}** & \texttt{C:\textbackslash{}Windows\textbackslash{}System32\textbackslash{}config\textbackslash{}SOFTWARE} & Versione OS, installazione software, ProfileList (mapping SID -> Utente), Run/RunOnce, NetworkList (Wi-Fi) \\
+**\texttt{SAM}** & \texttt{C:\textbackslash{}Windows\textbackslash{}System32\textbackslash{}config\textbackslash{}SAM} & Account locali, RID, Last Login Time, Password Reset Time, Failed Login Count, gruppi locali \\
+**\texttt{SECURITY}** & \texttt{C:\textbackslash{}Windows\textbackslash{}System32\textbackslash{}config\textbackslash{}SECURITY} & Policy di audit, LSA Secrets \\
+**\texttt{NTUSER.DAT}** & \texttt{C:\textbackslash{}Users\textbackslash{}<User>\textbackslash{}NTUSER.DAT} & Attività specifica utente: RecentDocs, TypedPaths, RunMRU, UserAssist (ROT13!), WordWheelQuery, MountPoints2 \\
+**\texttt{UsrClass.dat}** & \texttt{C:\textbackslash{}Users\textbackslash{}<User>\textbackslash{}AppData\textbackslash{}Local\textbackslash{}Microsoft\textbackslash{}Windows\textbackslash{}UsrClass.dat} & \textbf{ShellBags} (cartelle esplorate, anche su chiavette USB o cartelle poi eliminate!) \\
+**\texttt{Amcache.hve}** & \texttt{C:\textbackslash{}Windows\textbackslash{}AppCompat\textbackslash{}Programs\textbackslash{}Amcache.hve} & Eseguibili presenti/eseguiti sul sistema con hash \textbf{SHA-1} e metadati PE \\
+\bottomrule
+\end{tabularx}}
+\par\vspace{4pt}
+\medskip\textbf{\textcolor{academicblue}{Chiavi di Registro ad Alta Frequenza negli Esami EnCE}}\par\smallskip
+\begin{enumerate}
+  \item \textbf{Identificazione ControlSet Attivo}: \texttt{SYSTEM\textbackslash{}Select} -> valore **\texttt{Current}** (es. \texttt{1} = \texttt{ControlSet001}; \texttt{CurrentControlSet} \textbf{non esiste} su disco nell'hive \texttt{SYSTEM} offline, è un link simbolico a runtime!).
+  \item \textbf{Time Zone del Sistema}: \texttt{SYSTEM\textbackslash{}ControlSet00X\textbackslash{}Control\textbackslash{}TimeZoneInformation} -> \texttt{TimeZoneKeyName}, \texttt{ActiveTimeBias} (minuti rispetto a UTC: es. \texttt{-60} = UTC+1).
+  \item \textbf{Dispositivi USB Collegati (USB Forensics)}: - \texttt{SYSTEM\textbackslash{}ControlSet00X\textbackslash{}Enum\textbackslash{}USBSTOR} -> Vendor, Product, Revision, Serial Number (se il secondo carattere del seriale è \texttt{\&}, il dispositivo non ha un iSerialNumber univoco hardware e Windows ne ha generato uno locale). - \texttt{SYSTEM\textbackslash{}MountedDevices} -> mappa lettera di unità (\texttt{\textbackslash{}DosDevices\textbackslash{}E:}) al Serial Number/Volume GUID. - \texttt{NTUSER.DAT\textbackslash{}Software\textbackslash{}Microsoft\textbackslash{}Windows\textbackslash{}CurrentVersion\textbackslash{}Explorer\textbackslash{}MountPoints2} -> identifica \textbf{quale utente} ha montato il Volume GUID USB. - \texttt{C:\textbackslash{}Windows\textbackslash{}inf\textbackslash{}setupapi.dev.log} -> data/ora di \textbf{prima installazione} del dispositivo USB!
+  \item \textbf{Esecuzione di Programmi da Parte dell'Utente}: - \textbf{UserAssist}: \texttt{NTUSER.DAT\textbackslash{}Software\textbackslash{}Microsoft\textbackslash{}Windows\textbackslash{}CurrentVersion\textbackslash{}Explorer\textbackslash{}UserAssist\textbackslash{}\{CEBFF5CD-ACE2-4F4F-9178-9926F41749EA\}\textbackslash{}Count} --- i nomi dei file sono codificati in \textbf{ROT13} (EnCase li decodifica automaticamente nell'Artifact Parser); contiene conteggio esecuzioni e ultima data/ora di lancio via Explorer GUI. - \textbf{Prefetch}: \texttt{C:\textbackslash{}Windows\textbackslash{}Prefetch\textbackslash{}<EXE>-<HASH>.pf} --- fino a \textbf{8 timestamp} di ultime esecuzioni (Windows 8/10/11), run count, file/directory referenziati dall'eseguibile.
+\end{enumerate}
+\begin{exampleblock}{Nota Accademica}
+\textbf{Trappola d'esame}: In un hive \texttt{SYSTEM} analizzato offline in EnCase, \texttt{CurrentControlSet} \textbf{non è presente}. Devi sempre leggere \texttt{SYSTEM\textbackslash{}Select\textbackslash{}Current} per determinare se esaminare \texttt{ControlSet001} o \texttt{ControlSet002}.
+\end{exampleblock}
+\end{frame}
+
+\begin{frame}[fragile,allowframebreaks]{2. Artefatti Windows Critici: LNK, Jump Lists, Recycle Bin ed Event Logs}
+\medskip\textbf{\textcolor{academicblue}{Windows Shortcut Files (\texttt{.lnk}) e Jump Lists}}\par\smallskip
+\begin{itemize}
+  \item \textbf{Percorso LNK}: \texttt{C:\textbackslash{}Users\textbackslash{}<User>\textbackslash{}AppData\textbackslash{}Roaming\textbackslash{}Microsoft\textbackslash{}Windows\textbackslash{}Recent\textbackslash{}*.lnk}
+  \item \textbf{Percorso Jump Lists}: \texttt{...\textbackslash{}Recent\textbackslash{}AutomaticDestinations\textbackslash{}*.automaticDestinations-ms} (compound OLE2) e \texttt{CustomDestinations}.
+  \item **Dati forensi contenuti in un \texttt{.lnk}** (header \texttt{4C 00 00 00}):
+  \item \textbf{Target File MACB Timestamps} (date del file di destinazione al momento della creazione/aggiornamento del link).
+  \item \textbf{Target File Size} e \textbf{Percorso locale/UNC di rete}.
+  \item \textbf{Volume Serial Number}, Drive Type (Removable/Fixed/Network) e \textbf{Volume Label}.
+  \item \textbf{MachineID (NetBIOS name)} e \textbf{MAC Address} (nel Tracker Data Block) del computer su cui il file risiedeva --- prova fondamentale anche se il file originale o la chiavetta USB non esistono più!
+\end{itemize}
+\medskip\textbf{\textcolor{academicblue}{Windows Recycle Bin (\texttt{\$Recycle.Bin})}}\par\smallskip
+Dalla versione Windows Vista fino a Windows 11, ogni utente ha una sottocartella nominata con il proprio \textbf{SID} (\texttt{C:\textbackslash{}\$Recycle.Bin\textbackslash{}S-1-5-21-...-1001\textbackslash{}}). Quando un file viene cestinato, Windows crea una \textbf{coppia di file} con lo stesso identificatore casuale di 6 caratteri (es. \texttt{XYZ123}):\par\smallskip
+\par\vspace{4pt}
+{\scriptsize
+\begin{tabularx}{\textwidth}{>{\raggedright\arraybackslash}p{0.24\textwidth} >{\raggedright\arraybackslash}p{0.28\textwidth} >{\raggedright\arraybackslash}X}
+\toprule
+\textbf{File} & \textbf{Funzione} & \textbf{Struttura Interna} \\
+\midrule
+**\texttt{\$I<random>.<ext>}** & \textbf{Metadati di eliminazione} & Header versione (\texttt{0x01} Vista-8.1, \texttt{0x02} Win10/11), Original File Size (8 B), \textbf{Deletion Timestamp UTC} (\texttt{FILETIME}, 8 B), Original Path completo (UTF-16LE). \\
+**\texttt{\$R<random>.<ext>}** & \textbf{Contenuto reale del file} & Copia esatta del file originale rinominato. \\
+\bottomrule
+\end{tabularx}}
+\par\vspace{4pt}
+\begin{exampleblock}{Nota Accademica}
+\textbf{Trappola d'esame}: Un file eliminato con **\texttt{Shift + Canc}** (o da una chiavetta USB / share di rete / prompt \texttt{del}) \textbf{NON} passa dal \texttt{\$Recycle.Bin} e quindi \textbf{non} genera file \texttt{\$I}/\texttt{\$R}. Inoltre, se l'utente svuota il Cestino, i file \texttt{\$I} e \texttt{\$R} vengono marcati come eliminati nella \texttt{\$MFT} ma possono spesso essere recuperati finché non sovrascritti!
+\end{exampleblock}
+\medskip\textbf{\textcolor{academicblue}{Windows Event Logs (\texttt{.evtx})}}\par\smallskip
+\begin{itemize}
+  \item \textbf{Percorso}: \texttt{C:\textbackslash{}Windows\textbackslash{}System32\textbackslash{}winevt\textbackslash{}Logs\textbackslash{}*.evtx} (header \texttt{ElfFile\textbackslash{}0}).
+  \item \textbf{Event ID essenziali (Security.evtx)}:
+  \item **\texttt{4624}\textbf{ / }\texttt{4625}\textbf{: Logon riuscito / Logon fallito (verificare }Logon Type**: \texttt{2} = Interactive locale, \texttt{3} = Network/SMB, \texttt{7} = Unlock, \texttt{10} = RemoteInteractive/RDP).
+  \item **\texttt{4634}\textbf{ / }\texttt{4647}**: Logoff.
+  \item **\texttt{4688}**: Creazione nuovo processo (con command line se abilitata).
+  \item **\texttt{4720}\textbf{ / }\texttt{4726}**: Account utente creato / eliminato.
+  \item **\texttt{1102}*\textit{: Audit Log cancellato (}Security log was cleared*) --- indicatore classico di anti-forensics!
+  \item \textbf{System.evtx}: \texttt{6005}/\texttt{6006} (avvio/arresto Event Log Service), \texttt{7045} (nuovo servizio installato).
+\end{itemize}
+\end{frame}
+
+\begin{frame}[fragile,allowframebreaks]{3. Email Forensics in EnCase (\texttt{.pst}, \texttt{.ost}, \texttt{.eml}, \texttt{.mbox})}
+EnCase supporta nativamente l'espansione di archivi email tramite il modulo \textbf{Find Email} / \textbf{Expand Compound Files}:\par\smallskip
+\begin{itemize}
+  \item \textbf{Microsoft Outlook}:
+  \item **\texttt{.pst}*\textit{ (}Personal Storage Table*): archivio locale/POP3/esportazione (header \texttt{!BDN} = \texttt{21 42 44 4E}).
+  \item **\texttt{.ost}*\textit{ (}Offline Storage Table*): cache locale Exchange/Microsoft 365 (stesso header \texttt{!BDN}).
+  \item **\texttt{.msg}**: singolo messaggio esportato (compound OLE2).
+  \item \textbf{Mozilla Thunderbird / Apple Mail}: **\texttt{.mbox}** (testo piatto concatenato separato da \texttt{From }), **\texttt{.eml}** (RFC 5322).
+\end{itemize}
+\medskip\textbf{\textcolor{academicblue}{Analisi degli Header Email (Anti-Spoofing)}}\par\smallskip
+I campi \texttt{From:}, \texttt{To:}, \texttt{Subject:} e \texttt{Date:} possono essere facilmente falsificati dal mittente. L'esaminatore deve sempre analizzare i campi **\texttt{Received:}\textbf{ leggendoli }dal basso verso l'alto** (dal primo server che ha originato l'email fino al server ricevente finale), correlando IP sorgente, \texttt{Message-ID}, e risultati **\texttt{SPF}\textbf{, }\texttt{DKIM}\textbf{ e }\texttt{DMARC}** nell'header \texttt{Authentication-Results}.\par\smallskip
+\end{frame}
+
+\begin{frame}[fragile,allowframebreaks]{4. Internet \& Browser Artifacts (SQLite \& Cache)}
+I browser moderni memorizzano la quasi totalità degli artefatti in database \textbf{SQLite 3} (header \texttt{SQLite format 3\textbackslash{}0}). EnCase offre il parser integrato (\textbf{Internet Artifacts}), ma per l'esame è essenziale conoscere percorsi, tabelle e \textbf{formati timestamp}!\par\smallskip
+\par\vspace{4pt}
+{\scriptsize
+\begin{tabularx}{\textwidth}{>{\raggedright\arraybackslash}p{0.20\textwidth} >{\raggedright\arraybackslash}p{0.22\textwidth} >{\raggedright\arraybackslash}p{0.24\textwidth} >{\raggedright\arraybackslash}X}
+\toprule
+\textbf{Browser} & \textbf{Percorso Profilo (Windows)} & \textbf{Database Chiave} & \textbf{Formato Timestamp} \\
+\midrule
+\textbf{Google Chrome / Edge (Chromium)} & \texttt{C:\textbackslash{}Users\textbackslash{}<User>\textbackslash{}AppData\textbackslash{}Local\textbackslash{}Google\textbackslash{}Chrome\textbackslash{}User Data\textbackslash{}Default\textbackslash{}} & \texttt{History}, \texttt{Cookies}, \texttt{Login Data}, \texttt{Web Data}, \texttt{Bookmarks} (JSON) & \textbf{WebKit / Chrome Epoch}: microsecondi dal \textbf{1\textdegree{} gennaio 1601} UTC \\
+\textbf{Mozilla Firefox} & \texttt{C:\textbackslash{}Users\textbackslash{}<User>\textbackslash{}AppData\textbackslash{}Roaming\textbackslash{}Mozilla\textbackslash{}Firefox\textbackslash{}Profiles\textbackslash{}<id>.default\textbackslash{}} & \texttt{places.sqlite} (History + Bookmarks + Downloads), \texttt{cookies.sqlite}, \texttt{formhistory.sqlite} & \textbf{PRTime}: microsecondi dal \textbf{1\textdegree{} gennaio 1970} UTC \\
+\textbf{Safari (macOS)} & \texttt{\textasciitilde{}/Library/Safari/} & \texttt{History.db}, \texttt{Downloads.plist} & \textbf{Mac Absolute Time}: secondi dal \textbf{1\textdegree{} gennaio 2001} UTC \\
+\textbf{IE / Legacy Edge} & \texttt{C:\textbackslash{}Users\textbackslash{}<User>\textbackslash{}AppData\textbackslash{}Local\textbackslash{}Microsoft\textbackslash{}Windows\textbackslash{}WebCache\textbackslash{}} & \texttt{WebCacheV01.dat} (ESE / JET Blue DB) & Windows \texttt{FILETIME} (100 ns dal 1601) \\
+\bottomrule
+\end{tabularx}}
+\par\vspace{4pt}
+\medskip\textbf{\textcolor{academicblue}{Query SQLite Reali per Analisi Forense Browser (Chrome \texttt{History})}}\par\smallskip
+\begin{lstlisting}
+-- Estrazione cronologia URL visitati con conversione WebKit epoch -> UTC leggibile
+SELECT
+    datetime(v.visit_time / 1000000 - 11644473600, 'unixepoch') AS visit_utc,
+    u.url,
+    u.title,
+    u.visit_count
+FROM visits v
+JOIN urls u ON v.url = u.id
+ORDER BY v.visit_time DESC
+LIMIT 50;
+
+-- Estrazione file scaricati (tabella downloads)
+SELECT
+    datetime(start_time / 1000000 - 11644473600, 'unixepoch') AS start_utc,
+    target_path,
+    tab_url,
+# ...
+\end{lstlisting}
+*(Nota: \texttt{11644473600} è esattamente il numero di secondi tra il 1\textdegree{} gennaio 1601 e il 1\textdegree{} gennaio 1970!)*\par\smallskip
+\begin{exampleblock}{Nota Accademica}
+\textbf{Trappola d'esame}: Un file SQLite può contenere record \textbf{eliminati} ancora recuperabili nei \textit{freelist pages} o nel file companion **WAL (\texttt{-wal})\textbf{ / }Journal (\texttt{-journal})**! Non esaminare mai solo \texttt{History} dimenticando \texttt{History-wal} e \texttt{History-shm}.
+\end{exampleblock}
+\end{frame}
+
+\begin{frame}[fragile,allowframebreaks]{5. Conditions, Filters ed EnScripts in EnCase}
+\medskip\textbf{\textcolor{academicblue}{Conditions vs Filters}}\par\smallskip
+\begin{itemize}
+  \item \textbf{Conditions}: criteri logici costruiti graficamente (o in sintassi EnScript-like) per filtrare gli oggetti nella Table Pane \textbf{senza modificare l'evidenza} (es. \texttt{File Ext = "pdf" AND Logical Size > 100000 AND IsDeleted = true}).
+  \item \textbf{Filters}: condizioni predefinite o salvate riutilizzabili tra casi diversi (es. \textit{Find Alias Signatures}, \textit{Show Only Notable Hash Matches}).
+\end{itemize}
+\medskip\textbf{\textcolor{academicblue}{EnScript (Linguaggio di Scripting di EnCase)}}\par\smallskip
+\textbf{EnScript} è un linguaggio compilato orientato agli oggetti simile a \textbf{C++ / Java} integrato in EnCase, usato per automatizzare parsing, estrazione artefatti, decodifiche custom e creazione automatica di bookmark.\par\smallskip
+\begin{lstlisting}
+// Esempio concettuale di EnScript: trova file con Signature == "Alias" e crea Bookmark
+class MainClass {
+  void Main(CaseClass c) {
+    if (!c) return;
+    BookmarkClass root = new BookmarkClass(c.BookmarkRoot(), "Signature_Alias_Hits", NodeClass::FOLDER);
+    ItemIteratorClass iter(c);
+    while (EntryClass e = iter.GetNextEntry()) {
+      if (e.SignatureResult() == EntryClass::SIG_ALIAS) {
+        Console.WriteLine("Alias trovato: " + e.FullPath() + " [Ext: " + e.Extension() + "]");
+        new BookmarkDataClass(root, e.Name(), 0, e);
+      }
+    }
+  }
+}
+\end{lstlisting}
+\begin{itemize}
+  \item **EnPack (\texttt{.EnPack})**: pacchetto compilato/distribuito di EnScript, moduli o librerie (distribuiti anche via OpenText AppWorks / EnCase App Central).
+\end{itemize}
+\end{frame}
+
+\begin{frame}[fragile,allowframebreaks]{6. Riepilogo Rapido per l'Esame (Modulo 04)}
+\begin{itemize}
+  \item \textbf{Registry offline}: usare \texttt{SYSTEM\textbackslash{}Select\textbackslash{}Current} per sapere quale \texttt{ControlSet00X} è attivo.
+  \item \textbf{UserAssist}: memorizzato in \texttt{NTUSER.DAT}, nomi codificati in \textbf{ROT13}.
+  \item \textbf{Recycle Bin}: \texttt{\$I} = metadati (path originale + data eliminazione UTC); \texttt{\$R} = dati reali; \texttt{Shift+Canc} bypassa il cestino.
+  \item \textbf{Event Log}: \texttt{4624} (logon ok), \texttt{4625} (logon fail), \texttt{1102} (log cleared).
+  \item \textbf{Browser Timestamps}: Chrome/Edge = microsecondi dal 1601; Firefox = microsecondi dal 1970; Safari = secondi dal 2001.
+  \item \textbf{EnScript}: sintassi C++/Java per automazione forense e bookmarking massivo.
+\end{itemize}
+\end{frame}
+
+\begin{frame}{Riepilogo e Prossimi Passi}
+    \begin{exampleblock}{Metodo di Studio Universitario}
+        \begin{enumerate}
+            \item Rileggi la \textbf{Dispensa PDF} completa e gli appunti Markdown del capitolo.
+            \item Esegui i laboratori pratici nella cartella \texttt{labs/} del corso.
+            \item Mettiti alla prova con i quesiti in \texttt{exam\_prep/} (se presenti) e consulta i testi in \texttt{BOOKS\_FREE\_PDF/}.
+        \end{enumerate}
+    \end{exampleblock}
+\end{frame}
+
+\end{document}

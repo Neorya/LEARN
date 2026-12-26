@@ -1,0 +1,486 @@
+\documentclass[aspectratio=169,10pt]{beamer}
+\usetheme{Madrid}
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage[italian]{babel}
+\usepackage{lmodern}
+\usepackage{booktabs}
+\usepackage{tabularx}
+\usepackage{array}
+\usepackage{xcolor}
+\usepackage{listings}
+
+\definecolor{navy}{HTML}{0F172A}
+\definecolor{academicblue}{HTML}{1D4ED8}
+\definecolor{tealaccent}{HTML}{0F766E}
+\definecolor{warmorange}{HTML}{C2410C}
+\definecolor{softbg}{HTML}{F1F5F9}
+
+\setbeamercolor{palette primary}{bg=navy,fg=white}
+\setbeamercolor{palette secondary}{bg=academicblue,fg=white}
+\setbeamercolor{palette tertiary}{bg=tealaccent,fg=white}
+\setbeamercolor{structure}{fg=academicblue}
+\setbeamercolor{frametitle}{bg=navy,fg=white}
+\setbeamercolor{title}{bg=navy,fg=white}
+\setbeamercolor{block title}{bg=academicblue,fg=white}
+\setbeamercolor{block body}{bg=softbg,fg=black}
+\setbeamercolor{block title example}{bg=tealaccent,fg=white}
+\setbeamercolor{block title alerted}{bg=warmorange,fg=white}
+\setbeamertemplate{navigation symbols}{}
+
+\lstset{
+    basicstyle=\ttfamily\scriptsize,
+    backgroundcolor=\color{softbg},
+    frame=single,
+    rulecolor=\color{navy!25},
+    breaklines=true,
+    columns=fullflexible
+}
+
+\title[WINDOWS SERVER HYBRID AZ80 --- Lez. 06]{Lezione 06: Deep Dive Tecnico Avanzato e Scenari d'Esame --- AZ-800 \& AZ-801}
+\subtitle{Corso Universitario --- WINDOWS SERVER HYBRID AZ800 AZ801}
+\author[Accademia LEARN]{Accademia LEARN}
+\institute[LEARN]{Materiale Didattico Ufficiale}
+\date{A.A. 2026/2027}
+
+\begin{document}
+
+\begin{frame}
+    \titlepage
+\end{frame}
+
+\begin{frame}{Agenda della Lezione 06}
+    \begin{enumerate}
+        \item 1. Internals di Protocollo e Architetture (Diagrammi ASCII)
+        \item 2. Sintassi CLI Esatta e File di Configurazione Completi
+        \item 3. Matrici Decisionali Definitive ("Quando usare X vs Y")
+        \item 4. Edge-Case e Trappole d'Esame Avanzate (AZ-800 \& AZ-801)
+        \item 5. Playbook Operativi di Troubleshooting Passo-Passo
+    \end{enumerate}
+\end{frame}
+
+\begin{frame}[fragile,allowframebreaks]{Inquadramento e Obiettivi}
+Questo documento integra i Capitoli 01--05 con \textbf{internals di protocollo}, \textbf{diagrammi architetturali ASCII}, \textbf{sintassi CLI/PowerShell/JSON/XML esatte}, \textbf{matrici decisionali complete}, \textbf{edge-case ad alta difficoltà} e \textbf{playbook operativi di troubleshooting} mirati ai case study e alle domande \textit{Performance-Based / Active Screen} degli esami \textbf{AZ-800} e \textbf{AZ-801}.\par\smallskip
+\end{frame}
+
+\begin{frame}[fragile,allowframebreaks]{1. Internals di Protocollo e Architetture (Diagrammi ASCII)}
+\medskip\textbf{\textcolor{academicblue}{1.1 Active Directory: DC Locator, Replica Multi-Master (USN/UTDV) e Kerberos S4U}}\par\smallskip
+\medskip\textbf{\textcolor{academicblue}{Flusso DC Locator (Come un client trova il Domain Controller ottimale)}}\par\smallskip
+\begin{lstlisting}
+Client (10.20.5.42)
+  
+   1. DNS SRV Query: _ldap._tcp.dc._msdcs.contoso.com (o _sites.<CachedSite>)
+       > DNS Server restituisce lista DC (Priority/Weight) -> es. DC01, DC02
+  
+   2. CLDAP Ping (UDP 389, filtro Netlogon) verso DC01
+       > DC01 confronta IP client (10.20.5.42) con CN=Subnets,CN=Sites,CN=Configuration
+            Risposta CLDAP: ClientSiteName = "Site-Milan", DcSiteName = "Site-Rome"
+  
+   3. Se ClientSiteName != DcSiteName:
+       > Client esegue nuova DNS SRV Query:
+            _ldap._tcp.Site-Milan._sites.dc._msdcs.contoso.com
+            > Contatta MIL-DC01 (CLDAP Ping -> Match! Cache Site in Registry)
+  
+   4. Autenticazione Kerberos (TCP/UDP 88) + LDAP Bind (TCP 389 / 636)
+\end{lstlisting}
+\begin{exampleblock}{Nota Accademica}
+\textbf{Dettaglio d'esame:} Se una subnet IP aziendale \textbf{non} è definita in \textit{AD Sites and Services}, i client finiscono nel sito casuale del primo DC che risponde (generando traffico WAN e logon lenti). Verificare sempre il log \texttt{\%SystemRoot\%\textbackslash{}debug\textbackslash{}netlogon.log} per eventi \texttt{NO\_CLIENT\_SITE}.
+\end{exampleblock}
+\medskip\textbf{\textcolor{academicblue}{Internals della Replica AD DS: USN, InvocationID, HWMV e UTDV}}\par\smallskip
+Ogni Domain Controller mantiene un contatore locale monotono a 64 bit chiamato \textbf{USN (Update Sequence Number)} (\texttt{uSNChanged} su ogni oggetto modificato). Gli USN \textbf{non sono sincronizzati tra DC diversi}; per tracciare cosa è già stato replicato senza loop, AD DS usa tre metadati chiave:\par\smallskip
+\begin{itemize}
+  \item **\texttt{invocationId}:** GUID univoco dell'istanza del database \texttt{ntds.dit} di un DC. Cambia ogni volta che il DC viene ripristinato da un backup System State (o tramite \textbf{VM-GenerationID} su Hyper-V) per prevenire \textbf{USN Rollback}.
+  \item \textbf{High-Watermark Vector (HWMV):} Tabella per-partner (\texttt{repadmin /showrepl}) che registra l'ultimo USN ricevuto direttamente dal partner diretto.
+  \item \textbf{Up-to-Dateness Vector (UTDV):} Tabella per-partizione (\texttt{repadmin /showutdvec}) che registra l'USN più alto conosciuto per \textbf{ogni DC della foresta} (anche transitivo), impedendo la propagazione ridondante in topologie ad anello.
+  \item \textbf{Tombstone Lifetime (TSL) vs AD Recycle Bin:}
+  \item Default TSL (foreste create su WS 2003 SP1+): \textbf{180 giorni}. Un DC offline per > TSL non può più replicare (\textbf{Error 8614}) per evitare la reintroduzione di \textit{lingering objects}.
+  \item Con \textbf{AD Recycle Bin} abilitato (\texttt{Enable-ADOptionalFeature}), un oggetto eliminato passa prima in stato \textbf{Deleted} (\texttt{msDS-DeletedObjectLifetime}, default 180 giorni --- ripristinabile con tutti gli attributi e appartenenze ai gruppi tramite \texttt{Restore-ADObject}), poi in stato \textbf{Recycled} (tombstone, attributi rimossi) per altri \texttt{tombstoneLifetime} giorni prima della garbage collection definitiva.
+\end{itemize}
+\medskip\textbf{\textcolor{academicblue}{Kerberos Delegation: KCD (\texttt{S4U2Self}/\texttt{S4U2Proxy}) vs RBCD}}\par\smallskip
+\begin{lstlisting}
+[1] Constrained Delegation (KCD) -- Configurata sul FRONT-END (WEB01$)
+    Attributo AD su WEB01$: msDS-AllowedToDelegateTo = MSSQLSvc/SQL01.contoso.com:1433
+    Richiede: Domain Admin (SeEnableDelegationPrivilege) | Ambito: Stesso Dominio
+
+    Utente (TGS per HTTP/WEB01)> WEB01$
+                                        (S4U2Proxy: presenta TGS utente + proprio TGT)
+                                       
+                                     KDC (DC)  verifica WEB01$.msDS-AllowedToDelegateTo
+                                        (rilascia TGS per MSSQLSvc/SQL01 a nome Utente)
+                                       
+                                     WEB01$ (TGS Utente)> SQL01$
+
+[2] Resource-Based Constrained Delegation (RBCD) -- Configurata sul BACK-END (SQL01$)
+    Attributo AD su SQL01$: msDS-AllowedToActOnBehalfOfOtherIdentity = SID(WEB01$)
+    Richiede: Owner dell'oggetto SQL01$ (NO Domain Admin!) | Ambito: Cross-Domain / Cross-Forest
+\end{lstlisting}
+\medskip\textbf{\textcolor{academicblue}{1.2 Hybrid Identity Internals: PHS, Seamless SSO e Entra Connect Cloud Sync}}\par\smallskip
+\begin{lstlisting}
+Password Hash Sync (PHS) -- Catena Crittografica (la password in chiaro NON lascia mai AD)
+
+ AD DS (ntds.dit)            unicodePwd = MD4(UTF16-LE(password))  [NT Hash]
+
+               DC Replication API (MS-DRSR: GetNCChanges) ogni 2 minuti
+              
+
+ Entra Connect Sync Server   Converte NT Hash -> esadecimale -> aggiunge Salt random (10 byte)
+                             Applica PBKDF2-HMAC-SHA256 (1.000 iterazioni) -> Hash-of-Hash
+
+               HTTPS TLS 1.2 (TCP 443)
+              
+
+ Microsoft Entra ID          Memorizza (Salt + PBKDF2-SHA256(NT Hash))
+\end{lstlisting}
+\begin{itemize}
+  \item \textbf{Cicli di sincronizzazione Microsoft Entra Connect Sync:}
+  \item \textbf{Object Delta Sync:} ogni \textbf{30 minuti} (\texttt{Get-ADSyncScheduler}, forzabile con \texttt{Start-ADSyncSyncCycle -PolicyType Delta}).
+  \item \textbf{Password Hash Sync:} ogni \textbf{2 minuti} (indipendente dal ciclo oggetti di 30 minuti!).
+  \item \textbf{Staging Mode:} Il server esegue Import e Synchronization ma \textbf{sopprime l'Export} verso Entra ID e AD DS; permette failover manuale rapido (\texttt{Set-ADSyncScheduler -SyncCycleEnabled \$true} dopo disabilitazione Staging Mode dal wizard).
+  \item \textbf{Seamless Single Sign-On (Seamless SSO):} Crea un account computer in AD DS chiamato **\texttt{AZUREADSSOACC\$}*\textit{ la cui chiave di decrittazione Kerberos è condivisa con Microsoft Entra ID. I browser intranet (tramite GPO }Site to Zone Assignment List*: \texttt{https://autologon.microsoftazuread-sso.com} in zona \textit{Intranet Locale = 1}) inviano automaticamente un ticket Kerberos a Entra ID senza prompt password. \textbf{Best practice sicurezza:} Ruotare la chiave Kerberos di \texttt{AZUREADSSOACC\$} ogni 30 giorni tramite \texttt{Update-AzureADSSOForest}.
+\end{itemize}
+\medskip\textbf{\textcolor{academicblue}{1.3 WSFC Heartbeat, Quorum Dynamic Weight e Storage Replica Write Path}}\par\smallskip
+\medskip\textbf{\textcolor{academicblue}{Soglie Heartbeat WSFC (Default Windows Server 2016/2019/2022)}}\par\smallskip
+\par\vspace{4pt}
+{\scriptsize
+\begin{tabularx}{\textwidth}{>{\raggedright\arraybackslash}p{0.20\textwidth} >{\raggedright\arraybackslash}p{0.22\textwidth} >{\raggedright\arraybackslash}p{0.24\textwidth} >{\raggedright\arraybackslash}X}
+\toprule
+\textbf{Parametro Cluster} & \textbf{Default Same-Subnet} & \textbf{Default Cross-Subnet (Stretch Cluster)} & \textbf{Significato Operativo} \\
+\midrule
+**\texttt{SameSubnetDelay} / \texttt{CrossSubnetDelay}** & \texttt{1000 ms} (1 sec) & \texttt{1000 ms} (1 sec) & Intervallo tra pacchetti heartbeat UDP 3343 \\
+**\texttt{SameSubnetThreshold} / \texttt{CrossSubnetThreshold}** & \texttt{10} heartbeat & \texttt{20} heartbeat & Heartbeat mancati prima di dichiarare il nodo \texttt{Down} \\
+\textbf{Tempo totale prima di eviction} & \textbf{10 secondi} & \textbf{20 secondi} & Su VM Azure / Stretch Cluster spesso alzato a 20--40s per tollerare micro-jitter \\
+\bottomrule
+\end{tabularx}}
+\par\vspace{4pt}
+\begin{exampleblock}{Nota Accademica}
+\textbf{Comandi di tuning:} \texttt{(Get-Cluster).CrossSubnetThreshold = 20} e \texttt{(Get-Cluster).SameSubnetThreshold = 10} (su Azure VMWSFC Microsoft raccomanda \texttt{SameSubnetThreshold = 20} o \texttt{40} per tollerare host freeze durante manutenzione Azure).
+\end{exampleblock}
+\medskip\textbf{\textcolor{academicblue}{Storage Replica: Percorso di Scrittura Sincrona vs Asincrona}}\par\smallskip
+\begin{lstlisting}
+[MODO SINCRONO -- RPO = 0 | RTT <= 5 ms | Stretch Cluster Automatic Failover]
+App 1. Write> Volume Dati (Sito A) 2. Log> Log Volume A
+                                                        
+                                              3. SMB 3.0 (TCP 445)
+                                                        
+App <6. ACK Volume Dati (Sito A) <5. ACK Log Volume B (Sito B)
+                                                        
+                                              4. Flush su Volume Dati B (background)
+
+[MODO ASINCRONO -- RPO > 0 | Qualsiasi RTT WAN | Failover Manuale]
+App 1. Write> Volume Dati (Sito A) 2. Log> Log Volume A
+App <3. ACK immediato!                                  (Replica differita)
+                                                        
+                                                   Log Volume B > Volume Dati B
+\end{lstlisting}
+\medskip\textbf{\textcolor{academicblue}{CSV: Modalità di Accesso I/O}}\par\smallskip
+\begin{enumerate}
+  \item \textbf{Direct I/O (Ottimale):} Ogni nodo scrive/legge direttamente sui blocchi del LUN condiviso (SAN/iSCSI/FC/SMB3); solo i metadati NTFS/ReFS passano dal \textit{Coordinator Node}.
+  \item \textbf{File System Redirected Mode:} Attivo temporaneamente durante backup VSS, chkdsk o operazioni su file system (es. Data Deduplication / BitLocker su ReFS in certe configurazioni). Tutto l'I/O passa attraverso il Coordinator Node via rete cluster.
+  \item \textbf{Block-Level Redirected Access (Degradato):} Un nodo ha perso la connettività diretta SAN/storage; l'I/O viene incapsulato via SMB 3.0 sulla rete cluster verso il Coordinator Node (verifica con \texttt{Get-ClusterSharedVolumeState}).
+\end{enumerate}
+\medskip\textbf{\textcolor{academicblue}{1.4 Azure Arc (\texttt{azcmagent}) \& Azure Monitor Agent (AMA) Pipeline}}\par\smallskip
+\begin{lstlisting}
+Windows Server On-Premises (Azure Arc-enabled)
+ himds (Hybrid Instance Metadata Service) -> HTTP localhost:40342 (Managed Identity Token)
+ gc_service (Guest Configuration)         -> Azure Policy Audit / Remediation OS
+ extension_service                        -> Gestisce AzureMonitorWindowsAgent (AMA)
+                                                
+                                                
+                                     Data Collection Rule (DCR)
+                                      DataSources: WindowsEventLogs (XPath!) + PerfCounters
+                                      TransformKql (opzionale: filtra/arricchisce in ingestione)
+                                      Destinations: Log Analytics Workspace (HTTPS 443)
+\end{lstlisting}
+\end{frame}
+
+\begin{frame}[fragile,allowframebreaks]{2. Sintassi CLI Esatta e File di Configurazione Completi}
+\medskip\textbf{\textcolor{academicblue}{2.1 Data Collection Rule (DCR) JSON con Filtro XPath per AZ-801}}\par\smallskip
+Per raccogliere \textbf{solo} eventi critici di sicurezza (\texttt{4625}, \texttt{4740}, \texttt{4720}, \texttt{4688}) e contatori CPU/RAM su server Azure Arc minimizzando i costi Log Analytics:\par\smallskip
+\begin{lstlisting}
+{
+  "location": "westeurope",
+  "properties": {
+    "description": "DCR-AZ801-SecurityAndPerf-Hybrid",
+    "dataSources": {
+      "windowsEventLogs": [
+        {
+          "name": "secEventsCritical",
+          "streams": ["Microsoft-SecurityEvent"],
+          "xPathQueries": [
+            "Security!*[System[(EventID=4625 or EventID=4740 or EventID=4720 or EventID=4688)]]"
+          ]
+        },
+        {
+          "name": "clusterAndDfsrErrors",
+          "streams": ["Microsoft-Event"],
+# ...
+\end{lstlisting}
+**Deployment e associazione tramite Azure CLI (\texttt{az}):**\par\smallskip
+\begin{lstlisting}
+# 1. Creazione della DCR dal file JSON
+az monitor data-collection rule create \
+  --name "DCR-AZ801-SecurityAndPerf" \
+  --resource-group "RG-Monitor" \
+  --location "westeurope" \
+  --rule-file "/tmp/dcr_az801.json"
+
+# 2. Associazione della DCR a un server Windows Azure Arc-enabled
+az monitor data-collection rule association create \
+  --name "assoc-fs01-dcr" \
+  --rule-id "/subscriptions/<SUB_ID>/resourceGroups/RG-Monitor/providers/Microsoft.Insights/dataCollec...
+  --resource "/subscriptions/<SUB_ID>/resourceGroups/RG-Hybrid/providers/Microsoft.HybridCompute/machi...
+\end{lstlisting}
+\medskip\textbf{\textcolor{academicblue}{2.2 Windows LAPS Completo (Schema, Encryption AD DS, DSRM Backup)}}\par\smallskip
+\begin{lstlisting}
+# 1. Estensione Schema AD (eseguire una sola volta come Schema Admin)
+Import-Module LAPS
+Update-LapsADSchema
+
+# 2. Autorizzare i computer nella OU "OU=Servers,DC=contoso,DC=com" a salvare la propria password
+Set-LapsADComputerSelfPermission -Identity "OU=Servers,DC=contoso,DC=com"
+
+# 3. Delegare la lettura della password crittografata (e il reset) al gruppo AD "Tier1_Admins"
+Set-LapsADReadPasswordPermission -Identity "OU=Servers,DC=contoso,DC=com" -AllowedPrincipals "CONTOSO\...
+Set-LapsADResetPasswordPermission -Identity "OU=Servers,DC=contoso,DC=com" -AllowedPrincipals "CONTOSO...
+
+# 4. Autorizzare i Domain Controller al backup automatico della password DSRM (in OU Domain Controllers)
+Set-LapsADComputerSelfPermission -Identity "OU=Domain Controllers,DC=contoso,DC=com"
+
+# 5. Recupero password decifrata (richiede DFL >= 2016 per AD DS Password Encryption)
+Get-LapsADPassword -Identity "FS01" -AsPlainText
+# ...
+\end{lstlisting}
+\begin{exampleblock}{Nota Accademica}
+\textbf{Chiavi di Registro GPO Windows LAPS} (\texttt{HKLM\textbackslash{}SOFTWARE\textbackslash{}Microsoft\textbackslash{}Windows\textbackslash{}CurrentVersion\textbackslash{}Policies\textbackslash{}LAPS}):\\ - \texttt{BackupDirectory} = \texttt{2} (Active Directory) oppure \texttt{1} (Microsoft Entra ID)\\ - \texttt{ADPasswordEncryptionEnabled} = \texttt{1} (abilita crittografia DPAPI-NG su \texttt{msLAPS-EncryptedPassword})\\ - \texttt{ADBackupDSRMPassword} = \texttt{1} (solo su GPO collegata a \texttt{OU=Domain Controllers})\\ - \texttt{PasswordComplexity} = \texttt{4} (maiuscole + minuscole + numeri + simboli), \texttt{PasswordLength} = \texttt{16}, \texttt{PasswordAgeDays} = \texttt{30}
+\end{exampleblock}
+\medskip\textbf{\textcolor{academicblue}{2.3 WDAC (Windows Defender Application Control) --- Generazione, Merge e Deployment}}\par\smallskip
+\begin{lstlisting}
+# 1. Creare una policy base da un server di riferimento ("Golden Image") basata su Publisher/FilePubli...
+New-CIPolicy -Level FilePublisher -Fallback Hash -FilePath "C:\WDAC\BasePolicy.xml" -UserPEs
+
+# 2. Abilitare Audit Mode (Option 3) durante il test iniziale e Unsigned System Integrity (rimuovere i...
+Set-RuleOption -FilePath "C:\WDAC\BasePolicy.xml" -Option 3   # Enabled:Audit Mode
+Set-RuleOption -FilePath "C:\WDAC\BasePolicy.xml" -Option 0   # Enabled:UMCI (User Mode Code Integrity)
+
+# 3. Generare policy supplementare dagli eventi di Audit (CodeIntegrity/Operational Event ID 3076)
+New-CIPolicy -Audit -Level Publisher -Fallback Hash -FilePath "C:\WDAC\AuditAddons.xml" -UserPEs
+Merge-CIPolicy -PolicyPaths "C:\WDAC\BasePolicy.xml","C:\WDAC\AuditAddons.xml" -OutputFilePath "C:\WDA...
+
+# 4. Rimuovere Audit Mode (passare a Enforce) e convertire in binario .cip
+Set-RuleOption -FilePath "C:\WDAC\MergedPolicy.xml" -Option 3 -Delete
+ConvertFrom-CIPolicy -XmlFilePath "C:\WDAC\MergedPolicy.xml" -BinaryFilePath "C:\WDAC\{PolicyGUID}.cip"
+
+# 5. Applicazione immediata su Windows Server 2022 (senza riavvio per policy multiple)
+# ...
+\end{lstlisting}
+\medskip\textbf{\textcolor{academicblue}{2.4 Storage Replica \& Stretch Cluster --- Sintassi Completa}}\par\smallskip
+\begin{lstlisting}
+# 1. Test topologia, latenza RTT (<= 5 ms per sync) e throughput PRIMA del deployment
+Test-SRTopology -SourceComputerName "NODE-A1" -SourceVolumeName "F:" -SourceLogVolumeName "L:" `
+    -DestinationComputerName "NODE-B1" -DestinationVolumeName "F:" -DestinationLogVolumeName "L:" `
+    -DurationInMinutes 5 -ResultPath "C:\Temp\SRReport"
+
+# 2. Creazione partnership sincrona Server-to-Server o Cluster-to-Cluster
+New-SRPartnership -SourceComputerName "NODE-A1" -SourceRGName "RG-SiteA" `
+    -SourceVolumeName "F:" -SourceLogVolumeName "L:" `
+    -DestinationComputerName "NODE-B1" -DestinationRGName "RG-SiteB" `
+    -DestinationVolumeName "F:" -DestinationLogVolumeName "L:" `
+    -ReplicationMode Synchronous -LogSizeInBytes 8GB
+
+# 3. Verifica stato replica (InitialBlockCopy -> ContinuouslyReplicating)
+Get-SRGroup -ComputerName "NODE-A1" | Select-Object Name, ReplicationStatus, ReplicationMode
+Get-SRPartnership | Select-Object SourceComputerName, DestinationComputerName, ReplicationMode
+
+# ...
+\end{lstlisting}
+\end{frame}
+
+\begin{frame}[fragile,allowframebreaks]{3. Matrici Decisionali Definitive ("Quando usare X vs Y")}
+\medskip\textbf{\textcolor{academicblue}{3.1 Identità Ibrida e AD DS su Azure}}\par\smallskip
+\par\vspace{4pt}
+{\scriptsize
+\begin{tabularx}{\textwidth}{>{\raggedright\arraybackslash}p{0.24\textwidth} >{\raggedright\arraybackslash}p{0.28\textwidth} >{\raggedright\arraybackslash}X}
+\toprule
+\textbf{Requisito dello Scenario d'Esame} & \textbf{Soluzione Corretta} & \textbf{Perché scartare le alternative} \\
+\midrule
+Due foreste AD on-prem \textbf{isolate senza routing/trust} verso un solo tenant Entra ID & \textbf{Entra Connect Cloud Sync} & Entra Connect Sync classico richiede connettività diretta verso tutti i DC delle foreste. \\
+\textbf{Device Writeback} o filtri attributi complessi su foresta >150.000 oggetti & \textbf{Entra Connect Sync} (con 2\textdegree{} server in \textit{Staging Mode}) & Cloud Sync ha limiti su alcuni scenari Device Writeback / custom sync rules. \\
+App legacy in Azure necessita \textbf{LDAP/Kerberos/NTLM} senza gestire OS/patching DC & \textbf{Microsoft Entra Domain Services} & AD DS su Azure VM richiede gestione OS, backup e patching; Entra ID nativo non parla LDAP/Kerberos. \\
+App in Azure richiede \textbf{estensione Schema AD}, \textbf{Domain Admin} o \textbf{two-way trust} con on-prem & \textbf{AD DS su Azure VM (IaaS)} & Entra Domain Services blocca Schema Admin, Domain Admin e two-way forest trust. \\
+Validazione password real-time contro AD (logon hours) senza esporre AD FS in DMZ & \textbf{Pass-Through Authentication (PTA)} (+ PHS backup) & PHS non applica logon hours; AD FS richiede farm complessa + WAP in DMZ. \\
+\bottomrule
+\end{tabularx}}
+\par\vspace{4pt}
+\medskip\textbf{\textcolor{academicblue}{3.2 Storage, File Services e Migrazione Dati}}\par\smallskip
+\par\vspace{4pt}
+{\scriptsize
+\begin{tabularx}{\textwidth}{>{\raggedright\arraybackslash}p{0.24\textwidth} >{\raggedright\arraybackslash}p{0.28\textwidth} >{\raggedright\arraybackslash}X}
+\toprule
+\textbf{Requisito dello Scenario d'Esame} & \textbf{Soluzione Corretta} & \textbf{Perché scartare le alternative} \\
+\midrule
+Migrare File Server WS 2012 R2 -> WS 2022 \textbf{mantenendo stesso nome UNC e IP} & \textbf{Storage Migration Service (SMS)} con Cutover & Robocopy/Azure File Sync non trasferiscono identità AD e IP del vecchio server. \\
+Trasformare File Server di sede in \textbf{cache locale} di una Azure File Share liberando disco & \textbf{Azure File Sync} con \textbf{Cloud Tiering} & DFS-R replica tutto in locale senza liberare spazio; SMS è una migrazione one-shot. \\
+File Server HA per \textbf{VHDX Hyper-V} o \textbf{database SQL Server} (Active-Active) & \textbf{Scale-Out File Server (SOFS)} su CSV & General-Use File Server è Active-Passive e non ottimizzato per SMB Transparent Failover su VHDX. \\
+File Server HA per \textbf{home folder utenti} con \textbf{FSRM Quotas / File Screening} & \textbf{File Server for General Use} (Active-Passive) & SOFS \textbf{non supporta} FSRM, DFS-R né Data Deduplication per workload generici. \\
+Replica storage a livello di blocco con \textbf{RPO = 0} tra due siti a \textbf{3 ms RTT} & \textbf{Storage Replica (Sincrona)} in Stretch Cluster & DFS-R è a livello di file e asincrono; Hyper-V Replica ha RPO minimo 30s. \\
+\bottomrule
+\end{tabularx}}
+\par\vspace{4pt}
+\medskip\textbf{\textcolor{academicblue}{3.3 Sicurezza, Hardening e Delega}}\par\smallskip
+\par\vspace{4pt}
+{\scriptsize
+\begin{tabularx}{\textwidth}{>{\raggedright\arraybackslash}p{0.24\textwidth} >{\raggedright\arraybackslash}p{0.28\textwidth} >{\raggedright\arraybackslash}X}
+\toprule
+\textbf{Requisito dello Scenario d'Esame} & \textbf{Soluzione Corretta} & \textbf{Perché scartare le alternative} \\
+\midrule
+Bloccare \textbf{driver kernel non firmati} e impedire bypass anche da \textbf{Local Administrator} & \textbf{WDAC (Windows Defender Application Control)} & AppLocker opera in user-mode ed è aggirabile da Local Admin. \\
+Consentire \texttt{powershell.exe} a \texttt{Admins} ma bloccarlo al gruppo AD \texttt{HelpDesk} & \textbf{AppLocker} & WDAC si applica machine-wide e non supporta regole per utente/gruppo. \\
+Delegare solo 2 cmdlet su un server senza concedere \texttt{Local Administrator} & \textbf{Just Enough Administration (JEA)} & GPO/RBAC standard concedono troppi privilegi; PAW non delega singoli cmdlet. \\
+Kerberos delegation \textbf{cross-domain} senza privilegi \texttt{Domain Admin} & \textbf{Resource-Based Constrained Delegation (RBCD)} & KCD classica richiede \texttt{Domain Admin} e non funziona cross-domain. \\
+\textbf{JIT VM Access} + \textbf{File Integrity Monitoring (FIM)} su VM Azure / Arc & \textbf{Defender for Servers Plan 2} & Plan 1 include solo Defender for Endpoint (EDR) e Vulnerability Management. \\
+\bottomrule
+\end{tabularx}}
+\par\vspace{4pt}
+\medskip\textbf{\textcolor{academicblue}{3.4 Backup, Disaster Recovery e Monitoraggio}}\par\smallskip
+\par\vspace{4pt}
+{\scriptsize
+\begin{tabularx}{\textwidth}{>{\raggedright\arraybackslash}p{0.24\textwidth} >{\raggedright\arraybackslash}p{0.28\textwidth} >{\raggedright\arraybackslash}X}
+\toprule
+\textbf{Requisito dello Scenario d'Esame} & \textbf{Soluzione Corretta} & \textbf{Perché scartare le alternative} \\
+\midrule
+Backup application-aware di \textbf{SQL Server on-prem} o \textbf{BMR} con copia locale + Azure & \textbf{MABS (Microsoft Azure Backup Server)} & MARS Agent supporta solo file, cartelle e System State (NO SQL, NO VM, NO BMR). \\
+Replica DR verso Azure di VM \textbf{Hyper-V} senza installare agenti nei guest & \textbf{ASR} con \textbf{ASR Provider} sugli host Hyper-V & Mobility Service è richiesto solo per VMware e server fisici. \\
+Discovery/Assessment \textbf{Performance-based} di VM VMware/Hyper-V verso Azure & \textbf{Azure Migrate} (Appliance agentless) & ASR fa DR/failover, non esegue sizing assessment basato su performance storiche. \\
+Raccogliere \textbf{solo Event ID 4625/4740} da server Azure Arc minimizzando costi & \textbf{Azure Monitor Agent (AMA)} + \textbf{DCR (XPath)} & MMA è deprecato e non filtra per singolo Event ID lato agente. \\
+\bottomrule
+\end{tabularx}}
+\par\vspace{4pt}
+\end{frame}
+
+\begin{frame}[fragile,allowframebreaks]{4. Edge-Case e Trappole d'Esame Avanzate (AZ-800 \& AZ-801)}
+\begin{enumerate}
+  \item **JEA \texttt{RunAsVirtualAccount} e accesso a risorse di rete remote (Double-Hop):** Un Virtual Account locale (\texttt{WinRM Virtual Users\textbackslash{}...}) viene autenticato sulla rete usando l'\textbf{account computer} del server JEA (\texttt{SERVER01\$}), \textbf{non} le credenziali dell'operatore. Se lo script dentro l'endpoint JEA deve interrogare AD DS o un altro server con un'identità di dominio dedicata, occorre configurare **\texttt{GroupManagedServiceAccount}** nel file \texttt{.pssc} (al posto di \texttt{RunAsVirtualAccount})!
+  \item **Clonazione VM con Azure Arc (\texttt{azcmagent}) già installato:** Se si clona una VM Windows con \texttt{azcmagent} già connesso senza eseguire \texttt{azcmagent disconnect} prima del Sysprep, le macchine clonate condividono lo stesso \textbf{Resource ID} e \textbf{Managed Identity} sovrascrivendosi a vicenda in Azure.
+  \item \textbf{Windows LAPS su RODC:} Windows LAPS \textbf{non supporta} il backup della password DSRM sui Read-Only Domain Controller (RODC) perché l'RODC non può scrivere direttamente in \texttt{ntds.dit}.
+  \item **Rotazione della password \texttt{krbtgt} in caso di compromissione AD (Golden Ticket):** Per invalidare tutti i TGT esistenti occorre reimpostare la password dell'account \texttt{krbtgt} \textbf{due volte} (perché AD DS mantiene la password corrente \texttt{n} e la precedente \texttt{n-1}), attendendo almeno \textbf{10 ore} (durata massima di un TGT standard) e verificando la replica completa tra le due rotazioni.
+  \item \textbf{SID Filtering sui Forest Trust durante migrazione ADMT:} Di default i Forest Trust hanno \textbf{SID Filtering} abilitato (che rimuove i SID di altri domini dal token di sicurezza, rendendo inutile \texttt{sIDHistory}). Per far funzionare \texttt{sIDHistory} cross-forest durante una migrazione ADMT occorre abilitare temporaneamente \texttt{netdom trust <Dest> /domain:<Src> /enablesidhistory:yes}.
+  \item \textbf{Azure File Sync Cloud Tiering + Data Deduplication:} Sono compatibili sullo stesso volume NTFS \textbf{solo da Windows Server 2016/2019/2022 in poi}, ma il Cloud Tiering non è mai supportato su \texttt{C:\textbackslash{}} né su volumi \textbf{ReFS}. Inoltre, se un file è tiered (stub), gli antivirus legacy che leggono l'intero file durante le scansioni possono causare un \textbf{recall storm} (download massivo dal cloud): verificare che l'AV rispetti l'attributo NTFS \texttt{FILE\_ATTRIBUTE\_OFFLINE} / \texttt{O} (\texttt{L} reparse point).
+  \item \textbf{Cluster a 2 nodi + Dynamic Quorum quando il Witness è offline:} Con 2 nodi (1+1) + Cloud Witness (1) = 3 voti. Se il Cloud Witness diventa irraggiungibile per blackout Internet, il cluster resta \textbf{online} (2 voti su 3). Se successivamente \textbf{1 nodo si spegne in modo ordinato} (\textit{graceful shutdown}), Dynamic Quorum rimuove il voto del nodo spento e l'ultimo nodo sopravvive (1 su 1). Se invece il nodo \textbf{crasha improvvisamente} mentre il Witness è offline, il nodo superstite ha solo 1 voto su 3 e \textbf{si spegne} per prevenire Split-Brain!
+  \item \textbf{Azure Extended Network --- Prerequisiti Hyper-V:} L'appliance on-premises di Azure Extended Network richiede un host \textbf{Hyper-V} con almeno due schede/vSwitch (o VLAN) e connettività IP esistente (S2S VPN o ExpressRoute) verso Azure per incapsulare il tunnel \textbf{VXLAN (UDP 4789)}; inoltre non supporta IP sovrapposti con risorse già esistenti nella stessa VNet Azure.
+  \item \textbf{DFS-R Dirty Shutdown (Event ID 2213) su SYSVOL:} Dopo un blackout improvviso di un DC, il database JET di DFS-R può entrare in stato \textit{Dirty Shutdown} bloccando la replica delle GPO (\texttt{Event ID 2213}). Su Windows Server 2012 R2+ l'auto-recovery è attivo di default (\texttt{StopReplicationOnAutoRecovery = 0}), ma se disabilitato occorre eseguire il comando \texttt{wmic /namespace:\textbackslash{}\textbackslash{}root\textbackslash{}microsoftdfs path dfsrVolumeConfig where volumeGuid="<GUID>" call ResumeReplication}.
+\end{enumerate}
+\end{frame}
+
+\begin{frame}[fragile,allowframebreaks]{5. Playbook Operativi di Troubleshooting Passo-Passo}
+\medskip\textbf{\textcolor{academicblue}{Playbook 1 --- Active Directory Replication Failure \& SYSVOL Non Sincronizzato}}\par\smallskip
+\begin{enumerate}
+  \item \textbf{Triage rapido della foresta:}
+\end{enumerate}
+\begin{lstlisting}
+   repadmin /replsummary
+   repadmin /showrepl * /errorsonly
+\end{lstlisting}
+\begin{enumerate}
+  \item \textbf{Classificazione dell'errore:} - \textbf{Error 1722 (RPC Server Unavailable):} Verifica firewall (TCP 135 + porte dinamiche RPC 49152--65535), risoluzione DNS SRV (\texttt{dcdiag /test:DNS}) e servizio \texttt{NTDS} / \texttt{RpcSs}. - \textbf{Error 8453 (Replication access denied):} Permessi mancanti sulla partizione o oggetto computer DC non membro di \texttt{Enterprise Domain Controllers}. - \textbf{Error 8614 (Tombstone Lifetime exceeded) / Event ID 2095 (USN Rollback):} \textbf{Non} forzare la replica con \texttt{allow replication with divergent partner} se non in casi estremi. Procedura corretta: demote forzato (\texttt{Uninstall-ADDSDomainController -ForceRemoval}), \textbf{Metadata Cleanup}, ri-promozione pulita. - **Kerberos Skew (\texttt{KRB\_AP\_ERR\_SKEW}):** Controlla drift orario > 5 min (\texttt{w32tm /monitor}, \texttt{w32tm /query /status}).
+  \item \textbf{Verifica SYSVOL / DFSR e sincronizzazione forzata:}
+\end{enumerate}
+\begin{lstlisting}
+   dfsrmig /getglobalstate
+   dcdiag /test:SysVolCheck /test:Advertising /v
+   repadmin /kcc
+   repadmin /syncall /AdeP
+\end{lstlisting}
+\medskip\textbf{\textcolor{academicblue}{Playbook 2 --- WSFC Quorum Loss (Disaster Recovery Force Quorum) \& CSV Redirected}}\par\smallskip
+\begin{enumerate}
+  \item \textbf{Scenario:} Un Stretch Cluster (2 nodi Sito A + 2 nodi Sito B + Witness) ha perso il Sito A \textbf{e} il Witness contemporaneamente. I 2 nodi nel Sito B hanno solo 2 voti su 5 e il servizio \texttt{ClusSvc} non parte.
+  \item **Ripristino forzato del Quorum sul nodo sano del Sito B (\texttt{NODE-B1}):**
+\end{enumerate}
+\begin{lstlisting}
+   # Arresto preventivo del servizio cluster su NODE-B1 (se in stato starting/failed)
+   Stop-Service -Name ClusSvc -Force
+
+   # Avvio forzato del nodo ignorando la mancanza di maggioranza (Force Quorum)
+   Start-ClusterNode -Name "NODE-B1" -FixQuorum
+
+   # Impostazione temporanea a 0 dei voti dei nodi morti del Sito A per stabilizzare il quorum
+   (Get-ClusterNode -Name "NODE-A1").NodeWeight = 0
+   (Get-ClusterNode -Name "NODE-A2").NodeWeight = 0
+
+   # Avvio normale del secondo nodo del Sito B
+   Start-ClusterNode -Name "NODE-B2"
+\end{lstlisting}
+\begin{enumerate}
+  \item \textbf{Verifica CSV e raccolta log diagnostici:}
+\end{enumerate}
+\begin{lstlisting}
+   Get-ClusterSharedVolumeState | Format-Table Name, Node, StateInfo, FileSystemRedirectedIOReason
+   Get-ClusterLog -Destination "C:\Temp\ClusterLogs" -TimeSpan 60 -UseLocalTime
+\end{lstlisting}
+\medskip\textbf{\textcolor{academicblue}{Playbook 3 --- Azure VM Windows Non Avviabile (BSOD / BCD Corrotto / RDP Irraggiungibile)}}\par\smallskip
+\begin{enumerate}
+  \item \textbf{Ispezione senza downtime:} Nel portale Azure aprire \textbf{Boot Diagnostics -> Screenshot} (identifica BSOD, \texttt{0xc000000f} BCD mancante, o schermata di login bloccata).
+  \item \textbf{Accesso console di emergenza (Serial Console / SAC):}
+\end{enumerate}
+\begin{lstlisting}
+   SAC> cmd
+   SAC> ch -si 1          # Entra nel canale CMD (richiede credenziali Local Admin)
+   C:\> bcdedit /enum all
+   C:\> netsh advfirewall show allprofiles
+\end{lstlisting}
+\begin{enumerate}
+  \item \textbf{Riparazione offline automatizzata del disco OS con Azure VM Repair CLI:}
+\end{enumerate}
+\begin{lstlisting}
+   # 1. Crea una Repair VM temporanea e monta lo snapshot del disco OS guasto come disco dati
+   az vm repair create -g RG-Prod -n VM-Broken --repair-username repairadmin --repair-password 'Comple...
+
+   # 2. Esegue uno script di riparazione integrato (es. win-fix-bcd o win-enable-nested-hyperv)
+   az vm repair run -g RG-Prod -n VM-Broken --run-id win-fix-bcd --run-on-repair --verbose
+
+   # 3. Scambia il disco OS riparato sulla VM originale e rimuove la Repair VM
+   az vm repair restore -g RG-Prod -n VM-Broken --verbose
+\end{lstlisting}
+\medskip\textbf{\textcolor{academicblue}{Playbook 4 --- Azure Arc (\texttt{azcmagent}) Disconnected \& AMA DCR Silenziosa}}\par\smallskip
+\begin{enumerate}
+  \item \textbf{Controllo stato e connettività agente Azure Arc:}
+\end{enumerate}
+\begin{lstlisting}
+   azcmagent show                                    # Verifica Agent Status (Connected vs Disconnecte...
+   azcmagent check --location westeurope             # Verifica TLS 1.2 / Proxy verso *.his.arc.azure....
+   Get-Service himds, GCArcService, ExtensionService
+\end{lstlisting}
+\begin{enumerate}
+  \item \textbf{Verifica Azure Monitor Agent (AMA) e DCR scaricata localmente:} - Controllare la presenza dei file JSON DCR applicati in: \texttt{C:\textbackslash{}Resources\textbackslash{}Directory\textbackslash{}AMADataStore.<ComputerName>\textbackslash{}mcs\textbackslash{}configchunks\textbackslash{}} - Verificare gli errori nell'Event Log: \texttt{Applications and Services Logs -> Microsoft -> AzureMonitorAgent -> Operational}. - Verificare in Log Analytics con KQL:
+\end{enumerate}
+\begin{lstlisting}
+     Heartbeat | where Computer has "FS01" | summarize LastSeen = max(TimeGenerated), Category = any(C...
+\end{lstlisting}
+\medskip\textbf{\textcolor{academicblue}{Playbook 5 --- Kerberos Authentication Failure \& Duplicate SPN}}\par\smallskip
+\begin{lstlisting}
+# 1. Verificare il ticket Kerberos corrente e purgarlo se corrotto/obsoleto
+klist
+klist purge
+klist -li 0x3e7 purge    # Purga i ticket dell'account COMPUTER (SYSTEM) -- utile dopo aggiunta a grup...
+
+# 2. Cercare SPN duplicati nella foresta (causa classica di fallback NTLM o errori Kerberos su SQL/IIS)
+setspn -X -F
+
+# 3. Verificare gli SPN registrati per un servizio specifico
+setspn -L CONTOSO\svc_sql
+
+# 4. Riparare il canale sicuro del computer verso AD DS senza disjoin/rejoin
+Test-ComputerSecureChannel -Repair -Credential (Get-Credential "CONTOSO\Administrator")
+\end{lstlisting}
+\end{frame}
+
+\begin{frame}{Riepilogo e Prossimi Passi}
+    \begin{exampleblock}{Metodo di Studio Universitario}
+        \begin{enumerate}
+            \item Rileggi la \textbf{Dispensa PDF} completa e gli appunti Markdown del capitolo.
+            \item Esegui i laboratori pratici nella cartella \texttt{labs/} del corso.
+            \item Mettiti alla prova con i quesiti in \texttt{exam\_prep/} (se presenti) e consulta i testi in \texttt{BOOKS\_FREE\_PDF/}.
+        \end{enumerate}
+    \end{exampleblock}
+\end{frame}
+
+\end{document}

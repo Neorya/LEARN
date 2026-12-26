@@ -1,0 +1,179 @@
+\documentclass[11pt,a4paper]{article}
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage[italian]{babel}
+\usepackage{lmodern}
+\usepackage[margin=2.0cm, headheight=15pt]{geometry}
+\usepackage{xcolor}
+\usepackage[most]{tcolorbox}
+\usepackage{listings}
+\usepackage{fancyhdr}
+\usepackage{hyperref}
+\usepackage{booktabs}
+\usepackage{tabularx}
+\usepackage{array}
+\usepackage{enumitem}
+
+\definecolor{navy}{HTML}{0F172A}
+\definecolor{academicblue}{HTML}{1D4ED8}
+\definecolor{tealaccent}{HTML}{0F766E}
+\definecolor{warmorange}{HTML}{C2410C}
+\definecolor{dangerred}{HTML}{B91C1C}
+\definecolor{slate}{HTML}{334155}
+\definecolor{codebg}{HTML}{F8FAFC}
+\definecolor{bluebg}{HTML}{EFF6FF}
+\definecolor{tealbg}{HTML}{F0FDFA}
+\definecolor{warnbg}{HTML}{FFF7ED}
+\definecolor{redbg}{HTML}{FEF2F2}
+
+\hypersetup{colorlinks=true, linkcolor=academicblue, urlcolor=tealaccent}
+\lstset{
+    basicstyle=\ttfamily\footnotesize,
+    backgroundcolor=\color{codebg},
+    frame=single,
+    rulecolor=\color{slate!30},
+    breaklines=true,
+    columns=fullflexible,
+    keepspaces=true,
+    xleftmargin=4pt,
+    xrightmargin=4pt
+}
+
+\pagestyle{fancy}\fancyhf{}
+\fancyhead[L]{\textcolor{slate}{\small\textbf{CSA EC COUNCIL --- Lezione 03}}}
+\fancyhead[R]{\textcolor{slate}{\small Modulo 03 --- Incidents, Events \& Logging}}
+\fancyfoot[C]{\textcolor{slate}{\small Accademia LEARN --- Pagina \thepage}}
+\renewcommand{\headrulewidth}{0.4pt}
+
+\newtcolorbox{defbox}[1]{colback=bluebg, colframe=academicblue, fonttitle=\bfseries, title={#1}, arc=3pt, boxrule=0.8pt, breakable}
+\newtcolorbox{profbox}[1]{colback=tealbg, colframe=tealaccent, fonttitle=\bfseries, title={#1}, arc=3pt, boxrule=0.8pt, breakable}
+\newtcolorbox{trapbox}[1]{colback=redbg, colframe=dangerred, fonttitle=\bfseries, title={#1}, arc=3pt, boxrule=0.8pt, breakable}
+
+\setlength{\parskip}{0.5em}
+\setlength{\parindent}{0pt}
+\setlist[itemize]{leftmargin=1.4em, itemsep=2pt, topsep=3pt}
+\setlist[enumerate]{leftmargin=1.6em, itemsep=2pt, topsep=3pt}
+
+\begin{document}
+
+\begin{tcolorbox}[colback=navy, colframe=navy, coltext=white, arc=4pt, boxrule=0pt, top=11pt, bottom=11pt, left=14pt, right=14pt]
+    {\small\texttt{ACCADEMIA LEARN --- CORSO UNIVERSITARIO: CSA EC COUNCIL}}\\[0.25cm]
+    {\LARGE\bfseries Lezione 03: Modulo 03 --- Incidents, Events \& Logging}\\[0.25cm]
+    {\small\textcolor{cyan!70!white}{Dispensa Accademica \LaTeX/PDF $\bullet$ Sorgente: \texttt{docs/03\_incidents\_events\_logging.md}}}
+\end{tcolorbox}
+
+\tableofcontents
+\vspace{0.35cm}
+
+Questo modulo affronta il cuore operativo della visibilità nel SOC: distinguere tra \textit{Event}, \textit{Alert} e \textit{Incident}, progettare una raccolta log affidabile e interpretare le principali sorgenti di telemetria (Windows, Linux e dispositivi di rete).
+
+\section{1. Gerarchia: Event vs Alert vs Incident}
+
+\begin{lstlisting}
+[ Milioni di Raw Events ] ---> (Normalizzazione & Regole) ---> [ Centinaia di Alerts ]
+                                                                         |
+                                                                (Triage & Validazione)
+                                                                         v
+                                                              [ Pochi True Incidents ]
+\end{lstlisting}
+
+\begin{itemize}
+  \item \textbf{Event (Evento):} Qualsiasi occorrenza osservabile in un sistema o rete (es. un login riuscito, una richiesta HTTP, l'avvio di un servizio).
+  \item \textbf{Alert (Allarme):} Notifica generata da uno strumento di sicurezza (SIEM, IDS, EDR) quando uno o più eventi soddisfano una condizione di sospetto.
+  \item \textbf{Incident (Incidente):} Evento o serie di eventi confermati che violano le policy di sicurezza e compromettono Riservatezza, Integrità o Disponibilità (CIA).
+\end{itemize}
+
+\begin{profbox}{Nota Accademica}
+\textbf{Trappola d'esame}: Non tutti gli alert sono incidenti, e non tutti gli eventi sono malevoli. Il compito principale del Tier 1 è proprio filtrare gli alert per confermare i veri incidenti.
+\end{profbox}
+
+\section{2. Architettura di Logging e Best Practice}
+
+Per avere valore investigativo e forense, la pipeline di logging deve garantire:
+
+\begin{enumerate}
+  \item \textbf{Centralizzazione:} Invio immediato dei log verso un collettore centrale o SIEM (per impedire la manomissione locale su un host compromesso).
+  \item \textbf{Sincronizzazione Oraria (NTP):} Tutti i sistemi devono usare la stessa sorgente temporale (preferibilmente UTC) per correlare eventi tra dispositivi diversi.
+  \item \textbf{Integrità e Retention:} Protezione in sola lettura/hashing dei log archiviati e rispetto dei periodi di conservazione normativi (es. PCI-DSS, GDPR, ISO 27001).
+  \item \textbf{Trasporto Sicuro:} Uso di canali cifrati (es. Syslog over TLS su porta \texttt{6514/TCP} anziché \texttt{514/UDP} in chiaro).
+\end{enumerate}
+
+\section{3. Telemetria Windows e Sysmon (Concetti Chiave)}
+
+In ambienti Windows, i log sono organizzati in canali principali: \textbf{Security} (autenticazione, gestione account, accessi), \textbf{System} (servizi, driver, riavvii), \textbf{Application} (errori software) e \textbf{PowerShell / Sysmon} (visibilità avanzata sui processi).
+
+\subsection{Categorie Critiche di Eventi Windows per il SOC}
+
+\par\vspace{4pt}
+{\footnotesize
+\begin{tabularx}{\textwidth}{>{\raggedright\arraybackslash}p{0.24\textwidth} >{\raggedright\arraybackslash}p{0.28\textwidth} >{\raggedright\arraybackslash}X}
+\toprule
+\textbf{Categoria Operativa} & \textbf{Cosa Monitorare} & \textbf{Valore per il Triage} \\
+\midrule
+\textbf{Autenticazione (Logon/Logoff)} & Accessi riusciti (\texttt{4624}) vs falliti (\texttt{4625}), tipo di logon (interattivo, rete, RDP) & Rilevare brute-force, password spraying e movimenti laterali \\
+\textbf{Gestione Account e Servizi} & Creazione account (\texttt{4720}), installazione nuovi servizi (\texttt{4697} / \texttt{7045}) & Individuare meccanismi di persistenza o abusi amministrativi \\
+\textbf{Creazione Processi} & Avvio processi con riga di comando (\texttt{4688}) e integrazione \textbf{Sysmon} (es. creazione processo e connessioni di rete) & Ricostruire la catena padre-figlio (\textit{parent-child process tree}) \\
+\bottomrule
+\end{tabularx}}
+\par\vspace{4pt}
+\begin{profbox}{Nota Accademica}
+\textbf{Trappola d'esame}: Di default, Windows non registra la \textit{command line} completa nei log di creazione processo e non include \textbf{Sysmon} (che va installato e configurato con una policy XML mirata per evitare rumore eccessivo).
+\end{profbox}
+
+\section{4. Logging in Ambiente Linux (Syslog, rsyslog, auditd)}
+
+Linux utilizza storicamente il protocollo \textbf{Syslog} (RFC 5424), basato su \textbf{Facility} (chi genera il log, es. \texttt{auth}, \texttt{kern}, \texttt{daemon}) e \textbf{Severity} (da \texttt{0} Emergency a \texttt{7} Debug).
+
+\subsection{Percorsi Principali e Servizi}
+
+\begin{itemize}
+  \item \texttt{/var/log/auth.log} (Debian/Ubuntu) o \texttt{/var/log/secure} (RHEL/CentOS): autenticazioni SSH, \texttt{sudo}, PAM.
+  \item \texttt{/var/log/syslog} o \texttt{/var/log/messages}: eventi generali di sistema e demoni.
+  \item \texttt{systemd-journald}: log binari strutturati interrogabili via \texttt{journalctl}.
+  \item **\texttt{auditd}:** Framework di auditing del kernel Linux per monitorare modifiche a file critici, chiamate di sistema e comandi privilegiati.
+\end{itemize}
+
+\begin{lstlisting}
+# Consultare eventi di autenticazione recenti tramite journalctl
+journalctl -u ssh --since "1 hour ago" --no-pager
+
+# Verificare regole attive di auditd
+auditctl -l
+
+# Ricercare eventi auditd per chiave personalizzata (es. modifiche a /etc/passwd)
+ausearch -k identity_watch -i
+\end{lstlisting}
+
+\subsection{Esempio di Inoltro Sicuro in \texttt{/etc/rsyslog.d/50-siem.conf}}
+
+\begin{lstlisting}
+# Inoltro log auth e kern verso SIEM centrale via TCP (esempio base)
+auth,authpriv.*,kern.* @@siem.corp.local:6514
+\end{lstlisting}
+
+\section{5. Log di Rete: Firewall, IDS/IPS e Web Proxy}
+
+\par\vspace{4pt}
+{\footnotesize
+\begin{tabularx}{\textwidth}{>{\raggedright\arraybackslash}p{0.24\textwidth} >{\raggedright\arraybackslash}p{0.28\textwidth} >{\raggedright\arraybackslash}X}
+\toprule
+\textbf{Sorgente} & \textbf{Informazioni Principali} & \textbf{Quando è decisiva nel Triage} \\
+\midrule
+\textbf{Firewall} & IP sorgente/destinazione, porte, protocollo, azione (\texttt{ALLOW}/\texttt{DENY}), byte trasferiti & Confermare se una connessione sospetta è stata bloccata o completata \\
+\textbf{IDS / IPS} & Firma o anomalia rilevata, severità, direzione del traffico & Identificare tentativi di sfruttamento o scansioni di rete \\
+\textbf{Web Proxy} & URL completo, metodo HTTP, User-Agent, status code, categoria sito & Analizzare traffico web in uscita, download sospetti e DNS/HTTP anomali \\
+\textbf{DNS Server} & Query risolte, tipi di record, risposte NXDOMAIN & Individuare domini appena registrati o pattern di beacon anomali \\
+\bottomrule
+\end{tabularx}}
+\par\vspace{4pt}
+\section{6. Checklist Rapida Modulo 03}
+
+\begin{itemize}
+  \item [ ] Distinguo correttamente Event, Alert e Incident.
+  \item [ ] So perché la sincronizzazione NTP (UTC) è indispensabile prima di qualsiasi correlazione.
+  \item [ ] Conosco la differenza tra canali Windows (Security, System) e il valore aggiunto di Sysmon.
+  \item [ ] So quali file/strumenti controllare su Linux (\texttt{auth.log}/\texttt{secure}, \texttt{journalctl}, \texttt{auditd}) e quali dati cercare nei log Firewall vs Proxy.
+\end{itemize}
+
+
+\end{document}

@@ -1,0 +1,198 @@
+\documentclass[aspectratio=169,10pt]{beamer}
+\usetheme{Madrid}
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage[italian]{babel}
+\usepackage{lmodern}
+\usepackage{booktabs}
+\usepackage{tabularx}
+\usepackage{array}
+\usepackage{xcolor}
+\usepackage{listings}
+
+\definecolor{navy}{HTML}{0F172A}
+\definecolor{academicblue}{HTML}{1D4ED8}
+\definecolor{tealaccent}{HTML}{0F766E}
+\definecolor{warmorange}{HTML}{C2410C}
+\definecolor{softbg}{HTML}{F1F5F9}
+
+\setbeamercolor{palette primary}{bg=navy,fg=white}
+\setbeamercolor{palette secondary}{bg=academicblue,fg=white}
+\setbeamercolor{palette tertiary}{bg=tealaccent,fg=white}
+\setbeamercolor{structure}{fg=academicblue}
+\setbeamercolor{frametitle}{bg=navy,fg=white}
+\setbeamercolor{title}{bg=navy,fg=white}
+\setbeamercolor{block title}{bg=academicblue,fg=white}
+\setbeamercolor{block body}{bg=softbg,fg=black}
+\setbeamercolor{block title example}{bg=tealaccent,fg=white}
+\setbeamercolor{block title alerted}{bg=warmorange,fg=white}
+\setbeamertemplate{navigation symbols}{}
+
+\lstset{
+    basicstyle=\ttfamily\scriptsize,
+    backgroundcolor=\color{softbg},
+    frame=single,
+    rulecolor=\color{navy!25},
+    breaklines=true,
+    columns=fullflexible
+}
+
+\title[UNREAL ENGINE 5 CPP --- Lez. 03]{Lezione 03: 03 --- Gameplay Ability System (GAS): Attributes, GameplayEffects, GameplayTags \& Prediction}
+\subtitle{Corso Universitario --- UNREAL ENGINE 5 CPP}
+\author[Accademia LEARN]{Accademia LEARN}
+\institute[LEARN]{Materiale Didattico Ufficiale}
+\date{A.A. 2026/2027}
+
+\begin{document}
+
+\begin{frame}
+    \titlepage
+\end{frame}
+
+\begin{frame}{Agenda della Lezione 03}
+    \begin{enumerate}
+        \item 1. Architettura del Gameplay Ability System (\texttt{GameplayAbilities} Plugin)
+        \item 2. \texttt{UAttributeSet} e Ciclo di Modifica degli Attributi
+        \item 3. \texttt{UGameplayEffect} (GE)
+        \item 4. \texttt{UGameplayAbility} (GA), \texttt{FGameplayTag} e Prediction
+        \item 5. Riepilogo Trappole d'Esame (Capitolo 03)
+    \end{enumerate}
+\end{frame}
+
+\begin{frame}[fragile,allowframebreaks]{1. Architettura del Gameplay Ability System (\texttt{GameplayAbilities} Plugin)}
+Il \textbf{Gameplay Ability System (GAS)} è il framework production-grade di Epic Games (usato in \textit{Fortnite}, \textit{Paragon}, \textit{Lyra}) per costruire abilità, attributi RPG, buff/debuff, cooldown, costi e stato di combattimento \textbf{nativamente replicati e con Client-Side Prediction}.\par\smallskip
+\medskip\textbf{\textcolor{academicblue}{Dove Posizionare l'\texttt{UAbilitySystemComponent} (ASC)?}}\par\smallskip
+Domanda \textbf{classicissima} da certificazione e colloquio senior:\par\smallskip
+\begin{enumerate}
+  \item **Su \texttt{ACharacter} (AI / Nemici / Minion)**: quando l'entità non effettua respawn e muore definitivamente. \texttt{OwnerActor = Character}, \texttt{AvatarActor = Character}.
+  \item **Su \texttt{APlayerState} (Giocatori Multiplayer)**: quando il personaggio può morire e fare respawn, ma attributi (XP, Livello, Cooldown, Abilità sbloccate) devono sopravvivere alla distruzione del \texttt{Pawn}! In questo caso: - \texttt{OwnerActor = APlayerState} - \texttt{AvatarActor = ACharacter} - Inizializzato con \texttt{ASC->InitAbilityActorInfo(PlayerState, Character)} in **\texttt{PossessedBy()}\textbf{ (Server) e }\texttt{OnRep\_PlayerState()}** (Client)!
+\end{enumerate}
+\medskip\textbf{\textcolor{academicblue}{Modalità di Replicazione dell'ASC (\texttt{EGameplayEffectReplicationMode})}}\par\smallskip
+\begin{itemize}
+  \item **\texttt{Full}**: replica tutti i \texttt{GameplayEffect} a tutti i client (Singleplayer).
+  \item **\texttt{Mixed}\textbf{ (}Standard per Player Multiplayer**): replica i \texttt{GameplayEffect} completi solo al Client Owner, e solo i \texttt{GameplayTag}/\texttt{GameplayCue} ai Simulated Proxies (risparmia enorme banda!). \textbf{Requisito}: l'\texttt{OwnerActor} (es. \texttt{PlayerState}) deve avere come Owner il \texttt{PlayerController}.
+  \item **\texttt{Minimal}\textbf{ (}Standard per AI/Nemici Multiplayer**): non replica i \texttt{GameplayEffect} a nessuno, solo Attributi, Tag e Cue.
+\end{itemize}
+\end{frame}
+
+\begin{frame}[fragile,allowframebreaks]{2. \texttt{UAttributeSet} e Ciclo di Modifica degli Attributi}
+Un \texttt{UAttributeSet} contiene proprietà di tipo **\texttt{FGameplayAttributeData}**, che memorizza due valori distinti:\par\smallskip
+\begin{itemize}
+  \item **\texttt{BaseValue}**: valore permanente (modificato da \texttt{Instant} GameplayEffects, es. danno permanente agli HP o level-up).
+  \item **\texttt{CurrentValue}**: valore effettivo attuale = \texttt{BaseValue} + tutti i modificatori attivi da \texttt{Duration}/\texttt{Infinite} GameplayEffects (es. buff temporaneo +20\% attacco).
+\end{itemize}
+\begin{lstlisting}
+// HeroAttributeSet.h
+#pragma once
+
+#include "CoreMinimal.h"
+#include "AttributeSet.h"
+#include "AbilitySystemComponent.h"
+#include "HeroAttributeSet.generated.h"
+
+#define ATTRIBUTE_ACCESSORS(ClassName, PropertyName) \
+    GAMEPLAYATTRIBUTE_PROPERTY_GETTER(ClassName, PropertyName) \
+    GAMEPLAYATTRIBUTE_VALUE_GETTER(PropertyName) \
+    GAMEPLAYATTRIBUTE_VALUE_SETTER(PropertyName) \
+    GAMEPLAYATTRIBUTE_VALUE_INITTER(PropertyName)
+
+UCLASS()
+class MYGAME_API UHeroAttributeSet : public UAttributeSet
+# ...
+\end{lstlisting}
+\begin{lstlisting}
+// HeroAttributeSet.cpp (estratti chiave)
+void UHeroAttributeSet::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLifetimeProps) const
+{
+    Super::GetLifetimeReplicatedProps(OutLifetimeProps);
+    // REPNOTIFY_Always e' FONDAMENTALE per permettere al Client-Side Prediction di correggere errori!
+    DOREPLIFETIME_CONDITION_NOTIFY(UHeroAttributeSet, Health, COND_None, REPNOTIFY_Always);
+    DOREPLIFETIME_CONDITION_NOTIFY(UHeroAttributeSet, MaxHealth, COND_None, REPNOTIFY_Always);
+}
+
+void UHeroAttributeSet::OnRep_Health(const FGameplayAttributeData& OldHealth)
+{
+    GAMEPLAYATTRIBUTE_REPNOTIFY(UHeroAttributeSet, Health, OldHealth);
+}
+
+void UHeroAttributeSet::PreAttributeChange(const FGameplayAttribute& Attribute, float& NewValue)
+{
+# ...
+\end{lstlisting}
+\begin{exampleblock}{Nota Accademica}
+**Trappola d'esame (\texttt{PreAttributeChange} vs \texttt{PostGameplayEffectExecute})**:\\ - \texttt{PreAttributeChange} viene chiamato prima che \texttt{CurrentValue} cambi (es. query di un buff): \textbf{usalo SOLO per clamping}, mai per scatenare eventi di gameplay (morte, suoni, danno), perché non modifica il \texttt{BaseValue} e viene chiamato anche durante ricalcoli di aggregatori.\\ - \texttt{PostGameplayEffectExecute} viene chiamato **solo dopo modifiche \texttt{Instant} al \texttt{BaseValue}\textbf{: è qui che devi processare i }Meta-Attributes** (\texttt{IncomingDamage}), fare clamping definitivo di \texttt{Health} e notificare la morte del personaggio!
+\end{exampleblock}
+\end{frame}
+
+\begin{frame}[fragile,allowframebreaks]{3. \texttt{UGameplayEffect} (GE)}
+Un \texttt{UGameplayEffect} è una classe \textbf{data-only} (configurata in Blueprint) che modifica Attributi, applica Tag e scatena Cue.\par\smallskip
+\par\vspace{4pt}
+{\scriptsize
+\begin{tabularx}{\textwidth}{>{\raggedright\arraybackslash}p{0.24\textwidth} >{\raggedright\arraybackslash}p{0.28\textwidth} >{\raggedright\arraybackslash}X}
+\toprule
+\textbf{Duration Policy} & \textbf{Effetto su \texttt{BaseValue} vs \texttt{CurrentValue}} & \textbf{Esempio} \\
+\midrule
+**\texttt{Instant}** & Modifica permanentemente **\texttt{BaseValue}** & Danno da spada, Pozione di cura immediata \\
+**\texttt{Has Duration}** & Modifica temporaneamente **\texttt{CurrentValue}** (poi si rimuove) & Buff +30\% Velocità per 5s, Cooldown abilità \\
+**\texttt{Infinite}** & Modifica **\texttt{CurrentValue}** finché non viene rimosso manualmente & Effetto passivo di un equipaggiamento/armatura \\
+**\texttt{Has Duration} / \texttt{Infinite} + \texttt{Period > 0}** & Applica tick \textbf{periodici} che modificano **\texttt{BaseValue}** (come tanti \texttt{Instant}!) & Veleno (DoT), Rigenerazione Mana al secondo \\
+\bottomrule
+\end{tabularx}}
+\par\vspace{4pt}
+\medskip\textbf{\textcolor{academicblue}{Modifiers vs Execution Calculations (\texttt{UGameplayEffectExecutionCalculation})}}\par\smallskip
+\begin{itemize}
+  \item \textbf{Modifiers}: formule semplici (\texttt{Add}, \texttt{Multiply}, \texttt{Divide}, \texttt{Override}) con scalabili, \texttt{AttributeBased} o \texttt{SetByCaller} (valore passato a runtime tramite \texttt{FGameplayTag}, es. \texttt{Data.Damage}).
+  \item **Execution Calculation (\texttt{UGameplayEffectExecutionCalculation})**: classe C++ per formule complesse che catturano più attributi da Source e Target (es. \texttt{DannoFinale = (AttackPower * CritMultiplier) - TargetArmor}). Nota: le Execution Calculations \textbf{non} supportano Client-Side Prediction!
+\end{itemize}
+\end{frame}
+
+\begin{frame}[fragile,allowframebreaks]{4. \texttt{UGameplayAbility} (GA), \texttt{FGameplayTag} e Prediction}
+\medskip\textbf{\textcolor{academicblue}{Proprietà Chiave di \texttt{UGameplayAbility}}}\par\smallskip
+\begin{itemize}
+  \item \textbf{Instancing Policy}:
+  \item \texttt{InstancedPerActor} (\textbf{più comune}): una sola istanza per Actor, può salvare stato tra attivazioni e usare Ability Tasks.
+  \item \texttt{InstancedPerExecution}: nuova istanza ad ogni attivazione (più costosa, permette attivazioni multiple concorrenti).
+  \item \texttt{NonInstanced}: usa il CDO, massima performance ma zero stato e niente Ability Tasks.
+  \item \textbf{Net Execution Policy}:
+  \item \texttt{LocalPredicted}: il Client attiva subito l'abilità localmente (zero input lag!) e invia la richiesta al Server; se il Server rifiuta, GAS effettua \textbf{rollback} automatico!
+  \item \texttt{ServerOnly} / \texttt{ServerInitiated}: solo il Server può attivarla (es. abilità AI o eventi critici non predicibili).
+  \item \textbf{Ciclo di Vita}: \texttt{CanActivateAbility()} $\rightarrow$ \texttt{ActivateAbility()} $\rightarrow$ \texttt{CommitAbility()} (applica Cost GE e Cooldown GE) $\rightarrow$ \textbf{Ability Tasks} (es. \texttt{UAbilityTask\_PlayMontageAndWait}, \texttt{UAbilityTask\_WaitGameplayEvent}) $\rightarrow$ **\texttt{EndAbility()}** (se dimentichi \texttt{EndAbility()}, l'abilità resta attiva per sempre bloccando se stessa!).
+\end{itemize}
+\medskip\textbf{\textcolor{academicblue}{\texttt{FGameplayTag} e \texttt{FGameplayTagContainer}}}\par\smallskip
+I \textbf{Gameplay Tags} sono etichette gerarchiche separate da punti (es. \texttt{State.Debuff.Stunned}, \texttt{Ability.Attack.Melee}) registrate nel \texttt{GameplayTagsManager} (zero errori di typo, confronto ultra-veloce). Ogni \texttt{UGameplayAbility} gestisce nativamente:\par\smallskip
+\begin{itemize}
+  \item \texttt{AbilityTags}: identifica l'abilità.
+  \item \texttt{ActivationBlockedTags}: impedisce l'attivazione se l'ASC possiede quel tag (es. \texttt{State.Debuff.Stunned}).
+  \item \texttt{CancelAbilitiesWithTag}: cancella abilità attive con quel tag (es. saltare cancella \texttt{Ability.Movement.Crouch}).
+  \item \texttt{ActivationOwnedTags}: concede temporaneamente tag all'ASC finché l'abilità è attiva.
+\end{itemize}
+\end{frame}
+
+\begin{frame}[fragile,allowframebreaks]{5. Riepilogo Trappole d'Esame (Capitolo 03)}
+\par\vspace{4pt}
+{\scriptsize
+\begin{tabularx}{\textwidth}{>{\raggedright\arraybackslash}p{0.24\textwidth} >{\raggedright\arraybackslash}p{0.28\textwidth} >{\raggedright\arraybackslash}X}
+\toprule
+\textbf{Trappola} & \textbf{Comportamento Reale} & \textbf{Soluzione Corretta} \\
+\midrule
+Dimenticare \texttt{REPNOTIFY\_Always} in \texttt{DOREPLIFETIME\_CONDITION\_NOTIFY} su un Attribute & Se il Client predice erroneamente un valore che poi torna uguale al precedente sul Server, \texttt{OnRep} non scatta e il Client resta desincronizzato & Usare sempre **\texttt{REPNOTIFY\_Always}** + \texttt{GAMEPLAYATTRIBUTE\_REPNOTIFY} \\
+Mettere l'ASC sul \texttt{Character} per un player che fa respawn mantenendo cooldown/XP & Alla distruzione del \texttt{Character}, l'ASC e tutti gli attributi vanno persi & Mettere l'ASC su **\texttt{APlayerState}** e chiamare \texttt{InitAbilityActorInfo(PS, Char)} \\
+Dimenticare di chiamare \texttt{EndAbility()} al termine di una \texttt{UGameplayAbility} & L'abilità rimane nello stato attivo impedendo riattivazioni future & Chiamare sempre \texttt{EndAbility()} in tutti i rami di uscita (inclusi \texttt{OnCancelled}/\texttt{OnInterrupted}) \\
+Usare \texttt{PreAttributeChange} per triggerare la morte del personaggio & Viene invocato durante ricalcoli di \texttt{CurrentValue}, non è il punto autorevole per danni permanenti & Usare **\texttt{PostGameplayEffectExecute}** per gestire danni, Meta-Attributes e morte \\
+Usare \texttt{ReplicationMode = Full} su 100 nemici AI in multiplayer & Satura la banda di rete replicando tutti i GE di tutti i nemici a tutti i client & Usare \texttt{Minimal} per AI e \texttt{Mixed} per i Player \\
+\bottomrule
+\end{tabularx}}
+\par\vspace{4pt}
+\end{frame}
+
+\begin{frame}{Riepilogo e Prossimi Passi}
+    \begin{exampleblock}{Metodo di Studio Universitario}
+        \begin{enumerate}
+            \item Rileggi la \textbf{Dispensa PDF} completa e gli appunti Markdown del capitolo.
+            \item Esegui i laboratori pratici nella cartella \texttt{labs/} del corso.
+            \item Mettiti alla prova con i quesiti in \texttt{exam\_prep/} (se presenti) e consulta i testi in \texttt{BOOKS\_FREE\_PDF/}.
+        \end{enumerate}
+    \end{exampleblock}
+\end{frame}
+
+\end{document}

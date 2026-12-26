@@ -1,0 +1,113 @@
+\documentclass[aspectratio=169,10pt]{beamer}
+\usetheme{Madrid}
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage[italian]{babel}
+\usepackage{lmodern}
+\usepackage{booktabs}
+\usepackage{tabularx}
+\usepackage{array}
+\usepackage{xcolor}
+\usepackage{listings}
+
+\definecolor{navy}{HTML}{0F172A}
+\definecolor{academicblue}{HTML}{1D4ED8}
+\definecolor{tealaccent}{HTML}{0F766E}
+\definecolor{warmorange}{HTML}{C2410C}
+\definecolor{softbg}{HTML}{F1F5F9}
+
+\setbeamercolor{palette primary}{bg=navy,fg=white}
+\setbeamercolor{palette secondary}{bg=academicblue,fg=white}
+\setbeamercolor{palette tertiary}{bg=tealaccent,fg=white}
+\setbeamercolor{structure}{fg=academicblue}
+\setbeamercolor{frametitle}{bg=navy,fg=white}
+\setbeamercolor{title}{bg=navy,fg=white}
+\setbeamercolor{block title}{bg=academicblue,fg=white}
+\setbeamercolor{block body}{bg=softbg,fg=black}
+\setbeamercolor{block title example}{bg=tealaccent,fg=white}
+\setbeamercolor{block title alerted}{bg=warmorange,fg=white}
+\setbeamertemplate{navigation symbols}{}
+
+\lstset{
+    basicstyle=\ttfamily\scriptsize,
+    backgroundcolor=\color{softbg},
+    frame=single,
+    rulecolor=\color{navy!25},
+    breaklines=true,
+    columns=fullflexible
+}
+
+\title[04 TERRAFORM --- Lez. 02]{Lezione 02: Modulo 01: Architettura Interna --- Core Engine, Grafo DAG e Provider Plugins (gRPC)}
+\subtitle{Corso Universitario --- 04 TERRAFORM}
+\author[Accademia LEARN]{Accademia LEARN}
+\institute[LEARN]{Materiale Didattico Ufficiale}
+\date{A.A. 2026/2027}
+
+\begin{document}
+
+\begin{frame}
+    \titlepage
+\end{frame}
+
+\begin{frame}{Agenda della Lezione 02}
+    \begin{enumerate}
+        \item 1. L'Architettura Disaccoppiata: Terraform Core vs Provider Plugins
+        \item 2. Come Funziona il Motore DAG (Directed Acyclic Graph) e il Parallelismo
+        \item 3. Sicurezza della Supply Chain: Perché \texttt{.terraform.lock.hcl} va SEMPRE su Git!
+    \end{enumerate}
+\end{frame}
+
+\begin{frame}[fragile,allowframebreaks]{Inquadramento e Obiettivi}
+\begin{exampleblock}{Nota Accademica}
+\textbf{Obiettivo per il System Designer}: Capire come funziona Terraform sotto il cofano: la separazione netta tra \textbf{Terraform Core} e i \textbf{Provider Plugins (via gRPC)}, come l'engine costruisce il \textbf{Directed Acyclic Graph (DAG)} per parallelizzare la creazione dell'infrastruttura nell'ordine esatto, e il ruolo critico di sicurezza del file **\texttt{.terraform.lock.hcl}**.
+\end{exampleblock}
+\end{frame}
+
+\begin{frame}[fragile,allowframebreaks]{1. L'Architettura Disaccoppiata: Terraform Core vs Provider Plugins}
+Terraform non contiene nel proprio binario principale il codice per parlare con AWS, Google Cloud, Azure, Kubernetes o Docker! L'architettura è divisa in \textbf{due processi separati} che comunicano tramite \textbf{gRPC su loopback locale}:\par\smallskip
+\medskip\textbf{\textcolor{academicblue}{Cosa fa \texttt{Terraform Core} vs Cosa fa un \texttt{Provider}}}\par\smallskip
+\begin{enumerate}
+  \item **\texttt{Terraform Core}*\textit{: } Legge e valida i file \texttt{.tf} e i moduli. * Legge il file \texttt{terraform.tfstate} (tramite il \textbf{State Backend}). \textit{ Costruisce il }\textit{Grafo delle Dipendenze (DAG)}\textit{. } Non sa \textit{come} si crea una rete o un server: sa solo \textit{in quale ordine} chiedere ai Provider di eseguire le operazioni CRUD (\texttt{PlanResourceChange}, \texttt{ApplyResourceChange}, \texttt{ReadResource}).
+  \item **\texttt{Provider Plugin}** (scaricato durante \texttt{terraform init} in \texttt{.terraform/providers/}): * È un eseguibile indipendente (es. \texttt{terraform-provider-aws\_v5.70.0}) avviato da Terraform Core come sottoprocesso. * Gestisce l'autenticazione con l'API remota, traduce le operazioni CRUD di Terraform nelle chiamate HTTP/REST specifiche di quel servizio, gestisce i rate-limit e i retry HTTP.
+\end{enumerate}
+\end{frame}
+
+\begin{frame}[fragile,allowframebreaks]{2. Come Funziona il Motore DAG (Directed Acyclic Graph) e il Parallelismo}
+Quando hai un progetto con 100 risorse, come fa Terraform a sapere quali risorse può creare \textbf{contemporaneamente in parallelo} (di default fino a \textbf{10 operazioni simultanee}, configurabile con \texttt{-parallelism=N}) e quali invece devono \textbf{attendere} il completamento di un'altra risorsa?\par\smallskip
+\medskip\textbf{\textcolor{academicblue}{Dipendenze Implicite (Automatiche) vs Dipendenze Esplicite (\texttt{depends\_on})}}\par\smallskip
+\begin{itemize}
+  \item **99\% dei casi: Dipendenza Implicita tramite Riferimento (\texttt{Reference})**: Ogni volta che dentro la Risorsa B usi un attributo della Risorsa A (es. \texttt{network\_id = docker\_network.backend.id}), il parser HCL di Terraform Core traccia automaticamente un \textbf{arco orientato} nel grafo DAG: \$\$\textbackslash{}texttt\{docker\textbackslash{}\_network.backend\} \textbackslash{}longrightarrow \textbackslash{}texttt\{docker\textbackslash{}\_container.api\}\$\$
+\end{itemize}
+Nell'esempio qui sopra:\par\smallskip
+\begin{enumerate}
+  \item Al **Secondo 0 (\texttt{apply})**: Terraform crea \texttt{docker\_network.backend} e \texttt{docker\_volume.pg\_data} \textbf{in parallelo nello stesso istante} (perché non dipendono da nulla!).
+  \item Non appena \texttt{backend} e \texttt{pg\_data} sono pronti, Terraform avvia \texttt{postgres} e \texttt{redis} \textbf{in parallelo}!
+  \item Solo quando sia \texttt{postgres} che \texttt{redis} sono stati creati, Terraform avvia \texttt{api}.
+  \item **Durante \texttt{terraform destroy}, Terraform inverte la direzione di tutte le frecce del DAG!** Elimina prima \texttt{api}, poi in parallelo \texttt{postgres} e \texttt{redis}, e solo alla fine (quando nessun container li sta più usando!) elimina la rete \texttt{backend} e il volume \texttt{pg\_data}!
+\end{enumerate}
+\begin{itemize}
+  \item **1\% dei casi: Dipendenza Esplicita (\texttt{depends\_on})\textbf{: Si usa }solo** quando esiste una dipendenza nascosta a runtime che Terraform non può vedere dai riferimenti HCL (ad esempio: il container \texttt{api} non usa alcun attributo HCL di una regola IAM/Firewall, ma fallisce all'avvio se la regola IAM non è già attiva sul cloud).
+\end{itemize}
+\end{frame}
+
+\begin{frame}[fragile,allowframebreaks]{3. Sicurezza della Supply Chain: Perché \texttt{.terraform.lock.hcl} va SEMPRE su Git!}
+Quando esegui \texttt{terraform init}, Terraform crea due cose nella tua cartella:\par\smallskip
+\begin{enumerate}
+  \item La directory **\texttt{.terraform/}\textbf{ (che contiene i pesanti binari scaricati dei provider, da 100--500 MB) $\rightarrow$ }Questa directory va SEMPRE messa nel \texttt{.gitignore}!**
+  \item Il file **\texttt{.terraform.lock.hcl}\textbf{ $\rightarrow$ }Questo file DEVE SEMPRE essere committato su Git!**
+\end{enumerate}
+\medskip\textbf{\textcolor{academicblue}{Perché \texttt{.terraform.lock.hcl} è vitale per un System Designer?}}\par\smallskip
+Se nel tuo codice scrivi \texttt{version = "\textasciitilde{}> 3.0"}, oggi sul tuo PC \texttt{terraform init} scarica la versione \texttt{3.0.2}. Se non committi \texttt{.terraform.lock.hcl} su Git, tra due settimane la pipeline CI/CD eseguirà \texttt{terraform init} e scaricherà la versione \texttt{3.5.0} appena uscita (che potrebbe contenere un bug o un breaking change!). Inoltre, \texttt{.terraform.lock.hcl} salva gli \textbf{hash crittografici SHA-256} del binario del provider: se un attaccante compromettesse un mirror di download sostituendo il plugin del provider, Terraform rileverebbe la discrepanza dell'hash SHA-256 in \texttt{.terraform.lock.hcl} e \textbf{bloccherebbe immediatamente l'esecuzione}!\par\smallskip
+\end{frame}
+
+\begin{frame}{Riepilogo e Prossimi Passi}
+    \begin{exampleblock}{Metodo di Studio Universitario}
+        \begin{enumerate}
+            \item Rileggi la \textbf{Dispensa PDF} completa e gli appunti Markdown del capitolo.
+            \item Esegui i laboratori pratici nella cartella \texttt{labs/} del corso.
+            \item Mettiti alla prova con i quesiti in \texttt{exam\_prep/} (se presenti) e consulta i testi in \texttt{BOOKS\_FREE\_PDF/}.
+        \end{enumerate}
+    \end{exampleblock}
+\end{frame}
+
+\end{document}

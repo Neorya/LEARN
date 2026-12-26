@@ -1,0 +1,123 @@
+\documentclass[aspectratio=169,10pt]{beamer}
+\usetheme{Madrid}
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage[italian]{babel}
+\usepackage{lmodern}
+\usepackage{booktabs}
+\usepackage{tabularx}
+\usepackage{array}
+\usepackage{xcolor}
+\usepackage{listings}
+
+\definecolor{navy}{HTML}{0F172A}
+\definecolor{academicblue}{HTML}{1D4ED8}
+\definecolor{tealaccent}{HTML}{0F766E}
+\definecolor{warmorange}{HTML}{C2410C}
+\definecolor{softbg}{HTML}{F1F5F9}
+
+\setbeamercolor{palette primary}{bg=navy,fg=white}
+\setbeamercolor{palette secondary}{bg=academicblue,fg=white}
+\setbeamercolor{palette tertiary}{bg=tealaccent,fg=white}
+\setbeamercolor{structure}{fg=academicblue}
+\setbeamercolor{frametitle}{bg=navy,fg=white}
+\setbeamercolor{title}{bg=navy,fg=white}
+\setbeamercolor{block title}{bg=academicblue,fg=white}
+\setbeamercolor{block body}{bg=softbg,fg=black}
+\setbeamercolor{block title example}{bg=tealaccent,fg=white}
+\setbeamercolor{block title alerted}{bg=warmorange,fg=white}
+\setbeamertemplate{navigation symbols}{}
+
+\lstset{
+    basicstyle=\ttfamily\scriptsize,
+    backgroundcolor=\color{softbg},
+    frame=single,
+    rulecolor=\color{navy!25},
+    breaklines=true,
+    columns=fullflexible
+}
+
+\title[03 VAGRANT --- Lez. 02]{Lezione 02: Modulo 01: Hypervisor Internals --- Tipo 1 vs Tipo 2, KVM/QEMU/libvirt vs VirtualBox e MicroVMs}
+\subtitle{Corso Universitario --- 03 VAGRANT}
+\author[Accademia LEARN]{Accademia LEARN}
+\institute[LEARN]{Materiale Didattico Ufficiale}
+\date{A.A. 2026/2027}
+
+\begin{document}
+
+\begin{frame}
+    \titlepage
+\end{frame}
+
+\begin{frame}{Agenda della Lezione 02}
+    \begin{enumerate}
+        \item 1. Come Funziona Davvero la Virtualizzazione Hardware (CPU Rings, VT-x/AMD-V, EPT)
+        \item 2. Hypervisor di Tipo 1 (Bare-Metal) vs Tipo 2 (Hosted): Il Caso Speciale di KVM
+        \item 3. VM vs Container vs MicroVM: Quando un System Designer Sceglie una VM?
+    \end{enumerate}
+\end{frame}
+
+\begin{frame}[fragile,allowframebreaks]{Inquadramento e Obiettivi}
+\begin{exampleblock}{Nota Accademica}
+\textbf{Obiettivo per il System Designer}: Capire cosa accade a livello di CPU, MMU (Memory Management Unit) e I/O quando avvii una Macchina Virtuale rispetto a un Container Docker. In questo modulo analizziamo l'architettura degli \textbf{Hypervisor di Tipo 1 e Tipo 2}, il funzionamento di **KVM + QEMU + \texttt{libvirt}\textbf{ nel kernel Linux, la paravirtualizzazione }\texttt{virtio}\textbf{ e il criterio architetturale per scegliere tra }VM tradizionali, MicroVM (Firecracker) e Container**.
+\end{exampleblock}
+\end{frame}
+
+\begin{frame}[fragile,allowframebreaks]{1. Come Funziona Davvero la Virtualizzazione Hardware (CPU Rings, VT-x/AMD-V, EPT)}
+Una CPU moderna (x86\_64 o ARM64) possiede livelli di privilegio hardware (su x86 chiamati \textbf{Protection Rings}, da \texttt{Ring 0} --- il più privilegiato, dove gira il Kernel del sistema operativo --- a \texttt{Ring 3}, dove girano le applicazioni utente).\par\smallskip
+Quando esegui un sistema operativo Guest dentro una Macchina Virtuale, anche il \textbf{Kernel Guest} si aspetta di girare in \texttt{Ring 0} per eseguire istruzioni privilegiate (configurare le tabelle delle pagine di memoria, parlare coi controller PCI, gestire gli interrupt). Come fanno le CPU moderne a eseguire un Kernel Guest isolato a velocità quasi nativa (\textbf{\textasciitilde{}98--99\% della velocità bare-metal})?\par\smallskip
+Grazie a \textbf{tre tecnologie hardware} che un System Designer deve conoscere:\par\smallskip
+\begin{enumerate}
+  \item **Estensioni CPU \texttt{Intel VT-x} / \texttt{AMD-V} (\texttt{VMX Root} vs \texttt{VMX Non-Root})*\textit{: La CPU divide fisicamente la modalità di esecuzione in due mondi: } **\texttt{VMX Root Mode}\textbf{: dove gira l'}Hypervisor (Host)*\textit{. } **\texttt{VMX Non-Root Mode}\textbf{: dove gira la }Macchina Virtuale (Guest)**. Dentro il mondo \texttt{Non-Root}, il Kernel Guest gira felicemente nel \textit{proprio} \texttt{Ring 0} alla massima velocità della CPU fisica! Solo quando il Guest tenta di accedere a una risorsa hardware globale critica si verifica una transizione hardware (**\texttt{VM Exit}**) che passa temporaneamente il controllo all'Hypervisor (\texttt{VMX Root}), il quale emula o valida l'operazione e restituisce il controllo con una **\texttt{VM Entry}**.
+  \item *\textit{SLAT (}Second Level Address Translation* --- Intel \texttt{EPT} / AMD \texttt{RVI})\textbf{: Traduce in hardware (direttamente nella MMU del processore, senza intervento software dell'Hypervisor!) gli indirizzi di memoria }Guest Virtual \$\textbackslash{}rightarrow\$ Guest Physical \$\textbackslash{}rightarrow\$ Host Physical**.
+  \item **Paravirtualizzazione I/O (\texttt{virtio-blk} e \texttt{virtio-net})*\textit{: Se l'Hypervisor dovesse }emulare via software* una vecchia scheda di rete fisica Intel e1000 o un controller SATA fisico, ogni pacchetto di rete causerebbe decine di costosi \texttt{VM Exit}! Con i driver **\texttt{virtio}*\textit{, il Kernel Linux Guest }sa\textit{ di essere una VM e comunica con l'Hypervisor attraverso una coda circolare in memoria condivisa ad altissima velocità (}*\texttt{virtqueue} / \texttt{vhost-net}\textbf{ nel kernel host), raggiungendo throughput di }10--40 Gbps** e centinaia di migliaia di IOPS!
+\end{enumerate}
+\end{frame}
+
+\begin{frame}[fragile,allowframebreaks]{2. Hypervisor di Tipo 1 (Bare-Metal) vs Tipo 2 (Hosted): Il Caso Speciale di KVM}
+\medskip\textbf{\textcolor{academicblue}{L'Architettura di KVM + QEMU + \texttt{libvirt} su Linux (Perché è superiore a VirtualBox)}}\par\smallskip
+Quando sei su un sistema \textbf{Linux}, hai già integrato nel tuo kernel uno degli Hypervisor più potenti del pianeta (lo stesso usato da \textbf{AWS EC2}, \textbf{Google Compute Engine} e \textbf{OpenStack}): *\textit{KVM (}Kernel-based Virtual Machine\textit{)}*!\par\smallskip
+Come lavorano insieme i 3 componenti quando usi Vagrant con il provider **\texttt{vagrant-libvirt}**?\par\smallskip
+\begin{enumerate}
+  \item **\texttt{KVM} (\texttt{/dev/kvm} --- Dentro il Kernel Linux)\textbf{: È un modulo del kernel Linux che trasforma il kernel stesso in un }Hypervisor di Tipo 1**! Gestisce l'esecuzione diretta sulla CPU (\texttt{VT-x}/\texttt{AMD-V}) e la memoria RAM della VM. Ogni vCPU della VM è schedulata dal kernel Linux come un normale thread POSIX!
+  \item **\texttt{QEMU} (In User-Space)**: Fornisce l'emulazione dei dispositivi periferici della VM (BIOS/UEFI, bus PCI, controller \texttt{virtio}, disco \texttt{.qcow2} Copy-on-Write).
+  \item **\texttt{libvirt} (\texttt{libvirtd} API \& CLI \texttt{virsh})**: È il demone di gestione standardizzato che orchestra QEMU/KVM, i bridge di rete virtuali (\texttt{virbr0}), i firewall e i pool di storage. Il plugin **\texttt{vagrant-libvirt}** traduce il tuo \texttt{Vagrantfile} in chiamate API a \texttt{libvirtd}!
+\end{enumerate}
+\medskip\textbf{\textcolor{academicblue}{Confronto per il System Designer: Provider \texttt{libvirt} (KVM) vs \texttt{virtualbox}}}\par\smallskip
+\par\vspace{4pt}
+{\scriptsize
+\begin{tabularx}{\textwidth}{>{\raggedright\arraybackslash}p{0.24\textwidth} >{\raggedright\arraybackslash}p{0.28\textwidth} >{\raggedright\arraybackslash}X}
+\toprule
+\textbf{Criterio} & \textbf{\texttt{libvirt} (KVM + QEMU su Linux)} & \textbf{\texttt{virtualbox} (Cross-Platform)} \\
+\midrule
+\textbf{Performance CPU \& I/O Disco} & \textbf{Eccellente (\textasciitilde{}Nativa)} grazie a \texttt{vhost-net}, \texttt{virtio-blk} e immagini \texttt{.qcow2} Copy-on-Write. & \textbf{Buona}, ma con overhead maggiore su I/O disco e rete rispetto a KVM nativo. \\
+**Avvio Parallelo delle VM (\texttt{vagrant up})** & \textbf{Sì!} Può avviare 4 VM contemporaneamente in parallelo! & \textbf{Sequenziale} (avvia una VM alla volta). \\
+\textbf{Clonazione Disco Base Box} & \textbf{Istantanea (<1 secondo)} tramite backing file Copy-on-Write \texttt{.qcow2}! & Copia l'intero file disco \texttt{.vmdk} (impiega 15--40 secondi per VM). \\
+\textbf{Portabilità tra OS} & \textbf{Solo Linux} (o macOS via conversione QEMU). & \textbf{Universale} (funziona identico su Linux, macOS Intel e Windows). \\
+\bottomrule
+\end{tabularx}}
+\par\vspace{4pt}
+\end{frame}
+
+\begin{frame}[fragile,allowframebreaks]{3. VM vs Container vs MicroVM: Quando un System Designer Sceglie una VM?}
+Se i container Docker sono così veloci e leggeri, \textbf{perché nel 2026 continuiamo a usare le Macchine Virtuali?}\par\smallskip
+Ecco i \textbf{4 scenari architetturali} in cui i container \textbf{non bastano} e devi progettare con Macchine Virtuali (o MicroVM):\par\smallskip
+\begin{enumerate}
+  \item \textbf{Isolamento Multi-Tenant Ostile (Esecuzione di Codice Non Fidato)}: Se progetti una piattaforma che esegue codice scritto dai tuoi clienti (es. AWS Lambda, GitHub Actions Runners, piattaforme di coding online), eseguire due clienti diversi in due container Docker sullo stesso kernel Linux è \textbf{troppo rischioso}: una singola vulnerabilità \textit{zero-day} nelle \textasciitilde{}350 system call del kernel Linux permetterebbe una \textit{Container Escape}. Con una \textbf{VM (o una MicroVM come AWS Firecracker o Kata Containers)}, ogni tenant ha il **proprio Kernel Linux isolato in hardware via \texttt{VT-x}/\texttt{KVM}**.
+  \item \textbf{Test e Tuning a Livello di Kernel, Rete L2/L3 e Storage}: Un container non ha un proprio kernel: non puoi caricare moduli del kernel (\texttt{insmod}), non puoi testare versioni diverse del kernel Linux, non puoi formattare partizioni LVM/ZFS reali o testare il bootstrap di un nodo Kubernetes (\texttt{kubeadm init} con \texttt{swapoff}, \texttt{sysctl}, CNI e CSI). Con \textbf{Vagrant} puoi farlo in totale sicurezza!
+  \item \textbf{Sistemi Operativi Eterogenei}: Un container Linux può girare solo su un kernel Linux. Un Hypervisor può eseguire sullo stesso host una VM FreeBSD (es. firewall pfSense/OPNsense), una VM Windows Server e tre VM Linux con kernel diversi.
+  \item \textbf{Simulazione Fedele di Architetture Bare-Metal / Cloud Ibride}: Prima di applicare un playbook Ansible distruttivo su 20 server di produzione, un System Designer usa Vagrant per tirare su 4 VM identiche alla produzione, testa il playbook Ansible, verifica l'idempotenza e distrugge il laboratorio con \texttt{vagrant destroy -f}.
+\end{enumerate}
+\end{frame}
+
+\begin{frame}{Riepilogo e Prossimi Passi}
+    \begin{exampleblock}{Metodo di Studio Universitario}
+        \begin{enumerate}
+            \item Rileggi la \textbf{Dispensa PDF} completa e gli appunti Markdown del capitolo.
+            \item Esegui i laboratori pratici nella cartella \texttt{labs/} del corso.
+            \item Mettiti alla prova con i quesiti in \texttt{exam\_prep/} (se presenti) e consulta i testi in \texttt{BOOKS\_FREE\_PDF/}.
+        \end{enumerate}
+    \end{exampleblock}
+\end{frame}
+
+\end{document}

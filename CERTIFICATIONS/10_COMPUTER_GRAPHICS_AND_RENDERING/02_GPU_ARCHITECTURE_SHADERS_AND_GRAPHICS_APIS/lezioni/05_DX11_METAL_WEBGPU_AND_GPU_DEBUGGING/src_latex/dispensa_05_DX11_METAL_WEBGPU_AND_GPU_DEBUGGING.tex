@@ -1,0 +1,138 @@
+\documentclass[11pt,a4paper]{article}
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage[italian]{babel}
+\usepackage{lmodern}
+\usepackage[margin=2.0cm, headheight=15pt]{geometry}
+\usepackage{xcolor}
+\usepackage[most]{tcolorbox}
+\usepackage{listings}
+\usepackage{fancyhdr}
+\usepackage{hyperref}
+\usepackage{booktabs}
+\usepackage{tabularx}
+\usepackage{array}
+\usepackage{enumitem}
+
+\definecolor{navy}{HTML}{0F172A}
+\definecolor{academicblue}{HTML}{1D4ED8}
+\definecolor{tealaccent}{HTML}{0F766E}
+\definecolor{warmorange}{HTML}{C2410C}
+\definecolor{dangerred}{HTML}{B91C1C}
+\definecolor{slate}{HTML}{334155}
+\definecolor{codebg}{HTML}{F8FAFC}
+\definecolor{bluebg}{HTML}{EFF6FF}
+\definecolor{tealbg}{HTML}{F0FDFA}
+\definecolor{warnbg}{HTML}{FFF7ED}
+\definecolor{redbg}{HTML}{FEF2F2}
+
+\hypersetup{colorlinks=true, linkcolor=academicblue, urlcolor=tealaccent}
+\lstset{
+    basicstyle=\ttfamily\footnotesize,
+    backgroundcolor=\color{codebg},
+    frame=single,
+    rulecolor=\color{slate!30},
+    breaklines=true,
+    columns=fullflexible,
+    keepspaces=true,
+    xleftmargin=4pt,
+    xrightmargin=4pt
+}
+
+\pagestyle{fancy}\fancyhf{}
+\fancyhead[L]{\textcolor{slate}{\small\textbf{02 GPU ARCHITECTURE SHADERS AND GRAPHICS APIS --- Lezione 05}}}
+\fancyhead[R]{\textcolor{slate}{\small 05 --- DirectX 11, Metal, WebGPU \& GPU Debugging/Profilin...}}
+\fancyfoot[C]{\textcolor{slate}{\small Accademia LEARN --- Pagina \thepage}}
+\renewcommand{\headrulewidth}{0.4pt}
+
+\newtcolorbox{defbox}[1]{colback=bluebg, colframe=academicblue, fonttitle=\bfseries, title={#1}, arc=3pt, boxrule=0.8pt, breakable}
+\newtcolorbox{profbox}[1]{colback=tealbg, colframe=tealaccent, fonttitle=\bfseries, title={#1}, arc=3pt, boxrule=0.8pt, breakable}
+\newtcolorbox{trapbox}[1]{colback=redbg, colframe=dangerred, fonttitle=\bfseries, title={#1}, arc=3pt, boxrule=0.8pt, breakable}
+
+\setlength{\parskip}{0.5em}
+\setlength{\parindent}{0pt}
+\setlist[itemize]{leftmargin=1.4em, itemsep=2pt, topsep=3pt}
+\setlist[enumerate]{leftmargin=1.6em, itemsep=2pt, topsep=3pt}
+
+\begin{document}
+
+\begin{tcolorbox}[colback=navy, colframe=navy, coltext=white, arc=4pt, boxrule=0pt, top=11pt, bottom=11pt, left=14pt, right=14pt]
+    {\small\texttt{ACCADEMIA LEARN --- CORSO UNIVERSITARIO: 02 GPU ARCHITECTURE SHADERS AND GRAPHICS APIS}}\\[0.25cm]
+    {\LARGE\bfseries Lezione 05: 05 --- DirectX 11, Metal, WebGPU \& GPU Debugging/Profiling (RenderDoc, Nsight, PIX, Tracy)}\\[0.25cm]
+    {\small\textcolor{cyan!70!white}{Dispensa Accademica \LaTeX/PDF $\bullet$ Sorgente: \texttt{docs/05\_DX11\_METAL\_WEBGPU\_AND\_GPU\_DEBUGGING.md}}}
+\end{tcolorbox}
+
+\tableofcontents
+\vspace{0.35cm}
+
+\section{1. Confronto Architetturale: DX11, Apple Metal \& WebGPU}
+
+\par\vspace{4pt}
+{\footnotesize
+\begin{tabularx}{\textwidth}{>{\raggedright\arraybackslash}p{0.20\textwidth} >{\raggedright\arraybackslash}p{0.22\textwidth} >{\raggedright\arraybackslash}p{0.24\textwidth} >{\raggedright\arraybackslash}X}
+\toprule
+\textbf{API} & \textbf{Livello Astrazione} & \textbf{Piattaforme} & \textbf{Punti di Forza \& Peculiarità Architetturali} \\
+\midrule
+\textbf{DirectX 11} & Medio-Alto (Implicito) & Windows & API matura, stabile e rapidissima da prototipare. Ha \textit{Deferred Contexts} per multithreading (spesso emulati dal driver), ma nessuna Async Compute reale e sincronizzazione automatica nascosta. \\
+\textbf{Apple Metal 3} & Medio-Basso (Esplicito pulito) & macOS, iOS, iPadOS & API elegantissima e coerente. Su \textbf{Apple Silicon} sfrutta \textbf{Unified Memory} (CPU e GPU condividono la stessa RAM $\rightarrow$ zero copie PCIe!) e architettura \textbf{TBDR} (\textit{Tile-Based Deferred Rendering} con Tile Memory on-chip velocissima e \textit{Imageblocks} per Deferred Shading senza banda RAM). \\
+\textbf{WebGPU} & Moderno Esplicito + Safe & Browser (Chrome/Firefox/Safari) \& Native (\texttt{wgpu}/\texttt{Dawn}) & Successore di WebGL. Supporta \textbf{Compute Shaders}, pipeline precompilate, binding espliciti (\texttt{GPUBindGroup}), linguaggio \textbf{WGSL} memory-safe e traduzione nativa su Vulkan/DX12/Metal. \\
+\textbf{Vulkan 1.3 / DX12} & Massimo Controllo & Cross-platform / Windows+Xbox & Controllo totale su memoria, barriere, Async Compute, Mesh Shaders, Hardware Ray Tracing (\texttt{VK\_KHR\_ray\_tracing\_pipeline} / DXR). \\
+\bottomrule
+\end{tabularx}}
+\par\vspace{4pt}
+\subsection{Architettura IMR vs TBDR (Desktop vs Mobile/Apple Silicon)}
+
+\begin{itemize}
+  \item \textbf{IMR (Immediate Mode Rendering --- NVIDIA/AMD Desktop):} ogni triangolo attraversa subito Vertex $\rightarrow$ Rasterizer $\rightarrow$ Fragment $\rightarrow$ VRAM. Sfrutta enormi cache L2 (fino a 96 MB) e banda VRAM altissima.
+  \item \textbf{TBDR (Tile-Based Deferred Rendering --- Apple Silicon, Adreno, Mali):} prima esegue tutti i Vertex Shader e smista i triangoli in una griglia di \textbf{Tile} (es. 32$\times$32 pixel) in memoria (\textit{Binning Pass}). Poi renderizza una Tile alla volta tenendo Color + Depth completamente nella \textbf{SRAM on-chip} della GPU e scrivendo in RAM una sola volta a fine tile!
+  \item \textbf{Regola d'oro TBDR:} imposta sempre \texttt{LoadAction = Clear} (o \texttt{DontCare}) e \texttt{StoreAction = DontCare} per i Depth Buffer temporanei: eviti inutili trasferimenti RAM $\leftrightarrow$ On-Chip Tile Memory!
+\end{itemize}
+
+\section{2. Debugging Professionale di un Frame: RenderDoc}
+
+\textbf{RenderDoc} è lo strumento open-source indispensabile di ogni Graphics Programmer (supporta Vulkan, DX11, DX12, OpenGL). Cattura l'intera sequenza di comandi GPU di un singolo frame e permette di ispezionare ogni singolo bit.
+
+\subsection{Workflow Sistematico di Analisi di un Frame in RenderDoc}
+
+\subsection{Checklist Forense per i 5 Bug Grafici Più Comuni}
+
+\begin{enumerate}
+  \item \textbf{Schermo completamente nero / triangolo invisibile:} - Controlla \textbf{Mesh Viewer $\rightarrow$ VS Output}: le coordinate sono dentro \$[-w, w]\$? Ci sono \texttt{NaN}? - Controlla \textbf{Pipeline State $\rightarrow$ Rasterizer}: il \textit{Cull Mode} sta scartando il triangolo per winding order invertito? Il \textit{Viewport} ha dimensioni \texttt{(0, 0)}? - Usa \textbf{Pixel History} sul pixel dove dovrebbe apparire l'oggetto: ti dirà esattamente \textit{"Failed Depth Test"}, \textit{"Back-face culled"} o \textit{"Discarded"}!
+  \item \textbf{Texture nera o corrotta:} - Verifica nel \textbf{Texture Viewer} se i dati sono effettivamente arrivati in VRAM. - Controlla i \textbf{Mipmaps}: se usi \texttt{LINEAR\_MIPMAP\_LINEAR} ma hai caricato solo il Mip 0 senza chiamare \texttt{GenerateMipmap}, la texture risulterà nera (incomplete texture)! - In Vulkan, controlla se il Layout della texture è \texttt{SHADER\_READ\_ONLY\_OPTIMAL}.
+  \item \textbf{Colori troppo scuri o slavati:} - Doppio gamma encoding o mancata conversione \texttt{sRGB} $\rightarrow$ Linear! Verifica se il formato della texture Albedo è \texttt{RGBA8\_SRGB} e se lo swapchain fa conversione automatica.
+  \item \textbf{Dati UBO/SSBO sballati:} - Apri il \textbf{Buffer Viewer} in RenderDoc e applica il layout della struct: scoprirai subito un mismatch di padding \texttt{std140} tra C++ e GLSL (\texttt{vec3} allineato a 16 byte)!
+  \item \textbf{Shading errato su un singolo pixel:} - Tasto destro sul pixel nel Texture Viewer $\rightarrow$ \textbf{Debug Pixel}: RenderDoc esegue lo shader riga per riga mostrando il valore di ogni registro (\texttt{N}, \texttt{L}, \texttt{H}, \texttt{uv}, \texttt{dFdx})!
+\end{enumerate}
+
+\section{3. Profiling Hardware: Nsight Graphics, PIX e Tracy}
+
+RenderDoc è un \textbf{debugger di correttezza}, NON un profiler di performance (la sua cattura altera i timing). Per ottimizzare gli FPS si usano profiler hardware:
+
+\subsection{3.1 NVIDIA Nsight Graphics (GPU Trace \& Roofline)}
+
+\begin{itemize}
+  \item \textbf{SOL (Speed-of-Light) \%:} mostra la percentuale di utilizzo di ogni unità hardware (\texttt{SM Compute}, \texttt{VRAM Bandwidth}, \texttt{L1/TEX}, \texttt{ROP}, \texttt{Rasterizer}).
+  \item Se \texttt{VRAM \% > 80\%} e \texttt{SM \% < 30\%} $\rightarrow$ sei \textbf{Memory-Bound} (comprimi i G-Buffer, usa \texttt{FP16}, migliora cache locality/coalescing, usa mipmaps).
+  \item Se \texttt{SM \% > 80\%} e \texttt{VRAM \% < 30\%} $\rightarrow$ sei \textbf{Compute-Bound} (semplifica shader, riduci \texttt{sin}/\texttt{pow}/cicli, usa LUT).
+  \item \textbf{Warp Stall Reasons:} ti dice \textit{perché} i Warp stanno aspettando!
+  \item \texttt{Long Scoreboard} $\rightarrow$ in attesa di letture Texture / VRAM (latenza memoria).
+  \item \texttt{Short Scoreboard} $\rightarrow$ in attesa di Shared Memory / istruzioni speciali (\texttt{SFU}: \texttt{rsqrt}, \texttt{sin}).
+  \item \texttt{Barrier} $\rightarrow$ thread fermi su \texttt{barrier()} (workgroup sbilanciato).
+  \item \texttt{Math Pipe Throttle} $\rightarrow$ ALU saturate.
+\end{itemize}
+
+\subsection{3.2 PIX on Windows (DirectX 12)}
+
+Lo strumento ufficiale Microsoft per DX12/Xbox: offre \textbf{GPU Captures} (stile RenderDoc), \textbf{Timing Captures} (timeline CPU + GPU + Async Compute + Queue waits al microsecondo) e visualizzazione diretta di \textbf{Wave Occupancy} e \textbf{Resource Barriers}.
+
+\subsection{3.3 Tracy Profiler (CPU + GPU Real-Time)}
+
+Profiler open-source a latenza nanosecondo integrabile direttamente nel codice C++ dell'engine:
+
+\begin{itemize}
+  \item Traccia simultaneamente \textbf{CPU Zones} (\texttt{ZoneScoped}), lock contention, allocazioni di memoria e \textbf{GPU Zones} (\texttt{TracyVkZone} / \texttt{TracyD3D12Zone} / \texttt{TracyGpuZone}) tramite query hardware \texttt{vkCmdWriteTimestamp}.
+  \item Ideale per individuare istantaneamente se il frame è \textbf{CPU-Bound} (es. troppe draw call o attesa \texttt{vkWaitForFences}) o \textbf{GPU-Bound}, e per verificare se CPU e GPU lavorano davvero in parallelo (\textit{frame pipelining} con 2 frames-in-flight).
+\end{itemize}
+
+
+\end{document}

@@ -1,0 +1,175 @@
+\documentclass[11pt,a4paper]{article}
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage[italian]{babel}
+\usepackage{lmodern}
+\usepackage[margin=2.0cm, headheight=15pt]{geometry}
+\usepackage{xcolor}
+\usepackage[most]{tcolorbox}
+\usepackage{listings}
+\usepackage{fancyhdr}
+\usepackage{hyperref}
+\usepackage{booktabs}
+\usepackage{tabularx}
+\usepackage{array}
+\usepackage{enumitem}
+
+\definecolor{navy}{HTML}{0F172A}
+\definecolor{academicblue}{HTML}{1D4ED8}
+\definecolor{tealaccent}{HTML}{0F766E}
+\definecolor{warmorange}{HTML}{C2410C}
+\definecolor{dangerred}{HTML}{B91C1C}
+\definecolor{slate}{HTML}{334155}
+\definecolor{codebg}{HTML}{F8FAFC}
+\definecolor{bluebg}{HTML}{EFF6FF}
+\definecolor{tealbg}{HTML}{F0FDFA}
+\definecolor{warnbg}{HTML}{FFF7ED}
+\definecolor{redbg}{HTML}{FEF2F2}
+
+\hypersetup{colorlinks=true, linkcolor=academicblue, urlcolor=tealaccent}
+\lstset{
+    basicstyle=\ttfamily\footnotesize,
+    backgroundcolor=\color{codebg},
+    frame=single,
+    rulecolor=\color{slate!30},
+    breaklines=true,
+    columns=fullflexible,
+    keepspaces=true,
+    xleftmargin=4pt,
+    xrightmargin=4pt
+}
+
+\pagestyle{fancy}\fancyhf{}
+\fancyhead[L]{\textcolor{slate}{\small\textbf{CSA EC COUNCIL --- Lezione 06}}}
+\fancyhead[R]{\textcolor{slate}{\small Modulo 06 --- Incident Response \& Escalation Playbooks}}
+\fancyfoot[C]{\textcolor{slate}{\small Accademia LEARN --- Pagina \thepage}}
+\renewcommand{\headrulewidth}{0.4pt}
+
+\newtcolorbox{defbox}[1]{colback=bluebg, colframe=academicblue, fonttitle=\bfseries, title={#1}, arc=3pt, boxrule=0.8pt, breakable}
+\newtcolorbox{profbox}[1]{colback=tealbg, colframe=tealaccent, fonttitle=\bfseries, title={#1}, arc=3pt, boxrule=0.8pt, breakable}
+\newtcolorbox{trapbox}[1]{colback=redbg, colframe=dangerred, fonttitle=\bfseries, title={#1}, arc=3pt, boxrule=0.8pt, breakable}
+
+\setlength{\parskip}{0.5em}
+\setlength{\parindent}{0pt}
+\setlist[itemize]{leftmargin=1.4em, itemsep=2pt, topsep=3pt}
+\setlist[enumerate]{leftmargin=1.6em, itemsep=2pt, topsep=3pt}
+
+\begin{document}
+
+\begin{tcolorbox}[colback=navy, colframe=navy, coltext=white, arc=4pt, boxrule=0pt, top=11pt, bottom=11pt, left=14pt, right=14pt]
+    {\small\texttt{ACCADEMIA LEARN --- CORSO UNIVERSITARIO: CSA EC COUNCIL}}\\[0.25cm]
+    {\LARGE\bfseries Lezione 06: Modulo 06 --- Incident Response \& Escalation Playbooks}\\[0.25cm]
+    {\small\textcolor{cyan!70!white}{Dispensa Accademica \LaTeX/PDF $\bullet$ Sorgente: \texttt{docs/06\_incident\_response\_escalation.md}}}
+\end{tcolorbox}
+
+\tableofcontents
+\vspace{0.35cm}
+
+Questo modulo copre il ciclo di vita dell'\textbf{Incident Response (IR)}, il triage operativo nel SOC, i playbook di risposta, le regole di escalation tra Tier 1, Tier 2 e CSIRT, e la gestione della documentazione post-incidente.
+
+\section{1. Ciclo di Vita dell'Incident Response (NIST SP 800-61 / EC-Council)}
+
+\begin{lstlisting}
++---------------+    +--------------------------+    +------------------------------+    +------------...
+| 1. Preparation| -> | 2. Detection & Analysis  | -> | 3. Containment, Eradication  | -> | 4. Post-Inc...
+|               |    |    (Triage & Validation) |    |    & Recovery                |    |    Activity...
++---------------+    +--------------------------+    +------------------------------+    +------------...
+        ^                                                                                           |
+        +----------------------------------- Feedback & Tuning -------------------------------------+
+\end{lstlisting}
+
+\begin{enumerate}
+  \item \textbf{Preparation:} Definizione policy, playbook, canali di comunicazione out-of-band, backup testati, accessi e visibilità SIEM/EDR.
+  \item \textbf{Detection \& Analysis:} Identificazione anomalie, triage degli alert, validazione, classificazione di severità e scoping iniziale.
+  \item \textbf{Containment, Eradication \& Recovery:} - \textbf{Containment (Contenimento):} Isolare l'impatto a breve termine (es. quarantena host via EDR, blocco account compromesso) preservando le evidenze. - \textbf{Eradication (Eradicazione):} Rimuovere la causa radice (malware, persistenza, credenziali compromesse, vulnerabilità sfruttata). - \textbf{Recovery (Ripristino):} Riportare i sistemi in produzione da immagini pulite/backup verificati con monitoraggio rafforzato.
+  \item \textbf{Post-Incident Activity:} \textit{Lessons Learned}, aggiornamento playbook/regole SIEM, chiusura formale e reportistica di compliance.
+\end{enumerate}
+
+\begin{profbox}{Nota Accademica}
+\textbf{Trappola d'esame}: Mai spegnere bruscamente (\textit{hard power-off}) un sistema compromesso durante il triage se si vogliono preservare le evidenze volatili in RAM (connessioni attive, processi in memoria). La prima misura di contenimento preferita è l'\textbf{isolamento di rete} (via EDR o VLAN di quarantena).
+\end{profbox}
+
+\section{2. Flusso Operativo di Triage (Tier 1) e Prioritizzazione}
+
+Quando un analista Tier 1 prende in carico un alert dalla coda SIEM, segue una sequenza standard:
+
+\begin{enumerate}
+  \item \textbf{Acknowledge \& Ownership:} Prendere in carico il ticket per rispettare l'MTTA ed evitare lavoro duplicato.
+  \item \textbf{Validazione Iniziale:} Verificare campi chiave (timestamp UTC, asset, utente, sorgente/destinazione, azione bloccata vs consentita).
+  \item \textbf{Arricchimento (Enrichment):} Consultare CMDB (criticità asset), Active Directory (ruolo utente), TIP (reputazione indicatori) e log correlati.
+  \item \textbf{Classificazione (TP / FP / Benign TP):} Determinare se l'attività è legittima o sospetta.
+  \item \textbf{Azione o Escalation:} Applicare contenimento autorizzato da playbook oppure effettuare handover strutturato a Tier 2.
+\end{enumerate}
+
+\subsection{Matrice di Prioritizzazione (Severità vs Criticità Asset)}
+
+\par\vspace{4pt}
+{\footnotesize
+\begin{tabularx}{\textwidth}{>{\raggedright\arraybackslash}p{0.20\textwidth} >{\raggedright\arraybackslash}p{0.22\textwidth} >{\raggedright\arraybackslash}p{0.24\textwidth} >{\raggedright\arraybackslash}X}
+\toprule
+\textbf{Severità Tecnica \textbackslash{} Criticità Asset} & \textbf{Asset Critico (DC, DB, ERP)} & \textbf{Asset Medio (Server Interno)} & \textbf{Asset Basso (Workstation Test)} \\
+\midrule
+\textbf{Alta} & \textbf{P1 --- Critica (Immediata)} & \textbf{P2 --- Alta} & \textbf{P3 --- Media} \\
+\textbf{Media} & \textbf{P2 --- Alta} & \textbf{P3 --- Media} & \textbf{P4 --- Bassa} \\
+\textbf{Bassa} & \textbf{P3 --- Media} & \textbf{P4 --- Bassa} & \textbf{P4 --- Bassa} \\
+\bottomrule
+\end{tabularx}}
+\par\vspace{4pt}
+\section{3. Playbook vs Runbook e Ruolo del SOAR}
+
+\par\vspace{4pt}
+{\footnotesize
+\begin{tabularx}{\textwidth}{>{\raggedright\arraybackslash}p{0.24\textwidth} >{\raggedright\arraybackslash}p{0.28\textwidth} >{\raggedright\arraybackslash}X}
+\toprule
+\textbf{Concetto} & \textbf{Definizione} & \textbf{Esempio nel SOC} \\
+\midrule
+\textbf{Playbook} & Guida strategico-operativa di risposta a una specifica categoria di incidente & \textit{Phishing Response Playbook}, \textit{Ransomware Containment Playbook} \\
+\textbf{Runbook} & Procedura tecnica passo-passo (spesso automatizzabile) per eseguire una singola azione & Procedura per bloccare un utente in AD o isolare un host via console EDR \\
+\textbf{SOAR} & Piattaforma di orchestrazione e automazione che esegue runbook/playbook ripetitivi & Arricchimento automatico di IP/hash su TIP e apertura ticket arricchito \\
+\bottomrule
+\end{tabularx}}
+\par\vspace{4pt}
+\section{4. Escalation e Handover Tier 1 $\rightarrow$ Tier 2}
+
+Un buon handover evita che il Tier 2 debba ripetere l'indagine da zero. Ogni ticket escalato deve includere:
+
+\begin{itemize}
+  \item \textbf{Incident ID e Timestamp (UTC)} dell'evento iniziale e della rilevazione.
+  \item \textbf{Asset e Utenti coinvolti} (hostname, IP, reparto, criticità).
+  \item \textbf{Sommario delle Evidenze:} Log rilevanti allegati, esito dell'arricchimento CTI e correlazioni osservate.
+  \item \textbf{Azioni già intraprese:} Eventuali verifiche con l'utente o blocchi temporanei già applicati.
+  \item \textbf{Domande aperte / Ipotesi iniziale:} Motivo chiaro dell'escalation.
+\end{itemize}
+
+\subsection{Escalation Funzionale vs Gerarchica}
+
+\begin{itemize}
+  \item \textbf{Funzionale (Tecnica):} Passaggio verso competenze più specialistiche (Tier 1 $\rightarrow$ Tier 2 $\rightarrow$ Tier 3 / Forensics / System Owners).
+  \item \textbf{Gerarchica (Gestionale):} Notifica verso SOC Manager, CISO, Legal/DPO (es. in caso di data breach con obbligo di notifica GDPR entro 72 ore) o PR.
+\end{itemize}
+
+\begin{profbox}{Nota Accademica}
+\textbf{Trappola d'esame}: Se un incidente comporta un potenziale \textbf{data breach di dati personali} o impatta sistemi di produzione critici, oltre all'escalation tecnica verso Tier 2/IR è obbligatoria l'\textbf{escalation gerarchica} secondo il piano di comunicazione aziendale (Management, Legal/DPO).
+\end{profbox}
+
+\section{5. Preservazione delle Evidenze e Chain of Custody}
+
+Quando un incidente può avere risvolti legali o disciplinari:
+
+\begin{itemize}
+  \item Seguire l'\textbf{Order of Volatility} (RFC 3227): acquisire prima i dati più volatili (registri CPU/cache, RAM, stato di rete/processi) e poi quelli persistenti (disco, log remoti, backup).
+  \item Calcolare \textbf{hash crittografici} (es. SHA-256) delle immagini/log esportati per dimostrarne l'integrità.
+  \item Compilare la \textbf{Chain of Custody}: chi ha raccolto l'evidenza, quando, dove, come è stata conservata e a chi è stata trasferita.
+\end{itemize}
+
+\section{6. Checklist Rapida Modulo 06}
+
+\begin{itemize}
+  \item [ ] Conosco le 4 macro-fasi NIST dell'Incident Response e la differenza tra Containment, Eradication e Recovery.
+  \item [ ] So prioritizzare gli alert combinando severità tecnica e criticità dell'asset.
+  \item [ ] Distinguo Playbook, Runbook e SOAR, nonché Escalation Funzionale vs Gerarchica.
+  \item [ ] Conosco l'Order of Volatility e i requisiti della Chain of Custody.
+\end{itemize}
+
+
+\end{document}

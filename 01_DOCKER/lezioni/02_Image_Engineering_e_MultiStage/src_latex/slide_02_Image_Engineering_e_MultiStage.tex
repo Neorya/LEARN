@@ -1,0 +1,222 @@
+\documentclass[aspectratio=169,10pt]{beamer}
+\usetheme{Madrid}
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage[italian]{babel}
+\usepackage{lmodern}
+\usepackage{booktabs}
+\usepackage{tabularx}
+\usepackage{array}
+\usepackage{xcolor}
+\usepackage{listings}
+
+\definecolor{navy}{HTML}{0F172A}
+\definecolor{academicblue}{HTML}{1D4ED8}
+\definecolor{tealaccent}{HTML}{0F766E}
+\definecolor{warmorange}{HTML}{C2410C}
+\definecolor{softbg}{HTML}{F1F5F9}
+
+\setbeamercolor{palette primary}{bg=navy,fg=white}
+\setbeamercolor{palette secondary}{bg=academicblue,fg=white}
+\setbeamercolor{palette tertiary}{bg=tealaccent,fg=white}
+\setbeamercolor{structure}{fg=academicblue}
+\setbeamercolor{frametitle}{bg=navy,fg=white}
+\setbeamercolor{title}{bg=navy,fg=white}
+\setbeamercolor{block title}{bg=academicblue,fg=white}
+\setbeamercolor{block body}{bg=softbg,fg=black}
+\setbeamercolor{block title example}{bg=tealaccent,fg=white}
+\setbeamercolor{block title alerted}{bg=warmorange,fg=white}
+\setbeamertemplate{navigation symbols}{}
+
+\lstset{
+    basicstyle=\ttfamily\scriptsize,
+    backgroundcolor=\color{softbg},
+    frame=single,
+    rulecolor=\color{navy!25},
+    breaklines=true,
+    columns=fullflexible
+}
+
+\title[01 DOCKER --- Lez. 03]{Lezione 03: Modulo 02: Image Engineering, BuildKit e Multi-Stage Builds}
+\subtitle{Corso Universitario --- 01 DOCKER}
+\author[Accademia LEARN]{Accademia LEARN}
+\institute[LEARN]{Materiale Didattico Ufficiale}
+\date{A.A. 2026/2027}
+
+\begin{document}
+
+\begin{frame}
+    \titlepage
+\end{frame}
+
+\begin{frame}{Agenda della Lezione 03}
+    \begin{enumerate}
+        \item 1. Anatomia di un'Immagine OCI (Content-Addressable Storage)
+        \item 2. Architettura del Layer Caching: Ordine per Frequenza di Modifica
+        \item 3. Multi-Stage Builds: Separare Build-Time da Run-Time
+        \item 4. Scelta della Base Image: Matrice Decisionale per System Designer
+        \item 5. \texttt{ENTRYPOINT} vs \texttt{CMD} e la Regola d'Oro della \textit{Exec Form}
+        \item 6. Funzionalità Avanzate di BuildKit (Secrets \& SSH senza tracce nei Layer)
+    \end{enumerate}
+\end{frame}
+
+\begin{frame}[fragile,allowframebreaks]{Inquadramento e Obiettivi}
+\begin{exampleblock}{Nota Accademica}
+\textbf{Obiettivo per il System Designer}: Un'immagine Docker è l'\textbf{artefatto immutabile di deployment} della tua architettura. Il modo in cui progetti un'immagine impatta direttamente quattro metriche critiche di sistema:\\ 1. \textbf{Velocità di Scaling / Cold Start} (tempo di pull della rete sui nuovi nodi del cluster).\\ 2. \textbf{Sicurezza (Attack Surface \& CVE)} (quanti binari, shell e librerie inutili sono presenti nel container in produzione).\\ 3. \textbf{Efficienza della Pipeline CI/CD} (hit rate della layer cache durante il build).\\ 4. \textbf{Costi di Storage \& Egress} del Container Registry.
+\end{exampleblock}
+\end{frame}
+
+\begin{frame}[fragile,allowframebreaks]{1. Anatomia di un'Immagine OCI (Content-Addressable Storage)}
+Un'immagine non è un singolo file \texttt{.iso} monolitico. Secondo la \textbf{OCI Image Specification}, un'immagine è una collezione di documenti indirizzati dal proprio hash crittografico (\textbf{Content-Addressable} tramite \texttt{sha256}):\par\smallskip
+\medskip\textbf{\textcolor{academicblue}{Concetti Chiave di System Design sulle Immagini}}\par\smallskip
+\begin{enumerate}
+  \item \textbf{I Tag sono mutabili, i Digest sono immutabili}: Il tag \texttt{node:20} o \texttt{myapp:latest} è solo un puntatore che domani può puntare a un binario diverso. \textit{ }\textit{Anti-Pattern in Produzione}*: Usare \texttt{:latest} nei manifesti di produzione. Se un nodo scala orizzontalmente 3 giorni dopo il deploy, potrebbe scaricare una versione diversa rispetto agli altri nodi, creando uno stato incoerente nel cluster (\textbf{Version Drift}). \textit{ }\textit{Best Practice}*: Usare tag semantici immutabili associati allo SHA del commit Git (es. \texttt{myapp:1.4.2-git8f91a2b}) o pinnare tramite \textbf{Image Digest} (\texttt{myapp@sha256:8f3a...}).
+  \item \textbf{Multi-Architecture Images (Manifest List)}: Un singolo tag (es. \texttt{postgres:16-alpine}) punta in realtà a un \textbf{Manifest List} che elenca i manifesti specifici per \texttt{linux/amd64} (x86\_64) e \texttt{linux/arm64} (es. AWS Graviton, Apple Silicon). Con \texttt{docker buildx build --platform linux/amd64,linux/arm64} puoi compilare immagini multi-architettura che permettono di migrare il cluster cloud da istanze x86 a istanze ARM (risparmiando fino al 20-40\% sui costi cloud) senza cambiare una riga di configurazione.
+  \item \textbf{Un layer cancellato in un layer successivo NON riduce la dimensione dell'immagine!} Poiché ogni layer è immutabile, se nel Layer 2 scarichi un file da 300 MB (\texttt{RUN wget big.tar.gz}) e nel Layer 3 lo cancelli (\texttt{RUN rm big.tar.gz}), il Layer 3 crea solo un marker \textit{whiteout}, ma i 300 MB restano per sempre dentro il Layer 2 e vengono trasferiti via rete a ogni \texttt{docker pull}! \textit{ }\textit{Soluzione}\textit{: Scaricare, estrarre e cancellare i file temporanei }*nello stesso comando \texttt{RUN}** (o usare \texttt{Dockerfile} cache/bind mounts di BuildKit).
+\end{enumerate}
+\end{frame}
+
+\begin{frame}[fragile,allowframebreaks]{2. Architettura del Layer Caching: Ordine per Frequenza di Modifica}
+BuildKit calcola una chiave di cache per ogni istruzione del \texttt{Dockerfile}. \textbf{Non appena un singolo layer invalida la cache, tutti i layer successivi vengono ricompilati da zero.}\par\smallskip
+Per progettare un \texttt{Dockerfile} con tempi di build istantanei in CI/CD, devi ordinare le istruzioni \textbf{dalla meno frequentemente modificata alla più frequentemente modificata}:\par\smallskip
+\begin{lstlisting}
++-------------------------------------------------------------------+
+| 1. Base Image (FROM)                  -> Cambia ogni qualche mese |  [CACHE HIT 99.9%]
++-------------------------------------------------------------------+
+| 2. Pacchetti di sistema & Utente      -> Cambia raramente         |  [CACHE HIT 98%]
++-------------------------------------------------------------------+
+| 3. Solo i file manifest delle dipend. -> Cambia ogni settimana    |  [CACHE HIT 90%]
+|    (package.json / go.mod / pyproject.toml)                       |
++-------------------------------------------------------------------+
+| 4. Installazione dipendenze           -> Riusato se manifest uguale| [CACHE HIT 90%]
+|    (npm ci / go mod download / pip install)                       |
++-------------------------------------------------------------------+
+| 5. Codice Sorgente Applicativo        -> Cambia a OGNI commit!    |  [CACHE MISS -> Rebuild veloce (...
+|    (COPY src/ ./src/)                                             |
++-------------------------------------------------------------------+
+\end{lstlisting}
+\medskip\textbf{\textcolor{academicblue}{L'Errore Classico vs L'Approccio Ingegneristico}}\par\smallskip
+\begin{lstlisting}
+#  ANTI-PATTERN: Copia tutto subito -> Ogni modifica a un file .js/.py/.go
+# invalida la cache e costringe a riscaricare tutte le dipendenze da zero!
+FROM node:20-alpine
+WORKDIR /app
+COPY . .
+RUN npm ci
+
+#  PATTERN CORRETTO: Separa il grafo delle dipendenze dal codice sorgente
+FROM node:20-alpine
+WORKDIR /app
+COPY package.json package-lock.json ./
+RUN --mount=type=cache,target=/root/.npm npm ci --only=production
+COPY src/ ./src/
+\end{lstlisting}
+\begin{exampleblock}{Nota del Professore}
+**Il ruolo critico del \texttt{.dockerignore}**:\\ Prima ancora di eseguire la prima riga del \texttt{Dockerfile}, il client invia il \textbf{Build Context} al builder. Senza un file \texttt{.dockerignore} ben configurato, \texttt{COPY . .} non solo trasferisce gigabyte inutili (\texttt{node\_modules}, \texttt{.git}, \texttt{.venv}, log locali), ma \textbf{invalida la cache del layer} anche se hai solo fatto \texttt{git commit} (perché la cartella \texttt{.git/} è cambiata!) e rischia di iniettare nell'immagine file \texttt{.env} con segreti locali.
+\end{exampleblock}
+\end{frame}
+
+\begin{frame}[fragile,allowframebreaks]{3. Multi-Stage Builds: Separare Build-Time da Run-Time}
+In un'architettura di produzione, **gli strumenti necessari per compilare l'applicazione (\texttt{gcc}, \texttt{maven}, \texttt{cargo}, \texttt{go}, \texttt{npm}, \texttt{webpack}, header C, test suite) NON devono mai esistere nel container di produzione**.\par\smallskip
+I \textbf{Multi-Stage Builds} permettono di definire più fasi (\texttt{FROM ... AS <stage>}) nello stesso \texttt{Dockerfile} (che BuildKit può persino eseguire in parallelo se indipendenti!) e copiare nell'immagine finale \textbf{esclusivamente il binario compilato o gli asset di produzione}.\par\smallskip
+\medskip\textbf{\textcolor{academicblue}{Esempio Completo Production-Grade (Multi-Stage + BuildKit)}}\par\smallskip
+\begin{lstlisting}
+# syntax=docker/dockerfile:1.7
+
+# ==============================================================================
+# STAGE 1: Compilazione / Build
+# ==============================================================================
+FROM golang:1.22-alpine AS builder
+WORKDIR /src
+
+# 1. Cache delle dipendenze prima del codice sorgente
+COPY go.mod go.sum ./
+RUN --mount=type=cache,target=/go/pkg/mod \
+    go mod download
+
+# 2. Copia il codice e compila un binario statico (senza dipendenze C dinamiche)
+COPY . .
+RUN --mount=type=cache,target=/go/pkg/mod \
+# ...
+\end{lstlisting}
+\end{frame}
+
+\begin{frame}[fragile,allowframebreaks]{4. Scelta della Base Image: Matrice Decisionale per System Designer}
+Scegliere \texttt{FROM ubuntu}, \texttt{FROM alpine}, \texttt{FROM debian-slim} o \texttt{FROM distroless} non è una questione di gusto estetico: ha profonde implicazioni tecniche (in particolare la differenza tra la libreria standard C **\texttt{glibc}\textbf{ e }\texttt{musl libc}**).\par\smallskip
+\par\vspace{4pt}
+{\scriptsize
+\begin{tabularx}{\textwidth}{>{\raggedright\arraybackslash}p{0.16\textwidth} >{\raggedright\arraybackslash}X >{\raggedright\arraybackslash}X >{\raggedright\arraybackslash}X >{\raggedright\arraybackslash}X}
+\toprule
+\textbf{Tipo di Base Image} & \textbf{Dimensione Base} & \textbf{Libreria C} & \textbf{Shell \& Package Mgr (\texttt{sh}, \texttt{apt}/\texttt{apk})} & \textbf{Quando sceglierla / Trade-off Architetturali} \\
+\midrule
+\textbf{Full Distro} (\texttt{ubuntu:24.04}, \texttt{debian:bookworm}) & \textasciitilde{}75 -- 120 MB & \texttt{glibc} & Sì (\texttt{bash}, \texttt{apt}) & Utile per ambienti di build/CI o app legacy con molte dipendenze di sistema; troppo pesante e ampia superficie CVE per microservizi runtime. \\
+\textbf{Debian Slim} (\texttt{*-bookworm-slim}) & \textasciitilde{}28 -- 50 MB & \texttt{glibc} & Sì (\texttt{sh}, \texttt{apt}) & \textbf{Scelta più equilibrata per Python, Node.js, Java, Ruby}: mantiene piena compatibilità \texttt{glibc} (ruote Python precompilate \texttt{manylinux}, moduli C++ nativi, allocatore memoria veloce) con peso contenuto. \\
+\textbf{Alpine Linux} (\texttt{alpine:3.20}) & \textbf{\textasciitilde{}5 -- 7 MB} & **\texttt{musl libc}** & Sì (\texttt{ash}, \texttt{apk}) & Leggerissima e con pochissime CVE. **Attenzione ai trade-off di \texttt{musl}\textbf{:<br>1. }Python**: i pacchetti \texttt{pip} con estensioni C (\texttt{numpy}, \texttt{pandas}, \texttt{psycopg2}) spesso non hanno wheel precompilate per \texttt{musl} e devono compilare da sorgente (rendendo l'immagine enorme e lenta da buildare!).<br>2. \textbf{Allocatore di memoria}: in applicazioni multi-thread ad alta concorrenza (Node/Rust/JVM), l'allocatore di \texttt{musl} può essere più lento di \texttt{glibc} o \texttt{jemalloc}.<br>3. \textbf{DNS Resolver}: il resolver di \texttt{musl} ha storicamente avuto comportamenti diversi su search domains e record DNS grandi. \\
+\textbf{Distroless} (\texttt{gcr.io/distroless/*}) & \textbf{\textasciitilde{}2 -- 20 MB} & \texttt{glibc} (o static) & \textbf{NO} (Zero shell, zero \texttt{apt}/\texttt{apk}) & \textbf{Massima sicurezza in produzione}: contiene \textit{solo} l'applicazione e le sue dipendenze runtime dirette (\texttt{ca-certificates}, \texttt{tzdata}, ed eventualmente \texttt{glibc}). Se un attaccante sfrutta una RCE nell'app, non trova neanche \texttt{/bin/sh}, \texttt{curl} o \texttt{wget} per aprire una reverse shell! \\
+**\texttt{scratch}** (\texttt{FROM scratch}) & \textbf{0 MB} & Nessuna & \textbf{NO} & Immagine letteralmente vuota. Ideale per binari compilati staticamente (Go con \texttt{CGO\_ENABLED=0}, Rust con target \texttt{musl}, C statico). Richiede di copiare manualmente \texttt{/etc/ssl/certs/ca-certificates.crt} se l'app effettua chiamate HTTPS esterne. \\
+\bottomrule
+\end{tabularx}}
+\par\vspace{4pt}
+\end{frame}
+
+\begin{frame}[fragile,allowframebreaks]{5. \texttt{ENTRYPOINT} vs \texttt{CMD} e la Regola d'Oro della \textit{Exec Form}}
+Uno degli errori più pericolosi in produzione riguarda la sintassi con cui viene dichiarato il comando di avvio del container. Docker supporta due forme sintattiche:\par\smallskip
+\medskip\textbf{\textcolor{academicblue}{1. \textit{Shell Form} ( Da evitare per il processo principale)}}\par\smallskip
+\begin{lstlisting}
+ENTRYPOINT node server.js
+\end{lstlisting}
+Quando usi la \textit{Shell Form}, Docker avvia il comando avvolgendolo in \texttt{/bin/sh -c "node server.js"}.\par\smallskip
+\begin{itemize}
+  \item \textbf{Perché è un disastro per il System Design?} Il processo \textbf{PID 1} dentro il container diventa \texttt{/bin/sh}, mentre \texttt{node server.js} diventa un processo figlio (PID 2). Quando fai un deploy o \texttt{docker stop}, Docker invia il segnale **\texttt{SIGTERM} solo al PID 1** (\texttt{/bin/sh}). La shell \texttt{/bin/sh} standard **NON inoltra i segnali \texttt{SIGTERM} ai suoi processi figli**! Risultato: la tua applicazione \texttt{node} non sa che deve chiudere le connessioni HTTP e al database; dopo 10 secondi di timeout, Docker invia un brutale **\texttt{SIGKILL}**, troncando le richieste degli utenti in corso e corrompendo transazioni!
+\end{itemize}
+\medskip\textbf{\textcolor{academicblue}{2. \textit{Exec Form} ( Obbligatoria in produzione)}}\par\smallskip
+\begin{lstlisting}
+ENTRYPOINT ["node", "server.js"]
+\end{lstlisting}
+Con la sintassi JSON array (\textit{Exec Form}), il processo viene invocato direttamente tramite \texttt{execve()} senza alcuna shell intermedia: \texttt{node} è il \textbf{vero PID 1} e riceve direttamente \texttt{SIGTERM}, permettendoti di eseguire il \textbf{Graceful Shutdown}.\par\smallskip
+\medskip\textbf{\textcolor{academicblue}{Come combinare \texttt{ENTRYPOINT} e \texttt{CMD}}}\par\smallskip
+\begin{itemize}
+  \item **\texttt{ENTRYPOINT}**: definisce l'eseguibile fisso del container.
+  \item **\texttt{CMD}**: definisce gli argomenti di default passati all'\texttt{ENTRYPOINT} (che possono essere facilmente sovrascritti da riga di comando).
+\end{itemize}
+\begin{lstlisting}
+ENTRYPOINT ["python3", "-m", "uvicorn", "app.main:app"]
+CMD ["--host", "0.0.0.0", "--port", "8000", "--workers", "4"]
+\end{lstlisting}
+\end{frame}
+
+\begin{frame}[fragile,allowframebreaks]{6. Funzionalità Avanzate di BuildKit (Secrets \& SSH senza tracce nei Layer)}
+Un problema classico di sicurezza: per scaricare dipendenze da un repository Git/NPM/PyPI privato durante il \texttt{docker build}, molti sviluppatori passano un token tramite \texttt{ARG NPM\_TOKEN} o \texttt{COPY .npmrc .}. \textbf{Grave vulnerabilità}: Anche se cancelli \texttt{.npmrc} nel passo successivo, sia i valori di \texttt{ARG} (visibili con \texttt{docker history}) sia i file copiati nei layer intermedi \textbf{rimangono dentro l'immagine} e chiunque abbia accesso all'immagine può estrarre il token segreto!\par\smallskip
+**La soluzione con BuildKit (\texttt{--mount=type=secret})**: BuildKit permette di montare un segreto in memoria (\texttt{tmpfs}) **solo per la durata di un singolo comando \texttt{RUN}**, senza che finisca mai in nessun layer dell'immagine o nella history:\par\smallskip
+\begin{lstlisting}
+# syntax=docker/dockerfile:1.7
+FROM python:3.12-slim
+WORKDIR /app
+COPY requirements.txt .
+
+# Il file segreto e montato in /run/secrets/pip_config solo durante questo RUN
+# e non viene MAI salvato in alcun layer su disco!
+RUN --mount=type=secret,id=pip_config,target=/etc/pip.conf \
+    --mount=type=cache,target=/root/.cache/pip \
+    pip install --no-cache-dir -r requirements.txt
+\end{lstlisting}
+Comando di build:\par\smallskip
+\begin{lstlisting}
+docker build --secret id=pip_config,src=./my-secret-pip.conf -t secure-app:1.0 .
+\end{lstlisting}
+\begin{exampleblock}{Nota Accademica}
+ \textbf{Prossimo Passo Pratico}: Vai nel **Lab 02 (\texttt{labs/lab02-multistage-optimization/})** per confrontare dal vivo un Dockerfile "ingenuo" con un Dockerfile Multi-Stage hardened e misurare la differenza di dimensione, layer e superficie d'attacco.
+\end{exampleblock}
+\end{frame}
+
+\begin{frame}{Riepilogo e Prossimi Passi}
+    \begin{exampleblock}{Metodo di Studio Universitario}
+        \begin{enumerate}
+            \item Rileggi la \textbf{Dispensa PDF} completa e gli appunti Markdown del capitolo.
+            \item Esegui i laboratori pratici nella cartella \texttt{labs/} del corso.
+            \item Mettiti alla prova con i quesiti in \texttt{exam\_prep/} (se presenti) e consulta i testi in \texttt{BOOKS\_FREE\_PDF/}.
+        \end{enumerate}
+    \end{exampleblock}
+\end{frame}
+
+\end{document}

@@ -59,3 +59,19 @@ Al termine di questo corso sarai in grado di:
 2. **Settimana 2:** Lab 01 (costruzione del Path Tracer C++17 con BVH, NEE e MIS) + Modulo 03 (Cinema VFX).
 3. **Settimana 3:** Modulo 04 (Real-Time GI: Radiance Cascades, DDGI, ReSTIR, Lumen, SVGF).
 4. **Settimana 4:** Modulo 05 + Lab 02 (Volumetria, Atmosfera, Nubis Clouds) + Mock Exam 18Q e ripasso PDF.
+
+---
+
+<!-- UNIVERSITY_LECTURES_START -->
+## 🎓 Lezioni Universitarie (Dispense LaTeX→PDF & Slide Beamer 16:9)
+
+Ogni capitolo del corso dispone di **Dispensa Universitaria PDF** e **Slide Beamer 16:9 PDF** (con sorgenti `.tex` in `lezioni/<capitolo>/src_latex/`):
+
+| Lez. | Argomento | Appunti MD | Dispensa PDF | Slide Beamer 16:9 |
+| :---: | :--- | :---: | :---: | :---: |
+| **01** | 01 — Equazione del Rendering di Kajiya & Integrazione Monte Carlo | [MD](./docs/01_RENDERING_EQUATION_AND_MONTE_CARLO.md) | [Dispensa PDF](./lezioni/01_RENDERING_EQUATION_AND_MONTE_CARLO/dispensa_01_RENDERING_EQUATION_AND_MONTE_CARLO.pdf) | [Slide PDF](./lezioni/01_RENDERING_EQUATION_AND_MONTE_CARLO/slide_01_RENDERING_EQUATION_AND_MONTE_CARLO.pdf) |
+| **02** | 02 — Ray Tracing, BVH (SAH) & Hardware Ray Tracing (Vulkan KHR / DXR) | [MD](./docs/02_RAY_TRACING_BVH_AND_HARDWARE_RT.md) | [Dispensa PDF](./lezioni/02_RAY_TRACING_BVH_AND_HARDWARE_RT/dispensa_02_RAY_TRACING_BVH_AND_HARDWARE_RT.pdf) | [Slide PDF](./lezioni/02_RAY_TRACING_BVH_AND_HARDWARE_RT/slide_02_RAY_TRACING_BVH_AND_HARDWARE_RT.pdf) |
+| **03** | 03 — Path Tracing nell'Industria Cinematografica & VFX | [MD](./docs/03_CINEMA_PATH_TRACING_AND_VFX_RENDERERS.md) | [Dispensa PDF](./lezioni/03_CINEMA_PATH_TRACING_AND_VFX_RENDERERS/dispensa_03_CINEMA_PATH_TRACING_AND_VFX_RENDERERS.pdf) | [Slide PDF](./lezioni/03_CINEMA_PATH_TRACING_AND_VFX_RENDERERS/slide_03_CINEMA_PATH_TRACING_AND_VFX_RENDERERS.pdf) |
+| **04** | 04 — Real-Time Global Illumination & Denoising (SVGF) | [MD](./docs/04_REALTIME_GLOBAL_ILLUMINATION_AND_DENOISING.md) | [Dispensa PDF](./lezioni/04_REALTIME_GLOBAL_ILLUMINATION_AND_DENOISING/dispensa_04_REALTIME_GLOBAL_ILLUMINATION_AND_DENOISING.pdf) | [Slide PDF](./lezioni/04_REALTIME_GLOBAL_ILLUMINATION_AND_DENOISING/slide_04_REALTIME_GLOBAL_ILLUMINATION_AND_DENOISING.pdf) |
+| **05** | 05 — Volumetric Rendering: Atmosphere, Nubis Clouds & Froxel Fog | [MD](./docs/05_VOLUMETRIC_RENDERING_SKY_CLOUDS_AND_FOG.md) | [Dispensa PDF](./lezioni/05_VOLUMETRIC_RENDERING_SKY_CLOUDS_AND_FOG/dispensa_05_VOLUMETRIC_RENDERING_SKY_CLOUDS_AND_FOG.pdf) | [Slide PDF](./lezioni/05_VOLUMETRIC_RENDERING_SKY_CLOUDS_AND_FOG/slide_05_VOLUMETRIC_RENDERING_SKY_CLOUDS_AND_FOG.pdf) |
+<!-- UNIVERSITY_LECTURES_END -->

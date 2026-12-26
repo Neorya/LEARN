@@ -1,0 +1,204 @@
+\documentclass[aspectratio=169,10pt]{beamer}
+\usetheme{Madrid}
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage[italian]{babel}
+\usepackage{lmodern}
+\usepackage{booktabs}
+\usepackage{tabularx}
+\usepackage{array}
+\usepackage{xcolor}
+\usepackage{listings}
+
+\definecolor{navy}{HTML}{0F172A}
+\definecolor{academicblue}{HTML}{1D4ED8}
+\definecolor{tealaccent}{HTML}{0F766E}
+\definecolor{warmorange}{HTML}{C2410C}
+\definecolor{softbg}{HTML}{F1F5F9}
+
+\setbeamercolor{palette primary}{bg=navy,fg=white}
+\setbeamercolor{palette secondary}{bg=academicblue,fg=white}
+\setbeamercolor{palette tertiary}{bg=tealaccent,fg=white}
+\setbeamercolor{structure}{fg=academicblue}
+\setbeamercolor{frametitle}{bg=navy,fg=white}
+\setbeamercolor{title}{bg=navy,fg=white}
+\setbeamercolor{block title}{bg=academicblue,fg=white}
+\setbeamercolor{block body}{bg=softbg,fg=black}
+\setbeamercolor{block title example}{bg=tealaccent,fg=white}
+\setbeamercolor{block title alerted}{bg=warmorange,fg=white}
+\setbeamertemplate{navigation symbols}{}
+
+\lstset{
+    basicstyle=\ttfamily\scriptsize,
+    backgroundcolor=\color{softbg},
+    frame=single,
+    rulecolor=\color{navy!25},
+    breaklines=true,
+    columns=fullflexible
+}
+
+\title[KNX PARTNER --- Lez. 03]{Lezione 03: 03 --- Installazione Fisica, Mezzi Trasmissivi \& Sicurezza (KNX Secure)}
+\subtitle{Corso Universitario --- KNX PARTNER}
+\author[Accademia LEARN]{Accademia LEARN}
+\institute[LEARN]{Materiale Didattico Ufficiale}
+\date{A.A. 2026/2027}
+
+\begin{document}
+
+\begin{frame}
+    \titlepage
+\end{frame}
+
+\begin{frame}{Agenda della Lezione 03}
+    \begin{enumerate}
+        \item 1. Installazione Fisica KNX TP1 \& Norme SELV
+        \item 2. Mezzi Trasmissivi KNX (TP, RF, IP, PL)
+        \item 3. KNXnet/IP: Tunneling vs Routing
+        \item 4. KNX Secure: KNX IP Secure \& KNX Data Secure
+        \item 5. Checklist Rapida del Capitolo
+    \end{enumerate}
+\end{frame}
+
+\begin{frame}[fragile,allowframebreaks]{Inquadramento e Obiettivi}
+\begin{exampleblock}{Nota Accademica}
+\textbf{Dominio d'Esame}: Installation, Transmission Media (TP, RF, IP) \& KNX Security (\textasciitilde{}15\% dell'esame)
+\end{exampleblock}
+\end{frame}
+
+\begin{frame}[fragile,allowframebreaks]{1. Installazione Fisica KNX TP1 \& Norme SELV}
+\medskip\textbf{\textcolor{academicblue}{Cavo Bus Certificato KNX}}\par\smallskip
+L'unico cavo omologato dalla KNX Association per installazioni KNX TP1 è il cavo schermato con guaina esterna \textbf{verde} (tipicamente **\texttt{EIB-Y(St)Y 2x2x0.8}\textbf{ o }\texttt{YCYM 2x2x0.8}**; in Italia spesso indicato anche come \texttt{CEI-UNEL 36762} grado C-4 \texttt{U0 = 400 V} per la posa promiscua con cavi di energia 230 V AC):\par\smallskip
+\par\vspace{4pt}
+{\scriptsize
+\begin{tabularx}{\textwidth}{>{\raggedright\arraybackslash}p{0.20\textwidth} >{\raggedright\arraybackslash}p{0.22\textwidth} >{\raggedright\arraybackslash}p{0.24\textwidth} >{\raggedright\arraybackslash}X}
+\toprule
+\textbf{Coppia Conduttori} & \textbf{Colore} & \textbf{Funzione Standard} & \textbf{Note Installative} \\
+\midrule
+\textbf{Coppia 1 (Bus)} & **Rosso (\texttt{+})\textbf{ / }Nero (\texttt{-})** & Dati + Alimentazione Bus 29 V DC & Polarità \textbf{obbligatoria} (dispositivi protetti da inversione, ma non comunicano se invertiti!). \\
+\textbf{Coppia 2 (Riserva)} & **Giallo (\texttt{+})\textbf{ / }Bianco (\texttt{-})** & Ausiliaria 24--29 V DC SELV (senza choke) o riserva & \textbf{Mai} usare per 230 V AC! Può alimentare touch panel o restare isolata. \\
+\textbf{Schermo + Filo di drenaggio} & Foglio Al + rame & Schermatura elettromagnetica & \textbf{NON collegare a terra} sui dispositivi di campo! Eventualmente isolare o mettere a terra solo secondo specifica di progetto (tipicamente \textbf{non collegato} nei quadri standard KNX per evitare loop di massa). \\
+\bottomrule
+\end{tabularx}}
+\par\vspace{4pt}
+\medskip\textbf{\textcolor{academicblue}{Isolamento SELV e Posa con Cavi 230/400 V AC}}\par\smallskip
+Il bus KNX è un circuito \textbf{SELV (Safety Extra-Low Voltage)} con tensione nominale 29 V DC e isolamento di prova \textbf{4 kV} rispetto alla rete BT 230/400 V AC:\par\smallskip
+\begin{itemize}
+  \item \textbf{In canalina/tubo}: un cavo KNX certificato (tensione di prova guaina \textbf{4 kV}) può essere posato \textbf{accanto a cavi 230 V AC isolati} (con guaina), \textbf{SENZA} distanza minima di separazione.
+  \item \textbf{Conduttori nudi / sguainati} (es. dentro quadro elettrico o scatola di derivazione): deve essere garantita una \textbf{distanza minima in aria/superficie di 4 mm} oppure un \textbf{setto separatore isolante (barriera fisica)} tra i conduttori bus (rosso/nero) e i conduttori BT 230 V AC.
+  \item \textbf{Morsetti di derivazione bus (WAGO KNX)}: morsetti normalizzati \textbf{nero/rosso} per il bus dati (fino a 4 conduttori rigidi da 0,6--0,8 mm per polo) e \textbf{giallo/bianco} per l'ausiliaria. Consentono di scollegare un dispositivo KNX \textbf{senza interrompere la continuità della linea bus} a valle!
+  \item \textbf{Protezione da sovratensioni (SPD)}: nei quadri con uscite bus verso l'esterno dell'edificio (es. stazioni meteo su tetto, cancelli, sensori giardino) è fortemente raccomandato installare uno \textbf{scaricatore di sovratensione (Overvoltage Arrester)} sul bus KNX al punto di ingresso nell'edificio, e ancora meglio separare l'esterno con un \textbf{Line Coupler} dedicato.
+\end{itemize}
+\begin{exampleblock}{Nota Accademica}
+\textbf{Trappola d'esame}: Se devi installare una stazione meteo KNX sul tetto (zona esposta a fulminazione), la pratica corretta raccomandata da KNX è: (1) posare uno \textbf{scaricatore SPD KNX} al punto di ingresso, e (2) alimentare il ramo esterno tramite una linea separata con \textbf{Line Coupler} (isolamento galvanico), così un'eventuale sovratensione esterna non distrugge i dispositivi interni.
+\end{exampleblock}
+\end{frame}
+
+\begin{frame}[fragile,allowframebreaks]{2. Mezzi Trasmissivi KNX (TP, RF, IP, PL)}
+KNX è un protocollo \textbf{media-independent}: lo stesso livello applicativo (Group Addresses, DPT) gira su diversi mezzi fisici interconnessi tramite \textbf{Media Coupler}:\par\smallskip
+\par\vspace{4pt}
+{\scriptsize
+\begin{tabularx}{\textwidth}{>{\raggedright\arraybackslash}p{0.20\textwidth} >{\raggedright\arraybackslash}p{0.22\textwidth} >{\raggedright\arraybackslash}p{0.24\textwidth} >{\raggedright\arraybackslash}X}
+\toprule
+\textbf{Mezzo} & \textbf{Banda / Velocità} & \textbf{Uso Principale} & \textbf{Vantaggi / Limiti} \\
+\midrule
+\textbf{KNX TP1} (Twisted Pair) & \textbf{9600 bps} su doppino 29 V DC & \textbf{95\% degli impianti} nuovi e ristrutturazioni complete & Affidabilità massima, alimentazione e dati su 2 fili, nessuna batteria, 1000 m/segmento. \\
+\textbf{KNX RF} (Radio Frequency) & \textbf{868.3 MHz} (SRD860, \textasciitilde{}16.384 kbps, FSK) & Retrofit senza opere murarie, pareti in vetro, sensori mobili & Portata \textasciitilde{}30 m indoor / \textasciitilde{}100 m campo aperto. Richiede \textbf{Media Coupler TP/RF} per integrarsi col bus TP1. \\
+\textbf{KNX IP} (KNXnet/IP) & \textbf{100 Mbps / 1 Gbps} Ethernet (UDP 3671) & Backbone ad alta velocità tra edifici/piani, programmazione ETS, supervisione SCADA/BMS & Sostituisce la Backbone TP1; richiede infrastruttura LAN gestita (IGMP snooping per multicast). \\
+\textbf{KNX PL110} (Powerline) & 110 kHz su rete 230 V AC (1200 bps) & \textbf{Legacy / obsoleto} (non più sviluppato attivamente) & Richiede filtri di banda nel quadro; soppiantato da KNX RF. \\
+\bottomrule
+\end{tabularx}}
+\par\vspace{4pt}
+\medskip\textbf{\textcolor{academicblue}{Approfondimento KNX RF (\texttt{RF1.R} vs \texttt{RF1.M})}}\par\smallskip
+\begin{itemize}
+  \item \textbf{KNX RF1.R (RF Ready)}: opera su un singolo canale a \textbf{868.3 MHz} (modalità standard per la maggior parte dei dispositivi moderni; supporta \textit{Fast} e \textit{Slow} per dispositivi a batteria).
+  \item \textbf{KNX RF1.M (RF Multi)}: utilizza \textbf{5 canali} nella banda 868 MHz (3 canali Fast + 2 canali Slow) con \textit{frequency agility} e supporto \textbf{LBT (Listen Before Talk)} e \textbf{ACK radio}, migliorando drasticamente l'affidabilità in ambienti radio affollati.
+  \item \textbf{KNX RF Domain Address}: ogni installazione RF possiede un \textbf{Domain Address univoco a 6 byte} (es. \texttt{00:FA:12:34:56:78}) assegnato da ETS6 per evitare che i comandi radio interferiscano con l'appartamento del vicino!
+\end{itemize}
+\end{frame}
+
+\begin{frame}[fragile,allowframebreaks]{3. KNXnet/IP: Tunneling vs Routing}
+Il protocollo \textbf{KNXnet/IP} (incapsulamento di frame \textbf{cEMI --- Common External Message Interface} su \textbf{UDP porta 3671}) prevede due modalità radicalmente diverse che devi distinguere perfettamente all'esame:\par\smallskip
+\begin{lstlisting}
+  [ETS6 PC] === Unicast UDP:3671 (Tunneling) ===> [KNX IP Interface 1.1.250] ---> Linea TP 1.1
+
+  [KNX IP Router 1.1.0] <== Multicast 224.0.23.12:3671 (Routing) ==> [KNX IP Router 1.2.0]
+        |                                                                    |
+    Linea TP 1.1                                                         Linea TP 1.2
+\end{lstlisting}
+\medskip\textbf{\textcolor{academicblue}{Tabella Comparativa: KNX IP Interface (Tunneling) vs KNX IP Router (Routing)}}\par\smallskip
+\par\vspace{4pt}
+{\scriptsize
+\begin{tabularx}{\textwidth}{>{\raggedright\arraybackslash}p{0.24\textwidth} >{\raggedright\arraybackslash}p{0.28\textwidth} >{\raggedright\arraybackslash}X}
+\toprule
+\textbf{Caratteristica} & \textbf{KNX IP Interface (Tunneling)} & \textbf{KNX IP Router (Routing)} \\
+\midrule
+\textbf{Trasporto di Rete} & \textbf{Unicast} UDP porta \texttt{3671} (connessione point-to-point con ACK applicativo) & \textbf{Multicast} UDP su **\texttt{224.0.23.12:3671}** (senza connessione, fire-and-forget) \\
+\textbf{Ruolo in Topologia ETS6} & Dispositivo di linea (\texttt{A.L.D}, es. \texttt{1.1.250}) + canali tunneling (\texttt{1.1.251..254}) & **Line Coupler (\texttt{A.L.0})\textbf{ o }Area Coupler (\texttt{A.0.0})** sulla Backbone IP \\
+\textbf{Filter Table} & \textbf{No} (non filtra traffico tra linee) & \textbf{Sì} (filtra il traffico tra LAN IP e linea TP1 sottostante) \\
+\textbf{Supporta anche Tunneling?} & Sì (è la sua unica funzione, tipicamente 4--8 connessioni simultanee) & \textbf{Sì} (quasi tutti gli IP Router integrano anche server Tunneling per ETS6) \\
+\textbf{Quando usarlo} & Impianto mono-linea o solo per programmare con ETS6 / collegare un server domotico locale & Collegare \textbf{più linee/aree} tramite rete Ethernet aziendale sostituendo Main Line o Backbone TP1 \\
+\bottomrule
+\end{tabularx}}
+\par\vspace{4pt}
+\begin{exampleblock}{Nota Accademica}
+\textbf{Trappola d'esame}: L'indirizzo multicast riservato da IANA per KNXnet/IP Routing è **\texttt{224.0.23.12}\textbf{ sulla porta }UDP \texttt{3671}\textbf{. Se in una rete aziendale con VLAN o switch managed il routing KNX IP non funziona mentre il tunneling funziona, la causa tipica è il }blocco del traffico Multicast** (mancanza di IGMP Snooping / Querier o firewall UDP 3671).
+\end{exampleblock}
+\end{frame}
+
+\begin{frame}[fragile,allowframebreaks]{4. KNX Secure: KNX IP Secure \& KNX Data Secure}
+Lo standard KNX tradizionale trasmette telegrammi \textbf{in chiaro} (senza cifratura né autenticazione). Per proteggere gli impianti da intercettazione (sniffing), iniezione di comandi (spoofing) e replay attack, la KNX Association ha introdotto \textbf{KNX Secure} (standard internazionale \textbf{ISO 22510}), basato su crittografia autenticata \textbf{AES-128 CCM (Counter with CBC-MAC)}.\par\smallskip
+\medskip\textbf{\textcolor{academicblue}{I Due Livelli Complementari di KNX Secure}}\par\smallskip
+\par\vspace{4pt}
+{\scriptsize
+\begin{tabularx}{\textwidth}{>{\raggedright\arraybackslash}p{0.24\textwidth} >{\raggedright\arraybackslash}p{0.28\textwidth} >{\raggedright\arraybackslash}X}
+\toprule
+\textbf{Caratteristica} & \textbf{\textbf{KNX IP Secure}} & \textbf{\textbf{KNX Data Secure}} \\
+\midrule
+\textbf{Cosa protegge} & Il \textbf{canale di comunicazione IP} (Tunneling e Routing su LAN/WAN Ethernet) & I \textbf{telegrammi end-to-end} direttamente sul bus \textbf{TP1}, su \textbf{RF} e su \textbf{IP} \\
+\textbf{Livello ISO/OSI} & Incapsula l'intero pacchetto KNXnet/IP in un wrapper cifrato AES-128 CCM & Cifra il payload applicativo APCI/Data usando \textbf{Extended Frames} \\
+\textbf{Chiavi usate} & \textbf{Backbone Key} (per Routing multicast) + \textbf{Tunneling Password / User Key} & \textbf{Tool Key} (ETS <-> dispositivo) + \textbf{Group Key} (una chiave per ogni Group Address sicuro) \\
+\textbf{Compatibilità dispositivi legacy} & Trasparente: i dispositivi TP1 dietro l'IP Router restano non-secure & \textbf{Solo tra dispositivi Data Secure} (un dispositivo legacy non può decifrare un GA sicuro) \\
+\textbf{Protezione contro Replay Attack} & Sequence Number / Timer sincronizzato su IP & \textbf{Sequence Counter (48-bit)} sincronizzato tra mittente e destinatari \\
+\bottomrule
+\end{tabularx}}
+\par\vspace{4pt}
+\medskip\textbf{\textcolor{academicblue}{Flusso di Commissioning KNX Secure in ETS6}}\par\smallskip
+\begin{enumerate}
+  \item \textbf{Password di Progetto ETS6}: obbligatoria per abilitare il keystore sicuro del progetto.
+  \item \textbf{FDSK (Factory Default Setup Key)} \& \textbf{Device Certificate}: ogni dispositivo KNX Secure è accompagnato da un'etichetta fisica con \textbf{QR Code} (o codice alfanumerico di 36 caratteri) contenente Serial Number e FDSK univoca di fabbrica.
+  \item \textbf{Importazione Certificati in ETS6}: si scansionano i QR Code (o si importa il file \texttt{.knxkeys} / elenco certificati) nel progetto ETS6.
+  \item \textbf{Primo Download (Commissioning Sicuro)}: - ETS6 si autentica verso il dispositivo usando la \textbf{FDSK}. - ETS6 genera automaticamente una nuova \textbf{Tool Key} univoca per il progetto e la sostituisce alla FDSK (la FDSK viene disattivata finché il dispositivo non subisce un \textit{Master Reset}). - ETS6 genera e distribuisce le \textbf{Group Keys} (una per ogni Group Address configurato come \textit{Secure}) esclusivamente ai dispositivi autorizzati su quel gruppo.
+  \item **Esportazione chiavi per terze parti (\texttt{.knxkeys})\textbf{: ETS6 può esportare un file }\texttt{.knxkeys}** protetto da password per visualizzatori, supervisori BMS o app mobile autorizzate.
+\end{enumerate}
+\begin{lstlisting}
+  [QR Code / FDSK] ---> [ETS6 Keystore] --(1. Auth via FDSK)--> [Device Secure]
+                               |                                      ^
+                               +--(2. Push Tool Key + Group Keys)-----+
+                               |
+                               +--(3. Export .knxkeys)--> [BMS / Visualization]
+\end{lstlisting}
+\begin{exampleblock}{Nota Accademica}
+\textbf{Trappola d'esame}:\\ 1. \textbf{Perdita della FDSK}: se smarrisci il certificato/QR Code di un dispositivo KNX Secure e lo resetti ai dati di fabbrica (\textit{Master Reset}), \textbf{non potrai mai più programmarlo in modalità sicura}! (Molti dispositivi permettono di ricadere in modalità \textit{Plain/Non-Secure}, ma la sicurezza è persa).\\ 2. \textbf{KNX IP Secure NON cifra il cavo TP1}: se un attaccante si collega fisicamente al doppino verde TP1 in giardino con un'interfaccia USB, KNX IP Secure non lo ferma; serve \textbf{KNX Data Secure} sui Group Address sensibili (es. apertura serratura, disinserimento allarme, cancello)!
+\end{exampleblock}
+\end{frame}
+
+\begin{frame}[fragile,allowframebreaks]{5. Checklist Rapida del Capitolo}
+\begin{itemize}
+  \item [ ] Conosco le caratteristiche del cavo **\texttt{YCYM 2x2x0.8}** (rosso \texttt{+}, nero \texttt{-}, giallo/bianco riserva, prova 4 kV SELV) e la regola dei \textbf{4 mm / setto separatore} sui conduttori sguainati.
+  \item [ ] So distinguere \textbf{KNX IP Tunneling} (unicast \texttt{UDP 3671}, programmazione ETS) da \textbf{KNX IP Routing} (multicast **\texttt{224.0.23.12:3671}**, Backbone/Line Coupler con Filter Table).
+  \item [ ] Conosco la differenza tra \textbf{KNX RF1.R} (1 canale 868.3 MHz) e \textbf{KNX RF1.M} (5 canali, LBT, ACK) e il ruolo del \textbf{Domain Address (6 byte)}.
+  \item [ ] So spiegare \textbf{KNX IP Secure} vs \textbf{KNX Data Secure}, l'algoritmo (\textbf{AES-128 CCM}), il ruolo della \textbf{FDSK}, della \textbf{Tool Key}, delle \textbf{Group Key} e del file **\texttt{.knxkeys}**.
+\end{itemize}
+\end{frame}
+
+\begin{frame}{Riepilogo e Prossimi Passi}
+    \begin{exampleblock}{Metodo di Studio Universitario}
+        \begin{enumerate}
+            \item Rileggi la \textbf{Dispensa PDF} completa e gli appunti Markdown del capitolo.
+            \item Esegui i laboratori pratici nella cartella \texttt{labs/} del corso.
+            \item Mettiti alla prova con i quesiti in \texttt{exam\_prep/} (se presenti) e consulta i testi in \texttt{BOOKS\_FREE\_PDF/}.
+        \end{enumerate}
+    \end{exampleblock}
+\end{frame}
+
+\end{document}

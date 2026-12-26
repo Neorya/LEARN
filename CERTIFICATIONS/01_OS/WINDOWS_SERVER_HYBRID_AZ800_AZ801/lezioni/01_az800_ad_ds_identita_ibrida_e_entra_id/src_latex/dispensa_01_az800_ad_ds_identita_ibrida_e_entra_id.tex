@@ -1,0 +1,386 @@
+\documentclass[11pt,a4paper]{article}
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage[italian]{babel}
+\usepackage{lmodern}
+\usepackage[margin=2.0cm, headheight=15pt]{geometry}
+\usepackage{xcolor}
+\usepackage[most]{tcolorbox}
+\usepackage{listings}
+\usepackage{fancyhdr}
+\usepackage{hyperref}
+\usepackage{booktabs}
+\usepackage{tabularx}
+\usepackage{array}
+\usepackage{enumitem}
+
+\definecolor{navy}{HTML}{0F172A}
+\definecolor{academicblue}{HTML}{1D4ED8}
+\definecolor{tealaccent}{HTML}{0F766E}
+\definecolor{warmorange}{HTML}{C2410C}
+\definecolor{dangerred}{HTML}{B91C1C}
+\definecolor{slate}{HTML}{334155}
+\definecolor{codebg}{HTML}{F8FAFC}
+\definecolor{bluebg}{HTML}{EFF6FF}
+\definecolor{tealbg}{HTML}{F0FDFA}
+\definecolor{warnbg}{HTML}{FFF7ED}
+\definecolor{redbg}{HTML}{FEF2F2}
+
+\hypersetup{colorlinks=true, linkcolor=academicblue, urlcolor=tealaccent}
+\lstset{
+    basicstyle=\ttfamily\footnotesize,
+    backgroundcolor=\color{codebg},
+    frame=single,
+    rulecolor=\color{slate!30},
+    breaklines=true,
+    columns=fullflexible,
+    keepspaces=true,
+    xleftmargin=4pt,
+    xrightmargin=4pt
+}
+
+\pagestyle{fancy}\fancyhf{}
+\fancyhead[L]{\textcolor{slate}{\small\textbf{WINDOWS SERVER HYBRID AZ800 AZ801 --- Lezione 01}}}
+\fancyhead[R]{\textcolor{slate}{\small Capitolo 01 --- AZ-800: Active Directory Domain Services,...}}
+\fancyfoot[C]{\textcolor{slate}{\small Accademia LEARN --- Pagina \thepage}}
+\renewcommand{\headrulewidth}{0.4pt}
+
+\newtcolorbox{defbox}[1]{colback=bluebg, colframe=academicblue, fonttitle=\bfseries, title={#1}, arc=3pt, boxrule=0.8pt, breakable}
+\newtcolorbox{profbox}[1]{colback=tealbg, colframe=tealaccent, fonttitle=\bfseries, title={#1}, arc=3pt, boxrule=0.8pt, breakable}
+\newtcolorbox{trapbox}[1]{colback=redbg, colframe=dangerred, fonttitle=\bfseries, title={#1}, arc=3pt, boxrule=0.8pt, breakable}
+
+\setlength{\parskip}{0.5em}
+\setlength{\parindent}{0pt}
+\setlist[itemize]{leftmargin=1.4em, itemsep=2pt, topsep=3pt}
+\setlist[enumerate]{leftmargin=1.6em, itemsep=2pt, topsep=3pt}
+
+\begin{document}
+
+\begin{tcolorbox}[colback=navy, colframe=navy, coltext=white, arc=4pt, boxrule=0pt, top=11pt, bottom=11pt, left=14pt, right=14pt]
+    {\small\texttt{ACCADEMIA LEARN --- CORSO UNIVERSITARIO: WINDOWS SERVER HYBRID AZ800 AZ801}}\\[0.25cm]
+    {\LARGE\bfseries Lezione 01: Capitolo 01 --- AZ-800: Active Directory Domain Services, Identità Ibrida e Microsoft Entra ID}\\[0.25cm]
+    {\small\textcolor{cyan!70!white}{Dispensa Accademica \LaTeX/PDF $\bullet$ Sorgente: \texttt{docs/01\_az800\_ad\_ds\_identita\_ibrida\_e\_entra\_id.md}}}
+\end{tcolorbox}
+
+\tableofcontents
+\vspace{0.35cm}
+
+\begin{profbox}{Nota Accademica}
+\textbf{Copertura d'Esame AZ-800:} Dominio 1 (\textit{Deploy and manage AD DS in on-premises and cloud environments}, \textbf{30--35\%}) + Dominio 2 (\textit{Manage Windows Servers and workloads in a hybrid environment}, \textbf{10--15\%}). Questo capitolo copre circa il \textbf{45\% del peso totale dell'esame AZ-800}.
+\end{profbox}
+
+\section{1. Architettura Interna di Active Directory Domain Services (AD DS)}
+
+Active Directory Domain Services (AD DS) è un database gerarchico distribuito basato sul motore \textbf{Extensible Storage Engine (ESE / JET Blue)}, salvato fisicamente nel file \texttt{\%SystemRoot\%\textbackslash{}NTDS\textbackslash{}ntds.dit}, affiancato dai transaction log (\texttt{edb*.log}, \texttt{edb.chk}, \texttt{res1.log}, \texttt{res2.log}). Ogni Domain Controller (DC) scrivibile ospita una copia della directory e replica le modifiche secondo un modello \textbf{multi-master} (fatta eccezione per le 5 operazioni \textit{Single Master} note come ruoli \textbf{FSMO}).
+
+\subsection{1.1 Struttura Logica: Forest, Tree, Domain, OU e Partizioni}
+
+\begin{itemize}
+  \item \textbf{Forest (Foresta):} È il \textbf{confine di sicurezza (security boundary)} e di replicazione dello Schema e della Configuration. Contiene uno o più alberi di domini che condividono:
+  \item Uno \textbf{Schema} unico (definizione di classi e attributi di tutti gli oggetti).
+  \item Una partizione di \textbf{Configurazione (Configuration Partition)} che descrive topologia, siti, subnet e servizi enterprise.
+  \item Relazioni di trust \textbf{transitive e bidirezionali} automatiche tra tutti i domini della foresta.
+  \item \textbf{Tree (Albero):} Insieme gerarchico di domini che condividono un namespace DNS contiguo (es. \texttt{contoso.com}, \texttt{emea.contoso.com}, \texttt{apac.contoso.com}).
+  \item \textbf{Domain (Dominio):} È il \textbf{confine di replicazione (replication boundary)} per gli oggetti di dominio (utenti, gruppi, computer) e il confine delle policy di password/account a livello di dominio (salvo utilizzo di \textit{Fine-Grained Password Policies} / PSO).
+  \item \textbf{Organizational Unit (OU):} Contenitore logico all'interno di un dominio usato esclusivamente per due scopi: \textbf{delegare il controllo amministrativo} e \textbf{applicare Group Policy Object (GPO)}. Le OU \textbf{non} sono security principal (non hanno SID e non possono ricevere permessi NTFS o Share).
+\end{itemize}
+
+\subsection{Le 4 Partizioni (Naming Contexts) del Database \texttt{ntds.dit}}
+
+\par\vspace{4pt}
+{\footnotesize
+\begin{tabularx}{\textwidth}{>{\raggedright\arraybackslash}p{0.24\textwidth} >{\raggedright\arraybackslash}p{0.28\textwidth} >{\raggedright\arraybackslash}X}
+\toprule
+\textbf{Partizione (Naming Context)} & \textbf{Contenuto} & \textbf{Ambito di Replicazione} \\
+\midrule
+\textbf{Schema Partition} (\texttt{CN=Schema,CN=Configuration,...}) & Definizioni di tutte le classi di oggetti e attributi & Tutti i DC della \textbf{Foresta} \\
+\textbf{Configuration Partition} (\texttt{CN=Configuration,...}) & Topologia AD, Sites, Subnets, Site Links, servizi (PKI, Exchange) & Tutti i DC della \textbf{Foresta} \\
+\textbf{Domain Partition} (\texttt{DC=contoso,DC=com}) & Utenti, gruppi, computer, OU, GPO metadata del singolo dominio & Tutti i DC del \textbf{singolo Dominio} (sottoinsieme parziale sui Global Catalog) \\
+\textbf{Application Partition} (\texttt{DC=DomainDnsZones,...}, \texttt{DC=ForestDnsZones,...}) & Dati specifici di applicazioni (principalmente zone DNS AD-Integrated) & Configurabile (tutti i DNS server nel dominio o nella foresta) \\
+\bottomrule
+\end{tabularx}}
+\par\vspace{4pt}
+\subsection{1.2 Architettura Fisica: Sites, Subnets, Site Links e Global Catalog}
+
+Mentre la struttura logica organizza le risorse, la struttura fisica governa \textbf{il traffico di autenticazione e la topologia di replicazione}.
+
+\begin{itemize}
+  \item \textbf{Site (Sito AD):} Rappresenta una o più subnet IP ben connesse (alta banda, bassa latenza, tipicamente LAN/MAN). I client utilizzano il \textbf{DC Locator} (query DNS SRV come \texttt{\_ldap.\_tcp.<SiteName>.\_sites.dc.\_msdcs.contoso.com}) per autenticarsi sul DC del proprio sito.
+  \item \textbf{Replicazione Intra-Site (nello stesso sito):} Avviene \textbf{senza compressione}, attivata da notifiche di cambiamento (\textit{Change Notification}): dopo una modifica, il DC attende 15 secondi (default) prima di notificare il primo partner, e 3 secondi per ciascun partner successivo. Il \textbf{KCC (Knowledge Consistency Checker)} genera automaticamente una topologia ad anello con al massimo 3 hop.
+  \item \textbf{Replicazione Inter-Site (tra siti diversi):} È \textbf{compressa} (riduce il traffico WAN dell'80-90\%), \textbf{schedulata} (intervallo di default: 180 minuti, minimo 15 minuti) e utilizza \textbf{Bridgehead Server} eletti dall'\textbf{ISTG (Inter-Site Topology Generator)} di ciascun sito. I Site Link hanno attributi fondamentali:
+  \item \textbf{Cost:} Valore numerico (più basso = preferito).
+  \item \textbf{Replication Frequency:} Intervallo in minuti.
+  \item \textbf{Schedule:} Finestre orarie in cui la replica è consentita.
+  \item \textit{Nota:} Se si desidera attivare la replica immediata (change notification) anche su un Site Link WAN veloce, si imposta il bit \texttt{0x1} (\texttt{USE\_NOTIFY}) sull'attributo \texttt{options} del Site Link.
+\end{itemize}
+
+\subsection{Global Catalog (GC) e Universal Group Membership Caching (UGMC)}
+
+Il \textbf{Global Catalog} è un DC che ospita una copia completa e scrivibile della propria partizione di dominio e una \textbf{copia parziale di sola lettura (PAS --- Partial Attribute Set)} di tutti gli altri domini della foresta. Il GC è indispensabile per:
+
+\begin{enumerate}
+  \item Risoluzione dei login tramite \textbf{UPN} (\texttt{utente@contoso.com}) in foreste multi-dominio.
+  \item Valutazione dell'appartenenza ai \textbf{Universal Groups} durante il logon (se il GC non è raggiungibile e UGMC non è attivo, gli utenti non possono fare logon in ambienti multi-dominio, ad eccezione dei membri di \texttt{Domain Admins}).
+  \item Ricerche rapide sull'intera foresta tramite porta TCP \textbf{3268} (LDAP GC) e \textbf{3269} (LDAPS GC).
+\end{enumerate}
+
+\begin{profbox}{Nota Accademica}
+\textbf{Best Practice Microsoft:} In siti remoti senza un GC locale (ad esempio un piccolo ufficio con un singolo DC di un dominio figlio o un RODC su link WAN lento), abilitare \textbf{Universal Group Membership Caching (UGMC)} nelle proprietà \texttt{NTDS Site Settings} del sito. Il DC locale interroga un GC al primo logon dell'utente e mantiene in cache l'appartenenza ai gruppi universali per \textbf{8 ore} (refresh automatico ogni 8 ore).
+\end{profbox}
+
+\subsection{1.3 I 5 Ruoli FSMO (Flexible Single Master Operations)}
+
+Per evitare conflitti irreparabili in operazioni critiche, AD DS assegna 5 ruoli esclusivi a singoli DC.
+
+\par\vspace{4pt}
+{\footnotesize
+\begin{tabularx}{\textwidth}{>{\raggedright\arraybackslash}p{0.20\textwidth} >{\raggedright\arraybackslash}p{0.22\textwidth} >{\raggedright\arraybackslash}p{0.24\textwidth} >{\raggedright\arraybackslash}X}
+\toprule
+\textbf{Ruolo FSMO} & \textbf{Ambito} & \textbf{Funzione Critica} & \textbf{Impatto in caso di Downtime} \\
+\midrule
+\textbf{Schema Master} & Foresta (1 per foresta) & Gestisce tutte le modifiche allo Schema AD (\texttt{adprep /forestprep}, estensioni Exchange/SCCM). & Impossibile estendere lo schema; nessun impatto su logon o operazioni quotidiane. \\
+\textbf{Domain Naming Master} & Foresta (1 per foresta) & Controlla l'aggiunta/rimozione di domini e partizioni applicative nella foresta. & Impossibile aggiungere/rimuovere domini o partizioni DNS applicative. \\
+\textbf{PDC Emulator (PDCE)} & Dominio (1 per dominio) & Sincronizzazione oraria della gerarchia dominio (NTP), elaborazione prioritaria cambi password e account lockout, editing predefinito delle GPO (evita conflitti), master per compatibilità NTLM. & \textbf{Impatto immediato:} problemi di autenticazione dopo cambi password, drift dell'orologio (errori Kerberos > 5 min), errori di editing GPO. \\
+\textbf{RID Master} & Dominio (1 per dominio) & Alloca pool di 500 Relative ID (RID) a ciascun DC scrivibile del dominio per costruire SID univoci alla creazione di oggetti. & I DC continuano a creare oggetti finché non esauriscono il proprio pool locale di 500 RID (soglia di richiesta rinnovo: 50\% consumato). \\
+\textbf{Infrastructure Master} & Dominio (1 per dominio) & Aggiorna i riferimenti \textbf{phantom} (SID/DN) di oggetti appartenenti ad altri domini (es. un utente del Dominio B membro di un gruppo nel Dominio A). & \textbf{Regola d'oro:} In foreste multi-dominio, NON collocare l'Infrastructure Master su un Global Catalog, a meno che \textbf{tutti} i DC del dominio non siano GC (o esista un solo dominio nella foresta). Se è su un GC, non vede oggetti phantom perché ha già una copia locale e smette di aggiornare i riferimenti. \\
+\bottomrule
+\end{tabularx}}
+\par\vspace{4pt}
+\subsection{Verifica, Trasferimento (Transfer) e Forzatura (Seize) dei Ruoli FSMO}
+
+\begin{itemize}
+  \item \textbf{Transfer (Trasferimento ordinato):} Entrambi i DC (vecchio e nuovo detentore) sono online e raggiungibili. Nessuna perdita di dati.
+  \item \textbf{Seize (Forzatura):} Il vecchio detentore è irrimediabilmente distrutto/offline. \textbf{Regola critica:} Un DC a cui sono stati \textit{seized} i ruoli Schema Master, Domain Naming Master o RID Master \textbf{non deve mai più essere riacceso in rete} (rischio di divergenza SID / corruzione schema).
+\end{itemize}
+
+\begin{lstlisting}
+# 1. Ispezione rapida di tutti i ruoli FSMO (Foresta e Dominio)
+Get-ADForest | Select-Object DomainNamingMaster, SchemaMaster
+Get-ADDomain | Select-Object InfrastructureMaster, PDCEmulator, RIDMaster
+
+# Equivalente CLI legacy (sempre testato all'esame)
+netdom query fsmo
+
+# 2. Trasferimento ordinato (Transfer) tramite PowerShell
+# Codici numerici: 0=PDCEmulator, 1=RIDMaster, 2=InfrastructureMaster, 3=SchemaMaster, 4=DomainNamingM...
+Move-ADDirectoryServerOperationMasterRole -Identity "DC02.contoso.com" `
+    -OperationMasterRole PDCEmulator, RIDMaster, InfrastructureMaster
+
+# 3. Forzatura (Seize) in caso di DC morto (aggiungere -Force)
+Move-ADDirectoryServerOperationMasterRole -Identity "DC02.contoso.com" `
+    -OperationMasterRole SchemaMaster, DomainNamingMaster -Force
+
+# 4. Procedura classica con ntdsutil (esempio Seize RID Master)
+# ntdsutil -> roles -> connections -> connect to server DC02 -> quit
+# -> seize rid master -> quit -> quit
+\end{lstlisting}
+
+\subsection{1.4 Read-Only Domain Controllers (RODC)}
+
+Un \textbf{RODC} è progettato per sedi periferiche (branch office) prive di sicurezza fisica adeguata.
+
+\begin{itemize}
+  \item \textbf{Database Read-Only:} Ospita una copia di sola lettura di \texttt{ntds.dit} (nessuna replica in uscita verso DC scrivibili --- replica \textbf{unidirezionale}).
+  \item \textbf{Password Replication Policy (PRP):} Di default, l'RODC \textbf{non memorizza alcuna password}. Tramite due liste (\texttt{Allowed RODC Password Replication Group} e \texttt{Denied RODC Password Replication Group}) si definisce quali credenziali possono essere messe in cache localmente per garantire la sopravvivenza in caso di caduta della WAN. Gli account privilegiati (\texttt{Domain Admins}, \texttt{Enterprise Admins}, \texttt{krbtgt}) sono esplicitamente nella lista \textit{Denied}.
+  \item **Account \texttt{krbtgt} dedicato:** Ogni RODC possiede un proprio account \texttt{krbtgt\_<numero>} distinto da quello del dominio. Se l'RODC viene rubato fisicamente, si revocano solo le password in cache su quell'RODC e si reimposta il suo \texttt{krbtgt\_<numero>}, senza compromettere l'intero dominio.
+  \item \textbf{Administrator Role Separation:} È possibile delegare l'amministrazione locale del server RODC a un utente standard del dominio (\texttt{ManagedBy} / \texttt{dsmgmt}) senza concedergli alcun privilegio di \texttt{Domain Admin}.
+  \item \textbf{Requisiti:} Almeno un DC scrivibile Windows Server 2008+ nel dominio, livello funzionale foresta almeno 2003, esecuzione di \texttt{adprep /rodcprep} (eseguito automaticamente nei domini moderni).
+\end{itemize}
+
+\subsection{1.5 Group Managed Service Accounts (gMSA) e sMSA}
+
+Gli account di servizio tradizionali soffrono di password statiche (rischio sicurezza) o scadenze che interrompono i servizi in produzione.
+
+\begin{itemize}
+  \item \textbf{sMSA (Standalone Managed Service Account):} Legato a \textbf{un singolo server}. Gestione automatica della password (120 caratteri complessi, rotazione ogni 30 giorni) e degli SPN.
+  \item \textbf{gMSA (Group Managed Service Account):} Utilizzabile simultaneamente su \textbf{più server} (es. nodi IIS in NLB, nodi Failover Cluster, servizi distribuiti). Sfrutta il servizio \textbf{KDS (Key Distribution Service)} sui DC Windows Server 2012+ per derivare crittograficamente la stessa password su tutti i server autorizzati.
+\end{itemize}
+
+\begin{lstlisting}
+# 1. Creare la KDS Root Key (una volta per foresta).
+# In produzione attendere 10 ore per la replica su tutti i DC; in lab usare -EffectiveTime retroattivo:
+Add-KdsRootKey -EffectiveTime ((Get-Date).AddHours(-10))
+
+# 2. Creare un gruppo di sicurezza contenente gli account computer autorizzati (es. WEB01$, WEB02$)
+New-ADGroup -Name "GMSA_WebServers" -GroupScope Global -GroupCategory Security
+Add-ADGroupMember -Identity "GMSA_WebServers" -Members "WEB01$", "WEB02$"
+
+# 3. Creare il gMSA specificando PrincipalsAllowedToRetrieveManagedPassword
+New-ADServiceAccount -Name "svc_webapp" `
+    -DNSHostName "svc_webapp.contoso.com" `
+    -PrincipalsAllowedToRetrieveManagedPassword "GMSA_WebServers" `
+    -KerberosEncryptionType AES128, AES256
+
+# 4. Sui server membri (WEB01 e WEB02): installare e testare il gMSA
+Install-ADServiceAccount -Identity "svc_webapp"
+Test-ADServiceAccount -Identity "svc_webapp"  # Deve restituire True
+\end{lstlisting}
+
+\begin{profbox}{Nota Accademica}
+\textbf{Nota fondamentale per IIS / Scheduled Tasks:} Quando si configura un servizio con un gMSA, il nome utente termina sempre con il simbolo \texttt{\$} (es. \texttt{CONTOSO\textbackslash{}svc\_webapp\$}) e il campo password viene lasciato vuoto.
+\end{profbox}
+
+\subsection{1.6 Group Policy (GPO): Elaborazione, Filtri, Loopback e Modello AGDLP/IGDLA}
+
+\subsection{Ordine di Elaborazione: \textbf{LSDOU}}
+
+Le GPO vengono applicate in sequenza; \textbf{l'ultima impostazione applicata vince} in caso di conflitto:
+
+\begin{enumerate}
+  \item \textbf{L}ocal Group Policy (policy locale della macchina)
+  \item \textbf{S}ite (GPO collegate al Sito AD)
+  \item \textbf{D}omain (GPO collegate al Dominio)
+  \item \textbf{OU} (GPO collegate alle OU, dalla parent OU fino alla child OU più vicina all'oggetto)
+\end{enumerate}
+
+\subsection{Eccezioni all'ordine LSDOU}
+
+\begin{itemize}
+  \item \textbf{Block Inheritance (Blocca ereditarietà):} Impostato su una OU; impedisce l'applicazione delle GPO ereditate da livelli superiori (Sito, Dominio, Parent OU).
+  \item \textbf{Enforced (Imposto / No Override):} Impostato su un \textbf{link GPO}; impedisce che la GPO venga bloccata da \textit{Block Inheritance} e le assegna la \textbf{massima precedenza} (vince anche sulle GPO della child OU).
+  \item \textbf{Security Filtering:} Modifica le ACL della GPO; di default \texttt{Authenticated Users} ha permessi \texttt{Read} e \texttt{Apply Group Policy}. \textbf{Attenzione (MS16-072):} Anche se si rimuove \texttt{Authenticated Users} per filtrare su un gruppo utenti specifico, è \textbf{obbligatorio} concedere almeno il permesso \texttt{Read} a \texttt{Authenticated Users} o \texttt{Domain Computers}, altrimenti il computer (che scarica le User GPO nel proprio contesto di sicurezza) non riuscirà a leggere la GPO!
+  \item \textbf{WMI Filtering:} Query WQL (es. \texttt{SELECT * FROM Win32\_OperatingSystem WHERE Version LIKE "10.0\%" AND ProductType="3"}) valutata dal client; se restituisce \texttt{False}, la GPO viene saltata.
+\end{itemize}
+
+\subsection{Group Policy Loopback Processing}
+
+Normalmente, le impostazioni \textit{User Configuration} provengono esclusivamente dalle GPO collegate alle OU in cui risiede l'\textbf{oggetto Utente}. In scenari come \textbf{Remote Desktop Session Host (RDSH)}, \textbf{Azure Virtual Desktop (AVD)} o chioschi, si vuole applicare impostazioni utente basate sul \textbf{computer} su cui l'utente effettua il logon. Il \textbf{Loopback Processing} (configurato in \textit{Computer Configuration -> Policies -> Administrative Templates -> System -> Group Policy -> Configure user Group Policy loopback processing mode}) offre due modalità:
+
+\begin{itemize}
+  \item \textbf{Merge:} Applica prima le GPO normali dell'utente, poi le \textit{User Configuration} delle GPO del computer (in caso di conflitto, \textbf{vince il computer}).
+  \item \textbf{Replace:} Ignora completamente le GPO dell'utente e applica \textbf{solo} le \textit{User Configuration} delle GPO collegate alla OU del computer.
+\end{itemize}
+
+\subsection{Modello di Gestione Gruppi: AGDLP / IGDLA}
+
+\begin{itemize}
+  \item \textbf{A}ccounts (Utenti) -> inseriti in \textbf{G}lobal Groups (rappresentano ruoli aziendali) -> inseriti in \textbf{D}omain \textbf{L}ocal Groups (rappresentano permessi su una risorsa specifica, es. \texttt{DL\_FS01\_Finance\_RW}) -> assegnati ai \textbf{P}ermissions (ACL NTFS/Share).
+  \item In ambienti multi-dominio si usa \textbf{AGUDLP} (aggiungendo \textbf{U}niversal Groups tra Global e Domain Local). Microsoft usa spesso l'acronimo \textbf{IGDLA} (\textit{Identities -> Global -> Domain Local -> Access}).
+\end{itemize}
+
+\section{2. Identità Ibrida: Microsoft Entra ID e Microsoft Entra Connect}
+
+La gestione delle identità ibride collega l'AD DS on-premises con \textbf{Microsoft Entra ID} (precedentemente \textit{Azure AD}), permettendo agli utenti di accedere con le stesse credenziali alle risorse on-premises (Kerberos/NTLM) e SaaS/Azure (OAuth 2.0, OpenID Connect, SAML).
+
+\subsection{2.1 Confronto Metodi di Autenticazione Ibrida}
+
+\par\vspace{4pt}
+{\footnotesize
+\begin{tabularx}{\textwidth}{>{\raggedright\arraybackslash}p{0.20\textwidth} >{\raggedright\arraybackslash}p{0.22\textwidth} >{\raggedright\arraybackslash}p{0.24\textwidth} >{\raggedright\arraybackslash}X}
+\toprule
+\textbf{Caratteristica} & \textbf{Password Hash Sync (PHS)} & \textbf{Pass-Through Authentication (PTA)} & \textbf{Federation (AD FS)} \\
+\midrule
+\textbf{Dove avviene la validazione password?} & Nel cloud (Entra ID confronta l'hash dell'hash PBKDF2-SHA256) & On-premises (tramite PTA Agent leggero verso i DC locali) & On-premises (server AD FS rilascia token SAML/WS-Fed) \\
+\textbf{Sopravvive a downtime on-premises?} & \textbf{Sì} (massima resilienza) & \textbf{No} (richiede almeno 1 PTA Agent + DC raggiungibili) & \textbf{No} (richiede farm AD FS + WAP online) \\
+\textbf{Rispetta policy AD immediate (es. logon hours, account disabilitato subito)?} & No per logon hours; disabilitazione sincronizzata ogni 30 min (o immediata su richiesta) & \textbf{Sì} (controllo real-time contro AD DS) & \textbf{Sì} (controllo real-time + MFA on-prem/smart card) \\
+\textbf{Supporta Entra ID Protection (Leaked Credentials)?} & \textbf{Sì} (richiede PHS attivo) & Solo se PHS è abilitato come backup & Solo se PHS è abilitato come backup \\
+\textbf{Complessità infrastrutturale} & Minima (nessun server esposto) & Bassa (solo traffico outbound HTTPS 443, consigliati 3 agent) & Alta (farm AD FS + Web Application Proxy in DMZ + certificati) \\
+\textbf{Seamless Single Sign-On (Seamless SSO)} & Supportato (con Kerberos verso \texttt{AZUREADSSOACC\$}) & Supportato & Non necessario (AD FS fornisce già SSO via IWA) \\
+\bottomrule
+\end{tabularx}}
+\par\vspace{4pt}
+\begin{profbox}{Nota Accademica}
+\textbf{Entra Connect Sync vs Entra Connect Cloud Sync:}
+
+- \textbf{Entra Connect Sync} (classico): installato su un server Windows on-premises (database SQL Express/SQL Server); supporta \textbf{Device Writeback}, sincronizzazione di foreste enormi (>150.000 oggetti), filtro per attributi personalizzati e \textbf{Staging Mode} (server passivo caldo per DR: importa e sincronizza localmente ma non esporta verso Entra ID finché non si disabilita lo Staging Mode).
+
+- \textbf{Entra Connect Cloud Sync:} utilizza un \textbf{Provisioning Agent} ultraleggero on-premises; tutta la configurazione e il motore di sync risiedono nel cloud; supporta foreste disconnesse (anche senza trust tra foreste on-prem) e alta disponibilità nativa installando più agent (active-active). \textit{Limite chiave:} non supporta ancora tutti gli scenari avanzati come Device Writeback completo per dispositivi Hybrid Joined legacy in certe configurazioni (verificare sempre se lo scenario d'esame richiede foreste disconnesse senza connettività tra loro -> \textbf{Cloud Sync}!).
+\end{profbox}
+
+\subsection{2.2 Microsoft Entra Domain Services (ex Azure AD Domain Services)}
+
+È un servizio \textbf{PaaS gestito da Microsoft} che espone due Domain Controller gestiti all'interno di una Azure Virtual Network, offrendo Domain Join, LDAP/LDAPS, Kerberos, NTLM e Group Policy \textbf{senza dover gestire server DC IaaS}.
+
+\par\vspace{4pt}
+{\footnotesize
+\begin{tabularx}{\textwidth}{>{\raggedright\arraybackslash}p{0.24\textwidth} >{\raggedright\arraybackslash}p{0.28\textwidth} >{\raggedright\arraybackslash}X}
+\toprule
+\textbf{Aspetto} & \textbf{AD DS su Azure VM (IaaS)} & \textbf{Microsoft Entra Domain Services (PaaS)} \\
+\midrule
+\textbf{Gestione OS, patching, backup DC} & A carico del cliente & Completamente gestito da Microsoft \\
+\textbf{Privilegi Domain Admin / Enterprise Admin} & \textbf{Sì} (controllo totale) & \textbf{No} (solo membro di \texttt{AAD DC Administrators}) \\
+\textbf{Estensione dello Schema AD} & \textbf{Sì} & \textbf{No} \\
+\textbf{Replica verso AD DS on-premises} & \textbf{Sì} (estensione della foresta esistente) & \textbf{No} (sync unidirezionale da Entra ID verso Entra DS; foresta separata; supporta solo one-way outbound forest trust in SKU Enterprise/Premium) \\
+\textbf{Caso d'uso tipico} & Estensione AD enterprise esistente, applicazioni che richiedono schema custom & Lift-and-shift di app legacy in Azure che necessitano di LDAP/Kerberos/NTLM senza gestire DC \\
+\bottomrule
+\end{tabularx}}
+\par\vspace{4pt}
+\section{3. Gestione Ibrida: Azure Arc per Windows Server e Windows Admin Center}
+
+\subsection{3.1 Azure Arc-Enabled Servers}
+
+\textbf{Azure Arc} estende il piano di controllo \textbf{Azure Resource Manager (ARM)} ai server Windows e Linux fisici o virtuali ospitati on-premises o su altri cloud (AWS, GCP).
+
+\begin{itemize}
+  \item \textbf{Componente tecnico:} Installa l'\textbf{Azure Connected Machine Agent} (\texttt{azcmagent.exe}), composto da tre servizi principali: 1. \textbf{Hybrid Instance Metadata Service (HIMDS):} gestisce identità gestita (Managed Identity) e connessione verso Azure. 2. \textbf{Guest Configuration Agent:} applica e verifica le \textbf{Azure Policy Guest Configuration} (audit/compliance OS). 3. \textbf{Extension Agent:} installa e aggiorna le estensioni Azure (Azure Monitor Agent, Microsoft Defender for Endpoint, Custom Script Extension, Windows Admin Center extension).
+  \item \textbf{Onboarding su larga scala:} Utilizza un \textbf{Service Principal} con ruolo \texttt{Azure Connected Machine Onboarding} combinato con GPO, Configuration Manager (MECM) o Ansible/PowerShell.
+  \item \textbf{Connettività:} Solo outbound HTTPS (TCP \textbf{443}); supporta proxy aziendali e \textbf{Azure Arc Private Link Scope (AMPLS)} per instradare tutto il traffico tramite ExpressRoute o S2S VPN su IP privato.
+  \item \textbf{Servizi abilitati:} Azure Policy, Azure Update Manager (patching centralizzato), Microsoft Defender for Cloud, Azure Monitor (AMA + VM Insights), Azure Automation Change Tracking \& Inventory, RBAC e Tagging ARM.
+\end{itemize}
+
+\begin{lstlisting}
+# Verifica stato agente Azure Arc su un server Windows
+azcmagent show
+
+# Verifica connettivita verso gli endpoint Azure Arc
+azcmagent check
+
+# Onboarding non interattivo tramite Service Principal (esempio)
+azcmagent connect `
+    --service-principal-id "<APP_ID>" `
+    --service-principal-secret "<SECRET>" `
+    --resource-group "RG-Hybrid-Servers" `
+    --tenant-id "<TENANT_ID>" `
+    --location "westeurope" `
+    --subscription-id "<SUBSCRIPTION_ID>" `
+    --tags "Environment=Production,Datacenter=Milan"
+\end{lstlisting}
+
+\subsection{3.2 Windows Admin Center (WAC)}
+
+\textbf{Windows Admin Center} è una console di gestione web-based, agentless, progettata per amministrare server Windows (incluso \textbf{Server Core}), Failover Cluster, cluster HCI (Azure Stack HCI / S2D) e VM Azure.
+
+\begin{itemize}
+  \item \textbf{Architettura:} Composto da un \textbf{Web Server} (UI HTML5) e un \textbf{Gateway} che traduce le richieste HTTPS in chiamate \textbf{PowerShell Remoting (WinRM)} e \textbf{WMI over WinRM} verso i nodi gestiti (porte TCP \textbf{5985} HTTP / \textbf{5986} HTTPS).
+  \item \textbf{Modalità di deployment:} 1. \textbf{Local Client (Windows 10/11):} Per singoli amministratori. 2. \textbf{Gateway Server (Windows Server):} Accesso multi-amministratore centralizzato, integrabile con Entra ID per MFA/Conditional Access e RBAC. 3. \textbf{In Azure Portal:} Integrato nativamente nel blade delle Azure VM e dei server Azure Arc-enabled (nessuna apertura di porte in ingresso richiesta grazie al relay di Azure Arc).
+  \item \textbf{Servizi ibridi integrabili direttamente da WAC:} Azure Backup, Azure Site Recovery, Azure File Sync, Azure Monitor, Azure Extended Network, Azure Arc onboarding, Microsoft Defender for Cloud.
+\end{itemize}
+
+\section{4. Trappole d'Esame AZ-800 (Capitolo 01)}
+
+\begin{enumerate}
+  \item \textbf{Infrastructure Master su un Global Catalog:} Se una domanda descrive una foresta \textbf{multi-dominio} dove solo alcuni DC sono Global Catalog e i riferimenti a utenti di altri domini non si aggiornano, il colpevole è l'Infrastructure Master posizionato su un GC. Soluzione: spostare l'Infrastructure Master su un DC non-GC, oppure promuovere \textbf{tutti} i DC del dominio a Global Catalog.
+  \item \textbf{Seize vs Transfer FSMO:} Non usare mai \texttt{Seize} se il vecchio DC è ancora online; viceversa, se il DC è distrutto permanentemente, usare \texttt{Move-ADDirectoryServerOperationMasterRole ... -Force} e \textbf{non ricollegare mai più il vecchio DC} alla rete (eseguire \textit{Metadata Cleanup} tramite \texttt{ntdsutil} o AD Sites and Services).
+  \item \textbf{GPO Security Filtering dopo MS16-072:} Se una GPO utente filtrata per un gruppo specifico smette di applicarsi dopo la rimozione di \texttt{Authenticated Users}, è perché manca il permesso \textbf{Read} per \texttt{Domain Computers} o \texttt{Authenticated Users} nella scheda \textit{Delegation} della GPO.
+  \item \textbf{Loopback Processing Merge vs Replace:} Se un utente su un server RDSH/AVD eredita ancora le proprie GPO personali indesiderate, la modalità è impostata su \textit{Merge} invece di \textit{Replace}.
+  \item \textbf{Foreste on-premises disconnesse verso un singolo tenant Entra ID:} Se esistono due foreste AD DS senza connettività di rete tra loro (nessun trust, nessun routing) che devono sincronizzarsi con lo stesso tenant Entra ID, \textbf{non} si possono usare due server Entra Connect Sync verso lo stesso tenant per gli stessi oggetti, ma \textbf{Microsoft Entra Connect Cloud Sync} è la soluzione supportata e consigliata.
+  \item \textbf{Entra Domain Services vs AD DS IaaS:} Se lo scenario richiede \textbf{estensione dello schema AD}, \textbf{Domain Admin / Enterprise Admin}, o \textbf{two-way trust} con AD on-premises, la risposta è \textbf{AD DS su Azure VM (IaaS)}, MAI Microsoft Entra Domain Services.
+  \item \textbf{Azure Arc vs Entra Join:} Un Windows Server on-premises \textbf{non} può essere \textit{Microsoft Entra Joined} (solo client Windows 10/11 o Azure VM con estensione AADLoginForWindows); per gestirlo da Azure ARM si usa \textbf{Azure Arc}.
+\end{enumerate}
+
+\section{5. Riferimento Rapido CLI Avanzato (FGPP, AD Recycle Bin, Entra Connect)}
+
+\begin{lstlisting}
+# 1. Abilitazione AD Recycle Bin (irreversibile, richiede FFL >= 2008 R2) e ripristino oggetto
+Enable-ADOptionalFeature -Identity 'Recycle Bin Feature' `
+    -Scope ForestOrConfigurationSet -Target 'contoso.com'
+Get-ADObject -Filter 'isDeleted -eq $true -and Name -like "*mario*"' -IncludeDeletedObjects | Restore-...
+
+# 2. Fine-Grained Password Policy (PSO) -- Precedence piu bassa vince (es. 10 prevale su 20)
+New-ADFineGrainedPasswordPolicy -Name "PSO-Admins" -Precedence 10 `
+    -MinPasswordLength 16 -ComplexityEnabled $true -LockoutThreshold 5 `
+    -LockoutDuration "00:30:00" -PasswordHistoryCount 24
+Add-ADFineGrainedPasswordPolicySubject -Identity "PSO-Admins" -Subjects "Tier0_Admins"
+
+# 3. Gestione cicli Microsoft Entra Connect Sync (Delta ogni 30m, PHS ogni 2m)
+Import-Module ADSync
+Get-ADSyncScheduler
+Start-ADSyncSyncCycle -PolicyType Delta      # oppure Initial per full sync
+\end{lstlisting}
+
+\begin{profbox}{Nota Accademica}
+\textbf{Approfondimento:} Per internals DC Locator, USN/UTDV, catena crittografica PHS e playbook di troubleshooting AD DS consulta il Deep Dive Tecnico Avanzato.
+\end{profbox}
+
+
+\end{document}

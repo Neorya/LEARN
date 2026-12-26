@@ -1,0 +1,182 @@
+\documentclass[11pt,a4paper]{article}
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage[italian]{babel}
+\usepackage{lmodern}
+\usepackage[margin=2.0cm, headheight=15pt]{geometry}
+\usepackage{xcolor}
+\usepackage[most]{tcolorbox}
+\usepackage{listings}
+\usepackage{fancyhdr}
+\usepackage{hyperref}
+\usepackage{booktabs}
+\usepackage{tabularx}
+\usepackage{array}
+\usepackage{enumitem}
+
+\definecolor{navy}{HTML}{0F172A}
+\definecolor{academicblue}{HTML}{1D4ED8}
+\definecolor{tealaccent}{HTML}{0F766E}
+\definecolor{warmorange}{HTML}{C2410C}
+\definecolor{dangerred}{HTML}{B91C1C}
+\definecolor{slate}{HTML}{334155}
+\definecolor{codebg}{HTML}{F8FAFC}
+\definecolor{bluebg}{HTML}{EFF6FF}
+\definecolor{tealbg}{HTML}{F0FDFA}
+\definecolor{warnbg}{HTML}{FFF7ED}
+\definecolor{redbg}{HTML}{FEF2F2}
+
+\hypersetup{colorlinks=true, linkcolor=academicblue, urlcolor=tealaccent}
+\lstset{
+    basicstyle=\ttfamily\footnotesize,
+    backgroundcolor=\color{codebg},
+    frame=single,
+    rulecolor=\color{slate!30},
+    breaklines=true,
+    columns=fullflexible,
+    keepspaces=true,
+    xleftmargin=4pt,
+    xrightmargin=4pt
+}
+
+\pagestyle{fancy}\fancyhf{}
+\fancyhead[L]{\textcolor{slate}{\small\textbf{01 DOCKER --- Lezione 10}}}
+\fancyhead[R]{\textcolor{slate}{\small Modulo 09: Catalogo Microservizi SysAdmin su Docker (Pa...}}
+\fancyfoot[C]{\textcolor{slate}{\small Accademia LEARN --- Pagina \thepage}}
+\renewcommand{\headrulewidth}{0.4pt}
+
+\newtcolorbox{defbox}[1]{colback=bluebg, colframe=academicblue, fonttitle=\bfseries, title={#1}, arc=3pt, boxrule=0.8pt, breakable}
+\newtcolorbox{profbox}[1]{colback=tealbg, colframe=tealaccent, fonttitle=\bfseries, title={#1}, arc=3pt, boxrule=0.8pt, breakable}
+\newtcolorbox{trapbox}[1]{colback=redbg, colframe=dangerred, fonttitle=\bfseries, title={#1}, arc=3pt, boxrule=0.8pt, breakable}
+
+\setlength{\parskip}{0.5em}
+\setlength{\parindent}{0pt}
+\setlist[itemize]{leftmargin=1.4em, itemsep=2pt, topsep=3pt}
+\setlist[enumerate]{leftmargin=1.6em, itemsep=2pt, topsep=3pt}
+
+\begin{document}
+
+\begin{tcolorbox}[colback=navy, colframe=navy, coltext=white, arc=4pt, boxrule=0pt, top=11pt, bottom=11pt, left=14pt, right=14pt]
+    {\small\texttt{ACCADEMIA LEARN --- CORSO UNIVERSITARIO: 01 DOCKER}}\\[0.25cm]
+    {\LARGE\bfseries Lezione 10: Modulo 09: Catalogo Microservizi SysAdmin su Docker (Parte I) --- Reverse Proxy, Database, Storage \& Message Brokers}\\[0.25cm]
+    {\small\textcolor{cyan!70!white}{Dispensa Accademica \LaTeX/PDF $\bullet$ Sorgente: \texttt{docs/09\_Catalogo\_Microservizi\_SysAdmin\_Proxy\_DB\_Storage\_Queue.md}}}
+\end{tcolorbox}
+
+\tableofcontents
+\vspace{0.35cm}
+
+\begin{profbox}{Nota Accademica}
+\textbf{Obiettivo del System Administrator}: Conoscere \textbf{quali container infrastrutturali} compongono il "coltellino svizzero" di un SysAdmin moderno, \textbf{quando scegliere uno rispetto a un altro} (es. Nginx vs Traefik vs HAProxy, RabbitMQ vs Kafka, MinIO vs NFS), quali porte/volumi richiedono e \textbf{quali parametri di hardening e tuning} servono in produzione su Docker.
+\end{profbox}
+
+\section{ Mappa Completa dei Microservizi Infrastrutturali di un SysAdmin}
+
+
+\section{1. Famiglia 1: Reverse Proxy, Ingress, Load Balancing \& TLS Automatico}
+
+Un System Administrator \textbf{non espone mai direttamente le porte dei microservizi applicativi sull'host}: mette sempre un \textbf{Reverse Proxy} davanti per terminare HTTPS/TLS, fare routing per dominio/path, applicare Rate Limiting e bilanciare il carico.
+
+\par\vspace{4pt}
+{\footnotesize
+\begin{tabularx}{\textwidth}{>{\raggedright\arraybackslash}p{0.20\textwidth} >{\raggedright\arraybackslash}p{0.22\textwidth} >{\raggedright\arraybackslash}p{0.24\textwidth} >{\raggedright\arraybackslash}X}
+\toprule
+\textbf{Microservizio} & \textbf{Immagine Ufficiale} & \textbf{Porte} & \textbf{Punto di Forza \& Quando Sceglierlo} \\
+\midrule
+\textbf{Nginx} & \texttt{nginx:1.27-alpine} & \texttt{80}, \texttt{443} & \textbf{Standard universale}: velocissimo nel servire file statici, reverse proxy L7, caching HTTP e rate limiting. Configurazione statica (\texttt{nginx.conf}). \\
+\textbf{Traefik} & \texttt{traefik:v3.2} & \texttt{80}, \texttt{443}, \texttt{8080} & \textbf{Nativo per Docker!} Scopre automaticamente i nuovi container leggendo le \textbf{Docker Labels} (zero riavvii!), gestisce \textbf{Let's Encrypt HTTPS automatico} e middleware (BasicAuth, RateLimit, StripPrefix). \\
+\textbf{HAProxy} & \texttt{haproxy:3.0-alpine} & \texttt{80}, \texttt{443}, \texttt{8404} & \textbf{Re del Load Balancing L4 \& L7 ad altissimo throughput}: insuperabile per bilanciare connessioni TCP stateful (es. pool di database PostgreSQL/Galera), healthcheck avanzati e statistiche live. \\
+\textbf{Caddy} & \texttt{caddy:2-alpine} & \texttt{80}, \texttt{443} & \textbf{Semplicità estrema}: \texttt{Caddyfile} da 4 righe con \textbf{HTTPS automatico di default} (Let's Encrypt / ZeroSSL) e supporto HTTP/3 QUIC out-of-the-box. \\
+\bottomrule
+\end{tabularx}}
+\par\vspace{4pt}
+\subsection{Configurazione Production-Ready: Traefik v3 con Discovery Dinamico via Labels}
+
+\begin{lstlisting}
+services:
+  traefik:
+    image: traefik:v3.2
+    command:
+      - "--providers.docker=true"
+      - "--providers.docker.exposedbydefault=false"   # Zero-Trust: espone SOLO container con enable=t...
+      - "--entrypoints.web.address=:80"
+    ports:
+      - "80:80"
+    volumes:
+      # In produzione usa un Docker Socket Proxy (vedi Modulo 10) invece di montare il socket diretto!
+      - /var/run/docker.sock:/var/run/docker.sock:ro
+    networks:
+      - proxy_net
+
+  whoami-app:
+    image: traefik/whoami:v1.10
+    networks:
+      - proxy_net
+    labels:
+      - "traefik.enable=true"
+      - "traefik.http.routers.whoami.rule=Host(`app.localhost`)"
+      - "traefik.http.services.whoami.loadbalancer.server.port=80"
+\end{lstlisting}
+
+\section{2. Famiglia 2: Database Relazionali, Connection Pooler, Cache \& Object Storage}
+
+\subsection{2.1 PostgreSQL + PgBouncer (Ambassador Pattern)}
+
+\begin{itemize}
+  \item \textbf{Immagine}: \texttt{postgres:16-alpine} (porta interna \texttt{5432}) + \texttt{edoburu/pgbouncer:latest} (porta \texttt{6432}).
+  \item \textbf{Volume Critico}: \texttt{/var/lib/postgresql/data} \textit{(SEMPRE Named Volume, mai OverlayFS!)}.
+  \item \textbf{Healthcheck}: \texttt{["CMD-SHELL", "pg\_isready -U \$POSTGRES\_USER -d \$POSTGRES\_DB"]}.
+  \item \textbf{Trappole di Produzione SysAdmin}: 1. Imposta sempre **\texttt{shm\_size: 256mb}** (o \texttt{1gb+} su DB grandi) per evitare crash delle query parallele sul \texttt{/dev/shm} di default da 64 MB! 2. Imposta **\texttt{stop\_grace\_period: 30s}** per dare a Postgres il tempo di fare il checkpoint WAL su \texttt{SIGTERM}. 3. Metti davanti **\texttt{PgBouncer}** (\texttt{POOL\_MODE=transaction}) quando decine di microservizi o serverless worker aprono centinaia di connessioni simultanee.
+\end{itemize}
+
+\subsection{2.2 MariaDB / MySQL}
+
+\begin{itemize}
+  \item \textbf{Immagine}: \texttt{mariadb:11.4} (porta \texttt{3306}).
+  \item \textbf{Volume Critico}: \texttt{/var/lib/mysql}.
+  \item \textbf{Healthcheck}: \texttt{["CMD", "healthcheck.sh", "--connect", "--innodb\_initialized"]}.
+  \item \textbf{Tuning chiave}: Passa \texttt{--character-set-server=utf8mb4 --collation-server=utf8mb4\_unicode\_ci --innodb-buffer-pool-size=512M} (allinea il buffer pool al \textasciitilde{}60-70\% del limite RAM del container!).
+\end{itemize}
+
+\subsection{2.3 Redis / Valkey (In-Memory Cache, Session Store, Rate Limiting \& Queue)}
+
+\begin{itemize}
+  \item \textbf{Immagine}: \texttt{redis:7.4-alpine} oppure il fork open-source della Linux Foundation **\texttt{valkey/valkey:8-alpine}** (porta \texttt{6379}).
+  \item \textbf{Healthcheck}: \texttt{["CMD", "redis-cli", "ping"]}.
+  \item \textbf{Due Modalità Architetturali da SysAdmin}:
+  \item \textbf{Come Cache pura}: disabilita la persistenza su disco (\texttt{--save "" --appendonly no}) e imposta un tetto rigido di memoria con eviction policy LRU (\texttt{--maxmemory 256mb --maxmemory-policy allkeys-lru}), altrimenti Redis va in OOM Kill (\texttt{Exit 137})!
+  \item \textbf{Come Store Persistente / Code}: attiva \textbf{AOF} (\texttt{--appendonly yes --appendfsync everysec}) su un Named Volume \texttt{/data} e imposta \texttt{--requirepass} (o file \texttt{users.acl}).
+\end{itemize}
+
+\subsection{2.4 MinIO (Object Storage S3-Compatible Self-Hosted)}
+
+\begin{itemize}
+  \item \textbf{Perché ogni SysAdmin deve conoscerlo}: Ti dà un vero \textbf{Amazon S3 privato} sul tuo server o in laboratorio per salvare upload utenti, backup di PostgreSQL, log archiviati, o il \textbf{Remote State di Terraform}!
+  \item \textbf{Immagine}: \texttt{minio/minio:latest} | \textbf{Porte}: \texttt{9000} (API S3) e \texttt{9001} (Console Web).
+  \item \textbf{Volume Critico}: \texttt{/data} | \textbf{Command}: \texttt{server /data --console-address ":9001"}.
+  \item \textbf{Healthcheck}: \texttt{["CMD", "mc", "ready", "local"]}.
+\end{itemize}
+
+\section{3. Famiglia 3: Message Brokers \& Event Streaming (Disaccoppiamento Asincrono)}
+
+\par\vspace{4pt}
+{\footnotesize
+\begin{tabularx}{\textwidth}{>{\raggedright\arraybackslash}p{0.20\textwidth} >{\raggedright\arraybackslash}p{0.22\textwidth} >{\raggedright\arraybackslash}p{0.24\textwidth} >{\raggedright\arraybackslash}X}
+\toprule
+\textbf{Microservizio} & \textbf{Immagine} & \textbf{Porte} & \textbf{Modello \& Quando Sceglierlo} \\
+\midrule
+\textbf{RabbitMQ} & \texttt{rabbitmq:4.0-management-alpine} & \texttt{5672} (AMQP), \texttt{15672} (UI) & \textbf{Smart Broker / Dumb Consumer}: routing complesso tramite \textit{Exchanges} (Direct, Topic, Fanout), retry con Dead-Letter Queues, code di task per worker. \\
+\textbf{Apache Kafka (KRaft)} & \texttt{apache/kafka:3.8.0} *(o \texttt{redpandadata/redpanda})* & \texttt{9092} & \textbf{Distributed Commit Log (Event Streaming)}: milioni di eventi/sec, \textbf{retention persistente} (puoi rileggere gli eventi di 3 giorni fa!), più Consumer Group indipendenti sullo stesso topic. \textit{(In Kafka 3.8+ usa }\textit{KRaft mode}\textit{: non serve più ZooKeeper!)}. \\
+\textbf{NATS} & \texttt{nats:2.10-alpine} & \texttt{4222}, \texttt{8222} (Mon) & \textbf{Ultra-leggero (\textasciitilde{}15 MB RAM!)}: latenza sub-millisecondo, Pub/Sub + Request/Reply + persistenza \textbf{JetStream}; perfetto per microservizi Go/Rust/IoT! \\
+\bottomrule
+\end{tabularx}}
+\par\vspace{4pt}
+\begin{profbox}{Nota Accademica}
+\textbf{Trappola di Produzione su RabbitMQ / Kafka}:
+
+\textit{ Su }\textit{RabbitMQ}\textit{ imposta sempre }*\texttt{hostname: rabbitmq}** esplicito nel \texttt{compose.yaml}! Perché RabbitMQ usa l'\texttt{hostname} del container come nome del proprio nodo Erlang (\texttt{rabbit@<hostname>}) per salvare il database Mnesia in \texttt{/var/lib/rabbitmq}: se l'hostname cambia al riavvio del container, perdi l'accesso alle tue code e agli utenti salvati nel volume!
+
+\textit{ Su }\textit{Kafka}\textit{ in Docker, il 90\% degli errori di connessione nasce da }*\texttt{KAFKA\_ADVERTISED\_LISTENERS}\textbf{: devi configurare }due listener separati** (es. \texttt{INTERNAL://kafka:29092} per gli altri container sulla rete Docker e \texttt{EXTERNAL://localhost:9092} per i client sull'host!).
+\end{profbox}
+
+
+\end{document}

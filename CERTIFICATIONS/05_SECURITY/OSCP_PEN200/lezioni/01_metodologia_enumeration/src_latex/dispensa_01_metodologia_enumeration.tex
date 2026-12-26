@@ -1,0 +1,172 @@
+\documentclass[11pt,a4paper]{article}
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage[italian]{babel}
+\usepackage{lmodern}
+\usepackage[margin=2.0cm, headheight=15pt]{geometry}
+\usepackage{xcolor}
+\usepackage[most]{tcolorbox}
+\usepackage{listings}
+\usepackage{fancyhdr}
+\usepackage{hyperref}
+\usepackage{booktabs}
+\usepackage{tabularx}
+\usepackage{array}
+\usepackage{enumitem}
+
+\definecolor{navy}{HTML}{0F172A}
+\definecolor{academicblue}{HTML}{1D4ED8}
+\definecolor{tealaccent}{HTML}{0F766E}
+\definecolor{warmorange}{HTML}{C2410C}
+\definecolor{dangerred}{HTML}{B91C1C}
+\definecolor{slate}{HTML}{334155}
+\definecolor{codebg}{HTML}{F8FAFC}
+\definecolor{bluebg}{HTML}{EFF6FF}
+\definecolor{tealbg}{HTML}{F0FDFA}
+\definecolor{warnbg}{HTML}{FFF7ED}
+\definecolor{redbg}{HTML}{FEF2F2}
+
+\hypersetup{colorlinks=true, linkcolor=academicblue, urlcolor=tealaccent}
+\lstset{
+    basicstyle=\ttfamily\footnotesize,
+    backgroundcolor=\color{codebg},
+    frame=single,
+    rulecolor=\color{slate!30},
+    breaklines=true,
+    columns=fullflexible,
+    keepspaces=true,
+    xleftmargin=4pt,
+    xrightmargin=4pt
+}
+
+\pagestyle{fancy}\fancyhf{}
+\fancyhead[L]{\textcolor{slate}{\small\textbf{OSCP PEN200 --- Lezione 01}}}
+\fancyhead[R]{\textcolor{slate}{\small 01 --- Metodologia \& Enumeration Sistematica}}
+\fancyfoot[C]{\textcolor{slate}{\small Accademia LEARN --- Pagina \thepage}}
+\renewcommand{\headrulewidth}{0.4pt}
+
+\newtcolorbox{defbox}[1]{colback=bluebg, colframe=academicblue, fonttitle=\bfseries, title={#1}, arc=3pt, boxrule=0.8pt, breakable}
+\newtcolorbox{profbox}[1]{colback=tealbg, colframe=tealaccent, fonttitle=\bfseries, title={#1}, arc=3pt, boxrule=0.8pt, breakable}
+\newtcolorbox{trapbox}[1]{colback=redbg, colframe=dangerred, fonttitle=\bfseries, title={#1}, arc=3pt, boxrule=0.8pt, breakable}
+
+\setlength{\parskip}{0.5em}
+\setlength{\parindent}{0pt}
+\setlist[itemize]{leftmargin=1.4em, itemsep=2pt, topsep=3pt}
+\setlist[enumerate]{leftmargin=1.6em, itemsep=2pt, topsep=3pt}
+
+\begin{document}
+
+\begin{tcolorbox}[colback=navy, colframe=navy, coltext=white, arc=4pt, boxrule=0pt, top=11pt, bottom=11pt, left=14pt, right=14pt]
+    {\small\texttt{ACCADEMIA LEARN --- CORSO UNIVERSITARIO: OSCP PEN200}}\\[0.25cm]
+    {\LARGE\bfseries Lezione 01: 01 --- Metodologia \& Enumeration Sistematica}\\[0.25cm]
+    {\small\textcolor{cyan!70!white}{Dispensa Accademica \LaTeX/PDF $\bullet$ Sorgente: \texttt{docs/01\_metodologia\_enumeration.md}}}
+\end{tcolorbox}
+
+\tableofcontents
+\vspace{0.35cm}
+
+\section{Obiettivi del Modulo}
+
+\begin{itemize}
+  \item Strutturare un processo ripetibile di inventario e analisi della superficie di attacco.
+  \item Comprendere l'architettura dei principali protocolli di rete esposti in ambienti enterprise (HTTP, SMB, RPC, WinRM, SNMP).
+  \item Applicare tecniche di verifica non distruttive e contromisure di hardening di rete.
+\end{itemize}
+
+\section{1. Ciclo di Valutazione Metodologica}
+
+Una valutazione di sicurezza efficace segue un flusso ciclico e documentato:
+
+\begin{lstlisting}
++-------------------+     +---------------------+     +----------------------+
+| 1. Discovery &    | --> | 2. Service & Banner | --> | 3. Analisi Superficie|
+|    Inventario     |     |    Analysis         |     |    e Configurazione  |
++-------------------+     +---------------------+     +----------------------+
+          ^                                                      |
+          |                                                      v
++-------------------+                                 +----------------------+
+| 5. Reporting &    | <------------------------------ | 4. Verifica Ipotesi  |
+|    Remediation    |                                 |    e Validazione     |
++-------------------+                                 +----------------------+
+\end{lstlisting}
+
+\subsection{Principi Operativi}
+
+\begin{itemize}
+  \item \textbf{Completezza prima della profondità}: Mappare l'intero intervallo di porte TCP e i principali servizi UDP prima di concentrarsi su un singolo servizio.
+  \item \textbf{Tracciabilità}: Salvare ogni output in directory dedicate per host (\texttt{notes/<target>/}) con timestamp.
+  \item \textbf{Riduzione del rumore}: Preferire verifiche mirate rispetto a richieste massive non filtrate.
+\end{itemize}
+
+\section{2. Analisi dei Protocolli di Rete Principali}
+
+\par\vspace{4pt}
+{\footnotesize
+\begin{tabularx}{\textwidth}{>{\raggedright\arraybackslash}p{0.16\textwidth} >{\raggedright\arraybackslash}X >{\raggedright\arraybackslash}X >{\raggedright\arraybackslash}X >{\raggedright\arraybackslash}X}
+\toprule
+\textbf{Protocollo} & \textbf{Porte Tipiche} & \textbf{Funzione Architetturale} & \textbf{Rischi di Configurazione} & \textbf{Mitigazione Principale} \\
+\midrule
+\textbf{HTTP / HTTPS} & 80, 443, 8080 & Applicazioni web e API & Directory listing, virtual host non protetti, header informativi & TLS moderno, disabilitare autoindex, WAF e least privilege \\
+\textbf{SMB} & 445 (TCP) & Condivisione file e risorse Windows/Samba & Accesso anonimo/guest, SMB signing disabilitato & Richiedere SMBv3 con signing e cifratura, ACL restrittive \\
+\textbf{RPC / MSRPC} & 135, porte dinamiche & Endpoint mapper e chiamate remote & Esposizione di interfacce amministrative su reti non fidate & Filtraggio firewall perimetrale, segmentazione VLAN \\
+\textbf{WinRM} & 5985 (HTTP), 5986 (HTTPS) & Amministrazione remota Windows (WS-Man) & Trasporto in chiaro su 5985, policy di autenticazione deboli & Usare solo HTTPS (5986) con certificati e restrizioni IP \\
+\textbf{SNMP} & 161 (UDP) & Monitoraggio dispositivi di rete e host & Versioni v1/v2c con community string predefinite & Migrare a SNMPv3 con autenticazione e cifratura (authPriv) \\
+\bottomrule
+\end{tabularx}}
+\par\vspace{4pt}
+\section{3. Confronto degli Strumenti di Inventario e Verifica}
+
+\par\vspace{4pt}
+{\footnotesize
+\begin{tabularx}{\textwidth}{>{\raggedright\arraybackslash}p{0.20\textwidth} >{\raggedright\arraybackslash}p{0.22\textwidth} >{\raggedright\arraybackslash}p{0.24\textwidth} >{\raggedright\arraybackslash}X}
+\toprule
+\textbf{Categoria} & \textbf{Approccio / Strumento} & \textbf{Quando Usarlo} & \textbf{Limiti Principali} \\
+\midrule
+\textbf{Port \& Service Discovery} & Nmap (TCP connect / SYN / UDP mirato) & Mappatura iniziale delle porte aperte e identificazione versioni & Le scansioni UDP complete sono lente e soggette a rate-limiting \\
+\textbf{Web Content Discovery} & Gobuster / ffuf & Verifica di percorsi, estensioni e virtual host su server web autorizzati & Dipende dalla qualità della wordlist e può generare molti falsi positivi \\
+\textbf{Verifica Locale Socket} & \texttt{ss -tulpn} / \texttt{netstat -ano} & Controllo diretto dei servizi in ascolto durante l'audit dell'host & Richiede accesso amministrativo/locale all'host \\
+\bottomrule
+\end{tabularx}}
+\par\vspace{4pt}
+\subsection{Esempi di Verifica Difensiva e Inventario Locale}
+
+Per verificare i servizi esposti localmente in un ambiente di test controllato:
+
+\begin{lstlisting}
+# Verifica porte TCP/UDP in ascolto su Linux
+ss -tulpn
+
+# Verifica rapida di risoluzione DNS e certificati TLS
+openssl s_client -connect esempio.local:443 -brief </dev/null
+\end{lstlisting}
+
+\section{4. Organizzazione della Documentazione d'Esame}
+
+Una struttura ordinata delle note riduce drasticamente gli errori durante le 24 ore:
+
+\begin{lstlisting}
+workspace/
+ ad_set/
+    network_map.md
+    findings.md
+ standalone_01/
+    services.md
+    evidence/
+ standalone_02/
+ standalone_03/
+\end{lstlisting}
+
+\begin{profbox}{Nota Accademica}
+\textbf{Trappola d'esame}: Fermarsi alla scansione delle sole 1000 porte TCP predefinite può far perdere servizi critici ospitati su porte alte (es. applicazioni web su 8000/8443/9000 o servizi gestionali non standard) o su protocollo UDP (come SNMP su 161). Verificare sempre tutte le porte in modo ordinato.
+\end{profbox}
+
+\section{5. Controlli di Hardening Associati}
+
+\begin{itemize}
+  \item \textbf{Segmentazione}: Esporre servizi gestionali (SMB, RPC, WinRM, SNMP) esclusivamente su VLAN di management dedicate.
+  \item \textbf{Minimizzazione dei banner}: Rimuovere versioni dettagliate di server web e librerie dagli header HTTP (\texttt{Server}, \texttt{X-Powered-By}).
+  \item \textbf{Principio del minimo privilegio}: Disabilitare sessioni nulle, share non necessarie e protocolli legacy (SMBv1, SNMPv1/v2c).
+\end{itemize}
+
+
+\end{document}

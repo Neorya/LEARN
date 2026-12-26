@@ -1,0 +1,236 @@
+\documentclass[11pt,a4paper]{article}
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage[italian]{babel}
+\usepackage{lmodern}
+\usepackage[margin=2.0cm, headheight=15pt]{geometry}
+\usepackage{xcolor}
+\usepackage[most]{tcolorbox}
+\usepackage{listings}
+\usepackage{fancyhdr}
+\usepackage{hyperref}
+\usepackage{booktabs}
+\usepackage{tabularx}
+\usepackage{array}
+\usepackage{enumitem}
+
+\definecolor{navy}{HTML}{0F172A}
+\definecolor{academicblue}{HTML}{1D4ED8}
+\definecolor{tealaccent}{HTML}{0F766E}
+\definecolor{warmorange}{HTML}{C2410C}
+\definecolor{dangerred}{HTML}{B91C1C}
+\definecolor{slate}{HTML}{334155}
+\definecolor{codebg}{HTML}{F8FAFC}
+\definecolor{bluebg}{HTML}{EFF6FF}
+\definecolor{tealbg}{HTML}{F0FDFA}
+\definecolor{warnbg}{HTML}{FFF7ED}
+\definecolor{redbg}{HTML}{FEF2F2}
+
+\hypersetup{colorlinks=true, linkcolor=academicblue, urlcolor=tealaccent}
+\lstset{
+    basicstyle=\ttfamily\footnotesize,
+    backgroundcolor=\color{codebg},
+    frame=single,
+    rulecolor=\color{slate!30},
+    breaklines=true,
+    columns=fullflexible,
+    keepspaces=true,
+    xleftmargin=4pt,
+    xrightmargin=4pt
+}
+
+\pagestyle{fancy}\fancyhf{}
+\fancyhead[L]{\textcolor{slate}{\small\textbf{GODOT 4 --- Lezione 05}}}
+\fancyhead[R]{\textcolor{slate}{\small Capitolo 05: Ottimizzazione, Profiling e High-Level Mul...}}
+\fancyfoot[C]{\textcolor{slate}{\small Accademia LEARN --- Pagina \thepage}}
+\renewcommand{\headrulewidth}{0.4pt}
+
+\newtcolorbox{defbox}[1]{colback=bluebg, colframe=academicblue, fonttitle=\bfseries, title={#1}, arc=3pt, boxrule=0.8pt, breakable}
+\newtcolorbox{profbox}[1]{colback=tealbg, colframe=tealaccent, fonttitle=\bfseries, title={#1}, arc=3pt, boxrule=0.8pt, breakable}
+\newtcolorbox{trapbox}[1]{colback=redbg, colframe=dangerred, fonttitle=\bfseries, title={#1}, arc=3pt, boxrule=0.8pt, breakable}
+
+\setlength{\parskip}{0.5em}
+\setlength{\parindent}{0pt}
+\setlist[itemize]{leftmargin=1.4em, itemsep=2pt, topsep=3pt}
+\setlist[enumerate]{leftmargin=1.6em, itemsep=2pt, topsep=3pt}
+
+\begin{document}
+
+\begin{tcolorbox}[colback=navy, colframe=navy, coltext=white, arc=4pt, boxrule=0pt, top=11pt, bottom=11pt, left=14pt, right=14pt]
+    {\small\texttt{ACCADEMIA LEARN --- CORSO UNIVERSITARIO: GODOT 4}}\\[0.25cm]
+    {\LARGE\bfseries Lezione 05: Capitolo 05: Ottimizzazione, Profiling e High-Level Multiplayer}\\[0.25cm]
+    {\small\textcolor{cyan!70!white}{Dispensa Accademica \LaTeX/PDF $\bullet$ Sorgente: \texttt{docs/05\_ottimizzazione\_profiling\_multiplayer.md}}}
+\end{tcolorbox}
+
+\tableofcontents
+\vspace{0.35cm}
+
+\section{1. Profiling e Frame Budget}
+
+Prima di ottimizzare una sola riga di codice, \textbf{misura sempre} (\textit{"Premature optimization is the root of all evil"} --- Donald Knuth). Per mantenere \textbf{60 FPS} stabili, l'intero frame (CPU + Fisica + GPU) deve completarsi in **\texttt{16.67 ms}** (\texttt{8.33 ms} per 120 FPS).
+
+\subsection{Gli Strumenti di Profiling Integrati in Godot 4}
+
+\begin{enumerate}
+  \item \textbf{Debugger -> Monitors:} Grafici in tempo reale di FPS, Process Time, Physics Time, Static Memory, \textbf{Draw Calls} (\texttt{Total Draw Calls}), Vertices/Primitives e \textbf{Orphan Nodes} (memory leak di nodi rimossi dall'albero ma mai liberati con \texttt{queue\_free()}!).
+  \item \textbf{Debugger -> Profiler (CPU):} Mostra esattamente quali funzioni GDScript/C\# consumano più millisecondi (\textit{Self Time} vs \textit{Inclusive Time}).
+  \item \textbf{Debugger -> Visual Profiler (GPU):} Misura il costo in millisecondi di ogni passata di rendering (Shadow Map, Opaque Pass, Transparent Pass, Post-Processing).
+\end{enumerate}
+
+\section{2. Tecniche di Ottimizzazione CPU, GPU e Memoria}
+
+\subsection{2.1 Ottimizzazione GPU (Draw Calls \& Geometria)}
+
+\begin{itemize}
+  \item **\texttt{MultiMeshInstance2D/3D} (GPU Instancing):\textbf{ Disegna 10.000 fili d'erba, alberi, proiettili o asteroidi in }1 singola Draw Call** anziché 10.000 nodi separati.
+  \item \textbf{Mesh LOD (Level of Detail):} Godot 4 genera automaticamente livelli LOD al momento dell'importazione di file \texttt{.glb}/\texttt{.gltf}, riducendo i triangoli in base alla distanza dalla camera.
+  \item **Occlusion Culling (\texttt{OccluderInstance3D}):** Non renderizza gli oggetti nascosti dietro muri ed edifici (fondamentale in interni densi o città 3D).
+  \item **Visibility Enablers (\texttt{VisibleOnScreenEnabler2D/3D}):** Disattiva automaticamente \texttt{\_process}, \texttt{\_physics\_process} e animazioni dei nemici/effetti quando sono fuori dall'inquadratura della camera.
+\end{itemize}
+
+\subsection{2.2 Ottimizzazione CPU \& Caricamento Asincrono}
+
+\begin{itemize}
+  \item **Background Loading (\texttt{ResourceLoader.load\_threaded\_request}):** Evita il freeze dello schermo durante il cambio livello caricando le scene \texttt{.tscn} su un thread secondario con barra di caricamento fluida.
+  \item **\texttt{WorkerThreadPool}:\textbf{ Esegue calcoli pesanti (es. generazione procedurale chunk) su più core CPU; per modificare il Scene Tree dal thread secondario, usa sempre }\texttt{call\_deferred()}** (il Scene Tree non è thread-safe!).
+\end{itemize}
+
+\begin{lstlisting}
+# Caricamento asincrono di un livello senza freeze
+var _loading_path: String = "res://levels/level_02.tscn"
+var _progress: Array = []
+
+func start_async_load() -> void:
+    ResourceLoader.load_threaded_request(_loading_path)
+
+func _process(_delta: float) -> void:
+    var status: ResourceLoader.ThreadLoadStatus = ResourceLoader.load_threaded_get_status(_loading_pat...
+    if status == ResourceLoader.THREAD_LOAD_LOADED:
+        var packed_scene: PackedScene = ResourceLoader.load_threaded_get(_loading_path) as PackedScene
+        get_tree().change_scene_to_packed(packed_scene)
+\end{lstlisting}
+
+\section{3. High-Level Multiplayer API in Godot 4}
+
+Godot 4 dispone di una \textbf{High-Level Multiplayer API} riscritta da zero, progettata attorno a un'architettura \textbf{Client-Server Autorevole} (dove il Server ha sempre l'ID peer **\texttt{1}**).
+
+\subsection{3.1 Trasporti Disponibili (\texttt{MultiplayerPeer})}
+
+\begin{itemize}
+  \item **\texttt{ENetMultiplayerPeer}:** Protocollo UDP affidabile/non-affidabile a bassissima latenza (standard per giochi d'azione PC/LAN/Server dedicati).
+  \item **\texttt{WebSocketMultiplayerPeer}:** Basato su TCP/WebSocket (obbligatorio per export Web HTML5).
+  \item **\texttt{WebRTCMultiplayerPeer}:** Comunicazione P2P/NAT traversal per browser e giochi casual.
+\end{itemize}
+
+\subsection{3.2 Connessione Host / Client in GDScript}
+
+\begin{lstlisting}
+# network_manager.gd
+extends Node
+
+const PORT: int = 7777
+const MAX_CLIENTS: int = 8
+
+func host_game() -> Error:
+    var peer: ENetMultiplayerPeer = ENetMultiplayerPeer.new()
+    var err: Error = peer.create_server(PORT, MAX_CLIENTS)
+    if err == OK:
+        multiplayer.multiplayer_peer = peer
+    return err
+
+func join_game(ip: String = "127.0.0.1") -> Error:
+    var peer: ENetMultiplayerPeer = ENetMultiplayerPeer.new()
+    var err: Error = peer.create_client(ip, PORT)
+    if err == OK:
+        multiplayer.multiplayer_peer = peer
+    return err
+\end{lstlisting}
+
+\section{4. \texttt{@rpc}, \texttt{MultiplayerSpawner} e \texttt{MultiplayerSynchronizer}}
+
+\subsection{4.1 Annotazione \texttt{@rpc} (Remote Procedure Calls)}
+
+Ogni metodo invocabile in rete viene decorato con \texttt{@rpc(...)} specificando \textbf{chi può chiamarlo}, \textbf{se gira anche in locale} e \textbf{la modalità di trasporto}:
+
+\par\vspace{4pt}
+{\footnotesize
+\begin{tabularx}{\textwidth}{>{\raggedright\arraybackslash}p{0.24\textwidth} >{\raggedright\arraybackslash}p{0.28\textwidth} >{\raggedright\arraybackslash}X}
+\toprule
+\textbf{Parametro \texttt{@rpc}} & \textbf{Opzioni} & \textbf{Significato} \\
+\midrule
+\textbf{Permesso} & \texttt{"authority"} (default) / \texttt{"any\_peer"} & \texttt{"authority"}: solo il peer che possiede l'autorità del nodo può chiamare l'RPC. \texttt{"any\_peer"}: qualsiasi client può inviarla (usato per richieste Client -> Server). \\
+\textbf{Locale} & \texttt{"call\_remote"} (default) / \texttt{"call\_local"} & \texttt{"call\_local"} esegue la funzione anche sul chiamante stesso (utile per listen-server/host-giocatore). \\
+\textbf{Affidabilità} & \texttt{"unreliable"}, \texttt{"unreliable\_ordered"}, \texttt{"reliable"} & \texttt{"reliable"} garantisce consegna e ordine (danni, chat, spawn). \texttt{"unreliable\_ordered"} scarta pacchetti vecchi senza ritrasmissioni bloccanti (input, posizioni continue). \\
+\bottomrule
+\end{tabularx}}
+\par\vspace{4pt}
+\begin{lstlisting}
+# Esempio di RPC sicura Client -> Server
+@rpc("any_peer", "call_local", "reliable")
+func request_fire_weapon(aim_dir: Vector2) -> void:
+    # Solo il server valida e crea il proiettile!
+    if not multiplayer.is_server():
+        return
+    var sender_id: int = multiplayer.get_remote_sender_id()
+    if sender_id != get_multiplayer_authority():
+        return  # Anti-cheat: impedisce a un client di sparare per conto di un altro!
+    _spawn_server_projectile(aim_dir.normalized())
+\end{lstlisting}
+
+\subsection{4.2 \texttt{MultiplayerSpawner}}
+
+Replica automaticamente l'\textbf{istanziazione e distruzione} di nodi dal Server a tutti i Client connessi (e anche ai giocatori che si connettono a partita già iniziata --- \textit{late join}!):
+
+\begin{enumerate}
+  \item Imposta \texttt{Spawn Path} sul nodo contenitore (es. \texttt{../Players} o \texttt{../Projectiles}).
+  \item Registra le scene autorizzate nella \textbf{Auto Spawn List} (es. \texttt{res://entities/player.tscn}).
+  \item Quando il \textbf{Server} esegue \texttt{players\_container.add\_child(player\_instance)}, il \texttt{MultiplayerSpawner} crea istantaneamente la stessa istanza su tutti i Client!
+\end{enumerate}
+
+\subsection{4.3 \texttt{MultiplayerSynchronizer}}
+
+Replica automaticamente le \textbf{proprietà} di un nodo (es. \texttt{position}, \texttt{rotation}, \texttt{velocity}, \texttt{hp}) dal peer che detiene l'\textbf{Autorità} (\texttt{set\_multiplayer\_authority(peer\_id)}) a tutti gli altri peer, tramite la **\texttt{SceneReplicationConfig}**:
+
+\begin{itemize}
+  \item **Spawn (\texttt{spawn = true}):** Proprietà sincronizzata una sola volta allo spawn / late-join (es. nome del giocatore, colore team).
+  \item **Always (\texttt{Sync}):** Inviata ad ogni \texttt{replication\_interval} (ideale per trasformazioni continue come \texttt{position}).
+  \item **On Change (\texttt{Watch}):** Inviata solo quando il valore cambia (ideale per \texttt{hp}, \texttt{ammo}, \texttt{is\_alive}, risparmiando banda!).
+\end{itemize}
+
+\section{5. Sicurezza Multiplayer e Server Authority}
+
+\textbf{Regola d'oro del Networking:} \textbf{"Never Trust the Client"}.
+
+\begin{itemize}
+  \item Un client modificato può inviare posizioni false, HP infiniti o chiamare RPC per conto di altri giocatori.
+  \item \textbf{Autorità corretta:} Il \textbf{Server} (\texttt{multiplayer.is\_server()}) decide sempre danni, collisioni dei proiettili, raccolta loot e punteggi. Il Client invia solo \textit{intenzioni/input} e può gestire \textit{effetti puramente visivi} o \textit{Client-Side Prediction}.
+  \item Controllare sempre \texttt{multiplayer.get\_remote\_sender\_id()} dentro ogni \texttt{@rpc("any\_peer")}.
+\end{itemize}
+
+\section{6. Anti-Pattern Comuni in Ottimizzazione e Multiplayer}
+
+\par\vspace{4pt}
+{\footnotesize
+\begin{tabularx}{\textwidth}{>{\raggedright\arraybackslash}p{0.24\textwidth} >{\raggedright\arraybackslash}p{0.28\textwidth} >{\raggedright\arraybackslash}X}
+\toprule
+\textbf{Anti-Pattern} & \textbf{Descrizione del Problema} & \textbf{Soluzione Corretta} \\
+\midrule
+**10.000 \texttt{MeshInstance3D} per l'erba** & 10.000 draw call e 10.000 nodi nel Scene Tree uccidono sia CPU che GPU. & Usare un singolo **\texttt{MultiMeshInstance3D}** (1 draw call). \\
+\textbf{Modificare il Scene Tree da un Thread} & Chiamare \texttt{add\_child()} dentro un \texttt{WorkerThreadPool} causa race condition e crash casuali. & Usare sempre \texttt{call\_deferred("add\_child", node)}. \\
+**Sincronizzare \texttt{position} in modalità \texttt{reliable}** & Un singolo pacchetto perso blocca la coda TCP-like (\textit{Head-of-Line Blocking}), causando lag spike. & Usare **\texttt{unreliable\_ordered}** o \texttt{MultiplayerSynchronizer} in modalità \texttt{Always} (UDP). \\
+\textbf{Fidarsi del Danno Inviato dal Client} & \texttt{@rpc("any\_peer") func apply\_damage(target, 99999)} permette ai cheater di uccidere l'intera lobby. & Il client invia solo \texttt{"ho premuto sparo"}; il \textbf{Server} simula il colpo e applica il danno. \\
+\textbf{Orphan Nodes (Memory Leak)} & Chiamare \texttt{remove\_child(node)} senza \texttt{queue\_free()} lascia il nodo in RAM per sempre. & Monitorare \texttt{Object -> Orphan Nodes} nel Debugger e liberare sempre i nodi inutilizzati. \\
+\bottomrule
+\end{tabularx}}
+\par\vspace{4pt}
+\section{7. Checklist di Revisione del Capitolo}
+
+\begin{itemize}
+  \item [ ] Qual è il budget in millisecondi per un frame a 60 FPS e quali tre strumenti offre Godot per misurarlo?
+  \item [ ] Quando conviene usare \texttt{MultiMeshInstance3D} e quando \texttt{call\_deferred()}?
+  \item [ ] Che differenza c'è tra \texttt{MultiplayerSpawner} e \texttt{MultiplayerSynchronizer}?
+  \item [ ] Perché dentro un \texttt{@rpc("any\_peer")} è essenziale verificare \texttt{multiplayer.is\_server()} e \texttt{multiplayer.get\_remote\_sender\_id()}?
+\end{itemize}
+
+
+\end{document}

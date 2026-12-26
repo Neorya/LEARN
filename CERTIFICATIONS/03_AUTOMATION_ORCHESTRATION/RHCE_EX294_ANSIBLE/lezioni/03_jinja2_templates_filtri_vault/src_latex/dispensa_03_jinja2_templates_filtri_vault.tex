@@ -1,0 +1,380 @@
+\documentclass[11pt,a4paper]{article}
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage[italian]{babel}
+\usepackage{lmodern}
+\usepackage[margin=2.0cm, headheight=15pt]{geometry}
+\usepackage{xcolor}
+\usepackage[most]{tcolorbox}
+\usepackage{listings}
+\usepackage{fancyhdr}
+\usepackage{hyperref}
+\usepackage{booktabs}
+\usepackage{tabularx}
+\usepackage{array}
+\usepackage{enumitem}
+
+\definecolor{navy}{HTML}{0F172A}
+\definecolor{academicblue}{HTML}{1D4ED8}
+\definecolor{tealaccent}{HTML}{0F766E}
+\definecolor{warmorange}{HTML}{C2410C}
+\definecolor{dangerred}{HTML}{B91C1C}
+\definecolor{slate}{HTML}{334155}
+\definecolor{codebg}{HTML}{F8FAFC}
+\definecolor{bluebg}{HTML}{EFF6FF}
+\definecolor{tealbg}{HTML}{F0FDFA}
+\definecolor{warnbg}{HTML}{FFF7ED}
+\definecolor{redbg}{HTML}{FEF2F2}
+
+\hypersetup{colorlinks=true, linkcolor=academicblue, urlcolor=tealaccent}
+\lstset{
+    basicstyle=\ttfamily\footnotesize,
+    backgroundcolor=\color{codebg},
+    frame=single,
+    rulecolor=\color{slate!30},
+    breaklines=true,
+    columns=fullflexible,
+    keepspaces=true,
+    xleftmargin=4pt,
+    xrightmargin=4pt
+}
+
+\pagestyle{fancy}\fancyhf{}
+\fancyhead[L]{\textcolor{slate}{\small\textbf{RHCE EX294 ANSIBLE --- Lezione 03}}}
+\fancyhead[R]{\textcolor{slate}{\small Capitolo 03 --- Jinja2 Templates, Filtri Essenziali, Look...}}
+\fancyfoot[C]{\textcolor{slate}{\small Accademia LEARN --- Pagina \thepage}}
+\renewcommand{\headrulewidth}{0.4pt}
+
+\newtcolorbox{defbox}[1]{colback=bluebg, colframe=academicblue, fonttitle=\bfseries, title={#1}, arc=3pt, boxrule=0.8pt, breakable}
+\newtcolorbox{profbox}[1]{colback=tealbg, colframe=tealaccent, fonttitle=\bfseries, title={#1}, arc=3pt, boxrule=0.8pt, breakable}
+\newtcolorbox{trapbox}[1]{colback=redbg, colframe=dangerred, fonttitle=\bfseries, title={#1}, arc=3pt, boxrule=0.8pt, breakable}
+
+\setlength{\parskip}{0.5em}
+\setlength{\parindent}{0pt}
+\setlist[itemize]{leftmargin=1.4em, itemsep=2pt, topsep=3pt}
+\setlist[enumerate]{leftmargin=1.6em, itemsep=2pt, topsep=3pt}
+
+\begin{document}
+
+\begin{tcolorbox}[colback=navy, colframe=navy, coltext=white, arc=4pt, boxrule=0pt, top=11pt, bottom=11pt, left=14pt, right=14pt]
+    {\small\texttt{ACCADEMIA LEARN --- CORSO UNIVERSITARIO: RHCE EX294 ANSIBLE}}\\[0.25cm]
+    {\LARGE\bfseries Lezione 03: Capitolo 03 --- Jinja2 Templates, Filtri Essenziali, Lookup Plugins e Ansible Vault}\\[0.25cm]
+    {\small\textcolor{cyan!70!white}{Dispensa Accademica \LaTeX/PDF $\bullet$ Sorgente: \texttt{docs/03\_jinja2\_templates\_filtri\_vault.md}}}
+\end{tcolorbox}
+
+\tableofcontents
+\vspace{0.35cm}
+
+Questo capitolo copre la generazione dinamica di file di configurazione con il motore \textbf{Jinja2}, i filtri più importanti per EX294, i lookup plugins, il confronto tra \texttt{template}, \texttt{copy}, \texttt{lineinfile} e \texttt{blockinfile}, e la gestione completa dei segreti con \textbf{Ansible Vault}.
+
+\section{1. Il Motore Jinja2 in Ansible}
+
+Jinja2 è il motore di templating di Python integrato in Ansible. Viene usato in due contesti:
+
+\begin{enumerate}
+  \item \textbf{Dentro i playbook}: espressioni \texttt{\{\{ ... \}\}} nei parametri dei moduli, nei \texttt{when:}, nei \texttt{changed\_when:}.
+  \item **Nei file template (\texttt{.j2})\textbf{: elaborati }sul Control Node** dal modulo \texttt{ansible.builtin.template} e poi trasferiti già renderizzati sul Managed Node (idempotente: se il file risultante ha lo stesso checksum SHA1 del file di destinazione, il task riporta \texttt{ok} e non attiva gli handler).
+\end{enumerate}
+
+\subsection{1.1 I tre delimitatori fondamentali di Jinja2}
+
+\par\vspace{4pt}
+{\footnotesize
+\begin{tabularx}{\textwidth}{>{\raggedright\arraybackslash}p{0.24\textwidth} >{\raggedright\arraybackslash}p{0.28\textwidth} >{\raggedright\arraybackslash}X}
+\toprule
+\textbf{Delimitatore} & \textbf{Scopo} & \textbf{Esempio} \\
+\midrule
+\texttt{\{\{ ... \}\}} & \textbf{Espressione} (stampa il valore di una variabile o filtro) & \texttt{\{\{ ansible\_facts['fqdn'] \}\}} \\
+\texttt{\{\% ... \%\}} & \textbf{Statement} (cicli \texttt{for}, condizionali \texttt{if}, assegnazioni \texttt{set}) & \texttt{\{\% for host in groups['all'] \%\}} \\
+\texttt{\{\# ... \#\}} & \textbf{Commento} (rimosso completamente dal file finale) & \texttt{\{\# File gestito da Ansible \#\}} \\
+\bottomrule
+\end{tabularx}}
+\par\vspace{4pt}
+\subsection{1.2 Cicli \texttt{for}, variabili speciali \texttt{loop.*} e Whitespace Control (\texttt{-\%\}})}
+
+Dentro un blocco \texttt{\{\% for ... \%\}} Jinja2 espone l'oggetto \texttt{loop}:
+
+\begin{itemize}
+  \item \texttt{loop.index}: contatore 1-based (\texttt{1, 2, 3...}).
+  \item \texttt{loop.index0}: contatore 0-based (\texttt{0, 1, 2...}).
+  \item \texttt{loop.first} / \texttt{loop.last}: booleano \texttt{true} alla prima/ultima iterazione (utilissimo per evitare virgole finali!).
+  \item \texttt{loop.length}: numero totale di elementi.
+\end{itemize}
+
+\textbf{Whitespace control}: aggiungere un trattino \texttt{-} dentro un delimitatore (\texttt{\{\%-} o \texttt{-\%\}}) elimina gli spazi e le righe vuote adiacenti generate dal tag di controllo.
+
+\subsection{Esempio classico EX294: generazione dinamica di \texttt{/etc/hosts} (\texttt{hosts.j2})}
+
+\begin{lstlisting}
+{# /etc/hosts generato dinamicamente da Ansible #}
+127.0.0.1   localhost localhost.localdomain localhost4 localhost4.localdomain4
+::1         localhost localhost.localdomain localhost6 localhost6.localdomain6
+
+{% for host in groups['all'] %}
+{{ hostvars[host]['ansible_facts']['default_ipv4']['address'] }} {{ hostvars[host]['ansible_facts']['f...
+{% endfor %}
+\end{lstlisting}
+
+\subsection{Esempio classico EX294: report hardware \texttt{hwreport.j2} con \texttt{if/elif/else} e fallback \texttt{'NONE'}}
+
+\begin{lstlisting}
+HOSTNAME={{ ansible_facts['hostname'] | default('NONE') }}
+MEMORY={{ ansible_facts['memtotal_mb'] | default('NONE') }}
+BIOS={{ ansible_facts['bios_version'] | default('NONE') }}
+{% if 'vda' in ansible_facts['devices'] %}
+VDA_DISK_SIZE={{ ansible_facts['devices']['vda']['size'] }}
+{% else %}
+VDA_DISK_SIZE=NONE
+{% endif %}
+{% if 'vdb' in ansible_facts['devices'] %}
+VDB_DISK_SIZE={{ ansible_facts['devices']['vdb']['size'] }}
+{% else %}
+VDB_DISK_SIZE=NONE
+{% endif %}
+\end{lstlisting}
+
+\subsection{Esempio con \texttt{if / elif / else} e \texttt{loop.last}: configurazione HAProxy backend (\texttt{haproxy.cfg.j2})}
+
+\begin{lstlisting}
+frontend app_front
+    bind *:80
+    default_backend app_back
+
+backend app_back
+    balance roundrobin
+{% for host in groups['webservers'] %}
+    server {{ hostvars[host]['ansible_facts']['hostname'] }} {{ hostvars[host]['ansible_facts']['defau...
+{% endfor %}
+\end{lstlisting}
+
+\subsection{1.3 Uso del modulo \texttt{ansible.builtin.template}}
+
+\begin{lstlisting}
+- name: Generare /etc/hosts dal template Jinja2
+  ansible.builtin.template:
+    src: templates/hosts.j2
+    dest: /etc/hosts
+    owner: root
+    group: root
+    mode: '0644'
+    backup: true          # Crea copia di backup con timestamp se il file cambia
+    # validate: '/usr/sbin/httpd -t -f %s'  # Opzionale per file di configurazione
+\end{lstlisting}
+
+\section{2. Filtri Jinja2 Essenziali per EX294}
+
+I filtri trasformano i dati usando l'operatore pipe \texttt{|}. Possono essere concatenati (es. \texttt{my\_var | trim | lower}).
+
+\par\vspace{4pt}
+{\footnotesize
+\begin{tabularx}{\textwidth}{>{\raggedright\arraybackslash}p{0.24\textwidth} >{\raggedright\arraybackslash}p{0.28\textwidth} >{\raggedright\arraybackslash}X}
+\toprule
+\textbf{Filtro} & \textbf{Funzione} & \textbf{Esempio pratico} \\
+\midrule
+\texttt{default('val')} & Valore di fallback se variabile non definita (\texttt{default('val', true)} copre anche stringa vuota/\texttt{false}) & `\{\{ disk\_size \textbackslash{} \\
+\texttt{mandatory} & Fa fallire immediatamente il task se la variabile è undefined & `\{\{ db\_password \textbackslash{} \\
+\texttt{bool} & Converte stringhe (\texttt{"yes"}, \texttt{"true"}, \texttt{"1"}) in booleano Python & `when: enable\_ssl \textbackslash{} \\
+\texttt{int} / \texttt{float} / \texttt{string} & Casting esplicito di tipo (fondamentale nei confronti numerici!) & `\{\{ ansible\_facts['distribution\_major\_version'] \textbackslash{} \\
+\texttt{password\_hash('sha512')} & Calcola l'hash \texttt{/etc/shadow} per il modulo \texttt{user} (usa un salt deterministico per idempotenza!) & `\{\{ pw\_developer \textbackslash{} \\
+\texttt{regex\_replace(pat, repl)} & Sostituzione tramite espressione regolare & `\{\{ 'node1.example.com' \textbackslash{} \\
+\texttt{combine} & Unisce due dizionari (\texttt{recursive=True} per merge profondo) & `\{\{ dict\_a \textbackslash{} \\
+\texttt{to\_nice\_yaml} / \texttt{to\_nice\_json} & Formatta strutture dati in YAML o JSON leggibile & `\{\{ my\_config \textbackslash{} \\
+\texttt{dict2items} / \texttt{items2dict} & Converte dizionario in lista \texttt{\{key, value\}} (per \texttt{loop}) e viceversa & `loop: "\{\{ my\_dict \textbackslash{} \\
+\texttt{selectattr} / \texttt{map} & Filtra e proietta liste di dizionari & `\{\{ users \textbackslash{} \\
+\texttt{ansible.utils.ipaddr} & Manipolazione indirizzi IP/CIDR (richiede collezione \texttt{ansible.utils} + \texttt{python3-netaddr}) & `\{\{ '192.168.1.10/24' \textbackslash{} \\
+\bottomrule
+\end{tabularx}}
+\par\vspace{4pt}
+\begin{profbox}{Nota Accademica}
+**Nota critica su \texttt{password\_hash('sha512')} e idempotenza**:
+
+Senza secondo argomento (salt), \texttt{password\_hash('sha512')} genera un \textbf{salt casuale ad ogni esecuzione}! Di conseguenza il modulo \texttt{user} vede un hash diverso e riporta sempre \texttt{changed} ad ogni run (e riscrive \texttt{/etc/shadow}).
+
+Passando un salt deterministico per utente, es.:
+
+```yaml
+
+password: "\{\{ pw\_developer | password\_hash('sha512', item.name | hash('sha256') | truncate(16, true, '')) \}\}"
+
+\texttt{`}
+
+oppure un salt fisso alfanumerico (\texttt{'ex294salt123456'}), il task diventa \textbf{100\% idempotente} (\texttt{ok} al secondo run)!
+\end{profbox}
+
+\section{3. Lookup Plugins}
+
+I \textbf{Lookup Plugins} leggono dati da fonti esterne \textbf{sul Control Node} (non sul Managed Node!) durante l'esecuzione del playbook. Sintassi: \texttt{lookup('<plugin>', '<argomento>')} (restituisce stringa) oppure \texttt{query('<plugin>', ...)} (restituisce sempre lista).
+
+\par\vspace{4pt}
+{\footnotesize
+\begin{tabularx}{\textwidth}{>{\raggedright\arraybackslash}p{0.24\textwidth} >{\raggedright\arraybackslash}p{0.28\textwidth} >{\raggedright\arraybackslash}X}
+\toprule
+\textbf{Lookup Plugin} & \textbf{Funzione} & \textbf{Esempio} \\
+\midrule
+\texttt{file} & Legge il contenuto di un file locale sul Control Node & \texttt{\{\{ lookup('file', '/home/devops/.ssh/id\_ed25519.pub') \}\}} \\
+\texttt{env} & Legge una variabile d'ambiente sul Control Node & \texttt{\{\{ lookup('env', 'HOME') \}\}} \\
+\texttt{password} & Genera (o rilegge se esiste) una password casuale salvandola in un file locale & \texttt{\{\{ lookup('password', 'credentials/db\_pass length=16 chars=ascii\_letters,digits') \}\}} \\
+\texttt{pipe} & Esegue un comando shell sul Control Node e ne cattura stdout & \texttt{\{\{ lookup('pipe', 'date +\%Y-\%m-\%d') \}\}} \\
+\texttt{lines} & Legge l'output di un comando riga per riga & \texttt{\{\{ query('lines', 'cat hosts\_list.txt') \}\}} \\
+\bottomrule
+\end{tabularx}}
+\par\vspace{4pt}
+\section{4. \texttt{copy} vs \texttt{template} vs \texttt{lineinfile} vs \texttt{blockinfile}}
+
+Scegliere il modulo giusto per modificare file sui managed nodes è essenziale per la stabilità e l'idempotenza:
+
+\par\vspace{4pt}
+{\footnotesize
+\begin{tabularx}{\textwidth}{>{\raggedright\arraybackslash}p{0.24\textwidth} >{\raggedright\arraybackslash}p{0.28\textwidth} >{\raggedright\arraybackslash}X}
+\toprule
+\textbf{Modulo} & \textbf{Quando usarlo} & \textbf{Pro / Contro} \\
+\midrule
+**\texttt{ansible.builtin.copy}** & File statici o contenuto testuale semplice (\texttt{content:}) senza logica complessa & Semplicissimo; sovrascrive l'intero file \\
+**\texttt{ansible.builtin.template}** & File di configurazione gestiti interamente da Ansible con variabili, cicli o \texttt{if} & Pulito, leggibile, 100\% dichiarativo; sovrascrive l'intero file \\
+**\texttt{ansible.builtin.lineinfile}** & Modificare o assicurare la presenza/assenza di \textbf{una singola riga} in un file esistente (es. \texttt{/etc/ssh/sshd\_config}, \texttt{/etc/selinux/config}) & Preserva il resto del file; attenzione alle regex per garantire idempotenza! \\
+**\texttt{ansible.builtin.blockinfile}** & Inserire/aggiornare/rimuovere un \textbf{blocco multi-riga} delimitato da marker (\texttt{\# BEGIN/END ANSIBLE MANAGED BLOCK}) & Ideale per aggiungere sezioni a \texttt{/etc/hosts} o file di configurazione condivisi \\
+\bottomrule
+\end{tabularx}}
+\par\vspace{4pt}
+\subsection{Esempio corretto di \texttt{lineinfile} idempotente}
+
+\begin{lstlisting}
+- name: Disabilitare login SSH root in /etc/ssh/sshd_config
+  ansible.builtin.lineinfile:
+    path: /etc/ssh/sshd_config
+    regexp: '^#?PermitRootLogin\s+'
+    line: 'PermitRootLogin no'
+    state: present
+    validate: '/usr/sbin/sshd -t -f %s'
+  notify: Restart sshd
+\end{lstlisting}
+
+\subsection{Esempio di \texttt{blockinfile}}
+
+\begin{lstlisting}
+- name: Aggiungere blocco di configurazione personalizzato
+  ansible.builtin.blockinfile:
+    path: /etc/motd
+    marker: "# {mark} ANSIBLE EX294 BANNER"
+    block: |
+      Sistema gestito da Ansible Automation Platform.
+      Ogni modifica manuale verra sovrascritta.
+\end{lstlisting}
+
+\section{5. Ansible Vault: Gestione Completa dei Segreti}
+
+\textbf{Ansible Vault} cifra file YAML/testo (o singole stringhe) con cifratura simmetrica \textbf{AES-256} così da poter versionare in sicurezza password, chiavi API e file \texttt{locker.yml} senza esporli in chiaro.
+
+\subsection{5.1 Tutti i comandi \texttt{ansible-vault}}
+
+\begin{lstlisting}
+# 1. Creare un nuovo file cifrato (apre $EDITOR, es. vim)
+ansible-vault create locker.yml
+ansible-vault create --vault-password-file=secret.txt locker.yml
+
+# 2. Visualizzare il contenuto in chiaro su stdout senza modificare il file
+ansible-vault view locker.yml
+ansible-vault view --vault-password-file=secret.txt locker.yml
+
+# 3. Modificare un file gia cifrato (decifra in /tmp, apre editor, ricifra al salvataggio)
+ansible-vault edit locker.yml
+
+# 4. Cifrare un file esistente attualmente in chiaro
+ansible-vault encrypt locker.yml
+
+# 5. Decifrare permanentemente un file cifrato (torna in chiaro su disco)
+ansible-vault decrypt locker.yml
+
+# 6. Cambiare la password di cifratura di un file Vault (molto frequente in EX294!)
+ansible-vault rekey locker.yml
+ansible-vault rekey --vault-password-file=old_pass.txt --new-vault-password-file=new_pass.txt locker.yml
+
+# 7. Cifrare una singola variabile inline (inseribile dentro un file YAML in chiaro!)
+ansible-vault encrypt_string 'SuperSecret123!' --name 'db_password'
+ansible-vault encrypt_string --vault-password-file=secret.txt 'SuperSecret123!' --name 'db_password'
+\end{lstlisting}
+
+\subsection{5.2 Passare la password del Vault all'esecuzione dei Playbook}
+
+Hai tre modi per fornire la password del Vault a \texttt{ansible-playbook} o \texttt{ansible-navigator}:
+
+\begin{enumerate}
+  \item \textbf{Prompt interattivo}:
+\end{enumerate}
+
+\begin{lstlisting}
+   ansible-playbook users.yml --ask-vault-pass
+   # (forma breve: -J)
+\end{lstlisting}
+
+\begin{enumerate}
+  \item \textbf{File di password da riga di comando} (standard negli esami automatizzati):
+\end{enumerate}
+
+\begin{lstlisting}
+   echo "whenyouwishuponastar" > secret.txt
+   chmod 0600 secret.txt
+   ansible-playbook users.yml --vault-password-file=secret.txt
+\end{lstlisting}
+
+\begin{enumerate}
+  \item **Configurazione automatica in \texttt{ansible.cfg}** (comodissima se in esame tutti i playbook usano lo stesso file di password):
+\end{enumerate}
+
+\begin{lstlisting}
+   [defaults]
+   vault_password_file = ./secret.txt
+\end{lstlisting}
+
+*(Attenzione: se il file \texttt{secret.txt} ha il bit di esecuzione \texttt{+x}, Ansible prova ad eseguirlo come script! Assicurati sempre che abbia permessi \texttt{0600} e NON \texttt{+x}!)*
+
+\subsection{5.3 Vault ID multipli (\texttt{--vault-id})}
+
+Se un progetto utilizza più password diverse (es. \texttt{dev} e \texttt{prod}):
+
+\begin{lstlisting}
+ansible-vault create --vault-id dev@dev_pass.txt dev_secrets.yml
+ansible-vault create --vault-id prod@prod_pass.txt prod_secrets.yml
+ansible-playbook site.yml --vault-id dev@dev_pass.txt --vault-id prod@prod_pass.txt
+\end{lstlisting}
+
+\subsection{5.4 Best Practice: Separazione \texttt{vars.yml} e \texttt{vault.yml} in \texttt{group\_vars/}}
+
+Cifrare un intero \texttt{group\_vars/prod.yml} impedisce di leggere le variabili non sensibili con \texttt{git diff} o \texttt{grep}. La best practice Red Hat consiste nel trasformare \texttt{group\_vars/prod} in una \textbf{directory} contenente due file:
+
+\begin{lstlisting}
+group_vars/
+ prod/
+     vars.yml    # In chiaro: riferisce i segreti con prefisso vault_*
+     vault.yml   # Cifrato con ansible-vault: definisce i valori reali
+\end{lstlisting}
+
+Contenuto di \texttt{group\_vars/prod/vars.yml} (in chiaro):
+
+\begin{lstlisting}
+---
+db_name: inventory_prod
+db_user: app_svc
+db_password: "{{ vault_db_password }}"
+\end{lstlisting}
+
+Contenuto di \texttt{group\_vars/prod/vault.yml} (cifrato con \texttt{ansible-vault encrypt}):
+
+\begin{lstlisting}
+---
+vault_db_password: "S3cur3ProdPassword!"
+\end{lstlisting}
+
+\section{6. Trappole d'Esame EX294 (Capitolo 03)}
+
+\begin{enumerate}
+  \item **Permessi \texttt{+x} sul file \texttt{vault\_password\_file}**: se \texttt{secret.txt} è eseguibile (\texttt{0755}), Ansible lo tratta come uno script esterno invece di leggerlo come file di testo e fallisce con \texttt{Exec format error} o \texttt{Permission denied}. Usa sempre \texttt{chmod 0600 secret.txt}.
+  \item \textbf{Spazi o newline extra nella password del Vault}: se usi \texttt{echo "pass" > secret.txt}, va bene (Ansible rimuove il newline finale), ma attenzione agli spazi accidentali prima/dopo la password! Verifica con \texttt{cat -A secret.txt}.
+  \item **Dimenticare \texttt{rekey} su un file scaricato**: un task classico EX294 fornisce un file \texttt{salaries.yml} cifrato con una password vecchia e chiede di cambiarla con \texttt{ansible-vault rekey} senza alterarne il contenuto. Non fare \texttt{decrypt} + \texttt{encrypt} se \texttt{rekey} lo fa atomicamente in un solo comando.
+  \item **Dimenticare \texttt{no\_log: true} sui task con password**: buona igiene di sicurezza; inoltre in \texttt{loop}, usa \texttt{loop\_control: \{ label: "\{\{ item.name \}\}" \}}.
+  \item **Regex debole in \texttt{lineinfile}**: se scrivi \texttt{regexp: 'PermitRootLogin'} senza \texttt{\^{}\#?}, potresti matchare una riga di commento a metà file invece della direttiva vera, o inserire righe duplicate al secondo run.
+  \item **Usare \texttt{lookup('file', ...)} pensando che legga sul Managed Node\textbf{: tutti i lookup plugin girano }sempre sul Control Node**! Per leggere un file dal Managed Node si usa il modulo \texttt{ansible.builtin.slurp} o \texttt{ansible.builtin.fetch}.
+\end{enumerate}
+
+
+\end{document}

@@ -72,3 +72,19 @@ I tre laboratori sono eseguibili su Linux in `/tmp/` tramite tool forensi open-s
 
 - **Fase I (Written — 180 domande / 120 minuti)**: hai **40 secondi medi per domanda**. Rispondi subito alle domande dirette (formati, offset, percorsi Registry, operatori GREP), marca (*flag*) i calcoli esadecimali o little-endian per il secondo passaggio. Non lasciare risposte in bianco.
 - **Fase II (Practical — 60 giorni)**: leggi l'intera consegna prima di lanciare l'Evidence Processor; configura correttamente **Time Zone** del sistema target (es. da `SYSTEM\ControlSet001\Control\TimeZoneInformation`) prima di generare bookmark e timeline; verifica sempre l'acquisizione (**Verification Hash**) e includi hash MD5/SHA-1, percorso completo, date UTC/locali e screenshot/bookmark chiari nel report finale.
+
+---
+
+<!-- UNIVERSITY_LECTURES_START -->
+## 🎓 Lezioni Universitarie (Dispense LaTeX→PDF & Slide Beamer 16:9)
+
+Ogni capitolo del corso dispone di **Dispensa Universitaria PDF** e **Slide Beamer 16:9 PDF** (con sorgenti `.tex` in `lezioni/<capitolo>/src_latex/`):
+
+| Lez. | Argomento | Appunti MD | Dispensa PDF | Slide Beamer 16:9 |
+| :---: | :--- | :---: | :---: | :---: |
+| **01** | Modulo 01 — Architettura EnCase, Evidence Files (`E01`/`Ex01`/`L01`/`Lx01`) & Acquisizione | [MD](./docs/01_architettura_evidence_files_acquisizione.md) | [Dispensa PDF](./lezioni/01_architettura_evidence_files_acquisizione/dispensa_01_architettura_evidence_files_acquisizione.pdf) | [Slide PDF](./lezioni/01_architettura_evidence_files_acquisizione/slide_01_architettura_evidence_files_acquisizione.pdf) |
+| **02** | Modulo 02 — Case Management, Evidence Processing & Indexing | [MD](./docs/02_case_management_evidence_processing_indexing.md) | [Dispensa PDF](./lezioni/02_case_management_evidence_processing_indexing/dispensa_02_case_management_evidence_processing_indexing.pdf) | [Slide PDF](./lezioni/02_case_management_evidence_processing_indexing/slide_02_case_management_evidence_processing_indexing.pdf) |
+| **03** | Modulo 03 — File Systems & Low-Level Forensics in EnCase | [MD](./docs/03_file_systems_low_level_forensics.md) | [Dispensa PDF](./lezioni/03_file_systems_low_level_forensics/dispensa_03_file_systems_low_level_forensics.pdf) | [Slide PDF](./lezioni/03_file_systems_low_level_forensics/slide_03_file_systems_low_level_forensics.pdf) |
+| **04** | Modulo 04 — Windows Artifacts, Registry, Email & Internet Artifacts con EnCase | [MD](./docs/04_windows_artifacts_registry_email_internet.md) | [Dispensa PDF](./lezioni/04_windows_artifacts_registry_email_internet/dispensa_04_windows_artifacts_registry_email_internet.pdf) | [Slide PDF](./lezioni/04_windows_artifacts_registry_email_internet/slide_04_windows_artifacts_registry_email_internet.pdf) |
+| **05** | Modulo 05 — Bookmarking, Reporting & Preparazione Fase I e Fase II Pratica EnCE | [MD](./docs/05_bookmarking_reporting_fase1_fase2.md) | [Dispensa PDF](./lezioni/05_bookmarking_reporting_fase1_fase2/dispensa_05_bookmarking_reporting_fase1_fase2.pdf) | [Slide PDF](./lezioni/05_bookmarking_reporting_fase1_fase2/slide_05_bookmarking_reporting_fase1_fase2.pdf) |
+<!-- UNIVERSITY_LECTURES_END -->

@@ -1,0 +1,281 @@
+\documentclass[aspectratio=169,10pt]{beamer}
+\usetheme{Madrid}
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage[italian]{babel}
+\usepackage{lmodern}
+\usepackage{booktabs}
+\usepackage{tabularx}
+\usepackage{array}
+\usepackage{xcolor}
+\usepackage{listings}
+
+\definecolor{navy}{HTML}{0F172A}
+\definecolor{academicblue}{HTML}{1D4ED8}
+\definecolor{tealaccent}{HTML}{0F766E}
+\definecolor{warmorange}{HTML}{C2410C}
+\definecolor{softbg}{HTML}{F1F5F9}
+
+\setbeamercolor{palette primary}{bg=navy,fg=white}
+\setbeamercolor{palette secondary}{bg=academicblue,fg=white}
+\setbeamercolor{palette tertiary}{bg=tealaccent,fg=white}
+\setbeamercolor{structure}{fg=academicblue}
+\setbeamercolor{frametitle}{bg=navy,fg=white}
+\setbeamercolor{title}{bg=navy,fg=white}
+\setbeamercolor{block title}{bg=academicblue,fg=white}
+\setbeamercolor{block body}{bg=softbg,fg=black}
+\setbeamercolor{block title example}{bg=tealaccent,fg=white}
+\setbeamercolor{block title alerted}{bg=warmorange,fg=white}
+\setbeamertemplate{navigation symbols}{}
+
+\lstset{
+    basicstyle=\ttfamily\scriptsize,
+    backgroundcolor=\color{softbg},
+    frame=single,
+    rulecolor=\color{navy!25},
+    breaklines=true,
+    columns=fullflexible
+}
+
+\title[RHCSA EX200 --- Lez. 05]{Lezione 05: Capitolo 05 --- Container Rootless con Podman e Integrazione Systemd}
+\subtitle{Corso Universitario --- RHCSA EX200}
+\author[Accademia LEARN]{Accademia LEARN}
+\institute[LEARN]{Materiale Didattico Ufficiale}
+\date{A.A. 2026/2027}
+
+\begin{document}
+
+\begin{frame}
+    \titlepage
+\end{frame}
+
+\begin{frame}{Agenda della Lezione 05}
+    \begin{enumerate}
+        \item 1. Architettura OCI: Podman Rootless vs Docker
+        \item 2. Installazione, Registri (\texttt{registries.conf}) e \texttt{skopeo}
+        \item 3. Ciclo di Vita Container e Immagini con Podman
+        \item 4. Volumi Persistenti, SELinux (\texttt{:Z} vs \texttt{:z}) e Ownership Rootless
+        \item 5. Creazione Immagini con \texttt{Containerfile} e \texttt{podman build}
+        \item 6. Persistenza al Reboot: \texttt{systemd --user}, \texttt{podman generate systemd} e Quadlet
+        \item 7. Trappole d'Esame EX200
+    \end{enumerate}
+\end{frame}
+
+\begin{frame}[fragile,allowframebreaks]{Inquadramento e Obiettivi}
+Il dominio \textbf{Manage containers} è uno degli argomenti più caratteristici di \textbf{RHEL 9 EX200}. Red Hat non usa Docker: l'intero ecosistema container su RHEL 9 ruota intorno a \textbf{Podman}, \textbf{Skopeo}, \textbf{Buildah} e all'integrazione nativa con **\texttt{systemd --user}** (tramite \texttt{podman generate systemd} e, da RHEL 9.2+, \textbf{Quadlet}).\par\smallskip
+\end{frame}
+
+\begin{frame}[fragile,allowframebreaks]{1. Architettura OCI: Podman Rootless vs Docker}
+Podman (\textit{Pod Manager}) è compatibile al 100\% con lo standard \textbf{OCI (Open Container Initiative)} e con la CLI di Docker, ma ha un'architettura radicalmente più sicura e integrata con Linux:\par\smallskip
+\par\vspace{4pt}
+{\scriptsize
+\begin{tabularx}{\textwidth}{>{\raggedright\arraybackslash}p{0.24\textwidth} >{\raggedright\arraybackslash}p{0.28\textwidth} >{\raggedright\arraybackslash}X}
+\toprule
+\textbf{Caratteristica} & \textbf{Docker Engine} & \textbf{Podman (RHEL 9)} \\
+\midrule
+\textbf{Architettura} & Client-Server con **demone \texttt{dockerd} permanente come \texttt{root}** & \textbf{Daemonless}: ogni container è un processo figlio diretto (\texttt{fork/exec}) supervisionato da \texttt{conmon} \\
+\textbf{Modalità Rootless} & Opzionale/secondaria & \textbf{Nativa e di prima classe}: utenti non privilegiati eseguono container senza mai ottenere privilegi \texttt{root} sull'host \\
+\textbf{User Namespaces} & Non attivo di default & Attivo automaticamente (\texttt{/etc/subuid}, \texttt{/etc/subgid}): \texttt{UID 0} nel container mappa sull'UID non privilegiato dell'utente sull'host \\
+\textbf{Integrazione Systemd} & Gestita dal demone (\texttt{--restart=always}) & Gestita direttamente da **\texttt{systemd}** (unit di sistema o utente + \texttt{loginctl enable-linger}) \\
+\textbf{Storage locale rootless} & \texttt{/var/lib/docker} (root) & \texttt{\textasciitilde{}/.local/share/containers/storage/} (isolato per singolo utente!) \\
+\bottomrule
+\end{tabularx}}
+\par\vspace{4pt}
+\begin{alertblock}{Attenzione \& Trappola di Produzione}
+**REGOLA CRITICA PER L'ESAME EX200: MAI USARE \texttt{su - utente} PER PODMAN + SYSTEMD --USER!**\\ Quando passi a un utente con \texttt{su - utente} o \texttt{sudo -u utente -i}, **non viene creata una sessione PAM \texttt{systemd-logind} completa** e le variabili \texttt{XDG\_RUNTIME\_DIR=/run/user/<UID>} e \texttt{DBUS\_SESSION\_BUS\_ADDRESS} non sono inizializzate. Risultato: \texttt{systemctl --user} fallisce con \texttt{Failed to connect to bus: No medium found}!\\ \textbf{Soluzione obbligatoria}: accedi sempre come quell'utente tramite **\texttt{ssh utente@localhost}** (oppure \texttt{ssh utente@node1}).
+\end{alertblock}
+\end{frame}
+
+\begin{frame}[fragile,allowframebreaks]{2. Installazione, Registri (\texttt{registries.conf}) e \texttt{skopeo}}
+\begin{lstlisting}
+# Installa il meta-pacchetto container-tools (include podman, buildah, skopeo, slirp4netns, fuse-overl...
+dnf install -y container-tools
+\end{lstlisting}
+\medskip\textbf{\textcolor{academicblue}{2.1 Configurazione dei Registri}}\par\smallskip
+\begin{itemize}
+  \item Configurazione globale: \texttt{/etc/containers/registries.conf}
+  \item Configurazione per singolo utente (sovrascrive quella globale): \texttt{\textasciitilde{}/.config/containers/registries.conf}
+\end{itemize}
+Esempio di \texttt{\textasciitilde{}/.config/containers/registries.conf} per aggiungere un registry interno dell'esame (anche HTTP non sicuro \texttt{insecure = true}):\par\smallskip
+\begin{lstlisting}
+unqualified-search-registries = ["registry.example.com", "registry.access.redhat.com"]
+
+[[registry]]
+location = "registry.example.com:5000"
+insecure = true
+\end{lstlisting}
+\medskip\textbf{\textcolor{academicblue}{2.2 \texttt{skopeo} (Ispezione Immagini Remota)}}\par\smallskip
+\texttt{skopeo} permette di ispezionare manifest, tag, variabili d'ambiente e porte esposte di un'immagine su un registry \textbf{senza scaricarla} (e di copiare immagini tra registri):\par\smallskip
+\begin{lstlisting}
+skopeo inspect docker://registry.example.com/ubi9/httpd-24:latest
+# Se il registry usa certificato self-signed / HTTP:
+skopeo inspect --tls-verify=false docker://registry.example.com:5000/myapp:1.0
+\end{lstlisting}
+\end{frame}
+
+\begin{frame}[fragile,allowframebreaks]{3. Ciclo di Vita Container e Immagini con Podman}
+Eseguiti come \textbf{utente regolare} (via \texttt{ssh utente@localhost}):\par\smallskip
+\begin{lstlisting}
+# 1. Login al registry (credenziali salvate in ${XDG_RUNTIME_DIR}/containers/auth.json)
+podman login registry.example.com -u admin -p RedHat123
+# (aggiungi --tls-verify=false se registry HTTP/self-signed)
+
+# 2. Ricerca e download immagine
+podman search httpd
+podman pull registry.example.com/ubi9/httpd-24:latest
+podman images
+
+# 3. Avvio container detached (-d), nome (--name), port mapping (-p), env (-e), volume (-v)
+podman run -d \
+    --name web-prod \
+    -p 8080:8080 \
+    -e APP_ENV=production \
+    -v /home/walhalla/webdata:/var/www/html:Z \
+    registry.example.com/ubi9/httpd-24:latest
+# ...
+\end{lstlisting}
+\end{frame}
+
+\begin{frame}[fragile,allowframebreaks]{4. Volumi Persistenti, SELinux (\texttt{:Z} vs \texttt{:z}) e Ownership Rootless}
+I container sono effimeri: i dati scritti nel layer del container spariscono con \texttt{podman rm}. Per rendere i dati persistenti si usa un \textbf{bind mount} (\texttt{-v /host/dir:/container/dir:Z}).\par\smallskip
+\medskip\textbf{\textcolor{academicblue}{4.1 Flag SELinux \texttt{:Z} e \texttt{:z}}}\par\smallskip
+Con SELinux in \texttt{Enforcing}, un processo containerizzato gira nel dominio \texttt{container\_t} e può accedere \textbf{solo} a file etichettati \texttt{container\_file\_t}. Se monti una directory normale dell'host (\texttt{user\_home\_t}), il container riceverà **\texttt{Permission denied}**!\par\smallskip
+\begin{itemize}
+  \item **\texttt{:Z} (maiuscolo --- privato/esclusivo)**: etichetta la directory host con \texttt{container\_file\_t} \textbf{e una categoria MCS unica} riservata esclusivamente a \textit{questo} singolo container (nessun altro container può leggerla). \textbf{Scelta predefinita e raccomandata.}
+  \item **\texttt{:z} (minuscolo --- condiviso)**: etichetta la directory host con \texttt{container\_file\_t:s0} condivisibile tra \textbf{più container} contemporaneamente.
+\end{itemize}
+\begin{alertblock}{Attenzione \& Trappola di Produzione}
+\textbf{Non montare MAI directory di sistema} (\texttt{/etc}, \texttt{/var}, \texttt{/home/utente} intera) con \texttt{:Z} o \texttt{:z}: rietichettare \texttt{/home/utente} con \texttt{container\_file\_t} può rompere SSH (\texttt{.ssh/authorized\_keys}) e altri servizi! Crea sempre una sottodirectory dedicata (es. \texttt{mkdir -p \textasciitilde{}/container\_data}).
+\end{alertblock}
+\medskip\textbf{\textcolor{academicblue}{4.2 Permessi UID nel Container Rootless (\texttt{podman unshare})}}\par\smallskip
+Se un container gira internamente come un utente non-root (es. \texttt{UID 1001} o \texttt{apache} UID \texttt{48}), sull'host quel processo viene mappato su un \textbf{subUID} (es. \texttt{100047} da \texttt{/etc/subuid}), quindi \textbf{non può scrivere} in una directory di proprietà dell'utente host \texttt{walhalla} (che dentro il container è visto come \texttt{root} UID \texttt{0})! Soluzione nativa Podman:\par\smallskip
+\begin{lstlisting}
+# Cambia il proprietario della directory host mappandolo all'UID interno 1001 del container!
+podman unshare chown -R 1001:1001 /home/walhalla/container_data
+
+# Oppure usa l'opzione :U (chown automatico da Podman 4+ su RHEL 9):
+podman run -d --name app -v /home/walhalla/container_data:/data:Z,U myimage
+\end{lstlisting}
+\medskip\textbf{\textcolor{academicblue}{4.3 Port Mapping Rootless (\texttt{> 1024})}}\par\smallskip
+Un utente non privilegiato non può fare bind sulle porte privilegiate \texttt{< 1024} (es. \texttt{80}, \texttt{443}) dell'host. Usa sempre porte host \texttt{>= 1024} (es. \texttt{-p 8080:80} o \texttt{-p 8443:8443}), e ricorda di aprire la porta host su **\texttt{firewalld}** (come \texttt{root}):\par\smallskip
+\begin{lstlisting}
+firewall-cmd --permanent --add-port=8080/tcp
+firewall-cmd --reload
+\end{lstlisting}
+\end{frame}
+
+\begin{frame}[fragile,allowframebreaks]{5. Creazione Immagini con \texttt{Containerfile} e \texttt{podman build}}
+Un \texttt{Containerfile} (identico alla sintassi \texttt{Dockerfile}) descrive i layer per costruire un'immagine custom.\par\smallskip
+Esempio di \texttt{Containerfile} in stile esame EX200 (costruzione immagine Apache/Python leggera):\par\smallskip
+\begin{lstlisting}
+FROM registry.access.redhat.com/ubi9/ubi-minimal:latest
+
+LABEL maintainer="admin@example.com" \
+      description="Custom EX200 Web App"
+
+RUN microdnf install -y httpd && microdnf clean all && \
+    sed -i 's/^Listen 80/Listen 8080/' /etc/httpd/conf/httpd.conf && \
+    chown -R 1001:0 /var/log/httpd /run/httpd /var/www/html && \
+    chmod -R g+rwX /var/log/httpd /run/httpd /var/www/html
+
+COPY index.html /var/www/html/index.html
+
+EXPOSE 8080
+USER 1001
+
+CMD ["/usr/sbin/httpd", "-D", "FOREGROUND"]
+\end{lstlisting}
+Build e verifica:\par\smallskip
+\begin{lstlisting}
+podman build -t localhost/myweb:1.0 -f Containerfile .
+podman images
+\end{lstlisting}
+\end{frame}
+
+\begin{frame}[fragile,allowframebreaks]{6. Persistenza al Reboot: \texttt{systemd --user}, \texttt{podman generate systemd} e Quadlet}
+Questo è il \textbf{cuore assoluto} del task Podman all'esame EX200: un container avviato manualmente con \texttt{podman run} \textbf{muore al reboot}. Per farlo ripartire automaticamente al boot dell'host \textbf{senza che l'utente debba fare login}, servono due meccanismi combinati:\par\smallskip
+\begin{enumerate}
+  \item **\texttt{loginctl enable-linger <utente>}**: istruisce \texttt{systemd} ad avviare l'istanza \texttt{user@<UID>.service} (\texttt{systemd --user}) di quell'utente già al boot del server e a mantenerla viva dopo il logout.
+  \item \textbf{Una unit systemd utente} (creata con Quadlet su RHEL 9.2+ oppure con \texttt{podman generate systemd}).
+\end{enumerate}
+\medskip\textbf{\textcolor{academicblue}{6.1 Metodo 1 (Classico EX200, funziona su tutte le versioni RHEL 9.x): \texttt{podman generate systemd}}}\par\smallskip
+Supponiamo che il task chieda all'utente **\texttt{walhalla}\textbf{ di eseguire il container }\texttt{logserver}** con persistenza al riavvio:\par\smallskip
+\begin{lstlisting}
+# 1. Accedi via SSH come utente target (MAI con su -!)
+ssh walhalla@localhost
+
+# 2. Crea la directory per i volumi e avvia il container una prima volta
+mkdir -p ~/container_logs
+podman run -d --name logserver \
+    -p 8080:80 \
+    -v /home/walhalla/container_logs:/var/log/journal:Z \
+    registry.example.com/rsyslog:latest
+
+# 3. Crea la directory delle unit systemd utente
+mkdir -p ~/.config/systemd/user
+
+# 4. Genera il file unit systemd con --new (ricrea un container pulito a ogni start/reboot!)
+cd ~/.config/systemd/user
+podman generate systemd --name logserver --files --new
+# ...
+\end{lstlisting}
+\medskip\textbf{\textcolor{academicblue}{6.2 Metodo 2 (Moderno RHEL 9.2+): Quadlet (\texttt{.container})}}\par\smallskip
+Da Podman 4.4 (RHEL 9.2+), \texttt{podman generate systemd} mostra un avviso di deprecazione e introduce \textbf{Quadlet}, un generatore systemd nativo molto più pulito e leggibile. Basta creare un file \texttt{.container} in **\texttt{\textasciitilde{}/.config/containers/systemd/}**:\par\smallskip
+\begin{lstlisting}
+# ~/.config/containers/systemd/logserver.container
+[Unit]
+Description=Logserver Rootless Container (Quadlet)
+After=network-online.target
+
+[Container]
+Image=registry.example.com/rsyslog:latest
+ContainerName=logserver
+PublishPort=8080:80
+Volume=/home/walhalla/container_logs:/var/log/journal:Z
+
+[Service]
+Restart=always
+TimeoutStartSec=300
+
+[Install]
+# ...
+\end{lstlisting}
+Attivazione di un file Quadlet:\par\smallskip
+\begin{lstlisting}
+# Quadlet genera automaticamente logserver.service a ogni daemon-reload!
+systemctl --user daemon-reload
+# Nota: con Quadlet NON serve 'enable' (lo gestisce [Install] nel generatore), basta start!
+systemctl --user start logserver.service
+systemctl --user status logserver.service
+
+# E come sempre, OBBLIGATORIO:
+loginctl enable-linger walhalla
+\end{lstlisting}
+\begin{exampleblock}{Nota del Professore}
+\textbf{Quale metodo usare all'esame EX200?}\\ Controlla se il testo del task nomina esplicitamente \texttt{container-<nome>.service} (in tal caso \texttt{podman generate systemd --name <nome> --files --new} genera esattamente quel nome!) oppure se lascia libertà di scelta (Quadlet in \texttt{\textasciitilde{}/.config/containers/systemd/} è rapidissimo da scrivere e super pulito; verifica la versione con \texttt{podman --version}: se è \texttt{>= 4.4}, Quadlet è supportato nativamente).
+\end{exampleblock}
+\end{frame}
+
+\begin{frame}[fragile,allowframebreaks]{7. Trappole d'Esame EX200}
+\begin{enumerate}
+  \item **Usare \texttt{su - walhalla} invece di \texttt{ssh walhalla@localhost}**: \texttt{systemctl --user} darà \texttt{Failed to connect to bus}. Usa sempre \texttt{ssh utente@localhost} (o \texttt{machinectl shell utente@}).
+  \item **Dimenticare \texttt{loginctl enable-linger <utente>}**: il servizio \texttt{systemctl --user} funziona mentre sei loggato, ma \textbf{non parte al reboot} finché qualcuno non fa login (0 punti al grading!). Verifica sempre \texttt{loginctl show-user <utente> -p Linger} $\rightarrow$ \texttt{Linger=yes}.
+  \item \textbf{Dimenticare di rimuovere il container manuale} dopo \texttt{podman generate systemd --new}: quando avvii \texttt{systemctl --user start container-xxx.service}, fallisce perché esiste già un container con lo stesso nome (\texttt{name is already in use}).
+  \item **Dimenticare \texttt{:Z} sul bind mount**: il container parte ma non riesce a leggere/scrivere nella directory host a causa di SELinux (\texttt{Permission denied}).
+  \item **Dimenticare \texttt{--new} in \texttt{podman generate systemd}**: senza \texttt{--new}, se il container viene rimosso il servizio systemd non riesce più a ricrearlo.
+  \item **Dimenticare di aprire la porta su \texttt{firewalld}**: se il container espone \texttt{-p 8080:80} e deve essere raggiungibile dall'esterno, serve anche \texttt{firewall-cmd --permanent --add-port=8080/tcp \&\& firewall-cmd --reload} come \texttt{root}.
+  \item **Dimenticare \texttt{systemctl --user daemon-reload}**: senza \texttt{daemon-reload}, systemd non vede né le unit copiate in \texttt{\textasciitilde{}/.config/systemd/user/} né i file Quadlet in \texttt{\textasciitilde{}/.config/containers/systemd/}.
+\end{enumerate}
+\end{frame}
+
+\begin{frame}{Riepilogo e Prossimi Passi}
+    \begin{exampleblock}{Metodo di Studio Universitario}
+        \begin{enumerate}
+            \item Rileggi la \textbf{Dispensa PDF} completa e gli appunti Markdown del capitolo.
+            \item Esegui i laboratori pratici nella cartella \texttt{labs/} del corso.
+            \item Mettiti alla prova con i quesiti in \texttt{exam\_prep/} (se presenti) e consulta i testi in \texttt{BOOKS\_FREE\_PDF/}.
+        \end{enumerate}
+    \end{exampleblock}
+\end{frame}
+
+\end{document}

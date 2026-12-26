@@ -1,0 +1,268 @@
+\documentclass[aspectratio=169,10pt]{beamer}
+\usetheme{Madrid}
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage[italian]{babel}
+\usepackage{lmodern}
+\usepackage{booktabs}
+\usepackage{tabularx}
+\usepackage{array}
+\usepackage{xcolor}
+\usepackage{listings}
+
+\definecolor{navy}{HTML}{0F172A}
+\definecolor{academicblue}{HTML}{1D4ED8}
+\definecolor{tealaccent}{HTML}{0F766E}
+\definecolor{warmorange}{HTML}{C2410C}
+\definecolor{softbg}{HTML}{F1F5F9}
+
+\setbeamercolor{palette primary}{bg=navy,fg=white}
+\setbeamercolor{palette secondary}{bg=academicblue,fg=white}
+\setbeamercolor{palette tertiary}{bg=tealaccent,fg=white}
+\setbeamercolor{structure}{fg=academicblue}
+\setbeamercolor{frametitle}{bg=navy,fg=white}
+\setbeamercolor{title}{bg=navy,fg=white}
+\setbeamercolor{block title}{bg=academicblue,fg=white}
+\setbeamercolor{block body}{bg=softbg,fg=black}
+\setbeamercolor{block title example}{bg=tealaccent,fg=white}
+\setbeamercolor{block title alerted}{bg=warmorange,fg=white}
+\setbeamertemplate{navigation symbols}{}
+
+\lstset{
+    basicstyle=\ttfamily\scriptsize,
+    backgroundcolor=\color{softbg},
+    frame=single,
+    rulecolor=\color{navy!25},
+    breaklines=true,
+    columns=fullflexible
+}
+
+\title[GTC IOT DEVELOPER EXPERT --- Lez. 03]{Lezione 03: Dominio 3: Protocolli Applicativi \& Messaging (20\%)}
+\subtitle{Corso Universitario --- GTC IOT DEVELOPER EXPERT}
+\author[Accademia LEARN]{Accademia LEARN}
+\institute[LEARN]{Materiale Didattico Ufficiale}
+\date{A.A. 2026/2027}
+
+\begin{document}
+
+\begin{frame}
+    \titlepage
+\end{frame}
+
+\begin{frame}{Agenda della Lezione 03}
+    \begin{enumerate}
+        \item 1. MQTT (Message Queuing Telemetry Transport)
+        \item 2. CoAP (Constrained Application Protocol) e DTLS
+        \item 3. HTTP/REST vs WebSockets vs MQTT vs CoAP
+        \item 4. Serializzazione Payload: JSON vs Protobuf vs CBOR
+        \item 5. Anatomia Binaria del Pacchetto MQTT e Flussi QoS
+    \end{enumerate}
+\end{frame}
+
+\begin{frame}[fragile,allowframebreaks]{1. MQTT (Message Queuing Telemetry Transport)}
+MQTT è il protocollo publish/subscribe leggero standard de facto per IoT (OASIS, versioni \textbf{3.1.1} e \textbf{5.0}). Gira su \textbf{TCP} (porta \texttt{1883} in chiaro, \texttt{8883} con TLS, \texttt{8083}/\texttt{8084} su WebSockets) con un header fisso minimo di soli \textbf{2 byte}.\par\smallskip
+\begin{lstlisting}
++---------------+   PUBLISH (topic: plant1/line2/temp)   +----------------+   Fan-out   +-------------...
+|  IoT Device   | -------------------------------------> |  MQTT Broker   | ----------> |  InfluxDB / ...
+|  (Publisher)  | <------------------------------------- | (Mosquitto/EMQX| ----------> |  Alert Servi...
++---------------+   PUBACK (se QoS 1)                    +----------------+             +-------------...
+\end{lstlisting}
+\medskip\textbf{\textcolor{academicblue}{Topic Hierarchy e Wildcard}}\par\smallskip
+I topic sono stringhe UTF-8 gerarchiche separate da \texttt{/} (case-sensitive): es. \texttt{factory/milan/oven01/temperature}.\par\smallskip
+\begin{itemize}
+  \item **\texttt{+} (Single-Level Wildcard)**: sostituisce esattamente un livello. \texttt{factory/+/oven01/temperature} matcha \texttt{factory/milan/oven01/temperature} ma NON \texttt{factory/milan/floor2/oven01/temperature}.
+  \item **\texttt{\#} (Multi-Level Wildcard)\textbf{: sostituisce zero o più livelli e }può comparire solo alla fine** del filtro. \texttt{factory/milan/\#} matcha tutti i sotto-topic di Milano.
+  \item \textbf{Regola di Best Practice}: mai iniziare un topic con \texttt{/} (crea un livello vuoto superfluo) e mai usare \texttt{\#} in produzione su broker ad alto traffico senza ACL restrittive. I topic che iniziano con \texttt{\$SYS/} sono riservati alle metriche interne del broker.
+\end{itemize}
+\medskip\textbf{\textcolor{academicblue}{Livelli di Quality of Service (QoS 0, 1, 2)}}\par\smallskip
+\par\vspace{4pt}
+{\scriptsize
+\begin{tabularx}{\textwidth}{>{\raggedright\arraybackslash}p{0.16\textwidth} >{\raggedright\arraybackslash}X >{\raggedright\arraybackslash}X >{\raggedright\arraybackslash}X >{\raggedright\arraybackslash}X}
+\toprule
+\textbf{QoS} & \textbf{Nome} & \textbf{Garanzia di Consegna} & \textbf{Handshake Pacchetti} & \textbf{Caso d'Uso} \\
+\midrule
+\textbf{0} & \textit{At most once} & Best-effort (fire-and-forget), possibile perdita, nessun duplicato & \texttt{PUBLISH} (1 pkt) & Telemetria ad alta frequenza (es. temperatura ogni 1 s) \\
+\textbf{1} & \textit{At least once} & Consegna garantita, \textbf{possibili duplicati} (idempotenza lato consumer!) & \texttt{PUBLISH} -> \texttt{PUBACK} (2 pkt) & Eventi, allarmi, stato dispositivi, telemetria critica \\
+\textbf{2} & \textit{Exactly once} & Consegna esatta senza duplicati (massimo overhead di rete/RAM) & \texttt{PUBLISH} -> \texttt{PUBREC} -> \texttt{PUBREL} -> \texttt{PUBCOMP} (4 pkt) & Transazioni di fatturazione, comandi irreversibili \\
+\bottomrule
+\end{tabularx}}
+\par\vspace{4pt}
+\begin{exampleblock}{Nota Accademica}
+\textbf{Trappola d'esame}: Il QoS effettivo tra Publisher e Subscriber è sempre il \textbf{minimo} tra il QoS pubblicato dal Publisher e il QoS sottoscritto dal Subscriber (\texttt{min(QoS\_pub, QoS\_sub)}). Inoltre, \textbf{AWS IoT Core NON supporta QoS 2} (solo QoS 0 e 1).
+\end{exampleblock}
+\medskip\textbf{\textcolor{academicblue}{Retained Messages, LWT e Clean Session / Session Expiry}}\par\smallskip
+\begin{itemize}
+  \item **Retained Message (\texttt{retain=true})\textbf{: il broker memorizza }l'ultimo*\textit{ messaggio per quel topic e lo consegna immediatamente a qualsiasi nuovo subscriber appena si sottoscrive. Utile per lo }stato corrente* (es. \texttt{valve/01/state = OPEN}). Per cancellare un messaggio retained si pubblica un payload vuoto (0 byte) con \texttt{retain=true}.
+  \item \textbf{Last Will and Testament (LWT)}: messaggio pre-registrato nel pacchetto \texttt{CONNECT}. Se il client si disconnette \textbf{in modo anomalo} (timeout Keep-Alive scaduto di \$1.5 \textbackslash{}times \textbackslash{}text\{KeepAlive\}\$, crash TCP senza \texttt{DISCONNECT}), il broker pubblica automaticamente il LWT (es. \texttt{devices/node01/status = offline} con \texttt{retain=true}). Se il client invia un \texttt{DISCONNECT} pulito, il LWT \textbf{non} viene pubblicato.
+  \item **Persistent Session (\texttt{clean\_session=false} in 3.1.1 / \texttt{Session Expiry Interval > 0} in 5.0)**: il broker conserva sottoscrizioni e messaggi QoS 1/2 in coda mentre il client è offline.
+  \item \textbf{Novità chiave di MQTT 5.0}: \textit{Shared Subscriptions} (\texttt{\$share/<group>/<topic>} per load balancing tra worker backend), \textit{Message Expiry Interval}, \textit{Topic Aliases} (risparmio banda sostituendo topic lunghi con interi), \textit{Reason Codes} dettagliati e \textit{Request/Response} (\texttt{Response Topic} + \texttt{Correlation Data}).
+\end{itemize}
+\medskip\textbf{\textcolor{academicblue}{Sparkplug B (IIoT su MQTT)}}\par\smallskip
+MQTT standard è \textit{payload-agnostic}, causando silos non interoperabili in fabbrica. \textbf{Eclipse Sparkplug B} standardizza MQTT per l'Industrial IoT (SCADA/PLC/MES) definendo:\par\smallskip
+\begin{enumerate}
+  \item \textbf{Namespace Rigido}: \texttt{spBv1.0/<group\_id>/<message\_type>/<edge\_node\_id>[/<device\_id>]}.
+  \item \textbf{State Management deterministico}: - \texttt{NBIRTH} / \texttt{DBIRTH}: certificati di nascita con schema completo delle metriche e alias. - \texttt{NDATA} / \texttt{DDATA}: invio \textit{Report by Exception} (solo metriche variate, risparmiando fino all'80\% di banda). - \texttt{NDEATH} / \texttt{DDEATH}: implementati tramite \textbf{MQTT LWT} (\texttt{bdSeq} crescente) per notificare immediatamente la perdita di un nodo. - \texttt{NCMD} / \texttt{DCMD}: comandi verso il campo.
+  \item \textbf{Payload binario compatto}: serializzato in \textbf{Protocol Buffers (Protobuf)}.
+\end{enumerate}
+\medskip\textbf{\textcolor{academicblue}{Esempio Comandi CLI Mosquitto (\texttt{mosquitto\_pub} / \texttt{mosquitto\_sub})}}\par\smallskip
+\begin{lstlisting}
+# Pubblicazione sicura su TLS 8883 con QoS 1, Retained e Last Will (LWT)
+mosquitto_pub -h broker.iot.local -p 8883 \
+  --cafile /etc/mosquitto/certs/ca.crt \
+  --cert /etc/mosquitto/certs/dev01.crt --key /etc/mosquitto/certs/dev01.key \
+  -i dev01 -q 1 -r \
+  --will-topic "factory/milan/dev01/status" --will-payload "offline" --will-qos 1 --will-retain \
+  -t "factory/milan/dev01/telemetry" -m '{"temp":24.6,"hum":52.1}'
+
+# Sottoscrizione con Shared Subscription MQTT 5.0 (load balancing tra 2 worker)
+mosquitto_sub -V mqttv5 -h broker.iot.local -p 8883 --cafile ca.crt \
+  -t '$share/ingestors/factory/+/+/telemetry' -v
+\end{lstlisting}
+\end{frame}
+
+\begin{frame}[fragile,allowframebreaks]{2. CoAP (Constrained Application Protocol) e DTLS}
+\textbf{CoAP (RFC 7252)} è un protocollo applicativo RESTful progettato per dispositivi altamente vincolati (Class 1: 10 KB RAM, 100 KB Flash) su reti lossy (6LoWPAN, Thread, NB-IoT).\par\smallskip
+\begin{itemize}
+  \item \textbf{Trasporto}: \textbf{UDP} (porta \texttt{5683} in chiaro, \texttt{5684} con \textbf{DTLS} --- \textit{Datagram TLS}).
+  \item \textbf{Header binario compatto}: solo \textbf{4 byte fissi} (Ver, Type, TKL, Code, Message ID).
+  \item \textbf{Metodi REST}: \texttt{GET}, \texttt{POST}, \texttt{PUT}, \texttt{DELETE} con codici di risposta simili a HTTP (\texttt{2.05 Content}, \texttt{2.01 Created}, \texttt{4.04 Not Found}).
+  \item \textbf{4 Tipi di Messaggio}:
+  \item \texttt{CON} (\textit{Confirmable}): affidabile, richiede \texttt{ACK} con lo stesso Message ID (ritrasmissione con backoff esponenziale).
+  \item \texttt{NON} (\textit{Non-confirmable}): fire-and-forget, nessun ACK.
+  \item \texttt{ACK} (\textit{Acknowledgement}): conferma un \texttt{CON} (può trasportare risposta \textit{piggybacked}).
+  \item \texttt{RST} (\textit{Reset}): rifiuto/errore su un messaggio ricevuto.
+  \item \textbf{CoAP Observe (RFC 7641)}: estensione pub/sub leggera dove un client registra l'osservazione di una risorsa e riceve notifiche ad ogni cambio stato.
+  \item \textbf{Resource Discovery}: endpoint standard \texttt{GET /.well-known/core} (formato CoRE Link Format) che elenca tutte le risorse del nodo.
+\end{itemize}
+\begin{lstlisting}
+Struttura Header Fisso CoAP (4 Byte / 32 Bit):
+ 0                   1                   2                   3
+ 0 1 2 3 4 5 6 7 8 9 0 1 2 3 4 5 6 7 8 9 0 1 2 3 4 5 6 7 8 9 0 1
++-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+
+|Ver| T |  TKL  |      Code     |          Message ID           |
++-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+
+|   Token (0..8 byte) ...       |   Options (Delta-encoded)     |
++-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+
+|1 1 1 1 1 1 1 1|    Payload (se presente; 0xFF = marker) ...
++-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+
+\end{lstlisting}
+\end{frame}
+
+\begin{frame}[fragile,allowframebreaks]{3. HTTP/REST vs WebSockets vs MQTT vs CoAP}
+\par\vspace{4pt}
+{\scriptsize
+\begin{tabularx}{\textwidth}{>{\raggedright\arraybackslash}p{0.16\textwidth} >{\raggedright\arraybackslash}X >{\raggedright\arraybackslash}X >{\raggedright\arraybackslash}X >{\raggedright\arraybackslash}X}
+\toprule
+\textbf{Criterio} & \textbf{MQTT} & \textbf{CoAP} & \textbf{HTTP/REST} & \textbf{WebSockets} \\
+\midrule
+\textbf{Trasporto} & TCP (TLS) & UDP (DTLS) & TCP (TLS) & TCP (Upgrade HTTP -> WS/WSS) \\
+\textbf{Modello} & Publish / Subscribe (Broker) & Request / Response (+ Observe) & Request / Response & Full-Duplex Streaming \\
+\textbf{Header Minimo} & 2 byte & 4 byte & 100+ byte (testuale HTTP/1.1) & 2--14 byte (dopo handshake) \\
+\textbf{Overhead / Batteria} & Basso (connessione persistente) & \textbf{Minimo} (stateless UDP) & Alto (handshake + header verbosi) & Medio (connessione sempre aperta) \\
+\textbf{NAT / Firewall} & Buono (outbound TCP 8883/443) & Complesso (UDP timeout su NAT) & \textbf{Ottimo} (porte 80/443 ovunque) & Ottimo (porte 80/443) \\
+\textbf{Quando usarlo} & Telemetria 1-to-N, comandi bidirezionali, IIoT & Nodi constrained NB-IoT/6LoWPAN/Thread & API Cloud, integrazioni web, upload firmware & Dashboard live browser, streaming bidirezionale \\
+\bottomrule
+\end{tabularx}}
+\par\vspace{4pt}
+\begin{exampleblock}{Nota Accademica}
+\textbf{Trappola d'esame}: Se un dispositivo constrained su rete \textbf{6LoWPAN} o \textbf{NB-IoT} deve inviare 20 byte di telemetria ogni 30 minuti evitando l'overhead del 3-way handshake TCP, la scelta corretta è \textbf{CoAP over UDP/DTLS} (eventualmente con \textbf{LwM2M} sopra CoAP per device management), NON HTTP/REST e NON WebSockets.
+\end{exampleblock}
+\end{frame}
+
+\begin{frame}[fragile,allowframebreaks]{4. Serializzazione Payload: JSON vs Protobuf vs CBOR}
+In IoT la dimensione del payload impatta direttamente \textbf{consumo batteria (Time-on-Air)}, \textbf{costi SIM cellulari} e \textbf{limiti MTU} (es. 51 byte su LoRaWAN SF12).\par\smallskip
+\par\vspace{4pt}
+{\scriptsize
+\begin{tabularx}{\textwidth}{>{\raggedright\arraybackslash}p{0.16\textwidth} >{\raggedright\arraybackslash}X >{\raggedright\arraybackslash}X >{\raggedright\arraybackslash}X >{\raggedright\arraybackslash}X}
+\toprule
+\textbf{Formato} & \textbf{Tipo} & \textbf{Schema} & \textbf{Dimensione Media} & \textbf{Parsing CPU/RAM} \\
+\midrule
+\textbf{JSON} & Testuale (UTF-8) & Schema-less & 100\% (baseline) & Medio (string parsing) \\
+\textbf{CBOR} (RFC 8949) & Binario (JSON-like) & Schema-less (self-describing) & \textasciitilde{}45--65\% di JSON & Molto Basso \\
+\textbf{Protobuf} & Binario & **Rigido (\texttt{.proto})** & \textasciitilde{}25--45\% di JSON & Minimo \\
+\bottomrule
+\end{tabularx}}
+\par\vspace{4pt}
+\medskip\textbf{\textcolor{academicblue}{Esempio Comparativo dello Stesso Messaggio}}\par\smallskip
+\begin{itemize}
+  \item \textbf{JSON (54 byte)}: \texttt{\{"id":"s01","temp":23.45,"hum":61,"ts":1733270400\}}
+  \item **Protobuf (\texttt{.proto} -> \textasciitilde{}18 byte binari)**:
+\end{itemize}
+\begin{lstlisting}
+syntax = "proto3";
+message SensorReading {
+  string id = 1;       // field tag 1 (non trasmette il nome "id"!)
+  float temp = 2;      // 4 byte IEEE 754
+  uint32 hum = 3;      // varint encoding
+  uint64 ts = 4;       // varint encoding
+}
+\end{lstlisting}
+\begin{itemize}
+  \item **CBOR (\textasciitilde{}28--34 byte binari, o \textasciitilde{}16 byte con chiavi intere \texttt{\{1:"s01",2:23.45,3:61,4:1733270400\}})**: non richiede distribuzione di file \texttt{.proto} ma riduce drasticamente i byte rispetto a JSON, supportando nativamente \textit{byte strings} (evitando l'espansione del +33\% del Base64 in JSON).
+\end{itemize}
+\end{frame}
+
+\begin{frame}[fragile,allowframebreaks]{5. Anatomia Binaria del Pacchetto MQTT e Flussi QoS}
+Comprendere la struttura binaria di MQTT aiuta a fare troubleshooting con \texttt{tcpdump}/\texttt{Wireshark} (\texttt{mqtt} dissector) e a stimare il consumo di banda:\par\smallskip
+\begin{lstlisting}
+Fixed Header (minimo 2 byte):
++---------------------------+---------------------------+
+| Byte 1: Type (4b) | Flags (4b: DUP, QoS[2], RETAIN)  |
++---------------------------+---------------------------+
+| Byte 2..5: Remaining Length (Variable Byte Integer)  |
++---------------------------+---------------------------+
+| Variable Header (Topic Name, Packet ID se QoS > 0)   |
++---------------------------+---------------------------+
+| Payload (opzionale, binario o UTF-8)                 |
++---------------------------+---------------------------+
+\end{lstlisting}
+\medskip\textbf{\textcolor{academicblue}{Sequenze Handshake QoS 1 vs QoS 2}}\par\smallskip
+\begin{lstlisting}
+QoS 1 (At least once - 2 pacchetti):
+  Client --- PUBLISH (PacketID=42, DUP=0) ---> Broker
+  Client <-- PUBACK  (PacketID=42) ----------- Broker
+  (Se PUBACK si perde, Client ritrasmette PUBLISH con DUP=1 -> possibile duplicato!)
+
+QoS 2 (Exactly once - 4 pacchetti):
+  Client --- PUBLISH (PacketID=42) ---> Broker  [Broker salva PacketID=42]
+  Client <-- PUBREC  (PacketID=42) ---- Broker
+  Client --- PUBREL  (PacketID=42) ---> Broker  [Broker rilascia stato PacketID=42]
+  Client <-- PUBCOMP (PacketID=42) ---- Broker
+\end{lstlisting}
+\medskip\textbf{\textcolor{academicblue}{Comandi Reali di Diagnostica CoAP (\texttt{coap-client} / \texttt{libcoap})}}\par\smallskip
+\begin{lstlisting}
+# Resource Discovery standard su nodo CoAP (porta UDP 5683)
+coap-client -m get coap://[fe80::1234]:5683/.well-known/core
+
+# Lettura risorsa temperatura con messaggio Confirmable (CON) su CoAP/DTLS (porta 5684)
+coap-client -m get -u "sensor01" -k "SecretPSK123" coaps://10.0.0.50:5684/sensors/temp
+
+# Sottoscrizione asincrona tramite CoAP Observe (-s 60 osserva per 60 secondi)
+coap-client -m get -s 60 coap://10.0.0.50:5683/sensors/temp
+\end{lstlisting}
+\medskip\textbf{\textcolor{academicblue}{LwM2M (Lightweight M2M) sopra CoAP/DTLS}}\par\smallskip
+Nelle flotte cellulari NB-IoT/LTE-M, \textbf{OMA LwM2M} standardizza il \textit{device management} sopra \textbf{CoAP/DTLS} usando oggetti numerici standardizzati (IPSO Smart Objects):\par\smallskip
+\begin{itemize}
+  \item \texttt{/3/0/9} = Livello Batteria (\texttt{Device} object ID \texttt{3}, instance \texttt{0}, resource \texttt{9}).
+  \item \texttt{/5/0/1} = Firmware Update Package URI (\texttt{Firmware Update} object ID \texttt{5}).
+  \item \texttt{/3303/0/5700} = Valore sensore temperatura (\texttt{Temperature} object ID \texttt{3303}).
+\end{itemize}
+\medskip\textbf{\textcolor{academicblue}{Scenari Comparativi ("Quando usare X vs Y")}}\par\smallskip
+\begin{itemize}
+  \item \textbf{MQTT QoS 0 vs QoS 1}: usa \textbf{QoS 0} per misure periodiche frequenti (se perdi 1 campione ogni secondo, il successivo arriva subito); usa \textbf{QoS 1} per allarmi, transizioni di stato e conteggi (implementando idempotenza lato backend tramite \texttt{timestamp} o \texttt{seq\_id}).
+  \item \textbf{MQTT vs CoAP}: usa \textbf{MQTT} se hai TCP stabile e architettura broker pub/sub 1-to-N; usa \textbf{CoAP/DTLS} se hai nodi UDP constrained (6LoWPAN, Thread, NB-IoT) che vogliono evitare l'overhead TCP.
+  \item \textbf{Protobuf vs CBOR}: usa \textbf{Protobuf} quando controlli sia firmware sia backend (massima compressione, tipizzazione forte, Sparkplug B); usa \textbf{CBOR} quando vuoi compattezza binaria senza distribuire schemi \texttt{.proto} o su standard IETF (CoAP/COSE).
+\end{itemize}
+\end{frame}
+
+\begin{frame}{Riepilogo e Prossimi Passi}
+    \begin{exampleblock}{Metodo di Studio Universitario}
+        \begin{enumerate}
+            \item Rileggi la \textbf{Dispensa PDF} completa e gli appunti Markdown del capitolo.
+            \item Esegui i laboratori pratici nella cartella \texttt{labs/} del corso.
+            \item Mettiti alla prova con i quesiti in \texttt{exam\_prep/} (se presenti) e consulta i testi in \texttt{BOOKS\_FREE\_PDF/}.
+        \end{enumerate}
+    \end{exampleblock}
+\end{frame}
+
+\end{document}

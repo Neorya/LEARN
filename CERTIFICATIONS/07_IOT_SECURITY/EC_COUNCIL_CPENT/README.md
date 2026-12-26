@@ -69,3 +69,20 @@ Tutti i laboratori sono progettati per essere eseguiti in sicurezza in ambiente 
 - **Gestione del tempo**: l'opzione **2 sessioni da 12 ore** riduce l'affaticamento cognitivo e consente di organizzare gli appunti tra le due giornate.
 - **Documentazione continua**: raccogliere screenshot, timestamp, evidenze e note architetturali durante ogni fase per velocizzare la stesura del report finale.
 - **Prioritizzazione**: mappare rapidamente tutte le zone di rete all'inizio, identificare i punti di maggior valore e non bloccarsi oltre 45-60 minuti su un singolo obiettivo.
+
+---
+
+<!-- UNIVERSITY_LECTURES_START -->
+## 🎓 Lezioni Universitarie (Dispense LaTeX→PDF & Slide Beamer 16:9)
+
+Ogni capitolo del corso dispone di **Dispensa Universitaria PDF** e **Slide Beamer 16:9 PDF** (con sorgenti `.tex` in `lezioni/<capitolo>/src_latex/`):
+
+| Lez. | Argomento | Appunti MD | Dispensa PDF | Slide Beamer 16:9 |
+| :---: | :--- | :---: | :---: | :---: |
+| **01** | 01 — Scoping, Metodologia & Multi-Zone Pivoting | [MD](./docs/01_scoping_metodologia_pivoting.md) | [Dispensa PDF](./lezioni/01_scoping_metodologia_pivoting/dispensa_01_scoping_metodologia_pivoting.pdf) | [Slide PDF](./lezioni/01_scoping_metodologia_pivoting/slide_01_scoping_metodologia_pivoting.pdf) |
+| **02** | 02 — IoT & Firmware Security Assessment | [MD](./docs/02_iot_firmware_security.md) | [Dispensa PDF](./lezioni/02_iot_firmware_security/dispensa_02_iot_firmware_security.pdf) | [Slide PDF](./lezioni/02_iot_firmware_security/slide_02_iot_firmware_security.pdf) |
+| **03** | 03 — OT/SCADA & ICS Security Architecture | [MD](./docs/03_ot_scada_ics_security.md) | [Dispensa PDF](./lezioni/03_ot_scada_ics_security/dispensa_03_ot_scada_ics_security.pdf) | [Slide PDF](./lezioni/03_ot_scada_ics_security/slide_03_ot_scada_ics_security.pdf) |
+| **04** | 04 — Binary Analysis, Fuzzing & Reverse Engineering | [MD](./docs/04_binary_analysis_reverse_engineering.md) | [Dispensa PDF](./lezioni/04_binary_analysis_reverse_engineering/dispensa_04_binary_analysis_reverse_engineering.pdf) | [Slide PDF](./lezioni/04_binary_analysis_reverse_engineering/slide_04_binary_analysis_reverse_engineering.pdf) |
+| **05** | 05 — Active Directory, Cloud & Web Architecture Security | [MD](./docs/05_ad_cloud_web_security.md) | [Dispensa PDF](./lezioni/05_ad_cloud_web_security/dispensa_05_ad_cloud_web_security.pdf) | [Slide PDF](./lezioni/05_ad_cloud_web_security/slide_05_ad_cloud_web_security.pdf) |
+| **06** | 06 — Automazione, Scripting & Reportistica Executive/Tecnica CPENT | [MD](./docs/06_automazione_scripting_reportistica.md) | [Dispensa PDF](./lezioni/06_automazione_scripting_reportistica/dispensa_06_automazione_scripting_reportistica.pdf) | [Slide PDF](./lezioni/06_automazione_scripting_reportistica/slide_06_automazione_scripting_reportistica.pdf) |
+<!-- UNIVERSITY_LECTURES_END -->

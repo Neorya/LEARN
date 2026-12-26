@@ -1,0 +1,174 @@
+\documentclass[11pt,a4paper]{article}
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage[italian]{babel}
+\usepackage{lmodern}
+\usepackage[margin=2.0cm, headheight=15pt]{geometry}
+\usepackage{xcolor}
+\usepackage[most]{tcolorbox}
+\usepackage{listings}
+\usepackage{fancyhdr}
+\usepackage{hyperref}
+\usepackage{booktabs}
+\usepackage{tabularx}
+\usepackage{array}
+\usepackage{enumitem}
+
+\definecolor{navy}{HTML}{0F172A}
+\definecolor{academicblue}{HTML}{1D4ED8}
+\definecolor{tealaccent}{HTML}{0F766E}
+\definecolor{warmorange}{HTML}{C2410C}
+\definecolor{dangerred}{HTML}{B91C1C}
+\definecolor{slate}{HTML}{334155}
+\definecolor{codebg}{HTML}{F8FAFC}
+\definecolor{bluebg}{HTML}{EFF6FF}
+\definecolor{tealbg}{HTML}{F0FDFA}
+\definecolor{warnbg}{HTML}{FFF7ED}
+\definecolor{redbg}{HTML}{FEF2F2}
+
+\hypersetup{colorlinks=true, linkcolor=academicblue, urlcolor=tealaccent}
+\lstset{
+    basicstyle=\ttfamily\footnotesize,
+    backgroundcolor=\color{codebg},
+    frame=single,
+    rulecolor=\color{slate!30},
+    breaklines=true,
+    columns=fullflexible,
+    keepspaces=true,
+    xleftmargin=4pt,
+    xrightmargin=4pt
+}
+
+\pagestyle{fancy}\fancyhf{}
+\fancyhead[L]{\textcolor{slate}{\small\textbf{05 BASH SCRIPTING --- Lezione 03}}}
+\fancyhead[R]{\textcolor{slate}{\small Modulo 02: Controllo del Flusso, Funzioni, `getopts`, S...}}
+\fancyfoot[C]{\textcolor{slate}{\small Accademia LEARN --- Pagina \thepage}}
+\renewcommand{\headrulewidth}{0.4pt}
+
+\newtcolorbox{defbox}[1]{colback=bluebg, colframe=academicblue, fonttitle=\bfseries, title={#1}, arc=3pt, boxrule=0.8pt, breakable}
+\newtcolorbox{profbox}[1]{colback=tealbg, colframe=tealaccent, fonttitle=\bfseries, title={#1}, arc=3pt, boxrule=0.8pt, breakable}
+\newtcolorbox{trapbox}[1]{colback=redbg, colframe=dangerred, fonttitle=\bfseries, title={#1}, arc=3pt, boxrule=0.8pt, breakable}
+
+\setlength{\parskip}{0.5em}
+\setlength{\parindent}{0pt}
+\setlist[itemize]{leftmargin=1.4em, itemsep=2pt, topsep=3pt}
+\setlist[enumerate]{leftmargin=1.6em, itemsep=2pt, topsep=3pt}
+
+\begin{document}
+
+\begin{tcolorbox}[colback=navy, colframe=navy, coltext=white, arc=4pt, boxrule=0pt, top=11pt, bottom=11pt, left=14pt, right=14pt]
+    {\small\texttt{ACCADEMIA LEARN --- CORSO UNIVERSITARIO: 05 BASH SCRIPTING}}\\[0.25cm]
+    {\LARGE\bfseries Lezione 03: Modulo 02: Controllo del Flusso, Funzioni, \texttt{getopts}, Strict Mode e \texttt{trap}}\\[0.25cm]
+    {\small\textcolor{cyan!70!white}{Dispensa Accademica \LaTeX/PDF $\bullet$ Sorgente: \texttt{docs/02\_Controllo\_Flusso\_Funzioni\_e\_Strict\_Mode.md}}}
+\end{tcolorbox}
+
+\tableofcontents
+\vspace{0.35cm}
+
+\begin{profbox}{Nota Accademica}
+\textbf{Obiettivo per il System Administrator}: Trasformare fragili script "usa e getta" in \textbf{strumenti operativi affidabili e auto-pulenti}. In questo modulo studiamo \texttt{[[ ... ]]}, cicli sicuri su file, funzioni modulari con \texttt{local}, parsing di flag CLI con \texttt{getopts}, lo **Strict Mode (\texttt{set -euo pipefail})\textbf{ e i gestori di segnale }\texttt{trap}**.
+\end{profbox}
+
+\section{1. Test Condizionali: Perché Usare Sempre \texttt{[[ ... ]]} invece di \texttt{[ ... ]}}
+
+In Bash esistono due sintassi per i test: il vecchio comando POSIX \texttt{[ ... ]} (\texttt{test}) e la parola chiave moderna di Bash **\texttt{[[ ... ]]}\textbf{. Usa }sempre \texttt{[[ ... ]]}** negli script Bash perché:
+
+\begin{enumerate}
+  \item Non fa word-splitting sulle variabili vuote (niente errori \texttt{[: =: unary operator expected}).
+  \item Supporta gli operatori logici \texttt{\&\&} e \texttt{||} direttamente all'interno.
+  \item Supporta il pattern matching (\texttt{== *.log}) e le **Regex native (\texttt{=\textasciitilde{}})**!
+\end{enumerate}
+
+\subsection{Tabella dei Test Essenziali da SysAdmin}
+
+\par\vspace{4pt}
+{\footnotesize
+\begin{tabularx}{\textwidth}{>{\raggedright\arraybackslash}p{0.24\textwidth} >{\raggedright\arraybackslash}p{0.28\textwidth} >{\raggedright\arraybackslash}X}
+\toprule
+\textbf{Categoria} & \textbf{Test} & \textbf{Significato} \\
+\midrule
+\textbf{File / Directory} & \texttt{-f "\$p"}, \texttt{-d "\$p"}, \texttt{-e "\$p"}, \texttt{-L "\$p"} & Esiste ed è: file regolare (\texttt{-f}), directory (\texttt{-d}), qualsiasi cosa (\texttt{-e}), symlink (\texttt{-L}). \\
+\textbf{Permessi / Vuoto} & \texttt{-r "\$p"}, \texttt{-w "\$p"}, \texttt{-x "\$p"}, \texttt{-s "\$p"} & Leggibile, scrivibile, eseguibile, **non vuoto (\texttt{size > 0})**. \\
+\textbf{Stringhe} & \texttt{-z "\$s"}, \texttt{-n "\$s"}, \texttt{"\$a" == "\$b"}, \texttt{"\$s" =\textasciitilde{} \^{}[0-9]+\$} & Vuota (\texttt{-z}), non vuota (\texttt{-n}), uguale, fa match con la regex (\texttt{=\textasciitilde{}}). \\
+\textbf{Numeri Interi} & \texttt{-eq}, \texttt{-ne}, \texttt{-gt}, \texttt{-ge}, \texttt{-lt}, \texttt{-le} & Uguale, diverso, maggiore, maggiore-uguale, minore, minore-uguale *(oppure usa il contesto aritmetico \texttt{(( a > b ))}!)*. \\
+\bottomrule
+\end{tabularx}}
+\par\vspace{4pt}
+\section{2. Leggere File e Cicli in Modo Sicuro}
+
+\begin{lstlisting}
+#  L'UNICO modo 100% sicuro per leggere un file riga per riga (preserva spazi e backslash):
+while IFS= read -r line; do
+    [[ -z "$line" || "$line" == \#* ]] && continue   # Salta righe vuote e commenti
+    echo "Elaboro: $line"
+done < /etc/hosts
+
+#  Usare 'case' invece di lunghe catene if/elif:
+case "${1:-}" in
+    start)   echo "Avvio servizio..." ;;
+    stop)    echo "Arresto servizio..." ;;
+    restart) echo "Riavvio servizio..." ;;
+    *)       echo "Uso: $0 {start|stop|restart}" >&2; exit 1 ;;
+esac
+\end{lstlisting}
+
+\section{3. Funzioni con \texttt{local} e Parsing Professionale di Flag con \texttt{getopts}}
+
+In Bash, \textbf{di default tutte le variabili definite dentro una funzione sono GLOBALI!} Usa sempre la parola chiave **\texttt{local}** per evitare collisioni accidentali tra funzioni diverse.
+
+\begin{lstlisting}
+log_info() {
+    local msg="$1"
+    printf '[%s] [INFO] %s\n' "$(date -u +%Y-%m-%dT%H:%M:%SZ)" "$msg"
+}
+
+# Parsing professionale dei flag da riga di comando (es: ./script.sh -e prod -v)
+ENV="dev"
+VERBOSE=false
+
+while getopts ":e:vh" opt; do
+    case "$opt" in
+        e) ENV="$OPTARG" ;;
+        v) VERBOSE=true ;;
+        h) echo "Uso: $0 [-e dev|prod] [-v]"; exit 0 ;;
+        :) echo "Errore: l'opzione -$OPTARG richiede un argomento." >&2; exit 1 ;;
+        \?) echo "Opzione sconosciuta: -$OPTARG" >&2; exit 1 ;;
+    esac
+done
+shift $((OPTIND - 1))   # Sposta $1 sugli eventuali argomenti posizionali rimanenti
+\end{lstlisting}
+
+\section{4. L'Unofficial Bash Strict Mode (\texttt{set -euo pipefail}) e il Cleanup con \texttt{trap}}
+
+Di default, se un comando fallisce a metà di uno script Bash, \textbf{Bash ignora l'errore e continua ad eseguire le righe successive} (con risultati spesso disastrosi!). Per evitare questo, ogni script da System Administrator inizia con lo \textbf{Strict Mode}:
+
+\begin{lstlisting}
+#!/usr/bin/env bash
+set -euo pipefail
+IFS=$'\n\t'
+\end{lstlisting}
+
+\begin{itemize}
+  \item **\texttt{set -e} (\texttt{errexit})**: Termina immediatamente lo script se qualsiasi comando restituisce un Exit Code diverso da \texttt{0} (eccetto dentro \texttt{if}, \texttt{while}, \texttt{||} o \texttt{\&\&}).
+  \item **\texttt{set -u} (\texttt{nounset})**: Termina immediatamente con errore se tenti di usare una variabile non inizializzata (impedisce il famigerato bug \texttt{rm -rf "\$UNSET\_VAR/"} \$\textbackslash{}rightarrow\$ \texttt{rm -rf /}!).
+  \item **\texttt{set -o pipefail}**: Di default, in una pipe \texttt{cmd\_che\_fallisce | grep foo}, Bash controlla solo l'exit code dell'ultimo comando (\texttt{grep}). Con \texttt{pipefail}, se \textbf{qualsiasi} comando nella pipe fallisce, l'intera pipe restituisce errore!
+\end{itemize}
+
+\subsection{Garantire la Pulizia Anche in Caso di Crash o \texttt{Ctrl+C}: \texttt{trap}}
+
+Se il tuo script crea file temporanei o avvia un tunnel di rete, cosa succede se l'utente preme \texttt{Ctrl+C} (\texttt{SIGINT}) o lo script esce per un errore (\texttt{set -e})? Con **\texttt{trap cleanup EXIT}**, Bash garantisce che la funzione \texttt{cleanup} venga eseguita \textbf{SEMPRE} prima che il processo muoia!
+
+\begin{lstlisting}
+TMP_DIR=$(mktemp -d)
+
+cleanup() {
+    local exit_code=$?
+    rm -rf "$TMP_DIR"
+    echo "[CLEANUP] Rimossa directory temporanea $TMP_DIR (exit=$exit_code)" >&2
+}
+
+trap cleanup EXIT
+\end{lstlisting}
+
+
+\end{document}

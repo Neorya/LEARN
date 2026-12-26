@@ -53,3 +53,21 @@ flowchart LR
 | **Lab 00: Workflow Base `init/plan/apply` & Sintassi HCL** | [`labs/lab00-workflow-base-e-hcl/README.md`](./labs/lab00-workflow-base-e-hcl/README.md) | Scrivere il tuo primo progetto HCL, capire il grafo delle dipendenze tra risorse, usare `init`, `fmt`, `validate`, `plan -out`, `apply`, testare la **Self-Healing Drift Detection** e `destroy`. |
 | **Lab 01: Orchestrare Infrastruttura Docker con Terraform (`for_each` & State)** | [`labs/lab01-terraform-docker-provider-state/README.md`](./labs/lab01-terraform-docker-provider-state/README.md) | Usare il Provider Docker per provisionare una rete isolata e un cluster di container con **`for_each`**, Variables con blocchi `validation`, Outputs e ispezionare/manipolare `terraform.tfstate`. |
 | **Lab 02: Progettare un Modulo Riutilizzabile Multi-Ambiente (`dev` vs `prod`)** | [`labs/lab02-moduli-e-multi-environment/README.md`](./labs/lab02-moduli-e-multi-environment/README.md) | Costruire un **Child Module** riutilizzabile (`modules/microservice-stack/`) e istanziarlo in due ambienti isolati (`envs/dev` e `envs/prod`) con stati e parametrizzazioni completamente separati! |
+
+---
+
+<!-- UNIVERSITY_LECTURES_START -->
+## 🎓 Lezioni Universitarie (Dispense LaTeX→PDF & Slide Beamer 16:9)
+
+Ogni capitolo del corso dispone di **Dispensa Universitaria PDF** e **Slide Beamer 16:9 PDF** (con sorgenti `.tex` in `lezioni/<capitolo>/src_latex/`):
+
+| Lez. | Argomento | Appunti MD | Dispensa PDF | Slide Beamer 16:9 |
+| :---: | :--- | :---: | :---: | :---: |
+| **01** | Modulo 00: Guida Completa ai Comandi CLI di Terraform e alla Sintassi HCL Base | [MD](./docs/00_Comandi_CLI_e_Sintassi_HCL_Base.md) | [Dispensa PDF](./lezioni/00_Comandi_CLI_e_Sintassi_HCL_Base/dispensa_00_Comandi_CLI_e_Sintassi_HCL_Base.pdf) | [Slide PDF](./lezioni/00_Comandi_CLI_e_Sintassi_HCL_Base/slide_00_Comandi_CLI_e_Sintassi_HCL_Base.pdf) |
+| **02** | Modulo 01: Architettura Interna — Core Engine, Grafo DAG e Provider Plugins (gRPC) | [MD](./docs/01_Architettura_Core_DAG_e_Providers.md) | [Dispensa PDF](./lezioni/01_Architettura_Core_DAG_e_Providers/dispensa_01_Architettura_Core_DAG_e_Providers.pdf) | [Slide PDF](./lezioni/01_Architettura_Core_DAG_e_Providers/slide_01_Architettura_Core_DAG_e_Providers.pdf) |
+| **03** | Modulo 02: Sistema dei Tipi, Variables, Validation Rules, Locals, Outputs e Funzioni Built-in | [MD](./docs/02_Variables_Outputs_Locals_e_Functions.md) | [Dispensa PDF](./lezioni/02_Variables_Outputs_Locals_e_Functions/dispensa_02_Variables_Outputs_Locals_e_Functions.pdf) | [Slide PDF](./lezioni/02_Variables_Outputs_Locals_e_Functions/slide_02_Variables_Outputs_Locals_e_Functions.pdf) |
+| **04** | Modulo 03: State Engineering — `terraform.tfstate`, Remote Backends, State Locking, Drift e Import | [MD](./docs/03_State_Engineering_Locking_e_Drift.md) | [Dispensa PDF](./lezioni/03_State_Engineering_Locking_e_Drift/dispensa_03_State_Engineering_Locking_e_Drift.pdf) | [Slide PDF](./lezioni/03_State_Engineering_Locking_e_Drift/slide_03_State_Engineering_Locking_e_Drift.pdf) |
+| **05** | Modulo 04: Meta-Argomenti — Perché `for_each` Batte `count`, `lifecycle` e Refactoring con `moved` | [MD](./docs/04_Meta_Arguments_ForEach_e_Lifecycle.md) | [Dispensa PDF](./lezioni/04_Meta_Arguments_ForEach_e_Lifecycle/dispensa_04_Meta_Arguments_ForEach_e_Lifecycle.pdf) | [Slide PDF](./lezioni/04_Meta_Arguments_ForEach_e_Lifecycle/slide_04_Meta_Arguments_ForEach_e_Lifecycle.pdf) |
+| **06** | Modulo 05: Architettura a Moduli Riutilizzabili e Topologie Multi-Ambiente (`dev` / `stage` / `prod`) | [MD](./docs/05_Moduli_Riutilizzabili_e_Multi_Environment.md) | [Dispensa PDF](./lezioni/05_Moduli_Riutilizzabili_e_Multi_Environment/dispensa_05_Moduli_Riutilizzabili_e_Multi_Environment.pdf) | [Slide PDF](./lezioni/05_Moduli_Riutilizzabili_e_Multi_Environment/slide_05_Moduli_Riutilizzabili_e_Multi_Environment.pdf) |
+| **07** | Modulo 06: System Design IaC in Produzione — Security, Policy-as-Code, Testing e GitOps CI/CD | [MD](./docs/06_System_Design_Produzione_Security_e_GitOps.md) | [Dispensa PDF](./lezioni/06_System_Design_Produzione_Security_e_GitOps/dispensa_06_System_Design_Produzione_Security_e_GitOps.pdf) | [Slide PDF](./lezioni/06_System_Design_Produzione_Security_e_GitOps/slide_06_System_Design_Produzione_Security_e_GitOps.pdf) |
+<!-- UNIVERSITY_LECTURES_END -->

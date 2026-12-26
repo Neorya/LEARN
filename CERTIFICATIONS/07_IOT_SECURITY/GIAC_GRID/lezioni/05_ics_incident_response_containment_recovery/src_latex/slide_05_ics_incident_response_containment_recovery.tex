@@ -1,0 +1,157 @@
+\documentclass[aspectratio=169,10pt]{beamer}
+\usetheme{Madrid}
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage[italian]{babel}
+\usepackage{lmodern}
+\usepackage{booktabs}
+\usepackage{tabularx}
+\usepackage{array}
+\usepackage{xcolor}
+\usepackage{listings}
+
+\definecolor{navy}{HTML}{0F172A}
+\definecolor{academicblue}{HTML}{1D4ED8}
+\definecolor{tealaccent}{HTML}{0F766E}
+\definecolor{warmorange}{HTML}{C2410C}
+\definecolor{softbg}{HTML}{F1F5F9}
+
+\setbeamercolor{palette primary}{bg=navy,fg=white}
+\setbeamercolor{palette secondary}{bg=academicblue,fg=white}
+\setbeamercolor{palette tertiary}{bg=tealaccent,fg=white}
+\setbeamercolor{structure}{fg=academicblue}
+\setbeamercolor{frametitle}{bg=navy,fg=white}
+\setbeamercolor{title}{bg=navy,fg=white}
+\setbeamercolor{block title}{bg=academicblue,fg=white}
+\setbeamercolor{block body}{bg=softbg,fg=black}
+\setbeamercolor{block title example}{bg=tealaccent,fg=white}
+\setbeamercolor{block title alerted}{bg=warmorange,fg=white}
+\setbeamertemplate{navigation symbols}{}
+
+\lstset{
+    basicstyle=\ttfamily\scriptsize,
+    backgroundcolor=\color{softbg},
+    frame=single,
+    rulecolor=\color{navy!25},
+    breaklines=true,
+    columns=fullflexible
+}
+
+\title[GIAC GRID --- Lez. 05]{Lezione 05: 05 --- ICS Incident Response, Containment \& Recovery}
+\subtitle{Corso Universitario --- GIAC GRID}
+\author[Accademia LEARN]{Accademia LEARN}
+\institute[LEARN]{Materiale Didattico Ufficiale}
+\date{A.A. 2026/2027}
+
+\begin{document}
+
+\begin{frame}
+    \titlepage
+\end{frame}
+
+\begin{frame}{Agenda della Lezione 05}
+    \begin{enumerate}
+        \item 1. Peculiarità dell'Incident Response in Ambienti ICS/OT
+        \item 2. Analisi di Software Sospetto in Ambito OT
+        \item 3. Strategie di Containment Sicuro in OT
+        \item 4. Eradication e Recovery Sicuro (Firmware, Logica Ladder, HMI)
+        \item 5. Lessons Learned e Miglioramento Continuo (Ritorno alla Sliding Scale)
+    \end{enumerate}
+\end{frame}
+
+\begin{frame}[fragile,allowframebreaks]{1. Peculiarità dell'Incident Response in Ambienti ICS/OT}
+Il ciclo classico di Incident Response (\textbf{Preparation $\rightarrow$ Identification $\rightarrow$ Containment $\rightarrow$ Eradication $\rightarrow$ Recovery $\rightarrow$ Lessons Learned}) si applica anche agli ICS, ma ogni fase deve integrare i vincoli di \textbf{Safety}, \textbf{processo continuo} e \textbf{collaborazione interdisciplinare} tra team Cyber (IT/OT) e ingegneri di impianto (Operations).\par\smallskip
+\medskip\textbf{\textcolor{academicblue}{Il Ruolo del Collection Management Framework (CMF)}}\par\smallskip
+Uno dei concetti cardine di SANS ICS515 / GIAC GRID è il \textbf{Collection Management Framework (CMF)}: una matrice vivente che mappa \textbf{dove} esistono i dati di visibilità, \textbf{cosa} registrano, \textbf{per quanto tempo} vengono conservati e \textbf{come} accedervi rapidamente durante un incidente.\par\smallskip
+\par\vspace{4pt}
+{\scriptsize
+\begin{tabularx}{\textwidth}{>{\raggedright\arraybackslash}p{0.16\textwidth} >{\raggedright\arraybackslash}X >{\raggedright\arraybackslash}X >{\raggedright\arraybackslash}X >{\raggedright\arraybackslash}X}
+\toprule
+\textbf{Livello Purdue} & \textbf{Asset / Sorgente} & \textbf{Tipo di Dato / Artefatto} & \textbf{Retention} & \textbf{Metodo di Raccolta Sicuro} \\
+\midrule
+\textbf{3.5 (IDMZ)} & Firewall IDMZ / VPN & Sessioni IT$\leftrightarrow$OT, autenticazioni remote & 90 giorni & Syslog centrale / export CLI \\
+\textbf{3 (Ops)} & Sensore NSM (Zeek) & Metadati protocolli ICS (\texttt{conn}, \texttt{modbus}, \texttt{dnp3}) & 30 giorni & Query su sensore / export archivio \\
+\textbf{3 (Ops)} & Historian & Serie temporali variabili fisiche di processo & 1+ anno & Query read-only su replica DMZ \\
+\textbf{3 (Ops)} & Engineering Workstation & File progetto PLC, log software engineering & Locale & Copia read-only + hash SHA-256 \\
+\textbf{2 (Sup)} & HMI / SCADA Server & Log allarmi operatore, connessioni, processi & 14--30 gg & Raccolta live a basso impatto \\
+\textbf{1 (Ctrl)} & PLC / RTU / SIS & Diagnostic buffer, stato selettore chiave, logica & Volatile & Lettura assistita da ingegnere OT \\
+\bottomrule
+\end{tabularx}}
+\par\vspace{4pt}
+\begin{exampleblock}{Nota Accademica}
+\textbf{Trappola d'esame}: Il CMF \textbf{non} è un software o un SIEM: è uno strumento di pianificazione e documentazione che risponde alla domanda \textit{"Se accade un incidente sul processo X, quali sorgenti ci danno visibilità e quali gap dobbiamo colmare prima?"}.
+\end{exampleblock}
+\end{frame}
+
+\begin{frame}[fragile,allowframebreaks]{2. Analisi di Software Sospetto in Ambito OT}
+Quando si individua un eseguibile o uno script sospetto su una EWS, un Jump Host o un'HMI, l'analisi in ambito GRID segue criteri precisi:\par\smallskip
+\begin{enumerate}
+  \item \textbf{Isolamento del campione}: trasferire il file su una workstation di analisi completamente disconnessa dalla rete OT (mai caricare file proprietari o binari ICS su servizi pubblici online senza autorizzazione, per evitare leak di configurazioni di impianto).
+  \item \textbf{Triage statico iniziale}: - Calcolo hash crittografico (\texttt{sha256sum}) per catena di custodia. - Estrazione stringhe e metadati per verificare riferimenti a \textbf{protocolli industriali} (es. \texttt{Modbus}, \texttt{DNP3}, \texttt{OPC}, porte \texttt{502}, \texttt{20000}, \texttt{102}), librerie vendor (Siemens, Rockwell, Schneider) o file di progetto PLC.
+  \item \textbf{Valutazione dell'impatto sul processo}: distinguere tra un artefatto IT generico (che impatta la disponibilità del sistema operativo Windows) e un componente \textbf{ICS-aware} progettato per interagire con controller o protocolli di campo.
+\end{enumerate}
+\begin{lstlisting}
+# Triage statico sicuro su campione isolato in laboratorio offline
+sha256sum /tmp/isolated_sample/artifact.bin
+file /tmp/isolated_sample/artifact.bin
+strings -n 6 /tmp/isolated_sample/artifact.bin | grep -iE "modbus|dnp3|s7comm|opc|triconex|502|20000|2...
+\end{lstlisting}
+\end{frame}
+
+\begin{frame}[fragile,allowframebreaks]{3. Strategie di Containment Sicuro in OT}
+In IT il contenimento spesso equivale a "scollegare subito la macchina dalla rete". In OT, scollegare arbitrariamente un server SCADA, un PLC o un link di rete può causare la perdita di controllo del processo o uno shutdown di emergenza pericoloso.\par\smallskip
+\medskip\textbf{\textcolor{academicblue}{Opzioni di Containment Graduale (Dalla Meno alla Più Impattante)}}\par\smallskip
+\par\vspace{4pt}
+{\scriptsize
+\begin{tabularx}{\textwidth}{>{\raggedright\arraybackslash}p{0.24\textwidth} >{\raggedright\arraybackslash}p{0.28\textwidth} >{\raggedright\arraybackslash}X}
+\toprule
+\textbf{Strategia} & \textbf{Descrizione} & \textbf{Quando Applicarla} \\
+\midrule
+\textbf{1. Isolamento del confine IT/OT (IDMZ)} & Bloccare le regole firewall in Level 3.5 (disabilitare accessi remoti/VPN/RDP dall'enterprise). & \textbf{Prima scelta} quando l'attacco proviene da IT (Stage 1) e l'impianto può operare in autonomia locale. \\
+\textbf{2. Micro-segmentazione selettiva} & Bloccare solo IP sorgenti compromessi o porte di scrittura verso PLC, lasciando passare la telemetria critica. & Quando un'HMI o EWS è sospetta ma il processo deve restare monitorato. \\
+\textbf{3. Passaggio a controllo manuale / ridondanza} & Trasferire la conduzione su HMI di backup o modalità manuale locale supervisionata dagli operatori. & Prima di isolare un nodo di Level 2 compromesso. \\
+\textbf{4. Shutdown controllato dell'impianto} & Fermata sicura pianificata con gli ingegneri di processo (mai "staccare la spina"). & \textbf{Ultima risorsa}, se l'integrità del controllo o del SIS non è più garantibile. \\
+\bottomrule
+\end{tabularx}}
+\par\vspace{4pt}
+\begin{exampleblock}{Nota Accademica}
+\textbf{Trappola d'esame}: Disconnettere il collegamento tra Level 4 (IT) e Level 3 (OT) all'IDMZ è generalmente la misura di contenimento più sicura ed efficace se l'impianto è progettato per funzionare temporaneamente in modalità \textit{islanded} (isolata dall'IT).
+\end{exampleblock}
+\end{frame}
+
+\begin{frame}[fragile,allowframebreaks]{4. Eradication e Recovery Sicuro (Firmware, Logica Ladder, HMI)}
+Il ripristino in ambiente ICS richiede rigore ingegneristico per evitare di reintrodurre configurazioni alterate o di danneggiare apparecchiature fisiche.\par\smallskip
+\medskip\textbf{\textcolor{academicblue}{Sequenza di Recovery Verificato}}\par\smallskip
+\begin{enumerate}
+  \item \textbf{Validare i Golden Backup offline}: verificare integrità (hash) di immagini HMI/EWS, firmware certificati dal vendor e progetti PLC/SIS archiviati offline (air-gapped).
+  \item \textbf{Ricostruire prima gli strumenti di gestione (EWS / Jump Host)}: non collegare mai una EWS compromessa a un PLC appena ripristinato.
+  \item \textbf{Verificare e ripristinare firmware e logica PLC/SIS}: - Confermare la firma/checksum del firmware rilasciato dal vendor. - Eseguire il \textit{Download} della logica Ladder/Structured Text certificata solo in finestra controllata con l'ingegnere di processo. - Riportare il selettore hardware del PLC/SIS in posizione **\texttt{RUN}**.
+  \item \textbf{Ripristino graduale della connettività e monitoraggio intensivo}: riattivare prima i flussi interni essenziali, monitorare con sensori NSM passivi (Zeek/Suricata) per confermare assenza di traffico anomalo, poi ripristinare selettivamente i servizi IDMZ.
+\end{enumerate}
+\medskip\textbf{\textcolor{academicblue}{Verifica Integrità Post-Recovery (Esempio Pratico)}}\par\smallskip
+\begin{lstlisting}
+# Confronto crittografico tra Golden Backup offline e configurazione ripristinata
+sha256sum -c /mnt/offline_golden_backups/plc_projects.sha256
+\end{lstlisting}
+\end{frame}
+
+\begin{frame}[fragile,allowframebreaks]{5. Lessons Learned e Miglioramento Continuo (Ritorno alla Sliding Scale)}
+Al termine dell'incidente, il team GRID trasforma le evidenze raccolte in miglioramenti architetturali durevoli:\par\smallskip
+\begin{itemize}
+  \item Aggiornare il \textbf{CMF} colmando i gap di visibilità emersi (es. aggiungere porte SPAN/TAP su segmenti Level 2 ciechi).
+  \item Rafforzare l'\textbf{Architecture} (es. rimuovere connessioni dirette IT$\rightarrow$OT, separare fisicamente il SIS, introdurre Data Diode per lo Historian).
+  \item Condurre \textbf{Tabletop Exercises} congiunte tra team Cyber e Operations per testare le procedure di contenimento e operatività manuale.
+\end{itemize}
+\end{frame}
+
+\begin{frame}{Riepilogo e Prossimi Passi}
+    \begin{exampleblock}{Metodo di Studio Universitario}
+        \begin{enumerate}
+            \item Rileggi la \textbf{Dispensa PDF} completa e gli appunti Markdown del capitolo.
+            \item Esegui i laboratori pratici nella cartella \texttt{labs/} del corso.
+            \item Mettiti alla prova con i quesiti in \texttt{exam\_prep/} (se presenti) e consulta i testi in \texttt{BOOKS\_FREE\_PDF/}.
+        \end{enumerate}
+    \end{exampleblock}
+\end{frame}
+
+\end{document}

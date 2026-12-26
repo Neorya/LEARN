@@ -1,0 +1,230 @@
+\documentclass[11pt,a4paper]{article}
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage[italian]{babel}
+\usepackage{lmodern}
+\usepackage[margin=2.0cm, headheight=15pt]{geometry}
+\usepackage{xcolor}
+\usepackage[most]{tcolorbox}
+\usepackage{listings}
+\usepackage{fancyhdr}
+\usepackage{hyperref}
+\usepackage{booktabs}
+\usepackage{tabularx}
+\usepackage{array}
+\usepackage{enumitem}
+
+\definecolor{navy}{HTML}{0F172A}
+\definecolor{academicblue}{HTML}{1D4ED8}
+\definecolor{tealaccent}{HTML}{0F766E}
+\definecolor{warmorange}{HTML}{C2410C}
+\definecolor{dangerred}{HTML}{B91C1C}
+\definecolor{slate}{HTML}{334155}
+\definecolor{codebg}{HTML}{F8FAFC}
+\definecolor{bluebg}{HTML}{EFF6FF}
+\definecolor{tealbg}{HTML}{F0FDFA}
+\definecolor{warnbg}{HTML}{FFF7ED}
+\definecolor{redbg}{HTML}{FEF2F2}
+
+\hypersetup{colorlinks=true, linkcolor=academicblue, urlcolor=tealaccent}
+\lstset{
+    basicstyle=\ttfamily\footnotesize,
+    backgroundcolor=\color{codebg},
+    frame=single,
+    rulecolor=\color{slate!30},
+    breaklines=true,
+    columns=fullflexible,
+    keepspaces=true,
+    xleftmargin=4pt,
+    xrightmargin=4pt
+}
+
+\pagestyle{fancy}\fancyhf{}
+\fancyhead[L]{\textcolor{slate}{\small\textbf{GODOT 4 --- Lezione 01}}}
+\fancyhead[R]{\textcolor{slate}{\small Capitolo 01: Architettura di Godot 4 --- Scene Tree, Node...}}
+\fancyfoot[C]{\textcolor{slate}{\small Accademia LEARN --- Pagina \thepage}}
+\renewcommand{\headrulewidth}{0.4pt}
+
+\newtcolorbox{defbox}[1]{colback=bluebg, colframe=academicblue, fonttitle=\bfseries, title={#1}, arc=3pt, boxrule=0.8pt, breakable}
+\newtcolorbox{profbox}[1]{colback=tealbg, colframe=tealaccent, fonttitle=\bfseries, title={#1}, arc=3pt, boxrule=0.8pt, breakable}
+\newtcolorbox{trapbox}[1]{colback=redbg, colframe=dangerred, fonttitle=\bfseries, title={#1}, arc=3pt, boxrule=0.8pt, breakable}
+
+\setlength{\parskip}{0.5em}
+\setlength{\parindent}{0pt}
+\setlist[itemize]{leftmargin=1.4em, itemsep=2pt, topsep=3pt}
+\setlist[enumerate]{leftmargin=1.6em, itemsep=2pt, topsep=3pt}
+
+\begin{document}
+
+\begin{tcolorbox}[colback=navy, colframe=navy, coltext=white, arc=4pt, boxrule=0pt, top=11pt, bottom=11pt, left=14pt, right=14pt]
+    {\small\texttt{ACCADEMIA LEARN --- CORSO UNIVERSITARIO: GODOT 4}}\\[0.25cm]
+    {\LARGE\bfseries Lezione 01: Capitolo 01: Architettura di Godot 4 --- Scene Tree, Nodes, Signals e Resources}\\[0.25cm]
+    {\small\textcolor{cyan!70!white}{Dispensa Accademica \LaTeX/PDF $\bullet$ Sorgente: \texttt{docs/01\_architettura\_scene\_tree\_nodes\_signals.md}}}
+\end{tcolorbox}
+
+\tableofcontents
+\vspace{0.35cm}
+
+\section{1. La Filosofia Architetturale di Godot: Tutto è una Scena}
+
+A differenza di engine basati su \textit{Entity-Component} (Unity \texttt{GameObject + MonoBehaviour}) o \textit{Actor-Component} (Unreal \texttt{AActor + UActorComponent}), Godot adotta un paradigma unico basato su \textbf{Albero di Nodi (Scene Tree)} e \textbf{Scene Componibili}.
+
+\begin{itemize}
+  \item \textbf{Node (Nodo):} L'unità atomica di funzionalità (un \texttt{Sprite2D} disegna una texture, un \texttt{AudioStreamPlayer} riproduce un suono, un \texttt{Timer} conta il tempo). Ogni nodo ha un nome, proprietà modificabili, callback di ciclo di vita e può avere nodi figli.
+  \item **Scene (Scena --- \texttt{.tscn}):*\textit{ Un sotto-albero di nodi salvato su disco con una radice (}root node*). Una scena può rappresentare un intero livello, un personaggio, una singola pallottola o persino un componente riutilizzabile come \texttt{HealthComponent.tscn}.
+  \item \textbf{Istanziazione Annidata:} Una scena può contenere istanze di altre scene. Questo favorisce la \textbf{Composizione rispetto all'Ereditarietà}: anziché creare gerarchie profonde (\texttt{Entity -> Character -> Enemy -> FlyingEnemy -> BossFlyingEnemy}), si assemblano componenti piccoli e indipendenti (\texttt{HealthComponent}, \texttt{HitboxComponent}, \texttt{VelocityComponent}).
+\end{itemize}
+
+\section{2. Il Scene Tree e il Ciclo di Vita dei Nodi}
+
+A runtime, tutti i nodi attivi vivono dentro il **\texttt{SceneTree}**, sotto un nodo radice implicito chiamato \texttt{root} (\texttt{Window}).
+
+\subsection{2.1 Ordine Esatto delle Callback di Lifecycle}
+
+Comprendere l'ordine di esecuzione evita il 90\% dei bug di inizializzazione (\texttt{null instance}):
+
+\begin{enumerate}
+  \item **\texttt{\_init()}\textbf{: Costruttore dell'oggetto in memoria (prima ancora che il nodo entri nel Scene Tree; i figli }non** esistono ancora!).
+  \item **\texttt{\_enter\_tree()}\textbf{: Chiamato }dall'alto verso il basso** (Padre -> Figli) quando il nodo viene aggiunto all'albero.
+  \item **\texttt{\_ready()}\textbf{: Chiamato }dal basso verso l'alto** (prima tutti i Figli, poi il Padre!). Garantisce che quando \texttt{\_ready()} del padre viene eseguito, tutti i suoi figli siano già pronti e inizializzati.
+  \item **\texttt{\_process(delta: float)}\textbf{: Chiamato ad ogni }frame di rendering** (frequenza variabile, es. 60/144 FPS). Ideale per UI, animazioni visive, input non fisici.
+  \item **\texttt{\_physics\_process(delta: float)}\textbf{: Chiamato a }timestep fisso** (default \texttt{60 Hz}, \texttt{delta = 1/60s}). Obbligatorio per fisica, \texttt{move\_and\_slide()}, raycast e logica deterministica.
+  \item **\texttt{\_exit\_tree()}\textbf{: Chiamato }dal basso verso l'alto** quando il nodo lascia l'albero.
+  \item **\texttt{queue\_free()}\textbf{: Pianifica la distruzione sicura del nodo }alla fine del frame corrente*\textit{, evitando crash da puntatori pendenti durante l'esecuzione della fisica o dei segnali. }(Non usare \texttt{free()} direttamente sui nodi attivi nel tree!)*
+\end{enumerate}
+
+\section{3. Signals e Observer Pattern ("Call Down, Signal Up")}
+
+Il principio architetturale numero uno di Godot è \textbf{"Call Down, Signal Up"}:
+
+\begin{itemize}
+  \item \textbf{Call Down (Chiama verso il basso):} Un nodo padre può chiamare metodi direttamente sui propri figli (\texttt{\$AnimationPlayer.play("run")}, \texttt{\%HealthComponent.take\_damage(10)}), perché il padre \textit{possiede} i figli e ne conosce la struttura.
+  \item \textbf{Signal Up (Segnala verso l'alto):} Un nodo figlio \textbf{non deve mai} fare riferimento diretto al padre (\texttt{get\_parent().get\_parent().update\_hud()} --- accoppiamento fragile!). Deve invece **emettere un \texttt{signal}** a cui il padre (o un altro nodo) si iscrive.
+\end{itemize}
+
+\subsection{3.1 Sintassi Moderna dei Signals in Godot 4 (First-Class Objects)}
+
+In Godot 4, i segnali sono oggetti di prima classe (niente più stringhe fragili come in Godot 3!):
+
+\begin{lstlisting}
+# HealthComponent.gd
+class_name HealthComponent
+extends Node
+
+signal health_changed(current_hp: int, max_hp: int)
+signal died
+
+@export var max_hp: int = 100
+var current_hp: int
+
+func _ready() -> void:
+    current_hp = max_hp
+
+func take_damage(amount: int) -> void:
+    if amount <= 0 or current_hp <= 0:
+        return
+    current_hp = maxi(current_hp - amount, 0)
+    health_changed.emit(current_hp, max_hp)
+    if current_hp == 0:
+        died.emit()
+\end{lstlisting}
+
+\begin{lstlisting}
+# Player.gd (Padre che si connette al figlio)
+extends CharacterBody2D
+
+@onready var health: HealthComponent = %HealthComponent
+
+func _ready() -> void:
+    health.health_changed.connect(_on_health_changed)
+    health.died.connect(_on_died)
+
+func _on_health_changed(current: int, maximum: int) -> void:
+    EventBus.player_health_updated.emit(current, maximum)
+
+func _on_died() -> void:
+    queue_free()
+\end{lstlisting}
+
+\subsection{3.2 Event Bus Pattern (Autoload Singleton)}
+
+Quando due nodi lontani nel Scene Tree devono comunicare (es. \texttt{Player} nel mondo di gioco e \texttt{HealthBar} dentro \texttt{CanvasLayer/HUD}), si usa un \textbf{Event Bus} registrato in \textit{Project Settings -> Globals -> Autoload}:
+
+\begin{lstlisting}
+# event_bus.gd (Autoload: EventBus)
+extends Node
+
+signal player_health_updated(current_hp: int, max_hp: int)
+signal score_added(points: int)
+signal boss_defeated(boss_id: StringName)
+\end{lstlisting}
+
+\begin{profbox}{Nota Accademica}
+\textbf{Attenzione:} Non trasformare l'Event Bus in una discarica globale per ogni evento locale. Usalo solo per eventi di dominio cross-sistema (HUD, AudioManager, Achievement, SaveSystem). Per comunicazioni padre-figlio, usa sempre segnali locali diretti.
+\end{profbox}
+
+\section{4. Riferimenti ai Nodi: \texttt{@onready}, \texttt{@export} e \texttt{\%UniqueName}}
+
+\par\vspace{4pt}
+{\footnotesize
+\begin{tabularx}{\textwidth}{>{\raggedright\arraybackslash}p{0.20\textwidth} >{\raggedright\arraybackslash}p{0.22\textwidth} >{\raggedright\arraybackslash}p{0.24\textwidth} >{\raggedright\arraybackslash}X}
+\toprule
+\textbf{Tecnica} & \textbf{Sintassi} & \textbf{Pro \& Contro} & \textbf{Quando Usarla} \\
+\midrule
+\textbf{Scene Unique Name} & \texttt{\%HealthComponent} & Sopravvive se il nodo viene spostato nella gerarchia interna della stessa scena. & \textbf{Raccomandato} per nodi interni alla scena corrente. \\
+\textbf{Exported Node Ref} & \texttt{@export var weapon: Weapon} & Esplicito nell'Inspector, zero dipendenza dal nome del nodo, ottimo per Dependency Injection. & \textbf{Raccomandato} per collegare componenti o fratelli tra loro. \\
+**Shorthand \texttt{\$Path}** & \texttt{\$Pivot/Sprite2D} & Si rompe appena riorganizzi la gerarchia dei nodi figli. & Solo per figli diretti stabili o prototipi rapidi. \\
+**\texttt{get\_node("../...")}** & \texttt{get\_parent().get\_parent()} & Accoppiamento estremo; la scena non è più testabile in isolamento (F6). & \textbf{Anti-pattern: evitare!} \\
+\bottomrule
+\end{tabularx}}
+\par\vspace{4pt}
+\section{5. Custom \texttt{Resource} (\texttt{.tres} / \texttt{.res}): Dati e Flyweight Pattern}
+
+Una **\texttt{Resource}*\textit{ è un contenitore di dati serializzabile (come gli }ScriptableObject\textit{ di Unity o i }DataAsset\textit{ di Unreal) che }\textit{non vive nel Scene Tree}\textit{ ed è condiviso automaticamente in memoria (}\textit{Flyweight Pattern}*): se 100 nemici usano \texttt{goblin\_stats.tres}, i dati esistono in RAM una sola volta!
+
+\begin{lstlisting}
+# weapon_data.gd
+class_name WeaponData
+extends Resource
+
+@export var display_name: String = "Spada"
+@export var damage: int = 25
+@export var attack_speed: float = 1.2
+@export var icon: Texture2D
+@export_multiline var description: String = ""
+\end{lstlisting}
+
+\textbf{Vantaggi chiave delle Custom Resources:}
+
+\begin{enumerate}
+  \item I Game Designer possono creare e modificare \texttt{sword.tres}, \texttt{axe.tres}, \texttt{bow.tres} direttamente nell'Inspector senza toccare codice.
+  \item Separazione netta tra \textbf{dati statici} (\texttt{Resource}) e \textbf{stato runtime} (\texttt{Node}).
+  \item \textbf{Attenzione alla mutabilità condivisa:} Se modifichi una proprietà di una \texttt{Resource} a runtime (es. durabilità di un'arma), la modifica si riflette su \textit{tutte} le istanze che la condividono, a meno di attivare \texttt{resource\_local\_to\_scene = true} o chiamare \texttt{.duplicate()}.
+\end{enumerate}
+
+\section{6. Anti-Pattern Comuni nell'Architettura Godot}
+
+\par\vspace{4pt}
+{\footnotesize
+\begin{tabularx}{\textwidth}{>{\raggedright\arraybackslash}p{0.24\textwidth} >{\raggedright\arraybackslash}p{0.28\textwidth} >{\raggedright\arraybackslash}X}
+\toprule
+\textbf{Anti-Pattern} & \textbf{Descrizione del Problema} & \textbf{Soluzione Corretta} \\
+\midrule
+\textbf{God Node (Player.gd da 2000 righe)} & Uno script monolitico che gestisce movimento, combattimento, inventario, audio, salvataggio e UI. & Decomporre in scene/nodi componenti (\texttt{HealthComponent}, \texttt{StateMachine}, \texttt{WeaponHolder}). \\
+**\texttt{get\_parent()} a catena** & I figli manipolano lo stato del padre risalendo l'albero; la scena crasha se lanciata da sola (F6). & Applicare \textbf{Call Down, Signal Up} e iniettare dipendenze tramite \texttt{@export}. \\
+\textbf{Abuso di Autoload (God Singletons)} & Mettere logica di livello o stato temporaneo negli Autoload, rendendo difficile il reset tra partite. & Limitare gli Autoload a veri servizi trasversali (EventBus, AudioManager, SceneLoader) con metodo \texttt{reset()}. \\
+\textbf{Modifica di Resource Condivise a Runtime} & Decrementare \texttt{stats.hp} dentro una \texttt{Resource} condivisa fa morire tutti i nemici dello stesso tipo contemporaneamente! & Copiare i valori mutabili in variabili locali del nodo in \texttt{\_ready()}, oppure usare \texttt{.duplicate()}. \\
+\bottomrule
+\end{tabularx}}
+\par\vspace{4pt}
+\section{7. Checklist di Revisione del Capitolo}
+
+\begin{itemize}
+  \item [ ] In quale ordine vengono chiamati \texttt{\_enter\_tree()} e \texttt{\_ready()} tra un nodo Padre e i suoi Figli?
+  \item [ ] Perché in Godot si usa \texttt{queue\_free()} invece di \texttt{free()} sui nodi attivi?
+  \item [ ] Cosa significa \textit{"Call Down, Signal Up"} e quando ha senso introdurre un Event Bus Autoload?
+  \item [ ] Qual è la differenza architetturale tra un \texttt{Node} e una \texttt{Resource} e qual è il rischio della mutazione a runtime di una \texttt{Resource}?
+\end{itemize}
+
+
+\end{document}

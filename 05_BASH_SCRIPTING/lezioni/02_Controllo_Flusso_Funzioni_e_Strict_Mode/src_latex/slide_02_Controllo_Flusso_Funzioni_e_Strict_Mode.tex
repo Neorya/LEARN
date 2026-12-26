@@ -1,0 +1,168 @@
+\documentclass[aspectratio=169,10pt]{beamer}
+\usetheme{Madrid}
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage[italian]{babel}
+\usepackage{lmodern}
+\usepackage{booktabs}
+\usepackage{tabularx}
+\usepackage{array}
+\usepackage{xcolor}
+\usepackage{listings}
+
+\definecolor{navy}{HTML}{0F172A}
+\definecolor{academicblue}{HTML}{1D4ED8}
+\definecolor{tealaccent}{HTML}{0F766E}
+\definecolor{warmorange}{HTML}{C2410C}
+\definecolor{softbg}{HTML}{F1F5F9}
+
+\setbeamercolor{palette primary}{bg=navy,fg=white}
+\setbeamercolor{palette secondary}{bg=academicblue,fg=white}
+\setbeamercolor{palette tertiary}{bg=tealaccent,fg=white}
+\setbeamercolor{structure}{fg=academicblue}
+\setbeamercolor{frametitle}{bg=navy,fg=white}
+\setbeamercolor{title}{bg=navy,fg=white}
+\setbeamercolor{block title}{bg=academicblue,fg=white}
+\setbeamercolor{block body}{bg=softbg,fg=black}
+\setbeamercolor{block title example}{bg=tealaccent,fg=white}
+\setbeamercolor{block title alerted}{bg=warmorange,fg=white}
+\setbeamertemplate{navigation symbols}{}
+
+\lstset{
+    basicstyle=\ttfamily\scriptsize,
+    backgroundcolor=\color{softbg},
+    frame=single,
+    rulecolor=\color{navy!25},
+    breaklines=true,
+    columns=fullflexible
+}
+
+\title[05 BASH SCRIPTING --- Lez. 03]{Lezione 03: Modulo 02: Controllo del Flusso, Funzioni, \texttt{getopts}, Strict Mode e \texttt{trap}}
+\subtitle{Corso Universitario --- 05 BASH SCRIPTING}
+\author[Accademia LEARN]{Accademia LEARN}
+\institute[LEARN]{Materiale Didattico Ufficiale}
+\date{A.A. 2026/2027}
+
+\begin{document}
+
+\begin{frame}
+    \titlepage
+\end{frame}
+
+\begin{frame}{Agenda della Lezione 03}
+    \begin{enumerate}
+        \item 1. Test Condizionali: Perché Usare Sempre \texttt{[[ ... ]]} invece di \texttt{[ ... ]}
+        \item 2. Leggere File e Cicli in Modo Sicuro
+        \item 3. Funzioni con \texttt{local} e Parsing Professionale di Flag con \texttt{getopts}
+        \item 4. L'Unofficial Bash Strict Mode (\texttt{set -euo pipefail}) e il Cleanup con \texttt{trap}
+    \end{enumerate}
+\end{frame}
+
+\begin{frame}[fragile,allowframebreaks]{Inquadramento e Obiettivi}
+\begin{exampleblock}{Nota Accademica}
+\textbf{Obiettivo per il System Administrator}: Trasformare fragili script "usa e getta" in \textbf{strumenti operativi affidabili e auto-pulenti}. In questo modulo studiamo \texttt{[[ ... ]]}, cicli sicuri su file, funzioni modulari con \texttt{local}, parsing di flag CLI con \texttt{getopts}, lo **Strict Mode (\texttt{set -euo pipefail})\textbf{ e i gestori di segnale }\texttt{trap}**.
+\end{exampleblock}
+\end{frame}
+
+\begin{frame}[fragile,allowframebreaks]{1. Test Condizionali: Perché Usare Sempre \texttt{[[ ... ]]} invece di \texttt{[ ... ]}}
+In Bash esistono due sintassi per i test: il vecchio comando POSIX \texttt{[ ... ]} (\texttt{test}) e la parola chiave moderna di Bash **\texttt{[[ ... ]]}\textbf{. Usa }sempre \texttt{[[ ... ]]}** negli script Bash perché:\par\smallskip
+\begin{enumerate}
+  \item Non fa word-splitting sulle variabili vuote (niente errori \texttt{[: =: unary operator expected}).
+  \item Supporta gli operatori logici \texttt{\&\&} e \texttt{||} direttamente all'interno.
+  \item Supporta il pattern matching (\texttt{== *.log}) e le **Regex native (\texttt{=\textasciitilde{}})**!
+\end{enumerate}
+\medskip\textbf{\textcolor{academicblue}{Tabella dei Test Essenziali da SysAdmin}}\par\smallskip
+\par\vspace{4pt}
+{\scriptsize
+\begin{tabularx}{\textwidth}{>{\raggedright\arraybackslash}p{0.24\textwidth} >{\raggedright\arraybackslash}p{0.28\textwidth} >{\raggedright\arraybackslash}X}
+\toprule
+\textbf{Categoria} & \textbf{Test} & \textbf{Significato} \\
+\midrule
+\textbf{File / Directory} & \texttt{-f "\$p"}, \texttt{-d "\$p"}, \texttt{-e "\$p"}, \texttt{-L "\$p"} & Esiste ed è: file regolare (\texttt{-f}), directory (\texttt{-d}), qualsiasi cosa (\texttt{-e}), symlink (\texttt{-L}). \\
+\textbf{Permessi / Vuoto} & \texttt{-r "\$p"}, \texttt{-w "\$p"}, \texttt{-x "\$p"}, \texttt{-s "\$p"} & Leggibile, scrivibile, eseguibile, **non vuoto (\texttt{size > 0})**. \\
+\textbf{Stringhe} & \texttt{-z "\$s"}, \texttt{-n "\$s"}, \texttt{"\$a" == "\$b"}, \texttt{"\$s" =\textasciitilde{} \^{}[0-9]+\$} & Vuota (\texttt{-z}), non vuota (\texttt{-n}), uguale, fa match con la regex (\texttt{=\textasciitilde{}}). \\
+\textbf{Numeri Interi} & \texttt{-eq}, \texttt{-ne}, \texttt{-gt}, \texttt{-ge}, \texttt{-lt}, \texttt{-le} & Uguale, diverso, maggiore, maggiore-uguale, minore, minore-uguale *(oppure usa il contesto aritmetico \texttt{(( a > b ))}!)*. \\
+\bottomrule
+\end{tabularx}}
+\par\vspace{4pt}
+\end{frame}
+
+\begin{frame}[fragile,allowframebreaks]{2. Leggere File e Cicli in Modo Sicuro}
+\begin{lstlisting}
+#  L'UNICO modo 100% sicuro per leggere un file riga per riga (preserva spazi e backslash):
+while IFS= read -r line; do
+    [[ -z "$line" || "$line" == \#* ]] && continue   # Salta righe vuote e commenti
+    echo "Elaboro: $line"
+done < /etc/hosts
+
+#  Usare 'case' invece di lunghe catene if/elif:
+case "${1:-}" in
+    start)   echo "Avvio servizio..." ;;
+    stop)    echo "Arresto servizio..." ;;
+    restart) echo "Riavvio servizio..." ;;
+    *)       echo "Uso: $0 {start|stop|restart}" >&2; exit 1 ;;
+esac
+\end{lstlisting}
+\end{frame}
+
+\begin{frame}[fragile,allowframebreaks]{3. Funzioni con \texttt{local} e Parsing Professionale di Flag con \texttt{getopts}}
+In Bash, \textbf{di default tutte le variabili definite dentro una funzione sono GLOBALI!} Usa sempre la parola chiave **\texttt{local}** per evitare collisioni accidentali tra funzioni diverse.\par\smallskip
+\begin{lstlisting}
+log_info() {
+    local msg="$1"
+    printf '[%s] [INFO] %s\n' "$(date -u +%Y-%m-%dT%H:%M:%SZ)" "$msg"
+}
+
+# Parsing professionale dei flag da riga di comando (es: ./script.sh -e prod -v)
+ENV="dev"
+VERBOSE=false
+
+while getopts ":e:vh" opt; do
+    case "$opt" in
+        e) ENV="$OPTARG" ;;
+        v) VERBOSE=true ;;
+        h) echo "Uso: $0 [-e dev|prod] [-v]"; exit 0 ;;
+        :) echo "Errore: l'opzione -$OPTARG richiede un argomento." >&2; exit 1 ;;
+        \?) echo "Opzione sconosciuta: -$OPTARG" >&2; exit 1 ;;
+# ...
+\end{lstlisting}
+\end{frame}
+
+\begin{frame}[fragile,allowframebreaks]{4. L'Unofficial Bash Strict Mode (\texttt{set -euo pipefail}) e il Cleanup con \texttt{trap}}
+Di default, se un comando fallisce a metà di uno script Bash, \textbf{Bash ignora l'errore e continua ad eseguire le righe successive} (con risultati spesso disastrosi!). Per evitare questo, ogni script da System Administrator inizia con lo \textbf{Strict Mode}:\par\smallskip
+\begin{lstlisting}
+#!/usr/bin/env bash
+set -euo pipefail
+IFS=$'\n\t'
+\end{lstlisting}
+\begin{itemize}
+  \item **\texttt{set -e} (\texttt{errexit})**: Termina immediatamente lo script se qualsiasi comando restituisce un Exit Code diverso da \texttt{0} (eccetto dentro \texttt{if}, \texttt{while}, \texttt{||} o \texttt{\&\&}).
+  \item **\texttt{set -u} (\texttt{nounset})**: Termina immediatamente con errore se tenti di usare una variabile non inizializzata (impedisce il famigerato bug \texttt{rm -rf "\$UNSET\_VAR/"} \$\textbackslash{}rightarrow\$ \texttt{rm -rf /}!).
+  \item **\texttt{set -o pipefail}**: Di default, in una pipe \texttt{cmd\_che\_fallisce | grep foo}, Bash controlla solo l'exit code dell'ultimo comando (\texttt{grep}). Con \texttt{pipefail}, se \textbf{qualsiasi} comando nella pipe fallisce, l'intera pipe restituisce errore!
+\end{itemize}
+\medskip\textbf{\textcolor{academicblue}{Garantire la Pulizia Anche in Caso di Crash o \texttt{Ctrl+C}: \texttt{trap}}}\par\smallskip
+Se il tuo script crea file temporanei o avvia un tunnel di rete, cosa succede se l'utente preme \texttt{Ctrl+C} (\texttt{SIGINT}) o lo script esce per un errore (\texttt{set -e})? Con **\texttt{trap cleanup EXIT}**, Bash garantisce che la funzione \texttt{cleanup} venga eseguita \textbf{SEMPRE} prima che il processo muoia!\par\smallskip
+\begin{lstlisting}
+TMP_DIR=$(mktemp -d)
+
+cleanup() {
+    local exit_code=$?
+    rm -rf "$TMP_DIR"
+    echo "[CLEANUP] Rimossa directory temporanea $TMP_DIR (exit=$exit_code)" >&2
+}
+
+trap cleanup EXIT
+\end{lstlisting}
+\end{frame}
+
+\begin{frame}{Riepilogo e Prossimi Passi}
+    \begin{exampleblock}{Metodo di Studio Universitario}
+        \begin{enumerate}
+            \item Rileggi la \textbf{Dispensa PDF} completa e gli appunti Markdown del capitolo.
+            \item Esegui i laboratori pratici nella cartella \texttt{labs/} del corso.
+            \item Mettiti alla prova con i quesiti in \texttt{exam\_prep/} (se presenti) e consulta i testi in \texttt{BOOKS\_FREE\_PDF/}.
+        \end{enumerate}
+    \end{exampleblock}
+\end{frame}
+
+\end{document}

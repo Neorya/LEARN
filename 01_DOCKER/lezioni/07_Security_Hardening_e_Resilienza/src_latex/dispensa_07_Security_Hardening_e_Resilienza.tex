@@ -1,0 +1,166 @@
+\documentclass[11pt,a4paper]{article}
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage[italian]{babel}
+\usepackage{lmodern}
+\usepackage[margin=2.0cm, headheight=15pt]{geometry}
+\usepackage{xcolor}
+\usepackage[most]{tcolorbox}
+\usepackage{listings}
+\usepackage{fancyhdr}
+\usepackage{hyperref}
+\usepackage{booktabs}
+\usepackage{tabularx}
+\usepackage{array}
+\usepackage{enumitem}
+
+\definecolor{navy}{HTML}{0F172A}
+\definecolor{academicblue}{HTML}{1D4ED8}
+\definecolor{tealaccent}{HTML}{0F766E}
+\definecolor{warmorange}{HTML}{C2410C}
+\definecolor{dangerred}{HTML}{B91C1C}
+\definecolor{slate}{HTML}{334155}
+\definecolor{codebg}{HTML}{F8FAFC}
+\definecolor{bluebg}{HTML}{EFF6FF}
+\definecolor{tealbg}{HTML}{F0FDFA}
+\definecolor{warnbg}{HTML}{FFF7ED}
+\definecolor{redbg}{HTML}{FEF2F2}
+
+\hypersetup{colorlinks=true, linkcolor=academicblue, urlcolor=tealaccent}
+\lstset{
+    basicstyle=\ttfamily\footnotesize,
+    backgroundcolor=\color{codebg},
+    frame=single,
+    rulecolor=\color{slate!30},
+    breaklines=true,
+    columns=fullflexible,
+    keepspaces=true,
+    xleftmargin=4pt,
+    xrightmargin=4pt
+}
+
+\pagestyle{fancy}\fancyhf{}
+\fancyhead[L]{\textcolor{slate}{\small\textbf{01 DOCKER --- Lezione 08}}}
+\fancyhead[R]{\textcolor{slate}{\small Modulo 07: Security Hardening, Il Problema del PID 1, S...}}
+\fancyfoot[C]{\textcolor{slate}{\small Accademia LEARN --- Pagina \thepage}}
+\renewcommand{\headrulewidth}{0.4pt}
+
+\newtcolorbox{defbox}[1]{colback=bluebg, colframe=academicblue, fonttitle=\bfseries, title={#1}, arc=3pt, boxrule=0.8pt, breakable}
+\newtcolorbox{profbox}[1]{colback=tealbg, colframe=tealaccent, fonttitle=\bfseries, title={#1}, arc=3pt, boxrule=0.8pt, breakable}
+\newtcolorbox{trapbox}[1]{colback=redbg, colframe=dangerred, fonttitle=\bfseries, title={#1}, arc=3pt, boxrule=0.8pt, breakable}
+
+\setlength{\parskip}{0.5em}
+\setlength{\parindent}{0pt}
+\setlist[itemize]{leftmargin=1.4em, itemsep=2pt, topsep=3pt}
+\setlist[enumerate]{leftmargin=1.6em, itemsep=2pt, topsep=3pt}
+
+\begin{document}
+
+\begin{tcolorbox}[colback=navy, colframe=navy, coltext=white, arc=4pt, boxrule=0pt, top=11pt, bottom=11pt, left=14pt, right=14pt]
+    {\small\texttt{ACCADEMIA LEARN --- CORSO UNIVERSITARIO: 01 DOCKER}}\\[0.25cm]
+    {\LARGE\bfseries Lezione 08: Modulo 07: Security Hardening, Il Problema del PID 1, Segnali e Resilienza}\\[0.25cm]
+    {\small\textcolor{cyan!70!white}{Dispensa Accademica \LaTeX/PDF $\bullet$ Sorgente: \texttt{docs/07\_Security\_Hardening\_e\_Resilienza.md}}}
+\end{tcolorbox}
+
+\tableofcontents
+\vspace{0.35cm}
+
+\begin{profbox}{Nota Accademica}
+\textbf{Obiettivo per il System Designer}: Un container configurato con le impostazioni di default di Docker gira come **\texttt{root} (\texttt{UID 0})\textbf{, ha un }filesystem completamente scrivibile\textbf{ (dove un attaccante può scaricare ed eseguire malware) e possiede }14 Linux Capabilities** del kernel.
+
+Inoltre, se non progetti correttamente il \textbf{PID 1} e la gestione dei segnali POSIX (\texttt{SIGTERM}), ogni deploy o downscaling causerà errori \texttt{HTTP 502 Bad Gateway} agli utenti. In questo modulo blindiamo i container a livello kernel (\textbf{Defense-in-Depth}) e progettiamo il \textbf{Zero-Downtime Graceful Shutdown}.
+\end{profbox}
+
+\section{1. Il Problema del PID 1 nei Container Linux}
+
+In un normale sistema operativo Linux, il processo con \textbf{PID 1} è \texttt{systemd} (o \texttt{init}). Il kernel Linux tratta il processo PID 1 in modo \textbf{completamente diverso} da tutti gli altri processi per due motivi fondamentali:
+
+\subsection{1.1 I Due Comportamenti Speciali del Kernel per il PID 1}
+
+\begin{enumerate}
+  \item **Ignora i Signal Handler di Default (\texttt{SIGTERM} / \texttt{SIGINT})**: Per evitare che qualcuno uccida accidentalmente \texttt{init} facendo andare in kernel panic il sistema, **il kernel Linux non applica l'azione di terminazione predefinita quando invii \texttt{SIGTERM} (15) o \texttt{SIGINT} (2) al PID 1\textbf{! Se il processo che gira come PID 1 nel tuo container non ha registrato }esplicitamente** nel proprio codice una funzione callback (\texttt{signal(SIGTERM, handler)}) per gestire \texttt{SIGTERM}, **il segnale \texttt{SIGTERM} viene completamente ignorato dal kernel**!
+  \item **Adozione e Reaping dei Processi Orfani / Zombie (\texttt{waitpid})\textbf{: Se un processo dentro il container genera un processo figlio, e il padre termina prima del figlio, il processo orfano viene "adottato" dal }PID 1\textbf{ del container. Quando questo processo figlio termina, rimane nella tabella dei processi del kernel come }Processo Zombie (\texttt{<defunct>})** finché il suo padre (PID 1) non invoca la system call \texttt{wait()} / \texttt{waitpid()} per leggerne l'exit status. Se il tuo PID 1 (es. un normale script Node.js, Python o Bash) non esegue il loop di \textit{reaping} dei figli adottati, la tabella dei processi si riempie di migliaia di processi zombie fino a esaurire il limite \texttt{pids.max} del cgroup e bloccare il container!
+\end{enumerate}
+
+\subsection{1.2 L'Anatomia di un \texttt{docker stop} e il Timeout di 10 Secondi}
+
+\subsection{1.3 Le 3 Regole per Risolvere il Problema del PID 1}
+
+\begin{enumerate}
+  \item *\textit{Usa sempre la }Exec Form* nel \texttt{Dockerfile}**: \texttt{ENTRYPOINT ["python3", "app.py"]} (mai \texttt{ENTRYPOINT python3 app.py} che mette \texttt{/bin/sh} come PID 1).
+  \item **Abilita \texttt{init: true} in Compose (o \texttt{--init} in \texttt{docker run})\textbf{: Docker inietta automaticamente }\texttt{tini}** (\texttt{/dev/init}, un leggerissimo init system da poche decine di KB scritto in C) come \textbf{PID 1}, che avvia la tua applicazione come \textbf{PID 2}. * \texttt{tini} inoltra fedelmente \texttt{SIGTERM} e \texttt{SIGINT} alla tua applicazione. * \texttt{tini} esegue automaticamente il \textit{reaping} di tutti i processi zombie (\texttt{waitpid}).
+  \item **Implementa l'handler \texttt{SIGTERM} nella tua applicazione**: Intercetta \texttt{SIGTERM}, imposta lo stato di \textit{Readiness} a \texttt{false}, smetti di accettare nuove connessioni, attendi il completamento delle richieste attive, chiudi il pool del database ed esci con \texttt{sys.exit(0)}.
+\end{enumerate}
+
+\section{2. Decodificare gli Exit Codes dei Container in Produzione}
+
+Quando un container muore in produzione, la prima cosa che un System Designer guarda è \texttt{State.ExitCode} (\texttt{docker inspect}). Nei sistemi POSIX, quando un processo viene terminato da un segnale \$N\$, il suo Exit Code è \textbf{\$128 + N\$}:
+
+\par\vspace{4pt}
+{\footnotesize
+\begin{tabularx}{\textwidth}{>{\raggedright\arraybackslash}p{0.20\textwidth} >{\raggedright\arraybackslash}p{0.22\textwidth} >{\raggedright\arraybackslash}p{0.24\textwidth} >{\raggedright\arraybackslash}X}
+\toprule
+\textbf{Exit Code} & \textbf{Formula / Segnale} & \textbf{Significato Tecnico} & \textbf{Diagnosi \& Azione Architetturale} \\
+\midrule
+**\texttt{0}** & \texttt{exit(0)} & Terminazione volontaria pulita & Tutto regolare (es. job completato o Graceful Shutdown riuscito). \\
+**\texttt{1}** & \texttt{exit(1)} & Errore applicativo generico & Eccezione non gestita, file di config mancante, connessione DB fallita all'avvio -> **Controlla \texttt{docker logs}**. \\
+**\texttt{126}** & Docker / Kernel & Comando trovato ma \textbf{non eseguibile} & Manca il permesso \texttt{chmod +x} sullo script di entrypoint, o architettura CPU errata. \\
+**\texttt{127}** & Docker / Shell & \textbf{Command not found} & Il binario nell'\texttt{ENTRYPOINT} non esiste nel \texttt{PATH}, oppure è un binario compilato per \texttt{glibc} eseguito su immagine \texttt{alpine} (\texttt{musl} dynamic linker mancante!). \\
+**\texttt{137}** & \$128 + 9\$ (**\texttt{SIGKILL}**) & \textbf{Uccisione immediata forzata} & Due possibili cause:<br>1. \textbf{OOM Killer} del kernel ha ucciso il container per aver superato \texttt{--memory} -> Controlla \texttt{docker inspect --format '\{\{.State.OOMKilled\}\}' <id>}.<br>2. Il container non si è fermato entro 10s su \texttt{docker stop} ed è stato killato allo scadere del timeout. \\
+**\texttt{139}** & \$128 + 11\$ (**\texttt{SIGSEGV}**) & \textbf{Segmentation Fault} & Accesso illegale alla memoria in codice nativo C/C++/Rust o modulo C di Python/Node. \\
+**\texttt{143}** & \$128 + 15\$ (**\texttt{SIGTERM}**) & Terminazione gentile su richiesta & Il processo ha ricevuto \texttt{SIGTERM} da \texttt{docker stop} ed è uscito correttamente su richiesta del segnale. \\
+\bottomrule
+\end{tabularx}}
+\par\vspace{4pt}
+\section{3. Defense-in-Depth: I 6 Livelli di Security Hardening del Container}
+
+La sicurezza dei container si progetta a strati concentrici (\textbf{Defense-in-Depth}): se un attaccante riesce a sfruttare una vulnerabilità nel codice web (es. Remote Code Execution in una libreria), i controlli del kernel devono impedirgli di compromettere il container, modificare i binari o evadere sull'host (\textbf{Container Escape}).
+
+\subsection{3.1 Utente Non-Root (\texttt{USER})}
+
+Di default, il processo dentro un container gira come **\texttt{root} (\texttt{UID 0})**. Poiché il kernel è condiviso, \texttt{UID 0} dentro il container è lo stesso **\texttt{UID 0} sull'host** (a meno che non sia attivo User Namespace Remapping / Rootless Docker)! Se un attaccante evade dal mount namespace o sfrutta un bind mount mal configurato essendo \texttt{UID 0}, ha il controllo totale dell'host.
+
+\begin{itemize}
+  \item \textbf{Fix}: Crea sempre un utente con UID alto (>10000, per non collidere con gli utenti di sistema dell'host) e senza shell di login:
+\end{itemize}
+
+\begin{lstlisting}
+  RUN groupadd -g 10001 appgrp && useradd -u 10001 -g appgrp -s /sbin/nologin -M appusr
+  USER 10001:10001
+\end{lstlisting}
+
+\subsection{3.2 Linux Capabilities (\texttt{--cap-drop=ALL})}
+
+Il kernel Linux divide i superpoteri tradizionali di \texttt{root} in circa 40 \textbf{Capabilities} granulari (\texttt{CAP\_NET\_ADMIN}, \texttt{CAP\_SYS\_ADMIN}, \texttt{CAP\_CHOWN}, \texttt{CAP\_SETUID}, \texttt{CAP\_NET\_RAW}, ecc.). Di default, Docker assegna a ogni container 14 capabilities (inclusa \texttt{CAP\_NET\_RAW}, che permette di forgiare pacchetti raw/ARP spoofing, e \texttt{CAP\_SETUID}). Un normale microservizio web che ascolta sulla porta \texttt{8080} \textbf{ha bisogno di ZERO capabilities}!
+
+\begin{itemize}
+  \item \textbf{Fix}: Rimuovi \textbf{tutte} le capabilities con \texttt{--cap-drop=ALL} (\texttt{cap\_drop: [ALL]} in Compose). Se per un motivo specifico (es. Nginx che deve fare bind sulla porta \texttt{80} < 1024) ne serve una sola, aggiungi solo quella: \texttt{cap\_add: [NET\_BIND\_SERVICE]}.
+\end{itemize}
+
+\subsection{3.3 \texttt{no-new-privileges}}
+
+Impostando \texttt{--security-opt=no-new-privileges:true}, il kernel Linux imposta un flag sul processo (e tutti i suoi futuri figli) che **impedisce a qualsiasi binario \texttt{setuid} o \texttt{setgid} (come \texttt{sudo}, \texttt{su}, \texttt{passwd}) di acquisire privilegi superiori** a quelli del processo padre.
+
+\subsection{3.4 Immutabilità a Runtime: \texttt{--read-only} Root Filesystem}
+
+Se un attaccante trova una vulnerabilità nel tuo codice, la prima cosa che tenta di fare è modificare un file \texttt{.py}/\texttt{.js} del server per inserire una backdoor o scrivere un binario malevolo su disco. Se avvii il container con **\texttt{--read-only} (\texttt{read\_only: true} in Compose)**, l'intero root filesystem (\texttt{/}) del container viene montato in \textbf{sola lettura a livello di kernel}! Qualsiasi tentativo di scrittura fallisce con \texttt{EROFS (Read-only file system)}.
+
+\begin{itemize}
+  \item E se il runtime (es. Python/FastAPI/Nginx) ha bisogno di scrivere file temporanei in \texttt{/tmp}? Monti un piccolo \texttt{tmpfs} in RAM su \texttt{/tmp} con i flag di sicurezza **\texttt{noexec,nosuid,nodev}** (così anche se l'attaccante scrive un binario in \texttt{/tmp}, il kernel si rifiuta di eseguirlo grazie a \texttt{noexec}!):
+\end{itemize}
+
+\begin{lstlisting}
+  read_only: true
+  tmpfs:
+    - /tmp:size=64M,noexec,nosuid,nodev
+\end{lstlisting}
+
+\subsection{3.5 Il Pericolo Mortale di \texttt{--privileged} e \texttt{/var/run/docker.sock}}
+
+\begin{enumerate}
+  \item **Non usare MAI \texttt{--privileged} in produzione**: \texttt{--privileged} disattiva tutti gli isolamenti di sicurezza, assegna tutte le capabilities del kernel (\texttt{CAP\_SYS\_ADMIN}) ed espone tutti i dispositivi hardware dell'host (\texttt{/dev/sda}, ecc.) dentro il container. Un container \texttt{--privileged} può montare il disco dell'host in 1 riga di comando (\texttt{mount /dev/sda1 /mnt}) e prendere il controllo della macchina fisica.
+  \item **Attenzione a montare \texttt{/var/run/docker.sock}**: Dare a un container accesso in lettura/scrittura a \texttt{/var/run/docker.sock} equivale a **dargli accesso \texttt{root} incondizionato all'intero server host**! Perché quel container può semplicemente chiamare l'API Docker sul socket per avviare un nuovo container privilegiato con \texttt{-v /:/host} e modificare \texttt{/host/etc/shadow} sull'host. Se uno strumento di monitoraggio (es. Traefik, Portainer, Promtail) deve leggere i metadati dei container, usa un \textbf{Docker Socket Proxy} in sola lettura (che filtra solo \texttt{GET /containers/json} e blocca \texttt{POST /containers/create}).
+\end{enumerate}
+
+
+\end{document}

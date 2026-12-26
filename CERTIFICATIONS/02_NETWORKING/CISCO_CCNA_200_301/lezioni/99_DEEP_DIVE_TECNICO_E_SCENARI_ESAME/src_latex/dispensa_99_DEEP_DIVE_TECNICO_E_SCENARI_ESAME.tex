@@ -1,0 +1,394 @@
+\documentclass[11pt,a4paper]{article}
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage[italian]{babel}
+\usepackage{lmodern}
+\usepackage[margin=2.0cm, headheight=15pt]{geometry}
+\usepackage{xcolor}
+\usepackage[most]{tcolorbox}
+\usepackage{listings}
+\usepackage{fancyhdr}
+\usepackage{hyperref}
+\usepackage{booktabs}
+\usepackage{tabularx}
+\usepackage{array}
+\usepackage{enumitem}
+
+\definecolor{navy}{HTML}{0F172A}
+\definecolor{academicblue}{HTML}{1D4ED8}
+\definecolor{tealaccent}{HTML}{0F766E}
+\definecolor{warmorange}{HTML}{C2410C}
+\definecolor{dangerred}{HTML}{B91C1C}
+\definecolor{slate}{HTML}{334155}
+\definecolor{codebg}{HTML}{F8FAFC}
+\definecolor{bluebg}{HTML}{EFF6FF}
+\definecolor{tealbg}{HTML}{F0FDFA}
+\definecolor{warnbg}{HTML}{FFF7ED}
+\definecolor{redbg}{HTML}{FEF2F2}
+
+\hypersetup{colorlinks=true, linkcolor=academicblue, urlcolor=tealaccent}
+\lstset{
+    basicstyle=\ttfamily\footnotesize,
+    backgroundcolor=\color{codebg},
+    frame=single,
+    rulecolor=\color{slate!30},
+    breaklines=true,
+    columns=fullflexible,
+    keepspaces=true,
+    xleftmargin=4pt,
+    xrightmargin=4pt
+}
+
+\pagestyle{fancy}\fancyhf{}
+\fancyhead[L]{\textcolor{slate}{\small\textbf{CISCO CCNA 200 301 --- Lezione 07}}}
+\fancyhead[R]{\textcolor{slate}{\small Deep Dive Tecnico, Internals e Scenari d'Esame --- Cisco ...}}
+\fancyfoot[C]{\textcolor{slate}{\small Accademia LEARN --- Pagina \thepage}}
+\renewcommand{\headrulewidth}{0.4pt}
+
+\newtcolorbox{defbox}[1]{colback=bluebg, colframe=academicblue, fonttitle=\bfseries, title={#1}, arc=3pt, boxrule=0.8pt, breakable}
+\newtcolorbox{profbox}[1]{colback=tealbg, colframe=tealaccent, fonttitle=\bfseries, title={#1}, arc=3pt, boxrule=0.8pt, breakable}
+\newtcolorbox{trapbox}[1]{colback=redbg, colframe=dangerred, fonttitle=\bfseries, title={#1}, arc=3pt, boxrule=0.8pt, breakable}
+
+\setlength{\parskip}{0.5em}
+\setlength{\parindent}{0pt}
+\setlist[itemize]{leftmargin=1.4em, itemsep=2pt, topsep=3pt}
+\setlist[enumerate]{leftmargin=1.6em, itemsep=2pt, topsep=3pt}
+
+\begin{document}
+
+\begin{tcolorbox}[colback=navy, colframe=navy, coltext=white, arc=4pt, boxrule=0pt, top=11pt, bottom=11pt, left=14pt, right=14pt]
+    {\small\texttt{ACCADEMIA LEARN --- CORSO UNIVERSITARIO: CISCO CCNA 200 301}}\\[0.25cm]
+    {\LARGE\bfseries Lezione 07: Deep Dive Tecnico, Internals e Scenari d'Esame --- Cisco CCNA 200-301 v1.1}\\[0.25cm]
+    {\small\textcolor{cyan!70!white}{Dispensa Accademica \LaTeX/PDF $\bullet$ Sorgente: \texttt{docs/99\_DEEP\_DIVE\_TECNICO\_E\_SCENARI\_ESAME.md}}}
+\end{tcolorbox}
+
+\tableofcontents
+\vspace{0.35cm}
+
+Questo documento di approfondimento copre gli \textbf{internals dei protocolli}, la \textbf{sintassi CLI Cisco IOS/IOS-XE esatta}, le \textbf{matrici decisionali architetturali}, le \textbf{trappole d'esame (Exam Traps)} più frequenti e i \textbf{playbook di troubleshooting passo-passo} indispensabili per superare con margine i Performance-Based Labs (PBQ) e le domande avanzate del CCNA 200-301 v1.1.
+
+\section{1. Internals dei Protocolli e Architettura dei Frame/Pacchetti}
+
+\subsection{1.1 Anatomia del Frame Ethernet II vs IEEE 802.1Q (Tagging)}
+
+\begin{lstlisting}
+Ethernet II (Untagged - 18 byte overhead, payload 46-1500 byte, totale 64-1518 byte):
++---------------+---------------+-----------+----------------------+----------+
+| Dest MAC (6B) | Src MAC (6B)  | Type (2B) |  Payload (46-1500B)  | FCS (4B) |
++---------------+---------------+-----------+----------------------+----------+
+                                  0x0800=IPv4, 0x0806=ARP, 0x86DD=IPv6
+
+IEEE 802.1Q Tagged Frame (+4 byte -> max 1522 byte; Baby Giant su vecchi switch):
++---------------+---------------+-----------------+-----------+---------------+----------+
+| Dest MAC (6B) | Src MAC (6B)  | 802.1Q Tag (4B) | Type (2B) | Payload       | FCS (4B) |
++---------------+---------------+-----------------+-----------+---------------+----------+
+                                 /               \
+               +----------------+-----+-----+-----+----------------+
+               | TPID = 0x8100 (16b)  | PCP | DEI | VLAN ID (12b)  |
+               |                      | (3b)| (1b)| 0..4095        |
+               +----------------------+-----+-----+----------------+
+                                        ^
+                                  CoS (0-7, VoIP=5)
+\end{lstlisting}
+
+\begin{itemize}
+  \item \textbf{Internals critico:} Quando uno switch inserisce o rimuove il tag 802.1Q, deve \textbf{ricalcolare l'FCS (CRC-32)} del frame.
+  \item \textbf{VLAN riservate:} \texttt{0} (priority-tagged only) e \texttt{4095} (riservata di sistema) non sono utilizzabili; quindi le VLAN configurabili sono \texttt{1--4094}.
+\end{itemize}
+
+\subsection{1.2 Architettura CAPWAP (Split-MAC) e Flusso di Join di un Lightweight AP}
+
+\begin{lstlisting}
++-------------------+          Switch Access (VLAN 100 Mgmt)           +------------------+
+|  Lightweight AP   | -----------------------------------------------> |  Core / L3 SW    |
+| (Real-Time MAC:   |   1. DHCP + Option 43 (IP WLC) o DNS CISCO-CAPWAP|  Trunk 802.1Q    |
+|  Beacon, Probe,   |   2. CAPWAP Discovery Request (UDP 5246)         |  VLAN 10,20,100  |
+|  ACK, RF Crypto)  |   3. DTLS Handshake + CAPWAP Join Req/Resp       +--------+---------+
++-------------------+   4. Image Download (se necessario) + Config              | Trunk
+          |             5. RUN State:                                           v
+          |                - Control Tunnel (UDP 5246, DTLS cifrato)   +------------------+
+          |                - Data Tunnel    (UDP 5247, opz. DTLS)      |   Cisco WLC      |
+          v                                                            | (9800 / AireOS)  |
+   [ Client Wi-Fi ]  <--- SSID "CORP" mappato su VLAN 10 dal WLC ----> | Auth, Roaming,   |
+                     <--- SSID "GUEST" mappato su VLAN 20 dal WLC ---> | RRM, QoS, Policy |
+                                                                       +------------------+
+\end{lstlisting}
+
+\begin{itemize}
+  \item \textbf{Ordine di scoperta WLC da parte dell'AP (AP Discovery Algorithm):} 1. Broadcast Layer 3 sulla subnet locale (\texttt{255.255.255.255} UDP 5246). 2. Indirizzi WLC salvati in NVRAM (Primary/Secondary/Tertiary). 3. \textbf{DHCP Option 43} (vendor-specific, contiene l'IP del WLC). 4. \textbf{DNS resolution} del record \texttt{CISCO-CAPWAP-CONTROLLER.<local-domain>}.
+  \item \textbf{Trappola d'esame Wireless:} Se un AP \textit{FlexConnect} è in modalità \textbf{Local Switching}, la porta switch verso l'AP deve essere \textbf{TRUNK} (con la VLAN di gestione come Native VLAN), a differenza della modalità \textbf{Local} (central switching) dove la porta è \textbf{ACCESS}.
+\end{itemize}
+
+\subsection{1.3 Ordine di Operazioni Cisco IOS: NAT vs Routing vs ACL}
+
+Una delle trappole più sottili dell'esame CCNA riguarda l'interazione tra \textbf{ACL} e \textbf{NAT} sullo stesso router:
+
+\begin{lstlisting}
+TRAFFICO INSIDE -> OUTSIDE (Uscita verso Internet):
+[Ingresso G0/0 (inside)]
+   1. Input ACL (ip access-group ... in)  --> Valuta IP SORGENTE PRIVATO (Inside Local)!
+   2. Routing Table Lookup                --> Determina interfaccia di uscita (G0/1 outside)
+   3. NAT Inside-to-Outside               --> Traduce Inside Local -> Inside Global
+   4. Output ACL (ip access-group ... out)--> Valuta IP SORGENTE PUBBLICO (Inside Global)!
+[Uscita G0/1 (outside)]
+
+TRAFFICO OUTSIDE -> INSIDE (Ritorno da Internet):
+[Ingresso G0/1 (outside)]
+   1. Input ACL (ip access-group ... in)  --> Valuta IP DESTINAZIONE PUBBLICO (Inside Global)!
+   2. NAT Outside-to-Inside               --> Traduce Inside Global -> Inside Local
+   3. Routing Table Lookup                --> Determina interfaccia di uscita (G0/0 inside)
+   4. Output ACL (ip access-group ... out)--> Valuta IP DESTINAZIONE PRIVATO (Inside Local)!
+[Uscita G0/0 (inside)]
+\end{lstlisting}
+
+\begin{profbox}{Nota Accademica}
+\textbf{Regola salvavita per l'esame:} Se applichi una ACL in uscita (\texttt{out}) sull'interfaccia WAN (\texttt{outside}) per filtrare gli IP privati \texttt{192.168.10.0/24}, \textbf{NON farà mai match} perché il pacchetto è già stato tradotto in NAT nell'IP pubblico! La ACL per filtrare la LAN va applicata **\texttt{in} sull'interfaccia LAN (\texttt{inside})**.
+\end{profbox}
+
+\subsection{1.4 Macchina a Stati OSPFv2 (FSM) e Pacchetti}
+
+\begin{lstlisting}
+  [Down] --(Invio Hello)--> [Init] --(Ricevo Hello con mio RID)--> [2-Way]
+                                                                      |
+               (Solo se DR/BDR o link Point-to-Point;                 |
+                DROTHER <-> DROTHER si fermano qui!)                  v
+                                                                  [ExStart] <-- BLOCCO MTU MISMATCH!
+                                                                      | (Negoziazione Master/Slave:
+                                                                      |  vince RID piu alto)
+                                                                      v
+                                                                 [Exchange] (Scambio DBD)
+                                                                      |
+                                                                      v
+                                                                  [Loading] (LSR -> LSU -> LSAck)
+                                                                      |
+                                                                      v
+                                                                   [Full]   (LSDB sincronizzata!)
+\end{lstlisting}
+
+\section{2. Matrici Decisionali ("Quando usare X vs Y")}
+
+\subsection{2.1 Inter-VLAN Routing: Router-on-a-Stick (ROAS) vs Switch Layer 3 (SVI)}
+
+\par\vspace{4pt}
+{\footnotesize
+\begin{tabularx}{\textwidth}{>{\raggedright\arraybackslash}p{0.24\textwidth} >{\raggedright\arraybackslash}p{0.28\textwidth} >{\raggedright\arraybackslash}X}
+\toprule
+\textbf{Criterio} & \textbf{Router-on-a-Stick (ROAS)} & \textbf{Switch Layer 3 (SVI + \texttt{ip routing})} \\
+\midrule
+\textbf{Prestazioni / Collo di bottiglia} & Limitato dalla banda del singolo link trunk (traffico entra ed esce dallo stesso cavo) & \textbf{Wire-speed in hardware (ASIC/CEF)}, nessun collo di bottiglia \\
+\textbf{Scalabilità} & Piccole sedi / branch (pochi Mbps, poche VLAN) & Campus enterprise e Data Center (decine/centinaia di VLAN) \\
+\textbf{Comandi chiave} & \texttt{interface G0/0.10} + \texttt{encapsulation dot1Q 10} & \texttt{ip routing} + \texttt{interface vlan 10} + \texttt{no shutdown} \\
+\textbf{Quando sceglierlo} & Budget ridotto, router esistente con 1 sola porta disponibile & Ogni volta che serve alta velocità inter-VLAN e bassa latenza \\
+\bottomrule
+\end{tabularx}}
+\par\vspace{4pt}
+\subsection{2.2 OSPF Network Types su Ethernet: Broadcast vs Point-to-Point}
+
+\par\vspace{4pt}
+{\footnotesize
+\begin{tabularx}{\textwidth}{>{\raggedright\arraybackslash}p{0.24\textwidth} >{\raggedright\arraybackslash}p{0.28\textwidth} >{\raggedright\arraybackslash}X}
+\toprule
+\textbf{Criterio} & \textbf{\texttt{broadcast} (Default Ethernet)} & \textbf{\texttt{point-to-point} (\texttt{ip ospf network point-to-point})} \\
+\midrule
+\textbf{Elezione DR / BDR} & \textbf{Sì} (attesa Wait Timer = Dead Timer 40s alla prima accensione) & \textbf{No} (convergenza immediata) \\
+\textbf{LSA generati} & Type 1 (Router) + \textbf{Type 2 (Network LSA)} & Solo Type 1 (LSDB più leggera) \\
+\textbf{Indirizzi Multicast} & \texttt{224.0.0.5} e \texttt{224.0.0.6} & Solo \texttt{224.0.0.5} \\
+\textbf{Quando usarlo} & Segmenti Ethernet condivisi con 3+ router & \textbf{Best Practice} su tutti i link Ethernet \texttt{/30} o \texttt{/31} tra esattamente 2 router \\
+\bottomrule
+\end{tabularx}}
+\par\vspace{4pt}
+\begin{profbox}{Nota Accademica}
+\textbf{Trappola d'esame:} Se un lato di un link Ethernet è configurato \texttt{broadcast} e l'altro \texttt{point-to-point}, **l'adiacenza OSPF arriva comunque a \texttt{FULL}\textbf{, ma }le rotte NON vengono installate nella tabella di routing** perché l'SPF trova un'incoerenza tra LSA Type 1 e Type 2!
+\end{profbox}
+
+\subsection{2.3 FHRP: HSRP vs VRRP vs GLBP}
+
+\par\vspace{4pt}
+{\footnotesize
+\begin{tabularx}{\textwidth}{>{\raggedright\arraybackslash}p{0.24\textwidth} >{\raggedright\arraybackslash}p{0.28\textwidth} >{\raggedright\arraybackslash}X}
+\toprule
+\textbf{Scenario Aziendale} & \textbf{Protocollo Corretto} & \textbf{Motivazione Tecnica} \\
+\midrule
+Rete 100\% Cisco, 1 gateway attivo e 1 di backup, controllo manuale del ritorno ad Active & \textbf{HSRP v2} & Proprietario Cisco, preemption disabilitata di default (\texttt{standby X preempt} esplicito), supporta fino a 4096 gruppi \\
+Rete \textbf{multi-vendor} (es. Router Cisco + Firewall Palo Alto/Juniper) & \textbf{VRRP} (RFC 5798) & Unico standard aperto IETF tra i tre; Master/Backup; preemption attiva di default; può usare l'IP reale dell'interfaccia come VIP \\
+Rete 100\% Cisco che richiede \textbf{load balancing automatico} tra più gateway senza creare gruppi multipli per VLAN & \textbf{GLBP} & Un AVG risponde alle richieste ARP assegnando VMAC diversi (fino a 4 AVF) in round-robin/weighted \\
+\bottomrule
+\end{tabularx}}
+\par\vspace{4pt}
+\subsection{2.4 QoS: Policing vs Shaping}
+
+\par\vspace{4pt}
+{\footnotesize
+\begin{tabularx}{\textwidth}{>{\raggedright\arraybackslash}p{0.24\textwidth} >{\raggedright\arraybackslash}p{0.28\textwidth} >{\raggedright\arraybackslash}X}
+\toprule
+\textbf{Caratteristica} & \textbf{\textbf{Traffic Policing}} & \textbf{\textbf{Traffic Shaping}} \\
+\midrule
+\textbf{Azione sul traffico in eccesso} & \textbf{Scarta (Drop)} o \textbf{Rimarca (Remark DSCP)} immediatamente & \textbf{Accoda (Bufferizza)} e rilascia a ritmo costante \\
+\textbf{Direzione supportata} & \textbf{Ingress (in)} ed \textbf{Egress (out)} & \textbf{Solo Egress (out)} \\
+\textbf{Effetto su Latenza/Jitter} & Nessun ritardo aggiuntivo, ma causa \textbf{ritrasmissioni TCP} & Aumenta leggermente latenza/jitter per via delle code, ma evita drop \\
+\textbf{Caso d'uso tipico} & Provider ISP in ingresso (enforcement SLA contrattuale) & Router aziendale CE in uscita verso link WAN con CIR inferiore alla velocità fisica \\
+\bottomrule
+\end{tabularx}}
+\par\vspace{4pt}
+\subsection{2.5 Automation \& Management: NETCONF vs RESTCONF vs Ansible vs Terraform}
+
+\par\vspace{4pt}
+{\footnotesize
+\begin{tabularx}{\textwidth}{>{\raggedright\arraybackslash}p{0.24\textwidth} >{\raggedright\arraybackslash}p{0.28\textwidth} >{\raggedright\arraybackslash}X}
+\toprule
+\textbf{Esigenza Operativa} & \textbf{Strumento / Protocollo} & \textbf{Dettaglio Chiave d'Esame} \\
+\midrule
+Configurare 50 switch Cisco IOS senza installare agenti, tramite SSH e file leggibili & \textbf{Ansible} & Agentless, Push, SSH, Playbook \textbf{YAML} + Inventory \\
+Effettuare una chiamata HTTP \texttt{PATCH} con payload \textbf{JSON} per modificare una descrizione interfaccia su IOS-XE & \textbf{RESTCONF} & HTTPS (TCP 443), modelli \textbf{YANG}, payload JSON/XML \\
+Transazioni atomiche di configurazione (\texttt{candidate} datastore, rollback, \texttt{lock}) su SSH & \textbf{NETCONF} & SSH (TCP \textbf{830}), modelli \textbf{YANG}, payload \textbf{XML} \\
+Provisioning dichiarativo di VPC, subnet, firewall e istanze su AWS/Azure/GCP & \textbf{Terraform} & Agentless, Push, linguaggio \textbf{HCL}, gestione dello \textit{state} \\
+\bottomrule
+\end{tabularx}}
+\par\vspace{4pt}
+\section{3. Configurazioni Complete di Riferimento (Cisco IOS-XE \& Ansible)}
+
+\subsection{3.1 Hardening Completo + Inter-VLAN + OSPF + HSRP + NAT + ACL (Estratto Produzione)}
+
+\begin{lstlisting}
+hostname R1-DIST
+service password-encryption
+no ip domain-lookup
+ip domain-name corp.internal
+username netadmin privilege 15 algorithm-type scrypt secret C1sc0_CCNA!2026
+crypto key generate rsa modulus 2048
+ip ssh version 2
+ip ssh time-out 60
+ip ssh authentication-retries 3
+
+!--- Protezione VTY ---
+ip access-list standard MGMT_VTY
+ permit 10.0.99.0 0.0.0.255
+ deny any log
+
+line vty 0 15
+ access-class MGMT_VTY in
+ transport input ssh
+ login local
+ exec-timeout 10 0
+
+!--- Interfaccia LAN con HSRP v2 + Object Tracking + DHCP Relay ---
+track 1 interface GigabitEthernet0/1 line-protocol
+
+interface GigabitEthernet0/0.10
+ description LAN_VENDITE
+ encapsulation dot1Q 10
+ ip address 192.168.10.2 255.255.255.0
+ ip helper-address 10.0.99.10
+ ip nat inside
+ ip access-group VENDITE_IN in
+ standby version 2
+ standby 10 ip 192.168.10.1
+ standby 10 priority 110
+ standby 10 preempt
+ standby 10 track 1 decrement 20
+
+!--- Link Uplink P2P verso Core/Edge ---
+interface GigabitEthernet0/1
+ description UPLINK_R3_EDGE
+ ip address 10.0.13.1 255.255.255.252
+ ip ospf 1 area 0
+ ip ospf network point-to-point
+ ip nat outside
+ no shutdown
+# ... (vedi file .md completo per il resto)
+\end{lstlisting}
+
+\subsection{3.2 Playbook Ansible per Backup e Configurazione VLAN su Cisco IOS}
+
+\begin{lstlisting}
+---
+- name: Configurazione VLAN e NTP su Switch Cisco IOS
+  hosts: campus_switches
+  gather_facts: false
+  connection: ansible.netcommon.network_cli
+  vars:
+    ansible_network_os: cisco.ios.ios
+
+  tasks:
+    - name: Crea VLAN 10 e 20
+      cisco.ios.ios_vlans:
+        config:
+          - vlan_id: 10
+            name: VENDITE
+            state: active
+          - vlan_id: 20
+            name: IT_ADMIN
+            state: active
+        state: merged
+
+    - name: Configura server NTP e salva startup-config
+      cisco.ios.ios_config:
+        lines:
+          - ntp server 10.0.99.10 prefer
+          - logging host 10.0.99.50
+          - logging trap warnings
+        save_when: modified
+\end{lstlisting}
+
+\section{4. Top 12 Trappole d'Esame CCNA 200-301 (Exam Traps)}
+
+\par\vspace{4pt}
+{\footnotesize
+\begin{tabularx}{\textwidth}{>{\raggedright\arraybackslash}p{0.24\textwidth} >{\raggedright\arraybackslash}p{0.28\textwidth} >{\raggedright\arraybackslash}X}
+\toprule
+\textbf{\#} & \textbf{Trappola Classica all'Esame} & \textbf{Comportamento Reale Cisco IOS} \\
+\midrule
+1 & **\texttt{switchport trunk allowed vlan 30}** su un trunk già configurato con \texttt{10,20} & \textbf{SOVRASCRIVE} la lista rimuovendo 10 e 20! Per aggiungere si usa **\texttt{switchport trunk allowed vlan add 30}**. \\
+2 & **\texttt{spanning-tree vlan 10 root primary}** & Non imposta sempre \texttt{24576}! È una macro: se il Root attuale ha priority \texttt{32768}, la imposta a \texttt{24576}; se il Root attuale ha priority \texttt{< 24576} (es. \texttt{16384}), la imposta a **\texttt{root\_attuale - 4096}** (\texttt{12288}). \\
+3 & **OSPF \texttt{network 10.1.1.0 0.0.0.255 area 0}** & NON annuncia direttamente quella subnet! \textbf{Seleziona le interfacce} il cui IP corrisponde a indirizzo+wildcard; OSPF poi annuncia la \textbf{subnet mask reale dell'interfaccia} (anche se fosse \texttt{/26} o \texttt{/30}). \\
+4 & **\texttt{default-information originate}** senza rotta \texttt{0.0.0.0/0} in tabella & OSPF \textbf{NON} genera la default route \texttt{O*E2} se il router non ha già una \texttt{0.0.0.0/0} in RIB, a meno di aggiungere la keyword **\texttt{always}**. \\
+5 & \textbf{Stateless vs Stateful DHCPv6 (Flag RA)} & \texttt{M=0, O=0} = solo SLAAC; \texttt{M=0, O=1} = SLAAC + Stateless DHCPv6 (solo DNS); **\texttt{M=1}** = Stateful DHCPv6 (IP + DNS dal server). \\
+6 & \textbf{IPv6 Static Route con Link-Local Next-Hop} & \texttt{ipv6 route 2001:db8:2::/64 fe80::2} \textbf{FALLISCE}! I Link-Local non sono univoci tra interfacce: è obbligatorio specificare l'interfaccia di uscita (\texttt{ipv6 route 2001:db8:2::/64 G0/0 fe80::2}). \\
+7 & **Dimenticare \texttt{ipv6 unicast-routing}** & Senza questo comando globale, un router Cisco IOS \textbf{non inoltra pacchetti IPv6} e non invia Router Advertisement (RA). \\
+8 & \textbf{DHCP Snooping Option 82 su switch di accesso} & Di default su IOS, DHCP Snooping inserisce \textbf{Option 82} e imposta \texttt{giaddr = 0.0.0.0}; i router DHCP Relay/Server scartano il pacchetto se non vedono \texttt{no ip dhcp snooping information option} sullo switch! \\
+9 & **Ordine di valutazione ACL e \texttt{implicit deny}** & Inserire una nuova riga senza sequence number la mette in fondo (dopo un \texttt{permit any} o prima dell'implicit deny). Usare sempre \textbf{Named ACL con sequence number} (\texttt{10}, \texttt{20}, \texttt{30}). \\
+10 & \textbf{DAI (Dynamic ARP Inspection) e Host con IP Statico} & Se un server ha IP statico, non esiste nella DHCP Snooping Binding Table $\rightarrow$ DAI scarta tutti i suoi ARP! Soluzione: creare una **\texttt{arp access-list}** statica e applicarla con \texttt{ip arp inspection filter <ACL> vlan <ID>}. \\
+11 & **Ripristino di una porta in \texttt{err-disabled}** & Non basta collegare un altro cavo! Servono \texttt{shutdown} seguito da \texttt{no shutdown} (oppure \texttt{errdisable recovery cause <causa>} + \texttt{errdisable recovery interval <sec>}). \\
+12 & \textbf{PBQ Labs all'esame Pearson VUE} & \textbf{Salva sempre la configurazione} con \texttt{copy running-config startup-config} (o \texttt{wr}) su ogni dispositivo modificato, e verifica con i comandi \texttt{show} prima di cliccare \textit{Next} (non si può tornare indietro!). \\
+\bottomrule
+\end{tabularx}}
+\par\vspace{4pt}
+\section{5. Playbook di Troubleshooting Passo-Passo}
+
+\subsection{5.1 Decodifica Rapida di \texttt{show ip interface brief} (Status / Protocol)}
+
+\par\vspace{4pt}
+{\footnotesize
+\begin{tabularx}{\textwidth}{>{\raggedright\arraybackslash}p{0.24\textwidth} >{\raggedright\arraybackslash}p{0.28\textwidth} >{\raggedright\arraybackslash}X}
+\toprule
+\textbf{Status (Layer 1)} & \textbf{Protocol (Layer 2)} & \textbf{Significato e Causa Probabile} \\
+\midrule
+\texttt{administratively down} & \texttt{down} & Interfaccia spenta manualmente (\texttt{shutdown}). Esegui \texttt{no shutdown}. \\
+\texttt{down} & \texttt{down} & Problema fisico: cavo scollegato/guasto, porta remota spenta, SFP incompatibile. \\
+\texttt{up} & \texttt{down} & Layer 1 OK, problema Layer 2: mismatch incapsulamento (es. PPP/HDLC su serial), keepalive mancanti, porta in \texttt{err-disabled} (su alcuni switch appare \texttt{down/down} con \texttt{(err-disabled)} in \texttt{show int status}). \\
+\texttt{up} & \texttt{up} & Layer 1 e Layer 2 operativi. Passare al troubleshooting Layer 3 (IP, mask, routing, ACL). \\
+\bottomrule
+\end{tabularx}}
+\par\vspace{4pt}
+\subsection{5.2 Playbook: Adiacenza OSPF NON si forma o è bloccata}
+
+\begin{enumerate}
+  \item \textbf{Verifica base:} \texttt{show ip ospf interface brief} $\rightarrow$ L'interfaccia è elencata? È marcata \texttt{passive-interface}?
+  \item **Stato \texttt{DOWN} (nessun neighbor in \texttt{show ip ospf neighbor}):\textbf{ - Verifica IP e }Subnet Mask** sui due lati (\texttt{show ip interface brief} / \texttt{show run int}). - Verifica \textbf{Area ID} identico (\texttt{show ip ospf interface G0/0}). - Verifica \textbf{Timer Hello / Dead} (\texttt{Hello 10, Dead 40}). - Verifica che nessuna \textbf{ACL} blocchi il protocollo IP \textbf{89} o multicast \texttt{224.0.0.5}. - Verifica \textbf{Router ID} duplicati (\texttt{show ip ospf}).
+  \item **Stato \texttt{INIT} (unidirezionale):** - Il vicino invia Hello ma non vede i tuoi $\rightarrow$ controlla ACL inbound sul vicino, link fibra unidirezionale o mismatch autenticazione.
+  \item **Stato \texttt{2-WAY} permanente:** - Se entrambi sono \texttt{DROTHER} su rete Ethernet $\rightarrow$ \textbf{comportamento NORMALE}! - Se \textit{tutti} i router sulla subnet hanno \texttt{ip ospf priority 0} $\rightarrow$ nessun DR eletto, restano tutti in \texttt{2-Way}! Alza la priorità almeno su un router.
+  \item **Stato \texttt{EXSTART} / \texttt{EXCHANGE} bloccato:\textbf{ - }MTU Mismatch** tra le due interfacce! Verifica con \texttt{show interfaces G0/0 | include MTU} e uniforma (\texttt{ip mtu 1500}) o usa \texttt{ip ospf mtu-ignore}.
+  \item **Stato \texttt{FULL} ma rotte assenti in \texttt{show ip route}:\textbf{ - Controlla }Network Type Mismatch** (\texttt{broadcast} vs \texttt{point-to-point}) con \texttt{show ip ospf interface}. - Controlla se una rotta statica/EIGRP con \textbf{AD inferiore a 110} sta mascherando OSPF.
+\end{enumerate}
+
+\subsection{5.3 Playbook: EtherChannel NON si aggrega (\texttt{show etherchannel summary})}
+
+\begin{enumerate}
+  \item Esegui \texttt{show etherchannel summary}: - \texttt{Po1(SD)} = Layer 2 Down; \texttt{(I)} = Stand-alone; \texttt{(s)} = Suspended; \texttt{(D)} = Down.
+  \item Verifica compatibilità protocollo e modalità: - LACP: \texttt{active+active} o \texttt{active+passive} (MAI \texttt{passive+passive}, MAI \texttt{active+on}). - PAgP: \texttt{desirable+desirable} o \texttt{desirable+auto}.
+  \item Confronta i parametri delle interfacce fisiche (\texttt{show running-config interface G0/1} e \texttt{G0/2}): - Stessa \textbf{speed} e \textbf{duplex}. - Stessa modalità (\textbf{access} o \textbf{trunk}). - Stessa \textbf{Native VLAN} e identica lista **\texttt{allowed vlan}**.
+  \item Se una porta è \texttt{(err-disabled)} per \textit{channel-misconfig}: correggi il lato remoto, poi \texttt{shutdown} / \texttt{no shutdown} sull'interfaccia \texttt{Port-channel}.
+\end{enumerate}
+
+
+\end{document}

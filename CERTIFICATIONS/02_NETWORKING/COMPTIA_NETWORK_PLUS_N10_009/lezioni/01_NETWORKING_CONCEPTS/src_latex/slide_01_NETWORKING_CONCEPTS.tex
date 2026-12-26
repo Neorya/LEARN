@@ -1,0 +1,249 @@
+\documentclass[aspectratio=169,10pt]{beamer}
+\usetheme{Madrid}
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage[italian]{babel}
+\usepackage{lmodern}
+\usepackage{booktabs}
+\usepackage{tabularx}
+\usepackage{array}
+\usepackage{xcolor}
+\usepackage{listings}
+
+\definecolor{navy}{HTML}{0F172A}
+\definecolor{academicblue}{HTML}{1D4ED8}
+\definecolor{tealaccent}{HTML}{0F766E}
+\definecolor{warmorange}{HTML}{C2410C}
+\definecolor{softbg}{HTML}{F1F5F9}
+
+\setbeamercolor{palette primary}{bg=navy,fg=white}
+\setbeamercolor{palette secondary}{bg=academicblue,fg=white}
+\setbeamercolor{palette tertiary}{bg=tealaccent,fg=white}
+\setbeamercolor{structure}{fg=academicblue}
+\setbeamercolor{frametitle}{bg=navy,fg=white}
+\setbeamercolor{title}{bg=navy,fg=white}
+\setbeamercolor{block title}{bg=academicblue,fg=white}
+\setbeamercolor{block body}{bg=softbg,fg=black}
+\setbeamercolor{block title example}{bg=tealaccent,fg=white}
+\setbeamercolor{block title alerted}{bg=warmorange,fg=white}
+\setbeamertemplate{navigation symbols}{}
+
+\lstset{
+    basicstyle=\ttfamily\scriptsize,
+    backgroundcolor=\color{softbg},
+    frame=single,
+    rulecolor=\color{navy!25},
+    breaklines=true,
+    columns=fullflexible
+}
+
+\title[COMPTIA NETWORK PLUS N10 0 --- Lez. 01]{Lezione 01: Dominio 1: Networking Concepts (23\%)}
+\subtitle{Corso Universitario --- COMPTIA NETWORK PLUS N10 009}
+\author[Accademia LEARN]{Accademia LEARN}
+\institute[LEARN]{Materiale Didattico Ufficiale}
+\date{A.A. 2026/2027}
+
+\begin{document}
+
+\begin{frame}
+    \titlepage
+\end{frame}
+
+\begin{frame}{Agenda della Lezione 01}
+    \begin{enumerate}
+        \item 1. Modello OSI (7 Livelli) e Incapsulamento
+        \item 2. Porte e Protocolli Comuni (Da Memorizzare per N10-009!)
+        \item 3. Cablaggi in Rame, Fibra Ottica (SMF/MMF) e Transceiver
+        \item 4. Architetture Moderne: Cloud, SD-WAN, SASE, Zero Trust
+        \item 5. Subnetting IPv4 (Magic Number, VLSM) e IPv6
+        \item 6. Servizi Core di Rete: DNS, DHCP, NTP e IPAM
+    \end{enumerate}
+\end{frame}
+
+\begin{frame}[fragile,allowframebreaks]{Inquadramento e Obiettivi}
+Il Dominio 1 (23\% dell'esame N10-009) stabilisce il linguaggio comune del networking: il modello OSI, i dispositivi di rete, le porte TCP/UDP, i mezzi fisici rame e fibra, le moderne architetture cloud/SD-WAN, il subnetting IPv4/IPv6 e i servizi core DNS, DHCP e NTP.\par\smallskip
+\end{frame}
+
+\begin{frame}[fragile,allowframebreaks]{1. Modello OSI (7 Livelli) e Incapsulamento}
+\par\vspace{4pt}
+{\scriptsize
+\begin{tabularx}{\textwidth}{>{\raggedright\arraybackslash}p{0.16\textwidth} >{\raggedright\arraybackslash}X >{\raggedright\arraybackslash}X >{\raggedright\arraybackslash}X >{\raggedright\arraybackslash}X}
+\toprule
+\textbf{Livello} & \textbf{Nome} & \textbf{PDU} & \textbf{Funzione Principale} & \textbf{Esempi di Protocolli / Dispositivi} \\
+\midrule
+\textbf{7} & \textbf{Application} & Data & Interfaccia tra applicazioni utente e rete & HTTP/S, DNS, DHCP, SMTP, SSH, SNMP, RDP \\
+\textbf{6} & \textbf{Presentation} & Data & Formattazione, codifica, compressione, \textbf{cifratura} & TLS/SSL, JPEG, UTF-8, ASCII, MIME \\
+\textbf{5} & \textbf{Session} & Data & Apertura, gestione e chiusura di sessioni/dialoghi & NetBIOS, RPC, SIP, PPTP \\
+\textbf{4} & \textbf{Transport} & \textbf{Segment} (TCP) / \textbf{Datagram} (UDP) & Comunicazione end-to-end, porte, controllo flusso/errori & \textbf{TCP}, \textbf{UDP} \\
+\textbf{3} & \textbf{Network} & \textbf{Packet} & Indirizzamento logico (IP) e \textbf{Routing} tra reti & Router, Switch L3; IPv4, IPv6, ICMP, OSPF, BGP, IPsec \\
+\textbf{2} & \textbf{Data Link} & \textbf{Frame} & Indirizzamento fisico (\textbf{MAC}), controllo accesso al mezzo (LLC + MAC) & Switch L2, Bridge, NIC; Ethernet (802.3), 802.1Q, Wi-Fi (802.11), ARP \\
+\textbf{1} & \textbf{Physical} & \textbf{Bits} & Trasmissione segnali elettrici, ottici o radio sul mezzo fisico & Hub, Repeater, Media Converter, Cavi rame/fibra, Patch Panel \\
+\bottomrule
+\end{tabularx}}
+\par\vspace{4pt}
+\textbf{Incapsulamento (Mittente L7 $\rightarrow$ L1):} Ogni livello aggiunge il proprio header (e a L2 anche il trailer FCS). \textbf{Decapsulamento (Destinatario L1 $\rightarrow$ L7):} Ogni livello legge e rimuove il proprio header.\par\smallskip
+\begin{itemize}
+  \item \textbf{MTU (Maximum Transmission Unit):} Dimensione massima di un pacchetto IP in un frame Ethernet standard = \textbf{1500 byte} (frame Ethernet totale 1518 byte, 1522 con tag 802.1Q). I \textbf{Jumbo Frames} arrivano fino a \textbf{9000 byte} (usati in SAN/iSCSI/Data Center).
+\end{itemize}
+\end{frame}
+
+\begin{frame}[fragile,allowframebreaks]{2. Porte e Protocolli Comuni (Da Memorizzare per N10-009!)}
+\par\vspace{4pt}
+{\scriptsize
+\begin{tabularx}{\textwidth}{>{\raggedright\arraybackslash}p{0.20\textwidth} >{\raggedright\arraybackslash}p{0.22\textwidth} >{\raggedright\arraybackslash}p{0.24\textwidth} >{\raggedright\arraybackslash}X}
+\toprule
+\textbf{Porta} & \textbf{Protocollo} & \textbf{Trasporto} & \textbf{Funzione} \\
+\midrule
+\textbf{20 / 21} & FTP & TCP & File Transfer (20 Data, 21 Control --- \textbf{in chiaro}) \\
+\textbf{22} & SSH / SFTP / SCP & TCP & Gestione remota e trasferimento file \textbf{cifrati} \\
+\textbf{23} & Telnet & TCP & Gestione remota \textbf{in chiaro} (obsoleto/insicuro) \\
+\textbf{25} & SMTP & TCP & Invio email server-to-server (cifrato: SMTPS 465 / STARTTLS 587) \\
+\textbf{53} & DNS & UDP / TCP & Risoluzione nomi (UDP query; TCP zone transfer / DNSSEC) \\
+\textbf{67 / 68} & DHCP & UDP & Assegnazione IP dinamica (67 Server, 68 Client) \\
+\textbf{69} & TFTP & UDP & Trasferimento file leggero senza autenticazione \\
+\textbf{80 / 443} & HTTP / HTTPS & TCP & Web (443 cifrato con TLS) \\
+\textbf{110 / 995} & POP3 / POP3S & TCP & Scaricamento email (995 TLS) \\
+\textbf{123} & NTP & UDP & Sincronizzazione orologi di rete \\
+\bottomrule
+\end{tabularx}}
+\par\vspace{4pt}
+\end{frame}
+
+\begin{frame}[fragile,allowframebreaks]{3. Cablaggi in Rame, Fibra Ottica (SMF/MMF) e Transceiver}
+\medskip\textbf{\textcolor{academicblue}{Cablaggio in Rame Twisted Pair (UTP / STP)}}\par\smallskip
+\begin{itemize}
+  \item \textbf{UTP (Unshielded Twisted Pair):} Economico, flessibile, più soggetto a interferenze elettromagnetiche (EMI).
+  \item \textbf{STP / FTP (Shielded / Foiled):} Schermato contro EMI/RFI (ambienti industriali); richiede corretta messa a terra.
+  \item \textbf{Plenum vs PVC (Riser):} I cavi \textbf{Plenum (CMP)} hanno guaina ignifuga a bassa emissione di fumi tossici --- \textbf{obbligatori nei controsoffitti e condotti di aerazione}!
+\end{itemize}
+\par\vspace{4pt}
+{\scriptsize
+\begin{tabularx}{\textwidth}{>{\raggedright\arraybackslash}p{0.16\textwidth} >{\raggedright\arraybackslash}X >{\raggedright\arraybackslash}X >{\raggedright\arraybackslash}X >{\raggedright\arraybackslash}X}
+\toprule
+\textbf{Categoria} & \textbf{Velocità Max} & \textbf{Distanza Max} & \textbf{Frequenza} & \textbf{Note Principali} \\
+\midrule
+\textbf{Cat 5e} & 1 Gbps (\texttt{1000BASE-T}) & 100 m & 100 MHz & Standard minimo legacy \\
+\textbf{Cat 6} & 1 Gbps (100 m) / 10 Gbps (\textbf{55 m}) & 100 m / 55 m & 250 MHz & Separatore interno anti-crosstalk \\
+\textbf{Cat 6A} & **10 Gbps (\texttt{10GBASE-T})** & \textbf{100 m} & 500 MHz & \textbf{Raccomandato per 10G su 100 m} \\
+\textbf{Cat 7 / 7A} & 10 Gbps & 100 m & 600--1000 MHz & Schermatura S/FTP, connettori GG45/TERA \\
+\textbf{Cat 8} & \textbf{25 / 40 Gbps} & \textbf{30 m} & 2000 MHz & Solo Data Center (Top-of-Rack $\leftrightarrow$ Server) \\
+\bottomrule
+\end{tabularx}}
+\par\vspace{4pt}
+\begin{itemize}
+  \item \textbf{Standard di terminazione RJ45:} \textbf{T568A} (Bianco-Verde, Verde, Bianco-Arancio, Blu, Bianco-Blu, Arancio, Bianco-Marrone, Marrone) vs \textbf{T568B} (scambia le coppie Verde e Arancio: Bianco-Arancio, Arancio...).
+  \item \textbf{Cavo Dritto (Straight-Through):} T568B--T568B. \textbf{Cavo Incrociato (Crossover):} T568A--T568B.
+  \item \textbf{Twinax / DAC (Direct Attach Copper):} Cavo coassiale ad alta velocità (10/25/40/100 Gbps) con connettori SFP+/QSFP integrati per collegamenti brevi (fino a 5--7 m) dentro lo stesso rack.
+\end{itemize}
+\medskip\textbf{\textcolor{academicblue}{Fibra Ottica: Single-Mode (SMF) vs Multi-Mode (MMF)}}\par\smallskip
+\par\vspace{4pt}
+{\scriptsize
+\begin{tabularx}{\textwidth}{>{\raggedright\arraybackslash}p{0.24\textwidth} >{\raggedright\arraybackslash}p{0.28\textwidth} >{\raggedright\arraybackslash}X}
+\toprule
+\textbf{Caratteristica} & \textbf{Multi-Mode Fiber (MMF)} & \textbf{Single-Mode Fiber (SMF)} \\
+\midrule
+\textbf{Core / Cladding} & \textbf{50/125 $\mu$m} (OM3/OM4/OM5) o 62.5/125 $\mu$m (OM1) & \textbf{9/125 $\mu$m} (OS1/OS2) \\
+\textbf{Sorgente Ottica} & LED / \textbf{VCSEL} (850 nm, 1300 nm) & \textbf{Laser} (1310 nm, 1550 nm) \\
+\textbf{Distanza 10 Gbps} & OM3: 300 m / OM4: 400--550 m & \textbf{10 km (LR), 40 km (ER), 80 km (ZR)} \\
+\textbf{Guaina Standard} & Arancione (OM1/2), \textbf{Acqua} (OM3/4), Verde Lime (OM5) & \textbf{Giallo} \\
+\textbf{Dispersione Modale} & Presente (limita la distanza) & Assente (un solo raggio/modo) \\
+\bottomrule
+\end{tabularx}}
+\par\vspace{4pt}
+\begin{itemize}
+  \item \textbf{Connettori Fibra Ottica:}
+  \item \textbf{LC (Lucent Connector):} Piccolo formato (SFF), a scatto, il più usato sui moduli SFP/SFP+.
+  \item \textbf{SC (Subscriber / Standard Connector):} Quadrato push-pull (usato spesso su patch panel e FTTH).
+  \item \textbf{ST (Straight Tip):} A baionetta (twist-lock), legacy.
+  \item \textbf{MPO / MTP:} Connettore multi-fibra (12 o 24 fibre insieme) per collegamenti \textbf{40G / 100G / 400G} nei Data Center.
+  \item \textbf{Politura (Polish):} \textbf{UPC} (blu, piatta) vs \textbf{APC} (\textbf{verde}, inclinata a 8\textdegree{} per ridurre la riflessione posteriore --- \textit{non mischiare mai UPC e APC!}).
+  \item \textbf{Transceiver Modulari:} \textbf{SFP} (1 Gbps), \textbf{SFP+} (10 Gbps), \textbf{SFP28} (25 Gbps), \textbf{QSFP+} (40 Gbps), \textbf{QSFP28} (100 Gbps). \textbf{BiDi (Bidirectional):} Trasmette e riceve su una \textbf{singola fibra} usando due lunghezze d'onda diverse (WDM).
+\end{itemize}
+\end{frame}
+
+\begin{frame}[fragile,allowframebreaks]{4. Architetture Moderne: Cloud, SD-WAN, SASE, Zero Trust}
+\begin{itemize}
+  \item \textbf{Modelli Cloud:} \textbf{IaaS} (VM, VPC, storage), \textbf{PaaS} (piattaforma runtime gestita), \textbf{SaaS} (applicazioni pronte). Deployment: Public, Private, Hybrid, Multi-Cloud.
+  \item \textbf{VPC (Virtual Private Cloud):} Rete virtuale isolata in cloud con subnet pubbliche/private, Internet Gateway, NAT Gateway, Security Groups (stateful) e Network ACL (stateless).
+  \item \textbf{SD-WAN:} Separa il controllo dal trasporto WAN, aggregando MPLS, fibra broadband e 5G con instradamento dinamico basato sulle prestazioni delle applicazioni (\textit{application-aware routing}).
+  \item \textbf{SASE (Secure Access Service Edge):} Convergenza cloud-native di \textbf{SD-WAN} + funzioni di sicurezza (\textbf{SSE}: SWG, CASB, FWaaS, ZTNA).
+  \item \textbf{Spine-Leaf:} Architettura Data Center a 2 livelli con latenza uniforme per traffico \textbf{East-West} (server-to-server) e \textbf{North-South} (client-to-server).
+\end{itemize}
+\end{frame}
+
+\begin{frame}[fragile,allowframebreaks]{5. Subnetting IPv4 (Magic Number, VLSM) e IPv6}
+\medskip\textbf{\textcolor{academicblue}{Regole Rapide IPv4 e Tabella CIDR d'Esame}}\par\smallskip
+\begin{itemize}
+  \item \textbf{Privati (RFC 1918):} \texttt{10.0.0.0/8}, \texttt{172.16.0.0/12}, \texttt{192.168.0.0/16}.
+  \item \textbf{APIPA:} \texttt{169.254.0.0/16} (fallimento DHCP). \textbf{Loopback:} \texttt{127.0.0.0/8}. \textbf{CGNAT (RFC 6598):} \texttt{100.64.0.0/10}.
+  \item \textbf{Magic Number:} \$\textbackslash{}text\{Block Size\} = 256 - \textbackslash{}text\{Ottetto Mask\}\$.
+  \item Esempio \texttt{192.168.50.100/27}: Mask \texttt{255.255.255.224} $\rightarrow$ Magic = \$256 - 224 = 32\$. Multipli: \texttt{0, 32, 64, 96, 128}. \texttt{100} cade nella subnet **\texttt{192.168.50.96/27}** (Host \texttt{.97}--\texttt{.126}, Broadcast \texttt{.127}, 30 host utilizzabili).
+  \item \textbf{VLSM:} Suddivisione in sottoreti di dimensione variabile partendo sempre dal requisito con \textbf{più host}.
+\end{itemize}
+\par\vspace{4pt}
+{\scriptsize
+\begin{tabularx}{\textwidth}{>{\raggedright\arraybackslash}p{0.16\textwidth} >{\raggedright\arraybackslash}X >{\raggedright\arraybackslash}X >{\raggedright\arraybackslash}X >{\raggedright\arraybackslash}X}
+\toprule
+\textbf{CIDR} & \textbf{Subnet Mask} & \textbf{Block Size (Magic)} & \textbf{Indirizzi Totali} & \textbf{Host Utilizzabili (\$2\^{}h - 2\$)} \\
+\midrule
+**\texttt{/24}** & \texttt{255.255.255.0} & \texttt{1} (3\textdegree{} ott.) & 256 & \textbf{254} \\
+**\texttt{/25}** & \texttt{255.255.255.128} & \texttt{128} & 128 & \textbf{126} \\
+**\texttt{/26}** & \texttt{255.255.255.192} & \texttt{64} & 64 & \textbf{62} \\
+**\texttt{/27}** & \texttt{255.255.255.224} & \texttt{32} & 32 & \textbf{30} \\
+**\texttt{/28}** & \texttt{255.255.255.240} & \texttt{16} & 16 & \textbf{14} \\
+**\texttt{/29}** & \texttt{255.255.255.248} & \texttt{8} & 8 & \textbf{6} \\
+**\texttt{/30}** & \texttt{255.255.255.252} & \texttt{4} & 4 & \textbf{2} \\
+**\texttt{/32}** & \texttt{255.255.255.255} & \texttt{1} & 1 & \textbf{1 (Host Route)} \\
+\bottomrule
+\end{tabularx}}
+\par\vspace{4pt}
+\medskip\textbf{\textcolor{academicblue}{IPv6 Fondamentale (con Esempio EUI-64)}}\par\smallskip
+\begin{itemize}
+  \item \textbf{128 bit} (8 hextet hex). Nessun Broadcast (solo Unicast, Multicast \texttt{ff00::/8}, Anycast).
+  \item \textbf{GUA:} \texttt{2000::/3}; \textbf{ULA:} \texttt{fc00::/7} (\texttt{fd00::/8}); \textbf{Link-Local:} \texttt{fe80::/10} (obbligatorio su ogni interfaccia); \textbf{Loopback:} \texttt{::1/128}.
+  \item \textbf{SLAAC + NDP:} I router inviano \textbf{RA (Router Advertisement)}; gli host si autoconfigurano con prefisso \texttt{/64} + Interface ID (casuale Privacy Extensions o \textbf{EUI-64}).
+  \item \textbf{Esempio EUI-64:} MAC \texttt{00:1A:2B:3C:4D:5E} $\rightarrow$ dividi a metà e inserisci \texttt{FF:FE} $\rightarrow$ \texttt{001A:2BFF:FE3C:4D5E} $\rightarrow$ inverti il 7\textdegree{} bit del primo byte (\texttt{00} = \texttt{00000000} $\rightarrow$ \texttt{00000010} = \texttt{02}) $\rightarrow$ Interface ID **\texttt{021a:2bff:fe3c:4d5e}\textbf{ $\rightarrow$ Link-Local }\texttt{fe80::21a:2bff:fe3c:4d5e}**.
+\end{itemize}
+\end{frame}
+
+\begin{frame}[fragile,allowframebreaks]{6. Servizi Core di Rete: DNS, DHCP, NTP e IPAM}
+\medskip\textbf{\textcolor{academicblue}{Record DNS Fondamentali (Domanda Certa all'Esame!)}}\par\smallskip
+\par\vspace{4pt}
+{\scriptsize
+\begin{tabularx}{\textwidth}{>{\raggedright\arraybackslash}p{0.32\textwidth} >{\raggedright\arraybackslash}X}
+\toprule
+\textbf{Tipo Record} & \textbf{Funzione} \\
+\midrule
+\textbf{A} & Risolve FQDN $\rightarrow$ indirizzo \textbf{IPv4} \\
+\textbf{AAAA} & Risolve FQDN $\rightarrow$ indirizzo \textbf{IPv6} \\
+\textbf{CNAME} & Alias da un nome canonico a un altro nome (es. \texttt{www} $\rightarrow$ \texttt{web01.azienda.it}) \\
+\textbf{MX} & Mail Exchanger: indica i server di posta del dominio (con priorità: \textbf{numero più basso = priorità più alta}) \\
+\textbf{PTR} & Pointer: \textbf{Reverse Lookup} (risolve IP $\rightarrow$ FQDN, usato per anti-spam e log) \\
+\textbf{TXT} & Testo libero usato per verifica domini e sicurezza email (\textbf{SPF}, \textbf{DKIM}, \textbf{DMARC}) \\
+\textbf{NS / SOA} & Name Server autorevoli del dominio / Start of Authority (serial, refresh, retry, TTL) \\
+\textbf{SRV} & Localizza servizi specifici con porta e protocollo (es. Active Directory Kerberos/LDAP, SIP) \\
+\bottomrule
+\end{tabularx}}
+\par\vspace{4pt}
+\begin{itemize}
+  \item \textbf{DNS Sicuro:} \textbf{DNSSEC} (firma crittografica anti-spoofing), \textbf{DoH} (DNS over HTTPS, TCP 443), \textbf{DoT} (DNS over TLS, TCP 853).
+\end{itemize}
+\medskip\textbf{\textcolor{academicblue}{DHCP, NTP e IPAM}}\par\smallskip
+\begin{itemize}
+  \item \textbf{DHCP (UDP 67/68):} \textbf{DORA} (Discover, Offer, Request, Acknowledge). \textbf{Scope} (pool IP), \textbf{Exclusion} (IP esclusi dal pool per server/router), \textbf{Reservation} (IP fisso legato al MAC address), \textbf{Lease Time}, \textbf{DHCP Relay} (inoltra broadcast tra subnet diverse).
+  \item \textbf{NTP (UDP 123):} Sincronizza l'ora a livelli \textbf{Stratum} (0 atomico $\rightarrow$ 1..15); \textbf{NTS (Network Time Security)} aggiunge autenticazione/cifratura. \textbf{PTP (Precision Time Protocol, IEEE 1588):} Precisione al sub-microsecondo (trading finanziario, 5G).
+  \item \textbf{IPAM (IP Address Management):} Piattaforma centralizzata che integra gestione indirizzi IP, DNS e DHCP eliminando fogli Excel manuali e conflitti IP.
+\end{itemize}
+\end{frame}
+
+\begin{frame}{Riepilogo e Prossimi Passi}
+    \begin{exampleblock}{Metodo di Studio Universitario}
+        \begin{enumerate}
+            \item Rileggi la \textbf{Dispensa PDF} completa e gli appunti Markdown del capitolo.
+            \item Esegui i laboratori pratici nella cartella \texttt{labs/} del corso.
+            \item Mettiti alla prova con i quesiti in \texttt{exam\_prep/} (se presenti) e consulta i testi in \texttt{BOOKS\_FREE\_PDF/}.
+        \end{enumerate}
+    \end{exampleblock}
+\end{frame}
+
+\end{document}

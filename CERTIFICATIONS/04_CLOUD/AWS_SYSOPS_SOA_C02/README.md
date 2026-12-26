@@ -56,3 +56,20 @@ Corso completo, approfondito e autosufficiente in italiano per la preparazione a
 
 ### Guida PDF Compilata
 - [AWS_SYSOPS_SOA_C02_Study_Guide.pdf](AWS_SYSOPS_SOA_C02_Study_Guide.pdf) *(sorgente LaTeX in [src_pdf/study_guide.tex](src_pdf/study_guide.tex))*
+
+---
+
+<!-- UNIVERSITY_LECTURES_START -->
+## 🎓 Lezioni Universitarie (Dispense LaTeX→PDF & Slide Beamer 16:9)
+
+Ogni capitolo del corso dispone di **Dispensa Universitaria PDF** e **Slide Beamer 16:9 PDF** (con sorgenti `.tex` in `lezioni/<capitolo>/src_latex/`):
+
+| Lez. | Argomento | Appunti MD | Dispensa PDF | Slide Beamer 16:9 |
+| :---: | :--- | :---: | :---: | :---: |
+| **01** | Capitolo 01 — Monitoring, Logging e Remediation Automatica | [MD](./docs/01_Monitoring_Logging_Remediation.md) | [Dispensa PDF](./lezioni/01_Monitoring_Logging_Remediation/dispensa_01_Monitoring_Logging_Remediation.pdf) | [Slide PDF](./lezioni/01_Monitoring_Logging_Remediation/slide_01_Monitoring_Logging_Remediation.pdf) |
+| **02** | Capitolo 02 — Reliability, High Availability, Backup e Disaster Recovery | [MD](./docs/02_Reliability_Backup_DR.md) | [Dispensa PDF](./lezioni/02_Reliability_Backup_DR/dispensa_02_Reliability_Backup_DR.pdf) | [Slide PDF](./lezioni/02_Reliability_Backup_DR/slide_02_Reliability_Backup_DR.pdf) |
+| **03** | Capitolo 03 — Deployment, Provisioning e Automazione (SSM & CloudFormation) | [MD](./docs/03_Deployment_Automation_SSM_CFN.md) | [Dispensa PDF](./lezioni/03_Deployment_Automation_SSM_CFN/dispensa_03_Deployment_Automation_SSM_CFN.pdf) | [Slide PDF](./lezioni/03_Deployment_Automation_SSM_CFN/slide_03_Deployment_Automation_SSM_CFN.pdf) |
+| **04** | Capitolo 04 — Sicurezza, Audit e Compliance Operativa | [MD](./docs/04_Security_Compliance_Governance.md) | [Dispensa PDF](./lezioni/04_Security_Compliance_Governance/dispensa_04_Security_Compliance_Governance.pdf) | [Slide PDF](./lezioni/04_Security_Compliance_Governance/slide_04_Security_Compliance_Governance.pdf) |
+| **05** | Capitolo 05 — Networking Troubleshooting, Content Delivery e Cost/Performance Optimization | [MD](./docs/05_Networking_Troubleshooting_FinOps.md) | [Dispensa PDF](./lezioni/05_Networking_Troubleshooting_FinOps/dispensa_05_Networking_Troubleshooting_FinOps.pdf) | [Slide PDF](./lezioni/05_Networking_Troubleshooting_FinOps/slide_05_Networking_Troubleshooting_FinOps.pdf) |
+| **06** | 99 — Deep Dive Tecnico, Matrici Decisionali e Playbook d'Esame (SOA-C02) | [MD](./docs/99_DEEP_DIVE_TECNICO_E_SCENARI_ESAME.md) | [Dispensa PDF](./lezioni/99_DEEP_DIVE_TECNICO_E_SCENARI_ESAME/dispensa_99_DEEP_DIVE_TECNICO_E_SCENARI_ESAME.pdf) | [Slide PDF](./lezioni/99_DEEP_DIVE_TECNICO_E_SCENARI_ESAME/slide_99_DEEP_DIVE_TECNICO_E_SCENARI_ESAME.pdf) |
+<!-- UNIVERSITY_LECTURES_END -->

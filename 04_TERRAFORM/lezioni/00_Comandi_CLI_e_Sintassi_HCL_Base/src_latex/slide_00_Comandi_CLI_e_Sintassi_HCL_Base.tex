@@ -1,0 +1,169 @@
+\documentclass[aspectratio=169,10pt]{beamer}
+\usetheme{Madrid}
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage[italian]{babel}
+\usepackage{lmodern}
+\usepackage{booktabs}
+\usepackage{tabularx}
+\usepackage{array}
+\usepackage{xcolor}
+\usepackage{listings}
+
+\definecolor{navy}{HTML}{0F172A}
+\definecolor{academicblue}{HTML}{1D4ED8}
+\definecolor{tealaccent}{HTML}{0F766E}
+\definecolor{warmorange}{HTML}{C2410C}
+\definecolor{softbg}{HTML}{F1F5F9}
+
+\setbeamercolor{palette primary}{bg=navy,fg=white}
+\setbeamercolor{palette secondary}{bg=academicblue,fg=white}
+\setbeamercolor{palette tertiary}{bg=tealaccent,fg=white}
+\setbeamercolor{structure}{fg=academicblue}
+\setbeamercolor{frametitle}{bg=navy,fg=white}
+\setbeamercolor{title}{bg=navy,fg=white}
+\setbeamercolor{block title}{bg=academicblue,fg=white}
+\setbeamercolor{block body}{bg=softbg,fg=black}
+\setbeamercolor{block title example}{bg=tealaccent,fg=white}
+\setbeamercolor{block title alerted}{bg=warmorange,fg=white}
+\setbeamertemplate{navigation symbols}{}
+
+\lstset{
+    basicstyle=\ttfamily\scriptsize,
+    backgroundcolor=\color{softbg},
+    frame=single,
+    rulecolor=\color{navy!25},
+    breaklines=true,
+    columns=fullflexible
+}
+
+\title[04 TERRAFORM --- Lez. 01]{Lezione 01: Modulo 00: Guida Completa ai Comandi CLI di Terraform e alla Sintassi HCL Base}
+\subtitle{Corso Universitario --- 04 TERRAFORM}
+\author[Accademia LEARN]{Accademia LEARN}
+\institute[LEARN]{Materiale Didattico Ufficiale}
+\date{A.A. 2026/2027}
+
+\begin{document}
+
+\begin{frame}
+    \titlepage
+\end{frame}
+
+\begin{frame}{Agenda della Lezione 01}
+    \begin{enumerate}
+        \item 1. Perché Esiste Terraform? Il Disastro del "ClickOps" vs Infrastructure as Code
+        \item 2. Gli 8 Blocchi Fondamentali del Linguaggio HCL
+        \item 3. Tutti i Comandi della CLI \texttt{terraform} Spiegati
+    \end{enumerate}
+\end{frame}
+
+\begin{frame}[fragile,allowframebreaks]{Inquadramento e Obiettivi}
+\begin{exampleblock}{Nota Accademica}
+\textbf{Obiettivo del Modulo}: Capire perché l'\textbf{Infrastructure as Code (IaC)} ha sostituito la configurazione manuale dei server (\textit{ClickOps}), padroneggiare il ciclo di vita fondamentale in 5 passi di Terraform (**\texttt{Write} $\rightarrow$ \texttt{init} $\rightarrow$ \texttt{plan} $\rightarrow$ \texttt{apply} $\rightarrow$ \texttt{destroy}\textbf{) e imparare a leggere e scrivere tutti gli 8 blocchi fondamentali del linguaggio }HCL (HashiCorp Configuration Language)**.
+\end{exampleblock}
+\end{frame}
+
+\begin{frame}[fragile,allowframebreaks]{1. Perché Esiste Terraform? Il Disastro del "ClickOps" vs Infrastructure as Code}
+Immagina di dover creare un'architettura su AWS, Google Cloud o sul tuo data center: 1 rete VPC, 4 subnet, 3 regole firewall, 1 database PostgreSQL, 1 bucket S3 e 1 cluster Kubernetes.\par\smallskip
+\begin{itemize}
+  \item *\textit{Approccio Manuale (}ClickOps\textit{)}*: Entri nella console web col browser e clicchi 50 bottoni.
+  \item \textit{Problemi}: Nessuno sa esattamente cosa hai cliccato (zero Audit Trail / Code Review); se devi ricreare un ambiente di \texttt{Staging} identico a \texttt{Production}, sbagli sicuramente qualche spunta; se cancelli per errore una risorsa, ci vogliono ore per ricostruirla.
+  \item *\textit{Approccio Dichiarativo con Terraform (}Infrastructure as Code\textit{)}*: Scrivi in file \texttt{.tf} (versionati su Git e revisionati con Pull Request) \textbf{lo Stato Finale Desiderato} della tua infrastruttura. Terraform calcola automaticamente **la differenza (il \texttt{plan})** tra ciò che esiste già e ciò che hai scritto nel codice, e chiama le API per creare, modificare o eliminare solo ciò che serve!
+\end{itemize}
+\end{frame}
+
+\begin{frame}[fragile,allowframebreaks]{2. Gli 8 Blocchi Fondamentali del Linguaggio HCL}
+Ogni progetto Terraform è composto da uno o più file con estensione **\texttt{.tf}** nella stessa cartella (Terraform legge e unisce automaticamente tutti i file \texttt{.tf} presenti nella directory corrente). Per convenzione industriale, i file si dividono in:\par\smallskip
+\begin{itemize}
+  \item \texttt{versions.tf} (o \texttt{providers.tf})
+  \item \texttt{variables.tf}
+  \item \texttt{main.tf}
+  \item \texttt{outputs.tf}
+\end{itemize}
+Vediamo tutti gli \textbf{8 blocchi fondamentali di HCL} in un unico esempio commentato:\par\smallskip
+\begin{lstlisting}
+# ------------------------------------------------------------------------------
+# 1. Blocco TERRAFORM: Versione richiesta e quali Provider (Plugin) scaricare
+# ------------------------------------------------------------------------------
+terraform {
+  required_version = ">= 1.5.0"
+  required_providers {
+    docker = {
+      source  = "kreuzwerker/docker"
+      version = "~> 3.0"
+    }
+  }
+}
+
+# ------------------------------------------------------------------------------
+# 2. Blocco PROVIDER: Configura la connessione all'API bersaglio (Cloud / Docker)
+# ------------------------------------------------------------------------------
+# ...
+\end{lstlisting}
+\medskip\textbf{\textcolor{academicblue}{Differenza Chiave: \texttt{resource} vs \texttt{data}}}\par\smallskip
+\begin{itemize}
+  \item **\texttt{resource "tipo" "nome"}\textbf{: Dice a Terraform di }creare, modificare ed eliminare** quell'oggetto. Terraform ne diventa il proprietario nel file di stato.
+  \item **\texttt{data "tipo" "nome"} (\textit{Data Source})\textbf{: È }100\% in Sola Lettura (\texttt{Read-Only})*\textit{! Dice a Terraform: }"Questa cosa esiste già (è stata creata da un altro team o è un'immagine ufficiale); interrogala via API solo per leggerne l'ID o l'IP così posso usarla nel mio codice!"* (Si referenzia con \texttt{data.<tipo>.<nome>.<attributo>}).
+\end{itemize}
+\end{frame}
+
+\begin{frame}[fragile,allowframebreaks]{3. Tutti i Comandi della CLI \texttt{terraform} Spiegati}
+\medskip\textbf{\textcolor{academicblue}{3.1 Preparazione, Formattazione e Validazione}}\par\smallskip
+\par\vspace{4pt}
+{\scriptsize
+\begin{tabularx}{\textwidth}{>{\raggedright\arraybackslash}p{0.32\textwidth} >{\raggedright\arraybackslash}X}
+\toprule
+\textbf{Comando} & \textbf{Cosa fa e perché usarlo sempre} \\
+\midrule
+**\texttt{terraform init}** & \textbf{Il primo comando obbligatorio} in ogni nuovo progetto: legge il blocco \texttt{required\_providers}, scarica i binari dei plugin nella cartella \texttt{.terraform/}, crea il file \texttt{.terraform.lock.hcl} e inizializza il backend dello stato. \\
+**\texttt{terraform fmt -recursive}** & Formatta automaticamente tutti i tuoi file \texttt{.tf} secondo lo stile canonico ufficiale (allinea tutti i segni \texttt{=} e l'indentazione!). \\
+**\texttt{terraform validate}** & Controlla offline (senza chiamare alcuna API esterna) che la sintassi HCL, i tipi delle variabili e i riferimenti tra risorse siano tutti corretti. \\
+\bottomrule
+\end{tabularx}}
+\par\vspace{4pt}
+\medskip\textbf{\textcolor{academicblue}{3.2 Pianificazione ed Esecuzione (\texttt{plan}, \texttt{apply}, \texttt{destroy})}}\par\smallskip
+\par\vspace{4pt}
+{\scriptsize
+\begin{tabularx}{\textwidth}{>{\raggedright\arraybackslash}p{0.32\textwidth} >{\raggedright\arraybackslash}X}
+\toprule
+\textbf{Comando} & \textbf{Cosa fa} \\
+\midrule
+**\texttt{terraform plan}** & \textbf{Non modifica nulla!} Chiama le API in sola lettura per fare il refresh dello stato reale, lo confronta col tuo codice \texttt{.tf} e ti mostra l'anteprima esatta:<br>$\bullet$ **\texttt{+} Verde (\texttt{create})\textbf{: risorsa che verrà creata.<br>$\bullet$ }\texttt{\textasciitilde{}} Giallo (\texttt{update in-place})\textbf{: risorsa che verrà modificata senza spegnerla.<br>$\bullet$ }\texttt{-/+} Rosso/Verde (\texttt{replace})\textbf{: }Attenzione!\textbf{ La modifica richiede di }distruggere e ricreare** la risorsa! \\
+**\texttt{terraform plan -out=tfplan}** & Salva il piano calcolato in un file binario immutabile \texttt{tfplan}. \textbf{È lo standard in produzione/CI-CD} perché garantisce che il successivo \texttt{terraform apply tfplan} eseguirà \textit{esattamente} ciò che hai approvato nel plan! \\
+**\texttt{terraform apply}** & Calcola il plan, ti chiede conferma (\texttt{yes}) ed esegue le chiamate API per allineare l'infrastruttura reale al codice, aggiornando \texttt{terraform.tfstate}. \\
+**\texttt{terraform apply -replace="<risorsa>"}** & Forza la distruzione e ricreazione di una singola risorsa specifica che si è corrotta (sostituisce il vecchio comando deprecato \texttt{terraform taint}). \\
+**\texttt{terraform destroy}** & Calcola il grafo inverso delle dipendenze ed elimina ordinatamente tutte le risorse gestite da questo progetto. \\
+\bottomrule
+\end{tabularx}}
+\par\vspace{4pt}
+\medskip\textbf{\textcolor{academicblue}{3.3 Ispezione dello Stato e Debugging (\texttt{output}, \texttt{state}, \texttt{console}, \texttt{graph})}}\par\smallskip
+\par\vspace{4pt}
+{\scriptsize
+\begin{tabularx}{\textwidth}{>{\raggedright\arraybackslash}p{0.32\textwidth} >{\raggedright\arraybackslash}X}
+\toprule
+\textbf{Comando} & \textbf{Cosa fa} \\
+\midrule
+**\texttt{terraform output}** & Ristampa tutti gli \texttt{output} del progetto (usa \texttt{terraform output -raw <nome>} negli script Bash per ottenere il valore puro senza virgolette). \\
+**\texttt{terraform show}** & Mostra in formato leggibile l'intero stato attuale (\texttt{terraform.tfstate}) o il contenuto di un file \texttt{tfplan}. \\
+**\texttt{terraform state list}** & Elenca tutti gli indirizzi delle risorse attualmente registrate nel file di stato (es. \texttt{docker\_network.app\_net}). \\
+**\texttt{terraform state show <indirizzo>}** & Mostra tutti gli attributi reali (ID, IP, MAC, ARN) di una singola risorsa salvata nello stato. \\
+**\texttt{terraform console}** & Apre una shell interattiva (REPL) dove puoi testare al volo espressioni, variabili e funzioni Terraform (es. \texttt{cidrsubnet("10.0.0.0/16", 8, 1)}). \\
+\bottomrule
+\end{tabularx}}
+\par\vspace{4pt}
+\begin{exampleblock}{Nota Accademica}
+ \textbf{Prossimo Passo Pratico}: Vai nel **Lab 00 (\texttt{labs/lab00-workflow-base-e-hcl/README.md})** per provare con mano \texttt{init}, \texttt{fmt}, \texttt{validate}, \texttt{plan}, \texttt{apply} e vedere come Terraform ripara automaticamente una modifica manuale non autorizzata (\textit{Drift Detection})!
+\end{exampleblock}
+\end{frame}
+
+\begin{frame}{Riepilogo e Prossimi Passi}
+    \begin{exampleblock}{Metodo di Studio Universitario}
+        \begin{enumerate}
+            \item Rileggi la \textbf{Dispensa PDF} completa e gli appunti Markdown del capitolo.
+            \item Esegui i laboratori pratici nella cartella \texttt{labs/} del corso.
+            \item Mettiti alla prova con i quesiti in \texttt{exam\_prep/} (se presenti) e consulta i testi in \texttt{BOOKS\_FREE\_PDF/}.
+        \end{enumerate}
+    \end{exampleblock}
+\end{frame}
+
+\end{document}

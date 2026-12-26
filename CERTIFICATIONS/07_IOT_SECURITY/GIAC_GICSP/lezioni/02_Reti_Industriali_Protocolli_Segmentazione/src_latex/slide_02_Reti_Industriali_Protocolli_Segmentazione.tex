@@ -1,0 +1,231 @@
+\documentclass[aspectratio=169,10pt]{beamer}
+\usetheme{Madrid}
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage[italian]{babel}
+\usepackage{lmodern}
+\usepackage{booktabs}
+\usepackage{tabularx}
+\usepackage{array}
+\usepackage{xcolor}
+\usepackage{listings}
+
+\definecolor{navy}{HTML}{0F172A}
+\definecolor{academicblue}{HTML}{1D4ED8}
+\definecolor{tealaccent}{HTML}{0F766E}
+\definecolor{warmorange}{HTML}{C2410C}
+\definecolor{softbg}{HTML}{F1F5F9}
+
+\setbeamercolor{palette primary}{bg=navy,fg=white}
+\setbeamercolor{palette secondary}{bg=academicblue,fg=white}
+\setbeamercolor{palette tertiary}{bg=tealaccent,fg=white}
+\setbeamercolor{structure}{fg=academicblue}
+\setbeamercolor{frametitle}{bg=navy,fg=white}
+\setbeamercolor{title}{bg=navy,fg=white}
+\setbeamercolor{block title}{bg=academicblue,fg=white}
+\setbeamercolor{block body}{bg=softbg,fg=black}
+\setbeamercolor{block title example}{bg=tealaccent,fg=white}
+\setbeamercolor{block title alerted}{bg=warmorange,fg=white}
+\setbeamertemplate{navigation symbols}{}
+
+\lstset{
+    basicstyle=\ttfamily\scriptsize,
+    backgroundcolor=\color{softbg},
+    frame=single,
+    rulecolor=\color{navy!25},
+    breaklines=true,
+    columns=fullflexible
+}
+
+\title[GIAC GICSP --- Lez. 02]{Lezione 02: Modulo 02 --- Architettura di Rete Industriale, Protocolli \& Segmentazione}
+\subtitle{Corso Universitario --- GIAC GICSP}
+\author[Accademia LEARN]{Accademia LEARN}
+\institute[LEARN]{Materiale Didattico Ufficiale}
+\date{A.A. 2026/2027}
+
+\begin{document}
+
+\begin{frame}
+    \titlepage
+\end{frame}
+
+\begin{frame}{Agenda della Lezione 02}
+    \begin{enumerate}
+        \item 1. Comunicazioni Seriali Industriali: RS-232 vs RS-485
+        \item 2. Protocolli Industriali Fondamentali
+        \item 3. Tabella Comparativa Rapida dei Protocolli
+        \item 4. Segmentazione Avanzata: IDMZ e Data Diodes
+        \item 5. Monitoraggio Passivo e Comandi CLI Operativi
+    \end{enumerate}
+\end{frame}
+
+\begin{frame}[fragile,allowframebreaks]{Inquadramento e Obiettivi}
+Questo modulo affronta i livelli fisici e applicativi delle reti OT: interfacce seriali (\textbf{RS-232/485}), protocolli industriali (\textbf{Modbus RTU/TCP, DNP3, Profinet, OPC-UA, BACnet}), progettazione della \textbf{IDMZ (Industrial DMZ)}, \textbf{Data Diodes} e monitoraggio passivo.\par\smallskip
+\end{frame}
+
+\begin{frame}[fragile,allowframebreaks]{1. Comunicazioni Seriali Industriali: RS-232 vs RS-485}
+Molti impianti utilizzano ancora bus seriali ai Livelli 0 e 1, spesso convertiti su Ethernet tramite \textbf{Serial-to-Ethernet Gateway} (punti critici da proteggere).\par\smallskip
+\par\vspace{4pt}
+{\scriptsize
+\begin{tabularx}{\textwidth}{>{\raggedright\arraybackslash}p{0.24\textwidth} >{\raggedright\arraybackslash}p{0.28\textwidth} >{\raggedright\arraybackslash}X}
+\toprule
+\textbf{Parametro} & \textbf{RS-232} & \textbf{RS-485 (TIA/EIA-485)} \\
+\midrule
+\textbf{Topologia} & Point-to-Point (1 trasmettitore, 1 ricevitore) & \textbf{Multi-drop / Bus} (fino a 32 unità standard, estendibile con repeater) \\
+\textbf{Segnalazione} & Single-ended (riferita a massa) & \textbf{Differenziale} (coppia intrecciata A/B: elevata immunità ai disturbi EMI) \\
+\textbf{Distanza Massima} & \textasciitilde{}15 metri (50 ft) & Fino a \textbf{1.200 metri} (4.000 ft) a bassi baud rate \\
+\textbf{Modalità} & Full-Duplex & Half-Duplex (2 fili) o Full-Duplex (4 fili) \\
+\textbf{Sicurezza Nativa} & Nessuna (in chiaro, nessuna autenticazione) & Nessuna (in chiaro, vulnerabile a tap fisico sul bus) \\
+\bottomrule
+\end{tabularx}}
+\par\vspace{4pt}
+\begin{exampleblock}{Nota Accademica}
+\textbf{Trappola d'esame}: I convertitori Serial-to-Ethernet (es. Moxa NPort) spesso espongono una porta TCP raw (es. 4001) o un'interfaccia web con credenziali di default. Se posizionati senza firewall, consentono a un host in rete Ethernet di inviare comandi seriali non autenticati direttamente a un RTU/PLC legacy.
+\end{exampleblock}
+\end{frame}
+
+\begin{frame}[fragile,allowframebreaks]{2. Protocolli Industriali Fondamentali}
+La maggior parte dei protocolli OT storici è stata progettata per affidabilità e semplicità, \textbf{senza autenticazione né cifratura}.\par\smallskip
+\medskip\textbf{\textcolor{academicblue}{2.1 Modbus (RTU / ASCII / TCP)}}\par\smallskip
+\begin{itemize}
+  \item \textbf{Porta standard}: \textbf{TCP/502} (Modbus TCP).
+  \item \textbf{Architettura}: Client/Server (storicamente Master/Slave). Il client invia richieste; il server (PLC/RTU) risponde.
+  \item \textbf{Modello Dati (4 tabelle)}: 1. \textit{Coils} (0xxxx): 1 bit, Read/Write (uscite digitali). 2. \textit{Discrete Inputs} (1xxxx): 1 bit, Read-Only (ingressi digitali). 3. \textit{Input Registers} (3xxxx): 16 bit, Read-Only (ingressi analogici). 4. \textit{Holding Registers} (4xxxx): 16 bit, Read/Write (setpoint, parametri).
+  \item \textbf{Struttura Frame Modbus TCP (MBAP Header + PDU)}:
+\end{itemize}
+\begin{lstlisting}
+  +----------------+-------------+--------+---------+---------------+--------------+
+  | Transaction ID | Protocol ID | Length | Unit ID | Function Code | Data Payload |
+  |    (2 byte)    |  (0x0000)   | (2 B)  | (1 B)   |    (1 byte)   |   (N byte)   |
+  +----------------+-------------+--------+---------+---------------+--------------+
+  |<----------------- MBAP Header (7 byte) -------->|<--------- PDU -------------->|
+\end{lstlisting}
+\begin{itemize}
+  \item \textbf{Function Codes (FC) Critici da Monitorare}:
+  \item \texttt{FC 01} (Read Coils), \texttt{FC 02} (Read Discrete Inputs), \texttt{FC 03} (Read Holding Registers), \texttt{FC 04} (Read Input Registers) -> \textbf{Sola lettura}.
+  \item \texttt{FC 05} (Write Single Coil), \texttt{FC 06} (Write Single Register), \texttt{FC 15 / 0x0F} (Write Multiple Coils), \texttt{FC 16 / 0x10} (Write Multiple Registers) -> \textbf{Scrittura critica} (modifica fisica del processo).
+  \item \texttt{FC 08} (Diagnostics) e \texttt{FC 43} (Read Device Identification) -> spesso usati in ricognizione.
+  \item \textbf{Sicurezza}: Modbus TCP standard è \textbf{in chiaro e privo di autenticazione}. Esiste l'estensione \textbf{Modbus/TCP Security (TCP/802)} basata su TLS 1.2+ con autenticazione mutua X.509, ma la diffusione sul campo è ancora limitata.
+\end{itemize}
+\medskip\textbf{\textcolor{academicblue}{2.2 DNP3 (Distributed Network Protocol v3 --- IEEE 1815)}}\par\smallskip
+\begin{itemize}
+  \item \textbf{Settore tipico}: Reti elettriche (SCADA/sottostazioni), acqua e gas (soprattutto Nord America).
+  \item \textbf{Porta standard}: \textbf{TCP/UDP 20000}.
+  \item \textbf{Caratteristiche distintive}:
+  \item Supporta \textbf{Unsolicited Responses} (l'Outstation/RTU può inviare allarmi al Master senza attendere polling).
+  \item Supporta \textbf{Time Synchronization} e buffering degli eventi con timestamp preciso (fondamentale per l'analisi \textit{Sequence of Events} in sottostazione).
+  \item Operazione sicura in due fasi per comandi critici: \textbf{Select-Before-Operate (SBO)} (\texttt{FC 03 Select} seguito da \texttt{FC 04 Operate}), alternativa a \texttt{Direct Operate} (\texttt{FC 05}).
+  \item \textbf{Sicurezza}: \textbf{DNP3 Secure Authentication (SAv5 / SAv6)} utilizza HMAC challenge-response (autenticazione a livello applicativo, non cifratura) per proteggere i comandi critici. Per la confidenzialità si incapsula su TLS (TCP/19999) o tunnel VPN IPSec.
+\end{itemize}
+\medskip\textbf{\textcolor{academicblue}{2.3 Profinet (PROFINET IO)}}\par\smallskip
+\begin{itemize}
+  \item \textbf{Settore tipico}: Automazione manifatturiera e di fabbrica (molto diffuso con Siemens).
+  \item \textbf{Architettura}: Basato su Ethernet standard con profili real-time:
+  \item \textbf{PROFINET NRT} (Non-Real-Time): TCP/UDP IP standard per configurazione e diagnostica (es. UDP/34964).
+  \item \textbf{PROFINET RT} (Real-Time): bypassa lo stack TCP/IP operando direttamente a \textbf{Layer 2} con **EtherType \texttt{0x8892}** e VLAN priority tagging (802.1Q) per latenze di 1--10 ms.
+  \item \textbf{PROFINET IRT} (Isochronous Real-Time): richiede switch hardware dedicati per sincronizzazione sub-millisecondo (< 1 ms, es. motion control).
+  \item \textbf{Protocollo ausiliario}: \textbf{DCP (Discovery and Configuration Protocol)} a Layer 2 per assegnare nomi e IP ai dispositivi (privo di autenticazione -> rischio di spoofing/riconfigurazione se il Layer 2 non è segregato).
+\end{itemize}
+\medskip\textbf{\textcolor{academicblue}{2.4 OPC Classic vs OPC-UA (Unified Architecture --- IEC 62541)}}\par\smallskip
+\begin{itemize}
+  \item \textbf{OPC Classic (OPC DA/HDA/A\&E)}: basato su \textbf{Microsoft DCOM/RPC}. Estremamente difficile da proteggere con firewall perché apre dinamicamente porte effimere alte (TCP 135 + range 49152--65535) ed è vincolato a Windows.
+  \item \textbf{OPC-UA}: moderno, multipiattaforma (Linux/Windows/embedded), usa \textbf{una singola porta TCP} (default \textbf{TCP/4840}).
+  \item \textbf{Sicurezza nativa}: supporta certificati \textbf{X.509} per autenticazione applicativa mutua, modalità \texttt{Sign} e \texttt{SignAndEncrypt} (es. profilo \texttt{Basic256Sha256} o \texttt{Aes128\_Sha256\_RsaOaep}).
+  \item \textbf{Attenzione}: OPC-UA consente anche la modalità \texttt{SecurityPolicy: None}, che va disabilitata in produzione.
+\end{itemize}
+\medskip\textbf{\textcolor{academicblue}{2.5 BACnet (Building Automation and Control Networks)}}\par\smallskip
+\begin{itemize}
+  \item \textbf{Settore tipico}: BMS (Building Management Systems --- HVAC, illuminazione, controllo accessi, antincendio).
+  \item \textbf{Porta standard}: \textbf{UDP/47808} (\texttt{0xBAC0}) per BACnet/IP.
+  \item \textbf{Sicurezza}: BACnet/IP storico è privo di cifratura e autenticazione; spesso usa broadcast UDP (\texttt{Who-Is} / \texttt{I-Am}). La versione moderna \textbf{BACnet/SC (Secure Connect)} introduce TLS 1.3 su WebSockets con PKI X.509.
+\end{itemize}
+\end{frame}
+
+\begin{frame}[fragile,allowframebreaks]{3. Tabella Comparativa Rapida dei Protocolli}
+\par\vspace{4pt}
+{\scriptsize
+\begin{tabularx}{\textwidth}{>{\raggedright\arraybackslash}p{0.16\textwidth} >{\raggedright\arraybackslash}X >{\raggedright\arraybackslash}X >{\raggedright\arraybackslash}X >{\raggedright\arraybackslash}X}
+\toprule
+\textbf{Protocollo} & \textbf{Porta / Layer} & \textbf{Settore Principale} & \textbf{Sicurezza Nativa} & \textbf{Controllo Compensativo Tipico} \\
+\midrule
+\textbf{Modbus TCP} & TCP/502 (TLS: 802) & Trasversale (PLC/RTU) & Nessuna (in chiaro) & Firewall DPI (blocco FC scrittura da IP non autorizzati) \\
+\textbf{DNP3} & TCP/UDP 20000 & Energia, Acqua/Gas & SAv5/v6 (HMAC), TLS (19999) & VPN IPSec tra sottostazione e centro controllo + SBO \\
+\textbf{Profinet} & Layer 2 (\texttt{0x8892}), UDP/34964 & Manifatturiero & Minima (Class 1/2/3 recenti) & Segregazione VLAN/L2, Port Security (802.1X/MAC binding) \\
+\textbf{OPC-UA} & TCP/4840 & Scambio dati L2/L3/L4 & Forte (X.509 + TLS/Sign\&Encrypt) & Disabilitare policy \texttt{None}, gestire PKI dedicata \\
+\textbf{BACnet/IP} & UDP/47808 & Building Automation & Nessuna (BACnet/SC usa TLS 1.3) & VLAN BMS isolata dalla rete corporate e OT critica \\
+\bottomrule
+\end{tabularx}}
+\par\vspace{4pt}
+\end{frame}
+
+\begin{frame}[fragile,allowframebreaks]{4. Segmentazione Avanzata: IDMZ e Data Diodes}
+\medskip\textbf{\textcolor{academicblue}{4.1 Architettura IDMZ (Industrial DMZ --- Purdue Level 3.5)}}\par\smallskip
+La IDMZ agisce come zona cuscinetto (\textbf{buffer zone}) tra IT (Livello 4) e OT (Livello 3). \textbf{Nessun pacchetto può attraversare direttamente entrambi i firewall} (no pass-through).\par\smallskip
+\begin{lstlisting}
+  [ Livello 4: IT ] ---> [ Firewall Esterno (IT) ] ---> [ IDMZ (Liv. 3.5) ]
+                                                        | - Historian Mirror (Push/Pull)
+                                                        | - Patch Staging Server
+                                                        | - Remote Access Jump Host
+                                                        | - AV Update Relay
+  [ Livello 3: OT ] <--- [ Firewall Interno (OT) ] <----+
+\end{lstlisting}
+\textbf{Principio chiave (Dual-Homed Firewall vs Dual-Firewall)}: in ambienti critici si preferiscono \textbf{due firewall distinti} (spesso di vendor diversi per evitare vulnerabilità comuni) che separano IT-IDMZ e IDMZ-OT.\par\smallskip
+\medskip\textbf{\textcolor{academicblue}{4.2 Data Diodes (Unidirectional Security Gateways)}}\par\smallskip
+Un \textbf{Data Diode} è un dispositivo hardware che garantisce fisicamente il flusso dati in \textbf{una sola direzione} (es. da OT Livello 3 verso IT Livello 4):\par\smallskip
+\begin{itemize}
+  \item \textbf{Meccanismo fisico}: il lato sorgente (OT) contiene solo un \textbf{LED/Laser trasmettitore (TX)}; il lato destinazione (IT) contiene solo un \textbf{fotodiodo ricevitore (RX)}. Non esiste alcun percorso fisico di ritorno (impossibile stabilire TCP 3-way handshake nativo).
+  \item \textbf{Funzionamento applicativo}: richiede due server proxy (uno sul lato OT che incapsula i dati su UDP con Forward Error Correction, e uno sul lato IT che ricostruisce il flusso per l'Historian aziendale o il SIEM).
+  \item \textbf{Quando usarlo}: invio di telemetria, log SIEM o replica Historian da reti ad altissima criticità (centrali nucleari, raffinerie, reti di trasmissione) verso la rete corporate.
+\end{itemize}
+\begin{exampleblock}{Nota Accademica}
+\textbf{Trappola d'esame}: Un Data Diode hardware garantisce l'impossibilità fisica di attacchi di ritorno dalla rete IT alla rete OT, ma \textbf{non} ispeziona i contenuti in uscita e \textbf{non} può essere usato direttamente per protocolli che richiedono ACK bidirezionali (come TCP puro o Modbus richiesta/risposta) senza appositi proxy applicativi ai due estremi.
+\end{exampleblock}
+\end{frame}
+
+\begin{frame}[fragile,allowframebreaks]{5. Monitoraggio Passivo e Comandi CLI Operativi}
+In OT il monitoraggio di rete deve essere \textbf{passivo} tramite \textbf{Network TAP} (preferito per zero impatto e cattura di errori fisici) o \textbf{SPAN / Mirror Port} su switch gestiti.\par\smallskip
+\medskip\textbf{\textcolor{academicblue}{Comandi \texttt{tcpdump} e \texttt{tshark} per Analisi ICS}}\par\smallskip
+\begin{lstlisting}
+# 1. Cattura passiva di traffico Modbus TCP su interfaccia collegata a TAP/SPAN
+sudo tcpdump -i eth1 -nn -s 0 'tcp port 502' -w /tmp/modbus_baseline.pcap
+
+# 2. Analisi con tshark: estrazione di IP sorgente, destinazione e Modbus Function Code
+tshark -r /tmp/modbus_baseline.pcap -Y "modbus" \
+  -T fields -e frame.time_relative -e ip.src -e ip.dst -e modbus.func_code -e modbus.reference_num
+
+# 3. Individuare esclusivamente comandi di SCRITTURA Modbus (FC 05, 06, 15, 16)
+tshark -r /tmp/modbus_baseline.pcap \
+  -Y "modbus.func_code in {5 6 15 16}" \
+  -T fields -e ip.src -e ip.dst -e modbus.func_code
+
+# 4. Verifica di eventuali pacchetti DNP3 con comandi Operate/Direct Operate
+tshark -r /tmp/dnp3_capture.pcap -Y "dnp3.al.func == 4 || dnp3.al.func == 5" \
+  -T fields -e ip.src -e ip.dst -e dnp3.al.func
+\end{lstlisting}
+\medskip\textbf{\textcolor{academicblue}{Regola IDS Passiva (Suricata / Snort) --- Concetto di Baseline}}\par\smallskip
+Un IDS industriale (es. Nozomi, Claroty, Dragos, Zeek/Suricata) segnala deviazioni dalla baseline, come un IP non autorizzato (es. una workstation diversa dall'HMI) che tenta una scrittura Modbus:\par\smallskip
+\begin{lstlisting}
+alert tcp !$AUTHORIZED_HMI any -> $PLC_NET 502 (
+    msg:"ICS-ALERT: Unauthorized Modbus Write Single Register (FC 06)";
+    flow:to_server,established;
+    content:"|00 00|"; offset:2; depth:2;
+    content:"|06|"; offset:7; depth:1;
+    sid:1005021; rev:1;
+)
+\end{lstlisting}
+\begin{exampleblock}{Nota Accademica}
+\textbf{Trappola d'esame}: Collegare un IPS in modalità \textbf{inline blocking} tra un HMI e un PLC critico è generalmente \textbf{sconsigliato} in OT: un falso positivo potrebbe bloccare un comando di emergenza o interrompere il loop di controllo causando un arresto impianto (trip). Preferire sempre \textbf{IDS passivo su TAP} con alerting al SOC OT.
+\end{exampleblock}
+\end{frame}
+
+\begin{frame}{Riepilogo e Prossimi Passi}
+    \begin{exampleblock}{Metodo di Studio Universitario}
+        \begin{enumerate}
+            \item Rileggi la \textbf{Dispensa PDF} completa e gli appunti Markdown del capitolo.
+            \item Esegui i laboratori pratici nella cartella \texttt{labs/} del corso.
+            \item Mettiti alla prova con i quesiti in \texttt{exam\_prep/} (se presenti) e consulta i testi in \texttt{BOOKS\_FREE\_PDF/}.
+        \end{enumerate}
+    \end{exampleblock}
+\end{frame}
+
+\end{document}

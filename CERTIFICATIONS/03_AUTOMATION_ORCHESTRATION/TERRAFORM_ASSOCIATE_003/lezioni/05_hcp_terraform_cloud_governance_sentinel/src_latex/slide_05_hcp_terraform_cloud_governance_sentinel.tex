@@ -1,0 +1,339 @@
+\documentclass[aspectratio=169,10pt]{beamer}
+\usetheme{Madrid}
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage[italian]{babel}
+\usepackage{lmodern}
+\usepackage{booktabs}
+\usepackage{tabularx}
+\usepackage{array}
+\usepackage{xcolor}
+\usepackage{listings}
+
+\definecolor{navy}{HTML}{0F172A}
+\definecolor{academicblue}{HTML}{1D4ED8}
+\definecolor{tealaccent}{HTML}{0F766E}
+\definecolor{warmorange}{HTML}{C2410C}
+\definecolor{softbg}{HTML}{F1F5F9}
+
+\setbeamercolor{palette primary}{bg=navy,fg=white}
+\setbeamercolor{palette secondary}{bg=academicblue,fg=white}
+\setbeamercolor{palette tertiary}{bg=tealaccent,fg=white}
+\setbeamercolor{structure}{fg=academicblue}
+\setbeamercolor{frametitle}{bg=navy,fg=white}
+\setbeamercolor{title}{bg=navy,fg=white}
+\setbeamercolor{block title}{bg=academicblue,fg=white}
+\setbeamercolor{block body}{bg=softbg,fg=black}
+\setbeamercolor{block title example}{bg=tealaccent,fg=white}
+\setbeamercolor{block title alerted}{bg=warmorange,fg=white}
+\setbeamertemplate{navigation symbols}{}
+
+\lstset{
+    basicstyle=\ttfamily\scriptsize,
+    backgroundcolor=\color{softbg},
+    frame=single,
+    rulecolor=\color{navy!25},
+    breaklines=true,
+    columns=fullflexible
+}
+
+\title[TERRAFORM ASSOCIATE 003 --- Lez. 05]{Lezione 05: Capitolo 05 --- HCP Terraform (Terraform Cloud), Governance, Sentinel e OPA}
+\subtitle{Corso Universitario --- TERRAFORM ASSOCIATE 003}
+\author[Accademia LEARN]{Accademia LEARN}
+\institute[LEARN]{Materiale Didattico Ufficiale}
+\date{A.A. 2026/2027}
+
+\begin{document}
+
+\begin{frame}
+    \titlepage
+\end{frame}
+
+\begin{frame}{Agenda della Lezione 05}
+    \begin{enumerate}
+        \item 1. Terraform Community Edition vs HCP Terraform vs Terraform Enterprise
+        \item 2. Modalità di Esecuzione (Execution Modes) in HCP Terraform
+        \item 3. I 3 Workflow di HCP Terraform
+        \item 4. HCP Terraform Workspaces vs CLI Workspaces (DOMANDA CLASSICA D'ESAME!)
+        \item 5. Gestione Variabili, Variable Sets, Private Registry e Funzionalità Avanzate
+        \item 6. Policy as Code: Sentinel e OPA (Open Policy Agent)
+        \item 7. Governance, RBAC, Autenticazione e Piani HCP Terraform
+        \item 8. Trappole d'Esame (Exam Traps --- Dominio 9)
+    \end{enumerate}
+\end{frame}
+
+\begin{frame}[fragile,allowframebreaks]{Inquadramento e Obiettivi}
+\begin{exampleblock}{Nota Accademica}
+\textbf{Dominio Ufficiale Coperto:}\\ - \textbf{Dominio 9:} Understand Terraform Cloud (HCP Terraform) capabilities
+\end{exampleblock}
+\begin{exampleblock}{Nota Accademica}
+\textbf{Nota Terminologica:} HashiCorp ha rinominato \textbf{Terraform Cloud} in \textbf{HCP Terraform}. Nell'esame 003 potresti incontrare entrambi i nomi (spesso ancora "Terraform Cloud"): si riferiscono alla stessa piattaforma SaaS gestita da HashiCorp (\texttt{app.terraform.io}).
+\end{exampleblock}
+\end{frame}
+
+\begin{frame}[fragile,allowframebreaks]{1. Terraform Community Edition vs HCP Terraform vs Terraform Enterprise}
+\par\vspace{4pt}
+{\scriptsize
+\begin{tabularx}{\textwidth}{>{\raggedright\arraybackslash}p{0.20\textwidth} >{\raggedright\arraybackslash}p{0.22\textwidth} >{\raggedright\arraybackslash}p{0.24\textwidth} >{\raggedright\arraybackslash}X}
+\toprule
+\textbf{Caratteristica} & \textbf{Terraform Community Edition (CLI / OSS)} & \textbf{HCP Terraform (ex Terraform Cloud)} & \textbf{Terraform Enterprise (TFE)} \\
+\midrule
+\textbf{Deployment} & Binario CLI eseguito localmente o nella propria CI & \textbf{SaaS gestito} da HashiCorp (\texttt{app.terraform.io}) & \textbf{Self-hosted} (installato nei propri datacenter, VPC privata o air-gapped) \\
+\textbf{State Management} & Locale o backend configurato manualmente (S3, GCS, ecc.) & \textbf{Remote State \& Locking gestiti}, versionati e cifrati nativamente & Come HCP Terraform, ma storage completamente on-prem / proprio cloud \\
+\textbf{Esecuzione} & Solo locale / propria CI & \textbf{Remote Execution} (worker HashiCorp), Local o \textbf{HCP Agents} & Remote Execution su propri nodi / cluster Kubernetes / Agents \\
+\textbf{Collaborazione \& RBAC} & Nessuno nativo (delegato a Git + IAM) & Organizzazioni, Progetti, Teams, RBAC, UI Web, Cronologia Run & Tutto HCP Terraform + limiti personalizzabili, clustering HA, audit log completi \\
+\textbf{Governance \& Policy} & Nessuno nativo & \textbf{Sentinel}, \textbf{OPA}, Cost Estimation, Drift Detection, Run Tasks & Tutto HCP Terraform + compliance stringenti (banche, difesa, dati sovrani) \\
+\textbf{Private Registry} & No (richiede server esterno) & \textbf{Incluso} (moduli e provider privati) & \textbf{Incluso} (privato nella propria rete) \\
+\bottomrule
+\end{tabularx}}
+\par\vspace{4pt}
+\end{frame}
+
+\begin{frame}[fragile,allowframebreaks]{2. Modalità di Esecuzione (Execution Modes) in HCP Terraform}
+Ogni workspace in HCP Terraform può essere configurato con una di \textbf{3 modalità di esecuzione}:\par\smallskip
+\begin{enumerate}
+  \item \textbf{Remote Execution (Default):} I \texttt{plan} e gli \texttt{apply} vengono eseguiti su \textbf{ambienti Linux effimeri e isolati gestiti da HCP Terraform}. I log vengono mostrati in streaming sia sulla Web UI che sul terminale CLI locale.
+  \item \textbf{Local Execution:} HCP Terraform viene usato \textbf{solo per archiviare e bloccare lo state file remoto} (come un backend S3 avanzato), mentre \texttt{plan} e \texttt{apply} girano fisicamente sulla macchina dello sviluppatore o sul runner CI. \textit{(Nota: in modalità Local non si possono usare Sentinel/OPA remoti né Cost Estimation).}
+  \item \textbf{Agent Execution (HCP Terraform Agents):} Le esecuzioni girano su \textbf{agent leggeri self-hosted} installati dentro la rete privata aziendale (VPC privata, on-premise) che eseguono polling sicuro in uscita verso HCP Terraform. Permette di gestire risorse interne \textbf{non esposte su Internet} senza aprire porte firewall in ingresso!
+\end{enumerate}
+\end{frame}
+
+\begin{frame}[fragile,allowframebreaks]{3. I 3 Workflow di HCP Terraform}
+HCP Terraform supporta tre modalità operative per avviare i run (\texttt{plan}/\texttt{apply}):\par\smallskip
+\medskip\textbf{\textcolor{academicblue}{3.1 VCS-Driven Workflow (Il più usato nei team!)}}\par\smallskip
+Colleghi un workspace a un repository Git (GitHub, GitLab, Bitbucket, Azure DevOps):\par\smallskip
+\begin{itemize}
+  \item \textbf{Pull Request -> Speculative Plan:} Quando apri una PR, HCP Terraform esegue automaticamente un \textbf{Speculative Plan} (un \texttt{plan} in sola lettura che \textbf{non può mai essere applicato} e non modifica lo state) e posta il risultato come check sulla PR per la code review.
+  \item \textbf{Merge sul branch principale -> Run effettivo:} Quando la PR viene approvata e mergiata, HCP Terraform avvia automaticamente un nuovo \texttt{plan} e (a seconda dell'impostazione del workspace) attende conferma manuale sulla UI (\textbf{Manual Apply}) oppure applica automaticamente (\textbf{Auto Apply}).
+\end{itemize}
+\medskip\textbf{\textcolor{academicblue}{3.2 CLI-Driven Workflow (Blocco \texttt{cloud})}}\par\smallskip
+Consente di continuare a usare i comandi locali (\texttt{terraform plan}, \texttt{terraform apply}) eseguendoli in remoto su HCP Terraform:\par\smallskip
+\begin{lstlisting}
+# backend.tf
+terraform {
+  cloud {
+    organization = "acme-corp"
+
+    workspaces {
+      # Opzione A: collega un singolo workspace specifico
+      name = "payments-prod"
+
+      # Opzione B (alternativa a `name`): collega un gruppo di workspace tramite tag
+      # tags = ["app:payments", "region:eu"]
+    }
+  }
+}
+\end{lstlisting}
+Per autenticarsi dalla CLI verso HCP Terraform:\par\smallskip
+\begin{lstlisting}
+# Apre il browser per generare un API token e lo salva in ~/.terraform.d/credentials.tfrc.json
+terraform login
+
+# Inizializza la connessione al workspace remoto (e migra lo state se presente)
+terraform init
+\end{lstlisting}
+\begin{exampleblock}{Nota Accademica}
+\textbf{Nota:} Il blocco \texttt{cloud \{ ... \}} sostituisce il vecchio \texttt{backend "remote" \{ ... \}} (ancora supportato ma legacy) e non può coesistere con un altro blocco \texttt{backend}.
+\end{exampleblock}
+\medskip\textbf{\textcolor{academicblue}{3.3 API-Driven Workflow}}\par\smallskip
+Utilizza le \textbf{REST API di HCP Terraform} per caricare archivi di configurazione e orchestrare run da pipeline CI/CD esistenti (Jenkins, GitHub Actions, GitLab CI, CircleCI) o portali interni self-service.\par\smallskip
+\end{frame}
+
+\begin{frame}[fragile,allowframebreaks]{4. HCP Terraform Workspaces vs CLI Workspaces (DOMANDA CLASSICA D'ESAME!)}
+Questa è una delle distinzioni più importanti dell'intero esame Terraform Associate (003):\par\smallskip
+\par\vspace{4pt}
+{\scriptsize
+\begin{tabularx}{\textwidth}{>{\raggedright\arraybackslash}p{0.24\textwidth} >{\raggedright\arraybackslash}p{0.28\textwidth} >{\raggedright\arraybackslash}X}
+\toprule
+\textbf{Aspetto} & \textbf{CLI Workspaces (\texttt{terraform workspace ...})} & \textbf{HCP Terraform Workspaces} \\
+\midrule
+\textbf{Cosa sono} & Più state file alternativi associati alla \textbf{stessa directory locale / backend}. & \textbf{Unità complete e indipendenti} di gestione infrastrutturale nella piattaforma SaaS. \\
+\textbf{Variabili \& Credenziali} & Condivise nella stessa directory locale (alto rischio di mischiare \texttt{dev} e \texttt{prod}). & \textbf{Isolate per workspace} (o condivise in modo controllato tramite \textbf{Variable Sets}). \\
+\textbf{RBAC / Permessi} & Nessun controllo accessi granulare per workspace. & \textbf{RBAC completo} per team/utente (Read, Plan, Write, Admin) per singolo workspace o Project. \\
+\textbf{Connessione VCS} & Nessuna (gestita manualmente via Git locale). & Ogni workspace può puntare a un \textbf{repository, branch e working directory} diversi. \\
+\textbf{Cronologia \& Audit} & Solo ultimo state + \texttt{.backup} locale. & \textbf{Cronologia completa} di ogni Run, log, diff dello state e utente che ha approvato. \\
+\textbf{Consigliati per separare Dev/Staging/Prod?} & \textbf{NO} (sconsigliato da HashiCorp per isolamento forte). & \textbf{SÌ} (pattern ufficiale raccomandato: un workspace per ambiente/componente). \\
+\bottomrule
+\end{tabularx}}
+\par\vspace{4pt}
+\end{frame}
+
+\begin{frame}[fragile,allowframebreaks]{5. Gestione Variabili, Variable Sets, Private Registry e Funzionalità Avanzate}
+\medskip\textbf{\textcolor{academicblue}{5.1 Variabili e Variable Sets in HCP Terraform}}\par\smallskip
+In HCP Terraform esistono due categorie di variabili configurabili per workspace:\par\smallskip
+\begin{enumerate}
+  \item \textbf{Terraform Variables:} Valorizzano i blocchi \texttt{variable "..." \{\}} nel codice HCL (equivalenti a \texttt{-var} o \texttt{.tfvars}).
+  \item \textbf{Environment Variables:} Iniettate nell'ambiente shell del runner (es. \texttt{AWS\_ACCESS\_KEY\_ID}, \texttt{AWS\_SECRET\_ACCESS\_KEY}, \texttt{TF\_LOG}, \texttt{CONFIRM\_DESTROY=1}).
+\end{enumerate}
+\begin{itemize}
+  \item \textbf{Sensitive Variables (Write-Only):} Una volta marcata \texttt{Sensitive} nella UI di HCP Terraform, il valore viene \textbf{cifrato a riposo} e diventa \textbf{write-only}: nessuno (neanche gli admin) può rileggerlo nella UI o via API; può solo essere sovrascritto o eliminato!
+  \item \textbf{Variable Sets:} Consentono di definire un insieme di variabili (es. credenziali AWS di un account o tag aziendali) una sola volta a livello di \textbf{Organization} e applicarlo automaticamente a \textbf{tutti i workspace} o a specifici \textbf{Projects/Workspaces}, evitando duplicazioni.
+  \item \textbf{Dynamic Provider Credentials (OIDC):} HCP Terraform può autenticarsi dinamicamente verso AWS, Azure, GCP e Vault tramite \textbf{Workload Identity / OIDC} con token a breve scadenza, eliminando completamente le chiavi statiche!
+\end{itemize}
+\medskip\textbf{\textcolor{academicblue}{5.2 Private Registry \& No-Code Provisioning}}\par\smallskip
+\begin{itemize}
+  \item \textbf{Private Registry:} Permette all'organizzazione di pubblicare \textbf{moduli privati} (collegati a repo Git versionati con tag semver \texttt{v1.0.0}) e \textbf{provider privati}, accessibili solo ai membri dell'organizzazione.
+  \item \textbf{No-Code Provisioning (Plus/Enterprise):} Permette ai team di piattaforma di esporre moduli approvati del Private Registry tramite un semplice form web, consentendo agli sviluppatori di deployare infrastruttura conforme \textbf{senza scrivere una sola riga di HCL}.
+\end{itemize}
+\medskip\textbf{\textcolor{academicblue}{5.3 Run Triggers, Cost Estimation e Drift Detection}}\par\smallskip
+\begin{itemize}
+  \item \textbf{Run Triggers:} Collegano un \textit{source workspace} (es. \texttt{networking-prod}) a uno o più \textit{downstream workspaces} (es. \texttt{app-prod}). Quando un \texttt{apply} termina con successo sul source workspace, HCP Terraform avvia automaticamente un run sui downstream workspaces!
+  \item \textbf{Cost Estimation:} Eseguita **dopo il \texttt{plan} e prima di Policy Check / \texttt{apply}*\textit{, stima il costo mensile stimato e il delta di spesa delle risorse cloud pianificate (AWS, Azure, GCP). I risultati possono essere usati nelle policy Sentinel (es. }"blocca il deploy se il delta mensile supera \textbackslash{}\$500"*).
+  \item \textbf{Health Assessments (Drift Detection \& Continuous Validation):} Esegue periodicamente controlli automatici in background sui workspace per rilevare \textbf{configuration drift} (modifiche manuali fuori da Terraform) e verificare i blocchi \texttt{check} in continuo, notificando via Slack/webhook/email.
+\end{itemize}
+\end{frame}
+
+\begin{frame}[fragile,allowframebreaks]{6. Policy as Code: Sentinel e OPA (Open Policy Agent)}
+La \textbf{Policy as Code} permette di applicare guardrail di sicurezza, compliance e costi \textbf{automaticamente prima che qualsiasi infrastruttura venga creata o modificata}.\par\smallskip
+\medskip\textbf{\textcolor{academicblue}{6.1 Quando Vengono Eseguiti i Policy Check? (DOMANDA D'ESAME GARANTITA!)}}\par\smallskip
+\begin{lstlisting}
+  [ 1. PLAN ]  --->  [ 2. COST ESTIMATION ]  --->  [ 3. POLICY CHECK (Sentinel/OPA) ]  --->  [ 4. APPLY ]
+\end{lstlisting}
+\begin{exampleblock}{Nota Accademica}
+\textbf{RICORDA PER L'ESAME:} Sentinel (e OPA) vengono eseguiti **TRA \texttt{terraform plan} e \texttt{terraform apply}** (subito dopo \texttt{plan} e l'eventuale \texttt{Cost Estimation}, e \textbf{PRIMA} di \texttt{apply}). Analizzano il piano generato (non il codice grezzo prima del plan), quindi conoscono tutti i valori risolti!
+\end{exampleblock}
+\medskip\textbf{\textcolor{academicblue}{6.2 HashiCorp Sentinel: I 3 Enforcement Levels}}\par\smallskip
+\textbf{Sentinel} è il framework proprietario Policy-as-Code di HashiCorp integrato in HCP Terraform e Terraform Enterprise. Supporta \textbf{3 livelli di enforcement}:\par\smallskip
+\par\vspace{4pt}
+{\scriptsize
+\begin{tabularx}{\textwidth}{>{\raggedright\arraybackslash}p{0.24\textwidth} >{\raggedright\arraybackslash}p{0.28\textwidth} >{\raggedright\arraybackslash}X}
+\toprule
+\textbf{Livello di Enforcement} & \textbf{Comportamento quando la Policy FALLISCE} & \textbf{Può essere sovrascritto (Override)?} \\
+\midrule
+**\texttt{advisory}** & Mostra un \textbf{warning} informativo; il run \textbf{prosegue normalmente} verso \texttt{apply}. & Non necessario (non blocca). \\
+**\texttt{soft-mandatory}** & \textbf{Blocca} il run, MA un utente con permessi specifici (Organization Owner / team autorizzato) può eseguire un \textbf{Override} manuale motivato (registrato nell'audit log) per proseguire con \texttt{apply}. & \textbf{SÌ} (solo utenti autorizzati). \\
+**\texttt{hard-mandatory}** & \textbf{Blocca definitivamente} il run. Nessuno può fare override: il codice HCL deve essere corretto affinché la policy passi. & \textbf{NO} (mai sovrascrivibile!). \\
+\bottomrule
+\end{tabularx}}
+\par\vspace{4pt}
+Esempio concettuale di policy Sentinel (che impone che ogni istanza EC2 abbia il tag \texttt{Owner}):\par\smallskip
+\begin{lstlisting}
+import "tfplan/v2" as tfplan
+
+ec2_instances = filter tfplan.resource_changes as _, rc {
+    rc.type is "aws_instance" and
+    (rc.change.actions contains "create" or rc.change.actions contains "update")
+}
+
+main = rule {
+    all ec2_instances as _, instance {
+        instance.change.after.tags contains "Owner"
+    }
+}
+\end{lstlisting}
+\medskip\textbf{\textcolor{academicblue}{6.3 OPA (Open Policy Agent) e Run Tasks}}\par\smallskip
+\begin{itemize}
+  \item \textbf{OPA (Open Policy Agent):} HCP Terraform supporta nativamente anche policy scritte in linguaggio \textbf{Rego} tramite OPA (alternativa open-source a Sentinel), con livelli \texttt{advisory} e \texttt{mandatory}. Le policy OPA vengono organizzate in \textbf{Policy Sets} esattamente come Sentinel e collegate globalmente o a specifici Projects/Workspaces.
+\end{itemize}
+Esempio pratico di policy OPA (Rego) che vieta istanze EC2 di tipo troppo costoso in \texttt{dev}:\par\smallskip
+\begin{lstlisting}
+package terraform.policies.instance_size
+
+import input.plan as tfplan
+
+allowed_types := {"t3.micro", "t3.small", "t3.medium"}
+
+deny[msg] {
+  resource := tfplan.resource_changes[_]
+  resource.type == "aws_instance"
+  action := resource.change.actions[_]
+  action == "create"
+  instance_type := resource.change.after.instance_type
+  not allowed_types[instance_type]
+  msg := sprintf("Instance type '%s' non consentito in dev per '%s'", [instance_type, resource.address])
+}
+\end{lstlisting}
+\begin{itemize}
+  \item \textbf{Run Tasks:} Consentono di integrare tool di sicurezza, compliance e FinOps di terze parti (es. \textbf{Snyk}, \textbf{Infracost}, \textbf{Checkov}, \textbf{Datadog}, \textbf{Bridgecrew}) tramite webhook HMAC-firmati in 4 stage del ciclo di vita del run: 1. \texttt{pre-plan}: prima che Terraform calcoli il piano. 2. \texttt{post-plan}: dopo il piano e prima dell'apply (stadio più usato per analisi di sicurezza/costi sul plan JSON). 3. \texttt{pre-apply}: subito prima dell'esecuzione delle modifiche. 4. \texttt{post-apply}: dopo l'apply, per audit, inventario CMDB o notifiche.
+\end{itemize}
+\medskip\textbf{\textcolor{academicblue}{6.4 Gestire HCP Terraform come Codice (\texttt{tfe} Provider)}}\par\smallskip
+Uno dei pattern più maturi in azienda (e apprezzato nei contesti enterprise) è gestire gli stessi workspace, team, policy set e variable set di HCP Terraform tramite il provider ufficiale **\texttt{hashicorp/tfe}**:\par\smallskip
+\begin{lstlisting}
+terraform {
+  required_providers {
+    tfe = {
+      source  = "hashicorp/tfe"
+      version = "~> 0.58.0"
+    }
+  }
+}
+
+resource "tfe_project" "payments" {
+  organization = "acme-corp"
+  name         = "payments-platform"
+}
+
+resource "tfe_workspace" "payments_prod" {
+  name           = "payments-prod"
+# ...
+\end{lstlisting}
+\end{frame}
+
+\begin{frame}[fragile,allowframebreaks]{7. Governance, RBAC, Autenticazione e Piani HCP Terraform}
+\medskip\textbf{\textcolor{academicblue}{7.1 Gerarchia Organizzativa in HCP Terraform}}\par\smallskip
+\begin{lstlisting}
+Organization (es. acme-corp)
+  Teams & RBAC (es. platform-admins, dev-team, security-auditors)
+  Variable Sets & Policy Sets (Sentinel / OPA)
+  Private Registry (moduli e provider privati: app.terraform.io/<ORG>/<NAME>/<PROVIDER>)
+  Projects (raggruppamenti logici di workspace con permessi condivisi)
+       Workspace: app-dev     (branch: develop, auto-apply: ON)
+       Workspace: app-staging (branch: staging, auto-apply: ON)
+       Workspace: app-prod    (branch: main,    auto-apply: OFF, Sentinel: hard-mandatory)
+\end{lstlisting}
+\medskip\textbf{\textcolor{academicblue}{7.2 Livelli di Permesso RBAC su Workspace e Projects}}\par\smallskip
+In HCP Terraform i permessi vengono assegnati ai \textbf{Teams} (non direttamente ai singoli utenti, per facilitare l'audit e la scalabilità):\par\smallskip
+\par\vspace{4pt}
+{\scriptsize
+\begin{tabularx}{\textwidth}{>{\raggedright\arraybackslash}p{0.16\textwidth} >{\raggedright\arraybackslash}X >{\raggedright\arraybackslash}X >{\raggedright\arraybackslash}X >{\raggedright\arraybackslash}X}
+\toprule
+\textbf{Livello RBAC} & \textbf{Lettura State / Run} & \textbf{Esecuzione Plan (Speculative)} & \textbf{Esecuzione Apply / Lock} & \textbf{Modifica Variabili / Impostazioni / Delete} \\
+\midrule
+**\texttt{Read}** & Sì & No & No & No \\
+**\texttt{Plan}** & Sì & Sì & No & No \\
+**\texttt{Write}** & Sì & Sì & Sì (e gestione variabili) & No (non può eliminare workspace) \\
+**\texttt{Admin}** & Sì & Sì & Sì & Sì (controllo completo) \\
+\bottomrule
+\end{tabularx}}
+\par\vspace{4pt}
+Esistono inoltre permessi \textbf{Custom} granulari (es. consentire solo \texttt{Download Sentinel mocks} o \texttt{Override soft-mandatory policies}).\par\smallskip
+\medskip\textbf{\textcolor{academicblue}{7.3 Convenzione di Naming per il Private Registry}}\par\smallskip
+Quando pubblichi un modulo nel \textbf{Private Registry} di HCP Terraform da un repository Git, il nome del repository deve seguire la convenzione standard:\par\smallskip
+\begin{itemize}
+  \item \texttt{terraform-<PROVIDER>-<NAME>} (es. \texttt{terraform-aws-vpc}, \texttt{terraform-azurerm-aks}).
+  \item I tag Git devono seguire il \textbf{Semantic Versioning} (es. \texttt{v1.0.0}, \texttt{v1.2.3}).
+  \item Il blocco \texttt{module} lo referenzia con: \texttt{source = "app.terraform.io/<ORG>/<NAME>/<PROVIDER>"} e supporta \texttt{version = "\textasciitilde{}> 1.2"}.
+\end{itemize}
+\medskip\textbf{\textcolor{academicblue}{7.4 Differenze Chiave tra i Piani (Free, Standard, Plus, Enterprise --- Livello Esame 003)}}\par\smallskip
+\begin{itemize}
+  \item \textbf{Free:} Fino a 500 risorse gestite gratuitamente; include Remote State \& Locking, Remote Execution, VCS integration, Private Registry, CLI/API workflows. Ideale per singoli e piccoli team.
+  \item \textbf{Standard:} Aggiunge \textbf{Teams \& RBAC avanzato}, \textbf{Policy as Code (Sentinel / OPA)}, Cost Estimation, Run Tasks, più esecuzioni concorrenti.
+  \item \textbf{Plus:} Aggiunge \textbf{SSO / SAML}, \textbf{Audit Logging}, \textbf{Drift Detection / Health Assessments}, \textbf{HCP Terraform Agents} (per reti private), \textbf{No-Code Provisioning}.
+  \item \textbf{Enterprise (Self-Hosted):} Installazione privata on-premise / VPC isolata (Kubernetes / Docker / Nomad), supporto air-gapped, clustering HA, limiti scalabili dedicati e conformità normativa massima (dati mai fuori dal perimetro aziendale).
+\end{itemize}
+\end{frame}
+
+\begin{frame}[fragile,allowframebreaks]{8. Trappole d'Esame (Exam Traps --- Dominio 9)}
+\begin{enumerate}
+  \item \textbf{"In quale fase del workflow vengono eseguite le policy Sentinel?"} -> **Tra \texttt{plan} e \texttt{apply}** (dopo \texttt{plan} e prima di \texttt{apply}). MAI prima di \texttt{plan} e MAI dopo \texttt{apply}!
+  \item \textbf{"Quale enforcement level di Sentinel permette a un amministratore di forzare l'apply nonostante il fallimento della policy?"} -> **\texttt{soft-mandatory}**. (\texttt{hard-mandatory} non può MAI essere scavalcato; \texttt{advisory} non blocca affatto).
+  \item \textbf{"Qual è la differenza tra un Speculative Plan e un normale Plan in HCP Terraform?"} -> Uno \textbf{Speculative Plan} (tipicamente su una Pull Request VCS) mostra cosa cambierebbe ma \textbf{non può essere applicato} e non acquisisce lock distruttivi sullo state.
+  \item **"Un amministratore può leggere il valore in chiaro di una variabile marcata \texttt{Sensitive} nella UI di HCP Terraform?"\textbf{ -> }NO!** Le variabili \texttt{Sensitive} in HCP Terraform sono \textbf{write-only}: possono solo essere sovrascritte o rimosse, mai rilette.
+  \item \textbf{"Cosa serve per collegare un workspace HCP Terraform a risorse in una rete aziendale privata non raggiungibile da Internet?"} -> \textbf{HCP Terraform Agents} (modalità Agent Execution).
+  \item \textbf{"Cosa fa un Run Trigger in HCP Terraform?"} -> Avvia automaticamente un run in un workspace \textit{downstream} quando termina con successo un \texttt{apply} in un workspace \textit{upstream} (source).
+  \item \textbf{"Quale comando CLI configura le credenziali locali per autenticarsi con HCP Terraform?"} -> **\texttt{terraform login}** (salva il token in \texttt{\textasciitilde{}/.terraform.d/credentials.tfrc.json}).
+  \item **"Quale vantaggio offre \texttt{Terraform Enterprise} rispetto a \texttt{HCP Terraform}?"\textbf{ -> È }self-hosted** (gira nell'infrastruttura privata/on-premise del cliente per requisiti di sovranità dei dati, compliance o ambienti air-gapped).
+\end{enumerate}
+\end{frame}
+
+\begin{frame}{Riepilogo e Prossimi Passi}
+    \begin{exampleblock}{Metodo di Studio Universitario}
+        \begin{enumerate}
+            \item Rileggi la \textbf{Dispensa PDF} completa e gli appunti Markdown del capitolo.
+            \item Esegui i laboratori pratici nella cartella \texttt{labs/} del corso.
+            \item Mettiti alla prova con i quesiti in \texttt{exam\_prep/} (se presenti) e consulta i testi in \texttt{BOOKS\_FREE\_PDF/}.
+        \end{enumerate}
+    \end{exampleblock}
+\end{frame}
+
+\end{document}

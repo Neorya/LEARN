@@ -1,0 +1,284 @@
+\documentclass[11pt,a4paper]{article}
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage[italian]{babel}
+\usepackage{lmodern}
+\usepackage[margin=2.0cm, headheight=15pt]{geometry}
+\usepackage{xcolor}
+\usepackage[most]{tcolorbox}
+\usepackage{listings}
+\usepackage{fancyhdr}
+\usepackage{hyperref}
+\usepackage{booktabs}
+\usepackage{tabularx}
+\usepackage{array}
+\usepackage{enumitem}
+
+\definecolor{navy}{HTML}{0F172A}
+\definecolor{academicblue}{HTML}{1D4ED8}
+\definecolor{tealaccent}{HTML}{0F766E}
+\definecolor{warmorange}{HTML}{C2410C}
+\definecolor{dangerred}{HTML}{B91C1C}
+\definecolor{slate}{HTML}{334155}
+\definecolor{codebg}{HTML}{F8FAFC}
+\definecolor{bluebg}{HTML}{EFF6FF}
+\definecolor{tealbg}{HTML}{F0FDFA}
+\definecolor{warnbg}{HTML}{FFF7ED}
+\definecolor{redbg}{HTML}{FEF2F2}
+
+\hypersetup{colorlinks=true, linkcolor=academicblue, urlcolor=tealaccent}
+\lstset{
+    basicstyle=\ttfamily\footnotesize,
+    backgroundcolor=\color{codebg},
+    frame=single,
+    rulecolor=\color{slate!30},
+    breaklines=true,
+    columns=fullflexible,
+    keepspaces=true,
+    xleftmargin=4pt,
+    xrightmargin=4pt
+}
+
+\pagestyle{fancy}\fancyhf{}
+\fancyhead[L]{\textcolor{slate}{\small\textbf{03 RENDERER ARCHITECTURE GEOMETRY AND SHADING --- Lezione 01}}}
+\fancyhead[R]{\textcolor{slate}{\small 01 --- Renderer Architectures, FrameGraph, GPU-Driven \& V...}}
+\fancyfoot[C]{\textcolor{slate}{\small Accademia LEARN --- Pagina \thepage}}
+\renewcommand{\headrulewidth}{0.4pt}
+
+\newtcolorbox{defbox}[1]{colback=bluebg, colframe=academicblue, fonttitle=\bfseries, title={#1}, arc=3pt, boxrule=0.8pt, breakable}
+\newtcolorbox{profbox}[1]{colback=tealbg, colframe=tealaccent, fonttitle=\bfseries, title={#1}, arc=3pt, boxrule=0.8pt, breakable}
+\newtcolorbox{trapbox}[1]{colback=redbg, colframe=dangerred, fonttitle=\bfseries, title={#1}, arc=3pt, boxrule=0.8pt, breakable}
+
+\setlength{\parskip}{0.5em}
+\setlength{\parindent}{0pt}
+\setlist[itemize]{leftmargin=1.4em, itemsep=2pt, topsep=3pt}
+\setlist[enumerate]{leftmargin=1.6em, itemsep=2pt, topsep=3pt}
+
+\begin{document}
+
+\begin{tcolorbox}[colback=navy, colframe=navy, coltext=white, arc=4pt, boxrule=0pt, top=11pt, bottom=11pt, left=14pt, right=14pt]
+    {\small\texttt{ACCADEMIA LEARN --- CORSO UNIVERSITARIO: 03 RENDERER ARCHITECTURE GEOMETRY AND SHADING}}\\[0.25cm]
+    {\LARGE\bfseries Lezione 01: 01 --- Renderer Architectures, FrameGraph, GPU-Driven \& Visibility Buffer}\\[0.25cm]
+    {\small\textcolor{cyan!70!white}{Dispensa Accademica \LaTeX/PDF $\bullet$ Sorgente: \texttt{docs/01\_RENDERER\_ARCHITECTURES\_AND\_FRAMEGRAPH.md}}}
+\end{tcolorbox}
+
+\tableofcontents
+\vspace{0.35cm}
+
+L'architettura di un motore di rendering moderno non è determinata dalla potenza di calcolo pura (ALU FLOPS), ma dalla \textbf{larghezza di banda della memoria (Memory Bandwidth)}, dalla \textbf{coerenza dei warp/wavefront} e dalla capacità di saturare la GPU senza stalli della CPU.
+
+\section{1. Forward vs Deferred Shading e Bandwidth del G-Buffer}
+
+\subsection{1.1 Forward Rendering (Classico)}
+
+Nel Forward Rendering, ogni triangolo che passa il depth test valuta tutte le luci attive nello stesso fragment shader.
+
+\begin{itemize}
+  \item \textbf{Complessità:} \$O(N\_\{\textbackslash{}text\{geom\}\} \textbackslash{}times N\_\{\textbackslash{}text\{lights\}\})\$ per pixel.
+  \item \textbf{Pro:} Supporto nativo per MSAA, materiali arbitrari (trasparenti, peli, pelle, shader custom) senza limiti di layout di memoria, bandwidth ridotto su GPU mobile (TBDR).
+  \item \textbf{Contro:} Overdraw catastrofico in scene complesse (anche con un Depth Pre-Pass, il costo di light loop cresce linearmente con le luci).
+\end{itemize}
+
+\subsection{1.2 Deferred Shading e G-Buffer}
+
+Il Deferred Shading disaccoppia la \textbf{geometria} dall'\textbf{illuminazione} in due fasi:
+
+\begin{enumerate}
+  \item \textbf{Geometry Pass:} Rasterizza tutta la geometria opaca scrivendo gli attributi di superficie in Multiple Render Targets (MRT) chiamati \textbf{G-Buffer}.
+  \item \textbf{Lighting Pass:} Per ogni luce (o in un unico fullscreen/compute pass), legge il G-Buffer e calcola il contributo luminoso: complessità \$O(N\_\{\textbackslash{}text\{geom\}\} + N\_\{\textbackslash{}text\{pixels\}\} \textbackslash{}times N\_\{\textbackslash{}text\{lights\textbackslash{}\_affecting\}\})\$.
+\end{enumerate}
+
+\subsection{Analisi Bandwidth di un G-Buffer AAA (es. 4K \texttt{3840x2160} @ 60 FPS)}
+
+Un G-Buffer naive non compresso è un killer di performance:
+
+\par\vspace{4pt}
+{\footnotesize
+\begin{tabularx}{\textwidth}{>{\raggedright\arraybackslash}p{0.20\textwidth} >{\raggedright\arraybackslash}p{0.22\textwidth} >{\raggedright\arraybackslash}p{0.24\textwidth} >{\raggedright\arraybackslash}X}
+\toprule
+\textbf{Render Target} & \textbf{Formato} & \textbf{Bit/Pixel} & \textbf{Contenuto} \\
+\midrule
+\texttt{RT0} & \texttt{RGBA8\_SRGB} & 32 bit & BaseColor (RGB) + AO / Material ID (A) \\
+\texttt{RT1} & \texttt{RGB10A2\_UNORM} & 32 bit & World Normal codificata in \textbf{Octahedral 10+10} o 16+16 (\texttt{RG16\_SNORM}) \\
+\texttt{RT2} & \texttt{RGBA8\_UNORM} & 32 bit & Roughness (R), Metallic (G), Specular/Reflectance (B), ShadingModelID (A) \\
+\texttt{RT3} & \texttt{R11G11B10\_FLOAT} & 32 bit & Emissive + Indirect GI pre-accumulata \\
+\texttt{Depth} & \texttt{D32\_SFLOAT} & 32 bit & Reverse-Z Depth (\texttt{1.0} near, \texttt{0.0} far) per ricostruzione posizione \\
+\textbf{Totale} & --- & \textbf{160 bit (20 B)} & \textbf{Scrittura + Lettura $\approx$ 40 B/pixel} \\
+\bottomrule
+\end{tabularx}}
+\par\vspace{4pt}
+A risoluzione 4K (\$8.29 \textbackslash{}times 10\^{}6\$ pixel) a 60 FPS: \$\$\textbackslash{}text\{Bandwidth\}\_\{\textbackslash{}text\{G-Buffer\}\} = 8.29\textbackslash{}text\{M\} \textbackslash{}times 40\textbackslash{}text\{ B\} \textbackslash{}times 60\textbackslash{}text\{ Hz\} \textbackslash{}approx 19.9\textbackslash{}text\{ GB/s solo per il G-Buffer!\}\$\$ E questo \textbf{senza} contare motion vectors, mipmaps, overdraw, shadow maps e post-processing.
+
+\subsection{Ricostruzione della Posizione dal Depth Buffer (Reverse-Z)}
+
+Non si memorizza mai \texttt{WorldPosition} nel G-Buffer (risparmiando 96 bit/pixel). Si ricostruisce in shader dal depth buffer:
+
+\begin{lstlisting}
+vec3 reconstructWorldPos(vec2 uv, float depth, mat4 invViewProj) {
+    // NDC: xy in [-1, 1], z in [0, 1] (Vulkan / DX12)
+    vec4 ndc = vec4(uv * 2.0 - 1.0, depth, 1.0);
+    vec4 world = invViewProj * ndc;
+    return world.xyz / world.w;
+}
+\end{lstlisting}
+
+\subsection{Codifica Ottaedrica delle Normali (Octahedral Encoding)}
+
+Riduce una normale \texttt{vec3} (96 bit) a \texttt{vec2} (20--32 bit) con errore angolare \$< 0.05\^{}\textbackslash{}circ\$:
+
+\begin{lstlisting}
+vec2 octWrap(vec2 v) {
+    return (1.0 - abs(v.yx)) * mix(vec2(-1.0), vec2(1.0), greaterThanEqual(v.xy, vec2(0.0)));
+}
+
+vec2 encodeNormalOct(vec3 n) {
+    n /= (abs(n.x) + abs(n.y) + abs(n.z));
+    n.xy = n.z >= 0.0 ? n.xy : octWrap(n.xy);
+    return n.xy * 0.5 + 0.5;
+}
+
+vec3 decodeNormalOct(vec2 f) {
+    f = f * 2.0 - 1.0;
+    vec3 n = vec3(f.x, f.y, 1.0 - abs(f.x) - abs(f.y));
+    float t = clamp(-n.z, 0.0, 1.0);
+    n.xy += mix(vec2(t), vec2(-t), greaterThanEqual(n.xy, vec2(0.0)));
+    return normalize(n);
+}
+\end{lstlisting}
+
+\section{2. Tiled Shading (Forward+) e Clustered Shading}
+
+\subsection{2.1 Tiled Deferred \& Forward+ (Tiled Forward)}
+
+Lo schermo viene suddiviso in tile 2D (tipicamente \texttt{16x16} pixel). Dopo un \textbf{Depth Pre-Pass}, un Compute Shader calcola il \texttt{minDepth} e \texttt{maxDepth} di ogni tile tramite atomic/shared-memory reduction, costruisce un frustum 3D stretto per il tile e testa tutte le luci della scena (migliaia di point/spot lights) popolando una \texttt{TileLightList}.
+
+\textbf{Problema del Tiled Shading --- Depth Discontinuity:} Se un tile contiene un oggetto in primo piano (\$z = 2\textbackslash{}text\{ m\}\$) e lo sfondo (\$z = 500\textbackslash{}text\{ m\}\$), il frustum del tile si allunga da 2 m a 500 m, includendo decine di luci intermedie che non colpiscono nessun pixel reale. Inoltre, gli oggetti \textbf{trasparenti} non sono presenti nel depth pre-pass.
+
+\subsection{2.2 Clustered Shading (Olsson et al. 2012 --- DOOM 2016 / id Tech 7 / Frostbite)}
+
+Risolve entrambi i problemi aggiungendo una \textbf{terza dimensione (Z)} ai tile, suddividendo l'intero view frustum in una griglia 3D di \textbf{Cluster (Froxels)}, tipicamente \texttt{16 x 9 x 24} = 3,456 cluster.
+
+\subsection{Suddivisione Logaritmica lungo Z}
+
+Una suddivisione lineare lungo Z spreca troppa risoluzione lontano dalla camera. Si usa una partizione esponenziale (proporzionale alla profondità) in modo che i cluster siano approssimativamente cubici nello spazio view:
+
+\$\$z\_k = z\_\{\textbackslash{}text\{near\}\} \textbackslash{}cdot \textbackslash{}left(\textbackslash{}frac\{z\_\{\textbackslash{}text\{far\}\}\}\{z\_\{\textbackslash{}text\{near\}\}\}\textbackslash{}right)\^{}\{\textbackslash{}frac\{k\}\{N\_z\}\}, \textbackslash{}qquad k \textbackslash{}in \textbackslash{}\{0, 1, \textbackslash{}dots, N\_z\textbackslash{}\}\$\$
+
+Dato un pixel con profondità lineare view-space \$z > 0\$, l'indice della slice \$k\$ si ottiene in \$O(1)\$:
+
+\$\$k = \textbackslash{}left\textbackslash{}lfloor \textbackslash{}frac\{\textbackslash{}ln(z / z\_\{\textbackslash{}text\{near\}\})\}\{\textbackslash{}ln(z\_\{\textbackslash{}text\{far\}\} / z\_\{\textbackslash{}text\{near\}\})\} \textbackslash{}cdot N\_z \textbackslash{}right\textbackslash{}rfloor = \textbackslash{}left\textbackslash{}lfloor \textbackslash{}log\_2(z) \textbackslash{}cdot \textbackslash{}text\{scale\} + \textbackslash{}text\{bias\} \textbackslash{}right\textbackslash{}rfloor\$\$
+
+dove: \$\$\textbackslash{}text\{scale\} = \textbackslash{}frac\{N\_z\}\{\textbackslash{}log\_2(z\_\{\textbackslash{}text\{far\}\} / z\_\{\textbackslash{}text\{near\}\})\}, \textbackslash{}qquad \textbackslash{}text\{bias\} = -\textbackslash{}frac\{N\_z \textbackslash{}cdot \textbackslash{}log\_2(z\_\{\textbackslash{}text\{near\}\})\}\{\textbackslash{}log\_2(z\_\{\textbackslash{}text\{far\}\} / z\_\{\textbackslash{}text\{near\}\})\}\$\$
+
+\subsection{Vantaggi del Clustered Shading}
+
+\begin{itemize}
+  \item \textbf{Indipendente dalla geometria:} Il light culling può essere eseguito in \textbf{Async Compute} in parallelo al Shadow Pass o al Depth Pre-Pass.
+  \item \textbf{Unifica Opachi, Trasparenti e Volumetrici:} Qualsiasi shader (Forward, Deferred, Volumetric Fog, Particelle) fa un semplice lookup 3D nella \texttt{ClusterLightGrid} usando \texttt{(pixelCoord / tileSize, sliceZ)}.
+\end{itemize}
+
+\section{3. Render Graph (FrameGraph)}
+
+Introdotto da Yuriy O'Donnell (EA Frostbite, GDC 2017) e adottato da Unreal Engine 5 (\texttt{FRDGBuilder}), Unity URP/HDRP e Godot, il \textbf{Render Graph} è una rappresentazione dichiarativa ad alto livello dell'intero frame come \textbf{DAG (Directed Acyclic Graph)}.
+
+\subsection{3.1 Le 3 Fasi di un FrameGraph}
+
+\begin{enumerate}
+  \item \textbf{Setup Phase (Dichiarazione):} Ogni pass dichiara le risorse virtuali che \textbf{crea}, \textbf{legge} e \textbf{scrive} (es. \texttt{ShadowPass} scrive \texttt{ShadowMap}, \texttt{LightingPass} legge \texttt{ShadowMap} e \texttt{GBuffer}, scrive \texttt{HDRColor}). Non viene allocata alcuna memoria GPU in questa fase!
+  \item \textbf{Compile Phase (Analisi \& Ottimizzazione):} - \textbf{Dead Pass Culling:} Partendo dalla risorsa finale (\texttt{Backbuffer}), si risale il grafo all'indietro; tutti i pass i cui output non sono mai letti vengono eliminati a costo zero. - \textbf{Automatic Barrier Insertion:} Confrontando lo stato di utilizzo di una risorsa tra il pass \$i\$ (es. \texttt{COLOR\_ATTACHMENT\_WRITE}) e il pass \$j\$ (es. \texttt{SHADER\_READ\_ONLY\_OPTIMAL}), il FrameGraph inserisce automaticamente \texttt{vkCmdPipelineBarrier2} o \texttt{D3D12\_RESOURCE\_BARRIER}, raggruppando più barrier in un'unica chiamata per ridurre i flush della GPU. - \textbf{Transient Memory Aliasing:} Calcola il \textit{lifetime} \texttt{[firstPass, lastPass]} di ogni risorsa temporanea. Due texture con lifetime disgiunti (es. \texttt{SSAO\_Temp} usata nei pass 2--3 e \texttt{Bloom\_Mip0} usata nei pass 8--10) vengono mappate sullo \textbf{stesso blocco di memoria fisica GPU} (\texttt{vkBindImageMemory} / \texttt{CreatePlacedResource} su un heap condiviso), riducendo il consumo di VRAM del \textbf{40\%--60\%}. - \textbf{Async Compute Scheduling:} Pass senza dipendenze dirette sulla graphics queue (es. Cluster Light Culling, SSAO, Particle Sim) vengono spostati sulla Compute Queue con inserimento automatico di semafori/fences.
+  \item \textbf{Execute Phase:} Esegue i pass sopravvissuti nell'ordine topologico calcolato, registrando i command buffer (anche in multi-threading).
+\end{enumerate}
+
+\begin{lstlisting}
+// Esempio concettuale di API Render Graph (stile Frostbite / UE5 RDG)
+struct GBufferData {
+    RGTextureHandle albedo;
+    RGTextureHandle normal;
+    RGTextureHandle depth;
+};
+
+auto& gbuffer = graph.addPass<GBufferData>("GBufferPass",
+    [&](RGBuilder& builder, GBufferData& data) {
+        data.albedo = builder.createTexture("GBuf_Albedo", {w, h, Format::RGBA8_SRGB});
+        data.normal = builder.createTexture("GBuf_Normal", {w, h, Format::RGB10A2_UNORM});
+        data.depth  = builder.createTexture("MainDepth",   {w, h, Format::D32_SFLOAT});
+        builder.writeColor(data.albedo, 0);
+        builder.writeColor(data.normal, 1);
+        builder.writeDepth(data.depth);
+    },
+    [=](const GBufferData& data, CommandList& cmd) {
+        cmd.drawIndirect(scene.opaqueIndirectBuffer, scene.drawCount);
+    });
+\end{lstlisting}
+
+\section{4. GPU-Driven Rendering (\texttt{MultiDrawIndirect})}
+
+Nel rendering tradizionale CPU-driven, la CPU itera su ogni mesh, fa frustum culling, ordina per materiale e invia migliaia di \texttt{vkCmdDrawIndexed}. Con 100.000 oggetti, la CPU diventa il collo di bottiglia.
+
+Nel \textbf{GPU-Driven Rendering} (introdotto in \textit{Assassin's Creed Unity} e perfezionato in \textit{Horizon}, \textit{UE5}, \textit{Alan Wake 2}):
+
+\begin{enumerate}
+  \item \textbf{Unificazione dei Buffer (Mega-Buffers):} Tutti i vertici e gli indici della scena risiedono in pochissimi buffer globali (\texttt{GlobalVertexBuffer}, \texttt{GlobalIndexBuffer}), mentre le texture sono indirizzate tramite \textbf{Bindless Descriptor Indexing} (\texttt{sampler2D globalTextures[]}).
+  \item \textbf{Compute Culling Pass:} Un singolo Compute Shader legge l'array di tutte le istanze (\texttt{InstanceData[]}), esegue Frustum Culling, Occlusion Culling (Hi-Z) e LOD Selection.
+  \item \textbf{Draw Compaction:} Per ogni istanza visibile, il compute shader incrementa atomicamente un contatore (\texttt{atomicAdd(drawCount, 1)}) e scrive un comando \texttt{VkDrawIndexedIndirectCommand} nel buffer indiretto.
+  \item \textbf{Single Indirect Draw Call:} La CPU emette \textbf{una sola} chiamata:
+\end{enumerate}
+
+\begin{lstlisting}
+   vkCmdDrawIndexedIndirectCount(
+       cmd, indirectBuffer, 0,
+       countBuffer, 0,
+       maxDrawCount, sizeof(VkDrawIndexedIndirectCommand)
+   );
+\end{lstlisting}
+
+\begin{lstlisting}
+// Struttura standard di un comando indiretto in GLSL/Vulkan
+struct DrawIndexedIndirectCommand {
+    uint indexCount;
+    uint instanceCount;
+    uint firstIndex;
+    int  vertexOffset;
+    uint firstInstance; // Usato per indicizzare InstanceData[] nel Vertex Shader!
+};
+\end{lstlisting}
+
+\section{5. Visibility Buffer}
+
+Proposto da Burns \& Hunt (2013) e diventato pilastro di \textbf{Unreal Engine 5 (Nanite)}, \textit{Horizon Forbidden West} e \textit{The Forge}, il \textbf{Visibility Buffer} sostituisce il G-Buffer pesante con un singolo render target compatto (\texttt{R32\_UINT} o \texttt{R64\_UINT}).
+
+\subsection{5.1 Come Funziona}
+
+\begin{enumerate}
+  \item \textbf{Visibility Pass (Ultra-leggero):} Rasterizza la geometria scrivendo \textbf{solo 32 o 64 bit per pixel}: - \texttt{DrawID / InstanceID} (es. 16--24 bit) - \texttt{TriangleID / PrimitiveID} (es. 8--16 bit) - \textit{(Opzionale nel 64-bit Visibility Buffer di Nanite)}: \texttt{Depth} nei 32 bit alti per eseguire software rasterization tramite \texttt{InterlockedMax} atomico.
+  \item \textbf{Material Classification \& Binning (Compute):} Analizza il Visibility Buffer, determina quali \texttt{MaterialID} sono presenti in ogni tile \texttt{8x8} o \texttt{16x16} e costruisce liste di tile (o indirect dispatch) raggruppati per materiale.
+  \item \textbf{Material Shading Pass (Compute / Fullscreen):} Per ogni materiale attivo, processa solo i pixel che appartengono a quel materiale: - Legge \texttt{InstanceID} e \texttt{TriangleID} dal Visibility Buffer. - Recupera i 3 vertici \texttt{v0, v1, v2} dal \texttt{GlobalVertexBuffer} + \texttt{GlobalIndexBuffer}. - Proietta i 3 vertici in clip-space e calcola analiticamente le \textbf{coordinate baricentriche} \$(\textbackslash{}lambda\_0, \textbackslash{}lambda\_1, \textbackslash{}lambda\_2)\$ e le \textbf{derivate parziali} \$\textbackslash{}left(\textbackslash{}frac\{\textbackslash{}partial \textbackslash{}lambda\}\{\textbackslash{}partial x\}, \textbackslash{}frac\{\textbackslash{}partial \textbackslash{}lambda\}\{\textbackslash{}partial y\}\textbackslash{}right)\$ per il mipmap selection delle texture (\texttt{textureGrad}), eliminando completamente le \textbf{quad overdraw penalties (2x2 pixel quads)} dei fragment shader tradizionali!
+\end{enumerate}
+
+\subsection{5.2 Confronto Architetture}
+
+\par\vspace{4pt}
+{\footnotesize
+\begin{tabularx}{\textwidth}{>{\raggedright\arraybackslash}p{0.16\textwidth} >{\raggedright\arraybackslash}X >{\raggedright\arraybackslash}X >{\raggedright\arraybackslash}X >{\raggedright\arraybackslash}X}
+\toprule
+\textbf{Architettura} & \textbf{Bandwidth G-Buf} & \textbf{Gestione Luci} & \textbf{Overdraw Shading} & \textbf{MSAA} \\
+\midrule
+\textbf{Forward} & 0 B & \$O(N\_\{\textbackslash{}text\{lights\}\})\$ & Alto & Nativo \\
+\textbf{Forward+ / Clustered} & 0 B & \$O(N\_\{\textbackslash{}text\{cluster\}\})\$ & Medio & Nativo \\
+\textbf{Deferred (Clustered)} & 16--32 B/px & \$O(N\_\{\textbackslash{}text\{cluster\}\})\$ & Zero & Complesso \\
+\textbf{Visibility Buffer} & \textbf{4--8 B/px} & \$O(N\_\{\textbackslash{}text\{cluster\}\})\$ & \textbf{Zero} & Supportabile \\
+\bottomrule
+\end{tabularx}}
+\par\vspace{4pt}
+\subsection{Calcolo Analitico delle Baricentriche e Derivate (Visibility Buffer)}
+
+Dato il triangolo proiettato in NDC \$(p\_0, p\_1, p\_2)\$ con inversi di \$w\$ \$(w\_0\^{}\{-1\}, w\_1\^{}\{-1\}, w\_2\^{}\{-1\})\$ e la coordinata NDC del pixel \$p\$:
+
+\begin{itemize}
+  \item Si calcolano le equazioni degli edge \$E\_i(p) = (p - p\_j) \textbackslash{}times (p\_k - p\_j)\$ e il determinante \$D = E\_0 + E\_1 + E\_2\$.
+  \item Le baricentriche perspective-correct sono: \$\$\textbackslash{}lambda\_i = \textbackslash{}frac\{E\_i \textbackslash{}cdot w\_i\^{}\{-1\}\}\{\textbackslash{}sum\_\{j=0\}\^{}2 E\_j \textbackslash{}cdot w\_j\^{}\{-1\}\}\$\$
+  \item Le derivate \$\textbackslash{}frac\{\textbackslash{}partial \textbackslash{}text\{uv\}\}\{\textbackslash{}partial x\}, \textbackslash{}frac\{\textbackslash{}partial \textbackslash{}text\{uv\}\}\{\textbackslash{}partial y\}\$ si derivano analiticamente con la regola del quoziente (senza bisogno dei pixel adiacenti del quad 2x2!), permettendo \texttt{textureGrad(tex, uv, duvdx, duvdy)} direttamente in un Compute Shader.
+\end{itemize}
+
+
+\end{document}

@@ -1,0 +1,165 @@
+\documentclass[aspectratio=169,10pt]{beamer}
+\usetheme{Madrid}
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage[italian]{babel}
+\usepackage{lmodern}
+\usepackage{booktabs}
+\usepackage{tabularx}
+\usepackage{array}
+\usepackage{xcolor}
+\usepackage{listings}
+
+\definecolor{navy}{HTML}{0F172A}
+\definecolor{academicblue}{HTML}{1D4ED8}
+\definecolor{tealaccent}{HTML}{0F766E}
+\definecolor{warmorange}{HTML}{C2410C}
+\definecolor{softbg}{HTML}{F1F5F9}
+
+\setbeamercolor{palette primary}{bg=navy,fg=white}
+\setbeamercolor{palette secondary}{bg=academicblue,fg=white}
+\setbeamercolor{palette tertiary}{bg=tealaccent,fg=white}
+\setbeamercolor{structure}{fg=academicblue}
+\setbeamercolor{frametitle}{bg=navy,fg=white}
+\setbeamercolor{title}{bg=navy,fg=white}
+\setbeamercolor{block title}{bg=academicblue,fg=white}
+\setbeamercolor{block body}{bg=softbg,fg=black}
+\setbeamercolor{block title example}{bg=tealaccent,fg=white}
+\setbeamercolor{block title alerted}{bg=warmorange,fg=white}
+\setbeamertemplate{navigation symbols}{}
+
+\lstset{
+    basicstyle=\ttfamily\scriptsize,
+    backgroundcolor=\color{softbg},
+    frame=single,
+    rulecolor=\color{navy!25},
+    breaklines=true,
+    columns=fullflexible
+}
+
+\title[OSCP PEN200 --- Lez. 02]{Lezione 02: 02 --- Web Application Security}
+\subtitle{Corso Universitario --- OSCP PEN200}
+\author[Accademia LEARN]{Accademia LEARN}
+\institute[LEARN]{Materiale Didattico Ufficiale}
+\date{A.A. 2026/2027}
+
+\begin{document}
+
+\begin{frame}
+    \titlepage
+\end{frame}
+
+\begin{frame}{Agenda della Lezione 02}
+    \begin{enumerate}
+        \item Obiettivi del Modulo
+        \item 1. Modello Architetturale delle Vulnerabilità Web
+        \item 2. Classi Principali di Vulnerabilità e Mitigazioni
+        \item 3. Confronto Difensivo: Pattern Vulnerabile vs Pattern Sicuro
+        \item 4. Analisi dell'Autenticazione e Controllo Accessi
+        \item 5. Checklist di Hardening Applicativo
+    \end{enumerate}
+\end{frame}
+
+\begin{frame}[fragile,allowframebreaks]{Obiettivi del Modulo}
+\begin{itemize}
+  \item Analizzare le principali classi di vulnerabilità web a livello architetturale.
+  \item Distinguere le cause radice legate a validazione dell'input, gestione dei file, motori di template e serializzazione.
+  \item Definire contromisure strutturali conformi alle best practice OWASP.
+\end{itemize}
+\end{frame}
+
+\begin{frame}[fragile,allowframebreaks]{1. Modello Architetturale delle Vulnerabilità Web}
+La maggior parte delle vulnerabilità web nasce dalla mancata separazione tra \textbf{dati forniti dall'utente} e \textbf{istruzioni interpretate dal backend} (database, filesystem, interprete OS, motore di template o deserializzatore).\par\smallskip
+\begin{lstlisting}
+[Client / Browser]
+        |  HTTP Request (Parametri, Header, Cookie, Body)
+        v
+[Web Server / Reverse Proxy] --> Controlli TLS, Routing, Virtual Host
+        |
+        v
+[Application Layer] -----------> Parsing, Autenticazione, Autorizzazione
+   |       |        |
+   v       v        v
+ [DB]  [Template] [OS/FS] -----> Punti critici di interpretazione dati
+\end{lstlisting}
+\end{frame}
+
+\begin{frame}[fragile,allowframebreaks]{2. Classi Principali di Vulnerabilità e Mitigazioni}
+\par\vspace{4pt}
+{\scriptsize
+\begin{tabularx}{\textwidth}{>{\raggedright\arraybackslash}p{0.20\textwidth} >{\raggedright\arraybackslash}p{0.22\textwidth} >{\raggedright\arraybackslash}p{0.24\textwidth} >{\raggedright\arraybackslash}X}
+\toprule
+\textbf{Classe} & \textbf{Meccanismo Architetturale} & \textbf{Impatto Tipico} & \textbf{Contromisura Primaria} \\
+\midrule
+\textbf{SQL Injection (SQLi)} & Concatenazione diretta di input utente nelle query SQL & Accesso non autorizzato ai dati, bypass autenticazione & Prepared statements / query parametrizzate e ORM sicuri \\
+\textbf{LFI / RFI} & Inclusione dinamica di percorsi file controllati dall'utente & Lettura file di configurazione sensibili o esecuzione codice & Allowlist statica degli identificatori, disabilitare \texttt{allow\_url\_include} \\
+\textbf{SSTI} & Inserimento di input non filtrato nella struttura del template & Esecuzione di espressioni lato server & Separare dati e template, usare engine logic-less o sandbox \\
+\textbf{Insecure Deserialization} & Ricostruzione di oggetti da flussi binari/testuali non fidati & Manipolazione stato applicativo o esecuzione di gadget & Evitare deserializzazione nativa su input non fidati; usare JSON con schema \\
+\textbf{Command Injection} & Passaggio di input utente a shell di sistema (\texttt{sh -c}) & Esecuzione di comandi nel contesto del processo web & Usare API native senza shell (\texttt{execve} con array argomenti) e validazione stretta \\
+\bottomrule
+\end{tabularx}}
+\par\vspace{4pt}
+\end{frame}
+
+\begin{frame}[fragile,allowframebreaks]{3. Confronto Difensivo: Pattern Vulnerabile vs Pattern Sicuro}
+\medskip\textbf{\textcolor{academicblue}{Query SQL (Python / DB-API)}}\par\smallskip
+\begin{itemize}
+  \item \textbf{Pattern a rischio}: Costruzione di stringhe SQL tramite concatenazione o f-string con variabili provenienti dalla richiesta HTTP.
+  \item \textbf{Pattern sicuro}: Separazione netta tra struttura della query e parametri:
+\end{itemize}
+\begin{lstlisting}
+# Esempio sicuro con query parametrizzata
+cursor.execute("SELECT id, username FROM users WHERE username = %s", (user_input,))
+\end{lstlisting}
+\medskip\textbf{\textcolor{academicblue}{Invocazione di Processi di Sistema}}\par\smallskip
+\begin{itemize}
+  \item \textbf{Pattern a rischio}: Invocazione tramite shell intermediaria (\texttt{shell=True}) con argomenti concatenati.
+  \item \textbf{Pattern sicuro}: Lista esplicita di argomenti con validazione allowlist:
+\end{itemize}
+\begin{lstlisting}
+import subprocess
+
+ALLOWED_HOSTS = {"127.0.0.1", "localhost"}
+if target in ALLOWED_HOSTS:
+    subprocess.run(["/bin/ping", "-c", "1", target], check=True, shell=False)
+\end{lstlisting}
+\end{frame}
+
+\begin{frame}[fragile,allowframebreaks]{4. Analisi dell'Autenticazione e Controllo Accessi}
+\par\vspace{4pt}
+{\scriptsize
+\begin{tabularx}{\textwidth}{>{\raggedright\arraybackslash}p{0.24\textwidth} >{\raggedright\arraybackslash}p{0.28\textwidth} >{\raggedright\arraybackslash}X}
+\toprule
+\textbf{Controllo} & \textbf{Verifica Architetturale} & \textbf{Errore Comune} \\
+\midrule
+\textbf{Autenticazione} & Gestione sessioni, token JWT, hashing password (Argon2/bcrypt) & Algoritmo debole, segreti hardcoded, cookie senza flag \texttt{HttpOnly}/\texttt{Secure} \\
+\textbf{Autorizzazione (IDOR/BOLA)} & Controllo server-side di proprietà su ogni risorsa richiesta & Affidarsi a controlli solo lato client o a ID sequenziali non verificati \\
+\textbf{Upload File} & Validazione MIME/magic bytes, rinomina file, storage isolato & Salvare file caricati dentro la webroot eseguibile \\
+\bottomrule
+\end{tabularx}}
+\par\vspace{4pt}
+\begin{exampleblock}{Nota Accademica}
+\textbf{Trappola d'esame}: Concentrarsi solo su form di login visibili trascurando endpoint API secondari, parametri negli header HTTP, cookie serializzati o virtual host configurati sullo stesso IP. Analizzare sempre l'intera superficie applicativa e i codici di risposta HTTP (301/302, 403, 500).
+\end{exampleblock}
+\end{frame}
+
+\begin{frame}[fragile,allowframebreaks]{5. Checklist di Hardening Applicativo}
+\begin{enumerate}
+  \item Applicare \textbf{input validation} basata su allowlist e \textbf{output encoding} contestuale.
+  \item Impostare header di sicurezza (\texttt{Content-Security-Policy}, \texttt{X-Content-Type-Options}, \texttt{Strict-Transport-Security}).
+  \item Eseguire i processi applicativi con utenti dedicati privi di privilegi amministrativi e con filesystem in sola lettura ove possibile.
+  \item Centralizzare il logging degli errori lato server senza esporre stack trace dettagliati al client.
+\end{enumerate}
+\end{frame}
+
+\begin{frame}{Riepilogo e Prossimi Passi}
+    \begin{exampleblock}{Metodo di Studio Universitario}
+        \begin{enumerate}
+            \item Rileggi la \textbf{Dispensa PDF} completa e gli appunti Markdown del capitolo.
+            \item Esegui i laboratori pratici nella cartella \texttt{labs/} del corso.
+            \item Mettiti alla prova con i quesiti in \texttt{exam\_prep/} (se presenti) e consulta i testi in \texttt{BOOKS\_FREE\_PDF/}.
+        \end{enumerate}
+    \end{exampleblock}
+\end{frame}
+
+\end{document}

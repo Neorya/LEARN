@@ -62,3 +62,20 @@ Corso completo e autosufficiente di preparazione alla certificazione **EC-Counci
 - **Gestione del tempo:** 180 minuti per 100 domande (~1,8 minuti a domanda). Marca le domande lunghe basate su log e tornaci nel secondo passaggio.
 - **Mentalità SOC Analyst:** Scegli sempre l'azione proporzionata al ruolo Tier 1 (validazione, arricchimento, contenimento iniziale autorizzato o escalation documentata a Tier 2/IR).
 - **Attenzione ai falsi positivi:** Prima di dichiarare un incidente critico, verifica sempre contesto, baseline dell'asset e correlazione tra più sorgenti.
+
+---
+
+<!-- UNIVERSITY_LECTURES_START -->
+## 🎓 Lezioni Universitarie (Dispense LaTeX→PDF & Slide Beamer 16:9)
+
+Ogni capitolo del corso dispone di **Dispensa Universitaria PDF** e **Slide Beamer 16:9 PDF** (con sorgenti `.tex` in `lezioni/<capitolo>/src_latex/`):
+
+| Lez. | Argomento | Appunti MD | Dispensa PDF | Slide Beamer 16:9 |
+| :---: | :--- | :---: | :---: | :---: |
+| **01** | Modulo 01 — Security Operations & Management | [MD](./docs/01_security_operations_management.md) | [Dispensa PDF](./lezioni/01_security_operations_management/dispensa_01_security_operations_management.pdf) | [Slide PDF](./lezioni/01_security_operations_management/slide_01_security_operations_management.pdf) |
+| **02** | Modulo 02 — Cyber Threats, IoCs & Attack Methodology | [MD](./docs/02_cyber_threats_iocs_attack_methodology.md) | [Dispensa PDF](./lezioni/02_cyber_threats_iocs_attack_methodology/dispensa_02_cyber_threats_iocs_attack_methodology.pdf) | [Slide PDF](./lezioni/02_cyber_threats_iocs_attack_methodology/slide_02_cyber_threats_iocs_attack_methodology.pdf) |
+| **03** | Modulo 03 — Incidents, Events & Logging | [MD](./docs/03_incidents_events_logging.md) | [Dispensa PDF](./lezioni/03_incidents_events_logging/dispensa_03_incidents_events_logging.pdf) | [Slide PDF](./lezioni/03_incidents_events_logging/slide_03_incidents_events_logging.pdf) |
+| **04** | Modulo 04 — Incident Detection with SIEM | [MD](./docs/04_incident_detection_siem.md) | [Dispensa PDF](./lezioni/04_incident_detection_siem/dispensa_04_incident_detection_siem.pdf) | [Slide PDF](./lezioni/04_incident_detection_siem/slide_04_incident_detection_siem.pdf) |
+| **05** | Modulo 05 — Enhanced Incident Detection with Threat Intelligence | [MD](./docs/05_threat_intelligence_enhanced_detection.md) | [Dispensa PDF](./lezioni/05_threat_intelligence_enhanced_detection/dispensa_05_threat_intelligence_enhanced_detection.pdf) | [Slide PDF](./lezioni/05_threat_intelligence_enhanced_detection/slide_05_threat_intelligence_enhanced_detection.pdf) |
+| **06** | Modulo 06 — Incident Response & Escalation Playbooks | [MD](./docs/06_incident_response_escalation.md) | [Dispensa PDF](./lezioni/06_incident_response_escalation/dispensa_06_incident_response_escalation.pdf) | [Slide PDF](./lezioni/06_incident_response_escalation/slide_06_incident_response_escalation.pdf) |
+<!-- UNIVERSITY_LECTURES_END -->

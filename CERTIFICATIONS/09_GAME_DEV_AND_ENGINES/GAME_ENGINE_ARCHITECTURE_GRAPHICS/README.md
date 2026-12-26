@@ -74,3 +74,19 @@ flowchart LR
 2. **Settimana 2**: Modulo 2 (Architettura Engine & DOD) + **Lab 01** (profiling cache locality e allocatori custom).
 3. **Settimana 3**: Modulo 3 (Pipeline GPU & PBR) + Modulo 4 (Fisica & Spatial Partitioning) + **Lab 02**.
 4. **Settimana 4**: Modulo 5 (Pathfinding & NavMesh) + simulazione completa del **Mock Exam** (18 scenari) + ripasso sul **PDF Study Guide**.
+
+---
+
+<!-- UNIVERSITY_LECTURES_START -->
+## 🎓 Lezioni Universitarie (Dispense LaTeX→PDF & Slide Beamer 16:9)
+
+Ogni capitolo del corso dispone di **Dispensa Universitaria PDF** e **Slide Beamer 16:9 PDF** (con sorgenti `.tex` in `lezioni/<capitolo>/src_latex/`):
+
+| Lez. | Argomento | Appunti MD | Dispensa PDF | Slide Beamer 16:9 |
+| :---: | :--- | :---: | :---: | :---: |
+| **01** | Modulo 01 — Matematica 3D: Vettori, Matrici MVP, Quaternioni & Interpolazione | [MD](./docs/01_MATEMATICA_3D_VETTORI_MATRICI_QUATERNIONI.md) | [Dispensa PDF](./lezioni/01_MATEMATICA_3D_VETTORI_MATRICI_QUATERNIONI/dispensa_01_MATEMATICA_3D_VETTORI_MATRICI_QUATERNIONI.pdf) | [Slide PDF](./lezioni/01_MATEMATICA_3D_VETTORI_MATRICI_QUATERNIONI/slide_01_MATEMATICA_3D_VETTORI_MATRICI_QUATERNIONI.pdf) |
+| **02** | Modulo 02 — Architettura Engine: Fixed Timestep, Data-Oriented Design, ECS & Custom Memory Allocators | [MD](./docs/02_ARCHITETTURA_ENGINE_DOD_ECS_MEMORIA.md) | [Dispensa PDF](./lezioni/02_ARCHITETTURA_ENGINE_DOD_ECS_MEMORIA/dispensa_02_ARCHITETTURA_ENGINE_DOD_ECS_MEMORIA.pdf) | [Slide PDF](./lezioni/02_ARCHITETTURA_ENGINE_DOD_ECS_MEMORIA/slide_02_ARCHITETTURA_ENGINE_DOD_ECS_MEMORIA.pdf) |
+| **03** | Modulo 03 — Pipeline Grafica GPU, Shaders (GLSL/HLSL), PBR & Shadow Mapping | [MD](./docs/03_PIPELINE_GRAFICA_GPU_SHADERS_PBR.md) | [Dispensa PDF](./lezioni/03_PIPELINE_GRAFICA_GPU_SHADERS_PBR/dispensa_03_PIPELINE_GRAFICA_GPU_SHADERS_PBR.pdf) | [Slide PDF](./lezioni/03_PIPELINE_GRAFICA_GPU_SHADERS_PBR/slide_03_PIPELINE_GRAFICA_GPU_SHADERS_PBR.pdf) |
+| **04** | Modulo 04 — Fisica, Collision Detection (AABB/OBB/SAT) & Spatial Partitioning | [MD](./docs/04_FISICA_COLLISIONI_SPATIAL_PARTITIONING.md) | [Dispensa PDF](./lezioni/04_FISICA_COLLISIONI_SPATIAL_PARTITIONING/dispensa_04_FISICA_COLLISIONI_SPATIAL_PARTITIONING.pdf) | [Slide PDF](./lezioni/04_FISICA_COLLISIONI_SPATIAL_PARTITIONING/slide_04_FISICA_COLLISIONI_SPATIAL_PARTITIONING.pdf) |
+| **05** | Modulo 05 — Pathfinding (A\*), NavMesh, Local Avoidance & Job Systems | [MD](./docs/05_PATHFINDING_NAVMESH_SISTEMI_AVANZATI.md) | [Dispensa PDF](./lezioni/05_PATHFINDING_NAVMESH_SISTEMI_AVANZATI/dispensa_05_PATHFINDING_NAVMESH_SISTEMI_AVANZATI.pdf) | [Slide PDF](./lezioni/05_PATHFINDING_NAVMESH_SISTEMI_AVANZATI/slide_05_PATHFINDING_NAVMESH_SISTEMI_AVANZATI.pdf) |
+<!-- UNIVERSITY_LECTURES_END -->

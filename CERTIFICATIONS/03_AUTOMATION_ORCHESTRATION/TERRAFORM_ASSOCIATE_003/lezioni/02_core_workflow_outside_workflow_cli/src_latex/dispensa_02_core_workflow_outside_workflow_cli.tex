@@ -1,0 +1,435 @@
+\documentclass[11pt,a4paper]{article}
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage[italian]{babel}
+\usepackage{lmodern}
+\usepackage[margin=2.0cm, headheight=15pt]{geometry}
+\usepackage{xcolor}
+\usepackage[most]{tcolorbox}
+\usepackage{listings}
+\usepackage{fancyhdr}
+\usepackage{hyperref}
+\usepackage{booktabs}
+\usepackage{tabularx}
+\usepackage{array}
+\usepackage{enumitem}
+
+\definecolor{navy}{HTML}{0F172A}
+\definecolor{academicblue}{HTML}{1D4ED8}
+\definecolor{tealaccent}{HTML}{0F766E}
+\definecolor{warmorange}{HTML}{C2410C}
+\definecolor{dangerred}{HTML}{B91C1C}
+\definecolor{slate}{HTML}{334155}
+\definecolor{codebg}{HTML}{F8FAFC}
+\definecolor{bluebg}{HTML}{EFF6FF}
+\definecolor{tealbg}{HTML}{F0FDFA}
+\definecolor{warnbg}{HTML}{FFF7ED}
+\definecolor{redbg}{HTML}{FEF2F2}
+
+\hypersetup{colorlinks=true, linkcolor=academicblue, urlcolor=tealaccent}
+\lstset{
+    basicstyle=\ttfamily\footnotesize,
+    backgroundcolor=\color{codebg},
+    frame=single,
+    rulecolor=\color{slate!30},
+    breaklines=true,
+    columns=fullflexible,
+    keepspaces=true,
+    xleftmargin=4pt,
+    xrightmargin=4pt
+}
+
+\pagestyle{fancy}\fancyhf{}
+\fancyhead[L]{\textcolor{slate}{\small\textbf{TERRAFORM ASSOCIATE 003 --- Lezione 02}}}
+\fancyhead[R]{\textcolor{slate}{\small Capitolo 02 --- Core Workflow, Uso Fuori dal Core Workflo...}}
+\fancyfoot[C]{\textcolor{slate}{\small Accademia LEARN --- Pagina \thepage}}
+\renewcommand{\headrulewidth}{0.4pt}
+
+\newtcolorbox{defbox}[1]{colback=bluebg, colframe=academicblue, fonttitle=\bfseries, title={#1}, arc=3pt, boxrule=0.8pt, breakable}
+\newtcolorbox{profbox}[1]{colback=tealbg, colframe=tealaccent, fonttitle=\bfseries, title={#1}, arc=3pt, boxrule=0.8pt, breakable}
+\newtcolorbox{trapbox}[1]{colback=redbg, colframe=dangerred, fonttitle=\bfseries, title={#1}, arc=3pt, boxrule=0.8pt, breakable}
+
+\setlength{\parskip}{0.5em}
+\setlength{\parindent}{0pt}
+\setlist[itemize]{leftmargin=1.4em, itemsep=2pt, topsep=3pt}
+\setlist[enumerate]{leftmargin=1.6em, itemsep=2pt, topsep=3pt}
+
+\begin{document}
+
+\begin{tcolorbox}[colback=navy, colframe=navy, coltext=white, arc=4pt, boxrule=0pt, top=11pt, bottom=11pt, left=14pt, right=14pt]
+    {\small\texttt{ACCADEMIA LEARN --- CORSO UNIVERSITARIO: TERRAFORM ASSOCIATE 003}}\\[0.25cm]
+    {\LARGE\bfseries Lezione 02: Capitolo 02 --- Core Workflow, Uso Fuori dal Core Workflow e Debugging CLI}\\[0.25cm]
+    {\small\textcolor{cyan!70!white}{Dispensa Accademica \LaTeX/PDF $\bullet$ Sorgente: \texttt{docs/02\_core\_workflow\_outside\_workflow\_cli.md}}}
+\end{tcolorbox}
+
+\tableofcontents
+\vspace{0.35cm}
+
+\begin{profbox}{Nota Accademica}
+\textbf{Domini Ufficiali Coperti:}
+
+- \textbf{Dominio 4:} Use Terraform outside of core workflow
+
+- \textbf{Dominio 6:} Use the core Terraform workflow
+\end{profbox}
+
+\section{1. Il Core Terraform Workflow (Dominio 6)}
+
+HashiCorp definisce il \textbf{Core Terraform Workflow} in tre fasi fondamentali (più la fase opzionale di \texttt{Destroy}):
+
+\begin{lstlisting}
+   +---------+         +---------+         +---------+         +-----------+
+   |  WRITE  | ------> |  PLAN   | ------> |  APPLY  | ------> | (DESTROY) |
+   +---------+         +---------+         +---------+         +-----------+
+   Scrivi HCL          Calcola diff        Applica sul         Rimuove le
+   (init, fmt,         (refresh state      cloud e aggiorna    risorse nello
+   validate)           + execution plan)   terraform.tfstate   state file
+\end{lstlisting}
+
+\subsection{1.1 Come Funziona Internamente il Grafo delle Dipendenze (DAG)}
+
+Prima di eseguire qualsiasi chiamata API di modifica, Terraform Core analizza tutti i file \texttt{.tf} nella directory corrente e costruisce un \textbf{DAG (Directed Acyclic Graph)} --- un grafo diretto aciclico che rappresenta ogni risorsa, data source, provider, modulo e output come un nodo, e le loro dipendenze come archi.
+
+\begin{itemize}
+  \item \textbf{Dipendenze Implicite (Preferite):} Quando la risorsa \texttt{B} referenzia un attributo della risorsa \texttt{A} (es. \texttt{vpc\_id = aws\_vpc.main.id}), Terraform crea automaticamente un arco \texttt{B -> A}. \texttt{A} viene creata \textbf{prima} di \texttt{B} e distrutta \textbf{dopo} \texttt{B}.
+  \item **Dipendenze Esplicite (\texttt{depends\_on}):** Quando esiste una dipendenza logica o comportamentale invisibile nel codice (es. una policy IAM che deve essere attiva prima che una EC2 si avvii e legga da S3), si usa \texttt{depends\_on = [aws\_iam\_role\_policy.app]}.
+  \item \textbf{Parallelismo:} I nodi indipendenti nel DAG vengono eseguiti \textbf{in parallelo} (default: \texttt{-parallelism=10} operazioni concorrenti).
+  \item \textbf{Ispezione del DAG:} Il comando \texttt{terraform graph} esporta il grafo in formato DOT (visualizzabile con Graphviz):
+\end{itemize}
+
+\begin{lstlisting}
+  terraform graph | dot -Tsvg > graph.svg
+\end{lstlisting}
+
+\section{2. I Comandi del Core Workflow in Dettaglio}
+
+\subsection{2.1 \texttt{terraform init}}
+
+Prepara la working directory eseguendo \textbf{tre operazioni} in sequenza:
+
+\begin{enumerate}
+  \item Inizializza la configurazione del \textbf{Backend} (locale o remoto) e prepara il collegamento allo state.
+  \item Scarica/installa tutti i \textbf{Child Modules} referenziati (in \texttt{.terraform/modules/}).
+  \item Scarica/installa tutti i \textbf{Provider Plugins} (in \texttt{.terraform/providers/}) rispettando \texttt{.terraform.lock.hcl} o creandolo se assente.
+\end{enumerate}
+
+\begin{profbox}{Nota Accademica}
+\textbf{Importante:} \texttt{terraform init} è \textbf{idempotente} (può essere rieseguito in sicurezza quante volte vuoi) e \textbf{non modifica mai} l'infrastruttura reale né crea risorse.
+\end{profbox}
+
+\textbf{Flag fondamentali per l'esame:}
+
+\begin{lstlisting}
+# Inizializzazione standard
+terraform init
+
+# Aggiorna moduli e provider alle ultime versioni consentite dai vincoli in required_providers
+# e aggiorna .terraform.lock.hcl
+terraform init -upgrade
+
+# Riconfigura il backend IGNORANDO qualsiasi stato esistente (nessuna migrazione dello state)
+terraform init -reconfigure
+
+# Cambia backend MIGRANDO lo state file esistente dal vecchio backend al nuovo
+terraform init -migrate-state
+
+# Utile in CI per eseguire terraform validate senza accesso al backend remoto
+terraform init -backend=false
+\end{lstlisting}
+
+\subsection{2.2 \texttt{terraform fmt} (Formatting)}
+
+Riscrive i file \texttt{.tf} e \texttt{.tfvars} secondo lo stile canonico HCL (indentazione 2 spazi, allineamento degli \texttt{=}). È un comando puramente estetico/stilistico: non controlla errori di logica né contatta i provider.
+
+\begin{lstlisting}
+# Formatta i file nella directory corrente
+terraform fmt
+
+# Formatta ricorsivamente tutte le sottodirectory (es. moduli locali)
+terraform fmt -recursive
+
+# Modalita CI/CD: NON modifica i file, restituisce exit code 0 se formattati, 3 se servono modifiche
+terraform fmt -check
+
+# Mostra le differenze riga per riga di cosa verrebbe modificato
+terraform fmt -diff -check -recursive
+\end{lstlisting}
+
+\subsection{2.3 \texttt{terraform validate}}
+
+Verifica che la configurazione sia \textbf{sintatticamente valida e internamente coerente} (tipi degli argomenti, nomi dei riferimenti, attributi obbligatori dei provider, assenza di cicli nelle dipendenze).
+
+\begin{itemize}
+  \item **Richiede \texttt{terraform init}** prima di funzionare (perché legge gli schemi dei provider scaricati).
+  \item \textbf{NON accede al backend remoto, NON legge lo state file e NON contatta le API cloud.}
+  \item Può restituire output strutturato con \texttt{terraform validate -json}.
+\end{itemize}
+
+\subsection{2.4 \texttt{terraform plan}}
+
+Crea un \textbf{Execution Plan} confrontando 3 fonti di verità:
+
+\begin{enumerate}
+  \item \textbf{Configurazione desiderata} (file \texttt{.tf} + variabili).
+  \item \textbf{State file corrente} (\texttt{terraform.tfstate}).
+  \item \textbf{Infrastruttura reale} (interrogata tramite API durante la fase di \textit{in-memory refresh}, a meno che non si passi \texttt{-refresh=false}).
+\end{enumerate}
+
+**Simboli dell'output di \texttt{plan}:**
+
+\begin{itemize}
+  \item \texttt{+} create (crea una nuova risorsa)
+  \item \texttt{-} destroy (distrugge una risorsa esistente)
+  \item \texttt{\textasciitilde{}} update in-place (modifica la risorsa senza distruggerla)
+  \item \texttt{-/+} destroy and then create replacement (forza ricreazione perché un attributo immutabile è cambiato)
+  \item \texttt{+/-} create and then destroy replacement (ricreazione con \texttt{lifecycle \{ create\_before\_destroy = true \}})
+  \item \texttt{<=} read (data source letta durante l'apply)
+\end{itemize}
+
+**Flag essenziali di \texttt{terraform plan}:**
+
+\begin{lstlisting}
+# Salva il piano binario su disco per garantire che apply esegua ESATTAMENTE quel piano
+terraform plan -out=tfplan
+
+# Mostra il piano di distruzione senza eseguire ancora nulla (equivalente a plan per destroy)
+terraform plan -destroy -out=destroy.tfplan
+
+# Controlla SOLO il drift reale rispetto allo state senza proporre modifiche alle risorse
+terraform plan -refresh-only
+
+# Salta la fase di refresh sulle API cloud (piu veloce, usa solo lo state locale; rischioso se c'e dri...
+terraform plan -refresh=false
+
+# Pianifica la sostituzione forzata di una specifica risorsa (sostituisce il vecchio `terraform taint`)
+terraform plan -replace="aws_instance.web[0]"
+
+# Limita l'operazione a una singola risorsa e alle sue dipendenze (SOLO emergenze/debugging!)
+terraform plan -target="module.network.aws_vpc.main"
+
+# Utile in CI/CD: exit code 0 = no changes, 1 = errore, 2 = changes presenti
+terraform plan -detailed-exitcode
+\end{lstlisting}
+
+\begin{profbox}{Nota Accademica}
+**Attenzione al file \texttt{tfplan}:** Il file generato da \texttt{-out=tfplan} è un archivio binario che \textbf{contiene i valori risolti di tutte le variabili e degli attributi, inclusi i segreti in chiaro}! Non va mai committato in Git e va eliminato subito dopo l'apply. Per ispezionarlo in formato leggibile si usa \texttt{terraform show tfplan} o \texttt{terraform show -json tfplan}.
+\end{profbox}
+
+\subsection{2.5 \texttt{terraform apply}}
+
+Applica le modifiche necessarie per raggiungere lo stato desiderato e aggiorna lo state file.
+
+\begin{lstlisting}
+# Flusso interattivo: genera un plan e chiede conferma ("yes")
+terraform apply
+
+# Applica un plan file salvato in precedenza: NON chiede conferma interattiva
+# e NON ricalcola il plan (garantisce coerenza al 100% in CI/CD!)
+terraform apply tfplan
+
+# Salta la richiesta di conferma interattiva (usato in automazione/lab, rischioso in prod senza plan s...
+terraform apply -auto-approve
+
+# Forza la sostituzione (destroy + create) di una risorsa specifica in modo sicuro e trasparente
+terraform apply -replace="aws_instance.web"
+
+# Aggiorna lo state file per riflettere il drift rilevato senza modificare l'infrastruttura reale
+terraform apply -refresh-only
+\end{lstlisting}
+
+\subsection{2.6 \texttt{terraform destroy}}
+
+Distrugge \textbf{tutte} le risorse gestite nello state file del workspace corrente (seguendo l'ordine inverso del DAG).
+
+\begin{itemize}
+  \item \texttt{terraform destroy} è tecnicamente un alias comodo per \texttt{terraform apply -destroy}.
+  \item Prima di distruggere in produzione, la best practice è generare prima il piano con \texttt{terraform plan -destroy -out=destroy.tfplan}, revisionarlo e applicarlo con \texttt{terraform apply destroy.tfplan}.
+\end{itemize}
+
+\section{3. Uso di Terraform Fuori dal Core Workflow (Dominio 4)}
+
+Nella pratica quotidiana (e in una quota molto alta delle domande dell'esame 003), è necessario eseguire operazioni che esulano dal normale ciclo \texttt{Write -> Plan -> Apply}: importare risorse preesistenti, manipolare lo state, forzare sostituzioni, riallineare drift e fare debugging profondo.
+
+\subsection{3.1 Importare Risorse Esistenti: CLI vs Blocco Dichiarativo \texttt{import} (Terraform 1.5+)}
+
+Quando una risorsa è stata creata manualmente via console o con un altro tool e vuoi portarla sotto gestione Terraform \textbf{senza distruggerla}, usi l'\textbf{import}.
+
+\subsection{Metodo 1: Comando CLI \texttt{terraform import} (Legacy / Imperativo)}
+
+\begin{enumerate}
+  \item Scrivi prima manualmente il blocco \texttt{resource} corrispondente nel file \texttt{.tf}.
+  \item Esegui il comando imperativo:
+\end{enumerate}
+
+\begin{lstlisting}
+   terraform import aws_s3_bucket.legacy my-existing-bucket-name
+\end{lstlisting}
+
+\begin{enumerate}
+  \item \textbf{Limiti del metodo CLI:} - Modifica \textbf{immediatamente} lo state file senza fase di \texttt{plan} o anteprima. - Non genera codice HCL: devi scrivere manualmente la risorsa e poi iterare \texttt{terraform plan} finché non ottieni \texttt{No changes}. - Importa una sola risorsa alla volta.
+\end{enumerate}
+
+\subsection{Metodo 2: Blocco Dichiarativo \texttt{import} + Generazione Codice (Terraform 1.5+ --- Raccomandato!)}
+
+A partire da Terraform 1.5, l'import è diventato \textbf{plan-driven, dichiarativo e versionabile in Git}:
+
+\begin{lstlisting}
+# imports.tf
+import {
+  to = aws_s3_bucket.legacy
+  id = "my-existing-bucket-name"
+}
+
+# Supporta anche for_each (Terraform 1.7+) per import massivi!
+\end{lstlisting}
+
+E puoi addirittura far \textbf{generare automaticamente il codice HCL} a Terraform:
+
+\begin{lstlisting}
+# Genera automaticamente il file generated.tf con la configurazione HCL della risorsa importata!
+terraform plan -generate-config-out=generated.tf
+
+# Dopo aver revisionato generated.tf e verificato il plan ("1 to import, 0 to add, 0 to change, 0 to d...
+terraform apply
+\end{lstlisting}
+
+Una volta completato l'import nell'apply, il blocco \texttt{import \{ ... \}} può essere rimosso (è idempotente: se la risorsa è già nello state, viene ignorato) oppure lasciato temporaneamente per documentazione.
+
+\subsection{3.2 Manipolazione dello State: \texttt{terraform state} Subcommands}
+
+\textbf{REGOLA D'ORO:} Non modificare \textbf{MAI} manualmente il file \texttt{terraform.tfstate} con un editor di testo (rischi di corrompere JSON, \texttt{serial} e dipendenze). Usa sempre i subcommand \texttt{terraform state}, che creano automaticamente un backup locale (\texttt{terraform.tfstate.backup}) e rispettano lo state locking sul backend remoto.
+
+\par\vspace{4pt}
+{\footnotesize
+\begin{tabularx}{\textwidth}{>{\raggedright\arraybackslash}p{0.20\textwidth} >{\raggedright\arraybackslash}p{0.22\textwidth} >{\raggedright\arraybackslash}p{0.24\textwidth} >{\raggedright\arraybackslash}X}
+\toprule
+\textbf{Comando} & \textbf{Cosa fa} & \textbf{Modifica Infrastruttura Reale?} & \textbf{Caso d'Uso Tipico} \\
+\midrule
+\texttt{terraform state list} & Elenca gli indirizzi di tutte le risorse tracciate nello state (supporta filtri). & No & Audit rapido delle risorse gestite. \\
+\texttt{terraform state show <ADDR>} & Mostra tutti gli attributi dettagliati di una singola risorsa nello state. & No & Ispezionare ID, ARN, IP o configurazione salvata. \\
+\texttt{terraform state mv <SRC> <DST>} & Rinomina o sposta una risorsa nello state (es. dentro un modulo) \textbf{senza distruggerla}. & \textbf{No} & Refactoring (oggi preferito il blocco dichiarativo \texttt{moved} in HCL!). \\
+\texttt{terraform state rm <ADDR>} & Rimuove la risorsa dallo state file ("dimentica" la risorsa). & \textbf{No} & Abbandonare la gestione Terraform di una risorsa che deve continuare a esistere nel cloud. \\
+\texttt{terraform state pull} & Scarica lo state remoto e lo stampa su \texttt{stdout} in formato JSON. & No & Backup manuale o ispezione con \texttt{jq}. \\
+\texttt{terraform state push <FILE>} & Carica forzatamente uno state locale sul backend remoto (estrema cautela!). & No & Disaster recovery dopo corruzione dello state. \\
+\texttt{terraform state replace-provider <OLD> <NEW>} & Aggiorna il riferimento del provider nello state (es. migrazione da community a partner). & No & Cambio namespace di un provider. \\
+\bottomrule
+\end{tabularx}}
+\par\vspace{4pt}
+\textbf{Esempi pratici:}
+
+\begin{lstlisting}
+# Elenca tutte le risorse nel modulo network
+terraform state list module.network
+
+# Mostra gli attributi di una risorsa specifica (attenzione agli apici per chiavi for_each!)
+terraform state show 'aws_instance.app["web-1"]'
+
+# Sposta una risorsa dentro un modulo senza ricrearla
+terraform state mv aws_s3_bucket.logs module.logging.aws_s3_bucket.logs
+
+# Rimuovi una risorsa dallo state (la risorsa resta viva su AWS!)
+terraform state rm aws_db_instance.critical_prod
+
+# Scarica lo state remoto e ispeziona serial e lineage
+terraform state pull | jq '{version, serial, lineage}'
+\end{lstlisting}
+
+\subsection{3.3 \texttt{terraform taint} (Deprecato!) vs \texttt{terraform apply -replace}}
+
+In passato, se una VM era corrotta e volevi forzarne la ricreazione al prossimo apply, eseguivi \texttt{terraform taint <ADDR>} (e \texttt{terraform untaint <ADDR>} per annullare).
+
+**Perché \texttt{terraform taint} è stato DEPRECATO (da Terraform 0.15.2+):**
+
+\begin{enumerate}
+  \item Modificava direttamente lo state file marcando la risorsa come \textit{tainted} senza mostrare un plan.
+  \item In un team collaborativo, un altro collega poteva eseguire un \texttt{apply} e distruggere inaspettatamente la risorsa marcata da te!
+\end{enumerate}
+
+\textbf{Metodo moderno raccomandato (e risposta corretta all'esame 003):} Usa il flag **\texttt{-replace}** direttamente su \texttt{plan} e \texttt{apply}:
+
+\begin{lstlisting}
+# Verifica prima cosa comporta sostituire la risorsa (es. eventuali dipendenze impattate)
+terraform plan -replace="aws_instance.web"
+
+# Esegui la sostituzione in un'unica operazione sicura e visibile nel plan
+terraform apply -replace="aws_instance.web"
+\end{lstlisting}
+
+\begin{profbox}{Nota Accademica}
+\textbf{Nota:} \texttt{-replace} non altera lo state prima dell'apply e rispetta \texttt{lifecycle \{ create\_before\_destroy = true \}} se configurato!
+\end{profbox}
+
+\subsection{3.4 \texttt{terraform refresh} (Deprecato!) vs \texttt{terraform apply -refresh-only}}
+
+In passato, \texttt{terraform refresh} interrogava le API reali e \textbf{sovrascriveva immediatamente} lo state file senza chiedere conferma. Se le credenziali erano errate o un'API restituiva temporaneamente vuoto, \texttt{terraform refresh} poteva \textbf{cancellare l'intero state file} in un secondo!
+
+\textbf{Metodo moderno raccomandato (Terraform 0.15.4+):}
+
+\begin{lstlisting}
+# Passo 1: Ispeziona in sicurezza quali differenze (drift) verrebbero aggiornate nello state
+terraform plan -refresh-only
+
+# Passo 2: Conferma interattivamente l'aggiornamento del solo state file (NON modifica risorse cloud!)
+terraform apply -refresh-only
+\end{lstlisting}
+
+\section{4. Debugging Avanzato e Logging (\texttt{TF\_LOG})}
+
+Quando un provider si blocca, restituisce errori API oscuri o Terraform Core ha un comportamento anomalo, puoi abilitare i log dettagliati tramite variabili d'ambiente.
+
+\subsection{4.1 Livelli di Log (\texttt{TF\_LOG})}
+
+In ordine dal \textbf{più verboso} al \textbf{meno verboso}:
+
+\begin{enumerate}
+  \item **\texttt{TRACE}*\textit{ }(massima verbosità --- consigliato per bug report; include ogni chiamata gRPC e payload HTTP!)*
+  \item **\texttt{DEBUG}**
+  \item **\texttt{INFO}**
+  \item **\texttt{WARN}**
+  \item **\texttt{ERROR}**
+  \item **\texttt{JSON}*\textit{ }(formato strutturato JSON equivalente a livello TRACE)*
+  \item **\texttt{OFF}*\textit{ }(disabilita il logging)*
+\end{enumerate}
+
+\begin{profbox}{Nota Accademica}
+\textbf{Attenzione sicurezza:} I log a livello \texttt{TRACE} e \texttt{DEBUG} possono contenere token API, credenziali o segreti in chiaro. Non allegarli mai a ticket pubblici senza sanitizzarli!
+\end{profbox}
+
+\subsection{4.2 Separare i Log di Core e Provider e Salvarli su File}
+
+A partire da Terraform 0.15+, puoi controllare indipendentemente la verbosità del Core rispetto ai Provider (fondamentale per non annegare nel rumore):
+
+\begin{lstlisting}
+# Abilita log TRACE solo per il provider e WARN per Terraform Core
+export TF_LOG_CORE=WARN
+export TF_LOG_PROVIDER=TRACE
+
+# Salva i log in un file specifico invece di inondare stderr
+export TF_LOG_PATH="./terraform-debug.log"
+
+terraform plan
+
+# Disabilita tutto al termine del debugging
+unset TF_LOG TF_LOG_CORE TF_LOG_PROVIDER TF_LOG_PATH
+\end{lstlisting}
+
+\subsection{4.3 \texttt{crash.log}}
+
+Se Terraform Core o un provider subisce un \textbf{panic} (errore interno imprevisto di Go), Terraform genera automaticamente un file **\texttt{crash.log}** nella working directory contenente lo stack trace e il contesto del crash, pensato per essere allegato a una issue su GitHub (dopo aver rimosso eventuali dati sensibili).
+
+\section{5. Trappole d'Esame (Exam Traps --- Domini 4, 6)}
+
+\begin{enumerate}
+  \item **"Eseguire \texttt{terraform state rm aws\_instance.web} distrugge l'istanza EC2 su AWS."\textbf{ -> }FALSO!\textbf{ Rimuove }solo*\textit{ il record dallo state file. La risorsa continua a esistere su AWS (diventa }unmanaged*).
+  \item \textbf{"Qual è il comando raccomandato per forzare la ricreazione di una risorsa esistente in Terraform 1.x?"} -> \texttt{terraform apply -replace=<ADDR>} (o \texttt{terraform plan -replace=<ADDR>}). \texttt{terraform taint} è deprecato!
+  \item \textbf{"Qual è il modo sicuro e raccomandato per sincronizzare lo state con modifiche manuali fatte sulla console cloud senza toccare le risorse?"} -> \texttt{terraform apply -refresh-only} (dopo \texttt{terraform plan -refresh-only}). \texttt{terraform refresh} è deprecato!
+  \item **"\texttt{terraform validate} verifica anche che le credenziali AWS siano valide e che le risorse esistano nel cloud."\textbf{ -> }FALSO!** \texttt{terraform validate} è completamente locale/offline (non accede allo state né alle API remote), ma richiede che \texttt{terraform init} sia stato eseguito.
+  \item **"\texttt{terraform fmt} trova errori di sintassi o tipi di variabili errati."\textbf{ -> }FALSO!** \texttt{terraform fmt} sistema solo la formattazione/stile canonico del codice HCL.
+  \item **"Se esegui \texttt{terraform apply tfplan} (passando un plan salvato), Terraform chiede comunque di digitare \texttt{yes}?"\textbf{ -> }FALSO!\textbf{ Applicare un plan file salvato esegue l'apply }senza prompt interattivo** e senza ricalcolare il plan.
+  \item **"Quale livello di \texttt{TF\_LOG} fornisce il massimo dettaglio diagnostico?"\textbf{ -> }\texttt{TRACE}** (non \texttt{DEBUG}!).
+  \item **"Il comando \texttt{terraform import} CLI genera automaticamente il codice HCL nel file \texttt{.tf}?"\textbf{ -> }FALSO!** Solo il blocco dichiarativo \texttt{import \{ ... \}} (Terraform 1.5+) usato con \texttt{terraform plan -generate-config-out=file.tf} genera automaticamente il codice HCL.
+  \item **"Qual è la differenza tra \texttt{terraform init -reconfigure} e \texttt{terraform init -migrate-state}?"** -> \texttt{-migrate-state} copia lo state esistente dal vecchio backend al nuovo; \texttt{-reconfigure} inizializza il nuovo backend ignorando lo state precedente (nessuna copia).
+\end{enumerate}
+
+
+\end{document}

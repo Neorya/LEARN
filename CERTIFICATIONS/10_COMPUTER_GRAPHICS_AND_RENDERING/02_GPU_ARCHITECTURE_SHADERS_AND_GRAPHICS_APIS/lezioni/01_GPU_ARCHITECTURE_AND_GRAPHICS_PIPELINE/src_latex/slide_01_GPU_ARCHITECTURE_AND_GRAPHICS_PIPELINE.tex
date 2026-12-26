@@ -1,0 +1,176 @@
+\documentclass[aspectratio=169,10pt]{beamer}
+\usetheme{Madrid}
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage[italian]{babel}
+\usepackage{lmodern}
+\usepackage{booktabs}
+\usepackage{tabularx}
+\usepackage{array}
+\usepackage{xcolor}
+\usepackage{listings}
+
+\definecolor{navy}{HTML}{0F172A}
+\definecolor{academicblue}{HTML}{1D4ED8}
+\definecolor{tealaccent}{HTML}{0F766E}
+\definecolor{warmorange}{HTML}{C2410C}
+\definecolor{softbg}{HTML}{F1F5F9}
+
+\setbeamercolor{palette primary}{bg=navy,fg=white}
+\setbeamercolor{palette secondary}{bg=academicblue,fg=white}
+\setbeamercolor{palette tertiary}{bg=tealaccent,fg=white}
+\setbeamercolor{structure}{fg=academicblue}
+\setbeamercolor{frametitle}{bg=navy,fg=white}
+\setbeamercolor{title}{bg=navy,fg=white}
+\setbeamercolor{block title}{bg=academicblue,fg=white}
+\setbeamercolor{block body}{bg=softbg,fg=black}
+\setbeamercolor{block title example}{bg=tealaccent,fg=white}
+\setbeamercolor{block title alerted}{bg=warmorange,fg=white}
+\setbeamertemplate{navigation symbols}{}
+
+\lstset{
+    basicstyle=\ttfamily\scriptsize,
+    backgroundcolor=\color{softbg},
+    frame=single,
+    rulecolor=\color{navy!25},
+    breaklines=true,
+    columns=fullflexible
+}
+
+\title[02 GPU ARCHITECTURE SHADER --- Lez. 01]{Lezione 01: 01 --- GPU Architecture \& A Trip Through the Graphics Pipeline}
+\subtitle{Corso Universitario --- 02 GPU ARCHITECTURE SHADERS AND GRAPHICS APIS}
+\author[Accademia LEARN]{Accademia LEARN}
+\institute[LEARN]{Materiale Didattico Ufficiale}
+\date{A.A. 2026/2027}
+
+\begin{document}
+
+\begin{frame}
+    \titlepage
+\end{frame}
+
+\begin{frame}{Agenda della Lezione 01}
+    \begin{enumerate}
+        \item 1. CPU vs GPU: Latenza vs Throughput
+        \item 2. A Trip Through the Graphics Pipeline
+        \item 3. Architettura Hardware: SM / CU e Modello SIMT
+        \item 4. Gerarchia di Memoria GPU e Bank Conflicts
+        \item 5. Compute Shaders, Barriers e Subgroup Intrinsics
+    \end{enumerate}
+\end{frame}
+
+\begin{frame}[fragile,allowframebreaks]{Inquadramento e Obiettivi}
+Per scrivere shader e renderer davvero veloci non basta conoscere la sintassi di GLSL o Vulkan: bisogna sapere come il silicio di una GPU esegue i thread, gestisce la memoria e nasconde la latenza.\par\smallskip
+\end{frame}
+
+\begin{frame}[fragile,allowframebreaks]{1. CPU vs GPU: Latenza vs Throughput}
+\begin{itemize}
+  \item \textbf{CPU (Latency-Oriented):} pochi core potentissimi, enormi cache L1/L2/L3, branch predictor sofisticati ed esecuzione \textit{Out-of-Order} per eseguire \textbf{un singolo thread} il più velocemente possibile.
+  \item \textbf{GPU (Throughput-Oriented):} migliaia di ALU semplici, cache L1 piccole, quasi nessun branch predictor: nasconde la latenza della VRAM (400--800 cicli!) mantenendo \textbf{decine di gruppi di thread residenti contemporaneamente} e commutando contesto in \textbf{0 cicli} (zero-overhead context switch) non appena un gruppo si ferma in attesa di una lettura in memoria.
+\end{itemize}
+\end{frame}
+
+\begin{frame}[fragile,allowframebreaks]{2. A Trip Through the Graphics Pipeline}
+*(Nota moderna: nelle GPU DX12 Ultimate / Vulkan 1.3+, l'intero front-end \texttt{IA -> VS -> Tessellation -> Geometry Shader} può essere sostituito dalla pipeline \textbf{Task/Amplification Shader $\rightarrow$ Mesh Shader}, che funziona come un Compute Shader capace di fare frustum/occlusion culling per meshlet da 64--128 triangoli direttamente su GPU!)*\par\smallskip
+\medskip\textbf{\textcolor{academicblue}{Early-Z e Hi-Z (Hierarchical Z)}}\par\smallskip
+Prima ancora di lanciare il costoso Fragment Shader, la GPU testa la profondità del pixel (o di un'intera tile 8$\times$8 tramite \textbf{Hi-Z}) contro il Depth Buffer. \textbf{Attenzione --- Cosa DISABILITA Early-Z?}\par\smallskip
+\begin{enumerate}
+  \item Scrivere esplicitamente \texttt{gl\_FragDepth} / \texttt{SV\_Depth} nel Fragment Shader (a meno di usare \texttt{layout(depth\_greater)} / \texttt{conservative depth}).
+  \item Usare \texttt{discard} / \texttt{clip()} (alpha testing): la GPU non può aggiornare lo Z-Buffer prima dello shader perché il frammento potrebbe venire scartato!
+  \item Scritture UAV/SSBO/Image Store con side-effects senza \texttt{layout(early\_fragment\_tests) in;}.
+\end{enumerate}
+\begin{exampleblock}{Nota Accademica}
+\textbf{Best Practice:} esegui sempre un \textbf{Depth Pre-Pass (Z-Prepass)} per la geometria opaca (o ordina gli oggetti opachi \textit{front-to-back}), così nel pass di shading pesante quasi tutti i pixel occlusi vengono scartati da Early-Z a costo zero!
+\end{exampleblock}
+\end{frame}
+
+\begin{frame}[fragile,allowframebreaks]{3. Architettura Hardware: SM / CU e Modello SIMT}
+\par\vspace{4pt}
+{\scriptsize
+\begin{tabularx}{\textwidth}{>{\raggedright\arraybackslash}p{0.20\textwidth} >{\raggedright\arraybackslash}p{0.22\textwidth} >{\raggedright\arraybackslash}p{0.24\textwidth} >{\raggedright\arraybackslash}X}
+\toprule
+\textbf{Concetto} & \textbf{NVIDIA (Ampere / Ada / Blackwell)} & \textbf{AMD (RDNA 2 / 3 / 4)} & \textbf{Apple Silicon} \\
+\midrule
+Unità di calcolo & \textbf{SM} (Streaming Multiprocessor) & \textbf{CU / WGP} (Workgroup Processor) & GPU Core \\
+Gruppo SIMT & \textbf{Warp} (\textbf{32} thread) & \textbf{Wavefront} (\textbf{32} o \textbf{64} thread) & \textbf{SIMD-group} (\textbf{32} thread) \\
+Memoria On-Chip veloce & \textbf{Shared Memory} (config. con L1, fino a 128--228 KB/SM) & \textbf{LDS} (Local Data Share, 64--128 KB/WGP) & Threadgroup Memory (32 KB) \\
+\bottomrule
+\end{tabularx}}
+\par\vspace{4pt}
+\medskip\textbf{\textcolor{academicblue}{3.1 Modello SIMT e Branch Divergence}}\par\smallskip
+In modalità \textbf{SIMT} (\textit{Single Instruction, Multiple Threads}), tutti i 32 thread di un Warp eseguono la \textbf{stessa istruzione contemporaneamente} (lockstep) su dati diversi. Cosa succede se dentro un Warp c'è un \texttt{if (cond)} dove metà dei thread prende il ramo \texttt{true} e metà il ramo \texttt{false}?\par\smallskip
+\begin{itemize}
+  \item \textbf{Branch Divergence:} il Warp \textbf{serializza entrambi i rami} usando una \textit{execution mask} a 32 bit! Prima esegue il ramo \texttt{true} (disabilitando i 16 thread del ramo \texttt{false}), poi esegue il ramo \texttt{false} (disabilitando i primi 16).
+  \item \textbf{Costo:} se tutti i 32 thread prendono lo stesso ramo (branch \textbf{coerente} / uniforme, es. basato su una costante o su un tile uniforme), il costo della divergenza è \textbf{ZERO}! Se invece i thread divergono sullo stesso Warp (es. \texttt{if (pixelX \% 2 == 0)}), il tempo di esecuzione raddoppia.
+\end{itemize}
+\medskip\textbf{\textcolor{academicblue}{3.2 Occupancy \& Register Pressure}}\par\smallskip
+L'\textbf{Occupancy} è il rapporto tra i Warp attivi residenti su uno SM e il massimo teorico supportato dall'hardware (es. 48 o 64 Warp per SM). Ogni SM ha un \textbf{Register File} fisico di dimensione fissa (es. 65.536 registri da 32 bit = 256 KB per SM):\par\smallskip
+\begin{itemize}
+  \item Se il tuo shader usa \textbf{32 VGPR} (\textit{Vector General Purpose Registers}) per thread $\rightarrow$ possono risiedere \$65536 / (32 \textbackslash{}times 32) = \textbackslash{}mathbf\{64\textbackslash{}text\{ Warp\}\}\$ (100\% occupancy).
+  \item Se il tuo shader usa \textbf{128 VGPR} per thread $\rightarrow$ possono risiedere solo \textbf{16 Warp} (25\% occupancy)!
+  \item Se supera il limite massimo per thread (es. 255 registri), avviene il \textbf{Register Spilling} in VRAM (\textit{Local Memory}): disastro totale per le performance!
+\end{itemize}
+\textit{(Nota Senior: il 100\% di occupancy non è sempre obbligatorio; spesso il 50\% basta a nascondere la latenza di memoria, ma scendere sotto il 25\% o andare in spilling è quasi sempre letale.)}\par\smallskip
+\end{frame}
+
+\begin{frame}[fragile,allowframebreaks]{4. Gerarchia di Memoria GPU e Bank Conflicts}
+\par\vspace{4pt}
+{\scriptsize
+\begin{tabularx}{\textwidth}{>{\raggedright\arraybackslash}p{0.16\textwidth} >{\raggedright\arraybackslash}X >{\raggedright\arraybackslash}X >{\raggedright\arraybackslash}X >{\raggedright\arraybackslash}X}
+\toprule
+\textbf{Livello} & \textbf{Scope} & \textbf{Latenza} & \textbf{Banda} & \textbf{Trappola Principale} \\
+\midrule
+\textbf{Registri (VGPR/SGPR)} & Singolo thread / Warp & \textasciitilde{}1 ciclo & > 20 TB/s & Register pressure \& spilling \\
+\textbf{Shared Memory / LDS} & Workgroup / Threadgroup & \textasciitilde{}20--30 cicli & \textasciitilde{}10+ TB/s & \textbf{Bank Conflicts} \\
+\textbf{L1 / Texture Cache} & Per SM / CU & \textasciitilde{}30--50 cicli & Molto alta & Thrashing, accessi random \\
+\textbf{L2 Cache} & Globale (tutta la GPU) & \textasciitilde{}150--250 cicli & \textasciitilde{}3--6 TB/s & Contention su atomics \\
+\textbf{VRAM (GDDR6X / HBM3)} & Globale & \textbf{400--800 cicli} & 0.5--3 TB/s & Accessi non coalesced \\
+\bottomrule
+\end{tabularx}}
+\par\vspace{4pt}
+\medskip\textbf{\textcolor{academicblue}{Memory Coalescing}}\par\smallskip
+Quando i 32 thread di un Warp leggono indirizzi contigui in VRAM (\texttt{buffer[threadId]}), il controller di memoria fonde tutte le 32 richieste in \textbf{una sola transazione} da 128 byte (\textbf{Coalesced Access}). Se invece leggono con stride casuali o enormi, genera fino a 32 transazioni separate sprecando il 95\% della banda!\par\smallskip
+\medskip\textbf{\textcolor{academicblue}{Shared Memory / LDS Bank Conflicts}}\par\smallskip
+La Shared Memory è divisa in \textbf{32 banchi} da 4 byte ciascuno (\texttt{bank = (addr / 4) \% 32}).\par\smallskip
+\begin{itemize}
+  \item Se 32 thread accedono a 32 banchi diversi (o allo stesso identico indirizzo $\rightarrow$ \textit{broadcast}): \textbf{1 solo ciclo}!
+  \item Se 32 thread accedono a indirizzi diversi nello \textbf{stesso banco} (es. \texttt{shared[tid * 32]}): \textbf{32-way Bank Conflict} $\rightarrow$ serializzazione 32$\times$ più lenta!
+  \item \textbf{Fix classico (Padding):} dichiarare \texttt{shared float tile[32][33];} invece di \texttt{[32][32]} per sfalsare le colonne di 1 banco!
+\end{itemize}
+\end{frame}
+
+\begin{frame}[fragile,allowframebreaks]{5. Compute Shaders, Barriers e Subgroup Intrinsics}
+I \textbf{Compute Shaders} scavalcano completamente la pipeline grafica fissa e lanciano una griglia 3D di \textbf{Workgroups} (\texttt{glDispatchCompute(gx, gy, gz)}), ciascuno formato da \texttt{local\_size\_x * y * z} thread (sempre multiplo di 32 o 64!).\par\smallskip
+\begin{lstlisting}
+#version 460
+#extension GL_KHR_shader_subgroup_arithmetic : require
+
+layout(local_size_x = 64, local_size_y = 1, local_size_z = 1) in;
+
+layout(std430, binding = 0) readonly  buffer InBuf  { float data[]; };
+layout(std430, binding = 1) writeonly buffer OutBuf { float partialSums[]; };
+
+shared float s_warpSums[2]; // 64 thread = max 2 warp da 32
+
+void main() {
+    uint gid = gl_GlobalInvocationID.x;
+    uint lid = gl_LocalInvocationIndex;
+
+    // 1. Riduzione ultra-veloce intra-warp SENZA usare Shared Memory (registri shuffle!)
+    float val = data[gid];
+# ...
+\end{lstlisting}
+I \textbf{Subgroup / Wave Intrinsics} (\texttt{subgroupAdd}, \texttt{subgroupBallot}, \texttt{subgroupShuffle} in GLSL; \texttt{WaveActiveSum}, \texttt{WaveActiveBallot} in HLSL) permettono ai thread dello stesso Warp di scambiarsi dati direttamente tra \textbf{registri}, evitando del tutto la Shared Memory e le \texttt{barrier()}.\par\smallskip
+\end{frame}
+
+\begin{frame}{Riepilogo e Prossimi Passi}
+    \begin{exampleblock}{Metodo di Studio Universitario}
+        \begin{enumerate}
+            \item Rileggi la \textbf{Dispensa PDF} completa e gli appunti Markdown del capitolo.
+            \item Esegui i laboratori pratici nella cartella \texttt{labs/} del corso.
+            \item Mettiti alla prova con i quesiti in \texttt{exam\_prep/} (se presenti) e consulta i testi in \texttt{BOOKS\_FREE\_PDF/}.
+        \end{enumerate}
+    \end{exampleblock}
+\end{frame}
+
+\end{document}

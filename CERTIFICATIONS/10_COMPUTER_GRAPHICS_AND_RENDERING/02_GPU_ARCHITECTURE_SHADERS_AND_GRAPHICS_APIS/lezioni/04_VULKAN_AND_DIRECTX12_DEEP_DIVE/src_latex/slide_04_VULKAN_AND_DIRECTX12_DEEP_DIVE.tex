@@ -1,0 +1,185 @@
+\documentclass[aspectratio=169,10pt]{beamer}
+\usetheme{Madrid}
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage[italian]{babel}
+\usepackage{lmodern}
+\usepackage{booktabs}
+\usepackage{tabularx}
+\usepackage{array}
+\usepackage{xcolor}
+\usepackage{listings}
+
+\definecolor{navy}{HTML}{0F172A}
+\definecolor{academicblue}{HTML}{1D4ED8}
+\definecolor{tealaccent}{HTML}{0F766E}
+\definecolor{warmorange}{HTML}{C2410C}
+\definecolor{softbg}{HTML}{F1F5F9}
+
+\setbeamercolor{palette primary}{bg=navy,fg=white}
+\setbeamercolor{palette secondary}{bg=academicblue,fg=white}
+\setbeamercolor{palette tertiary}{bg=tealaccent,fg=white}
+\setbeamercolor{structure}{fg=academicblue}
+\setbeamercolor{frametitle}{bg=navy,fg=white}
+\setbeamercolor{title}{bg=navy,fg=white}
+\setbeamercolor{block title}{bg=academicblue,fg=white}
+\setbeamercolor{block body}{bg=softbg,fg=black}
+\setbeamercolor{block title example}{bg=tealaccent,fg=white}
+\setbeamercolor{block title alerted}{bg=warmorange,fg=white}
+\setbeamertemplate{navigation symbols}{}
+
+\lstset{
+    basicstyle=\ttfamily\scriptsize,
+    backgroundcolor=\color{softbg},
+    frame=single,
+    rulecolor=\color{navy!25},
+    breaklines=true,
+    columns=fullflexible
+}
+
+\title[02 GPU ARCHITECTURE SHADER --- Lez. 04]{Lezione 04: 04 --- Vulkan 1.3+ \& DirectX 12: Command Queues, Synchronization, Bindless \& VMA}
+\subtitle{Corso Universitario --- 02 GPU ARCHITECTURE SHADERS AND GRAPHICS APIS}
+\author[Accademia LEARN]{Accademia LEARN}
+\institute[LEARN]{Materiale Didattico Ufficiale}
+\date{A.A. 2026/2027}
+
+\begin{document}
+
+\begin{frame}
+    \titlepage
+\end{frame}
+
+\begin{frame}{Agenda della Lezione 04}
+    \begin{enumerate}
+        \item 1. Command Buffers, Command Pools e Multi-Queue Execution
+        \item 2. Sincronizzazione Profonda (Il Cuore di Vulkan \& DX12)
+        \item 3. Dynamic Rendering (\texttt{VK\_KHR\_dynamic\_rendering}, Core 1.3)
+        \item 4. Bindless Rendering (SM 6.6 \& Vulkan Descriptor Indexing)
+        \item 5. Gestione VRAM: VMA \& D3D12MA
+    \end{enumerate}
+\end{frame}
+
+\begin{frame}[fragile,allowframebreaks]{Inquadramento e Obiettivi}
+\textbf{Vulkan} e \textbf{DirectX 12} sono API \textbf{esplicite (low-overhead)}: rimuovono tutta la "magia" nascosta del driver (tracking automatico delle dipendenze, allocazioni implicite, compilazione shader al volo durante il draw, gestione single-thread del contesto) e la affidano al programmatore. Il guadagno? Zero stutter imprevisti, registrazione \textbf{multithreaded} dei comandi, \textbf{Async Compute} e controllo totale sulla VRAM.\par\smallskip
+\end{frame}
+
+\begin{frame}[fragile,allowframebreaks]{1. Command Buffers, Command Pools e Multi-Queue Execution}
+In OpenGL esiste un solo contesto legato a un solo thread. In Vulkan/DX12 la registrazione dei comandi è completamente disaccoppiata dalla loro sottomissione alla GPU:\par\smallskip
+\par\vspace{4pt}
+{\scriptsize
+\begin{tabularx}{\textwidth}{>{\raggedright\arraybackslash}p{0.24\textwidth} >{\raggedright\arraybackslash}p{0.28\textwidth} >{\raggedright\arraybackslash}X}
+\toprule
+\textbf{Concetto} & \textbf{Vulkan 1.3+} & \textbf{DirectX 12} \\
+\midrule
+Registratore comandi & \texttt{VkCommandBuffer} & \texttt{ID3D12GraphicsCommandList} \\
+Allocatore memoria comandi (1 per thread!) & \texttt{VkCommandPool} & \texttt{ID3D12CommandAllocator} \\
+Coda hardware di esecuzione & \texttt{VkQueue} & \texttt{ID3D12CommandQueue} \\
+Stato compilato della pipeline & \texttt{VkPipeline} & \texttt{ID3D12PipelineState} (PSO) \\
+\bottomrule
+\end{tabularx}}
+\par\vspace{4pt}
+\medskip\textbf{\textcolor{academicblue}{Le 3 Famiglie di Queue Hardware}}\par\smallskip
+\begin{enumerate}
+  \item **Graphics Queue (\texttt{GRAPHICS | COMPUTE | TRANSFER}):** fa tutto.
+  \item **Async Compute Queue (\texttt{COMPUTE | TRANSFER}):\textbf{ esegue compute shader (es. SSAO, culling, lighting, fisica, particelle) }in parallelo** con i pass grafici pesanti (es. Shadow Map pass che usa solo ALU vertex/rasterizer lasciando libere le unità compute!).
+  \item **Dedicated Transfer / Copy Queue (\texttt{TRANSFER}):** usa i motori DMA hardware sul bus PCIe per streaming di texture e mesh in background senza rallentare il rendering.
+\end{enumerate}
+\end{frame}
+
+\begin{frame}[fragile,allowframebreaks]{2. Sincronizzazione Profonda (Il Cuore di Vulkan \& DX12)}
+La GPU è una macchina massivamente parallela e \textbf{out-of-order}: comandi registrati uno dopo l'altro nello stesso Command Buffer possono sovrapporsi o persino completare fuori ordine! Se non inserisci le barriere corrette ottieni \textbf{race condition (flickering, texture corrotte, GPU hang / TDR)}.\par\smallskip
+\medskip\textbf{\textcolor{academicblue}{I 3 Tipi di Pipeline Hazards}}\par\smallskip
+\begin{itemize}
+  \item \textbf{RAW (Read-After-Write):} Compute Shader scrive una texture $\rightarrow$ Fragment Shader la legge. Serve sia \textbf{Execution Barrier} sia \textbf{Memory Barrier} (flush della cache L1/L2 di scrittura + invalidazione cache di lettura!).
+  \item \textbf{WAR (Write-After-Read):} Fragment Shader legge un buffer $\rightarrow$ Compute Shader lo sovrascrive. Basta una \textbf{Execution Barrier} (nessun flush di cache necessario!).
+  \item \textbf{WAW (Write-After-Write):} Due pass scrivono sullo stesso target. Serve sia Execution sia Memory Barrier.
+\end{itemize}
+\medskip\textbf{\textcolor{academicblue}{Primitive di Sincronizzazione a Confronto}}\par\smallskip
+\par\vspace{4pt}
+{\scriptsize
+\begin{tabularx}{\textwidth}{>{\raggedright\arraybackslash}p{0.24\textwidth} >{\raggedright\arraybackslash}p{0.28\textwidth} >{\raggedright\arraybackslash}X}
+\toprule
+\textbf{Primitiva} & \textbf{Scope} & \textbf{Uso Principale} \\
+\midrule
+\textbf{Pipeline Barrier} (\texttt{vkCmdPipelineBarrier2} / \texttt{ResourceBarrier}) & Intra-Queue (stessa coda) & Dipendenze tra draw/dispatch, \textbf{Image Layout Transitions} (es. \texttt{COLOR\_ATTACHMENT} $\rightarrow$ \texttt{SHADER\_READ\_ONLY}) \\
+\textbf{Binary / Timeline Semaphore} (\texttt{VkSemaphore} / \texttt{ID3D12Fence} GPU-wait) & \textbf{Inter-Queue} (GPU $\leftrightarrow$ GPU) & Sincronizzare Graphics $\leftrightarrow$ Async Compute, o Swapchain \texttt{acquire} $\rightarrow$ \texttt{submit} $\rightarrow$ \texttt{present} \\
+\textbf{Fence} (\texttt{VkFence} / \texttt{ID3D12Fence} CPU-wait) & \textbf{GPU $\rightarrow$ CPU} & Aspettare sulla CPU che il Frame \texttt{N-2} abbia finito prima di riutilizzare il suo Command Pool \\
+\bottomrule
+\end{tabularx}}
+\par\vspace{4pt}
+\medskip\textbf{\textcolor{academicblue}{Vulkan 1.3 Synchronization2 (\texttt{VkImageMemoryBarrier2})}}\par\smallskip
+Sempre usare \textbf{Synchronization2} (core in Vulkan 1.3) invece della vecchia \texttt{vkCmdPipelineBarrier}, perché accoppia in modo chiaro e preciso \texttt{srcStageMask}+\texttt{srcAccessMask} con \texttt{dstStageMask}+\texttt{dstAccessMask}:\par\smallskip
+\begin{lstlisting}
+// Transizione da Compute Write (UAV/Storage Image) a Fragment Shader Read (Sampled)
+VkImageMemoryBarrier2 barrier{};
+barrier.sType         = VK_STRUCTURE_TYPE_IMAGE_MEMORY_BARRIER_2;
+barrier.srcStageMask  = VK_PIPELINE_STAGE_2_COMPUTE_SHADER_BIT;
+barrier.srcAccessMask = VK_ACCESS_2_SHADER_STORAGE_WRITE_BIT;
+barrier.dstStageMask  = VK_PIPELINE_STAGE_2_FRAGMENT_SHADER_BIT;
+barrier.dstAccessMask = VK_ACCESS_2_SHADER_SAMPLED_READ_BIT;
+barrier.oldLayout     = VK_IMAGE_LAYOUT_GENERAL;
+barrier.newLayout     = VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL;
+barrier.image         = gbufferImage;
+barrier.subresourceRange = { VK_IMAGE_ASPECT_COLOR_BIT, 0, 1, 0, 1 };
+
+VkDependencyInfo depInfo{};
+depInfo.sType                   = VK_STRUCTURE_TYPE_DEPENDENCY_INFO;
+depInfo.imageMemoryBarrierCount = 1;
+depInfo.pImageMemoryBarriers    = &barrier;
+# ...
+\end{lstlisting}
+\textit{(In DirectX 12, le moderne }\textit{Enhanced Barriers}* di Agility SDK replicano esattamente questo modello Sync/Access/Layout di Vulkan 1.3, superando le vecchie \texttt{D3D12\_RESOURCE\_STATES}!)*\par\smallskip
+\begin{exampleblock}{Nota Accademica}
+\textbf{Trappola di Performance --- Over-Synchronization:}\\ Usare \texttt{ALL\_COMMANDS\_BIT} / \texttt{MEMORY\_WRITE\_BIT} ovunque svuota l'intera pipeline GPU (\textit{pipeline bubble}) e fa crollare gli FPS. Raggruppa sempre più barriere in un'unica chiamata (\texttt{barrierCount > 1}) e usa gli stage più specifici possibili.
+\end{exampleblock}
+\end{frame}
+
+\begin{frame}[fragile,allowframebreaks]{3. Dynamic Rendering (\texttt{VK\_KHR\_dynamic\_rendering}, Core 1.3)}
+In Vulkan 1.0--1.2, iniziare a disegnare richiedeva una verbosissima danza di \texttt{VkRenderPass}, \texttt{VkSubpassDescription}, \texttt{VkSubpassDependency} e \texttt{VkFramebuffer} rigidi. Con \textbf{Vulkan 1.3 Dynamic Rendering}, esattamente come in DX12/Metal, non servono più né \texttt{VkRenderPass} né \texttt{VkFramebuffer}: si passa direttamente l'array di \texttt{VkRenderingAttachmentInfo} a \texttt{vkCmdBeginRendering(cmd, \&renderingInfo)} e si chiude con \texttt{vkCmdEndRendering(cmd)}. *(Eccezione: su GPU mobile TBDR --- Qualcomm Adreno, ARM Mali --- i RenderPass/Subpasses espliciti o \texttt{VK\_KHR\_dynamic\_rendering\_local\_read} restano fondamentali per tenere il G-Buffer in memoria tile on-chip senza scrivere in RAM!)*\par\smallskip
+\end{frame}
+
+\begin{frame}[fragile,allowframebreaks]{4. Bindless Rendering (SM 6.6 \& Vulkan Descriptor Indexing)}
+Il modello tradizionale di binding (1 Descriptor Set per materiale $\rightarrow$ migliaia di \texttt{vkCmdBindDescriptorSets} per frame) non scala con il GPU-Driven Rendering.\par\smallskip
+Il \textbf{Bindless Rendering} cambia completamente paradigma:\par\smallskip
+\begin{enumerate}
+  \item All'avvio si crea \textbf{un unico enorme Descriptor Array globale} (es. 100.000 texture con \texttt{VK\_DESCRIPTOR\_BINDING\_PARTIALLY\_BOUND\_BIT | UPDATE\_AFTER\_BIND\_BIT} in Vulkan, oppure **\texttt{ResourceDescriptorHeap}** in DX12 Shader Model 6.6!).
+  \item Si fa il bind di quel Descriptor Set \textbf{UNA SOLA VOLTA per frame}.
+  \item Ogni materiale/oggetto memorizza semplicemente un **\texttt{uint32\_t albedoTexIndex}\textbf{, passato allo shader tramite }Push Constants\textbf{ / }Root Constants** o Buffer Device Address (BDA, \texttt{uint64\_t} puntatore GPU diretto!).
+\end{enumerate}
+\begin{lstlisting}
+// DirectX 12 -- Shader Model 6.6 True Bindless (zero Root Signature tables per texture!)
+struct PushConstants { uint albedoIdx; uint samplerIdx; };
+ConstantBuffer<PushConstants> pc : register(b0);
+
+float4 PSMain(PSInput input) : SV_Target {
+    Texture2D tex     = ResourceDescriptorHeap[NonUniformResourceIndex(pc.albedoIdx)];
+    SamplerState samp = SamplerDescriptorHeap[pc.samplerIdx];
+    return tex.Sample(samp, input.uv);
+}
+\end{lstlisting}
+\begin{exampleblock}{Nota Accademica}
+**Attenzione a \texttt{NonUniformResourceIndex} (\texttt{nonuniformEXT} in GLSL):\textbf{ se thread diversi dello stesso Warp accedono a indici di texture }diversi\textbf{, omettere questo qualificatore causa }Undefined Behavior / GPU crash*\textit{ su GPU AMD GCN/RDNA (che richiedono un }waterfall loop* per scalarizzare l'accesso al descrittore)!
+\end{exampleblock}
+\end{frame}
+
+\begin{frame}[fragile,allowframebreaks]{5. Gestione VRAM: VMA \& D3D12MA}
+Chiamare \texttt{vkAllocateMemory} per ogni singola texture o buffer è \textbf{illegale in produzione}: i driver impongono un limite severo (\texttt{maxMemoryAllocationCount}, spesso solo \textbf{4096 allocazioni totali} su tutta la GPU!) e ogni chiamata è lentissima.\par\smallskip
+\textbf{Soluzione industriale:} usare \textbf{VMA (Vulkan Memory Allocator)} o \textbf{D3D12MA} (entrambi open-source di AMD):\par\smallskip
+\begin{itemize}
+  \item Allocano grossi blocchi di VRAM (es. 256 MB) dal driver e gestiscono internamente la \textbf{sub-allocazione} tramite algoritmi TLSF in \$O(1)\$.
+  \item Supportano \textbf{Memory Aliasing}: risorse temporanee del Render Graph la cui durata non si sovrappone (es. buffer di Shadow Map usato a inizio frame e buffer di Bloom usato a fine frame) condividono \textbf{la stessa memoria fisica VRAM}, risparmiando centinaia di MB!
+  \item Gestiscono automaticamente \textbf{ReBAR / SAM} (\texttt{DEVICE\_LOCAL | HOST\_VISIBLE} su PCIe Resizable BAR) per scrivere direttamente in VRAM dalla CPU senza staging buffer.
+\end{itemize}
+\end{frame}
+
+\begin{frame}{Riepilogo e Prossimi Passi}
+    \begin{exampleblock}{Metodo di Studio Universitario}
+        \begin{enumerate}
+            \item Rileggi la \textbf{Dispensa PDF} completa e gli appunti Markdown del capitolo.
+            \item Esegui i laboratori pratici nella cartella \texttt{labs/} del corso.
+            \item Mettiti alla prova con i quesiti in \texttt{exam\_prep/} (se presenti) e consulta i testi in \texttt{BOOKS\_FREE\_PDF/}.
+        \end{enumerate}
+    \end{exampleblock}
+\end{frame}
+
+\end{document}

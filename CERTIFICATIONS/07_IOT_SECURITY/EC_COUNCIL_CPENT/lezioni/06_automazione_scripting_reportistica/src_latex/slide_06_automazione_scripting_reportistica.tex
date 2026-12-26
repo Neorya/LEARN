@@ -1,0 +1,167 @@
+\documentclass[aspectratio=169,10pt]{beamer}
+\usetheme{Madrid}
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage[italian]{babel}
+\usepackage{lmodern}
+\usepackage{booktabs}
+\usepackage{tabularx}
+\usepackage{array}
+\usepackage{xcolor}
+\usepackage{listings}
+
+\definecolor{navy}{HTML}{0F172A}
+\definecolor{academicblue}{HTML}{1D4ED8}
+\definecolor{tealaccent}{HTML}{0F766E}
+\definecolor{warmorange}{HTML}{C2410C}
+\definecolor{softbg}{HTML}{F1F5F9}
+
+\setbeamercolor{palette primary}{bg=navy,fg=white}
+\setbeamercolor{palette secondary}{bg=academicblue,fg=white}
+\setbeamercolor{palette tertiary}{bg=tealaccent,fg=white}
+\setbeamercolor{structure}{fg=academicblue}
+\setbeamercolor{frametitle}{bg=navy,fg=white}
+\setbeamercolor{title}{bg=navy,fg=white}
+\setbeamercolor{block title}{bg=academicblue,fg=white}
+\setbeamercolor{block body}{bg=softbg,fg=black}
+\setbeamercolor{block title example}{bg=tealaccent,fg=white}
+\setbeamercolor{block title alerted}{bg=warmorange,fg=white}
+\setbeamertemplate{navigation symbols}{}
+
+\lstset{
+    basicstyle=\ttfamily\scriptsize,
+    backgroundcolor=\color{softbg},
+    frame=single,
+    rulecolor=\color{navy!25},
+    breaklines=true,
+    columns=fullflexible
+}
+
+\title[EC COUNCIL CPENT --- Lez. 06]{Lezione 06: 06 --- Automazione, Scripting \& Reportistica Executive/Tecnica CPENT}
+\subtitle{Corso Universitario --- EC COUNCIL CPENT}
+\author[Accademia LEARN]{Accademia LEARN}
+\institute[LEARN]{Materiale Didattico Ufficiale}
+\date{A.A. 2026/2027}
+
+\begin{document}
+
+\begin{frame}
+    \titlepage
+\end{frame}
+
+\begin{frame}{Agenda della Lezione 06}
+    \begin{enumerate}
+        \item 1. Obiettivi del Dominio CPENT
+        \item 2. Automazione dell'Assessment e Gestione delle Evidenze
+        \item 3. Struttura del Report Professionale CPENT
+        \item 4. Prioritizzazione del Rischio e Qualità delle Remediation
+        \item 5. Checklist Pre-Consegna del Report CPENT
+    \end{enumerate}
+\end{frame}
+
+\begin{frame}[fragile,allowframebreaks]{1. Obiettivi del Dominio CPENT}
+Il sesto dominio CPENT valuta la capacità di automatizzare le attività ripetitive di raccolta, normalizzazione e analisi delle evidenze (tramite Bash e Python) e di produrre una \textbf{reportistica professionale Executive e Tecnica} chiara, riproducibile e azionabile, elemento determinante per il superamento dell'esame pratico da 24 ore.\par\smallskip
+\end{frame}
+
+\begin{frame}[fragile,allowframebreaks]{2. Automazione dell'Assessment e Gestione delle Evidenze}
+Durante un esame o un ingaggio multi-rete da 24 ore, la disorganizzazione degli appunti è una delle cause principali di perdita di punteggio. L'automazione consente di mantenere coerenza e velocità.\par\smallskip
+\medskip\textbf{\textcolor{academicblue}{Struttura Raccomandata della Workspace di Ingaggio}}\par\smallskip
+\begin{lstlisting}
+cpent_engagement/
+ 00_scope_roe/          # Scope, subnet autorizzate, regole di ingaggio
+ 01_network_maps/       # Diagrammi topologici, rotte, pivot attivi
+ 02_raw_outputs/        # Output grezzi salvati con timestamp
+ 03_screenshots/        # Evidenze visive nominate per zona e host
+ 04_scripts/            # Script Python/Bash di parsing e verifica
+ 05_report/             # Bozza Markdown/LaTeX e PDF finale
+\end{lstlisting}
+\medskip\textbf{\textcolor{academicblue}{Esempio di Script Bash per Inizializzazione Workspace e Logging}}\par\smallskip
+\begin{lstlisting}
+#!/usr/bin/env bash
+set -euo pipefail
+
+BASE_DIR="${1:-/tmp/cpent_workspace}"
+mkdir -p "$BASE_DIR"/{00_scope_roe,01_network_maps,02_raw_outputs,03_screenshots,04_scripts,05_report}
+
+echo "[+] Workspace creata in: $BASE_DIR"
+date -u +"%Y-%m-%dT%H:%M:%SZ" > "$BASE_DIR/00_scope_roe/session_start.txt"
+\end{lstlisting}
+\medskip\textbf{\textcolor{academicblue}{Esempio di Script Python per Aggregazione Evidenze in Markdown}}\par\smallskip
+Uno script leggero può aggregare i finding salvati in formato JSON e generare automaticamente la tabella riassuntiva per il report:\par\smallskip
+\begin{lstlisting}
+#!/usr/bin/env python3
+import json
+from pathlib import Path
+
+def generate_summary_table(findings_path: Path) -> str:
+    findings = json.loads(findings_path.read_text(encoding="utf-8"))
+    lines = [
+        "| ID | Titolo | Zona | Severita | Stato Remediation |",
+        "| :---: | :--- | :--- | :---: | :--- |",
+    ]
+    for item in findings:
+        lines.append(
+            f"| {item['id']} | {item['title']} | {item['zone']} | "
+            f"{item['severity']} | {item['status']} |"
+        )
+    return "\n".join(lines)
+# ...
+\end{lstlisting}
+\end{frame}
+
+\begin{frame}[fragile,allowframebreaks]{3. Struttura del Report Professionale CPENT}
+Un report CPENT completo si rivolge a due pubblici distinti e deve separare nettamente la visione strategica da quella operativa.\par\smallskip
+\par\vspace{4pt}
+{\scriptsize
+\begin{tabularx}{\textwidth}{>{\raggedright\arraybackslash}p{0.24\textwidth} >{\raggedright\arraybackslash}p{0.28\textwidth} >{\raggedright\arraybackslash}X}
+\toprule
+\textbf{Sezione} & \textbf{Pubblico Destinatario} & \textbf{Contenuto Chiave} \\
+\midrule
+\textbf{Executive Summary} & CISO, Management, Board & Obiettivi dell'ingaggio, postura di rischio complessiva, grafici di sintesi, priorità strategiche di investimento (senza gergo tecnico eccessivo) \\
+\textbf{Scope \& Metodologia} & Management \& Team Tecnico & Perimetro testato, esclusioni, finestra temporale, fasi svolte e limitazioni incontrate \\
+\textbf{Attack Path / Zone Narrative} & Architetti \& Team Sicurezza & Descrizione ad alto livello di come le criticità individuate si collegano tra zone segmentate (es. DMZ -> Rete Interna -> AD/OT) \\
+\textbf{Technical Findings} & Sistemisti \& Sviluppatori & Dettaglio di ogni criticità: descrizione, asset coinvolti, evidenze riproducibili, impatto sul business e remediation specifica \\
+\textbf{Remediation Roadmap} & Team IT \& Management & Piano di rientro suddiviso in \textit{Quick Wins} (0-30 giorni), Medio Termine (30-90 giorni) e Lungo Termine (90+ giorni) \\
+\bottomrule
+\end{tabularx}}
+\par\vspace{4pt}
+\end{frame}
+
+\begin{frame}[fragile,allowframebreaks]{4. Prioritizzazione del Rischio e Qualità delle Remediation}
+Nel valutare la gravità di una criticità non bisogna limitarsi al punteggio tecnico isolato, ma contestualizzarlo rispetto al business:\par\smallskip
+\begin{itemize}
+  \item \textbf{Esposizione}: il servizio è raggiungibile da Internet, dalla rete interna o solo da una VLAN segregata?
+  \item \textbf{Criticità dell'Asset}: un difetto di configurazione su un Domain Controller o su un PLC di processo ha un impatto ben diverso rispetto a un server di sviluppo isolato.
+  \item \textbf{Compensating Controls}: presenza di segmentazione, MFA, monitoraggio EDR/IDS o data diode.
+\end{itemize}
+\medskip\textbf{\textcolor{academicblue}{Caratteristiche di una Remediation Efficace}}\par\smallskip
+\begin{enumerate}
+  \item \textbf{Specifica}: indica esattamente cosa modificare (es. "Abilitare IMDSv2 con \texttt{HttpTokens=required}" invece di "Mettere in sicurezza il cloud").
+  \item \textbf{Verificabile}: definisce un criterio oggettivo per confermare la risoluzione durante il retest.
+  \item \textbf{Sostenibile}: tiene conto dei vincoli operativi (particolarmente critico in ambienti OT/IoT dove il patching immediato può non essere applicabile e richiede controlli compensativi di rete).
+\end{enumerate}
+\begin{exampleblock}{Nota Accademica}
+\textbf{Trappola d'esame}: Un errore comune nella stesura del report CPENT è inserire screenshot non contestualizzati o omettere le \textbf{remediation azionabili} per mancanza di tempo nelle ultime ore. È buona pratica scrivere il nucleo di ogni finding (titolo, asset, evidenza chiave, raccomandazione) \textbf{subito dopo} averlo validato, anziché rimandare tutta la documentazione al termine delle 24 ore.
+\end{exampleblock}
+\end{frame}
+
+\begin{frame}[fragile,allowframebreaks]{5. Checklist Pre-Consegna del Report CPENT}
+\begin{itemize}
+  \item [ ] Tutte le evidenze (host, IP, timestamp, output chiave) sono coerenti con lo scope autorizzato.
+  \item [ ] L'Executive Summary è comprensibile a un lettore non tecnico e riflette accuratamente i dati tecnici.
+  \item [ ] Ogni finding include severità motivata, impatto e remediation concreta/verificabile.
+  \item [ ] Nessun dato sensibile non necessario o credenziale in chiaro non redatta è esposto indebitamente nel documento finale.
+\end{itemize}
+\end{frame}
+
+\begin{frame}{Riepilogo e Prossimi Passi}
+    \begin{exampleblock}{Metodo di Studio Universitario}
+        \begin{enumerate}
+            \item Rileggi la \textbf{Dispensa PDF} completa e gli appunti Markdown del capitolo.
+            \item Esegui i laboratori pratici nella cartella \texttt{labs/} del corso.
+            \item Mettiti alla prova con i quesiti in \texttt{exam\_prep/} (se presenti) e consulta i testi in \texttt{BOOKS\_FREE\_PDF/}.
+        \end{enumerate}
+    \end{exampleblock}
+\end{frame}
+
+\end{document}

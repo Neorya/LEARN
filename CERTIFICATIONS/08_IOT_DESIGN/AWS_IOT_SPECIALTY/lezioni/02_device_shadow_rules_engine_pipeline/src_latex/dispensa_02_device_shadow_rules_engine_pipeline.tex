@@ -1,0 +1,279 @@
+\documentclass[11pt,a4paper]{article}
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage[italian]{babel}
+\usepackage{lmodern}
+\usepackage[margin=2.0cm, headheight=15pt]{geometry}
+\usepackage{xcolor}
+\usepackage[most]{tcolorbox}
+\usepackage{listings}
+\usepackage{fancyhdr}
+\usepackage{hyperref}
+\usepackage{booktabs}
+\usepackage{tabularx}
+\usepackage{array}
+\usepackage{enumitem}
+
+\definecolor{navy}{HTML}{0F172A}
+\definecolor{academicblue}{HTML}{1D4ED8}
+\definecolor{tealaccent}{HTML}{0F766E}
+\definecolor{warmorange}{HTML}{C2410C}
+\definecolor{dangerred}{HTML}{B91C1C}
+\definecolor{slate}{HTML}{334155}
+\definecolor{codebg}{HTML}{F8FAFC}
+\definecolor{bluebg}{HTML}{EFF6FF}
+\definecolor{tealbg}{HTML}{F0FDFA}
+\definecolor{warnbg}{HTML}{FFF7ED}
+\definecolor{redbg}{HTML}{FEF2F2}
+
+\hypersetup{colorlinks=true, linkcolor=academicblue, urlcolor=tealaccent}
+\lstset{
+    basicstyle=\ttfamily\footnotesize,
+    backgroundcolor=\color{codebg},
+    frame=single,
+    rulecolor=\color{slate!30},
+    breaklines=true,
+    columns=fullflexible,
+    keepspaces=true,
+    xleftmargin=4pt,
+    xrightmargin=4pt
+}
+
+\pagestyle{fancy}\fancyhf{}
+\fancyhead[L]{\textcolor{slate}{\small\textbf{AWS IOT SPECIALTY --- Lezione 02}}}
+\fancyhead[R]{\textcolor{slate}{\small Dominio 2 --- Device Shadow, Rules Engine \& Data Pipeline...}}
+\fancyfoot[C]{\textcolor{slate}{\small Accademia LEARN --- Pagina \thepage}}
+\renewcommand{\headrulewidth}{0.4pt}
+
+\newtcolorbox{defbox}[1]{colback=bluebg, colframe=academicblue, fonttitle=\bfseries, title={#1}, arc=3pt, boxrule=0.8pt, breakable}
+\newtcolorbox{profbox}[1]{colback=tealbg, colframe=tealaccent, fonttitle=\bfseries, title={#1}, arc=3pt, boxrule=0.8pt, breakable}
+\newtcolorbox{trapbox}[1]{colback=redbg, colframe=dangerred, fonttitle=\bfseries, title={#1}, arc=3pt, boxrule=0.8pt, breakable}
+
+\setlength{\parskip}{0.5em}
+\setlength{\parindent}{0pt}
+\setlist[itemize]{leftmargin=1.4em, itemsep=2pt, topsep=3pt}
+\setlist[enumerate]{leftmargin=1.6em, itemsep=2pt, topsep=3pt}
+
+\begin{document}
+
+\begin{tcolorbox}[colback=navy, colframe=navy, coltext=white, arc=4pt, boxrule=0pt, top=11pt, bottom=11pt, left=14pt, right=14pt]
+    {\small\texttt{ACCADEMIA LEARN --- CORSO UNIVERSITARIO: AWS IOT SPECIALTY}}\\[0.25cm]
+    {\LARGE\bfseries Lezione 02: Dominio 2 --- Device Shadow, Rules Engine \& Data Pipeline (22\%)}\\[0.25cm]
+    {\small\textcolor{cyan!70!white}{Dispensa Accademica \LaTeX/PDF $\bullet$ Sorgente: \texttt{docs/02\_device\_shadow\_rules\_engine\_pipeline.md}}}
+\end{tcolorbox}
+
+\tableofcontents
+\vspace{0.35cm}
+
+\section{1. AWS IoT Device Shadow Service}
+
+Il \textbf{Device Shadow} è un documento JSON persistente memorizzato nel cloud che rappresenta lo stato corrente (\textbf{reported}) e lo stato desiderato (\textbf{desired}) di un dispositivo, consentendo ad applicazioni e utenti di interagire con il dispositivo anche quando è \textbf{offline}.
+
+\subsection{Classic Shadow vs Named Shadows}
+
+\par\vspace{4pt}
+{\footnotesize
+\begin{tabularx}{\textwidth}{>{\raggedright\arraybackslash}p{0.24\textwidth} >{\raggedright\arraybackslash}p{0.28\textwidth} >{\raggedright\arraybackslash}X}
+\toprule
+\textbf{Caratteristica} & \textbf{Classic (Unnamed) Shadow} & \textbf{Named Shadows} \\
+\midrule
+\textbf{Numero per Thing} & 1 solo per Thing & Molteplici per Thing (es. \texttt{hvac}, \texttt{firmware}, \texttt{diagnostics}) \\
+\textbf{Dimensione massima documento} & 8 KB (default, estendibile fino a 30 KB su richiesta) & 8 KB per ciascuna Named Shadow \\
+\textbf{Granularità controllo accessi} & Unica IoT Policy su tutto lo stato & IoT Policy granulari per singolo nome shadow \\
+\textbf{Topic MQTT base} & \texttt{\$aws/things/<thingName>/shadow/...} & \texttt{\$aws/things/<thingName>/shadow/name/<shadowName>/...} \\
+\textbf{Caso d'uso} & Dispositivi semplici (lampadina, sensore) & Dispositivi complessi (veicoli, macchinari industriali) con sottosistemi indipendenti per ridurre traffico MQTT e conflitti di versioning \\
+\bottomrule
+\end{tabularx}}
+\par\vspace{4pt}
+\subsection{Struttura del Documento Shadow e Ciclo di Vita (\texttt{desired} / \texttt{reported} / \texttt{delta})}
+
+\begin{lstlisting}
+{
+  "state": {
+    "desired": {
+      "targetTemp": 22,
+      "mode": "eco"
+    },
+    "reported": {
+      "targetTemp": 20,
+      "mode": "eco"
+    },
+    "delta": {
+      "targetTemp": 22
+    }
+  },
+  "metadata": {
+    "desired": { "targetTemp": { "timestamp": 1733270400 } },
+    "reported": { "targetTemp": { "timestamp": 1733270350 } }
+  },
+  "version": 14,
+  "timestamp": 1733270401
+}
+\end{lstlisting}
+
+\subsection{Topic MQTT Riservati del Device Shadow}
+
+\par\vspace{4pt}
+{\footnotesize
+\begin{tabularx}{\textwidth}{>{\raggedright\arraybackslash}p{0.24\textwidth} >{\raggedright\arraybackslash}p{0.28\textwidth} >{\raggedright\arraybackslash}X}
+\toprule
+\textbf{Topic (prefisso \texttt{\$aws/things/<thingName>/shadow} o \texttt{.../shadow/name/<shadowName>})} & \textbf{Direzione} & \textbf{Funzione} \\
+\midrule
+\texttt{.../update} & Publish (App o Device) & Aggiorna \texttt{desired} (da App) o \texttt{reported} (da Device). Supporta \texttt{version} per \textbf{optimistic locking} \\
+\texttt{.../update/accepted} & Subscribe & Conferma aggiornamento accettato \\
+\texttt{.../update/rejected} & Subscribe & Errore (es. \texttt{409 Version conflict}, \texttt{400 Invalid JSON}, \texttt{413 Payload too large}) \\
+\texttt{.../update/delta} & Subscribe (Device) & Pubblicato automaticamente da AWS \textbf{solo} quando \texttt{desired != reported}. Contiene solo le chiavi divergenti \\
+\texttt{.../update/documents} & Subscribe (App/Rules) & Pubblica lo snapshot completo \texttt{previous} + \texttt{current} ad ogni modifica \\
+\texttt{.../get} & Publish (payload vuoto) & Richiede lo stato completo corrente (usato dal device al boot/riconnessione) \\
+\texttt{.../get/accepted} / \texttt{.../get/rejected} & Subscribe & Risposta con il documento shadow completo \\
+\texttt{.../delete} & Publish & Elimina l'intero documento shadow (per rimuovere una singola chiave si imposta il valore a \texttt{null} in \texttt{update}) \\
+\bottomrule
+\end{tabularx}}
+\par\vspace{4pt}
+\begin{profbox}{Nota Accademica}
+\textbf{Trappola d'esame}:
+
+1. Per cancellare un singolo attributo dallo Shadow \textbf{non} usare \texttt{/delete} (che cancella l'intero shadow), ma pubblica un \texttt{/update} con \texttt{"attributo": null}.
+
+2. Se due applicazioni aggiornano contemporaneamente lo stesso Shadow, si previene la race condition passando \texttt{"version": <n>} nel payload di \texttt{/update}: AWS restituisce \textbf{HTTP/MQTT 409 Conflict} su \texttt{/update/rejected} se la versione è cambiata.
+
+3. I topic riservati che iniziano con \texttt{\$aws/} sono gestiti dal broker, ma \textbf{richiedono comunque autorizzazione esplicita nella IoT Policy} (\texttt{iot:Publish}, \texttt{iot:Subscribe}, \texttt{iot:Receive}).
+\end{profbox}
+
+\begin{lstlisting}
+# Aggiornare una Named Shadow via AWS CLI (data plane)
+aws iot-data update-thing-shadow \
+  --thing-name pump-001 \
+  --shadow-name motor-config \
+  --cli-binary-format raw-in-base64-out \
+  --payload '{"state":{"desired":{"rpm":1800,"enabled":true}}}' \
+  /tmp/shadow_resp.json
+\end{lstlisting}
+
+\section{2. AWS IoT Rules Engine (SQL)}
+
+Il \textbf{Rules Engine} valuta i messaggi in ingresso sul Message Broker tramite una sintassi \textbf{SQL-like} (versione \texttt{2016-03-23} consigliata) e instrada i dati verso oltre 15 servizi AWS senza gestire server.
+
+\begin{lstlisting}
+[MQTT Topic: factory/line1/sensor42/telemetry]
+                      |
+                      v
++--------------------------------------------------------+
+|              AWS IoT Rules Engine (SQL)                |
+|  SELECT temp, topic(2) AS line, timestamp() AS ts      |
+|  FROM 'factory/+/+/telemetry'                          |
+|  WHERE temp > 85                                       |
++-------+---------------------+------------------+-------+
+        | (Action 1)          | (Action 2)       | (Error Action)
+        v                     v                  v
+  [Amazon Timestream]   [Amazon SNS Alert]   [SQS DLQ / S3]
+\end{lstlisting}
+
+\subsection{Funzioni SQL Critiche per l'Esame}
+
+\par\vspace{4pt}
+{\footnotesize
+\begin{tabularx}{\textwidth}{>{\raggedright\arraybackslash}p{0.32\textwidth} >{\raggedright\arraybackslash}X}
+\toprule
+\textbf{Funzione SQL} & \textbf{Descrizione \& Esempio} \\
+\midrule
+\texttt{topic(n)} & Estrae l'n-esimo segmento del topic (1-indexed). Es. su \texttt{site/milan/pump01}: \texttt{topic(2)} = \texttt{'milan'} \\
+\texttt{clientid()} & Restituisce il Client ID MQTT del dispositivo mittente \\
+\texttt{timestamp()} & Restituisce il timestamp epoch in millisecondi del Rules Engine \\
+\texttt{encode(value, 'base64')} / \texttt{decode()} & Codifica/decodifica payload binari (es. Protobuf, CBOR, LoRaWAN payload raw) \\
+\texttt{get\_thing\_shadow(thingName, roleArn)} & \textbf{Arricchimento inline}: legge lo Shadow del dispositivo durante la valutazione della Rule \\
+\texttt{get\_dynamodb(tableName, partitionKeyName, partitionKeyValue, roleArn)} & Arricchisce il messaggio con metadati statici da DynamoDB (es. soglia di allarme specifica del cliente) \\
+\texttt{aws\_lambda(functionArn, inputJson)} & Chiama una Lambda sincrona inline per trasformazioni complesse \\
+\texttt{get\_user\_properties(key)} & Legge le \textbf{MQTT 5.0 User Properties} dal pacchetto MQTT \\
+\texttt{substring()}, \texttt{regexp\_matches()}, \texttt{cast()} & Manipolazione stringhe e type casting \\
+\bottomrule
+\end{tabularx}}
+\par\vspace{4pt}
+\subsection{Esempio di IoT Rule Reale con Error Action}
+
+\begin{lstlisting}
+{
+  "sql": "SELECT clientid() AS device_id, topic(2) AS plant, temperature, vibration, timestamp() AS in...
+  "awsIotSqlVersion": "2016-03-23",
+  "description": "Instrada anomalie termiche verso Timestream e Kinesis con Error Action su SQS",
+  "ruleDisabled": false,
+  "actions": [
+    {
+      "timestream": {
+        "roleArn": "arn:aws:iam::123456789012:role/IoTRuleTimestreamRole",
+        "databaseName": "IndustrialTelemetry",
+        "tableName": "SensorMetrics",
+        "dimensions": [
+          { "name": "device_id", "value": "${clientid()}" },
+          { "name": "plant", "value": "${topic(2)}" }
+        ],
+        "timestamp": { "value": "${timestamp()}", "unit": "MILLISECONDS" }
+      }
+    },
+    {
+      "kinesis": {
+        "roleArn": "arn:aws:iam::123456789012:role/IoTRuleKinesisRole",
+        "streamName": "iot-high-temp-stream",
+        "partitionKey": "${clientid()}"
+      }
+    }
+  ],
+  "errorAction": {
+    "sqs": {
+      "roleArn": "arn:aws:iam::123456789012:role/IoTRuleSQSRole",
+      "queueUrl": "https://sqs.eu-west-1.amazonaws.com/123456789012/iot-rules-dlq",
+      "useBase64": false
+    }
+  }
+}
+\end{lstlisting}
+
+\begin{lstlisting}
+# Creare la Topic Rule via AWS CLI
+aws iot create-topic-rule \
+  --rule-name high-temp-routing \
+  --topic-rule-payload file://rule-payload.json
+\end{lstlisting}
+
+\begin{profbox}{Nota Accademica}
+\textbf{Trappola d'esame}:
+
+1. \textbf{Substitution Templates} (\texttt{\$\{clientid()\}}, \texttt{\$\{topic(2)\}}, \texttt{\$\{temperature\}}) si usano nei parametri delle \textbf{Actions} (es. S3 key, Kinesis \texttt{partitionKey}, DynamoDB key), mentre nella clausola \texttt{SELECT} si usa la sintassi SQL normale (\texttt{clientid()}, \texttt{topic(2)}).
+
+2. Se una Rule fallisce (es. throttling DynamoDB, permessi IAM errati, payload non JSON), senza \textbf{Error Action} il messaggio viene \textbf{scartato silenziosamente} dopo i retry! Configura sempre una \texttt{errorAction} (verso SQS, S3, SNS o CloudWatch Logs).
+
+3. \textbf{Republish Action}: consente a una Rule di ripubblicare su un altro topic MQTT (es. arricchito o filtrato). Attenzione a \textbf{non creare loop infiniti} (il topic destinazione non deve fare match con la clausola \texttt{FROM} della stessa Rule).
+
+4. \textbf{Basic Ingest}: pubblicando su \texttt{\$aws/rules/<ruleName>/<topic>} si bypassa completamente il Message Broker (niente costi di messaging broker, niente subscribe possibili), riducendo drasticamente i costi per ingestion pura verso S3/Kinesis/Timestream.
+\end{profbox}
+
+\section{3. Progettazione della Data Pipeline IoT su AWS ("Quando usare X vs Y")}
+
+La scelta del servizio downstream collegato al Rules Engine è uno dei temi più testati all'esame.
+
+\par\vspace{4pt}
+{\footnotesize
+\begin{tabularx}{\textwidth}{>{\raggedright\arraybackslash}p{0.24\textwidth} >{\raggedright\arraybackslash}p{0.28\textwidth} >{\raggedright\arraybackslash}X}
+\toprule
+\textbf{Servizio Downstream} & \textbf{Quando Usarlo} & \textbf{Limiti / Attenzione} \\
+\midrule
+\textbf{Amazon Kinesis Data Streams (KDS)} & Streaming real-time ad altissimo throughput, \textbf{multiple consumers} (Lambda, Flink/Managed Service for Apache Flink, EC2), \textbf{replay} dei dati (fino a 365 gg), ordinamento garantito per \texttt{partitionKey} (\texttt{\$\{clientid()\}}) & Richiede gestione shard (o modalità On-Demand). Usa \texttt{partitionKey} ad alta cardinalità per evitare hot shards \\
+\textbf{Amazon Data Firehose} & Delivery \textbf{serverless/zero-ops} verso \textbf{S3} (con conversione automatica in \textbf{Parquet/ORC} e compressione GZIP/Snappy), Redshift, OpenSearch & Near real-time (buffer minimo 60s o 1 MB, ora fino a 0s/1s su alcuni target, ma non sub-millisecondo); niente replay \\
+\textbf{Amazon Timestream} & Database \textbf{time-series} gestito per telemetria IoT, query temporali (\texttt{INTERPOLATE}, \texttt{BIN}), tiering automatico Memory Store -> Magnetic Store & Non adatto a join relazionali complessi o aggiornamenti frequenti di record storici \\
+\textbf{Amazon DynamoDB} & Lookup a bassa latenza (< 10 ms) di \textbf{stato corrente}, metadati dispositivo, configurazioni, o tabella \textbf{DynamoDBv2 Action} (mappa automaticamente colonne JSON) & Evitare per analytics su anni di serie storiche (costoso fare scan); attenzione a Partition Key hot \\
+\textbf{Amazon S3 (direct Action)} & Salvataggio di singoli file/eventi rari o payload binari/immagini & \textbf{Anti-pattern} per alta frequenza (genera milioni di tiny files -> usa \textbf{Firehose} per aggregare!) \\
+\textbf{AWS Lambda} & Trasformazioni leggere, orchestrazione, chiamate API esterne & Attenzione a \textbf{concurrency limits} durante picchi (thundering herd): interporre \textbf{SQS} o \textbf{Kinesis} come buffer \\
+\textbf{AWS IoT Analytics} & \textit{(Nota: in fase di deprecazione/manutenzione legacy su AWS; preferire }\textit{Data Firehose + S3 + Glue + Athena + QuickSight}\textit{ o }\textit{Timestream}\textit{ per nuove architetture)} & Scegliere solo se esplicitamente richiesto da scenari legacy \\
+\bottomrule
+\end{tabularx}}
+\par\vspace{4pt}
+\subsection{Pattern Architetturale: Ingestion ad Alta Scala a Costo Ottimizzato}
+
+\begin{enumerate}
+  \item Dispositivi pubblicano su **\texttt{\$aws/rules/telemetry\_ingest/<deviceType>/<deviceId>}\textbf{ (}Basic Ingest** -> risparmio sui costi del broker).
+  \item La Rule invia in parallelo a: - \textbf{Amazon Data Firehose} -> conversione JSON-to-Parquet via AWS Glue Schema -> \textbf{Amazon S3} (Data Lake per Athena/SageMaker). - \textbf{Amazon Timestream} (o \textbf{Kinesis Data Streams -> Managed Flink}) per dashboard real-time (Grafana) e anomaly detection.
+  \item Error Action della Rule -> \textbf{Amazon SQS} (Dead Letter Queue) + allarme CloudWatch su \texttt{ApproximateNumberOfMessagesVisible > 0}.
+\end{enumerate}
+
+
+\end{document}

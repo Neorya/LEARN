@@ -1,0 +1,214 @@
+\documentclass[aspectratio=169,10pt]{beamer}
+\usetheme{Madrid}
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage[italian]{babel}
+\usepackage{lmodern}
+\usepackage{booktabs}
+\usepackage{tabularx}
+\usepackage{array}
+\usepackage{xcolor}
+\usepackage{listings}
+
+\definecolor{navy}{HTML}{0F172A}
+\definecolor{academicblue}{HTML}{1D4ED8}
+\definecolor{tealaccent}{HTML}{0F766E}
+\definecolor{warmorange}{HTML}{C2410C}
+\definecolor{softbg}{HTML}{F1F5F9}
+
+\setbeamercolor{palette primary}{bg=navy,fg=white}
+\setbeamercolor{palette secondary}{bg=academicblue,fg=white}
+\setbeamercolor{palette tertiary}{bg=tealaccent,fg=white}
+\setbeamercolor{structure}{fg=academicblue}
+\setbeamercolor{frametitle}{bg=navy,fg=white}
+\setbeamercolor{title}{bg=navy,fg=white}
+\setbeamercolor{block title}{bg=academicblue,fg=white}
+\setbeamercolor{block body}{bg=softbg,fg=black}
+\setbeamercolor{block title example}{bg=tealaccent,fg=white}
+\setbeamercolor{block title alerted}{bg=warmorange,fg=white}
+\setbeamertemplate{navigation symbols}{}
+
+\lstset{
+    basicstyle=\ttfamily\scriptsize,
+    backgroundcolor=\color{softbg},
+    frame=single,
+    rulecolor=\color{navy!25},
+    breaklines=true,
+    columns=fullflexible
+}
+
+\title[AWS SYSOPS SOA C02 --- Lez. 02]{Lezione 02: Capitolo 02 --- Reliability, High Availability, Backup e Disaster Recovery}
+\subtitle{Corso Universitario --- AWS SYSOPS SOA C02}
+\author[Accademia LEARN]{Accademia LEARN}
+\institute[LEARN]{Materiale Didattico Ufficiale}
+\date{A.A. 2026/2027}
+
+\begin{document}
+
+\begin{frame}
+    \titlepage
+\end{frame}
+
+\begin{frame}{Agenda della Lezione 02}
+    \begin{enumerate}
+        \item 1. Elasticità e Resilienza con Auto Scaling Groups (ASG)
+        \item 2. Alta Disponibilità Database: RDS, Aurora e DynamoDB
+        \item 3. AWS Backup e Backup Centralizzato
+        \item 4. Amazon S3 Resilienza e Data Protection
+        \item 5. Matrice Strategica RPO / RTO per SysOps
+        \item 6. Internals di ASG: Warm Pools, Health Checks e Lifecycle Hook CLI
+        \item 7. Matrice Decisionale: Strategie di Disaster Recovery (RPO / RTO)
+    \end{enumerate}
+\end{frame}
+
+\begin{frame}[fragile,allowframebreaks]{Inquadramento e Obiettivi}
+\begin{exampleblock}{Nota Accademica}
+\textbf{Dominio coperto}: Dominio 2 -- \textit{Reliability and Business Continuity} (\textbf{16\%} dell'esame).
+\end{exampleblock}
+\end{frame}
+
+\begin{frame}[fragile,allowframebreaks]{1. Elasticità e Resilienza con Auto Scaling Groups (ASG)}
+Un SysOps Administrator deve saper configurare e fare troubleshooting approfondito degli \textbf{Auto Scaling Groups}.\par\smallskip
+\medskip\textbf{\textcolor{academicblue}{Ciclo di Vita di un'Istanza ASG e Lifecycle Hooks}}\par\smallskip
+\begin{itemize}
+  \item \textbf{Lifecycle Hooks}: Mettono in pausa il lancio (\texttt{Pending:Wait}) o la terminazione (\texttt{Terminating:Wait}) fino a 1 ora (estendibile via heartbeat) per eseguire azioni custom (es. inviare log applicativi residui su S3 prima che l'istanza venga distrutta, tramite EventBridge + SSM Run Command / Lambda).
+  \item \textbf{Default Termination Policy} (ordine di valutazione): 1. Seleziona l'AZ con \textbf{più istanze} (per ribilanciare le AZ). 2. In quell'AZ, seleziona l'istanza con il \textbf{Launch Template/Configuration più vecchio}. 3. Se a pari merito, termina l'istanza \textbf{più vicina alla prossima ora di fatturazione} (per istanze Windows/Linux orarie).
+  \item \textbf{Scale-In Protection}: Protegge singole istanze critiche dalla terminazione durante uno scale-in automatico.
+  \item \textbf{Health Check Grace Period}: Tempo di attesa (default 300s) dopo il lancio durante il quale ASG ignora i controlli di salute per dare all'applicazione il tempo di avviarsi. \textit{Errore classico}: Grace Period troppo corto $\rightarrow$ loop infinito di lancio e terminazione (\textit{thrashing}).
+  \item \textbf{Suspended Processes}: Durante troubleshooting su un'istanza di un ASG, sospendi \texttt{HealthCheck}, \texttt{ReplaceUnhealthy} o \texttt{Terminate} (oppure metti l'istanza in stato **\texttt{Standby}**) per evitare che ASG la distrugga mentre la stai analizzando!
+\end{itemize}
+\end{frame}
+
+\begin{frame}[fragile,allowframebreaks]{2. Alta Disponibilità Database: RDS, Aurora e DynamoDB}
+\medskip\textbf{\textcolor{academicblue}{RDS Backup, Snapshot e Point-in-Time Recovery (PITR)}}\par\smallskip
+\begin{itemize}
+  \item \textbf{Automated Backups}: Abilitati di default (retention 1--35 giorni). Consistono in uno snapshot giornaliero + transaction logs continui su S3 ogni 5 minuti $\rightarrow$ abilitano \textbf{Point-in-Time Recovery (PITR)} al secondo!
+  \item \textit{Attenzione}: Eliminando il DB RDS, gli Automated Backups vengono eliminati (a meno che non si scelga \textit{Retain automated backups}), mentre i \textbf{Manual Snapshots} rimangono finché non li cancelli esplicitamente.
+  \item \textbf{Failover Test su RDS Multi-AZ}: Puoi testare il failover con \texttt{Reboot with Failover}. Durante il failover, AWS aggiorna il record DNS CNAME dell'endpoint RDS verso il nuovo Primary (60--120s).
+  \item \textbf{Promozione Read Replica}: Per DR cross-region, promuovi manualmente una Read Replica Cross-Region a DB standalone (interrompe la replica) e aggiorna l'endpoint applicativo (o usa Route 53).
+\end{itemize}
+\medskip\textbf{\textcolor{academicblue}{Aurora \& DynamoDB Resilienza}}\par\smallskip
+\begin{itemize}
+  \item \textbf{Aurora Backtrack}: Riporta un cluster Aurora MySQL indietro nel tempo (es. 10 minuti fa dopo un \texttt{DROP TABLE} accidentale) \textbf{senza dover ripristinare uno snapshot} su un nuovo cluster.
+  \item \textbf{Aurora Fast Cloning}: Crea un clone completo di un database TB-scale in pochi secondi usando \textit{Copy-on-Write} (paghi solo per i blocchi modificati), ideale per test di produzione senza impattare il Primary.
+  \item \textbf{DynamoDB PITR}: Ripristino al secondo negli ultimi \textbf{35 giorni} (crea sempre una nuova tabella). \textbf{On-Demand Backups} per archiviazione a lungo termine senza impatto su RCU/WCU.
+\end{itemize}
+\end{frame}
+
+\begin{frame}[fragile,allowframebreaks]{3. AWS Backup e Backup Centralizzato}
+\textbf{AWS Backup} centralizza e automatizza i backup di EC2, EBS, RDS, Aurora, DynamoDB, EFS, FSx, Storage Gateway e S3 in un'unica console, anche \textbf{cross-account} (tramite AWS Organizations) e \textbf{cross-region}.\par\smallskip
+\medskip\textbf{\textcolor{academicblue}{Componenti Chiave di AWS Backup}}\par\smallskip
+\begin{enumerate}
+  \item \textbf{Backup Plan}: Definisce frequenza (es. ogni 12 ore), finestra di backup, lifecycle (sposta in Cold Storage dopo 30 giorni, elimina dopo 1 anno) e \textbf{Cross-Region / Cross-Account Copy}.
+  \item \textbf{Resource Assignment}: Seleziona le risorse automaticamente tramite \textbf{Tag} (es. \texttt{Backup=Daily}) --- fondamentale per garantire che ogni nuova risorsa venga inclusa automaticamente!
+  \item \textbf{Backup Vault}: Contenitore cifrato con KMS che ospita i recovery point.
+  \item \textbf{AWS Backup Vault Lock (WORM)}: Rende i backup \textbf{immutabili} (Compliance Mode): protezione contro ransomware ed eliminazione accidentale o malevola anche da parte di amministratori.
+  \item \textbf{AWS Backup Audit Manager}: Controlla automaticamente se i backup rispettano le policy aziendali (es. crittografia, frequenza, Vault Lock) e genera report di compliance.
+\end{enumerate}
+\end{frame}
+
+\begin{frame}[fragile,allowframebreaks]{4. Amazon S3 Resilienza e Data Protection}
+\begin{itemize}
+  \item \textbf{S3 Versioning}: Protegge da cancellazioni accidentali (inserisce un \textit{Delete Marker}) e sovrascritture. Una volta abilitato, può solo essere \textit{Sospeso}, mai disabilitato.
+  \item \textbf{S3 Replication Time Control (RTC)}: Aggiunge uno \textbf{SLA garantito} alla replica S3 (CRR/SRR): il 99,99\% degli oggetti replicato entro \textbf{15 minuti} (spesso in pochi secondi), con metriche CloudWatch dedicate per monitorare il ritardo di replica.
+  \item \textbf{S3 MFA Delete}: Richiede autenticazione MFA dell'account \textbf{Root} per eliminare permanentemente una versione di un oggetto o cambiare lo stato di Versioning.
+  \item \textbf{EFS Backup}: EFS è già Multi-AZ (Regional), ma per protezione da cancellazione logica/corruzione abilita \textbf{Automatic Backups} (gestiti da AWS Backup).
+\end{itemize}
+\end{frame}
+
+\begin{frame}[fragile,allowframebreaks]{5. Matrice Strategica RPO / RTO per SysOps}
+\par\vspace{4pt}
+{\scriptsize
+\begin{tabularx}{\textwidth}{>{\raggedright\arraybackslash}p{0.32\textwidth} >{\raggedright\arraybackslash}X}
+\toprule
+\textbf{Requisito Operativo} & \textbf{Soluzione AWS Consigliata} \\
+\midrule
+Protezione ransomware su backup centralizzati multi-servizio & \textbf{AWS Backup} + \textbf{Backup Vault Lock} + copia Cross-Account \\
+Ripristino accidentale \texttt{DELETE} su Aurora MySQL in pochi minuti & \textbf{Aurora Backtrack} \\
+Replica S3 Cross-Region con SLA garantito < 15 minuti & \textbf{S3 CRR + Replication Time Control (RTC)} \\
+DR veloce per VM on-premises o EC2 con replica continua a blocchi & \textbf{AWS Elastic Disaster Recovery (DRS)} \\
+Investigare un'istanza difettosa in un ASG senza farla terminare & Mettere l'istanza in stato **\texttt{Standby}** (o sospendere \texttt{ReplaceUnhealthy}) \\
+Raccogliere i log da un'istanza EC2 prima che l'ASG la termini & \textbf{ASG Termination Lifecycle Hook} + EventBridge + SSM Run Command \\
+\bottomrule
+\end{tabularx}}
+\par\vspace{4pt}
+\end{frame}
+
+\begin{frame}[fragile,allowframebreaks]{6. Internals di ASG: Warm Pools, Health Checks e Lifecycle Hook CLI}
+\medskip\textbf{\textcolor{academicblue}{Architettura di un ASG Termination Lifecycle Hook (ASCII)}}\par\smallskip
+\begin{lstlisting}
+  [ASG Scale-In Trigger]
+            |
+            v
+  +-----------------------+       EventBridge Rule:
+  | Istanza in stato      | ----> "EC2 Instance-terminate Lifecycle Action"
+  | Terminating:Wait      |                 |
+  | (max 1h / heartbeat)  |                 v
+  +-----------------------+       [Lambda / SSM Automation]
+            ^                       1. SSM Run Command -> tar & aws s3 cp /var/log/ s3://logs/
+            |                       2. record-lifecycle-action-heartbeat (se serve piu' tempo)
+            |                       3. complete-lifecycle-action (--lifecycle-action-result CONTINUE)
+            +-------------------------------+
+            |
+            v
+  [Terminating:Proceed] -> [Terminated]
+\end{lstlisting}
+\medskip\textbf{\textcolor{academicblue}{Comandi CLI Operativi per ASG, RDS e AWS Backup}}\par\smallskip
+\begin{lstlisting}
+# 1. Creare un Termination Lifecycle Hook sull'ASG (timeout 600s, default CONTINUE)
+aws autoscaling put-lifecycle-hook \
+  --lifecycle-hook-name "DrainLogsBeforeTerminate" \
+  --auto-scaling-group-name "prod-web-asg" \
+  --lifecycle-transition "autoscaling:EC2_INSTANCE_TERMINATING" \
+  --heartbeat-timeout 600 \
+  --default-result "CONTINUE"
+
+# 2. Completare manualmente il Lifecycle Hook dopo il salvataggio log
+aws autoscaling complete-lifecycle-action \
+  --lifecycle-hook-name "DrainLogsBeforeTerminate" \
+  --auto-scaling-group-name "prod-web-asg" \
+  --instance-id "i-0123456789abcdef0" \
+  --lifecycle-action-result "CONTINUE"
+
+# 3. Isolare un'istanza ASG per troubleshooting senza farla terminare (Standby)
+# ...
+\end{lstlisting}
+\begin{exampleblock}{Nota Accademica}
+\textbf{Trappola d'Esame --- AWS Backup Vault Lock}: Il parametro \texttt{--changeable-for-days} (minimo 3 giorni, \textit{cooling-off period}) è il periodo di grazia prima che il lock diventi \textbf{irrevocabile} (Compliance Mode). Una volta scaduto, \textbf{nemmeno l'account Root} può rimuovere il lock o eliminare i recovery point prima della loro scadenza!
+\end{exampleblock}
+\end{frame}
+
+\begin{frame}[fragile,allowframebreaks]{7. Matrice Decisionale: Strategie di Disaster Recovery (RPO / RTO)}
+\par\vspace{4pt}
+{\scriptsize
+\begin{tabularx}{\textwidth}{>{\raggedright\arraybackslash}p{0.16\textwidth} >{\raggedright\arraybackslash}X >{\raggedright\arraybackslash}X >{\raggedright\arraybackslash}X >{\raggedright\arraybackslash}X}
+\toprule
+\textbf{Strategia DR} & \textbf{RPO} & \textbf{RTO} & \textbf{Costo} & \textbf{Architettura AWS Tipica} \\
+\midrule
+\textbf{Backup \& Restore} & Ore & Ore & Minimo & AWS Backup Cross-Region + S3 CRR + CloudFormation/AMI per rebuild \\
+\textbf{Pilot Light} & Minuti & Decine di minuti & Basso & DB replicato continuamente (RDS Read Replica / Aurora Global DB), compute spento o a capacità 0 \\
+\textbf{Warm Standby} & Secondi--Minuti & Minuti & Medio & Versione ridotta dell'intero stack sempre attiva in DR Region; scale-out rapido in emergenza \\
+\textbf{Multi-Site Active/Active} & Quasi 0 & Quasi 0 & Massimo & Entrambe le Region servono traffico live (Route 53 Weighted/Latency + DynamoDB Global Tables / Aurora Global DB) \\
+\bottomrule
+\end{tabularx}}
+\par\vspace{4pt}
+\medskip\textbf{\textcolor{academicblue}{Trappole d'Esame Frequenti (Dominio 2)}}\par\smallskip
+\begin{enumerate}
+  \item **ASG \texttt{HealthCheckType} = \texttt{EC2} vs \texttt{ELB}**: Di default un ASG usa \texttt{EC2} status checks. Se un'applicazione web va in crash (HTTP 500) ma il sistema operativo è vivo, l'ASG \textbf{non sostituirà mai l'istanza} finché non imposti \texttt{--health-check-type ELB}!
+  \item \textbf{S3 CRR non replica oggetti esistenti}: Abilitare CRR replica solo i \textbf{nuovi} oggetti caricati dopo l'attivazione della regola. Per replicare oggetti pre-esistenti occorre \textbf{S3 Batch Replication}.
+  \item \textbf{RDS Automated Backups vs Read Replica}: Se abiliti backup retention = \texttt{0} sul Primary, disabiliti Automated Backups, \textbf{disabiliti PITR} e \textbf{impedisci la creazione di Read Replicas} (che richiedono backup retention >= 1).
+  \item \textbf{Warm Pool di ASG}: Per ridurre i tempi di scale-out di applicazioni pesanti (es. boot OS + download 10 GB di artefatti), usa \textbf{EC2 Auto Scaling Warm Pools} con istanze pre-inizializzate in stato \texttt{Stopped} o \texttt{Hibernated} (paghi solo EBS, non compute).
+\end{enumerate}
+\end{frame}
+
+\begin{frame}{Riepilogo e Prossimi Passi}
+    \begin{exampleblock}{Metodo di Studio Universitario}
+        \begin{enumerate}
+            \item Rileggi la \textbf{Dispensa PDF} completa e gli appunti Markdown del capitolo.
+            \item Esegui i laboratori pratici nella cartella \texttt{labs/} del corso.
+            \item Mettiti alla prova con i quesiti in \texttt{exam\_prep/} (se presenti) e consulta i testi in \texttt{BOOKS\_FREE\_PDF/}.
+        \end{enumerate}
+    \end{exampleblock}
+\end{frame}
+
+\end{document}

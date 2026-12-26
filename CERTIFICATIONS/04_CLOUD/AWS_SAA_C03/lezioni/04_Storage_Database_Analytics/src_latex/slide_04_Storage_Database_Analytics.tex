@@ -1,0 +1,282 @@
+\documentclass[aspectratio=169,10pt]{beamer}
+\usetheme{Madrid}
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage[italian]{babel}
+\usepackage{lmodern}
+\usepackage{booktabs}
+\usepackage{tabularx}
+\usepackage{array}
+\usepackage{xcolor}
+\usepackage{listings}
+
+\definecolor{navy}{HTML}{0F172A}
+\definecolor{academicblue}{HTML}{1D4ED8}
+\definecolor{tealaccent}{HTML}{0F766E}
+\definecolor{warmorange}{HTML}{C2410C}
+\definecolor{softbg}{HTML}{F1F5F9}
+
+\setbeamercolor{palette primary}{bg=navy,fg=white}
+\setbeamercolor{palette secondary}{bg=academicblue,fg=white}
+\setbeamercolor{palette tertiary}{bg=tealaccent,fg=white}
+\setbeamercolor{structure}{fg=academicblue}
+\setbeamercolor{frametitle}{bg=navy,fg=white}
+\setbeamercolor{title}{bg=navy,fg=white}
+\setbeamercolor{block title}{bg=academicblue,fg=white}
+\setbeamercolor{block body}{bg=softbg,fg=black}
+\setbeamercolor{block title example}{bg=tealaccent,fg=white}
+\setbeamercolor{block title alerted}{bg=warmorange,fg=white}
+\setbeamertemplate{navigation symbols}{}
+
+\lstset{
+    basicstyle=\ttfamily\scriptsize,
+    backgroundcolor=\color{softbg},
+    frame=single,
+    rulecolor=\color{navy!25},
+    breaklines=true,
+    columns=fullflexible
+}
+
+\title[AWS SAA C03 --- Lez. 04]{Lezione 04: Capitolo 04 --- Storage, Database e Analytics}
+\subtitle{Corso Universitario --- AWS SAA C03}
+\author[Accademia LEARN]{Accademia LEARN}
+\institute[LEARN]{Materiale Didattico Ufficiale}
+\date{A.A. 2026/2027}
+
+\begin{document}
+
+\begin{frame}
+    \titlepage
+\end{frame}
+
+\begin{frame}{Agenda della Lezione 04}
+    \begin{enumerate}
+        \item 1. Amazon S3 (Simple Storage Service)
+        \item 2. Storage a Blocchi e File: EBS, EFS, FSx e Storage Gateway
+        \item 3. Database su AWS: Relazionali, NoSQL e Caching
+        \item 4. Analytics Essenziale per SAA-C03
+        \item 5. Trappole d'Esame Frequenti (Storage \& DB)
+        \item 6. Approfondimento Tecnico: S3 Lifecycle, DynamoDB Internals \& Comandi CLI
+    \end{enumerate}
+\end{frame}
+
+\begin{frame}[fragile,allowframebreaks]{Inquadramento e Obiettivi}
+\begin{exampleblock}{Nota Accademica}
+\textbf{Domini coperti}: Dominio 2 (\textit{Resilient}), Dominio 3 (\textit{High-Performing}), Dominio 4 (\textit{Cost-Optimized}).
+\end{exampleblock}
+\end{frame}
+
+\begin{frame}[fragile,allowframebreaks]{1. Amazon S3 (Simple Storage Service)}
+Object storage regionale con durabilità \textbf{11 nove (99.999999999\%)} distribuita automaticamente su almeno 3 AZ (eccetto One Zone-IA). Dimensione massima singolo oggetto: \textbf{5 TB} (Multipart Upload obbligatorio sopra 5 GB, consigliato sopra 100 MB).\par\smallskip
+\medskip\textbf{\textcolor{academicblue}{Matrice delle Classi di Storage S3}}\par\smallskip
+\par\vspace{4pt}
+{\scriptsize
+\begin{tabularx}{\textwidth}{>{\raggedright\arraybackslash}p{0.16\textwidth} >{\raggedright\arraybackslash}X >{\raggedright\arraybackslash}X >{\raggedright\arraybackslash}X >{\raggedright\arraybackslash}X}
+\toprule
+\textbf{Classe S3} & \textbf{Durabilità / AZ} & \textbf{Tempo di Recupero} & \textbf{Durata Minima} & \textbf{Caso d'Uso d'Esame} \\
+\midrule
+\textbf{S3 Standard} & 99.999999999\% ($\ge$3 AZ) & Millisecondi & Nessuna & Dati ad accesso frequente \\
+\textbf{S3 Intelligent-Tiering} & 99.999999999\% ($\ge$3 AZ) & Millisecondi & Nessuna & \textbf{Pattern di accesso sconosciuto o imprevedibile} (piccola fee di monitoraggio, zero retrieval fee) \\
+\textbf{S3 Standard-IA} & 99.999999999\% ($\ge$3 AZ) & Millisecondi & 30 giorni & Accesso infrequente ma immediato (backup, DR) \\
+\textbf{S3 One Zone-IA} & 99.999999999\% (\textbf{1 AZ}) & Millisecondi & 30 giorni & Dati ricreabili (thumbnail, copie secondarie) al 20\% in meno \\
+\textbf{S3 Glacier Instant Retrieval} & 99.999999999\% ($\ge$3 AZ) & \textbf{Millisecondi} & 90 giorni & Archivi acceduti 1 volta a trimestre con recupero immediato \\
+\textbf{S3 Glacier Flexible Retrieval} & 99.999999999\% ($\ge$3 AZ) & 1--5 min (Expedited), 3--5 ore (Standard), 5--12 ore (Bulk) & 90 giorni & Archivi compliance, backup a lungo termine \\
+\textbf{S3 Glacier Deep Archive} & 99.999999999\% ($\ge$3 AZ) & 12 ore (Standard), 48 ore (Bulk) & 180 giorni & \textbf{Storage più economico in assoluto} (archivi 7--10 anni) \\
+\bottomrule
+\end{tabularx}}
+\par\vspace{4pt}
+\medskip\textbf{\textcolor{academicblue}{Funzionalità Chiave S3}}\par\smallskip
+\begin{itemize}
+  \item \textbf{S3 Lifecycle Policies}: Transizioni automatiche tra classi di storage ed \texttt{Expiration} (cancellazione automatica di oggetti vecchi o \textit{Incomplete Multipart Uploads}).
+  \item \textbf{S3 Replication (CRR / SRR)}: Richiede \textbf{Versioning abilitato} su sorgente e destinazione. Replica \textit{solo nuovi oggetti} (per oggetti esistenti usa \textbf{S3 Batch Replication}).
+  \item \textbf{CRR (Cross-Region)}: Compliance, bassa latenza globale, DR.
+  \item \textbf{SRR (Same-Region)}: Aggregazione log, replica tra Prod e Test.
+  \item \textbf{S3 Object Lock (WORM)}: Impedisce cancellazione/sovrascrittura (richiede Versioning).
+  \item \textit{Governance Mode}: utenti con permesso speciale possono rimuovere il lock.
+  \item \textit{Compliance Mode}: \textbf{nessuno} (nemmeno l'utente Root!) può cancellare l'oggetto prima della data di scadenza.
+  \item \textbf{S3 Transfer Acceleration}: Accelera upload/download da utenti geograficamente lontani instradando il traffico via \textbf{CloudFront Edge Locations} sulla backbone AWS.
+  \item \textbf{Pre-signed URLs}: Accesso temporaneo sicuro a oggetti privati S3 (upload o download) senza esporre il bucket pubblicamente.
+\end{itemize}
+\end{frame}
+
+\begin{frame}[fragile,allowframebreaks]{2. Storage a Blocchi e File: EBS, EFS, FSx e Storage Gateway}
+\medskip\textbf{\textcolor{academicblue}{Tipi di Volumi Amazon EBS (Vincolati a una Singola AZ!)}}\par\smallskip
+\par\vspace{4pt}
+{\scriptsize
+\begin{tabularx}{\textwidth}{>{\raggedright\arraybackslash}p{0.16\textwidth} >{\raggedright\arraybackslash}X >{\raggedright\arraybackslash}X >{\raggedright\arraybackslash}X >{\raggedright\arraybackslash}X}
+\toprule
+\textbf{Tipo} & \textbf{Tecnologia} & \textbf{Max IOPS} & \textbf{Max Throughput} & \textbf{Caso d'Uso} \\
+\midrule
+\textbf{gp3} & SSD General Purpose & 16.000 (3.000 base) & 1.000 MB/s & \textbf{Default moderno}: IOPS e throughput scalabili indipendentemente dalla dimensione; 20\% meno di gp2 \\
+\textbf{io2 / io2 Block Express} & SSD Provisioned IOPS & 64.000 / \textbf{256.000} & 4.000 MB/s & Database critici ad altissimo IOPS (SAP HANA, Oracle, SQL Server). Supporta \textbf{EBS Multi-Attach} \\
+\textbf{st1} & HDD Throughput Optimized & 500 & 500 MB/s & Big Data, Data Warehouse, log processing sequenziale (non bootable) \\
+\textbf{sc1} & HDD Cold & 250 & 250 MB/s & Dati sequenziali acceduti raramente al minor costo HDD (non bootable) \\
+\bottomrule
+\end{tabularx}}
+\par\vspace{4pt}
+\begin{exampleblock}{Nota Accademica}
+\textbf{EBS Snapshots}: Salvati in modo \textbf{incrementale su Amazon S3} (quindi regionali e durevoli). Per spostare un volume EBS in un'altra AZ o Region: crea Snapshot -> (copia nella Region target se necessario) -> crea nuovo Volume nella AZ target.\\ \textbf{Instance Store}: Disco fisico NVMe locale sull'host EC2. Prestazioni altissime (milioni di IOPS), \textbf{effimero} (dati persi allo Stop/Terminate dell'istanza). Ideale per cache, buffer, scratch data.
+\end{exampleblock}
+\medskip\textbf{\textcolor{academicblue}{Matrice File Storage: EFS vs FSx}}\par\smallskip
+\par\vspace{4pt}
+{\scriptsize
+\begin{tabularx}{\textwidth}{>{\raggedright\arraybackslash}p{0.20\textwidth} >{\raggedright\arraybackslash}p{0.22\textwidth} >{\raggedright\arraybackslash}p{0.24\textwidth} >{\raggedright\arraybackslash}X}
+\toprule
+\textbf{Servizio} & \textbf{Protocollo} & \textbf{OS Target} & \textbf{Caratteristica Distintiva} \\
+\midrule
+\textbf{Amazon EFS} & \textbf{NFSv4} & \textbf{Linux} & Serverless, elastico (scala a petabyte), \textbf{Multi-AZ} nativo, montabile da migliaia di EC2/ECS/Lambda \\
+\textbf{Amazon FSx for Windows File Server} & \textbf{SMB} & \textbf{Windows} & Integrazione nativa Active Directory, NTFS ACL, DFS, VSS, Multi-AZ \\
+\textbf{Amazon FSx for Lustre} & POSIX / Lustre & Linux (HPC) & \textbf{Centinaia di GB/s}, latenza sub-millisecondo, integrazione nativa con \textbf{S3} per ML/HPC \\
+\textbf{Amazon FSx for NetApp ONTAP} & NFS, SMB, iSCSI & Multi-OS & Migrazione ambienti NetApp on-premises, deduplica, compressione, snapshot \\
+\textbf{Amazon FSx for OpenZFS} & NFS & Linux & Migrazione server ZFS on-premises, clonazione istantanea, latenza < 1 ms \\
+\bottomrule
+\end{tabularx}}
+\par\vspace{4pt}
+\medskip\textbf{\textcolor{academicblue}{AWS Storage Gateway (Ibrido On-Premises -> AWS)}}\par\smallskip
+\begin{itemize}
+  \item \textbf{S3 File Gateway}: Espone bucket S3 come share \textbf{NFS/SMB} on-premises con cache locale a bassa latenza.
+  \item \textbf{Volume Gateway}: Volumi a blocchi \textbf{iSCSI} con backup asincroni come EBS Snapshot (\textit{Cached} = dati su S3, cache locale; \textit{Stored} = tutti i dati in locale, backup su S3).
+  \item \textbf{Tape Gateway}: Sostituisce librerie a nastro fisiche (VTL) archiviando su S3 Glacier / Deep Archive.
+  \item \textbf{AWS DataSync}: Trasferimento dati online ad alta velocità (NFS/SMB/HDFS <-> S3/EFS/FSx) con scheduling, preservazione permessi e verifica integrità. (Per trasferimenti offline di decine di TB/PB con banda lenta: \textbf{AWS Snowball Edge}).
+\end{itemize}
+\end{frame}
+
+\begin{frame}[fragile,allowframebreaks]{3. Database su AWS: Relazionali, NoSQL e Caching}
+\medskip\textbf{\textcolor{academicblue}{Amazon RDS vs Amazon Aurora}}\par\smallskip
+\medskip\textbf{\textcolor{academicblue}{RDS Multi-AZ vs RDS Read Replicas (Domanda d'Esame Garantita!)}}\par\smallskip
+\par\vspace{4pt}
+{\scriptsize
+\begin{tabularx}{\textwidth}{>{\raggedright\arraybackslash}p{0.24\textwidth} >{\raggedright\arraybackslash}p{0.28\textwidth} >{\raggedright\arraybackslash}X}
+\toprule
+\textbf{Caratteristica} & \textbf{RDS Multi-AZ} & \textbf{RDS Read Replicas} \\
+\midrule
+\textbf{Scopo principale} & \textbf{Alta Disponibilità (HA) e Disaster Recovery} & \textbf{Scalabilità in lettura (Performance)} \\
+\textbf{Replica} & \textbf{Sincrona} verso istanza Standby & \textbf{Asincrona} (fino a 15 repliche in Aurora, 5 in RDS) \\
+\textbf{L'istanza secondaria serve letture?} & \textbf{No} (solo standby passivo; \textit{eccezione: Multi-AZ DB Cluster con 2 readable standby}) & \textbf{Sì} (endpoint dedicato di lettura) \\
+\textbf{Failover automatico} & \textbf{Sì} (60--120s, stesso DNS endpoint) & Promozione manuale (può diventare DB standalone per DR cross-region) \\
+\textbf{Cross-Region} & No (stessa Region, AZ diverse) & \textbf{Sì} (ottimo per DR e letture locali globali) \\
+\bottomrule
+\end{tabularx}}
+\par\vspace{4pt}
+\medskip\textbf{\textcolor{academicblue}{Amazon Aurora}}\par\smallskip
+\begin{itemize}
+  \item Storage distribuito auto-scalabile fino a \textbf{128 TB}, replicato automaticamente in \textbf{6 copie su 3 AZ} (tollera perdita di 2 copie in scrittura e 3 in lettura).
+  \item \textbf{Aurora Serverless v2}: Scala istantaneamente la capacità (ACU) in frazioni di secondo; ideale per carichi intermittenti o imprevedibili.
+  \item \textbf{Aurora Global Database}: Replica cross-region con latenza < \textbf{1 secondo} e RTO < 1 minuto per DR globale.
+\end{itemize}
+\medskip\textbf{\textcolor{academicblue}{Amazon DynamoDB}}\par\smallskip
+\begin{itemize}
+  \item Database NoSQL serverless gestito con latenza in \textbf{singoli millisecondi} a qualsiasi scala.
+  \item \textbf{Capacity Modes}:
+  \item \textbf{On-Demand}: Paghi per singola lettura/scrittura; ideale per carichi imprevedibili o nuovi.
+  \item \textbf{Provisioned} (+ Auto Scaling): RCU/WCU pre-allocati; molto più economico per traffico prevedibile.
+  \item \textbf{DynamoDB Accelerator (DAX)}: Cache in-memory gestita davanti a DynamoDB che riduce la latenza in lettura da millisecondi a \textbf{microsecondi} (API-compatibile).
+  \item \textbf{DynamoDB Streams}: Cattura modifiche item-level (INSERT/MODIFY/REMOVE) per triggerare \textbf{AWS Lambda} (es. audit, notifiche, sincronizzazione OpenSearch).
+  \item \textbf{DynamoDB Global Tables}: Replica attiva-attiva (\textbf{Multi-Region Multi-Active}) completamente gestita.
+  \item \textbf{TTL (Time to Live)}: Scadenza ed eliminazione automatica gratuita di item vecchi (es. sessioni scadute).
+\end{itemize}
+\medskip\textbf{\textcolor{academicblue}{Amazon ElastiCache: Redis OSS (Valkey) vs Memcached}}\par\smallskip
+\par\vspace{4pt}
+{\scriptsize
+\begin{tabularx}{\textwidth}{>{\raggedright\arraybackslash}p{0.24\textwidth} >{\raggedright\arraybackslash}p{0.28\textwidth} >{\raggedright\arraybackslash}X}
+\toprule
+\textbf{Criterio} & \textbf{Redis / Valkey} & \textbf{Memcached} \\
+\midrule
+\textbf{Multi-AZ con Failover Automatico} & \textbf{Sì} & No \\
+\textbf{Persistenza / Backup / Snapshot} & \textbf{Sì} & No \\
+\textbf{Strutture dati avanzate (Sorted Sets / Leaderboard)} & \textbf{Sì} & No (solo chiave-valore semplice) \\
+\textbf{Architettura multi-thread} & Single-threaded (scaling via Cluster Mode) & \textbf{Multi-threaded} \\
+\bottomrule
+\end{tabularx}}
+\par\vspace{4pt}
+\end{frame}
+
+\begin{frame}[fragile,allowframebreaks]{4. Analytics Essenziale per SAA-C03}
+\par\vspace{4pt}
+{\scriptsize
+\begin{tabularx}{\textwidth}{>{\raggedright\arraybackslash}p{0.24\textwidth} >{\raggedright\arraybackslash}p{0.28\textwidth} >{\raggedright\arraybackslash}X}
+\toprule
+\textbf{Servizio} & \textbf{Cosa Fa} & \textbf{Quando Sceglierlo} \\
+\midrule
+\textbf{Amazon Athena} & Query \textbf{SQL serverless} direttamente su file in \textbf{S3} (CSV, JSON, \textbf{Parquet}). Paghi per TB scansionato. & Analisi ad-hoc su log S3 (CloudTrail, ALB, VPC Flow Logs) senza gestire server. Usa \textbf{Parquet + partizionamento} per ridurre costi e tempi! \\
+\textbf{AWS Glue} & ETL serverless + \textbf{Data Catalog} (metadati schemi per Athena/Redshift). & Trasformare CSV/JSON in Parquet e catalogare data lake su S3. \\
+\textbf{Amazon Redshift} & Data Warehouse colonnare OLAP (PB scale). & BI complessa, reportistica aziendale, query analitiche su enormi dataset strutturati. \\
+\textbf{Amazon OpenSearch} & Motore di ricerca full-text e log analytics (ex Elasticsearch). & Ricerca full-text su cataloghi prodotti, dashboard log real-time. \\
+\textbf{Amazon QuickSight} & Business Intelligence (BI) serverless. & Dashboard interattive per manager/utenti business. \\
+\bottomrule
+\end{tabularx}}
+\par\vspace{4pt}
+\end{frame}
+
+\begin{frame}[fragile,allowframebreaks]{5. Trappole d'Esame Frequenti (Storage \& DB)}
+\begin{enumerate}
+  \item \textbf{Ridurre i costi di Amazon Athena}: Convertire i dati da JSON/CSV in formato colonnare compresso (\textbf{Apache Parquet} o ORC) tramite AWS Glue e partizionare per data (\texttt{year=/month=/day=}).
+  \item \textbf{S3 Accesso imprevedibile}: Pattern di accesso non prevedibile con minimo sforzo $\rightarrow$ \textbf{S3 Intelligent-Tiering}.
+  \item \textbf{EFS vs EBS vs Instance Store}: Più istanze Linux in \textbf{AZ diverse} devono leggere/scrivere gli stessi file contemporaneamente $\rightarrow$ \textbf{Amazon EFS} (EBS Multi-Attach funziona solo nella stessa AZ e richiede un cluster filesystem!).
+  \item \textbf{Cifrare un DB RDS esistente non cifrato}: Non si può abilitare la crittografia "in-place". Procedura: crea Snapshot -> copia Snapshot abilitando crittografia KMS -> ripristina nuovo DB RDS dallo snapshot cifrato.
+\end{enumerate}
+\end{frame}
+
+\begin{frame}[fragile,allowframebreaks]{6. Approfondimento Tecnico: S3 Lifecycle, DynamoDB Internals \& Comandi CLI}
+\medskip\textbf{\textcolor{academicblue}{6.1 S3 Lifecycle Policy JSON (Transizione + Pulizia Multipart Uploads)}}\par\smallskip
+\begin{lstlisting}
+{
+  "Rules": [
+    {
+      "ID": "ArchiveAndCleanMultipart",
+      "Status": "Enabled",
+      "Filter": { "Prefix": "logs/" },
+      "Transitions": [
+        { "Days": 30, "StorageClass": "STANDARD_IA" },
+        { "Days": 90, "StorageClass": "GLACIER_IR" },
+        { "Days": 365, "StorageClass": "DEEP_ARCHIVE" }
+      ],
+      "NoncurrentVersionExpiration": { "NoncurrentDays": 90 },
+      "AbortIncompleteMultipartUpload": { "DaysAfterInitiation": 7 }
+    }
+  ]
+}
+\end{lstlisting}
+\begin{exampleblock}{Nota Accademica}
+\textbf{Nota sui limiti S3 Lifecycle}: Gli oggetti < \textbf{128 KB} non vengono migrati di default a Standard-IA / One Zone-IA / Intelligent-Tiering (perché fatturati comunque come 128 KB minimi); \texttt{AbortIncompleteMultipartUpload} elimina frammenti orfani che altrimenti continuano a generare costi invisibili.
+\end{exampleblock}
+\medskip\textbf{\textcolor{academicblue}{6.2 DynamoDB: RCU / WCU, GSI vs LSI e Consistenza}}\par\smallskip
+\begin{itemize}
+  \item \textbf{1 WCU} = 1 scrittura al secondo per un item fino a \textbf{1 KB}.
+  \item \textbf{1 RCU} = 1 lettura \textit{Strongly Consistent} al secondo fino a \textbf{4 KB}, oppure *\textit{2 letture }Eventually Consistent*\textbf{ al secondo fino a }4 KB** (dimezza il costo in lettura!).
+  \item \textbf{LSI (Local Secondary Index)}: stessa Partition Key, diversa Sort Key; \textbf{creabile solo alla creazione della tabella} (max 5); condivide RCU/WCU della tabella base; supporta letture Strongly Consistent.
+  \item \textbf{GSI (Global Secondary Index)}: Partition Key e Sort Key diverse; \textbf{creabile/eliminabile in qualsiasi momento} (max 20); ha \textbf{RCU/WCU proprie} (se un GSI viene throttled in scrittura, può fare \textbf{back-pressure} e bloccare le scritture sulla tabella base!); solo \textit{Eventually Consistent}.
+\end{itemize}
+\medskip\textbf{\textcolor{academicblue}{6.3 Comandi AWS CLI v2 Essenziali (S3, EBS, RDS, DynamoDB)}}\par\smallskip
+\begin{lstlisting}
+# 1. Genera un Pre-Signed URL S3 valido 15 minuti (900s) senza rendere pubblico il bucket
+aws s3 presign s3://corp-private-docs/fattura-2026.pdf --expires-in 900
+
+# 2. Applica S3 Lifecycle Configuration
+aws s3api put-bucket-lifecycle-configuration \
+  --bucket corp-data-lake \
+  --lifecycle-configuration file://lifecycle.json
+
+# 3. Migra live un volume EBS da gp2 a gp3 senza downtime (Elastic Volumes)
+aws ec2 modify-volume \
+  --volume-id vol-0123456789abcdef0 \
+  --volume-type gp3 \
+  --iops 6000 \
+  --throughput 250
+
+# 4. Abilita Point-in-Time Recovery (PITR, ultimi 35 giorni al secondo) su DynamoDB
+# ...
+\end{lstlisting}
+\end{frame}
+
+\begin{frame}{Riepilogo e Prossimi Passi}
+    \begin{exampleblock}{Metodo di Studio Universitario}
+        \begin{enumerate}
+            \item Rileggi la \textbf{Dispensa PDF} completa e gli appunti Markdown del capitolo.
+            \item Esegui i laboratori pratici nella cartella \texttt{labs/} del corso.
+            \item Mettiti alla prova con i quesiti in \texttt{exam\_prep/} (se presenti) e consulta i testi in \texttt{BOOKS\_FREE\_PDF/}.
+        \end{enumerate}
+    \end{exampleblock}
+\end{frame}
+
+\end{document}

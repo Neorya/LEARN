@@ -1,0 +1,152 @@
+\documentclass[aspectratio=169,10pt]{beamer}
+\usetheme{Madrid}
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage[italian]{babel}
+\usepackage{lmodern}
+\usepackage{booktabs}
+\usepackage{tabularx}
+\usepackage{array}
+\usepackage{xcolor}
+\usepackage{listings}
+
+\definecolor{navy}{HTML}{0F172A}
+\definecolor{academicblue}{HTML}{1D4ED8}
+\definecolor{tealaccent}{HTML}{0F766E}
+\definecolor{warmorange}{HTML}{C2410C}
+\definecolor{softbg}{HTML}{F1F5F9}
+
+\setbeamercolor{palette primary}{bg=navy,fg=white}
+\setbeamercolor{palette secondary}{bg=academicblue,fg=white}
+\setbeamercolor{palette tertiary}{bg=tealaccent,fg=white}
+\setbeamercolor{structure}{fg=academicblue}
+\setbeamercolor{frametitle}{bg=navy,fg=white}
+\setbeamercolor{title}{bg=navy,fg=white}
+\setbeamercolor{block title}{bg=academicblue,fg=white}
+\setbeamercolor{block body}{bg=softbg,fg=black}
+\setbeamercolor{block title example}{bg=tealaccent,fg=white}
+\setbeamercolor{block title alerted}{bg=warmorange,fg=white}
+\setbeamertemplate{navigation symbols}{}
+
+\lstset{
+    basicstyle=\ttfamily\scriptsize,
+    backgroundcolor=\color{softbg},
+    frame=single,
+    rulecolor=\color{navy!25},
+    breaklines=true,
+    columns=fullflexible
+}
+
+\title[03 VAGRANT --- Lez. 05]{Lezione 05: Modulo 04: Provisioning Idempotente --- Automatizzare la Configurazione con Shell, Ansible e Docker}
+\subtitle{Corso Universitario --- 03 VAGRANT}
+\author[Accademia LEARN]{Accademia LEARN}
+\institute[LEARN]{Materiale Didattico Ufficiale}
+\date{A.A. 2026/2027}
+
+\begin{document}
+
+\begin{frame}
+    \titlepage
+\end{frame}
+
+\begin{frame}{Agenda della Lezione 05}
+    \begin{enumerate}
+        \item 1. Che Cos'è l'Idempotenza (e Perché gli Script Bash Ingenui Falliscono)?
+        \item 2. Quando Vengono Eseguiti i Provisioner? (\texttt{run: "once"} vs \texttt{run: "always"})
+        \item 3. I 3 Provisioner Principali in Vagrant: Matrice Decisionale
+    \end{enumerate}
+\end{frame}
+
+\begin{frame}[fragile,allowframebreaks]{Inquadramento e Obiettivi}
+\begin{exampleblock}{Nota Accademica}
+\textbf{Obiettivo per il System Designer}: Una Macchina Virtuale appena accesa da una Box base è un sistema operativo vuoto. Il \textbf{Provisioning} è il processo automatico che trasforma quella VM generica in un Load Balancer, un nodo Kubernetes o un server PostgreSQL configurato e pronto all'uso. Il principio ingegneristico più importante del provisioning è l'\textbf{Idempotenza}: poter eseguire \texttt{vagrant provision} 1, 5 o 50 volte ottenendo sempre lo stesso stato finale pulito senza errori o righe duplicate!
+\end{exampleblock}
+\end{frame}
+
+\begin{frame}[fragile,allowframebreaks]{1. Che Cos'è l'Idempotenza (e Perché gli Script Bash Ingenui Falliscono)?}
+In matematica e in System Design, un'operazione \$f\$ è \textbf{idempotente} se applicarla più volte produce lo stesso risultato dell'applicarla una sola volta: \$\$f(f(x)) = f(x)\$\$\par\smallskip
+\medskip\textbf{\textcolor{academicblue}{ Esempio di Script di Provisioning NON Idempotente (Pericoloso!)}}\par\smallskip
+\begin{lstlisting}
+# Se esegui "vagrant provision" 3 volte, questo script:
+# 1) Aggiunge 3 volte la stessa riga a /etc/hosts!
+echo "192.168.56.20 db-primary" >> /etc/hosts
+
+# 2) Fallisce con "mkdir: cannot create directory '/var/data': File exists"!
+mkdir /var/data
+\end{lstlisting}
+\medskip\textbf{\textcolor{academicblue}{ Come Scrivere uno Script Shell 100\% Idempotente e Robusto}}\par\smallskip
+\begin{lstlisting}
+#!/usr/bin/env bash
+# Fail-fast: ferma subito lo script se un comando fallisce (-e),
+# se una variabile non e definita (-u) o se fallisce una pipe (-o pipefail)
+set -euo pipefail
+export DEBIAN_FRONTEND=noninteractive
+
+# 1. mkdir con -p e idempotente (non fallisce se la cartella esiste gia!)
+mkdir -p /var/data
+
+# 2. Controlla con grep prima di aggiungere una riga a un file di configurazione!
+grep -qF "192.168.56.20 db-primary" /etc/hosts || echo "192.168.56.20 db-primary" >> /etc/hosts
+
+# 3. Installa i pacchetti solo se non sono gia installati
+if ! command -v nginx >/dev/null 2>&1; then
+    apt-get update -y
+    apt-get install -y nginx
+# ...
+\end{lstlisting}
+\end{frame}
+
+\begin{frame}[fragile,allowframebreaks]{2. Quando Vengono Eseguiti i Provisioner? (\texttt{run: "once"} vs \texttt{run: "always"})}
+Di default, Vagrant esegue i blocchi \texttt{config.vm.provision} **solo la prima volta che la VM viene creata con \texttt{vagrant up}** (o quando chiedi esplicitamente \texttt{vagrant provision} / \texttt{vagrant reload --provision}). Puoi però controllare la frequenza con l'opzione \texttt{run}:\par\smallskip
+\begin{itemize}
+  \item **Default (\texttt{run: "once"})**: Eseguito solo al primo \texttt{vagrant up} (ideale per installare pacchetti pesanti come Docker, Postgres, Nginx).
+  \item **\texttt{run: "always"}\textbf{: Eseguito }a ogni singolo avvio o \texttt{vagrant reload}** della VM (utilissimo per script leggeri di verifica stato, montaggio dischi temporanei o stampa dell'indirizzo IP a fine boot!).
+  \item **\texttt{run: "never"}**: Non viene eseguito automaticamente a \texttt{vagrant up}, ma solo quando lo chiami per nome con \texttt{vagrant provision --provision-with <nome>} (perfetto per job di backup o reset del database su richiesta!).
+\end{itemize}
+\end{frame}
+
+\begin{frame}[fragile,allowframebreaks]{3. I 3 Provisioner Principali in Vagrant: Matrice Decisionale}
+\par\vspace{4pt}
+{\scriptsize
+\begin{tabularx}{\textwidth}{>{\raggedright\arraybackslash}p{0.24\textwidth} >{\raggedright\arraybackslash}p{0.28\textwidth} >{\raggedright\arraybackslash}X}
+\toprule
+\textbf{Provisioner} & \textbf{Come funziona} & \textbf{Quando sceglierlo nel System Design} \\
+\midrule
+**1. \texttt{shell}**<br>(Inline o script \texttt{.sh} esterno) & Copia lo script nella VM in \texttt{/tmp/vagrant-shell} e lo esegue via SSH con \texttt{sudo} (\texttt{privileged: true} di default). & Bootstrap rapido, installazione di pacchetti base, tuning del kernel (\texttt{sysctl}, \texttt{swapoff}), o per installare Docker/K3s in poche righe. \\
+**2. \texttt{ansible} vs \texttt{ansible\_local}** & Applica un \textbf{Playbook YAML dichiarativo di Ansible} (nativamente idempotente tramite moduli come \texttt{apt}, \texttt{template}, \texttt{systemd}, \texttt{lineinfile}). & \textbf{Standard enterprise per configurazioni complesse multi-macchina}. Usa **\texttt{ansible\_local}*\textit{ se non vuoi dover installare Ansible sul tuo PC Host (Vagrant installa ed esegue Ansible }dentro* la VM stessa!). \\
+**3. \texttt{docker} \& \texttt{docker\_compose}** & Installa automaticamente il Docker Engine dentro la VM Linux, fa il pull delle immagini e avvia i container dichiarati nel \texttt{Vagrantfile}! & \textbf{Architettura Ibrida VM + Container}: usi Vagrant per creare una VM Linux con kernel isolato e quote RAM/CPU fisse, e usi il provisioner \texttt{docker} per farci girare dentro i tuoi microservizi containerizzati! \\
+\bottomrule
+\end{tabularx}}
+\par\vspace{4pt}
+\medskip\textbf{\textcolor{academicblue}{Esempio del Provisioner \texttt{ansible\_local} e \texttt{docker} nel \texttt{Vagrantfile}}}\par\smallskip
+\begin{lstlisting}
+Vagrant.configure("2") do |config|
+  config.vm.box = "debian/bookworm64"
+
+  # A) Provisioner Docker: installa Docker nella VM e avvia Redis + Nginx!
+  config.vm.provision "docker" do |d|
+    d.pull_images "redis:7.2-alpine"
+    d.run "redis-cache",
+      image: "redis:7.2-alpine",
+      args: "-p 6379:6379 --read-only"
+  end
+
+  # B) Provisioner Ansible Local: esegue playbook.yml direttamente dentro la VM!
+  config.vm.provision "ansible_local" do |ansible|
+    ansible.playbook = "provisioning/playbook.yml"
+  end
+end
+\end{lstlisting}
+\end{frame}
+
+\begin{frame}{Riepilogo e Prossimi Passi}
+    \begin{exampleblock}{Metodo di Studio Universitario}
+        \begin{enumerate}
+            \item Rileggi la \textbf{Dispensa PDF} completa e gli appunti Markdown del capitolo.
+            \item Esegui i laboratori pratici nella cartella \texttt{labs/} del corso.
+            \item Mettiti alla prova con i quesiti in \texttt{exam\_prep/} (se presenti) e consulta i testi in \texttt{BOOKS\_FREE\_PDF/}.
+        \end{enumerate}
+    \end{exampleblock}
+\end{frame}
+
+\end{document}

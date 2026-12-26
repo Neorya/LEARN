@@ -1,0 +1,201 @@
+\documentclass[11pt,a4paper]{article}
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage[italian]{babel}
+\usepackage{lmodern}
+\usepackage[margin=2.0cm, headheight=15pt]{geometry}
+\usepackage{xcolor}
+\usepackage[most]{tcolorbox}
+\usepackage{listings}
+\usepackage{fancyhdr}
+\usepackage{hyperref}
+\usepackage{booktabs}
+\usepackage{tabularx}
+\usepackage{array}
+\usepackage{enumitem}
+
+\definecolor{navy}{HTML}{0F172A}
+\definecolor{academicblue}{HTML}{1D4ED8}
+\definecolor{tealaccent}{HTML}{0F766E}
+\definecolor{warmorange}{HTML}{C2410C}
+\definecolor{dangerred}{HTML}{B91C1C}
+\definecolor{slate}{HTML}{334155}
+\definecolor{codebg}{HTML}{F8FAFC}
+\definecolor{bluebg}{HTML}{EFF6FF}
+\definecolor{tealbg}{HTML}{F0FDFA}
+\definecolor{warnbg}{HTML}{FFF7ED}
+\definecolor{redbg}{HTML}{FEF2F2}
+
+\hypersetup{colorlinks=true, linkcolor=academicblue, urlcolor=tealaccent}
+\lstset{
+    basicstyle=\ttfamily\footnotesize,
+    backgroundcolor=\color{codebg},
+    frame=single,
+    rulecolor=\color{slate!30},
+    breaklines=true,
+    columns=fullflexible,
+    keepspaces=true,
+    xleftmargin=4pt,
+    xrightmargin=4pt
+}
+
+\pagestyle{fancy}\fancyhf{}
+\fancyhead[L]{\textcolor{slate}{\small\textbf{GAME DESIGN AND SYSTEMS --- Lezione 04}}}
+\fancyhead[R]{\textcolor{slate}{\small Capitolo 04: Level Design, Spazio, Pacing, Narrativa e ...}}
+\fancyfoot[C]{\textcolor{slate}{\small Accademia LEARN --- Pagina \thepage}}
+\renewcommand{\headrulewidth}{0.4pt}
+
+\newtcolorbox{defbox}[1]{colback=bluebg, colframe=academicblue, fonttitle=\bfseries, title={#1}, arc=3pt, boxrule=0.8pt, breakable}
+\newtcolorbox{profbox}[1]{colback=tealbg, colframe=tealaccent, fonttitle=\bfseries, title={#1}, arc=3pt, boxrule=0.8pt, breakable}
+\newtcolorbox{trapbox}[1]{colback=redbg, colframe=dangerred, fonttitle=\bfseries, title={#1}, arc=3pt, boxrule=0.8pt, breakable}
+
+\setlength{\parskip}{0.5em}
+\setlength{\parindent}{0pt}
+\setlist[itemize]{leftmargin=1.4em, itemsep=2pt, topsep=3pt}
+\setlist[enumerate]{leftmargin=1.6em, itemsep=2pt, topsep=3pt}
+
+\begin{document}
+
+\begin{tcolorbox}[colback=navy, colframe=navy, coltext=white, arc=4pt, boxrule=0pt, top=11pt, bottom=11pt, left=14pt, right=14pt]
+    {\small\texttt{ACCADEMIA LEARN --- CORSO UNIVERSITARIO: GAME DESIGN AND SYSTEMS}}\\[0.25cm]
+    {\LARGE\bfseries Lezione 04: Capitolo 04: Level Design, Spazio, Pacing, Narrativa e Onboarding}\\[0.25cm]
+    {\small\textcolor{cyan!70!white}{Dispensa Accademica \LaTeX/PDF $\bullet$ Sorgente: \texttt{docs/04\_level\_design\_spazio\_pacing\_narrativa\_onboarding.md}}}
+\end{tcolorbox}
+
+\tableofcontents
+\vspace{0.35cm}
+
+\section{1. Level Design: Architettura al Servizio del Gameplay}
+
+Il \textbf{Level Design} non è "decorare una mappa" (quello è \textit{Environment Art}), ma progettare lo \textbf{spazio interattivo} in modo che guidi naturalmente il comportamento del giocatore, comunichi informazioni senza testo, orchestrando ritmo emotivo e sfide meccaniche.
+
+\subsection{1.1 Metriche di Scala e Greyboxing (Whiteboxing)}
+
+Prima di modellare un singolo asset grafico, il Level Designer lavora in \textbf{Greybox} (geometrie primitive grigie con texture a griglia metrica) basandosi sulle \textbf{Metriche del Personaggio} (concordate con i programmer):
+
+\begin{itemize}
+  \item \textbf{Altezza/Larghezza personaggio:} es. \$1.8\textbackslash{}text\{ m\} \textbackslash{}times 0.8\textbackslash{}text\{ m\}\$.
+  \item \textbf{Lunghezza/Altezza massima salto:} es. salto fermo \$2.2\textbackslash{}text\{ m\}\$, salto in corsa \$4.5\textbackslash{}text\{ m\}\$.
+  \item \textbf{Altezza copertura bassa/alta:} es. \$1.0\textbackslash{}text\{ m\}\$ (crouch cover), \$2.0\textbackslash{}text\{ m\}\$ (full cover).
+  \item \textbf{Larghezza minima corridoi:} almeno \$3\textbackslash{}times\$ la larghezza del personaggio in 3D (per evitare che la camera in terza persona si incastri nelle pareti!).
+\end{itemize}
+
+\begin{profbox}{Nota Accademica}
+\textbf{Regola d'oro del Greyboxing:} Se un livello non è divertente, chiaro e navigabile in blocchi grigi, nessuna quantità di illuminazione fotorealistica o texture 4K lo renderà un buon livello.
+\end{profbox}
+
+\section{2. Composizione Spaziale e Navigazione Senza UI}
+
+Un grande Level Designer guida il giocatore senza abusare di minimappe, frecce fluttuanti o muri invisibili, sfruttando i principi dell'architettura reale e della fotografia:
+
+\par\vspace{4pt}
+{\footnotesize
+\begin{tabularx}{\textwidth}{>{\raggedright\arraybackslash}p{0.24\textwidth} >{\raggedright\arraybackslash}p{0.28\textwidth} >{\raggedright\arraybackslash}X}
+\toprule
+\textbf{Principio} & \textbf{Funzionamento} & \textbf{Esempio Celebre} \\
+\midrule
+\textbf{Leading Lines (Linee Guida)} & Cavi a terra, tubi, rotaie, strade, fasci di luce o crepe che convergono visivamente verso l'obiettivo. & I cavi elettrici in \textit{Portal} che collegano un pulsante alla porta che apre. \\
+\textbf{Landmarks / Weenies} & Punti di riferimento monumentali e unici visibili da lontano (termine coniato da Walt Disney per il Castello di Disneyland). & La Cittadella in \textit{Half-Life 2}, l'Albero Madre (Erdtree) in \textit{Elden Ring}, il Castello di Hyrule in \textit{Breath of the Wild}. \\
+\textbf{Sightlines \& Framing} & Inquadrare l'obiettivo o un pericolo attraverso un arco, una finestra o un corridoio nel momento in cui il giocatore entra in un'area. & Il primo scorcio della montagna in \textit{Journey} appena si supera la prima duna. \\
+\textbf{Affordance \& Signifiers} & L'\textit{Affordance} è ciò che un oggetto permette di fare; il \textit{Signifier} (Don Norman) è il segnale visivo che lo comunica (es. vernice gialla/bianca su sporgenze scalabili, barili rossi esplosivi). & Le sporgenze consumate/imbiancate in \textit{Uncharted} e \textit{Mirror's Edge} (Runner's Vision in rosso). \\
+\textbf{Breadcrumb Trail} & Posizionamento di monete, nemici deboli, luci o oggetti collezionabili lungo la traiettoria ideale. & Le file di monete in \textit{Super Mario} che disegnano esattamente la parabola ottimale del salto. \\
+\textbf{Gating \& Shortcuts (Metroidvania)} & Porte bloccate da un lato o ostacoli superabili solo con abilità future; sbloccare una scorciatoia crea un "momento Eureka" topologico. & L'ascensore dalla Chiesa dei Non Morti al Santuario del Legame del Fuoco in \textit{Dark Souls}. \\
+\bottomrule
+\end{tabularx}}
+\par\vspace{4pt}
+\section{3. Strutture Topologiche dei Livelli}
+
+\begin{itemize}
+  \item \textbf{Lineare:} Massimo controllo su pacing, regia e narrativa (\textit{The Last of Us}, \textit{Uncharted}). Rischio: sensazione di "binari".
+  \item \textbf{Wide-Linear (Aree Aperte Concatenate):} Corridoi ampi con più percorsi tattici (stealth, frontale, verticale) che convergono in strozzature (\textit{chokepoints}) narrative (\textit{Dishonored}, \textit{Halo}, \textit{Crysis}).
+  \item \textbf{Hub \& Spoke:} Uno spazio sicuro centrale da cui diramano missioni o biomi (\textit{Super Mario 64}, \textit{Demon's Souls}, \textit{Hades}).
+  \item \textbf{Interconnesso / Metroidvania:} Grafo denso con chiavi/abilità e scorciatoie circolari che premiano la memoria spaziale.
+  \item *\textit{Open World (Triangle Rule --- }Breath of the Wild\textit{):}* Montagne e colline a forma triangolare nascondono ciò che c'è dietro, creando curiosità continua e linee di vista calibrate in modo che il giocatore veda sempre 2--3 punti di interesse dall'alto.
+\end{itemize}
+
+\section{4. Pacing, Ritmo e Struttura Kishtenketsu}
+
+\subsection{4.1 Il Ciclo Tensione-Rilascio}
+
+Un livello di azione ininterrotta per 40 minuti non è emozionante: è \textbf{spossante} (assuefazione sensoriale). Il pacing alterna:
+
+\begin{enumerate}
+  \item \textbf{Esplorazione / Quietude} (bassa intensità: narrativa ambientale, raccolta risorse);
+  \item \textbf{Escalation / Incontro} (media intensità: schermaglie, puzzle);
+  \item \textbf{Climax / Set-Piece} (alta intensità: arena, fuga, boss);
+  \item \textbf{Decompressione} (calo brusco: ricompensa, salvataggio, panorama mozzafiato).
+\end{enumerate}
+
+\subsection{4.2 Il Metodo Kishtenketsu (Nintendo Level Design)}
+
+Molti livelli di \textit{Super Mario 3D World} e \textit{Donkey Kong Country: Tropical Freeze} seguono la struttura narrativa giapponese in \textbf{4 atti senza conflitto esplicito}:
+
+\begin{enumerate}
+  \item \textbf{Ki (Introduzione):} Presenta una nuova meccanica in un ambiente \textbf{totalmente sicuro} (impossibile morire).
+  \item \textbf{Sh (Sviluppo):} Applica la meccanica in un contesto con \textbf{rischio reale} (es. sopra un burrone o con un nemico).
+  \item \textbf{Ten (Svolta / Twist):} Combina la meccanica con un'altra meccanica precedente o ne \textbf{ribalta l'uso} in modo inatteso.
+  \item \textbf{Ketsu (Conclusione):} Prova finale spettacolare che sfrutta la maestria acquisita per raggiungere l'obiettivo (es. bandiera finale).
+\end{enumerate}
+
+\section{5. Narrative Design e Integrazione Ludonarrativa}
+
+Il \textbf{Narrative Design} non è la semplice sceneggiatura (\textit{Game Writing}): è il modo in cui \textbf{storia e meccaniche collaborano} per raccontare qualcosa attraverso l'interazione.
+
+\subsection{5.1 Risonanza vs Dissonanza Ludonarrativa}
+
+Coniato da Clint Hocking (2007), il termine \textbf{Ludonarrative Dissonance} indica il conflitto tra ciò che la storia afferma e ciò che le meccaniche fanno fare al giocatore.
+
+\begin{itemize}
+  \item \textit{Esempio di Dissonanza:} Un protagonista descritto nelle cutscene come un giovane spaventato e pacifista, che poi nel gameplay stermina 400 mercenari senza esitazione.
+  \item \textit{Esempio di Risonanza (Ludonarrative Resonance):} In \textit{Papers, Please}, la burocrazia ripetitiva e stressante \textbf{è} sia la meccanica sia il tema emotivo del regime totalitario. In \textit{Brothers: A Tale of Two Sons}, il controllo simultaneo dei due fratelli sui due stick analogici diventa esso stesso il climax emotivo finale.
+\end{itemize}
+
+\subsection{5.2 Strumenti del Narrative Designer}
+
+\begin{itemize}
+  \item \textbf{Environmental Storytelling:} Raccontare eventi passati tramite lo spazio (una stanza con sedie rovesciate, segni di artigli e un diario lasciato a metà). \textit{Half-Life 2}, \textit{BioShock}, \textit{Fallout} eccellono in questa tecnica.
+  \item \textbf{Diegetic UI:} Elementi di interfaccia che esistono fisicamente dentro il mondo di gioco e sono percepiti anche dal personaggio (la barra della salute sulla spina dorsale della tuta in \textit{Dead Space}, la mappa cartacea fisica in \textit{Far Cry 2}).
+  \item \textbf{Architetture Narrative Ramificate:}
+  \item \textit{String of Pearls (Foldback / Diamond):} Scelte locali che divergono temporaneamente e poi convergono in snodi comuni per contenere i costi di produzione (es. giochi \textit{Telltale}).
+  \item \textit{State-Tracking / Reactive World:} Variabili di stato (\textit{world flags}) che alterano dialoghi, fazioni e finali senza dover duplicare interi livelli (es. \textit{Disco Elysium}, \textit{Baldur's Gate 3}).
+\end{itemize}
+
+\section{6. Onboarding e Tutorial Design}
+
+I primi 5--15 minuti determinano se un giocatore resterà o disinstallerà il gioco (in ambito mobile/F2P fino al 40--60\% degli utenti abbandona durante il tutorial!).
+
+\subsection{6.1 Gerarchia dell'Efficacia dei Tutorial (dal migliore al peggiore)}
+
+\begin{enumerate}
+  \item \textbf{Invisible Tutorial (Level-Driven):} Lo spazio stesso insegna la meccanica senza una parola di testo. \textit{Esempio iconico:} \textbf{World 1-1 di Super Mario Bros.} --- Il giocatore nasce a sinistra con ampio spazio a destra; un Goomba arriva verso di lui; un blocco \texttt{?} è posto esattamente all'altezza del salto; il fungo rimbalza sul tubo e viene inevitabilmente raccolto dal giocatore, insegnando in 10 secondi movimento, salto, nemici e power-up.
+  \item \textbf{Contextual Prompt \& Safe Space:} Un singolo suggerimento grafico discreto (icona del tasto) nel momento esatto in cui serve, in una zona sicura dove il giocatore può sperimentare subito.
+  \item \textbf{Progressive Disclosure:} Svelare una meccanica alla volta, mai un muro di 10 sistemi nei primi 3 minuti.
+  \item \textbf{Wall of Text / Modal Pop-up (DA EVITARE):} Interrompere il flusso di gioco con schermate testuali che i giocatori chiudono istintivamente senza leggere.
+\end{enumerate}
+
+\section{7. Anti-Pattern Comuni in Level Design, Narrativa e Onboarding}
+
+\par\vspace{4pt}
+{\footnotesize
+\begin{tabularx}{\textwidth}{>{\raggedright\arraybackslash}p{0.24\textwidth} >{\raggedright\arraybackslash}p{0.28\textwidth} >{\raggedright\arraybackslash}X}
+\toprule
+\textbf{Anti-Pattern} & \textbf{Descrizione del Problema} & \textbf{Soluzione Corretta} \\
+\midrule
+\textbf{Pixel Hunting / Percorso Oscuro} & Il giocatore si perde perché la porta o la sporgenza si confonde con lo sfondo decorativo. & Usare contrasto cromatico/luminoso (regola \textit{60-30-10}), \textit{Leading Lines} e \textit{Signifiers} coerenti in tutto il gioco. \\
+\textbf{Info-Dump Iniziale} & 15 minuti di cutscene o 20 pop-up di testo prima di lasciare il controllo al giocatore. & Mettere il giocatore in controllo entro i primi 30--60 secondi e applicare \textit{Progressive Disclosure}. \\
+\textbf{Muri Invisibili Arbitrari} & Un muretto alto 50 cm blocca il passaggio mentre altrove il personaggio salta ostacoli alti 2 metri. & Allineare sempre la geometria visibile alle metriche fisiche di traversata (barriere chiare, burroni, cancelli alti). \\
+\textbf{Arena Piatta Senza Coperture o Verticalità} & Stanze di combattimento rettangolari vuote che riducono il gameplay a "cammina all'indietro e spara". & Introdurre linee di vista spezzate, dislivelli, coperture distruttibili e loop di fuga (\textit{flanking routes}). \\
+\bottomrule
+\end{tabularx}}
+\par\vspace{4pt}
+\section{8. Checklist di Revisione del Capitolo}
+
+\begin{itemize}
+  \item [ ] Perché il \textit{Greyboxing} deve sempre precedere l'\textit{Environment Art}?
+  \item [ ] Sai progettare un breve livello di 4 stanze applicando esattamente la struttura \textit{Kishtenketsu}?
+  \item [ ] Qual è la differenza tra \textit{Affordance} e \textit{Signifier}, e tra \textit{UI Diegetica} e \textit{Non Diegetica}?
+  \item [ ] Perché il World 1-1 di Super Mario Bros. è considerato l'archetipo dell'\textit{Invisible Tutorial}?
+\end{itemize}
+
+
+\end{document}

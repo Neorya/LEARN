@@ -1,0 +1,544 @@
+\documentclass[11pt,a4paper]{article}
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage[italian]{babel}
+\usepackage{lmodern}
+\usepackage[margin=2.0cm, headheight=15pt]{geometry}
+\usepackage{xcolor}
+\usepackage[most]{tcolorbox}
+\usepackage{listings}
+\usepackage{fancyhdr}
+\usepackage{hyperref}
+\usepackage{booktabs}
+\usepackage{tabularx}
+\usepackage{array}
+\usepackage{enumitem}
+
+\definecolor{navy}{HTML}{0F172A}
+\definecolor{academicblue}{HTML}{1D4ED8}
+\definecolor{tealaccent}{HTML}{0F766E}
+\definecolor{warmorange}{HTML}{C2410C}
+\definecolor{dangerred}{HTML}{B91C1C}
+\definecolor{slate}{HTML}{334155}
+\definecolor{codebg}{HTML}{F8FAFC}
+\definecolor{bluebg}{HTML}{EFF6FF}
+\definecolor{tealbg}{HTML}{F0FDFA}
+\definecolor{warnbg}{HTML}{FFF7ED}
+\definecolor{redbg}{HTML}{FEF2F2}
+
+\hypersetup{colorlinks=true, linkcolor=academicblue, urlcolor=tealaccent}
+\lstset{
+    basicstyle=\ttfamily\footnotesize,
+    backgroundcolor=\color{codebg},
+    frame=single,
+    rulecolor=\color{slate!30},
+    breaklines=true,
+    columns=fullflexible,
+    keepspaces=true,
+    xleftmargin=4pt,
+    xrightmargin=4pt
+}
+
+\pagestyle{fancy}\fancyhf{}
+\fancyhead[L]{\textcolor{slate}{\small\textbf{RHCE EX294 ANSIBLE --- Lezione 05}}}
+\fancyhead[R]{\textcolor{slate}{\small Capitolo 05 --- Automazione di Sistema RHEL 9: Pacchetti,...}}
+\fancyfoot[C]{\textcolor{slate}{\small Accademia LEARN --- Pagina \thepage}}
+\renewcommand{\headrulewidth}{0.4pt}
+
+\newtcolorbox{defbox}[1]{colback=bluebg, colframe=academicblue, fonttitle=\bfseries, title={#1}, arc=3pt, boxrule=0.8pt, breakable}
+\newtcolorbox{profbox}[1]{colback=tealbg, colframe=tealaccent, fonttitle=\bfseries, title={#1}, arc=3pt, boxrule=0.8pt, breakable}
+\newtcolorbox{trapbox}[1]{colback=redbg, colframe=dangerred, fonttitle=\bfseries, title={#1}, arc=3pt, boxrule=0.8pt, breakable}
+
+\setlength{\parskip}{0.5em}
+\setlength{\parindent}{0pt}
+\setlist[itemize]{leftmargin=1.4em, itemsep=2pt, topsep=3pt}
+\setlist[enumerate]{leftmargin=1.6em, itemsep=2pt, topsep=3pt}
+
+\begin{document}
+
+\begin{tcolorbox}[colback=navy, colframe=navy, coltext=white, arc=4pt, boxrule=0pt, top=11pt, bottom=11pt, left=14pt, right=14pt]
+    {\small\texttt{ACCADEMIA LEARN --- CORSO UNIVERSITARIO: RHCE EX294 ANSIBLE}}\\[0.25cm]
+    {\LARGE\bfseries Lezione 05: Capitolo 05 --- Automazione di Sistema RHEL 9: Pacchetti, Utenti, Servizi, Storage/LVM, SELinux e Firewalld}\\[0.25cm]
+    {\small\textcolor{cyan!70!white}{Dispensa Accademica \LaTeX/PDF $\bullet$ Sorgente: \texttt{docs/05\_automazione\_sistema\_rhel9\_storage\_sicurezza.md}}}
+\end{tcolorbox}
+
+\tableofcontents
+\vspace{0.35cm}
+
+Questo capitolo rappresenta il cuore operativo dell'esame EX294 (\textasciitilde{}30\% del punteggio): automatizzare in modo \textbf{idempotente} e \textbf{persistente al reboot} tutte le attività di amministrazione di sistema su \textbf{RHEL 9}.
+
+\section{1. Gestione Pacchetti e Repository (\texttt{dnf}, \texttt{yum\_repository}, \texttt{rpm\_key}, \texttt{rhsm\_repository})}
+
+\subsection{1.1 Configurare Repository YUM/DNF (\texttt{ansible.builtin.yum\_repository})}
+
+Uno dei primissimi task d'esame consiste nello scrivere uno script o playbook per configurare i repository \texttt{BaseOS} e \texttt{AppStream} su tutti i managed nodes.
+
+\begin{lstlisting}
+---
+- name: Configurare repository BaseOS e AppStream su tutti i nodi
+  hosts: all
+  become: true
+  tasks:
+    - name: Importare chiave GPG Red Hat (se richiesta)
+      ansible.builtin.rpm_key:
+        state: present
+        key: http://content.example.com/rhel9/RPM-GPG-KEY-redhat-release
+
+    - name: Configurare repository BaseOS
+      ansible.builtin.yum_repository:
+        name: EX294_BASE
+        description: EX294 base software
+        file: ex294_repos
+        baseurl: http://content.example.com/rhel9/BaseOS
+        gpgcheck: true
+        gpgkey: http://content.example.com/rhel9/RPM-GPG-KEY-redhat-release
+        enabled: true
+
+    - name: Configurare repository AppStream
+      ansible.builtin.yum_repository:
+        name: EX294_STREAM
+        description: EX294 stream software
+        file: ex294_repos
+        baseurl: http://content.example.com/rhel9/AppStream
+        gpgcheck: true
+        gpgkey: http://content.example.com/rhel9/RPM-GPG-KEY-redhat-release
+        enabled: true
+\end{lstlisting}
+
+*(Nota: specificando \texttt{file: ex294\_repos}, entrambi i repo finiscono nello stesso file \texttt{/etc/yum.repos.d/ex294\_repos.repo}.)*
+
+\subsection{1.2 Gestione Pacchetti e Gruppi RPM (\texttt{ansible.builtin.dnf})}
+
+\begin{lstlisting}
+- name: Installare pacchetti su dev, test, prod
+  ansible.builtin.dnf:
+    name:
+      - php
+      - mariadb
+    state: present
+  when: inventory_hostname in groups['dev'] or inventory_hostname in groups['test'] or inventory_hostn...
+
+- name: Installare il gruppo 'RPM Development Tools' su dev
+  ansible.builtin.dnf:
+    name: '@RPM Development Tools'
+    state: present
+  when: "'dev' in group_names"
+
+- name: Aggiornare tutti i pacchetti su dev
+  ansible.builtin.dnf:
+    name: '*'
+    state: latest
+  when: "'dev' in group_names"
+\end{lstlisting}
+
+\subsection{1.3 Repository Red Hat Subscription Manager (\texttt{community.general.rhsm\_repository})}
+
+\begin{lstlisting}
+- name: Abilitare repository RHSM su sistemi registrati
+  community.general.rhsm_repository:
+    name:
+      - rhel-9-for-x86_64-baseos-rpms
+      - rhel-9-for-x86_64-appstream-rpms
+    state: enabled
+\end{lstlisting}
+
+\section{2. Gestione Utenti, Gruppi e Password Hashate}
+
+Pattern classico EX294: hai un file \texttt{user\_list.yml} con una lista di utenti (\texttt{name}, \texttt{job}, \texttt{uid}, \texttt{password\_expire\_max}, ecc.) e un file cifrato con Vault \texttt{locker.yml} contenente \texttt{pw\_developer} e \texttt{pw\_manager}. Devi:
+
+\begin{itemize}
+  \item Creare il gruppo \texttt{opsdev} (o \texttt{devops}) sui nodi \texttt{dev} e \texttt{test}, e creare gli utenti con \texttt{job == 'developer'} su quei nodi usando \texttt{pw\_developer} hashata SHA-512.
+  \item Creare il gruppo \texttt{opsmgr} sui nodi \texttt{prod}, e creare gli utenti con \texttt{job == 'manager'} su \texttt{prod} usando \texttt{pw\_manager}.
+\end{itemize}
+
+\begin{lstlisting}
+---
+- name: Gestione utenti e gruppi da file variabili e Vault
+  hosts: dev,test,prod
+  become: true
+  vars_files:
+    - user_list.yml
+    - locker.yml
+  tasks:
+    - name: Creare gruppo devops su dev e test
+      ansible.builtin.group:
+        name: devops
+        state: present
+      when: "'dev' in group_names or 'test' in group_names"
+
+    - name: Creare gruppo opsmgr su prod
+      ansible.builtin.group:
+        name: opsmgr
+        state: present
+      when: "'prod' in group_names"
+
+    - name: Creare utenti developer su dev e test
+      ansible.builtin.user:
+        name: "{{ item.name }}"
+        uid: "{{ item.uid | default(omit) }}"
+        groups: devops
+        append: true
+        shell: /bin/bash
+        password: "{{ pw_developer | password_hash('sha512', item.name | hash('sha256') | truncate(16,...
+        password_expire_max: "{{ item.password_expire_max | default(omit) }}"
+        state: present
+      loop: "{{ users }}"
+      loop_control:
+        label: "{{ item.name }}"
+      when:
+        - item.job == 'developer'
+        - "'dev' in group_names or 'test' in group_names"
+
+    - name: Creare utenti manager su prod
+      ansible.builtin.user:
+        name: "{{ item.name }}"
+        uid: "{{ item.uid | default(omit) }}"
+        groups: opsmgr
+        append: true
+        shell: /bin/bash
+        password: "{{ pw_manager | password_hash('sha512', item.name | hash('sha256') | truncate(16, t...
+# ... (vedi file .md completo per il resto)
+\end{lstlisting}
+
+\begin{profbox}{Nota Accademica}
+**Dettagli d'oro sul modulo \texttt{user}**:
+
+- **\texttt{append: true}**: fondamentale! Senza \texttt{append: true}, \texttt{groups: devops} \textbf{rimuove} l'utente da tutti gli altri gruppi supplementari esistenti.
+
+- **\texttt{omit}**: \texttt{uid: "\{\{ item.uid | default(omit) \}\}"} dice ad Ansible di non passare affatto il parametro \texttt{uid} se \texttt{item.uid} non è definito per quell'utente.
+
+- **\texttt{update\_password: on\_create}**: opzionale se vuoi impostare la password solo alla creazione e non sovrascriverla ai run successivi.
+
+- \textbf{Chiavi SSH}: usa \texttt{ansible.posix.authorized\_key} con \texttt{user:}, \texttt{state: present}, \texttt{key: "\{\{ lookup('file', '...') \}\}"}.
+\end{profbox}
+
+\section{3. Servizi (\texttt{systemd}) e Scheduled Tasks (\texttt{cron}, \texttt{at})}
+
+\subsection{3.1 Gestione servizi con \texttt{ansible.builtin.systemd} (o \texttt{ansible.builtin.service})}
+
+\begin{lstlisting}
+- name: Ricaricare systemd, avviare e abilitare httpd
+  ansible.builtin.systemd:
+    name: httpd
+    state: started
+    enabled: true
+    daemon_reload: true
+\end{lstlisting}
+
+\begin{itemize}
+  \item \texttt{state: started} / \texttt{stopped} / \texttt{restarted} / \texttt{reloaded}
+  \item \texttt{enabled: true} / \texttt{false}
+  \item \texttt{masked: true} / \texttt{false} (impedisce l'avvio anche manuale del servizio)
+\end{itemize}
+
+\subsection{3.2 Task pianificati ricorrenti (\texttt{ansible.builtin.cron})}
+
+\begin{lstlisting}
+- name: Creare cron job per utente natasha ogni 2 minuti
+  ansible.builtin.cron:
+    name: "Logger messaggio EX294"
+    user: natasha
+    minute: "*/2"
+    hour: "*"
+    day: "*"
+    month: "*"
+    weekday: "*"
+    job: 'logger "EX294 in progress"'
+    state: present
+\end{lstlisting}
+
+\begin{itemize}
+  \item \textbf{Attenzione}: se ometti \texttt{cron\_file:}, Ansible scrive nella crontab dell'utente (\texttt{/var/spool/cron/natasha}), verificabile con \texttt{crontab -l -u natasha}.
+  \item Se specifichi \texttt{cron\_file: myjob}, Ansible scrive in \texttt{/etc/cron.d/myjob} (e in quel caso \texttt{user:} è obbligatorio).
+\end{itemize}
+
+\subsection{3.3 Task pianificati one-shot (\texttt{ansible.posix.at})}
+
+\begin{lstlisting}
+- name: Pianificare comando una tantum tra 10 minuti
+  ansible.posix.at:
+    command: "logger 'Manutenzione completata'"
+    count: 10
+    units: minutes
+    unique: true
+    state: present
+\end{lstlisting}
+
+*(Richiede il pacchetto \texttt{at} installato e il servizio \texttt{atd} avviato sui managed nodes).*
+
+\section{4. Storage e LVM Completo via Ansible}
+
+Uno dei task a più alto punteggio in EX294 è l'automazione dello storage con partizionamento, LVM, filesystem e mount persistente --- spesso con **gestione di errori (\texttt{block}/\texttt{rescue})** quando un disco o un Volume Group non esiste o è troppo piccolo.
+
+\subsection{4.1 Pipeline dei 5 moduli Storage}
+
+\par\vspace{4pt}
+{\footnotesize
+\begin{tabularx}{\textwidth}{>{\raggedright\arraybackslash}p{0.24\textwidth} >{\raggedright\arraybackslash}p{0.28\textwidth} >{\raggedright\arraybackslash}X}
+\toprule
+\textbf{Fase} & \textbf{Modulo FQCN} & \textbf{Scopo} \\
+\midrule
+1 & \texttt{community.general.parted} & Crea/rimuove partizioni GPT/MBR (es. \texttt{/dev/vdb1}) \\
+2 & \texttt{community.general.lvg} & Crea/estende Volume Group (es. \texttt{research}) e inizializza automaticamente i PV! \\
+3 & \texttt{community.general.lvol} & Crea/ridimensiona Logical Volume (es. \texttt{data} in \texttt{research}) \\
+4 & \texttt{community.general.filesystem} & Formatta il device (\texttt{xfs}, \texttt{ext4}, \texttt{swap}) \\
+5 & \texttt{ansible.posix.mount} & Crea il mount point, monta subito e scrive \texttt{/etc/fstab} (\texttt{state: mounted}) \\
+\bottomrule
+\end{tabularx}}
+\par\vspace{4pt}
+\subsection{4.2 Esempio completo: Partizione + LVM + Fallback con \texttt{block}/\texttt{rescue} + Mount}
+
+Requisito tipico EX294:
+
+\begin{itemize}
+  \item Su tutti i nodi:
+  \item Se il VG \texttt{research} non esiste, stampa \texttt{"Volume group does not exist"}.
+  \item Se \texttt{research} esiste, prova a creare il LV \texttt{data} da \texttt{1500m}.
+  \item Se \texttt{1500m} non entra, stampa \texttt{"Could not create logical volume of that size"} e crea \texttt{data} da \texttt{800m}.
+  \item Formatta \texttt{/dev/research/data} in \texttt{ext4} (o \texttt{xfs}) e montalo persistentemente su \texttt{/mnt/data}.
+\end{itemize}
+
+\begin{lstlisting}
+---
+- name: Automazione Storage LVM con fallback robusto
+  hosts: all
+  become: true
+  tasks:
+    - name: Verificare assenza del VG research
+      ansible.builtin.debug:
+        msg: "Volume group does not exist"
+      when: "'research' not in ansible_facts['lvm']['vgs']"
+
+    - name: Gestire LV data quando il VG research esiste
+      when: "'research' in ansible_facts['lvm']['vgs']"
+      block:
+        - name: Tentare creazione LV data da 1500 MiB
+          community.general.lvol:
+            vg: research
+            lv: data
+            size: 1500m
+            state: present
+      rescue:
+        - name: Avvisare che 1500 MiB non sono disponibili
+          ansible.builtin.debug:
+            msg: "Could not create logical volume of that size"
+
+        - name: Creare LV data con dimensione di fallback 800 MiB
+          community.general.lvol:
+            vg: research
+            lv: data
+            size: 800m
+            state: present
+      always:
+        - name: Formattare /dev/research/data in ext4
+          community.general.filesystem:
+            fstype: ext4
+            dev: /dev/research/data
+
+        - name: Montare /dev/research/data su /mnt/data (persistente in /etc/fstab)
+          ansible.posix.mount:
+            path: /mnt/data
+            src: /dev/research/data
+            fstype: ext4
+            opts: defaults
+            state: mounted
+\end{lstlisting}
+
+\subsection{4.3 Esempio creazione Partizione + VG da zero (\texttt{parted} + \texttt{lvg})}
+
+\begin{lstlisting}
+- name: Creare partizione primaria 1 su /dev/vdb (flag LVM)
+  community.general.parted:
+    device: /dev/vdb
+    number: 1
+    part_start: 1MiB
+    part_end: 2GiB
+    flags: [ lvm ]
+    state: present
+  when: "'vdb' in ansible_facts['devices']"
+
+- name: Creare Volume Group research su /dev/vdb1
+  community.general.lvg:
+    vg: research
+    pvs: /dev/vdb1
+    pesize: 4
+    state: present
+  when: "'vdb' in ansible_facts['devices']"
+\end{lstlisting}
+
+\begin{profbox}{Nota Accademica}
+**Attenzione su \texttt{ansible.posix.mount} --- \texttt{state}**:
+
+- \texttt{state: mounted}: \textbf{crea la directory mount point se non esiste}, aggiunge la riga a \texttt{/etc/fstab} \textbf{e monta subito} il filesystem. (Usa quasi sempre questo!)
+
+- \texttt{state: present}: scrive solo in \texttt{/etc/fstab}, \textbf{NON} monta il filesystem!
+
+- \texttt{state: absent}: smonta il filesystem, rimuove la riga da \texttt{/etc/fstab} e rimuove la directory.
+\end{profbox}
+
+\section{5. Sicurezza RHEL 9: SELinux e Firewalld}
+
+\subsection{5.1 SELinux (\texttt{ansible.posix.selinux}, \texttt{community.general.sefcontext}, \texttt{ansible.posix.seboolean})}
+
+Per gestire SELinux su RHEL 9 assicurati che \texttt{python3-libselinux} e \texttt{policycoreutils-python-utils} siano installati sui managed nodes.
+
+\begin{lstlisting}
+---
+- name: Configurazione completa SELinux per webroot custom /webdata
+  hosts: webservers
+  become: true
+  tasks:
+    - name: Assicurarsi che i pacchetti SELinux siano installati
+      ansible.builtin.dnf:
+        name:
+          - policycoreutils-python-utils
+          - python3-libselinux
+        state: present
+
+    - name: Impostare SELinux in modalita enforcing (policy targeted)
+      ansible.posix.selinux:
+        policy: targeted
+        state: enforcing
+
+    - name: Abilitare booleano SELinux in modo persistente
+      ansible.posix.seboolean:
+        name: httpd_can_network_connect
+        state: true
+        persistent: true
+
+    - name: Creare directory /webdata
+      ansible.builtin.file:
+        path: /webdata
+        state: directory
+        owner: root
+        group: root
+        mode: '0755'
+
+    - name: Definire regola fcontext persistente per /webdata
+      community.general.sefcontext:
+        target: '/webdata(/.*)?'
+        setype: httpd_sys_content_t
+        state: present
+      register: fcontext_change
+
+    - name: Applicare il contesto SELinux con restorecon (solo se necessario)
+      ansible.builtin.command: restorecon -Rv /webdata
+      when: fcontext_change.changed
+\end{lstlisting}
+
+\begin{profbox}{Nota Accademica}
+**CRITICO su \texttt{sefcontext}**: il modulo \texttt{community.general.sefcontext} aggiorna \textbf{solo la policy persistente} (equivalente a \texttt{semanage fcontext -a}), \textbf{NON} cambia le etichette reali sui file già esistenti! Devi \textbf{sempre} eseguire \texttt{restorecon -Rv /webdata} dopo \texttt{sefcontext} (o impostare \texttt{setype: httpd\_sys\_content\_t} anche nel modulo \texttt{file} / \texttt{copy}).
+\end{profbox}
+
+\subsection{5.2 Firewalld (\texttt{ansible.posix.firewalld})}
+
+\begin{lstlisting}
+---
+- name: Configurazione Firewalld su webservers
+  hosts: webservers
+  become: true
+  tasks:
+    - name: Assicurarsi che firewalld sia installato, avviato e abilitato
+      ansible.builtin.dnf:
+        name: firewalld
+        state: present
+
+    - name: Avviare e abilitare firewalld
+      ansible.builtin.systemd:
+        name: firewalld
+        state: started
+        enabled: true
+
+    - name: Aprire servizi http e https (permanente + immediato)
+      ansible.posix.firewalld:
+        service: "{{ item }}"
+        zone: public
+        permanent: true
+        immediate: true
+        state: enabled
+      loop:
+        - http
+        - https
+
+    - name: Aprire porta custom 8082/tcp
+      ansible.posix.firewalld:
+        port: 8082/tcp
+        permanent: true
+        immediate: true
+        state: enabled
+
+    - name: Aggiungere rich rule per subnet di management
+      ansible.posix.firewalld:
+        rich_rule: 'rule family="ipv4" source address="192.168.56.0/24" service name="cockpit" accept'
+        permanent: true
+        immediate: true
+        state: enabled
+\end{lstlisting}
+
+\begin{profbox}{Nota Accademica}
+\textbf{Regola d'oro Firewalld}: imposta \textbf{SEMPRE ENTRAMBI} \texttt{permanent: true} (sopravvive al reboot) e \texttt{immediate: true} (attivo subito senza dover fare \texttt{firewall-cmd --reload})!
+\end{profbox}
+
+\section{6. Archivi (\texttt{community.general.archive} e \texttt{ansible.builtin.unarchive})}
+
+\begin{lstlisting}
+- name: Comprimere /var/log/httpd in archivio tar.gz sul managed node
+  community.general.archive:
+    path: /var/log/httpd
+    dest: /tmp/httpd_logs.tar.gz
+    format: gz
+
+- name: Estrarre un archivio locale dal Control Node sul Managed Node
+  ansible.builtin.unarchive:
+    src: files/webapp.tar.gz
+    dest: /var/www/html
+    remote_src: false   # Default: copia dal Control Node e poi estrae
+
+- name: Estrarre un archivio da URL HTTP o gia presente sul Managed Node
+  ansible.builtin.unarchive:
+    src: http://content.example.com/materials/webapp.tar.gz
+    dest: /var/www/html
+    remote_src: true    # Obbligatorio per URL o path gia sul Managed Node!
+\end{lstlisting}
+
+\section{7. Strategie di Verifica Idempotenza in Esame}
+
+Al termine di ogni playbook, segui sistematicamente questa checklist di verifica:
+
+\begin{enumerate}
+  \item \textbf{Riesegui il playbook una seconda volta}:
+\end{enumerate}
+
+\begin{lstlisting}
+   ansible-playbook site.yml
+\end{lstlisting}
+
+Controlla il riepilogo \texttt{PLAY RECAP}: tutti gli host devono avere \texttt{failed=0}, \texttt{unreachable=0}, e idealmente \texttt{changed=0} (se un task è \texttt{changed} al secondo run, indaga subito: es. \texttt{password\_hash} senza salt, \texttt{command} senza \texttt{changed\_when} / \texttt{creates:}, o \texttt{lineinfile} con regex errata).
+
+\begin{enumerate}
+  \item \textbf{Verifica lo stato reale sui managed nodes con comandi ad-hoc}:
+\end{enumerate}
+
+\begin{lstlisting}
+   ansible all -m command -a 'lsblk -f' -b
+   ansible all -m command -a 'df -h /mnt/data' -b
+   ansible all -m command -a 'grep /mnt/data /etc/fstab' -b
+   ansible webservers -m command -a 'firewall-cmd --list-all' -b
+   ansible webservers -m command -a 'ls -Zd /webdata' -b
+   ansible all -m command -a 'getenforce' -b
+   ansible all -m command -a 'crontab -l -u natasha' -b
+\end{lstlisting}
+
+\section{8. Trappole d'Esame EX294 (Capitolo 05)}
+
+\begin{enumerate}
+  \item **\texttt{firewalld} senza \texttt{permanent: true} o senza \texttt{immediate: true}**: se manca \texttt{permanent: true}, la regola sparisce al reboot durante la valutazione; se manca \texttt{immediate: true}, i test immediati falliscono finché non ricarichi firewalld.
+  \item **\texttt{ansible.posix.mount} con \texttt{state: present} invece di \texttt{state: mounted}**: \texttt{present} aggiorna solo \texttt{/etc/fstab} lasciando il filesystem smontato! Usa sempre \texttt{state: mounted}.
+  \item **\texttt{sefcontext} senza \texttt{restorecon}**: la regola in \texttt{semanage fcontext -l -C} c'è, ma i file esistenti mantengono il vecchio contesto finché non esegui \texttt{restorecon -Rv}.
+  \item **Dimenticare \texttt{append: true} in \texttt{ansible.builtin.user}**: cancella gli altri gruppi supplementari dell'utente (es. toglie \texttt{wheel}!).
+  \item **Dimenticare \texttt{remote\_src: true} in \texttt{unarchive} per URL HTTP**: fallisce cercando il file localmente sul Control Node.
+  \item **Formattare con \texttt{filesystem} su un LV non creato**: metti sempre la verifica condizionale (\texttt{when: "'research' in ansible\_facts['lvm']['vgs']"}) sull'intero \texttt{block/rescue/always}, altrimenti \texttt{always} girerebbe anche sugli host privi del VG \texttt{research}!
+\end{enumerate}
+
+
+\end{document}

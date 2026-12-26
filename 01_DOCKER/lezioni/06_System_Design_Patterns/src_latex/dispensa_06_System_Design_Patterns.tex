@@ -1,0 +1,167 @@
+\documentclass[11pt,a4paper]{article}
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage[italian]{babel}
+\usepackage{lmodern}
+\usepackage[margin=2.0cm, headheight=15pt]{geometry}
+\usepackage{xcolor}
+\usepackage[most]{tcolorbox}
+\usepackage{listings}
+\usepackage{fancyhdr}
+\usepackage{hyperref}
+\usepackage{booktabs}
+\usepackage{tabularx}
+\usepackage{array}
+\usepackage{enumitem}
+
+\definecolor{navy}{HTML}{0F172A}
+\definecolor{academicblue}{HTML}{1D4ED8}
+\definecolor{tealaccent}{HTML}{0F766E}
+\definecolor{warmorange}{HTML}{C2410C}
+\definecolor{dangerred}{HTML}{B91C1C}
+\definecolor{slate}{HTML}{334155}
+\definecolor{codebg}{HTML}{F8FAFC}
+\definecolor{bluebg}{HTML}{EFF6FF}
+\definecolor{tealbg}{HTML}{F0FDFA}
+\definecolor{warnbg}{HTML}{FFF7ED}
+\definecolor{redbg}{HTML}{FEF2F2}
+
+\hypersetup{colorlinks=true, linkcolor=academicblue, urlcolor=tealaccent}
+\lstset{
+    basicstyle=\ttfamily\footnotesize,
+    backgroundcolor=\color{codebg},
+    frame=single,
+    rulecolor=\color{slate!30},
+    breaklines=true,
+    columns=fullflexible,
+    keepspaces=true,
+    xleftmargin=4pt,
+    xrightmargin=4pt
+}
+
+\pagestyle{fancy}\fancyhf{}
+\fancyhead[L]{\textcolor{slate}{\small\textbf{01 DOCKER --- Lezione 07}}}
+\fancyhead[R]{\textcolor{slate}{\small Modulo 06: System Design Patterns per Architetture Cont...}}
+\fancyfoot[C]{\textcolor{slate}{\small Accademia LEARN --- Pagina \thepage}}
+\renewcommand{\headrulewidth}{0.4pt}
+
+\newtcolorbox{defbox}[1]{colback=bluebg, colframe=academicblue, fonttitle=\bfseries, title={#1}, arc=3pt, boxrule=0.8pt, breakable}
+\newtcolorbox{profbox}[1]{colback=tealbg, colframe=tealaccent, fonttitle=\bfseries, title={#1}, arc=3pt, boxrule=0.8pt, breakable}
+\newtcolorbox{trapbox}[1]{colback=redbg, colframe=dangerred, fonttitle=\bfseries, title={#1}, arc=3pt, boxrule=0.8pt, breakable}
+
+\setlength{\parskip}{0.5em}
+\setlength{\parindent}{0pt}
+\setlist[itemize]{leftmargin=1.4em, itemsep=2pt, topsep=3pt}
+\setlist[enumerate]{leftmargin=1.6em, itemsep=2pt, topsep=3pt}
+
+\begin{document}
+
+\begin{tcolorbox}[colback=navy, colframe=navy, coltext=white, arc=4pt, boxrule=0pt, top=11pt, bottom=11pt, left=14pt, right=14pt]
+    {\small\texttt{ACCADEMIA LEARN --- CORSO UNIVERSITARIO: 01 DOCKER}}\\[0.25cm]
+    {\LARGE\bfseries Lezione 07: Modulo 06: System Design Patterns per Architetture Containerizzate}\\[0.25cm]
+    {\small\textcolor{cyan!70!white}{Dispensa Accademica \LaTeX/PDF $\bullet$ Sorgente: \texttt{docs/06\_System\_Design\_Patterns.md}}}
+\end{tcolorbox}
+
+\tableofcontents
+\vspace{0.35cm}
+
+\begin{profbox}{Nota Accademica}
+\textbf{Obiettivo per il System Designer}: Quando progetti un sistema distribuito basato su container, l'errore da principiante è trattare un container come una macchina virtuale in cui infilare applicazione, agente di logging, proxy SSL, cron job e script di backup tutti insieme.
+
+La regola fondamentale del Container System Design è: \textbf{Un Container = Una Responsabilità con lo stesso Ciclo di Vita (Single Responsibility \& Single Lifecycle Principle)}. Quando hai bisogno di funzionalità ausiliarie (logging, mTLS, caching, traduzione di protocollo), non gonfiare il container applicativo: \textbf{componi più container} usando i pattern architetturali standard (resi celebri dal paper di Brendan Burns, co-fondatore di Kubernetes: \textit{Design Patterns for Container-Based Distributed Systems}).
+\end{profbox}
+
+\section{1. Pattern Single-Node Multi-Container (Co-Located Patterns)}
+
+Questi tre pattern accoppiano un \textbf{Container Applicativo Primario} con un \textbf{Container Ausiliario} che condivide con esso un Volume o lo stesso Network Namespace (\texttt{network\_mode: "service:app"} in Docker Compose, o un \textit{Pod} in Kubernetes).
+
+\subsection{1.1 Il Pattern Sidecar (Estensione delle Funzionalità)}
+
+Un \textbf{Sidecar} è un container affiancato al container principale che ne \textbf{estende o migliora} le funzionalità senza che il codice dell'applicazione debba saperlo. Condivide il ciclo di vita, i volumi (es. cartella log o configurazioni) o il network namespace dell'app.
+
+\subsection{Perché il System Designer usa il Sidecar Pattern?}
+
+\begin{enumerate}
+  \item \textbf{Polyglot Microservices (Indipendenza dal Linguaggio)}: Se hai 15 microservizi scritti in Go, Python, Rust, Java e Node.js, non vuoi implementare e mantenere 5 librerie diverse per mTLS, circuit breaking, log shipping o rotazione dei certificati Vault. Li implementi \textbf{una sola volta} in un Sidecar (Envoy, Fluent Bit, Vault Agent) e lo affianchi a qualsiasi container!
+  \item \textbf{Isolamento delle Risorse (Fault Isolation)}: Se l'agente che comprime e invia i log ha un picco di memoria o un memory leak, puoi limitare il Sidecar a \texttt{--memory=64m}. Se va in OOM, muore e si riavvia solo il Sidecar in 100ms, mentre \textbf{il container dell'applicazione principale continua a servire gli utenti senza alcuna interruzione}!
+  \item \textbf{Aggiornamenti Indipendenti}: Puoi aggiornare la versione di Envoy o dell'agente di sicurezza senza dover ricompilare l'immagine dell'applicazione.
+\end{enumerate}
+
+\subsection{1.2 Il Pattern Ambassador (Proxy per le Connessioni in Uscita)}
+
+Mentre un Reverse Proxy / Sidecar Ingress gestisce il traffico \textit{in entrata}, un \textbf{Ambassador Container} agisce come un \textbf{proxy locale per il traffico in uscita (Egress)}: l'applicazione principale si connette semplicemente a \texttt{localhost:6379} (o \texttt{redis-ambassador:6379}) pensando di parlare con un singolo server Redis locale, mentre il container Ambassador nasconde tutta la complessità della topologia esterna (sharding su un cluster Redis a 12 nodi, discovery dinamico, connection pooling con \texttt{PgBouncer}, firma crittografica AWS SigV4 o failover automatico tra Primary e Replica).
+
+\begin{itemize}
+  \item \textbf{Esempio Reale}: Un'applicazione legacy o serverless (o in PHP/Python sincrono) che apre e chiude una connessione PostgreSQL a ogni richiesta HTTP saturerebbe \texttt{max\_connections} del database in pochi secondi. Affiancandole un container **Ambassador \texttt{PgBouncer}**, l'applicazione apre 500 connessioni locali leggere verso \texttt{PgBouncer}, che le multiplexa su sole \textbf{20 connessioni persistenti} verso PostgreSQL!
+\end{itemize}
+
+\subsection{1.3 Il Pattern Adapter (Normalizzazione dell'Interfaccia)}
+
+In un sistema complesso convivono servizi moderni e componenti legacy o terze parti (es. Redis, PostgreSQL, un motore C++ proprietario), ciascuno con un formato di metriche o di stato completamente diverso. Un \textbf{Adapter Container} espone all'esterno un'\textbf{interfaccia standardizzata e uniforme} (es. endpoint HTTP \texttt{/metrics} nel formato \textbf{Prometheus OpenMetrics}), traducendo al volo l'interfaccia nativa del container primario.
+
+\section{2. Pattern Architetturali di Sistema (Multi-Tier \& Distributed Patterns)}
+
+Allargando lo zoom dal singolo servizio all'intera topologia del sistema, ecco i pattern fondamentali che un System Designer progetta con i container.
+
+\subsection{2.1 API Gateway \& Backend-For-Frontend (BFF)}
+
+Non esporre mai decine di microservizi direttamente ai client esterni (browser, app mobile). Un container \textbf{API Gateway} (Nginx, Envoy, Traefik, Kong) funge da \textbf{Single Entry Point (Reverse Proxy)} nella rete DMZ:
+
+\begin{itemize}
+  \item \textbf{Responsabilità centralizzate nel Gateway}: 1. Terminazione TLS/SSL e HTTP/2 o HTTP/3. 2. Rate Limiting, IP Blocking e protezione DDoS di base. 3. Autenticazione/Verifica del token JWT (prima ancora che la richiesta tocchi i microservizi interni). 4. Routing basato sul path (\texttt{/api/v1/users} -> \texttt{users-service:8000}, \texttt{/api/v1/orders} -> \texttt{orders-service:8000}). 5. Load Balancing e Health Checking attivo dei backend.
+\end{itemize}
+
+\subsection{2.2 Disaccoppiamento Asincrono: Producer API + Message Broker + Worker Pool}
+
+Cosa succede se un utente chiama \texttt{POST /api/orders} e il tuo container API deve:
+
+\begin{enumerate}
+  \item Salvare l'ordine su Postgres (5ms),
+  \item Generare una fattura PDF (800ms),
+  \item Ridimensionare un'immagine allegata (1200ms),
+  \item Inviare un'email tramite SMTP esterno (1500ms)?
+\end{enumerate}
+
+Se esegui tutto in modo \textbf{sincrono} dentro il container \texttt{api}, la richiesta HTTP dura \textbf{3.5 secondi}, i worker thread del container \texttt{api} si saturano con poche decine di utenti contemporanei, e se il server SMTP esterno è lento, l'intero sito web si blocca!
+
+\subsection{ La Soluzione di System Design: Split Sincrono / Asincrono}
+
+\textbf{I 4 Vantaggi Architetturali}:
+
+\begin{enumerate}
+  \item \textbf{Esperienza Utente Istantanea}: L'API risponde \texttt{HTTP 202 Accepted} in meno di 10 millisecondi.
+  \item \textbf{Peak Shaving (Assorbimento dei Picchi)}: Se durante il Black Friday arrivano 10.000 ordini in un minuto, la coda Redis/RabbitMQ fa da \textbf{ammortizzatore (buffer)}. I container \texttt{worker} smaltiscono la coda al massimo della loro velocità senza mandare in crash il database.
+  \item \textbf{Scaling Indipendente e Asimmetrico}: Puoi scalare \texttt{api-service} in base alla latenza HTTP e scalare \texttt{async-worker} in base alla lunghezza della coda (\texttt{queue\_depth}), assegnando limiti CPU/RAM (\texttt{cgroups}) diversi ai due tipi di container (spesso usando persino la \textbf{stessa immagine Docker} ma con un \texttt{command:} diverso!).
+  \item \textbf{Resilienza e Automatic Retry}: Se il server email esterno è giù per 5 minuti, il messaggio resta nella coda e il container \texttt{worker} riprova con \textit{exponential backoff} (o lo sposta in una \textit{Dead-Letter Queue - DLQ}) senza perdere l'ordine dell'utente.
+\end{enumerate}
+
+\subsection{2.3 La Metodologia \textit{Twelve-Factor App} Applicata ai Container}
+
+Ogni System Designer valuta la "Container-Readiness" di un'applicazione attraverso i principi \textbf{12-Factor}:
+
+\par\vspace{4pt}
+{\footnotesize
+\begin{tabularx}{\textwidth}{>{\raggedright\arraybackslash}p{0.24\textwidth} >{\raggedright\arraybackslash}p{0.28\textwidth} >{\raggedright\arraybackslash}X}
+\toprule
+\textbf{Fattore} & \textbf{Anti-Pattern Legacy} & \textbf{Pattern Container-Native (System Design)} \\
+\midrule
+\textbf{III. Config} & File \texttt{config.prod.ini} compilati \textit{dentro} l'immagine Docker (richiede un nuovo \texttt{docker build} per cambiare un URL!). & \textbf{Una sola immagine immutabile} promossa da Dev -> Stage -> Prod; la configurazione viene iniettata a runtime tramite Variabili d'Ambiente e Mounted Secrets/Configs. \\
+\textbf{IV. Backing Services} & Distinguere tra un DB locale su disco e un DB cloud nel codice. & Qualsiasi database, cache o coda è trattato come una \textbf{risorsa collegata via URL/DNS} (\texttt{DATABASE\_URL=postgresql://postgres:5432/db}), sostituibile senza toccare il codice. \\
+\textbf{VI. Processes} & Salvare stato in memoria o sul filesystem locale tra due richieste. & I container sono \textbf{Stateless e Share-Nothing}; ogni stato che deve sopravvivere va in un Backing Service (DB/Redis/S3). \\
+\textbf{VII. Port Binding} & Dipendere da un web server esterno preinstallato sull'host (Apache/Tomcat). & Il container è \textbf{auto-contenuto}: include la propria libreria HTTP (Uvicorn, Gunicorn, Go \texttt{net/http}, Node) ed espone il servizio facendo binding su una porta (\texttt{0.0.0.0:8000}). \\
+\textbf{VIII. Concurrency} & Scalare solo verticalmente aumentando i thread in un enorme processo monolitico. & \textbf{Scale out via the process model}: dimensiona il singolo container per 1-2 vCPU e scala orizzontalmente il numero di repliche container (\texttt{--scale api=5}). \\
+\textbf{IX. Disposability} & Tempi di avvio di 3 minuti e perdita di dati se il processo viene fermato. & \textbf{Fast Startup} (<2 secondi) e \textbf{Graceful Shutdown} su \texttt{SIGTERM} (smette di accettare nuove connessioni, completa quelle in volo, chiude il pool DB ed esce con \texttt{0}). \\
+\textbf{XI. Logs} & L'app gestisce file \texttt{/var/log/app.log}, logrotate e compressione su disco. & L'app scrive un **flusso continuo di eventi JSON su \texttt{stdout}/\texttt{stderr}** senza preoccuparsi dello storage; l'infrastruttura container cattura e instrada lo stream. \\
+\bottomrule
+\end{tabularx}}
+\par\vspace{4pt}
+\begin{profbox}{Nota Accademica}
+ \textbf{Dove vedere tutti questi pattern in azione nel codice?}
+
+\textit{ Il pattern }\textit{API Gateway + Backend + Redis Queue + Async Worker + Postgres + Reti Zero-Trust}\textit{ è implementato e pronto da eseguire nel }*Lab 03 (\texttt{labs/lab03-microservices-system-design/})**.
+
+\textit{ Il pattern }\textit{Sidecar Log/Metrics Collector + Read-Only Root FS}\textit{ è implementato nel }*Lab 04 (\texttt{labs/lab04-observability-and-sidecar/})**.
+\end{profbox}
+
+
+\end{document}

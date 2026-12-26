@@ -1,0 +1,159 @@
+\documentclass[aspectratio=169,10pt]{beamer}
+\usetheme{Madrid}
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage[italian]{babel}
+\usepackage{lmodern}
+\usepackage{booktabs}
+\usepackage{tabularx}
+\usepackage{array}
+\usepackage{xcolor}
+\usepackage{listings}
+
+\definecolor{navy}{HTML}{0F172A}
+\definecolor{academicblue}{HTML}{1D4ED8}
+\definecolor{tealaccent}{HTML}{0F766E}
+\definecolor{warmorange}{HTML}{C2410C}
+\definecolor{softbg}{HTML}{F1F5F9}
+
+\setbeamercolor{palette primary}{bg=navy,fg=white}
+\setbeamercolor{palette secondary}{bg=academicblue,fg=white}
+\setbeamercolor{palette tertiary}{bg=tealaccent,fg=white}
+\setbeamercolor{structure}{fg=academicblue}
+\setbeamercolor{frametitle}{bg=navy,fg=white}
+\setbeamercolor{title}{bg=navy,fg=white}
+\setbeamercolor{block title}{bg=academicblue,fg=white}
+\setbeamercolor{block body}{bg=softbg,fg=black}
+\setbeamercolor{block title example}{bg=tealaccent,fg=white}
+\setbeamercolor{block title alerted}{bg=warmorange,fg=white}
+\setbeamertemplate{navigation symbols}{}
+
+\lstset{
+    basicstyle=\ttfamily\scriptsize,
+    backgroundcolor=\color{softbg},
+    frame=single,
+    rulecolor=\color{navy!25},
+    breaklines=true,
+    columns=fullflexible
+}
+
+\title[OSCP PEN200 --- Lez. 05]{Lezione 05: 05 --- Windows Privilege Model \& Hardening}
+\subtitle{Corso Universitario --- OSCP PEN200}
+\author[Accademia LEARN]{Accademia LEARN}
+\institute[LEARN]{Materiale Didattico Ufficiale}
+\date{A.A. 2026/2027}
+
+\begin{document}
+
+\begin{frame}
+    \titlepage
+\end{frame}
+
+\begin{frame}{Agenda della Lezione 05}
+    \begin{enumerate}
+        \item Obiettivi del Modulo
+        \item 1. Architettura dei Token e del Controllo Accessi Windows
+        \item 2. Principali Aree di Audit su Windows
+        \item 3. Comandi di Audit Difensivo (PowerShell / CMD)
+        \item 4. Confronto Account di Servizio Windows
+        \item 5. Checklist di Hardening Windows
+    \end{enumerate}
+\end{frame}
+
+\begin{frame}[fragile,allowframebreaks]{Obiettivi del Modulo}
+\begin{itemize}
+  \item Comprendere l'architettura di sicurezza Windows: SID, Access Token, privilegi di sistema e ACL NTFS/Registry.
+  \item Identificare le principali configurazioni errate di servizi, percorsi e chiavi di registro.
+  \item Applicare controlli di audit e misure di hardening su workstation e server Windows.
+\end{itemize}
+\end{frame}
+
+\begin{frame}[fragile,allowframebreaks]{1. Architettura dei Token e del Controllo Accessi Windows}
+Ogni processo Windows viene eseguito con un \textbf{Access Token} che contiene il Security Identifier (SID) dell'utente, i SID dei gruppi di appartenenza, il livello di integrità (Low, Medium, High, System) e l'elenco dei \textbf{Privilegi} assegnati.\par\smallskip
+\begin{lstlisting}
++----------------------------------------------------------+
+| Access Token del Processo                                |
+| - User SID & Group SIDs                                  |
+| - Integrity Level (Low / Medium / High / System)         |
+| - Privileges (es. SeImpersonatePrivilege, SeDebug...)    |
++----------------------------+-----------------------------+
+                             |
+                             v
+           [Security Reference Monitor (SRM)]
+                             |
+                             v
+      Confronto con DACL dell'oggetto (File, Servizio, Chiave)
+\end{lstlisting}
+\end{frame}
+
+\begin{frame}[fragile,allowframebreaks]{2. Principali Aree di Audit su Windows}
+\par\vspace{4pt}
+{\scriptsize
+\begin{tabularx}{\textwidth}{>{\raggedright\arraybackslash}p{0.20\textwidth} >{\raggedright\arraybackslash}p{0.22\textwidth} >{\raggedright\arraybackslash}p{0.24\textwidth} >{\raggedright\arraybackslash}X}
+\toprule
+\textbf{Area} & \textbf{Meccanismo Windows} & \textbf{Rischio Architetturale} & \textbf{Contromisura Difensiva} \\
+\midrule
+\textbf{Token Privileges} & Privilegi speciali assegnati ad account di servizio (es. \texttt{SeImpersonatePrivilege}) & Account di servizio compromessi possono abusare della delega di token locali & Usare Virtual Accounts / gMSA con privilegi minimi; limitare l'esposizione dei servizi web \\
+\textbf{Permessi Servizi (SCM)} & ACL sul Service Control Manager e sul binario eseguito dal servizio & Modifica della configurazione o sostituzione del binario se scrivibile da utenti ordinari & Verificare le ACL con \texttt{sc sdshow} e \texttt{icacls}; rimuovere diritti di scrittura a gruppi generici \\
+\textbf{Unquoted Service Paths} & Risoluzione dei percorsi con spazi privi di virgolette in \texttt{ImagePath} & Ricerca sequenziale dell'eseguibile nelle directory intermedie & Racchiudere sempre \texttt{ImagePath} tra virgolette doppie e blindare le ACL delle directory \\
+\textbf{Registry \& AutoRuns} & Chiavi di avvio automatico (\texttt{Run}, \texttt{RunOnce}, \texttt{AlwaysInstallElevated}) & Esecuzione di codice non autorizzato all'avvio o installazioni MSI elevate & Disabilitare \texttt{AlwaysInstallElevated} via GPO; proteggere le chiavi HKLM con ACL strette \\
+\textbf{Scheduled Tasks} & Attività pianificate eseguite come \texttt{SYSTEM} o account amministrativi & Script o binari referenziati modificabili da utenti non privilegiati & Audit periodico delle directory target e separazione degli account di esecuzione \\
+\bottomrule
+\end{tabularx}}
+\par\vspace{4pt}
+\end{frame}
+
+\begin{frame}[fragile,allowframebreaks]{3. Comandi di Audit Difensivo (PowerShell / CMD)}
+\begin{lstlisting}
+# Verifica identita, gruppi e privilegi del token corrente
+whoami /all
+
+# Inventario dei servizi con percorso di esecuzione
+Get-CimInstance Win32_Service | Select-Object Name, StartMode, State, PathName
+
+# Verifica delle ACL su un eseguibile o una directory di servizio
+icacls "C:\Program Files\AppService\service.exe"
+
+# Controllo dello stato della policy AlwaysInstallElevated
+reg query HKLM\SOFTWARE\Policies\Microsoft\Windows\Installer /v AlwaysInstallElevated
+\end{lstlisting}
+\end{frame}
+
+\begin{frame}[fragile,allowframebreaks]{4. Confronto Account di Servizio Windows}
+\par\vspace{4pt}
+{\scriptsize
+\begin{tabularx}{\textwidth}{>{\raggedright\arraybackslash}p{0.20\textwidth} >{\raggedright\arraybackslash}p{0.22\textwidth} >{\raggedright\arraybackslash}p{0.24\textwidth} >{\raggedright\arraybackslash}X}
+\toprule
+\textbf{Tipo di Account} & \textbf{Gestione Password} & \textbf{Livello di Isolamento} & \textbf{Raccomandazione} \\
+\midrule
+\textbf{LocalSystem} & Gestita dal sistema & Privilegi massimi locali & Evitare per applicazioni esposte in rete \\
+\textbf{NetworkService / LocalService} & Gestita dal sistema & Privilegi ridotti & Preferibile per servizi locali standard \\
+\textbf{gMSA (Group Managed Service Account)} & Rotazione automatica in AD & Alto, specifico per servizio & Standard raccomandato in ambienti Active Directory \\
+\bottomrule
+\end{tabularx}}
+\par\vspace{4pt}
+\begin{exampleblock}{Nota Accademica}
+\textbf{Trappola d'esame}: Un binario di servizio con permessi di sola lettura può comunque essere a rischio se il percorso non è racchiuso tra virgolette e una delle directory intermedie è scrivibile, oppure se le ACL del servizio stesso permettono la riconfigurazione del parametro \texttt{binPath}. Verificare sempre entrambi gli aspetti (permessi NTFS e ACL del servizio).
+\end{exampleblock}
+\end{frame}
+
+\begin{frame}[fragile,allowframebreaks]{5. Checklist di Hardening Windows}
+\begin{enumerate}
+  \item Applicare il principio del minimo privilegio a tutti i servizi di terze parti, evitando \texttt{LocalSystem} quando non indispensabile.
+  \item Assicurarsi che tutti i percorsi dei servizi contenenti spazi siano racchiusi tra virgolette.
+  \item Disabilitare \texttt{AlwaysInstallElevated} sia in \texttt{HKLM} sia in \texttt{HKCU}.
+  \item Abilitare UAC al massimo livello e applicare controlli AppLocker / WDAC per limitare l'esecuzione di binari non firmati.
+\end{enumerate}
+\end{frame}
+
+\begin{frame}{Riepilogo e Prossimi Passi}
+    \begin{exampleblock}{Metodo di Studio Universitario}
+        \begin{enumerate}
+            \item Rileggi la \textbf{Dispensa PDF} completa e gli appunti Markdown del capitolo.
+            \item Esegui i laboratori pratici nella cartella \texttt{labs/} del corso.
+            \item Mettiti alla prova con i quesiti in \texttt{exam\_prep/} (se presenti) e consulta i testi in \texttt{BOOKS\_FREE\_PDF/}.
+        \end{enumerate}
+    \end{exampleblock}
+\end{frame}
+
+\end{document}

@@ -1,0 +1,152 @@
+\documentclass[aspectratio=169,10pt]{beamer}
+\usetheme{Madrid}
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage[italian]{babel}
+\usepackage{lmodern}
+\usepackage{booktabs}
+\usepackage{tabularx}
+\usepackage{array}
+\usepackage{xcolor}
+\usepackage{listings}
+
+\definecolor{navy}{HTML}{0F172A}
+\definecolor{academicblue}{HTML}{1D4ED8}
+\definecolor{tealaccent}{HTML}{0F766E}
+\definecolor{warmorange}{HTML}{C2410C}
+\definecolor{softbg}{HTML}{F1F5F9}
+
+\setbeamercolor{palette primary}{bg=navy,fg=white}
+\setbeamercolor{palette secondary}{bg=academicblue,fg=white}
+\setbeamercolor{palette tertiary}{bg=tealaccent,fg=white}
+\setbeamercolor{structure}{fg=academicblue}
+\setbeamercolor{frametitle}{bg=navy,fg=white}
+\setbeamercolor{title}{bg=navy,fg=white}
+\setbeamercolor{block title}{bg=academicblue,fg=white}
+\setbeamercolor{block body}{bg=softbg,fg=black}
+\setbeamercolor{block title example}{bg=tealaccent,fg=white}
+\setbeamercolor{block title alerted}{bg=warmorange,fg=white}
+\setbeamertemplate{navigation symbols}{}
+
+\lstset{
+    basicstyle=\ttfamily\scriptsize,
+    backgroundcolor=\color{softbg},
+    frame=single,
+    rulecolor=\color{navy!25},
+    breaklines=true,
+    columns=fullflexible
+}
+
+\title[COMPTIA NETWORK PLUS N10 0 --- Lez. 04]{Lezione 04: Dominio 4: Network Security (14\%)}
+\subtitle{Corso Universitario --- COMPTIA NETWORK PLUS N10 009}
+\author[Accademia LEARN]{Accademia LEARN}
+\institute[LEARN]{Materiale Didattico Ufficiale}
+\date{A.A. 2026/2027}
+
+\begin{document}
+
+\begin{frame}
+    \titlepage
+\end{frame}
+
+\begin{frame}{Agenda della Lezione 04}
+    \begin{enumerate}
+        \item 1. Principi di Sicurezza, Zero Trust, AAA e 802.1X
+        \item 2. Segmentazione, Firewall, IDS/IPS e Sicurezza Layer 2
+        \item 3. Attacchi di Rete Comuni e Contromisure
+        \item 4. Hardening dei Dispositivi e Sicurezza Fisica
+    \end{enumerate}
+\end{frame}
+
+\begin{frame}[fragile,allowframebreaks]{Inquadramento e Obiettivi}
+Il Dominio 4 (14\% dell'esame N10-009) copre i principi di sicurezza logica e fisica, controllo degli accessi, difesa perimetrale e interna, riconoscimento degli attacchi di rete più diffusi e hardening dei dispositivi.\par\smallskip
+\end{frame}
+
+\begin{frame}[fragile,allowframebreaks]{1. Principi di Sicurezza, Zero Trust, AAA e 802.1X}
+\medskip\textbf{\textcolor{academicblue}{Concetti Chiave}}\par\smallskip
+\begin{itemize}
+  \item \textbf{Triade CIA:} \textit{Confidentiality} (cifratura), \textit{Integrity} (hash SHA-256, firme digitali), \textit{Availability} (ridondanza, protezione DDoS).
+  \item \textbf{Defense in Depth (Difesa in Profondità):} Applicare controlli di sicurezza multipli e stratificati (fisico, perimetrale, rete interna, host, applicazione, dati).
+  \item \textbf{Least Privilege \& Separation of Duties:} Concedere solo i permessi minimi necessari; dividere operazioni critiche tra più persone.
+  \item \textbf{Zero Trust Architecture (ZTA):} \textit{"Never trust, always verify"}. Nessun utente o dispositivo è attendibile per il solo fatto di trovarsi dentro la LAN aziendale; ogni richiesta viene autenticata, autorizzata e verificata continuamente (micro-segmentazione, verifica postura del dispositivo).
+\end{itemize}
+\medskip\textbf{\textcolor{academicblue}{Autenticazione, Autorizzazione, Accounting (AAA) e NAC}}\par\smallskip
+\begin{itemize}
+  \item \textbf{RADIUS (UDP 1812/1813):} Standard aperto, cifra solo la password, usato per \textbf{802.1X} (Wi-Fi Enterprise, porte Ethernet) e VPN utenti.
+  \item \textbf{TACACS+ (TCP 49):} Proprietario Cisco, cifra tutto il pacchetto, autorizza singoli comandi, usato per \textbf{amministrazione CLI} di router/switch.
+  \item \textbf{IEEE 802.1X (Port-Based Network Access Control):} Blocca la porta switch/AP finché il \textbf{Supplicant} (client) non si autentica tramite l'\textbf{Authenticator} (Switch/AP) presso il server \textbf{RADIUS}.
+  \item \textbf{NAC (Network Access Control):} Oltre all'identità, verifica la \textbf{postura di sicurezza} dell'endpoint (antivirus aggiornato, OS patchato, firewall attivo) prima di ammetterlo in rete; i dispositivi non conformi vengono spostati in una \textbf{Quarantine VLAN}.
+  \item \textbf{PKI (Public Key Infrastructure):} Certificati digitali X.509 emessi da una \textbf{CA (Certificate Authority)} per TLS/HTTPS, VPN, 802.1X EAP-TLS.
+\end{itemize}
+\end{frame}
+
+\begin{frame}[fragile,allowframebreaks]{2. Segmentazione, Firewall, IDS/IPS e Sicurezza Layer 2}
+\medskip\textbf{\textcolor{academicblue}{Controlli Perimetrali e di Segmentazione}}\par\smallskip
+\begin{itemize}
+  \item \textbf{Screened Subnet (DMZ):} Zona di rete isolata tra firewall esterno e interno che ospita servizi esposti a Internet (Web Server, Mail Gateway, DNS pubblico), proteggendo la LAN interna in caso di compromissione.
+  \item \textbf{Air-Gapped Network:} Rete fisicamente disconnessa da Internet (ambienti industriali SCADA/OT, difesa).
+  \item \textbf{Stateful Firewall vs NGFW:}
+  \item \textit{Stateless (ACL):} Valuta ogni pacchetto isolatamente (IP/porte).
+  \item \textit{Stateful:} Mantiene una tabella delle sessioni attive (consente automaticamente il traffico di ritorno).
+  \item \textit{NGFW (Layer 7):} Deep Packet Inspection (DPI), riconoscimento applicazioni, IPS integrato, filtraggio URL/SSL inspection.
+  \item \textbf{IDS vs IPS:}
+  \item \textbf{IDS (Intrusion Detection System):} Passivo (collegato via SPAN/TAP), \textbf{rileva e genera alert} ma non blocca.
+  \item \textbf{IPS (Intrusion Prevention System):} Inline nel percorso del traffico, \textbf{rileva e blocca attivamente} i pacchetti malevoli.
+  \item \textbf{Proxy Server (Forward vs Reverse):} Il \textit{Forward Proxy} protegge i client in uscita (caching, content filtering); il \textit{Reverse Proxy} protegge i server web in ingresso (TLS termination, WAF, load balancing).
+\end{itemize}
+\medskip\textbf{\textcolor{academicblue}{Difese Layer 2 sugli Switch}}\par\smallskip
+\begin{itemize}
+  \item \textbf{Port Security:} Limita i MAC autorizzati su una porta switch (mitiga MAC Flooding e dispositivi non autorizzati).
+  \item \textbf{DHCP Snooping:} Blocca \textbf{Rogue DHCP Server} marcando le porte client come \textit{untrusted} e solo quella del server legittimo come \textit{trusted}.
+  \item \textbf{Dynamic ARP Inspection (DAI):} Verifica i pacchetti ARP contro la DHCP Snooping Binding Table (mitiga \textbf{ARP Poisoning / Spoofing}).
+  \item \textbf{BPDU Guard / Root Guard:} Impediscono la manipolazione della topologia Spanning Tree.
+\end{itemize}
+\end{frame}
+
+\begin{frame}[fragile,allowframebreaks]{3. Attacchi di Rete Comuni e Contromisure}
+\par\vspace{4pt}
+{\scriptsize
+\begin{tabularx}{\textwidth}{>{\raggedright\arraybackslash}p{0.24\textwidth} >{\raggedright\arraybackslash}p{0.28\textwidth} >{\raggedright\arraybackslash}X}
+\toprule
+\textbf{Attacco} & \textbf{Meccanismo} & \textbf{Contromisura Principale} \\
+\midrule
+\textbf{DoS / DDoS} & Esaurimento banda (amplificazione DNS/NTP) o risorse (SYN Flood) & Rate limiting, scrubbing/CDN anti-DDoS, SYN cookies \\
+\textbf{ARP Poisoning / Spoofing} & Invio di ARP reply falsificate per dirottare traffico (MitM) & \textbf{DAI (Dynamic ARP Inspection)} + DHCP Snooping \\
+\textbf{DNS Poisoning / Spoofing} & Inserimento record IP falsi nella cache DNS & \textbf{DNSSEC}, DoH/DoT \\
+\textbf{VLAN Hopping} & \textit{Switch Spoofing} (DTP) o \textit{Double Tagging} (Native VLAN 1) & Disabilitare DTP (\texttt{nonegotiate}), cambiare Native VLAN, porte non usate in VLAN parcheggio \\
+\textbf{Rogue AP / Evil Twin} & AP non autorizzato (Rogue) o con stesso SSID aziendale (Evil Twin) & WIDS/WIPS, \textbf{802.1X (EAP-TLS)} con verifica certificato server, site survey periodici \\
+\textbf{Deauthentication Attack} & Invio frame deauth 802.11 spoofati per disconnettere client Wi-Fi & \textbf{WPA3 / PMF (802.11w Protected Management Frames)} \\
+\textbf{On-Path (MitM)} & Intercettazione e modifica del traffico tra due host & TLS/HTTPS, SSH, IPsec VPN, DAI \\
+\textbf{Social Engineering / Phishing} & Manipolazione psicologica (Phishing, Vishing, Tailgating) & Formazione continua, MFA, badge/mantrap fisici \\
+\bottomrule
+\end{tabularx}}
+\par\vspace{4pt}
+\end{frame}
+
+\begin{frame}[fragile,allowframebreaks]{4. Hardening dei Dispositivi e Sicurezza Fisica}
+\medskip\textbf{\textcolor{academicblue}{Checklist di Hardening di Rete}}\par\smallskip
+\begin{enumerate}
+  \item \textbf{Cambiare tutte le credenziali di default} e usare password complesse + MFA.
+  \item \textbf{Disabilitare protocolli in chiaro e servizi inutilizzati:} No Telnet, HTTP, FTP, SNMPv1/v2c $\rightarrow$ usare **SSHv2, HTTPS, SFTP, SNMPv3 (\texttt{authPriv})**.
+  \item \textbf{Disabilitare porte switch non utilizzate} (\texttt{shutdown}) e assegnarle a una VLAN isolata (\textit{blackhole/parking VLAN}).
+  \item \textbf{Applicare patch firmware/OS} regolarmente (seguendo il processo di Change Management).
+  \item \textbf{Limitare l'accesso di gestione} tramite ACL su VTY/interfaccia di management (Management VLAN dedicata).
+\end{enumerate}
+\medskip\textbf{\textcolor{academicblue}{Sicurezza Fisica (Data Center e Armadi MDF/IDF)}}\par\smallskip
+\begin{itemize}
+  \item \textbf{Controllo Accessi:} Badge RFID, biometria, \textbf{Access Control Vestibule (Mantrap)} contro il \textit{Tailgating / Piggybacking}, registri visitatori.
+  \item \textbf{Monitoraggio:} Telecamere CCTV, sensori di movimento, \textbf{Tamper Detection} (allarmi su apertura rack), lucchetti/armadi chiusi a chiave.
+\end{itemize}
+\end{frame}
+
+\begin{frame}{Riepilogo e Prossimi Passi}
+    \begin{exampleblock}{Metodo di Studio Universitario}
+        \begin{enumerate}
+            \item Rileggi la \textbf{Dispensa PDF} completa e gli appunti Markdown del capitolo.
+            \item Esegui i laboratori pratici nella cartella \texttt{labs/} del corso.
+            \item Mettiti alla prova con i quesiti in \texttt{exam\_prep/} (se presenti) e consulta i testi in \texttt{BOOKS\_FREE\_PDF/}.
+        \end{enumerate}
+    \end{exampleblock}
+\end{frame}
+
+\end{document}

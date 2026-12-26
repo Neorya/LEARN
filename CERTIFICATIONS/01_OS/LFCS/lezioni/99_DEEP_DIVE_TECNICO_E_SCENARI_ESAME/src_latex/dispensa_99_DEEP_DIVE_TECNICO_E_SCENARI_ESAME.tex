@@ -1,0 +1,869 @@
+\documentclass[11pt,a4paper]{article}
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage[italian]{babel}
+\usepackage{lmodern}
+\usepackage[margin=2.0cm, headheight=15pt]{geometry}
+\usepackage{xcolor}
+\usepackage[most]{tcolorbox}
+\usepackage{listings}
+\usepackage{fancyhdr}
+\usepackage{hyperref}
+\usepackage{booktabs}
+\usepackage{tabularx}
+\usepackage{array}
+\usepackage{enumitem}
+
+\definecolor{navy}{HTML}{0F172A}
+\definecolor{academicblue}{HTML}{1D4ED8}
+\definecolor{tealaccent}{HTML}{0F766E}
+\definecolor{warmorange}{HTML}{C2410C}
+\definecolor{dangerred}{HTML}{B91C1C}
+\definecolor{slate}{HTML}{334155}
+\definecolor{codebg}{HTML}{F8FAFC}
+\definecolor{bluebg}{HTML}{EFF6FF}
+\definecolor{tealbg}{HTML}{F0FDFA}
+\definecolor{warnbg}{HTML}{FFF7ED}
+\definecolor{redbg}{HTML}{FEF2F2}
+
+\hypersetup{colorlinks=true, linkcolor=academicblue, urlcolor=tealaccent}
+\lstset{
+    basicstyle=\ttfamily\footnotesize,
+    backgroundcolor=\color{codebg},
+    frame=single,
+    rulecolor=\color{slate!30},
+    breaklines=true,
+    columns=fullflexible,
+    keepspaces=true,
+    xleftmargin=4pt,
+    xrightmargin=4pt
+}
+
+\pagestyle{fancy}\fancyhf{}
+\fancyhead[L]{\textcolor{slate}{\small\textbf{LFCS --- Lezione 06}}}
+\fancyhead[R]{\textcolor{slate}{\small Capitolo 99 --- Deep Dive Tecnico, Internals, Matrici Dec...}}
+\fancyfoot[C]{\textcolor{slate}{\small Accademia LEARN --- Pagina \thepage}}
+\renewcommand{\headrulewidth}{0.4pt}
+
+\newtcolorbox{defbox}[1]{colback=bluebg, colframe=academicblue, fonttitle=\bfseries, title={#1}, arc=3pt, boxrule=0.8pt, breakable}
+\newtcolorbox{profbox}[1]{colback=tealbg, colframe=tealaccent, fonttitle=\bfseries, title={#1}, arc=3pt, boxrule=0.8pt, breakable}
+\newtcolorbox{trapbox}[1]{colback=redbg, colframe=dangerred, fonttitle=\bfseries, title={#1}, arc=3pt, boxrule=0.8pt, breakable}
+
+\setlength{\parskip}{0.5em}
+\setlength{\parindent}{0pt}
+\setlist[itemize]{leftmargin=1.4em, itemsep=2pt, topsep=3pt}
+\setlist[enumerate]{leftmargin=1.6em, itemsep=2pt, topsep=3pt}
+
+\begin{document}
+
+\begin{tcolorbox}[colback=navy, colframe=navy, coltext=white, arc=4pt, boxrule=0pt, top=11pt, bottom=11pt, left=14pt, right=14pt]
+    {\small\texttt{ACCADEMIA LEARN --- CORSO UNIVERSITARIO: LFCS}}\\[0.25cm]
+    {\LARGE\bfseries Lezione 06: Capitolo 99 --- Deep Dive Tecnico, Internals, Matrici Decisionali e Playbook di Troubleshooting LFCS}\\[0.25cm]
+    {\small\textcolor{cyan!70!white}{Dispensa Accademica \LaTeX/PDF $\bullet$ Sorgente: \texttt{docs/99\_DEEP\_DIVE\_TECNICO\_E\_SCENARI\_ESAME.md}}}
+\end{tcolorbox}
+
+\tableofcontents
+\vspace{0.35cm}
+
+\begin{profbox}{Nota Accademica}
+\textbf{Livello}: \textit{Advanced / Production \& Exam Mastery}
+
+\textbf{Target}: Linux Foundation Certified System Administrator (\textbf{LFCS}) su \textbf{Ubuntu 22.04/24.04 LTS} (con note cross-distro RHEL/Rocky)
+
+\textbf{Scopo}: raccogliere in un unico riferimento avanzato gli \textit{internals} del kernel Linux, architetture di sottosistema (diagrammi ASCII), configurazioni complete pronte per la produzione/esame, matrici decisionali ("Quando usare X vs Y"), edge-case nascosti e \textbf{playbook di troubleshooting passo-passo} per i guasti più frequenti all'esame pratico.
+\end{profbox}
+
+\section{1. Internals e Architetture di Sottosistema (Diagrammi ASCII)}
+
+\subsection{1.1 Flusso di Boot Completo: UEFI/BIOS \$\textbackslash{}rightarrow\$ GRUB2 \$\textbackslash{}rightarrow\$ \texttt{initramfs} \$\textbackslash{}rightarrow\$ \texttt{systemd}}
+
+Capire esattamente dove si blocca il boot permette di decidere in 10 secondi se intervenire su GRUB2, \texttt{initramfs}, \texttt{/etc/crypttab}, \texttt{/etc/fstab} o sulle unit \texttt{systemd}.
+
+\begin{lstlisting}
++-------------------+     +------------------------+     +-------------------------------+
+|  UEFI / BIOS FW   | --> |        GRUB2           | --> |   Linux Kernel (vmlinuz)      |
+|  ESP: /boot/efi   |     |  /boot/grub/grub.cfg   |     |   Decompressione in RAM       |
+|  (grubx64.efi)    |     |  (da /etc/default/grub)|     |   Monta initrd.img (tmpfs)    |
++-------------------+     +------------------------+     +-------------------------------+
+                                                                        |
+                                                                        v
++-----------------------------------------------------------------------+----------------+
+|  FASE EARLY USERSPACE (initramfs / initrd.img)                                         |
+|  1. Carica moduli kernel critici (nvme, virtio_blk, ext4, xfs, dm-mod, dm-crypt, md)   |
+|  2. Assembla Software RAID (mdadm.conf copiato dentro initramfs!)                      |
+|  3. Sblocca root cifrata LUKS (crypttab) e attiva LVM (vgchange -ay)                   |
+|  4. Monta root FS reale su /root (ro) ed esegue switch_root / pivot_root               |
++-----------------------------------------------------------------------+----------------+
+                                                                        |
+                                                                        v
++-----------------------------------------------------------------------+----------------+
+|  FASE USERSPACE (PID 1: /lib/systemd/systemd)                                          |
+|  local-fs-pre.target -> systemd-fstab-generator -> local-fs.target (/etc/fstab!)       |
+|         |                                                                              |
+|         v                                                                              |
+|  sysinit.target -> basic.target -> network-pre.target -> network.target                |
+|         |                                                      |                       |
+|         v                                                      v                       |
+|  multi-user.target (servizi server, sshd, nginx, timers)  network-online.target        |
+|         |                                                                              |
+|         v                                                                              |
+|  default.target (symlink -> multi-user.target o graphical.target)                      |
++----------------------------------------------------------------------------------------+
+\end{lstlisting}
+
+**Comandi di diagnostica boot \texttt{systemd-analyze}**:
+
+\begin{lstlisting}
+systemd-analyze time                         # Tempo speso in firmware, loader, kernel, userspace
+systemd-analyze blame | head -n 15           # Servizi piu lenti all'avvio
+systemd-analyze critical-chain               # Catena critica di dipendenze che ritarda il boot
+systemd-analyze verify /etc/systemd/system/mia.service   # Controlla errori sintassi/dipendenze unit
+\end{lstlisting}
+
+\subsection{1.2 Flusso Pacchetti nel Kernel: Netfilter / \texttt{nftables} Hooks e Priorità}
+
+In \texttt{nftables} (e \texttt{iptables-nft}), ogni hook del kernel viene attraversato in ordine di \textbf{priorità numerica crescente} (valori negativi = eseguiti prima). Conoscere le priorità standard evita conflitti tra NAT, filtering e conntrack.
+
+\begin{lstlisting}
+                                 [ NIC Ingress ]
+                                        |
+                                        v
+                        +-------------------------------+
+                        |  ingress (prio -450 / 0)      |  <-- Solo family 'netdev' (filtro ultra-prec...
+                        +-------------------------------+
+                                        |
+                                        v
+                        +-------------------------------+
+                        |  prerouting                   |
+                        |   - raw        (prio -300)    |  <-- NOTRACK (bypass conntrack)
+                        |   - mangle     (prio -150)    |  <-- Modifica TOS/mark
+                        |   - dstnat     (prio -100)    |  <-- DNAT / Port Forwarding (prima del routi...
+                        +-------------------------------+
+                                        |
+                                        v
+                                { Routing Decision }
+                                 /                \
+               [Destinazione Locale]            [Destinazione Esterna: ip_forward=1]
+                       |                                        |
+                       v                                        v
+        +-----------------------------+          +-----------------------------+
+        |  input                      |          |  forward                    |
+        |   - mangle     (prio -150)  |          |   - mangle     (prio -150)  |
+        |   - filter     (prio   0)   |          |   - filter     (prio   0)   |
+        +-----------------------------+          +-----------------------------+
+                       |                                        |
+                       v                                        |
+              [ Processo Locale ]                               |
+                       |                                        |
+                       v                                        |
+        +-----------------------------+                         |
+        |  output                     |                         |
+        |   - raw        (prio -300)  |                         |
+        |   - mangle     (prio -150)  |                         |
+        |   - dstnat     (prio -100)  |                         |
+        |   - filter     (prio   0)   |                         |
+        +-----------------------------+                         |
+                       |                                        |
+                       +-------------------+--------------------+
+                                           |
+                                           v
+                        +-------------------------------+
+                        |  postrouting                  |
+                        |   - mangle     (prio -150)    |
+# ... (vedi file .md completo per il resto)
+\end{lstlisting}
+
+\subsection{1.3 Stack Storage Linux: VFS \$\textbackslash{}rightarrow\$ Page Cache \$\textbackslash{}rightarrow\$ Device-Mapper \$\textbackslash{}rightarrow\$ Block Layer}
+
+\begin{lstlisting}
++----------------------------------------------------------------------+
+|  Userspace Process (open, read, write, fsync)                        |
++----------------------------------------------------------------------+
+                                  |  syscall
+                                  v
++----------------------------------------------------------------------+
+|  VFS (Virtual File System): dentry cache, inode cache, mount table   |
++----------------------------------------------------------------------+
+                                  |
+                                  v
++----------------------------------------------------------------------+
+|  Page Cache (RAM)  <-- vm.dirty_ratio / vm.swappiness / sync         |
++----------------------------------------------------------------------+
+                                  |
+                                  v
++----------------------------------------------------------------------+
+|  Filesystem Driver (ext4 / xfs / btrfs / tmpfs / nfs)                |
++----------------------------------------------------------------------+
+                                  |  struct bio
+                                  v
++----------------------------------------------------------------------+
+|  Device-Mapper (dm-linear/LVM, dm-thin, dm-snapshot, dm-crypt/LUKS)  |
++----------------------------------------------------------------------+
+                                  |
+                                  v
++----------------------------------------------------------------------+
+|  MD Layer (Software RAID: md0 -> raid1 / raid5 / raid10)             |
++----------------------------------------------------------------------+
+                                  |
+                                  v
++----------------------------------------------------------------------+
+|  Block Layer & I/O Scheduler (mq-deadline, bfq, none per NVMe)       |
+|  Device Drivers: nvme0n1, sda, vda, loop0                            |
++----------------------------------------------------------------------+
+\end{lstlisting}
+
+\subsection{1.4 Gerarchia \texttt{cgroups v2} sotto \texttt{systemd}}
+
+Su Ubuntu 22.04/24.04 LTS il kernel usa \textbf{cgroups v2 (unified hierarchy)} montato in \texttt{/sys/fs/cgroup/}. \texttt{systemd} organizza tutti i processi in tre tipi di unità di controllo risorse:
+
+\begin{itemize}
+  \item **\texttt{.slice}**: contenitore gerarchico di risorse (\texttt{system.slice}, \texttt{user.slice}, \texttt{machine.slice}).
+  \item **\texttt{.service}**: daemon gestito da \texttt{systemd} dentro una slice.
+  \item **\texttt{.scope}**: processi avviati esternamente (es. sessioni SSH utente, container) raggruppati da \texttt{systemd}.
+\end{itemize}
+
+\begin{lstlisting}
+/sys/fs/cgroup/  (root slice -.slice)
+  init.scope             (PID 1: systemd)
+  system.slice           (Servizi di sistema)
+      ssh.service
+      nginx.service     (CPUQuota=50%, MemoryMax=512M)
+      apps.slice        (Custom slice: MemoryHigh=1G, MemoryMax=2G)
+           worker.service
+  user.slice             (Sessioni utente interattive)
+      user-1000.slice
+           session-3.scope
+           user@1000.service
+  machine.slice          (VM KVM/libvirt e container)
+\end{lstlisting}
+
+\subsection{1.5 Valutazione dello Stack PAM (\texttt{/etc/pam.d/*})}
+
+Ogni riga PAM ha struttura: \texttt{<type> <control> <module-path> [module-arguments]}.
+
+\begin{lstlisting}
+Richiesta Login (sshd / login / su / sudo)
+   |
+   +--> [1] auth     (Chi sei? password, key, faillock, TOTP)
+   +--> [2] account  (Puoi entrare ora? scadenza, orario, nologin)
+   +--> [3] password (Cambio password: pam_pwquality, pam_unix)
+   +--> [4] session  (Setup/Teardown ambiente: pam_limits, pam_mkhomedir, pam_systemd)
+\end{lstlisting}
+
+\par\vspace{4pt}
+{\footnotesize
+\begin{tabularx}{\textwidth}{>{\raggedright\arraybackslash}p{0.24\textwidth} >{\raggedright\arraybackslash}p{0.28\textwidth} >{\raggedright\arraybackslash}X}
+\toprule
+\textbf{Control Flag} & \textbf{Se il modulo \textbf{riesce (OK)}} & \textbf{Se il modulo \textbf{fallisce (FAIL)}} \\
+\midrule
+**\texttt{required}** & Continua al modulo successivo & Continua fino alla fine dello stack, ma l'esito finale sarà \textbf{DENY} \\
+**\texttt{requisite}** & Continua al modulo successivo & \textbf{Interrompe immediatamente} e restituisce \textbf{DENY} \\
+**\texttt{sufficient}** & \textbf{Interrompe immediatamente} e restituisce \textbf{ALLOW} (se nessun \texttt{required} precedente è fallito) & Ignora il fallimento e continua al modulo successivo \\
+**\texttt{optional}** & Continua & Ignora il fallimento (determinante solo se è l'unico modulo dello stack) \\
+**\texttt{include}** & Inserisce le righe di un altro file PAM (es. \texttt{common-auth}) & --- \\
+\bottomrule
+\end{tabularx}}
+\par\vspace{4pt}
+\section{2. Configurazioni Complete Pronte per Produzione ed Esame}
+
+\subsection{2.1 Netplan Avanzato: LACP Bonding (802.3ad) + VLAN 802.1Q + Policy Routing}
+
+File \texttt{/etc/netplan/10-prod-bond-vlan.yaml} (\texttt{chmod 600}):
+
+\begin{lstlisting}
+network:
+  version: 2
+  renderer: networkd
+  ethernets:
+    ens33: {}
+    ens34: {}
+  bonds:
+    bond0:
+      interfaces: [ens33, ens34]
+      parameters:
+        mode: 802.3ad
+        lacp-rate: fast
+        mii-monitor-interval: 100
+        transmit-hash-policy: layer3+4
+  vlans:
+    vlan100:
+      id: 100
+      link: bond0
+      addresses: [10.100.0.10/24]
+      routes:
+        - to: default
+          via: 10.100.0.1
+          table: 100
+      routing-policy:
+        - from: 10.100.0.0/24
+          table: 100
+          priority: 200
+      nameservers:
+        addresses: [10.100.0.53, 1.1.1.1]
+        search: [prod.internal]
+\end{lstlisting}
+
+Verifiche:
+
+\begin{lstlisting}
+sudo netplan generate && sudo netplan try
+cat /proc/net/bonding/bond0
+ip -d link show vlan100
+ip rule show
+ip route show table 100
+\end{lstlisting}
+
+\subsection{2.2 \texttt{nftables} Completo: Firewall Stateful + Set Dinamici + Rate-Limiting + NAT/Masquerade}
+
+File \texttt{/etc/nftables.conf}:
+
+\begin{lstlisting}
+#!/usr/sbin/nft -f
+flush ruleset
+
+define WAN_IF = "ens33"
+define LAN_IF = "ens34"
+define LAN_NET = 10.50.0.0/24
+
+table inet filter {
+    set trusted_admins {
+        type ipv4_addr
+        flags interval
+        elements = { 192.168.50.0/24, 10.50.0.10 }
+    }
+
+    set ssh_ratelimit {
+        type ipv4_addr
+        flags dynamic,timeout
+        timeout 1m
+    }
+
+    chain input {
+        type filter hook input priority 0; policy drop;
+
+        iifname "lo" accept
+        ct state established,related accept
+        ct state invalid drop
+
+        # ICMP base (ping, MTU discovery)
+        ip protocol icmp icmp type { echo-request, destination-unreachable, time-exceeded } limit rate...
+        ip6 nexthdr icmpv6 accept
+
+        # SSH solo da admin fidati oppure con rate-limit globale (max 5 conn/min per IP)
+        ip saddr @trusted_admins tcp dport 22 accept
+        tcp dport 22 ct state new add @ssh_ratelimit { ip saddr limit rate over 5/minute } counter drop
+        tcp dport 22 accept
+
+        # Web pubblico
+        tcp dport { 80, 443 } accept
+
+        # Logga e scarta il resto (con rate-limit per non saturare i log!)
+        limit rate 5/minute log prefix "NFT-INPUT-DROP: " flags all counter drop
+    }
+
+    chain forward {
+        type filter hook forward priority 0; policy drop;
+# ... (vedi file .md completo per il resto)
+\end{lstlisting}
+
+Comandi di validazione e gestione:
+
+\begin{lstlisting}
+sudo nft -c -f /etc/nftables.conf          # Dry-run sintattico (OBBLIGATORIO)
+sudo nft -f /etc/nftables.conf             # Caricamento atomico!
+sudo systemctl enable --now nftables
+sudo nft list ruleset -a                   # Mostra handle numerici per delete mirato
+sudo nft add element inet filter trusted_admins { 203.0.113.10 }
+\end{lstlisting}
+
+\subsection{2.3 \texttt{systemd} Unit con Resource Control (\texttt{cgroups v2}) e Sandboxing / Hardening}
+
+File \texttt{/etc/systemd/system/apps.slice}:
+
+\begin{lstlisting}
+[Unit]
+Description=Custom Slice for Application Services
+Before=slices.target
+
+[Slice]
+CPUQuota=150%
+MemoryHigh=1G
+MemoryMax=1536M
+TasksMax=256
+\end{lstlisting}
+
+File \texttt{/etc/systemd/system/secure-api.service}:
+
+\begin{lstlisting}
+[Unit]
+Description=Hardened Production API Service
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+Slice=apps.slice
+User=apiuser
+Group=apiuser
+WorkingDirectory=/srv/api
+ExecStart=/usr/bin/python3 /srv/api/main.py
+Restart=on-failure
+RestartSec=3s
+StartLimitIntervalSec=60
+StartLimitBurst=5
+
+# Resource Control (cgroups v2)
+CPUQuota=50%
+MemoryMax=256M
+IOWeight=200
+LimitNOFILE=16384
+
+# Sandboxing & Hardening (verificabile con systemd-analyze security)
+NoNewPrivileges=true
+PrivateTmp=true
+PrivateDevices=true
+ProtectSystem=strict
+ProtectHome=true
+ReadWritePaths=/var/lib/api /var/log/api
+CapabilityBoundingSet=CAP_NET_BIND_SERVICE
+AmbientCapabilities=CAP_NET_BIND_SERVICE
+ProtectKernelTunables=true
+ProtectKernelModules=true
+RestrictNamespaces=true
+
+[Install]
+WantedBy=multi-user.target
+\end{lstlisting}
+
+Verifiche:
+
+\begin{lstlisting}
+sudo systemctl daemon-reload && sudo systemctl enable --now secure-api.service
+systemd-analyze security secure-api.service        # Punteggio di esposizione (0.0 = max hardening)
+systemctl show secure-api.service -p Slice -p MemoryMax -p CPUQuota
+systemd-cgtop -n 1                                 # Uso risorse per cgroup
+\end{lstlisting}
+
+*(Nota: \texttt{AmbientCapabilities=CAP\_NET\_BIND\_SERVICE} consente a un utente non-root come \texttt{apiuser} di fare bind sulle porte privilegiate \texttt{< 1024}, es. \texttt{80}/\texttt{443}, senza bisogno di SUID o \texttt{root}!)*
+
+\subsection{2.4 \texttt{chrony} (Server + Client NTP) e \texttt{rsyslog} (Forwarding Remoto)}
+
+**Chrony (\texttt{/etc/chrony/chrony.conf})**:
+
+\begin{lstlisting}
+# Pool NTP upstream con iburst (sincronizzazione iniziale rapida)
+pool 2.ubuntu.pool.ntp.org iburst maxsources 4
+server ntp.corp.local iburst prefer
+
+# File di drift e step iniziale se l'offset > 1 secondo nei primi 3 aggiornamenti
+driftfile /var/lib/chrony/chrony.drift
+makestep 1.0 3
+rtcsync
+
+# Abilitare la macchina come server NTP per la subnet interna (opzionale)
+allow 10.50.0.0/24
+local stratum 10
+\end{lstlisting}
+
+\begin{lstlisting}
+sudo systemctl restart chrony
+chronyc tracking          # Offset, stratum, reference ID
+chronyc sources -v        # ^* = sorgente attualmente sincronizzata, ^? = irraggiungibile
+chronyc makestep          # Forza allineamento immediato dell'orologio
+\end{lstlisting}
+
+**Rsyslog Forwarding TCP (\texttt{/etc/rsyslog.d/50-remote.conf})**:
+
+\begin{lstlisting}
+# Sintassi RainerScript moderna: inoltra authpriv e errori via TCP (@@) con coda su disco
+authpriv.* action(
+    type="omfwd"
+    target="10.50.0.50"
+    port="514"
+    protocol="tcp"
+    queue.type="LinkedList"
+    queue.filename="fwdRule1"
+    action.resumeRetryCount="-1"
+)
+# Sintassi legacy equivalente:
+# authpriv.* @@10.50.0.50:514   (@@ = TCP, @ = UDP)
+\end{lstlisting}
+
+Validazione: \texttt{sudo rsyslogd -N1 \&\& sudo systemctl restart rsyslog}.
+
+\section{3. Matrici Decisionali ("Quando Usare X vs Y")}
+
+\subsection{3.1 Firewall: \texttt{ufw} vs \texttt{nftables} vs \texttt{iptables}}
+
+\par\vspace{4pt}
+{\footnotesize
+\begin{tabularx}{\textwidth}{>{\raggedright\arraybackslash}p{0.20\textwidth} >{\raggedright\arraybackslash}p{0.22\textwidth} >{\raggedright\arraybackslash}p{0.24\textwidth} >{\raggedright\arraybackslash}X}
+\toprule
+\textbf{Criterio} & \textbf{\texttt{ufw}} & \textbf{\texttt{nftables}} & \textbf{\texttt{iptables} (\texttt{iptables-nft})} \\
+\midrule
+\textbf{Livello di astrazione} & Alto (wrapper semplificato) & Nativo kernel moderno & Legacy (oggi tradotto in nft) \\
+\textbf{Sintassi / Velocità all'esame} & Rapidissima per regole base (\texttt{allow}/\texttt{deny}/\texttt{limit}) & Potente, atomica, leggibile & Verbosa, non atomica \\
+\textbf{NAT / DNAT / Masquerade} & Scomodo (richiede editing manuale di \texttt{/etc/ufw/before.rules}) & \textbf{Ideale} (\texttt{table ip nat}) & Supportato (\texttt{-t nat}) \\
+\textbf{Set dinamici \& Rate-limit avanzato} & Solo \texttt{ufw limit} base & \textbf{Nativo} (\texttt{set}, \texttt{map}, \texttt{meter}) & Richiede \texttt{ipset} esterno \\
+\textbf{Quando sceglierlo in LFCS} & Regole host semplici (apri/chiudi porte, subnet) se non specificato diversamente & Firewall complessi, router/NAT, o quando richiesto esplicitamente & Solo se il task nomina esplicitamente \texttt{iptables} \\
+\bottomrule
+\end{tabularx}}
+\par\vspace{4pt}
+\subsection{3.2 Pianificazione: \texttt{cron} vs \texttt{systemd.timer} vs \texttt{at}}
+
+\par\vspace{4pt}
+{\footnotesize
+\begin{tabularx}{\textwidth}{>{\raggedright\arraybackslash}p{0.20\textwidth} >{\raggedright\arraybackslash}p{0.22\textwidth} >{\raggedright\arraybackslash}p{0.24\textwidth} >{\raggedright\arraybackslash}X}
+\toprule
+\textbf{Criterio} & \textbf{\texttt{cron} (\texttt{/etc/cron.d/}, \texttt{crontab})} & \textbf{\texttt{systemd.timer}} & \textbf{\texttt{at}} \\
+\midrule
+\textbf{Tipo di esecuzione} & Ricorrente (minuto \$\textbackslash{}rightarrow\$ anno) & Ricorrente o relativa al boot (\texttt{OnBootSec}) & \textbf{Una tantum} (one-shot) \\
+\textbf{Recupero job mancati a PC spento} & No (richiede \texttt{anacron}) & \textbf{Sì} (\texttt{Persistent=true}) & Sì (se scaduto al boot) \\
+\textbf{Logging centralizzato} & Mail/syslog (spesso perso senza MTA) & **Nativo in \texttt{journalctl -u}** & Mail locale \\
+\textbf{Controllo risorse / dipendenze} & Nessuno & \textbf{Completo} (\texttt{After=}, \texttt{MemoryMax=}, \texttt{User=}) & Nessuno \\
+\textbf{Granularità} & Minuti & \textbf{Secondi / Microsecondi} + \texttt{RandomizedDelaySec} & Minuti \\
+\bottomrule
+\end{tabularx}}
+\par\vspace{4pt}
+\subsection{3.3 Filesystem Linux: \texttt{ext4} vs \texttt{xfs} vs \texttt{btrfs}}
+
+\par\vspace{4pt}
+{\footnotesize
+\begin{tabularx}{\textwidth}{>{\raggedright\arraybackslash}p{0.20\textwidth} >{\raggedright\arraybackslash}p{0.22\textwidth} >{\raggedright\arraybackslash}p{0.24\textwidth} >{\raggedright\arraybackslash}X}
+\toprule
+\textbf{Caratteristica} & \textbf{\texttt{ext4}} & \textbf{\texttt{xfs}} & \textbf{\texttt{btrfs}} \\
+\midrule
+\textbf{Estensione online} & Sì (\texttt{resize2fs /dev/...}) & Sì (\texttt{xfs\_growfs /mnt/...}) & Sì (\texttt{btrfs fs resize}) \\
+\textbf{Riduzione (Shrink)} & \textbf{Sì} (solo \textbf{offline} dopo \texttt{e2fsck -f}) & \textbf{MAI supportata!} & \textbf{Sì} (anche online) \\
+\textbf{Snapshot / CoW nativi} & No (usa LVM snapshot) & No (reflink solo per file) & \textbf{Sì} (subvolume + snapshot) \\
+\textbf{Allocazione inode} & Fissa alla creazione (\texttt{mkfs.ext4 -N/-i}) & \textbf{Dinamica} (quasi impossibile esaurire inode) & Dinamica \\
+\textbf{Riparazione} & \texttt{e2fsck -f} (smontato) & \texttt{xfs\_repair} (smontato) & \texttt{btrfs scrub} (online) / \texttt{check} \\
+\textbf{Best fit} & Uso generale, \texttt{/boot}, volumi che potrebbero ridursi & File di grandi dimensioni, DB ad alto throughput & Snapshot frequenti, checksum dati \\
+\bottomrule
+\end{tabularx}}
+\par\vspace{4pt}
+\subsection{3.4 Storage Layering: \texttt{mdadm} RAID vs LVM vs LVM-RAID}
+
+\par\vspace{4pt}
+{\footnotesize
+\begin{tabularx}{\textwidth}{>{\raggedright\arraybackslash}p{0.24\textwidth} >{\raggedright\arraybackslash}p{0.28\textwidth} >{\raggedright\arraybackslash}X}
+\toprule
+\textbf{Esigenza} & \textbf{Strumento Consigliato} & \textbf{Motivo Tecnico} \\
+\midrule
+Ridondanza dischi + flessibilità volumi/resize & **\texttt{mdadm} (sotto) + LVM (sopra)** & Stack standard LFCS: RAID protegge il PV, LVM gestisce LV/snapshot/resize. \\
+Aggiungere cifratura a dati ridondati & **\texttt{mdadm} \$\textbackslash{}rightarrow\$ LUKS \$\textbackslash{}rightarrow\$ LVM** & Cifri una volta sola l'array RAID, poi crei multipli LV cifrati con una sola passphrase! \\
+Ridimensionamento elastico senza ridondanza & \textbf{Solo LVM} & Aggiungi nuovi dischi con \texttt{vgextend} e allarghi a caldo con \texttt{lvextend -r}. \\
+Evacuare un disco fisico prima di rimuoverlo & **\texttt{pvmove /dev/sdb1 \&\& vgreduce vg /dev/sdb1}** & Sposta i Physical Extents online su altri PV dello stesso VG senza downtime. \\
+\bottomrule
+\end{tabularx}}
+\par\vspace{4pt}
+\subsection{3.5 Virtualizzazione e Isolamento: Docker vs Podman vs KVM (\texttt{virsh})}
+
+\par\vspace{4pt}
+{\footnotesize
+\begin{tabularx}{\textwidth}{>{\raggedright\arraybackslash}p{0.20\textwidth} >{\raggedright\arraybackslash}p{0.22\textwidth} >{\raggedright\arraybackslash}p{0.24\textwidth} >{\raggedright\arraybackslash}X}
+\toprule
+\textbf{Criterio} & \textbf{Docker} & \textbf{Podman} & \textbf{KVM / \texttt{libvirt} (\texttt{virsh})} \\
+\midrule
+\textbf{Isolamento} & Kernel condiviso (namespaces + cgroups) & Kernel condiviso (namespaces + cgroups) & \textbf{Kernel separato} (hypervisor hardware) \\
+\textbf{Architettura} & Client-Server (\texttt{dockerd} root daemon) & \textbf{Daemonless} (fork/exec diretto, \textbf{rootless} nativo) & Hypervisor \texttt{qemu-kvm} + \texttt{libvirtd} \\
+\textbf{Overhead RAM/Avvio} & MB / millisecondi & MB / millisecondi & Centinaia di MB / secondi \\
+**Integrazione \texttt{systemd}** & Restart policy del daemon & Quadlet / \texttt{podman generate systemd} & \texttt{virsh autostart <vm>} \\
+\textbf{Quando usarlo} & Microservizi Linux, deploy rapidi OCI & Container sicuri senza daemon root & OS diversi (Windows/altri kernel), isolamento forte \\
+\bottomrule
+\end{tabularx}}
+\par\vspace{4pt}
+\subsection{3.6 Link \& Mount: Hard Link vs Soft Link vs Bind Mount}
+
+\par\vspace{4pt}
+{\footnotesize
+\begin{tabularx}{\textwidth}{>{\raggedright\arraybackslash}p{0.20\textwidth} >{\raggedright\arraybackslash}p{0.22\textwidth} >{\raggedright\arraybackslash}p{0.24\textwidth} >{\raggedright\arraybackslash}X}
+\toprule
+\textbf{Operazione} & \textbf{Hard Link (\texttt{ln})} & \textbf{Soft Link (\texttt{ln -s})} & \textbf{Bind Mount (\texttt{mount --bind})} \\
+\midrule
+Funziona su directory & No & Sì & \textbf{Sì} \\
+Attraversa filesystem & No & Sì & \textbf{Sì} \\
+Funziona dentro \texttt{chroot} / SFTP jail & Sì (stesso FS) & Si rompe se punta fuori dal chroot & \textbf{Sì} (soluzione standard!) \\
+Persistente al reboot & Sì (su FS) & Sì (su FS) & Richiede voce \texttt{bind} in \texttt{/etc/fstab} \\
+\bottomrule
+\end{tabularx}}
+\par\vspace{4pt}
+\section{4. Comandi Avanzati e Sintassi Esatta (Cheat-Sheet di Precisione)}
+
+\subsection{4.1 \texttt{ss} e \texttt{tcpdump} con Filtri Avanzati}
+
+\begin{lstlisting}
+# ss: filtrare per stato e porta sorgente/destinazione
+ss -tulpn                                           # Tutte le porte TCP/UDP in ascolto con PID
+ss -tan state established '( dport = :443 or sport = :443 )'
+ss -s                                               # Statistiche aggregate socket (ottimo per SYN flood)
+
+# tcpdump: espressioni BPF (Berkeley Packet Filter)
+sudo tcpdump -i any -nn 'tcp port 80 and host 10.50.0.10'
+sudo tcpdump -i ens33 -nn -c 20 'tcp[tcpflags] & (tcp-syn|tcp-rst) != 0'  # Solo pacchetti SYN e RST
+sudo tcpdump -i ens33 -nn -A -s 0 'port 80'         # Mostra payload ASCII HTTP in chiaro
+sudo tcpdump -r capture.pcap -nn 'icmp'             # Analizza un file pcap salvato
+\end{lstlisting}
+
+\subsection{4.2 LVM Avanzato: \texttt{pvmove}, \texttt{vgreduce}, Thin Pool, Ripristino Metadati}
+
+\begin{lstlisting}
+# Evacuare e rimuovere un disco fisico /dev/sdb1 dal VG vg_data senza downtime
+sudo pvmove /dev/sdb1                   # Sposta tutti i PE allocati su altri PV liberi del VG
+sudo vgreduce vg_data /dev/sdb1         # Rimuove il PV dal VG
+sudo pvremove /dev/sdb1                 # Cancella le label LVM dal disco
+
+# Ispezionare layout PE -> LV dettagliato
+sudo lvs -a -o +devices,segtype,data_percent
+
+# Backup e ripristino metadati LVM (/etc/lvm/backup/ e /etc/lvm/archive/)
+sudo vgcfgbackup vg_data
+sudo vgcfgrestore --list vg_data
+\end{lstlisting}
+
+\subsection{4.3 \texttt{mdadm} Avanzato: Assemblaggio, Grow e Pulizia Superblock}
+
+\begin{lstlisting}
+# Riassemblare un array esistente (es. dopo boot in rescue)
+sudo mdadm --assemble --scan
+
+# Espandere un RAID 1 da 2 a 3 dischi (aggiunge una 3a replica!)
+sudo mdadm --manage /dev/md0 --add /dev/sdd1
+sudo mdadm --grow /dev/md0 --raid-devices=3
+
+# Pulizia DEFINITIVA di un disco ex-RAID prima di riutilizzarlo (altrimenti il kernel lo riassembla!)
+sudo mdadm --stop /dev/md0
+sudo mdadm --zero-superblock /dev/sdb1 /dev/sdc1
+sudo wipefs -a /dev/sdb1 /dev/sdc1
+\end{lstlisting}
+
+\subsection{4.4 \texttt{tar} Avanzato con ACL, Extended Attributes e Incrementali}
+
+\begin{lstlisting}
+# Preservare ACL, xattr (es. SELinux/capabilities) e permessi numerici
+sudo tar --acls --xattrs --numeric-owner -cJpf /backup/srv_full.tar.xz /srv
+
+# Backup incrementale (livello 0, poi livello 1 usando lo snapshot file .snar)
+sudo tar -czf /backup/lvl0.tar.gz -g /backup/snapshot.snar /srv/data
+sudo tar -czf /backup/lvl1.tar.gz -g /backup/snapshot.snar /srv/data
+\end{lstlisting}
+
+\subsection{4.5 \texttt{apt} / \texttt{dpkg} Avanzato: Recovery, Pinning e Ricerca File Non Installati}
+
+\begin{lstlisting}
+# Riparare dipendenze rotte o configurazione interrotta
+sudo dpkg --configure -a
+sudo apt --fix-broken install
+
+# Estrarre un file da un .deb senza installarlo
+dpkg-deb -x pacchetto.deb /tmp/extracted
+
+# Vedere tutte le versioni disponibili e la priorita dei repository
+apt-cache policy nginx
+
+# Reinstallare un pacchetto ripristinando i file di config mancanti in /etc
+sudo apt-get -o Dpkg::Options::="--force-confmiss" install --reinstall nginx-common
+\end{lstlisting}
+
+\section{5. Playbook di Troubleshooting Passo-Passo (Scenari Reali d'Esame)}
+
+\subsection{Playbook 1 --- Disco Pieno (\texttt{No space left on device}) ma \texttt{df -h} Mostra Spazio Libero!}
+
+\textbf{Sintomo}: un'applicazione restituisce \texttt{ENOSPC: No space left on device}, ma \texttt{df -h} mostra solo il 45\% utilizzato.
+
+\textbf{Diagnosi passo-passo}:
+
+\begin{enumerate}
+  \item \textbf{Controlla gli inode} (causa n. 1: milioni di piccoli file in \texttt{/var/spool} o \texttt{/tmp}):
+\end{enumerate}
+
+\begin{lstlisting}
+   df -i
+   # Se IUse% == 100%, trova la directory colpevole:
+   sudo find /var -xdev -printf '%h\n' | sort | uniq -c | sort -rn | head -n 10
+\end{lstlisting}
+
+\begin{enumerate}
+  \item \textbf{Controlla file eliminati ma ancora aperti da un processo} (\texttt{deleted} in \texttt{lsof}): *In Linux, \texttt{rm} rimuove solo la directory entry; i blocchi disco vengono liberati solo quando l'ultimo processo chiude il File Descriptor!*
+\end{enumerate}
+
+\begin{lstlisting}
+   sudo lsof +L1                       # Elenca file con link count < 1 ancora aperti
+   # Alternativa senza lsof:
+   sudo find /proc/*/fd -ls 2>/dev/null | grep '(deleted)'
+\end{lstlisting}
+
+\textbf{Risoluzione senza uccidere il processo (se critico)} oppure riavviando il servizio:
+
+\begin{lstlisting}
+   # Soluzione pulita: ricarica/riavvia il servizio che tiene aperto il log eliminato
+   sudo systemctl reload nginx    # oppure restart
+   # Soluzione d'emergenza (tronca il FD a 0 byte senza riavviare):
+   sudo truncate -s 0 /proc/<PID>/fd/<FD_NUM>
+\end{lstlisting}
+
+\begin{enumerate}
+  \item **Controlla blocchi riservati a \texttt{root} su \texttt{ext4}** (default 5\% riservato a UID 0):
+\end{enumerate}
+
+\begin{lstlisting}
+   sudo tune2fs -l /dev/vg_data/lv_app | grep -E 'Block count|Reserved block'
+   # Riduci la riserva all'1% su un volume solo dati:
+   sudo tune2fs -m 1 /dev/vg_data/lv_app
+\end{lstlisting}
+
+\subsection{Playbook 2 --- Servizio \texttt{systemd} in Stato \texttt{failed} o \texttt{activating (auto-restart)}}
+
+\textbf{Diagnosi passo-passo}:
+
+\begin{lstlisting}
+# 1. Ispeziona stato, codice di uscita (status=203/EXEC, 217/USER, 1/FAILURE...) e ultime righe
+systemctl status <servizio> --no-pager -l
+
+# 2. Leggi i log completi dell'ultima esecuzione
+journalctl -u <servizio> -n 50 --no-pager
+
+# 3. Controlla la unit effettiva (inclusi eventuali drop-in nascosti!)
+systemctl cat <servizio>
+systemd-analyze verify /etc/systemd/system/<servizio>.service
+\end{lstlisting}
+
+**Tabella Decodifica Exit Code \texttt{systemd} (oro puro all'esame!)**:
+
+\par\vspace{4pt}
+{\footnotesize
+\begin{tabularx}{\textwidth}{>{\raggedright\arraybackslash}p{0.24\textwidth} >{\raggedright\arraybackslash}p{0.28\textwidth} >{\raggedright\arraybackslash}X}
+\toprule
+\textbf{Exit Code \texttt{systemd}} & \textbf{Significato Esatto} & \textbf{Azione Correttiva} \\
+\midrule
+**\texttt{203/EXEC}** & Binario in \texttt{ExecStart} non trovato, non eseguibile (\texttt{chmod +x}), shebang \texttt{\#!/bin/bash} sbagliato o spazio/CR Windows (\texttt{\textbackslash{}r}) & Verifica path assoluto, \texttt{chmod +x}, \texttt{file <script>}, \texttt{dos2unix} \\
+**\texttt{200/CHDIR}** & \texttt{WorkingDirectory=} non esiste o non è accessibile dall'utente & Crea directory o correggi permessi/ownership \\
+**\texttt{217/USER}** & Utente specificato in \texttt{User=} non esiste in \texttt{/etc/passwd} & Crea utente con \texttt{useradd} o correggi typo \\
+**\texttt{226/NAMESPACE}** & Fallimento setup sandboxing (\texttt{ReadWritePaths=} inesistente con \texttt{ProtectSystem=strict}) & Crea il percorso o rimuovi path inesistente \\
+**\texttt{start-limit-hit}** & Troppi riavvii falliti nell'intervallo \texttt{StartLimitIntervalSec} & Risolvi la causa, poi esegui \texttt{systemctl reset-failed <servizio>} \\
+\bottomrule
+\end{tabularx}}
+\par\vspace{4pt}
+\subsection{Playbook 3 --- Boot Bloccato in \texttt{Emergency Mode} (Errore \texttt{/etc/fstab} o \texttt{/etc/crypttab})}
+
+\textbf{Sintomo}: al riavvio il sistema si ferma con \textit{"You are in emergency mode. Give root password for maintenance"}.
+
+\textbf{Risoluzione passo-passo}:
+
+\begin{enumerate}
+  \item Inserisci la password di \texttt{root} e ispeziona il motivo del fallimento:
+\end{enumerate}
+
+\begin{lstlisting}
+   journalctl -xb -p err
+\end{lstlisting}
+
+\begin{enumerate}
+  \item Rimonta \texttt{/} in lettura-scrittura se è in \texttt{ro}:
+\end{enumerate}
+
+\begin{lstlisting}
+   mount -o remount,rw /
+\end{lstlisting}
+
+\begin{enumerate}
+  \item Verifica \texttt{/etc/fstab} e \texttt{/etc/crypttab}:
+\end{enumerate}
+
+\begin{lstlisting}
+   blkid                           # Confronta UUID reali con quelli scritti in fstab/crypttab
+   findmnt --verify                # Segnala esattamente la riga errata in /etc/fstab!
+\end{lstlisting}
+
+\begin{enumerate}
+  \item Correggi il typo (o aggiungi \texttt{nofail} per dischi opzionali), ricarica e testa:
+\end{enumerate}
+
+\begin{lstlisting}
+   systemctl daemon-reload
+   mount -a
+   systemctl default               # Riprende il boot normale verso multi-user.target (o reboot)
+\end{lstlisting}
+
+\subsection{Playbook 4 --- SSH \texttt{Permission denied (publickey)} o Connessione Rifiutata}
+
+\textbf{Diagnosi sistematica (Lato Client + Lato Server)}:
+
+\begin{enumerate}
+  \item \textbf{Test porta TCP}: \texttt{nc -zv <IP> 22} - \textit{Connection refused}: \texttt{sshd} non è attivo o ascolta su un'altra porta (\texttt{ss -tulpn | grep sshd}). - \textit{Timeout}: firewall (\texttt{ufw}/\texttt{nftables}) o routing bloccato.
+  \item \textbf{Debug verboso lato client}: \texttt{ssh -vvv user@host} (verifica quale chiave viene offerta e se il server rifiuta \texttt{publickey} o \texttt{password}).
+  \item \textbf{Log lato server}: \texttt{journalctl -u ssh -n 30 --no-pager} (o \texttt{/var/log/auth.log}).
+  \item \textbf{Checklist cause più frequenti}: - \textbf{Permessi sbagliati}: \texttt{chmod 700 \textasciitilde{}/.ssh \&\& chmod 600 \textasciitilde{}/.ssh/authorized\_keys} (e la home directory \texttt{\textasciitilde{}} \textbf{non} deve essere scrivibile da \texttt{group}/\texttt{others}: \texttt{chmod go-w \textasciitilde{}}!). - \textbf{Ownership sbagliata}: \texttt{chown -R user:user /home/user/.ssh}. - **Drop-in \texttt{sshd\_config.d/}**: controlla \texttt{sshd -T -C user=alice,host=127.0.0.1,addr=127.0.0.1 | grep -E 'pubkey|password|allowusers|permitroot'}. - \textbf{Account bloccato o scaduto}: controlla \texttt{chage -l user} e \texttt{/etc/shadow} (campo 8 scadenza) e shell in \texttt{/etc/passwd} (\texttt{/usr/sbin/nologin} impedisce il login!).
+\end{enumerate}
+
+\subsection{Playbook 5 --- Troubleshooting Connettività di Rete (Bottom-Up L1 \$\textbackslash{}rightarrow\$ L7)}
+
+\begin{lstlisting}
+# Layer 1-2: Interfaccia UP? Carrier presente? Indirizzo MAC/ARP risolto?
+ip -br link show
+ip neigh show
+
+# Layer 3: IP assegnato correttamente? Rotta verso la destinazione presente?
+ip -br addr show
+ip route get <DEST_IP>
+ping -c 3 <GATEWAY_IP>
+
+# Layer 4: Il servizio ascolta sull'IP giusto (0.0.0.0 vs 127.0.0.1)? Firewall blocca?
+ss -tulpn | grep <PORT>
+sudo nft list ruleset | grep -E 'drop|reject|<PORT>'
+nc -zv <DEST_IP> <PORT>
+
+# Layer 7 / DNS: Risoluzione nomi e risposta applicativa
+getent hosts <HOSTNAME>
+resolvectl status
+curl -v http://<HOSTNAME>:<PORT>/
+\end{lstlisting}
+
+\subsection{Playbook 6 --- Processi Zombie (\texttt{Z}), Uninterruptible (\texttt{D}) e OOM Killer}
+
+\begin{itemize}
+  \item **Processo Zombie (\texttt{Z})**: non consuma CPU né RAM, occupa solo uno slot nella process table. \texttt{kill -9 <ZOMBIE\_PID>} \textbf{non ha effetto} perché è già morto!
+\end{itemize}
+
+\begin{lstlisting}
+  # Trova il PPID (padre) dello zombie:
+  ps -eo pid,ppid,stat,comm | awk '$3 ~ /^Z/'
+  # Invia SIGCHLD al padre (o riavvia il servizio padre se bloccato):
+  kill -CHLD <PPID>
+\end{lstlisting}
+
+\begin{itemize}
+  \item **Processo in Uninterruptible Sleep (\texttt{D})**: bloccato in una syscall di I/O (es. mount NFS morto o disco guasto). Non risponde a \texttt{SIGKILL}.
+  \item Verifica se un mount NFS è bloccato (\texttt{mount | grep nfs}, \texttt{dmesg | tail}) e smonta con \texttt{umount -l} (\textit{lazy}) o \texttt{umount -f} (\textit{force}).
+  \item \textbf{OOM Killer}: se un processo scompare all'improvviso senza errori applicativi, controlla il ring buffer del kernel:
+\end{itemize}
+
+\begin{lstlisting}
+  dmesg -T | grep -iE 'killed process|out of memory|oom'
+  journalctl -k | grep -i oom
+\end{lstlisting}
+
+\section{6. Trappole d'Esame LFCS di Livello Avanzato (Edge-Case Critici)}
+
+\begin{enumerate}
+  \item **\texttt{systemd} Drop-In su Direttive Accumulabili**: in \texttt{override.conf}, scrivere semplicemente \texttt{ExecStart=/nuovo/bin} produce un errore \texttt{Service has more than one ExecStart= setting}. Devi sempre prima azzerarla:
+\end{enumerate}
+
+\begin{lstlisting}
+   [Service]
+   ExecStart=
+   ExecStart=/nuovo/bin --arg
+\end{lstlisting}
+
+\begin{enumerate}
+  \item **Spazi / Quoting nei Timer e \texttt{OnCalendar}**: un \texttt{OnCalendar} malformato fa fallire l'abilitazione del timer. Testa \textbf{sempre} con \texttt{systemd-analyze calendar "<espressione>"}.
+  \item **Ordine delle regole in \texttt{ufw} e \texttt{nftables}**: sia UFW che \texttt{nftables} usano logica \textbf{first-match} dentro una chain. Aggiungere \texttt{ufw deny from 1.2.3.4} \textit{dopo} \texttt{ufw allow 22/tcp} lascia passare comunque l'IP sulla porta 22! Usa \texttt{ufw insert 1 deny from 1.2.3.4}.
+  \item **Cifratura LUKS su \texttt{crypttab} senza \texttt{initramfs} aggiornato**: se cifri un volume montato al boot o un RAID \texttt{mdadm}, esegui sempre \texttt{sudo update-initramfs -u} e verifica che \texttt{/etc/crypttab} abbia l'UUID del container \texttt{crypto\_LUKS} (non quello del filesystem interno!).
+  \item **ACL Mask silenziosamente ridotta da \texttt{chmod}**: su un file con ACL (\texttt{ls -l} mostra \texttt{+}), \texttt{chmod g-w file} \textbf{non} cambia solo il gruppo proprietario ma abbassa la \textbf{ACL mask}, tagliando i permessi effettivi (\texttt{\#effective:r--}) di tutti gli utenti ACL! Ripristina con \texttt{setfacl -m m::rwx file}.
+  \item **File \texttt{/etc/cron.d/*} ignorati silenziosamente da \texttt{cron}**: \texttt{cron} rifiuta i file in \texttt{/etc/cron.d/} se contengono punti nel nome (es. \texttt{backup.sh} o \texttt{job.conf} su Debian/Ubuntu!), se non sono di proprietà \texttt{root:root}, se sono scrivibili da group/other (\texttt{chmod 644}), o se manca una newline finale a fine file! Usa nomi alfanumerici con trattini/underscore (es. \texttt{/etc/cron.d/daily\_backup}).
+  \item \textbf{AppArmor dopo modifica manuale profilo}: modificare un file in \texttt{/etc/apparmor.d/} non ha effetto finché non lo ricarichi nel kernel con \texttt{sudo apparmor\_parser -r /etc/apparmor.d/<profilo>} (o \texttt{systemctl reload apparmor}).
+  \item \textbf{Sudoers: ordine delle regole (vince l'ULTIMA!)}: a differenza di OpenSSH (dove vince la \textbf{prima} occorrenza), in \texttt{/etc/sudoers} e \texttt{/etc/sudoers.d/} vince l'\textbf{ultima} regola che fa match! Se un utente è sia nel gruppo \texttt{\%sudo} (che richiede password) sia in una regola \texttt{NOPASSWD:} in \texttt{/etc/sudoers.d/99-user}, la regola \texttt{99-} vince perché viene letta per ultima.
+\end{enumerate}
+
+
+\end{document}

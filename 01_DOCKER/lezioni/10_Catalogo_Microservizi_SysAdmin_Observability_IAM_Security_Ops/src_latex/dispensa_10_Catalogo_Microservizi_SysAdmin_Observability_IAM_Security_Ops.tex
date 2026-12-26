@@ -1,0 +1,151 @@
+\documentclass[11pt,a4paper]{article}
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage[italian]{babel}
+\usepackage{lmodern}
+\usepackage[margin=2.0cm, headheight=15pt]{geometry}
+\usepackage{xcolor}
+\usepackage[most]{tcolorbox}
+\usepackage{listings}
+\usepackage{fancyhdr}
+\usepackage{hyperref}
+\usepackage{booktabs}
+\usepackage{tabularx}
+\usepackage{array}
+\usepackage{enumitem}
+
+\definecolor{navy}{HTML}{0F172A}
+\definecolor{academicblue}{HTML}{1D4ED8}
+\definecolor{tealaccent}{HTML}{0F766E}
+\definecolor{warmorange}{HTML}{C2410C}
+\definecolor{dangerred}{HTML}{B91C1C}
+\definecolor{slate}{HTML}{334155}
+\definecolor{codebg}{HTML}{F8FAFC}
+\definecolor{bluebg}{HTML}{EFF6FF}
+\definecolor{tealbg}{HTML}{F0FDFA}
+\definecolor{warnbg}{HTML}{FFF7ED}
+\definecolor{redbg}{HTML}{FEF2F2}
+
+\hypersetup{colorlinks=true, linkcolor=academicblue, urlcolor=tealaccent}
+\lstset{
+    basicstyle=\ttfamily\footnotesize,
+    backgroundcolor=\color{codebg},
+    frame=single,
+    rulecolor=\color{slate!30},
+    breaklines=true,
+    columns=fullflexible,
+    keepspaces=true,
+    xleftmargin=4pt,
+    xrightmargin=4pt
+}
+
+\pagestyle{fancy}\fancyhf{}
+\fancyhead[L]{\textcolor{slate}{\small\textbf{01 DOCKER --- Lezione 11}}}
+\fancyhead[R]{\textcolor{slate}{\small Modulo 10: Catalogo Microservizi SysAdmin su Docker (Pa...}}
+\fancyfoot[C]{\textcolor{slate}{\small Accademia LEARN --- Pagina \thepage}}
+\renewcommand{\headrulewidth}{0.4pt}
+
+\newtcolorbox{defbox}[1]{colback=bluebg, colframe=academicblue, fonttitle=\bfseries, title={#1}, arc=3pt, boxrule=0.8pt, breakable}
+\newtcolorbox{profbox}[1]{colback=tealbg, colframe=tealaccent, fonttitle=\bfseries, title={#1}, arc=3pt, boxrule=0.8pt, breakable}
+\newtcolorbox{trapbox}[1]{colback=redbg, colframe=dangerred, fonttitle=\bfseries, title={#1}, arc=3pt, boxrule=0.8pt, breakable}
+
+\setlength{\parskip}{0.5em}
+\setlength{\parindent}{0pt}
+\setlist[itemize]{leftmargin=1.4em, itemsep=2pt, topsep=3pt}
+\setlist[enumerate]{leftmargin=1.6em, itemsep=2pt, topsep=3pt}
+
+\begin{document}
+
+\begin{tcolorbox}[colback=navy, colframe=navy, coltext=white, arc=4pt, boxrule=0pt, top=11pt, bottom=11pt, left=14pt, right=14pt]
+    {\small\texttt{ACCADEMIA LEARN --- CORSO UNIVERSITARIO: 01 DOCKER}}\\[0.25cm]
+    {\LARGE\bfseries Lezione 11: Modulo 10: Catalogo Microservizi SysAdmin su Docker (Parte II) --- Observability, Identità, Sicurezza, Rete \& Ops}\\[0.25cm]
+    {\small\textcolor{cyan!70!white}{Dispensa Accademica \LaTeX/PDF $\bullet$ Sorgente: \texttt{docs/10\_Catalogo\_Microservizi\_SysAdmin\_Observability\_IAM\_Security\_Ops.md}}}
+\end{tcolorbox}
+
+\tableofcontents
+\vspace{0.35cm}
+
+\begin{profbox}{Nota Accademica}
+\textbf{Obiettivo del System Administrator}: Completare la cassetta degli attrezzi del SysAdmin su Docker padroneggiando lo \textbf{Stack Observability} (metriche, log, uptime), i \textbf{Servizi di Sicurezza, Identità e Rete} (Vault, Keycloak, WireGuard, CoreDNS, Docker Socket Proxy) e i \textbf{Servizi di Gestione, Registry e Backup}.
+\end{profbox}
+
+\section{4. Famiglia 4: Observability Stack (Metriche, Log, Uptime \& Alerting)}
+
+Un SysAdmin non aspetta che un cliente chiami per sapere che il server è lento o il disco è pieno: fa girare uno stack di osservabilità leggero in container dedicati:
+
+\par\vspace{4pt}
+{\footnotesize
+\begin{tabularx}{\textwidth}{>{\raggedright\arraybackslash}p{0.20\textwidth} >{\raggedright\arraybackslash}p{0.22\textwidth} >{\raggedright\arraybackslash}p{0.24\textwidth} >{\raggedright\arraybackslash}X}
+\toprule
+\textbf{Microservizio} & \textbf{Immagine Ufficiale} & \textbf{Porta} & \textbf{Ruolo Preciso nello Stack} \\
+\midrule
+\textbf{Prometheus} & \texttt{prom/prometheus:v2.55.0} & \texttt{9090} & Motore \textbf{Time-Series Database (TSDB)} pull-based: interroga periodicamente (\textit{scrape}) gli endpoint \texttt{/metrics} di app, cAdvisor e Node Exporter e valuta le regole di alert. \\
+\textbf{cAdvisor} & \texttt{gcr.io/cadvisor/cadvisor:v0.49.1} & \texttt{8080} & \textbf{Obbligatorio per Docker!} Legge direttamente dai \texttt{cgroups} del kernel Linux CPU, CPU Throttling, Working Set RAM e Network I/O di \textbf{ogni singolo container} sull'host ed espone \texttt{/metrics} per Prometheus! \\
+\textbf{Node Exporter} & \texttt{prom/node-exporter:v1.8.2} & \texttt{9100} & Espone le metriche del \textbf{sistema operativo Host} (Load Average, spazio disco, inode, RAM, errori NIC) verso Prometheus. \\
+\textbf{Grafana} & \texttt{grafana/grafana-oss:11.3.0} & \texttt{3000} & Dashboard visuali e Alerting unificato collegato a Prometheus (metriche) + Loki (log). \\
+\textbf{Grafana Loki + Promtail} & \texttt{grafana/loki:3.2.0} + \texttt{grafana/promtail:3.2.0} & \texttt{3100} & \textbf{Aggregazione Log Leggera} ("Come Prometheus, ma per i log"): indicizza solo le etichette (\texttt{container\_name}, \texttt{service}) invece del testo intero, consumando 10x meno RAM di Elasticsearch! \\
+\textbf{Uptime Kuma} & \texttt{louislam/uptime-kuma:1} & \texttt{3001} & Monitoraggio attivo HTTP/TCP/Ping/DNS/Scadenza Certificati TLS con \textbf{Status Page} pubblica e notifiche su Telegram/Slack/Discord/Email. \\
+\textbf{Dozzle} & \texttt{amir20/dozzle:latest} & \texttt{8080} & \textbf{Real-time Log Viewer ultra-leggero (\textasciitilde{}15 MB RAM)}: interfaccia web istantanea per filtrare e cercare \texttt{docker logs} di tutti i container live senza salvare nulla su disco! \\
+\bottomrule
+\end{tabularx}}
+\par\vspace{4pt}
+\section{5. Famiglia 5: Sicurezza, Identità (IAM), Segreti, DNS \& VPN}
+
+\subsection{5.1 Docker Socket Proxy (\texttt{tecnativa/docker-socket-proxy}) --- \textit{MUST-HAVE Zero-Trust!}}
+
+\begin{itemize}
+  \item \textbf{Il Problema}: Servizi come \textbf{Traefik}, \textbf{Dozzle}, \textbf{Portainer} o \textbf{Homepage} chiedono di montare \texttt{/var/run/docker.sock}. Ma dare accesso diretto al socket Docker equivale a dare **\texttt{root} completo sull'intero server host**!
+  \item \textbf{La Soluzione SysAdmin}: Monti \texttt{/var/run/docker.sock:ro} \textbf{esclusivamente} dentro il container \texttt{docker-socket-proxy} (su una rete \texttt{internal: true}), abilitando \textbf{solo} le API in sola lettura strettamente necessarie (es. \texttt{CONTAINERS=1}, \texttt{NETWORKS=1}, mentre \texttt{POST=0}, \texttt{EXEC=0}, \texttt{SECRETS=0} sono bloccati!). Traefik parla via TCP su \texttt{tcp://socket-proxy:2375} senza mai toccare il socket host!
+\end{itemize}
+
+\subsection{5.2 HashiCorp Vault (\texttt{hashicorp/vault:1.18}, porta \texttt{8200})}
+
+\begin{itemize}
+  \item \textbf{Ruolo}: Cassaforte crittografica centrale per segreti applicativi, generazione di \textbf{credenziali database dinamiche} con TTL di 1 ora (addio password fisse!) e \textbf{Internal PKI} per emettere certificati TLS brevi.
+  \item \textbf{Nota Docker}: Richiede \texttt{cap\_add: [IPC\_LOCK]} per impedire al kernel di spostare la memoria di Vault sullo Swap su disco!
+\end{itemize}
+
+\subsection{5.3 Keycloak (\texttt{quay.io/keycloak/keycloak:26.0}, porta \texttt{8080})}
+
+\begin{itemize}
+  \item \textbf{Ruolo}: \textbf{Identity Provider (IdP)} open-source enterprise (Red Hat). Fornisce \textbf{Single Sign-On (SSO)}, MFA/WebAuthn, federazione LDAP/Active Directory e protocolli \textbf{OIDC / OAuth 2.0 / SAML 2.0} per tutti i tuoi microservizi interni (inclusi Grafana, MinIO, Portainer!).
+\end{itemize}
+
+\subsection{5.4 DNS Interno (\texttt{coredns/coredns} o \texttt{pihole/pihole}, porta \texttt{53} UDP/TCP)}
+
+\begin{itemize}
+  \item \textbf{Ruolo}: Risoluzione DNS privata (\textbf{Split-Horizon DNS}, es. \texttt{*.internal.corp} \$\textbackslash{}rightarrow\$ IP del tuo server Reverse Proxy) e blocco domini malevoli/tracker per la tua LAN o VPN.
+\end{itemize}
+
+\subsection{5.5 WireGuard VPN (\texttt{ghcr.io/wg-easy/wg-easy} o \texttt{lscr.io/linuxserver/wireguard}, porta \texttt{51820/udp})}
+
+\begin{itemize}
+  \item \textbf{Ruolo}: Crea una VPN crittografata moderna nel kernel Linux (velocissima, \textasciitilde{}4.000 righe di codice!) per accedere alle tue dashboard SysAdmin (Grafana, Portainer, SSH, Database) \textbf{senza esporre mai nessuna porta amministrativa su Internet!}
+  \item \textbf{Nota Docker}: Richiede \texttt{cap\_add: [NET\_ADMIN, SYS\_MODULE]} e \texttt{sysctls: [net.ipv4.ip\_forward=1]}.
+\end{itemize}
+
+\section{6. Famiglia 6: DevOps, Container Registry, Backup \& Testing}
+
+\par\vspace{4pt}
+{\footnotesize
+\begin{tabularx}{\textwidth}{>{\raggedright\arraybackslash}p{0.20\textwidth} >{\raggedright\arraybackslash}p{0.22\textwidth} >{\raggedright\arraybackslash}p{0.24\textwidth} >{\raggedright\arraybackslash}X}
+\toprule
+\textbf{Microservizio} & \textbf{Immagine} & \textbf{Porta} & \textbf{Uso Quotidiano da SysAdmin} \\
+\midrule
+\textbf{Private Docker Registry} & \texttt{registry:2} \textit{(o }\textit{Harbor}\textit{ per Enterprise)} & \texttt{5000} & Ospita le tue immagini Docker private aziendali sul tuo server (con autenticazione BasicAuth/TLS o scan CVE integrato in Harbor). \\
+\textbf{Gitea / Forgejo} & \texttt{gitea/gitea:1.22} & \texttt{3000}, \texttt{2222} & Server Git self-hosted leggerissimo (\textasciitilde{}100 MB RAM) con \textbf{Container Registry OCI integrato} e CI/CD Runner compatibile con GitHub Actions! \\
+\textbf{Portainer CE / Dockge} & \texttt{portainer/portainer-ce} / \texttt{louislam/dockge} & \texttt{9443} / \texttt{5001} & UI di controllo per ispezionare stack Compose, volumi, reti ed eseguire manutenzioni rapide. \\
+**Backup Sidecar (\texttt{restic} / \texttt{postgres-backup-local})** & \texttt{prodrigestivill/postgres-backup-local} & --- & Container dedicato che esegue automaticamente \texttt{pg\_dump} schedulati con rotazione giornaliera/settimanale/mensile (e push cifrato verso S3/MinIO!). \\
+\textbf{Mailpit} & \texttt{axllent/mailpit:latest} & \texttt{1025} (SMTP), \texttt{8025} (UI) & Finto server SMTP per Dev/Staging: cattura tutte le email inviate dalle tue app e te le mostra in una webmail locale senza inviare mai email reali ai clienti per errore! \\
+\bottomrule
+\end{tabularx}}
+\par\vspace{4pt}
+\section{ Metti Subito in Pratica questi Microservizi!}
+
+\begin{enumerate}
+  \item  \textbf{Lab 05 --- Edge Stack Zero-Trust: Traefik v3 + Docker Socket Proxy + Dozzle}
+  \item  \textbf{Lab 06 --- Observability Stack Completo: Prometheus + cAdvisor + Grafana}
+\end{enumerate}
+
+
+\end{document}

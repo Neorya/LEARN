@@ -1,0 +1,236 @@
+\documentclass[11pt,a4paper]{article}
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage[italian]{babel}
+\usepackage{lmodern}
+\usepackage[margin=2.0cm, headheight=15pt]{geometry}
+\usepackage{xcolor}
+\usepackage[most]{tcolorbox}
+\usepackage{listings}
+\usepackage{fancyhdr}
+\usepackage{hyperref}
+\usepackage{booktabs}
+\usepackage{tabularx}
+\usepackage{array}
+\usepackage{enumitem}
+
+\definecolor{navy}{HTML}{0F172A}
+\definecolor{academicblue}{HTML}{1D4ED8}
+\definecolor{tealaccent}{HTML}{0F766E}
+\definecolor{warmorange}{HTML}{C2410C}
+\definecolor{dangerred}{HTML}{B91C1C}
+\definecolor{slate}{HTML}{334155}
+\definecolor{codebg}{HTML}{F8FAFC}
+\definecolor{bluebg}{HTML}{EFF6FF}
+\definecolor{tealbg}{HTML}{F0FDFA}
+\definecolor{warnbg}{HTML}{FFF7ED}
+\definecolor{redbg}{HTML}{FEF2F2}
+
+\hypersetup{colorlinks=true, linkcolor=academicblue, urlcolor=tealaccent}
+\lstset{
+    basicstyle=\ttfamily\footnotesize,
+    backgroundcolor=\color{codebg},
+    frame=single,
+    rulecolor=\color{slate!30},
+    breaklines=true,
+    columns=fullflexible,
+    keepspaces=true,
+    xleftmargin=4pt,
+    xrightmargin=4pt
+}
+
+\pagestyle{fancy}\fancyhf{}
+\fancyhead[L]{\textcolor{slate}{\small\textbf{AWS SYSOPS SOA C02 --- Lezione 06}}}
+\fancyhead[R]{\textcolor{slate}{\small 99 --- Deep Dive Tecnico, Matrici Decisionali e Playbook ...}}
+\fancyfoot[C]{\textcolor{slate}{\small Accademia LEARN --- Pagina \thepage}}
+\renewcommand{\headrulewidth}{0.4pt}
+
+\newtcolorbox{defbox}[1]{colback=bluebg, colframe=academicblue, fonttitle=\bfseries, title={#1}, arc=3pt, boxrule=0.8pt, breakable}
+\newtcolorbox{profbox}[1]{colback=tealbg, colframe=tealaccent, fonttitle=\bfseries, title={#1}, arc=3pt, boxrule=0.8pt, breakable}
+\newtcolorbox{trapbox}[1]{colback=redbg, colframe=dangerred, fonttitle=\bfseries, title={#1}, arc=3pt, boxrule=0.8pt, breakable}
+
+\setlength{\parskip}{0.5em}
+\setlength{\parindent}{0pt}
+\setlist[itemize]{leftmargin=1.4em, itemsep=2pt, topsep=3pt}
+\setlist[enumerate]{leftmargin=1.6em, itemsep=2pt, topsep=3pt}
+
+\begin{document}
+
+\begin{tcolorbox}[colback=navy, colframe=navy, coltext=white, arc=4pt, boxrule=0pt, top=11pt, bottom=11pt, left=14pt, right=14pt]
+    {\small\texttt{ACCADEMIA LEARN --- CORSO UNIVERSITARIO: AWS SYSOPS SOA C02}}\\[0.25cm]
+    {\LARGE\bfseries Lezione 06: 99 --- Deep Dive Tecnico, Matrici Decisionali e Playbook d'Esame (SOA-C02)}\\[0.25cm]
+    {\small\textcolor{cyan!70!white}{Dispensa Accademica \LaTeX/PDF $\bullet$ Sorgente: \texttt{docs/99\_DEEP\_DIVE\_TECNICO\_E\_SCENARI\_ESAME.md}}}
+\end{tcolorbox}
+
+\tableofcontents
+\vspace{0.35cm}
+
+\begin{profbox}{Nota Accademica}
+Guida di riferimento avanzata ad altissima densità tecnica pensata per risolvere le domande più difficili, i casi di troubleshooting multi-servizio e gli edge-case dell'esame \textbf{AWS Certified SysOps Administrator --- Associate (SOA-C02)}.
+\end{profbox}
+
+\section{1. Architettura End-to-End dell'Osservabilità e Auto-Remediation}
+
+\begin{lstlisting}
+ +------------------+     +------------------+     +-----------------------+
+ | EC2 / ASG Fleet  |     | AWS Config Rules |     | GuardDuty / Inspector |
+ | (CW Agent + SSM) |     | (Change/Periodic)|     | / AWS Health          |
+ +--------+---------+     +--------+---------+     +-----------+-----------+
+          |                        |                           |
+          v                        |                           |
+ +------------------+              |                           |
+ | CloudWatch Logs  |              +-------------+-------------+
+ | & Custom Metrics |                            |
+ +--------+---------+                            v
+          | (Metric Filter /            +--------------------+
+          |  High-Res Metric)           | Amazon EventBridge |
+          v                             | (Event Pattern)    |
+ +------------------+                   +----+---------+-----+
+ | CloudWatch Alarm |                        |         |
+ | (o Composite)    |------------------------+         |
+ +--------+---------+                                  |
+          | (Azioni Dirette)                           v
+          +--> EC2 Recover (System Check)     +------------------+
+          +--> EC2 Reboot  (Instance Check)   | SSM Automation / |
+          +--> ASG Scale   / SNS / OpsItem    | AWS Lambda       |
+                                              +--------+---------+
+                                                       |
+                                                       v
+                                              [Self-Healing / Audit]
+                                              (Revoca SG, Quarantena,
+                                               Snapshot EBS, Patching)
+\end{lstlisting}
+
+\section{2. Matrici Decisionali "Quando Usare X vs Y" (Tutte le Coppie Critiche)}
+
+\subsection{2.1 Systems Manager: Run Command vs State Manager vs Automation vs Patch Manager}
+
+\par\vspace{4pt}
+{\footnotesize
+\begin{tabularx}{\textwidth}{>{\raggedright\arraybackslash}p{0.16\textwidth} >{\raggedright\arraybackslash}X >{\raggedright\arraybackslash}X >{\raggedright\arraybackslash}X >{\raggedright\arraybackslash}X}
+\toprule
+\textbf{Caratteristica} & \textbf{\textbf{Run Command}} & \textbf{\textbf{State Manager}} & \textbf{\textbf{SSM Automation}} & \textbf{\textbf{Patch Manager}} \\
+\midrule
+\textbf{Scopo principale} & Esecuzione \textit{ad-hoc} / one-shot di script su flotte EC2 & Mantenimento continuo dello stato desiderato (anti-drift OS) & Workflow/Runbook multi-step su \textbf{risorse AWS} (anche EC2 spente, S3, SG, RDS) & Patching OS/app basato su \textbf{Patch Baselines} e \textbf{Patch Groups} \\
+\textbf{Richiede SSM Agent attivo?} & Sì & Sì & Solo per step \texttt{aws:runCommand}; \textbf{No} per API AWS & Sì \\
+**Rate Control (\texttt{MaxConcurrency}/\texttt{MaxErrors})** & Sì & Sì & Sì & Sì (via Maintenance Window) \\
+\textbf{Caso tipico d'esame} & "Carica log su S3 durante Termination Lifecycle Hook" & "Assicura che il CloudWatch Agent sia sempre aggiornato ogni 24h" & "Auto-remediation AWS Config per chiudere porta 22 o fare AMI baking" & "Applica patch critiche approvate da 7 giorni ogni domenica 02:00" \\
+\bottomrule
+\end{tabularx}}
+\par\vspace{4pt}
+\subsection{2.2 Sicurezza e Audit: CloudTrail vs AWS Config vs GuardDuty vs Inspector vs Security Hub}
+
+\par\vspace{4pt}
+{\footnotesize
+\begin{tabularx}{\textwidth}{>{\raggedright\arraybackslash}p{0.24\textwidth} >{\raggedright\arraybackslash}p{0.28\textwidth} >{\raggedright\arraybackslash}X}
+\toprule
+\textbf{Domanda d'Esame ("Chi / Cosa / Come?")} & \textbf{Servizio Esatto} & \textbf{Note / Edge-Case} \\
+\midrule
+**"CHI ha chiamato \texttt{DeleteBucket} ieri alle 14:20?"** & \textbf{AWS CloudTrail} & Management Events (90g gratis in Event History); per \texttt{s3:GetObject} servono \textbf{Data Events} \\
+\textbf{"COM'ERA configurato il Security Group martedì scorso e se oggi è conforme?"} & \textbf{AWS Config} & Cronologia configurazioni (Configuration Timeline) + Rules + Auto-Remediation SSM \\
+\textbf{"Un'istanza EC2 sta facendo crypto-mining o comunicando con un IP C2?"} & \textbf{Amazon GuardDuty} & Analisi ML di CloudTrail, VPC Flow Logs, DNS Logs, S3 Data Events, EBS Malware (zero agent!) \\
+\textbf{"Quali pacchetti Linux/Windows o immagini ECR hanno vulnerabilità CVE note?"} & \textbf{Amazon Inspector} & Usa \textbf{SSM Agent} su EC2 + scansione continua ECR e Lambda + Network Reachability \\
+\textbf{"Voglio un unico cruscotto multi-account con punteggio CIS / PCI-DSS"} & \textbf{AWS Security Hub} & Aggrega GuardDuty, Inspector, Macie, Config, IAM Access Analyzer \\
+\textbf{"Quali bucket S3 o KMS key sono condivisi pubblicamente o con account esterni?"} & \textbf{IAM Access Analyzer} & Analisi matematica delle Resource Policies + generazione policy least-privilege da CloudTrail \\
+\bottomrule
+\end{tabularx}}
+\par\vspace{4pt}
+\subsection{2.3 Rete: VPC Reachability Analyzer vs Flow Logs vs Traffic Mirroring vs Network Access Analyzer}
+
+\par\vspace{4pt}
+{\footnotesize
+\begin{tabularx}{\textwidth}{>{\raggedright\arraybackslash}p{0.20\textwidth} >{\raggedright\arraybackslash}p{0.22\textwidth} >{\raggedright\arraybackslash}p{0.24\textwidth} >{\raggedright\arraybackslash}X}
+\toprule
+\textbf{Strumento} & \textbf{Invia Traffico Live?} & \textbf{Livello di Analisi} & \textbf{Quando Sceglierlo all'Esame} \\
+\midrule
+\textbf{VPC Reachability Analyzer} & \textbf{No} (statico) & Control Plane (Route Table, SG, NACL, TGW, Endpoints) & "Trova quale SG/NACL/Rotta blocca EC2$\rightarrow$RDS \textbf{senza generare pacchetti}" \\
+\textbf{VPC Flow Logs} & Passivo (metadati L3/L4) & Header IP/Porta + \texttt{ACCEPT}/\texttt{REJECT} & "Diagnostica NACL stateless (\texttt{ACCEPT} in / \texttt{REJECT} out) o audit traffico storico" \\
+\textbf{VPC Traffic Mirroring} & Sì (clona payload L2--L7) & Deep Packet Inspection (IDS/IPS) & "Ispeziona il \textbf{contenuto completo dei pacchetti} con Suricata/Zeek" \\
+\textbf{VPC Network Access Analyzer} & \textbf{No} (statico) & Audit compliance percorsi di rete VPC & "Verifica che \textbf{nessuna} risorsa in subnet DB sia raggiungibile da un IGW" \\
+\bottomrule
+\end{tabularx}}
+\par\vspace{4pt}
+\subsection{2.4 Ottimizzazione Costi \& Governance FinOps}
+
+\par\vspace{4pt}
+{\footnotesize
+\begin{tabularx}{\textwidth}{>{\raggedright\arraybackslash}p{0.24\textwidth} >{\raggedright\arraybackslash}p{0.28\textwidth} >{\raggedright\arraybackslash}X}
+\toprule
+\textbf{Esigenza FinOps} & \textbf{Servizio Esatto} & \textbf{Dettaglio Chiave} \\
+\midrule
+Bloccare automaticamente il lancio di nuove EC2 se il budget supera il 100\% & \textbf{AWS Budgets Actions} & Applica IAM Policy \texttt{Deny}, SCP o ferma istanze EC2/RDS \\
+Rilevare automaticamente picchi imprevisti di spesa (es. loop Lambda) via ML & \textbf{AWS Cost Anomaly Detection} & Nessuna soglia statica da indovinare; alert giornalieri/immediati SNS \\
+Rightsizing EC2/EBS/Lambda con utilizzo \textbf{RAM} incluso & \textbf{AWS Compute Optimizer} + \textbf{CW Unified Agent} & Senza CW Agent, Compute Optimizer non vede la RAM! \\
+Visualizzare spesa per team/progetto e forecast a 12 mesi & \textbf{AWS Cost Explorer} + \textbf{Cost Allocation Tags} & I Cost Allocation Tags vanno \textbf{attivati manualmente} nella console Billing (e non sono retroattivi!) \\
+Identificare EIP inutilizzati, EBS unattached, LB idle e Service Quotas > 80\% & \textbf{AWS Trusted Advisor} & Controlli completi richiedono Business/Enterprise Support; per le quote integrare con \textbf{Service Quotas} \\
+\bottomrule
+\end{tabularx}}
+\par\vspace{4pt}
+\section{3. Playbook di Troubleshooting Passo-Passo (Scenari ad Alta Frequenza)}
+
+\subsection{Playbook A --- CloudFormation Bloccato (\texttt{UPDATE\_ROLLBACK\_FAILED} / \texttt{DELETE\_FAILED})}
+
+\begin{enumerate}
+  \item **Caso \texttt{DELETE\_FAILED} su S3 Bucket*\textit{: - }Causa\textit{: Il bucket contiene oggetti o versioni nascoste / Delete Markers. - }Fix*: Svuotare tutte le versioni (via S3 Empty / CLI \texttt{list-object-versions} + \texttt{delete-objects}), poi rilanciare \texttt{delete-stack}. In alternativa usare \texttt{--retain-resources <LogicalId>} al secondo tentativo di \texttt{delete-stack}.
+  \item **Caso \texttt{DELETE\_FAILED} su Security Group o VPC*\textit{: - }Causa\textit{: Esiste un ENI orfano (es. Lambda in VPC o risorsa creata fuori stack) che referenzia ancora il Security Group. - }Fix*: \texttt{aws ec2 describe-network-interfaces --filters Name=group-id,Values=<sg-id>}, rimuovere la dipendenza, ripetere \texttt{delete-stack}.
+  \item **Caso \texttt{UPDATE\_ROLLBACK\_FAILED}*\textit{: - }Causa\textit{: Una risorsa è stata modificata o cancellata manualmente fuori da CloudFormation, quindi il rollback non riesce a ripristinarla allo stato precedente. - }Fix*: \texttt{aws cloudformation continue-update-rollback --stack-name <name> --resources-to-skip <LogicalResourceId>}.
+  \item **Caso \texttt{Export ... cannot be deleted as it is in use by ...}*\textit{: - }Causa*: Un altro stack importa quel valore tramite \texttt{Fn::ImportValue}. - \textit{Fix}: Rimuovere prima l'import dallo stack consumer, poi aggiornare/eliminare lo stack esportatore.
+\end{enumerate}
+
+\subsection{Playbook B --- ALB Restituisce 502 / 503 / 504 in Produzione}
+
+\begin{lstlisting}
+Errore ALB rilevato
+  |
+  +---> HTTP 503 (Service Unavailable)
+  |       1. Controlla Target Group -> Registered Targets (tutti Unhealthy o 0 target?)
+  |       2. Verifica Health Check Path (/health -> risponde 200 OK?), Porta e Timeout
+  |       3. Verifica SG del Target: consente traffico dalla sorgente = SG dell'ALB?
+  |       4. Verifica NACL della subnet dei Target (Inbound porta app + Outbound 1024-65535)
+  |
+  +---> HTTP 504 (Gateway Timeout)
+  |       1. Backend lento > ALB Idle Timeout (default 60s) -> controlla TargetResponseTime
+  |       2. Verifica se SG/NACL blocca silenziosamente (DROP) i pacchetti tra ALB e Target
+  |       3. Fix: ottimizza query DB/app oppure aumenta ALB Idle Timeout (fino a 4000s)
+  |
+  +---> HTTP 502 (Bad Gateway)
+          1. Risposta HTTP malformata o header > 16 KB dal backend
+          2. Race condition Keep-Alive: imposta keepalive_timeout del backend > ALB Idle Timeout (es. ...
+          3. Errore TLS/certificato se Target Group e HTTPS
+\end{lstlisting}
+
+\subsection{Playbook C --- Storage \& Compute Throttling (EC2 T3, EBS gp2, EFS, RDS)}
+
+\begin{enumerate}
+  \item **EC2 \texttt{t3.*} lenta dopo 2 ore di carico**: - Controlla \texttt{CPUCreditBalance} (sceso a 0) e \texttt{CPUSurplusCreditBalance}. - Soluzione immediata: \texttt{modify-instance-credit-specification} $\rightarrow$ \texttt{unlimited} (attenzione ai costi extra se il carico resta stabilmente sopra baseline!). - Soluzione strutturale: migra a istanza non-burstable (\texttt{m6i}, \texttt{c6i}, \texttt{r6i}).
+  \item **EBS \texttt{gp2} con latenza improvvisa*\textit{: - }Internals*: \texttt{gp2} fornisce 3 IOPS/GB (min 100 IOPS, max 16.000 IOPS) + bucket burst da 5,4 milioni di crediti I/O fino a 3.000 IOPS per volumi < 1 TB. Quando \texttt{BurstBalance} scende a 0, il volume crolla alla baseline! - \textit{Fix zero-downtime}: \texttt{aws ec2 modify-volume --volume-type gp3} (3.000 IOPS e 125 MB/s di baseline \textbf{gratuiti} per qualsiasi dimensione, senza dipendere dal burst!).
+  \item \textbf{EFS lento con carico irregolare}: - \textit{Internals}: In modalità \textit{Bursting Throughput}, la banda dipende dalla dimensione memorizzata; file system piccoli esauriscono \texttt{BurstCreditBalance} rapidamente. - \textit{Fix}: Passa a \textbf{Elastic Throughput} (scala automaticamente con il carico senza capacity planning) o \textbf{Provisioned Throughput}.
+  \item \textbf{RDS CPU al 100\% / Connessioni esaurite}: - Controlla \textbf{RDS Performance Insights} (\texttt{DBLoad} vs vCPU, Top SQL, Wait Events) + \textbf{Enhanced Monitoring} (metriche OS a granularità 1s). - Se \texttt{DatabaseConnections} è saturo (es. da funzioni Lambda) $\rightarrow$ inserisci \textbf{RDS Proxy} (connection pooling + failover fino al 66\% più veloce!).
+\end{enumerate}
+
+\section{4. Edge-Case e Numeri Magici da Ricordare Prima dell'Esame}
+
+\par\vspace{4pt}
+{\footnotesize
+\begin{tabularx}{\textwidth}{>{\raggedright\arraybackslash}p{0.32\textwidth} >{\raggedright\arraybackslash}X}
+\toprule
+\textbf{Servizio} & \textbf{Numero / Limite / Comportamento Critico} \\
+\midrule
+\textbf{CloudWatch Metrics Retention} & \texttt{<60s}: 3 ore \textbackslash{} \\
+\textbf{CloudWatch Logs Retention} & Default: \textbf{Never Expire} (impostare retention esplicita per FinOps!) \\
+\textbf{ASG Lifecycle Hook Timeout} & Default \textbf{3600s (1 ora)}, estendibile via \texttt{record-lifecycle-action-heartbeat} fino a 48 ore (o 100x heartbeat) \\
+\textbf{RDS Automated Backups} & Retention \textbf{1--35 giorni} (\texttt{0} disabilita PITR e Read Replicas); log su S3 ogni \textbf{5 minuti} \\
+\textbf{DynamoDB PITR} & Ultimi \textbf{35 giorni} con granularità al \textbf{secondo} (ripristina sempre in una \textbf{nuova tabella}) \\
+\textbf{S3 Replication Time Control (RTC)} & SLA \textbf{99,99\% entro 15 minuti}; non replica oggetti già esistenti (usa \textbf{S3 Batch Replication}) \\
+\textbf{KMS Key Deletion} & Waiting period obbligatorio \textbf{7--30 giorni} (default 30); impossibile cancellare istantaneamente \\
+\textbf{AWS Backup Vault Lock} & Compliance Mode diventa irrevocabile dopo il cooling-off period (\texttt{--changeable-for-days} \textbf{min 3 giorni}) \\
+**EBS \texttt{modify-volume} Cooldown** & \textbf{6 ore} tra una modifica e la successiva sullo stesso volume \\
+\textbf{ACM Certificati} & Rinnovo automatico solo per certificati \textbf{emessi da ACM} (con CNAME DNS mantenuto); i certificati \textbf{importati} richiedono monitoraggio su \texttt{DaysToExpiry} \\
+\textbf{VPC Flow Logs} & Non catturano traffico verso \texttt{169.254.169.254} (IMDS), \texttt{169.254.169.123} (Amazon Time Sync), DNS Amazon \texttt{.2} e traffico DHCP \\
+\textbf{Route 53 Alias vs CNAME} & Al \textbf{Zone Apex} (\texttt{esempio.it}) si può usare solo \textbf{Alias} (mai CNAME); Alias verso risorse AWS è gratuito \\
+\textbf{CloudFront Invalidations} & Prime \textbf{1.000 path/mese gratuite}; wildcard \texttt{/*} conta come 1 singolo path \\
+\bottomrule
+\end{tabularx}}
+\par\vspace{4pt}
+
+\end{document}
