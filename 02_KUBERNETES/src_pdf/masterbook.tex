@@ -1,0 +1,261 @@
+\documentclass[11pt,a4paper]{report}
+
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage{lmodern}
+\usepackage[margin=2.2cm, headheight=15pt]{geometry}
+\usepackage{xcolor}
+\usepackage{tikz}
+\usetikzlibrary{arrows.meta, positioning, shapes.geometric, fit, backgrounds}
+\usepackage[most]{tcolorbox}
+\usepackage{listings}
+\usepackage{fancyhdr}
+\usepackage{hyperref}
+\usepackage{array}
+
+\definecolor{k8sblue}{HTML}{326CE5}
+\definecolor{k8scyan}{HTML}{0284C7}
+\definecolor{darkblue}{HTML}{0F172A}
+\definecolor{slate}{HTML}{334155}
+\definecolor{lightbg}{HTML}{F8FAFC}
+\definecolor{warnorange}{HTML}{D97706}
+\definecolor{warnbg}{HTML}{FFFBEB}
+\definecolor{secgreen}{HTML}{059669}
+\definecolor{secbg}{HTML}{ECFDF5}
+\definecolor{dangerred}{HTML}{DC2626}
+\definecolor{dangerbg}{HTML}{FEF2F2}
+
+\hypersetup{
+    colorlinks=true,
+    linkcolor=k8sblue,
+    urlcolor=k8scyan,
+    pdftitle={Kubernetes per System Designer - Masterbook Completo},
+    pdfauthor={LEARN\_VIRTUALIZATION}
+}
+
+\pagestyle{fancy}
+\fancyhf{}
+\fancyhead[L]{\textcolor{slate}{\small\textbf{Kubernetes \& Cloud-Native System Design Masterbook}}}
+\fancyhead[R]{\textcolor{slate}{\small\nouppercase{\leftmark}}}
+\fancyfoot[C]{\textcolor{slate}{\small Pagina \thepage}}
+\renewcommand{\headrulewidth}{0.4pt}
+
+\newtcolorbox{sysdesign}[1]{
+    colback=lightbg, colframe=k8sblue, fonttitle=\bfseries,
+    title={Lente del System Designer: #1}, arc=3pt, boxrule=0.8pt
+}
+\newtcolorbox{warningbox}[1]{
+    colback=warnbg, colframe=warnorange, fonttitle=\bfseries,
+    title={Attenzione in Produzione / Trade-off: #1}, arc=3pt, boxrule=0.8pt
+}
+\newtcolorbox{securitybox}[1]{
+    colback=secbg, colframe=secgreen, fonttitle=\bfseries,
+    title={Best Practice Architetturale \& Security: #1}, arc=3pt, boxrule=0.8pt
+}
+\newtcolorbox{antipattern}[1]{
+    colback=dangerbg, colframe=dangerred, fonttitle=\bfseries,
+    title={Anti-Pattern Architetturale: #1}, arc=3pt, boxrule=0.8pt
+}
+
+\lstset{
+    backgroundcolor=\color{lightbg},
+    basicstyle=\ttfamily\small\color{darkblue},
+    breaklines=true, frame=single, rulecolor=\color{k8sblue!40},
+    keywordstyle=\bfseries\color{k8sblue},
+    commentstyle=\itshape\color{slate!80},
+    showstringspaces=false, tabsize=2
+}
+
+\setlength{\parskip}{0.55em}
+\setlength{\parindent}{0pt}
+
+\begin{document}
+
+% COVER PAGE
+\begin{titlepage}
+    \pagecolor{darkblue}
+    \color{white}
+    \vspace*{1.5cm}
+    \begin{center}
+        {\large\texttt{CORSO DI INGEGNERIA CLOUD-NATIVE \& DISTRIBUTED SYSTEMS}}\\[0.6cm]
+        \rule{\textwidth}{1.5pt}\\[0.8cm]
+        {\Huge\bfseries KUBERNETES PER\\[0.3cm] SYSTEM DESIGNER}\\[0.6cm]
+        {\Large\textcolor{k8scyan}{Control Plane Internals (etcd/Raft), Pod Design, CNI Networking,\\Storage CSI, Autoscaling (HPA/KEDA), Zero-Trust Security \& GitOps}}\\[0.8cm]
+        \rule{\textwidth}{1.5pt}\\[1.5cm]
+
+        \begin{tikzpicture}[
+            node distance=0.8cm and 1.1cm,
+            box/.style={rectangle, rounded corners=4pt, draw=k8scyan, fill=slate!60!black, text=white, minimum width=3.5cm, minimum height=1.1cm, align=center, font=\small\bfseries},
+            cp/.style={rectangle, rounded corners=4pt, draw=secgreen, fill=secgreen!25!black, text=white, minimum width=11.5cm, minimum height=1.2cm, align=center, font=\small\bfseries},
+            arr/.style={-{Stealth[length=2.5mm]}, thick, color=k8scyan}
+        ]
+            \node[cp] (ctrl) {Control Plane: kube-apiserver | etcd (Raft Consensus) | kube-scheduler | controller-manager};
+            \node[box, below left=1.0cm and -3.6cm of ctrl] (n1) {Worker Node 1\\{\footnotesize kubelet + Cilium eBPF}};
+            \node[box, below=1.0cm of ctrl] (n2) {Worker Node 2\\{\footnotesize Pod QoS Guaranteed}};
+            \node[box, below right=1.0cm and -3.6cm of ctrl] (n3) {Worker Node 3\\{\footnotesize StatefulSet + CSI}};
+            \draw[arr] (ctrl.south) -- (n1.north);
+            \draw[arr] (ctrl.south) -- (n2.north);
+            \draw[arr] (ctrl.south) -- (n3.north);
+        \end{tikzpicture}
+
+        \vfill
+        \begin{tcolorbox}[colback=slate!40!black, colframe=k8scyan, width=0.92\textwidth, arc=4pt]
+            \color{white}\small
+            \textbf{Struttura del Manuale:}
+            \begin{itemize}
+                \item \textbf{Cap. 0}: Comandi \texttt{kubectl} Essenziali, Approccio Dichiarativo e Anatomia YAML.
+                \item \textbf{Cap. 1}: Architettura Control Plane (\texttt{kube-apiserver}, \texttt{etcd} Raft, \texttt{scheduler}) e Reconciliation Loop.
+                \item \textbf{Cap. 2}: Pod Sandbox (container \texttt{pause}), Startup/Liveness/Readiness Probes e Workload Controllers.
+                \item \textbf{Cap. 3}: Modello di Rete CNI (IP-per-Pod), Services (\texttt{ClusterIP}, \texttt{Headless}), CoreDNS, Ingress \& Gateway API.
+                \item \textbf{Cap. 4}: \texttt{ConfigMap}, \texttt{Secret}, Architettura Storage CSI (\texttt{PVC}/\texttt{PV}/\texttt{StorageClass}) e \texttt{StatefulSets}.
+                \item \textbf{Cap. 5}: Resource \texttt{requests} vs \texttt{limits}, Classi QoS, Affinity/Topology Spread e Autoscaling (HPA/KEDA/Karpenter).
+                \item \textbf{Cap. 6}: Security Hardening: RBAC, Pod Security Standards (\texttt{Restricted}) e \texttt{NetworkPolicy} Zero-Trust.
+                \item \textbf{Cap. 7}: \texttt{PodDisruptionBudget} (PDB), Pattern Operator/CRD, GitOps (ArgoCD) e 3 System Design Case Studies.
+            \end{itemize}
+        \end{tcolorbox}
+    \end{center}
+\end{titlepage}
+\nopagecolor
+\color{black}
+
+\tableofcontents
+\newpage
+
+\chapter*{Capitolo 0: Comandi \texttt{kubectl} e Anatomia dei Manifest YAML}
+\addcontentsline{toc}{chapter}{Capitolo 0: Comandi kubectl e Anatomia YAML}
+\markboth{Capitolo 0: Comandi kubectl e YAML}{Capitolo 0: Comandi kubectl e YAML}
+
+\begin{sysdesign}{Paradigma Dichiarativo (Desired State vs Current State)}
+In Kubernetes non ordini azioni imperative (``avvia un container''): invii all'API Server un manifesto YAML che dichiara lo \textbf{Stato Desiderato} (\texttt{kubectl apply -f}). I controller di Kubernetes eseguono un ciclo continuo di riconciliazione per portare lo \textbf{Stato Attuale} a coincidere con lo Stato Desiderato.
+\end{sysdesign}
+
+\section*{I 4 Campi Obbligatori di Ogni Oggetto YAML Kubernetes}
+Ogni manifesto YAML inizia sempre con:
+\begin{enumerate}
+    \item \textbf{\texttt{apiVersion}}: Gruppo e versione API (es. \texttt{v1}, \texttt{apps/v1}, \texttt{networking.k8s.io/v1}).
+    \item \textbf{\texttt{kind}}: Tipo di risorsa (\texttt{Pod}, \texttt{Deployment}, \texttt{StatefulSet}, \texttt{Service}, \texttt{NetworkPolicy}).
+    \item \textbf{\texttt{metadata}}: \texttt{name}, \texttt{namespace}, \texttt{labels} (usate dai \texttt{selector}) e \texttt{annotations}.
+    \item \textbf{\texttt{spec}}: Lo stato desiderato della risorsa.
+\end{enumerate}
+
+\begin{center}
+\renewcommand{\arraystretch}{1.25}
+\begin{tabular}{|p{5.5cm}|p{9.7cm}|}
+\hline
+\textbf{Comando \texttt{kubectl}} & \textbf{Funzione Operativa e di Debugging} \\
+\hline
+\texttt{kubectl apply -f <dir/file>} & Crea o aggiorna in modo idempotente le risorse dichiarate nel YAML. \\
+\hline
+\texttt{kubectl diff -f <file.yaml>} & Mostra esattamente cosa cambier\`a nel cluster prima di fare \texttt{apply}. \\
+\hline
+\texttt{kubectl get po,svc,deploy -o wide} & Elenca Pod, Services e Deployments con IP interno e Nodo assegnato. \\
+\hline
+\texttt{kubectl describe pod <nome>} & Mostra tutti i dettagli e la tabella \textbf{\texttt{Events}} (vitale per \texttt{Pending}/\texttt{Failed}). \\
+\hline
+\texttt{kubectl logs -f <pod> [--previous]} & Stampa i log live (con \texttt{--previous} mostra i log del container prima del crash!). \\
+\hline
+\texttt{kubectl exec -it <pod> -- sh} & Apre una shell interattiva dentro il container del Pod. \\
+\hline
+\texttt{kubectl port-forward svc/<n> 8080:80} & Tunnel sicuro da \texttt{localhost:8080} del tuo PC al Service privato nel cluster. \\
+\hline
+\texttt{kubectl rollout undo deploy/<nome>} & Rollback istantaneo del Deployment alla revisione precedente. \\
+\hline
+\texttt{kubectl explain <risorsa.campo>} & Documentazione ufficiale integrata nella CLI per qualsiasi campo YAML. \\
+\hline
+\end{tabular}
+\end{center}
+
+\chapter{Architettura del Control Plane, Worker Nodes e Reconciliation Loop}
+
+\section{Regola Architetturale Aurea: \texttt{kube-apiserver} come Unico Hub}
+Nessun componente di Kubernetes (\texttt{scheduler}, \texttt{controller-manager}, \texttt{kubelet}, \texttt{kube-proxy}) comunica mai direttamente con il database \textbf{\texttt{etcd}} o con gli altri componenti. Tutti comunicano \textbf{esclusivamente con \texttt{kube-apiserver}} tramite HTTPS/gRPC e stream \textbf{\texttt{Watch}} (HTTP/2 push notifications).
+
+\begin{warningbox}{Consenso Raft in \texttt{etcd}: La Regola del Quorum ($\lfloor N/2 \rfloor + 1$)}
+\texttt{etcd} \`e l'unico componente Stateful del Control Plane. Richiede un quorum di maggioranza assoluta per confermare ogni scrittura:
+\begin{itemize}
+    \item \textbf{3 Nodi \texttt{etcd}}: Quorum = 2 (tollera la morte di \textbf{1 nodo}). Standard di produzione su 3 Availability Zones.
+    \item \textbf{5 Nodi \texttt{etcd}}: Quorum = 3 (tollera la morte di \textbf{2 nodi}).
+    \item \textbf{MAI usare un numero pari di nodi (2 o 4)}: un cluster a 2 nodi richiede comunque quorum = 2, quindi se muore 1 solo nodo l'intero cluster si blocca!
+\end{itemize}
+\end{warningbox}
+
+\section{Indipendenza tra Control Plane e Data Plane}
+Se tutti i nodi del Control Plane (\texttt{apiserver}, \texttt{etcd}) vanno offline temporaneamente, \textbf{i Pod applicativi sui Worker Nodes continuano a servire il traffico degli utenti senza interruzioni}, poich\'e i processi sono figli di \texttt{containerd-shim} e le regole di rete (\texttt{IPVS}/\texttt{eBPF}) sono gi\`a programmate nel kernel dei Worker Nodes.
+
+\chapter{Pod Lifecycle, Container \texttt{pause}, Health Probes e Workloads}
+
+\section{Perch\'e esiste il Container \texttt{pause} dentro ogni Pod?}
+Quando il \texttt{kubelet} crea un Pod, avvia per primo il container invisibile \textbf{\texttt{pause}}, che detiene il \textbf{Network Namespace (\texttt{eth0} e \texttt{127.0.0.1})} e l'\textbf{IPC Namespace} del Pod. Tutti i container del Pod (App + Sidecar) condividono i namespace di \texttt{pause}:
+\begin{itemize}
+    \item Comunicano tra loro su \textbf{\texttt{localhost} (\texttt{127.0.0.1})} a latenza zero.
+    \item Se il container dell'app va in crash e viene riavviato, \texttt{pause} resta vivo e \textbf{il Pod non perde il proprio indirizzo IP}.
+\end{itemize}
+
+\section{Le Tre Health Probes e l'Anti-Pattern Mortale della \texttt{livenessProbe}}
+
+\begin{center}
+\renewcommand{\arraystretch}{1.3}
+\begin{tabular}{|p{3.0cm}|p{4.5cm}|p{7.7cm}|}
+\hline
+\textbf{Sonda} & \textbf{Azione se Fallisce} & \textbf{Regola di System Design} \\
+\hline
+\texttt{startupProbe} & Uccide e riavvia il container & Sospende \texttt{liveness} e \texttt{readiness} finch\'e il primo avvio non \`e completato (protegge le app lente a partire). \\
+\hline
+\texttt{livenessProbe} & Uccide e riavvia il container & Verifica solo che il processo non sia in deadlock locale. \textbf{MAI interrogare il DB o servizi esterni nella \texttt{livenessProbe}!} \\
+\hline
+\texttt{readinessProbe} & \textbf{NON riavvia!} Rimuove l'IP dal Service Load Balancer & Isola temporaneamente un Pod sovraccarico o in attesa di una dipendenza senza ucciderlo. \\
+\hline
+\end{tabular}
+\end{center}
+
+\begin{securitybox}{Il Segreto del Zero-Downtime Rollout: Hook \texttt{preStop}}
+Quando un Pod viene terminato, la rimozione del suo IP dalle regole \texttt{iptables}/Ingress dei nodi avviene in parallelo all'invio di \texttt{SIGTERM} e impiega 1--3 secondi. Aggiungi sempre un hook \textbf{\texttt{lifecycle.preStop.exec.command: ["sh", "-c", "sleep 5"]}}: il Pod smette di ricevere nuove connessioni dai Load Balancer \emph{prima} che il processo riceva \texttt{SIGTERM} e chiuda il socket HTTP!
+\end{securitybox}
+
+\chapter{Networking CNI, Services, CoreDNS, Ingress e Gateway API}
+
+\section{Modello IP-per-Pod e Matrice dei \texttt{Services}}
+Grazie ai plugin \textbf{CNI} (\textbf{Cilium eBPF}, \textbf{Calico}), ogni Pod ha un IP unico raggiungibile senza NAT dagli altri Pod. Poich\'e gli IP dei Pod cambiano a ogni deploy, i client parlano sempre con un \textbf{\texttt{Service}}:
+\begin{itemize}
+    \item \textbf{\texttt{ClusterIP}}: IP virtuale interno + DNS \texttt{<svc>.<ns>.svc.cluster.local} per microservizi interni.
+    \item \textbf{\texttt{Headless Service} (\texttt{clusterIP: None})}: Non bilancia su un IP virtuale, ma restituisce i record DNS dei singoli Pod (\texttt{db-0.db-hl}, \texttt{db-1.db-hl}) $\rightarrow$ \textbf{Obbligatorio per gli \texttt{StatefulSet}}.
+    \item \textbf{\texttt{LoadBalancer}} + \textbf{\texttt{Ingress} / \texttt{Gateway API}}: Un unico Load Balancer esterno punta all'Ingress Controller / Gateway L7 (Nginx/Envoy/Cilium) che termina TLS e instrada per Host/Path HTTP verso decine di \texttt{ClusterIP} interni.
+\end{itemize}
+
+\chapter{Configurazione, Storage CSI e Workload Stateful (\texttt{StatefulSet})}
+
+\section{Architettura CSI e \texttt{WaitForFirstConsumer}}
+Attraverso \textbf{CSI}, uno sviluppatore richiede storage creando un \textbf{\texttt{PersistentVolumeClaim} (PVC)} associato a una \textbf{\texttt{StorageClass}}.
+\begin{itemize}
+    \item Imposta sempre \textbf{\texttt{volumeBindingMode: WaitForFirstConsumer}} nella \texttt{StorageClass}: impedisce che il disco cloud venga creato nella Availability Zone \texttt{A} mentre il Pod viene schedulato nella Availability Zone \texttt{B}!
+    \item Imposta \textbf{\texttt{reclaimPolicy: Retain}} per i database di produzione cos\`i l'eliminazione accidentale di un \texttt{PVC} non distrugge il volume fisico.
+    \item Per database enterprise (PostgreSQL, Kafka), combina \texttt{StatefulSet} con un \textbf{Kubernetes Operator} (es. \emph{CloudNativePG}, \emph{Strimzi}) per automatizzare failover, replica e backup WAL su S3.
+\end{itemize}
+
+\chapter{Scheduling, Classi QoS e Autoscaling (HPA, KEDA, Karpenter)}
+
+\section{\texttt{requests} vs \texttt{limits} e le 3 Classi QoS}
+\begin{itemize}
+    \item \textbf{\texttt{requests}}: Usate da \texttt{kube-scheduler} per decidere se un nodo ha abbastanza spazio per ospitare il Pod.
+    \item \textbf{\texttt{limits}}: Applicate dal kernel Linux (\texttt{cgroups v2}): se il Pod supera \texttt{limits.cpu} subisce \textbf{CPU Throttling}; se supera \texttt{limits.memory} viene ucciso dall'OOM Killer (\textbf{\texttt{OOMKilled} / Exit Code 137}).
+    \item \textbf{Classi di Sopravvivenza QoS}:
+    \begin{enumerate}
+        \item \textbf{\texttt{Guaranteed}} (\texttt{requests == limits} per CPU e RAM): Massima priorit\`a, ultimi a essere sacrificati.
+        \item \textbf{\texttt{Burstable}} (\texttt{requests < limits}): Priorit\`a media.
+        \item \textbf{\texttt{BestEffort}} (nessuna request/limit): I primi a essere uccisi non appena il nodo ha bisogno di RAM!
+    \end{enumerate}
+\end{itemize}
+
+\chapter{Security Hardening (RBAC, PSS, NetworkPolicies) \& Produzione}
+
+\begin{securitybox}{Checklist Defense-in-Depth per un Namespace di Produzione}
+\begin{enumerate}
+    \item \textbf{Pod Security Standards}: Applica la label \texttt{pod-security.kubernetes.io/enforce=restricted} sul Namespace.
+    \item \textbf{\texttt{securityContext} del Pod/Container}: \texttt{runAsNonRoot: true}, \texttt{readOnlyRootFilesystem: true}, \texttt{allowPrivilegeEscalation: false}, \texttt{capabilities.drop: ["ALL"]}, \texttt{seccompProfile: RuntimeDefault}.
+    \item \textbf{Disabilita Token API inutili}: \texttt{automountServiceAccountToken: false} su tutti i microservizi che non devono chiamare \texttt{kube-apiserver}.
+    \item \textbf{Zero-Trust Networking}: Applica una \textbf{\texttt{NetworkPolicy} \texttt{default-deny-all}} sul namespace e apri in whitelist solo le coppie \texttt{(Pod Sorgente $\rightarrow$ Pod Destinazione : Porta)} necessarie (ricordando di permettere l'Egress UDP/TCP sulla porta \texttt{53} verso \texttt{kube-system} CoreDNS!).
+    \item \textbf{Alta Affidabilit\`a}: Configura sempre \textbf{\texttt{topologySpreadConstraints}} tra Availability Zones e un \textbf{\texttt{PodDisruptionBudget} (PDB)} per sopravvivere a \texttt{kubectl drain} e manutenzioni dei nodi senza downtime.
+\end{enumerate}
+\end{securitybox}
+
+\end{document}

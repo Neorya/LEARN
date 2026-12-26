@@ -1,0 +1,55 @@
+\documentclass[aspectratio=169,11pt]{beamer}
+\usetheme{Madrid}
+\usepackage[utf8]{inputenc}\usepackage[T1]{fontenc}\usepackage[italian]{babel}
+\usepackage{lmodern}\usepackage{booktabs}\usepackage{xcolor}\usepackage{listings}
+
+\definecolor{navy}{HTML}{0F172A}\definecolor{academicblue}{HTML}{1D4ED8}
+\definecolor{tealaccent}{HTML}{0F766E}\definecolor{warmorange}{HTML}{C2410C}\definecolor{softbg}{HTML}{F1F5F9}
+\setbeamercolor{palette primary}{bg=navy,fg=white}\setbeamercolor{palette secondary}{bg=academicblue,fg=white}
+\setbeamercolor{palette tertiary}{bg=tealaccent,fg=white}\setbeamercolor{structure}{fg=academicblue}
+\setbeamercolor{frametitle}{bg=navy,fg=white}\setbeamercolor{title}{bg=navy,fg=white}
+\setbeamercolor{block title}{bg=academicblue,fg=white}\setbeamercolor{block body}{bg=softbg,fg=black}
+\setbeamercolor{block title example}{bg=tealaccent,fg=white}\setbeamercolor{block title alerted}{bg=warmorange,fg=white}
+\setbeamertemplate{navigation symbols}{}
+\lstset{basicstyle=\ttfamily\footnotesize, backgroundcolor=\color{softbg}, frame=single, rulecolor=\color{navy!25}, breaklines=true}
+
+\title[Linux SysAdmin --- Lez. 09]{Lezione 09: Chrony/PTP, \texttt{logrotate}, Nginx, Cgroups v2 \& NFSv4}
+\subtitle{Corso Universitario di Sistemi Operativi \& Amministrazione Linux / SRE}
+\author[Accademia LEARN]{Cattedra di Sistemi Operativi \& Ingegneria delle Infrastrutture}
+\institute[LEARN]{Allineata a \texttt{06\_LINUX\_SYSADMIN (Mod. 08)} $\bullet$ \texttt{LPIC-2}}
+\date{Anno Accademico 2026/2027}
+
+\begin{document}
+\begin{frame}\titlepage\end{frame}
+
+\begin{frame}{1. Chrony (NTP \emph{Slew} vs \emph{Step}), PTP \& \texttt{logrotate}}
+    \begin{itemize}
+        \item \textbf{Orologio server sempre UTC:} \texttt{chronyc tracking} e \texttt{chronyc sources -v}.
+        \item \textbf{Slew} (graduale, sicuro per DB/\texttt{etcd}) vs \textbf{Step} (solo al boot con \texttt{makestep 1.0 3}).
+        \item \textbf{\texttt{logrotate}:} preferisci \texttt{postrotate} (reload demone $\to$ zero perdita righe e niente \texttt{lsof +L1}) a \texttt{copytruncate}. Testa con \texttt{logrotate -d}.
+    \end{itemize}
+\end{frame}
+
+\begin{frame}{2. Nginx \texttt{epoll}, Upstream Keepalive \& Codici Errore}
+    \begin{block}{Architettura \& Capacit\`a}
+        Event-driven \texttt{epoll()}: \texttt{Max Client $\approx$ (worker\_processes $\times$ worker\_connections) / 2}.\\
+        Usa \texttt{keepalive 64} + \texttt{proxy\_http\_version 1.1} verso upstream per evitare picchi di \texttt{TIME\_WAIT}!
+    \end{block}
+    \begin{itemize}
+        \item \textbf{502:} backend spento/crashato/SELinux $\bullet$ \textbf{504:} timeout backend $\bullet$ \textbf{499:} client chiuso prima della risposta $\bullet$ \textbf{413:} \texttt{client\_max\_body\_size}.
+    \end{itemize}
+\end{frame}
+
+\begin{frame}[fragile]{3. Cgroups v2 (\texttt{/sys/fs/cgroup/}) \& NFSv4 / SMB3}
+    \begin{lstlisting}[language=bash]
+systemd-cgtop                                       # Live CPU/RAM/IO per servizio!
+sudo systemd-run --scope -p CPUQuota=50% -p MemoryMax=256M /usr/local/bin/job.sh
+cat /sys/fs/cgroup/system.slice/nginx.service/cpu.stat       # Controlla nr_throttled!
+cat /sys/fs/cgroup/system.slice/nginx.service/memory.events  # Controlla oom_kill!
+    \end{lstlisting}
+    \begin{exampleblock}{NFSv4 \& Samba SMB3}
+        NFSv4 (TCP 2049): server \texttt{root\_squash,sync}; client \textbf{\texttt{hard,\_netdev,nofail}} sui dati scrivibili.\\
+        SMB3: \texttt{testparm} + mount Linux cifrato con \texttt{vers=3.1.1,seal}.
+    \end{exampleblock}
+\end{frame}
+\end{document}

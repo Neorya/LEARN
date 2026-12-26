@@ -1,0 +1,256 @@
+\documentclass[11pt,a4paper]{article}
+
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage[italian]{babel}
+\usepackage[margin=2.2cm]{geometry}
+\usepackage{booktabs}
+\usepackage{tabularx}
+\usepackage{xcolor}
+\usepackage{enumitem}
+\usepackage{fancyhdr}
+\usepackage{hyperref}
+
+\definecolor{knxgreen}{RGB}{0,132,61}
+\definecolor{knxdark}{RGB}{24,42,58}
+\definecolor{knxgray}{RGB}{244,246,248}
+\definecolor{knxwarn}{RGB}{180,50,40}
+
+\hypersetup{
+  colorlinks=true,
+  linkcolor=knxgreen,
+  urlcolor=knxgreen,
+  pdftitle={KNX Partner - Study Guide Ufficiale},
+  pdfauthor={Corso Certificazione KNX Partner}
+}
+
+\pagestyle{fancy}
+\fancyhf{}
+\fancyhead[L]{\small\textcolor{knxdark}{\textbf{KNX Partner — Building Automation \& Smart Home}}}
+\fancyhead[R]{\small\textcolor{knxgreen}{Study Guide Esame Teorico + ETS6}}
+\fancyfoot[C]{\small Pagina \thepage}
+\renewcommand{\headrulewidth}{0.4pt}
+
+\setlength{\parindent}{0pt}
+\setlength{\parskip}{5pt}
+
+\newcommand{\examtip}[1]{%
+  \vspace{4pt}
+  \noindent\colorbox{knxgray}{%
+    \parbox{\dimexpr\linewidth-2\fboxsep\relax}{%
+      \textcolor{knxwarn}{\textbf{Trappola d'esame:}} #1
+    }%
+  }
+  \vspace{4pt}
+}
+
+\begin{document}
+
+% ==================== TITLE PAGE ====================
+\begin{titlepage}
+  \centering
+  \vspace*{2.0cm}
+  {\color{knxgreen}\rule{\linewidth}{2.5pt}}\\[0.6cm]
+  {\Huge\bfseries\color{knxdark} KNX PARTNER}\\[0.3cm]
+  {\Large\bfseries Building Automation \& Smart Home}\\[0.2cm]
+  {\large\color{knxgreen} KNX Association — Basic Course (ISO/IEC 14543-3)}\\[0.6cm]
+  {\color{knxgreen}\rule{\linewidth}{2.5pt}}\\[1.4cm]
+
+  {\Large\textbf{Study Guide Completa per Esame Teorico e Pratico ETS6}}\\[1.2cm]
+
+  \begin{tabularx}{0.92\linewidth}{lX}
+    \toprule
+    \textbf{Certificazione} & KNX Partner (KNX Basic Course ufficiale) \\
+    \textbf{Ente} & KNX Association cvba (MyKNX + Certified Training Centre) \\
+    \textbf{Prove d'Esame} & Esame Teorico (90 min, $\sim$100 domande) + Esame Pratico ETS6 (90 min) \\
+    \textbf{Passing Score} & 50\% minimo sulla Teoria \textbf{E} 50\% minimo sulla Pratica ETS6 \\
+    \textbf{Validit\`a} & Permanente (iscrizione mondiale su \texttt{knx.org}) \\
+    \bottomrule
+  \end{tabularx}
+
+  \vfill
+  {\small\textbf{Domini Coperti:} Topologia \& Sistema (20\%) $\cdot$ Protocollo TP1 \& DPT (20\%) $\cdot$ Installazione, RF/IP \& KNX Secure (15\%) $\cdot$ Progettazione ETS6 (30\%) $\cdot$ Diagnostica \& Troubleshooting (15\%)}
+\end{titlepage}
+
+\tableofcontents
+\newpage
+
+% ==================== DOMINIO 1 ====================
+\section{Dominio 1 — Argomenti di Sistema \& Topologia KNX (20\%)}
+
+KNX (ISO/IEC 14543-3, EN 50090) \`e un sistema \textbf{decentralizzato peer-to-peer}: nessun controllore centrale \`e richiesto. Su KNX TP1 un unico doppino trasporta alimentazione \textbf{29 V DC} (range valido \textbf{21--30 V DC}) e dati a \textbf{9600 bps}.
+
+\subsection{Gerarchia Topologica e Indirizzi Fisici (\texttt{A.L.D})}
+L'\textbf{Individual Address} (\texttt{A.L.D}, 16 bit: 4 bit Area + 4 bit Linea + 8 bit Dispositivo) identifica univocamente ogni dispositivo per programmazione ETS e diagnostica. Default di fabbrica: \textbf{\texttt{15.15.255}} (\texttt{0xFFFF}).
+
+\begin{table}[h!]
+\centering
+\small
+\begin{tabularx}{\linewidth}{lcccX}
+\toprule
+\textbf{Dispositivo} & \textbf{Indirizzo} & \textbf{Isol. Galv.} & \textbf{Filter Table} & \textbf{Ruolo Principale} \\
+\midrule
+Area Coupler (AC) & \texttt{A.0.0} & S\`i & S\`i & Collega Main Line (\texttt{A.0}) a Backbone (\texttt{0.0}). Decrementa RC. \\
+Line Coupler (LC) & \texttt{A.L.0} & S\`i & S\`i & Collega Linea (\texttt{A.L}) a Main Line (\texttt{A.0}). Decrementa RC. \\
+Line Repeater (LR) & \texttt{A.L.D} ($D>0$) & S\`i & \textbf{No} & Estende segmento TP1 (legacy); non filtra e non decrementa RC. \\
+Segment Coupler (SC) & \texttt{A.L.D} (ETS6) & S\`i & S\`i & Sostituto moderno del Repeater in ETS6 con Filter Table. \\
+KNX IP Router & \texttt{A.L.0} / \texttt{A.0.0} & S\`i & S\`i & Sostituisce Main/Backbone con Ethernet (\texttt{224.0.23.12:3671}). \\
+\bottomrule
+\end{tabularx}
+\caption{Confronto tra i dispositivi di accoppiamento topologico KNX.}
+\end{table}
+
+\subsection{Limiti Tassativi di Cablaggio TP1 \& Alimentazione (PSU + Choke)}
+\begin{itemize}[noitemsep]
+  \item \textbf{Lunghezza totale cavo per segmento}: max \textbf{1000 m}.
+  \item \textbf{Distanza max tra due dispositivi qualsiasi}: max \textbf{700 m}.
+  \item \textbf{Distanza max Alimentatore (PSU) -- Dispositivo}: max \textbf{350 m}.
+  \item \textbf{Distanza minima tra due PSU standard sulla stessa linea}: \textbf{$\ge$ 200 m} (salvo PSU speciali del costruttore).
+  \item \textbf{Dispositivi per segmento}: max \textbf{64} standard (fino a 256 per linea con 3 Repeater/Segment Coupler o TP1-256).
+  \item \textbf{Topologie}: Linea, Stella, Albero \textbf{AMMESSE}; \textbf{Anello (Ring) VIETATO}. Nessuna resistenza di terminazione.
+  \item \textbf{Bobina Choke (Drossel)}: obbligatoria tra PSU e bus; lascia passare la DC (29 V) ma impedisce ai condensatori della PSU di cortocircuitare gli impulsi AC dati.
+  \item \textbf{Routing Counter (RC)}: default \textbf{6}; ogni Coupler fa $-1$; se $0$ scarta il telegramma; \textbf{7} = non decrementare mai.
+\end{itemize}
+
+\examtip{Per essere conforme, una linea TP1 deve rispettare \textbf{tutte e tre} le distanze contemporaneamente (1000 m totale, 700 m dev-dev, 350 m PSU-dev). Inoltre, la seconda uscita (giallo/bianco) di una PSU \`e \textbf{priva di choke} e non va mai usata come alimentazione diretta del bus dati!}
+
+% ==================== DOMINIO 2 ====================
+\section{Dominio 2 — Protocollo Bus TP1, Telegrammi \& DPT (20\%)}
+
+\subsection{CSMA/CA, Bit Encoding e Priorit\`a}
+KNX TP1 utilizza \textbf{CSMA/CA non distruttivo} a \textbf{9600 bps} (1 bit = \textbf{104 $\mu$s}: 35 $\mu$s impulso attivo + 69 $\mu$s equalizzazione choke; 11 bit/carattere + 2 bit pausa = 13 bit/byte).
+Il bit \textbf{\texttt{0} \`e dominante} (impulso di tensione negativo) e prevale fisicamente sul bit \textbf{\texttt{1} recessivo} (idle).
+Poich\'e i byte viaggiano \textbf{LSB-first} (bit 2 prima del bit 3), l'ordine di vittoria delle 4 priorit\`a \`e:
+\begin{enumerate}[noitemsep]
+  \item \textbf{System (\texttt{00})} — programmazione ETS, gestione rete (massima priorit\`a)
+  \item \textbf{Alarm / Urgent (\texttt{10})} — allarmi vento, sicurezza
+  \item \textbf{High / Normal (\texttt{01})} — comandi prioritari
+  \item \textbf{Low / Auto (\texttt{11})} — funzioni standard luci, tapparelle, HVAC (default)
+\end{enumerate}
+
+\subsection{Struttura Telegramma Standard TP1 \& ACK}
+{\small\texttt{[Control 1B] [Source 2B] [Dest 2B] [AT|RC|Len 1B] [TPCI|APCI 2B] [Data 0..14B] [BCC 1B] --(15bt)-- [ACK 1B]}}
+\begin{itemize}[noitemsep]
+  \item \textbf{Control Field}: bit 5 = \textbf{Repeat Flag} (\texttt{1} = prima trasmissione; \texttt{0} = ripetuto, max 3 ripetizioni).
+  \item \textbf{ACK (\texttt{0xCC}) / NACK (\texttt{0x0C}) / BUSY (\texttt{0xC0})}: tutti i destinatari rispondono insieme; poich\'e \texttt{0} domina su \texttt{1}, un solo \texttt{NACK} sovrascrive qualsiasi \texttt{ACK} e forza la ritrasmissione.
+  \item \textbf{Group Address (3 livelli)}: \texttt{Main (0..31) / Middle (0..7) / Sub (0..255)}. \texttt{0/0/0} riservato al broadcast.
+\end{itemize}
+
+\subsection{Tabella Datapoint Types (DPT) Fondamentali}
+\begin{table}[h!]
+\centering
+\small
+\begin{tabularx}{\linewidth}{lclX}
+\toprule
+\textbf{DPT} & \textbf{Dim.} & \textbf{Nome} & \textbf{Codifica / Note d'Esame} \\
+\midrule
+\texttt{1.001} & 1 bit & Switch & \texttt{0} = Off, \texttt{1} = On \\
+\texttt{1.007} & 1 bit & Step & \texttt{0} = Decrease/Up, \texttt{1} = Increase/Down (Stop/Step lamelle) \\
+\texttt{1.008} & 1 bit & UpDown & \texttt{0} = \textbf{Up (Salita)}, \texttt{1} = \textbf{Down (Discesa)} \\
+\texttt{2.001} & 2 bit & Switch Control & Bit 1 = Priority/Control, Bit 0 = Value (blocco forzato) \\
+\texttt{3.007} & 4 bit & Dimming Control & Bit 3 = Dir (0 down, 1 up); Bit 2..0 = Step (\texttt{000} = Stop) \\
+\texttt{5.001} & 1 byte & Scaling (\%) & \texttt{0..255} $\rightarrow$ \texttt{0\%..100\%} (50\% = \texttt{128/0x80}, 80\% = \texttt{204/0xCC}) \\
+\texttt{9.001} & 2 byte & Temperature & Float KNX: $(0.01 \cdot M) \cdot 2^E$ (es. \texttt{0x0C1A} = $+21.00\,^\circ\mathrm{C}$) \\
+\texttt{14.056} & 4 byte & Power (W) & IEEE 754 Single Precision Float \\
+\texttt{18.001} & 1 byte & Scene Control & Bit 7 = Learn (\texttt{0}=Recall, \texttt{1}=Save); Bit 5..0 = \textbf{\texttt{0..63}} (ETS 1..64!) \\
+\texttt{20.102} & 1 byte & HVAC Mode & \texttt{1}=Comfort, \texttt{2}=Standby, \texttt{3}=Night, \texttt{4}=Frost Protection \\
+\bottomrule
+\end{tabularx}
+\caption{Principali Datapoint Types richiesti all'esame KNX Partner.}
+\end{table}
+
+% ==================== DOMINIO 3 ====================
+\section{Dominio 3 — Installazione, Mezzi Trasmissivi \& KNX Secure (15\%)}
+
+\subsection{Cavo Bus, SELV e Mezzi Trasmissivi}
+\begin{itemize}[noitemsep]
+  \item \textbf{Cavo certificato}: \texttt{YCYM 2x2x0.8} / \texttt{EIB-Y(St)Y 2x2x0.8} guaina verde (isolamento 4 kV). Coppia \textbf{Rosso (+)} / \textbf{Nero (-)} per bus; \textbf{Giallo/Bianco} riserva SELV. Schermo \textbf{non} collegato sui dispositivi.
+  \item \textbf{SELV}: con guaina integra, posa adiacente a cavi 230 V AC consentita; su conduttori \textbf{sguainati} servono almeno \textbf{4 mm} di separazione o un \textbf{setto isolante}.
+  \item \textbf{KNX RF}: banda \textbf{868.3 MHz}. \texttt{RF1.R} (Ready, 1 canale) vs \texttt{RF1.M} (Multi, 5 canali, LBT, ACK). Identificato da \textbf{Domain Address a 6 byte}. Integrazione tramite Media Coupler TP/RF.
+  \item \textbf{KNXnet/IP (UDP 3671)}: \textbf{Tunneling} = Unicast (ETS6, BMS, no Filter Table); \textbf{Routing} = Multicast \textbf{\texttt{224.0.23.12:3671}} (KNX IP Router come Line/Area Coupler con Filter Table).
+\end{itemize}
+
+\subsection{KNX Secure (ISO 22510 — AES-128 CCM)}
+\begin{table}[h!]
+\centering
+\small
+\begin{tabularx}{\linewidth}{lXX}
+\toprule
+\textbf{Aspetto} & \textbf{KNX IP Secure} & \textbf{KNX Data Secure} \\
+\midrule
+Protezione & Cifra il canale Ethernet (Tunneling e Routing) & Cifra end-to-end i telegrammi su TP1, RF e IP (Extended Frames) \\
+Chiavi & Backbone Key + Tunneling User Password & Tool Key (ETS $\leftrightarrow$ Dev) + Group Key (per GA) \\
+Anti-Replay & Sequence / Timer su IP & Sequence Counter a 48 bit \\
+FDSK / QR & Obbligatoria al primo commissioning & Obbligatoria al primo commissioning (se persa + Master Reset = perso Secure!) \\
+\bottomrule
+\end{tabularx}
+\caption{Confronto tra KNX IP Secure e KNX Data Secure.}
+\end{table}
+
+% ==================== DOMINIO 4 ====================
+\section{Dominio 4 — Progettazione \& Programmazione con ETS6 (30\%)}
+
+\subsection{Group Objects \& Matrice dei Flag (\texttt{C / R / W / T / U / I})}
+Un Group Object pu\`o ascoltare pi\`u Group Addresses, ma trasmette solo sul \textbf{primo} (\emph{Sending GA}).
+
+\begin{table}[h!]
+\centering
+\small
+\begin{tabularx}{\linewidth}{lccccccX}
+\toprule
+\textbf{Group Object Tipico} & \textbf{C} & \textbf{R} & \textbf{W} & \textbf{T} & \textbf{U} & \textbf{I} & \textbf{Regola Operativa} \\
+\midrule
+Pulsante Toggle (Switch) & X & -- & X & X & -- & -- & \texttt{W} obbligatorio per restare sincronizzato con altri pulsanti! \\
+Pulsante LED di Stato & X & -- & X & -- & X & -- & Riceve feedback (\texttt{W}) e risposte altrui (\texttt{U}); mai \texttt{T}. \\
+Attuatore Switch (Cmd) & X & -- & X & -- & -- & -- & Solo ricezione comandi (\texttt{W}). \\
+Attuatore Switch (Status) & X & \textbf{X} & -- & X & -- & -- & \textbf{UNICO flag \texttt{R} sul GA di stato}; trasmette cambi (\texttt{T}). \\
+Sensore Temp / Meteo & X & \textbf{X} & -- & X & -- & -- & Trasmette su variazione/ciclico (\texttt{T}) e risponde a Read (\texttt{R}). \\
+\bottomrule
+\end{tabularx}
+\caption{Configurazione standard dei 6 Flag di comunicazione in ETS6.}
+\end{table}
+
+\begin{itemize}[noitemsep]
+  \item \textbf{Dimmer}: usa 4--5 GA (Switch \texttt{1.001}, Rel. Dim \texttt{3.007}, Abs. Value \texttt{5.001}, Status On/Off e Status \%).
+  \item \textbf{Tapparelle}: Move (\texttt{1.008}), Stop/Step (\texttt{1.007}), Posizione (\texttt{5.001}), Tempo corsa + Pausa inversione + Monitoring Time ciclico su Allarme Vento.
+  \item \textbf{Scenari (\texttt{18.001})}: decentralizzati; 1 solo GA collegato a tutti gli attuatori, ciascuno memorizza il proprio stato.
+  \item \textbf{Download ETS6}: \emph{Individual Address} (richiede tasto Prog fisico), \emph{Partial} (solo modifiche), \emph{Application}, \emph{Full}.
+\end{itemize}
+
+% ==================== DOMINIO 5 ====================
+\section{Dominio 5 — Diagnostica, Commissioning \& Troubleshooting (15\%)}
+
+\begin{table}[h!]
+\centering
+\small
+\begin{tabularx}{\linewidth}{lXX}
+\toprule
+\textbf{Criterio} & \textbf{Group Monitor} & \textbf{Bus Monitor} \\
+\midrule
+Livello & Applicativo (GA e DPT decodificati) & Data Link / Raw frame TP1 \\
+ACK / NACK / Ripetizioni & \textbf{NO} & \textbf{S\`I} (mostra errori, \texttt{Repeat=0}, \texttt{NACK}, \texttt{BUSY}) \\
+Invio Comandi (Write/Read) & \textbf{S\`I} (simulazione attiva) & \textbf{NO} (sola lettura passiva, blocca download) \\
+Uso Tipico & Test funzionale, verifica DPT e Filter Table & Guasti fisici, telegrammi persi, sovraccarico bus \\
+\bottomrule
+\end{tabularx}
+\caption{Differenze critiche tra Group Monitor e Bus Monitor in ETS6.}
+\end{table}
+
+\subsection{Cheat Sheet Comandi CLI Diagnostica Linux (\texttt{knxd} / \texttt{tcpdump})}
+\begin{itemize}[noitemsep]
+  \item Cattura KNXnet/IP Routing: {\small\texttt{tcpdump -i eth0 -n -X 'udp port 3671 and host 224.0.23.12'}}
+  \item Monitor bus testuale: \texttt{knxtool vbusmonitor1 ip:127.0.0.1}
+  \item Invio Switch ON (\texttt{1.001}): \texttt{knxtool groupswrite ip:127.0.0.1 1/2/3 1}
+  \item Richiesta lettura stato: \texttt{knxtool groupread ip:127.0.0.1 1/2/103}
+\end{itemize}
+
+\subsection{Checklist Pre-Esame Pratico ETS6}
+\begin{enumerate}[noitemsep]
+  \item Verifica sempre il margine \textbf{20\% sulla PSU} (es. max 512 mA su PSU 640 mA) e tensione $\ge 21$ V DC.
+  \item Prima del \emph{Download Individual Address}, controlla con \emph{Devices in Programming Mode} che sia acceso \textbf{un solo LED rosso}.
+  \item Verifica che esista \textbf{al massimo un flag \texttt{R}} per ogni Group Address.
+  \item Controlla l'offset \textbf{Scena ETS ($1..64$) vs Bus ($0..63$)} per \texttt{DPT 18.001} e la polarit\`a \texttt{0=UP / 1=DOWN} per \texttt{DPT 1.008}.
+  \item \textbf{Regola d'oro}: dopo ogni aggiunta/modifica di Group Addresses inter-linea, fai \textbf{Download Partial su tutti i Line/Area Coupler} coinvolti!
+\end{enumerate}
+
+\end{document}

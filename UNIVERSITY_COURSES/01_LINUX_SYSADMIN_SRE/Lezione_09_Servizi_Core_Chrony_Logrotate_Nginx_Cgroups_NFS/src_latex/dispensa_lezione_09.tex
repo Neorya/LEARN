@@ -1,0 +1,78 @@
+\documentclass[11pt,a4paper]{article}
+\usepackage[utf8]{inputenc}\usepackage[T1]{fontenc}\usepackage[italian]{babel}
+\usepackage{lmodern}\usepackage[margin=2.1cm, headheight=15pt]{geometry}
+\usepackage{xcolor}\usepackage[most]{tcolorbox}\usepackage{listings}
+\usepackage{fancyhdr}\usepackage{hyperref}\usepackage{booktabs}\usepackage{tabularx}
+\usepackage{enumitem}\usepackage{amsmath}
+
+\definecolor{navy}{HTML}{0F172A}\definecolor{academicblue}{HTML}{1D4ED8}
+\definecolor{tealaccent}{HTML}{0F766E}\definecolor{warmorange}{HTML}{C2410C}
+\definecolor{dangerred}{HTML}{B91C1C}\definecolor{slate}{HTML}{334155}
+\definecolor{codebg}{HTML}{F8FAFC}\definecolor{bluebg}{HTML}{EFF6FF}
+\definecolor{warnbg}{HTML}{FFF7ED}\definecolor{redbg}{HTML}{FEF2F2}
+
+\hypersetup{colorlinks=true, linkcolor=academicblue, urlcolor=tealaccent, pdftitle={Lezione 09 - Chrony, logrotate, Nginx epoll, Cgroups v2 e NFSv4/Samba}}
+\lstset{basicstyle=\ttfamily\small, backgroundcolor=\color{codebg}, frame=single, rulecolor=\color{slate!30}, breaklines=true, columns=fullflexible, keepspaces=true}
+
+\pagestyle{fancy}\fancyhf{}
+\fancyhead[L]{\textcolor{slate}{\small\textbf{Corso 01: Linux SysAdmin \& SRE --- Lezione 09}}}
+\fancyhead[R]{\textcolor{slate}{\small Chrony/PTP, \texttt{logrotate}, Nginx, Cgroups v2 \& NFSv4}}
+\fancyfoot[C]{\textcolor{slate}{\small Pagina \thepage}}
+\renewcommand{\headrulewidth}{0.4pt}
+
+\newtcolorbox{defbox}[1]{colback=bluebg, colframe=academicblue, fonttitle=\bfseries, title={Definizione Formale: #1}, arc=3pt, boxrule=0.8pt, breakable}
+\newtcolorbox{trapbox}[1]{colback=redbg, colframe=dangerred, fonttitle=\bfseries, title={Trappola di Produzione \& Esame: #1}, arc=3pt, boxrule=0.8pt, breakable}
+\newtcolorbox{exambox}[1]{colback=warnbg, colframe=warmorange, fonttitle=\bfseries, title={Quesito d'Esame #1}, arc=3pt, boxrule=0.8pt, breakable}
+
+\setlength{\parskip}{0.55em}\setlength{\parindent}{0pt}
+\setlist[itemize]{leftmargin=1.4em, itemsep=2pt, topsep=3pt}
+
+\begin{document}
+
+\begin{tcolorbox}[colback=navy, colframe=navy, coltext=white, arc=4pt, boxrule=0pt, top=12pt, bottom=12pt, left=14pt, right=14pt]
+    {\small\texttt{ACCADEMIA LEARN --- CORSO DI SISTEMI OPERATIVI \& AMMINISTRAZIONE LINUX / SRE}}\\[0.3cm]
+    {\LARGE\bfseries Lezione 09: Servizi Core di Produzione --- Chrony/PTP, \texttt{logrotate}, Nginx \texttt{epoll}, Cgroups v2 \& NFSv4/Samba}\\[0.3cm]
+    {\small\textcolor{cyan!70!white}{Allineata a: \texttt{06\_LINUX\_SYSADMIN (Mod. 08)} $\bullet$ \texttt{LPIC-2} $\bullet$ \texttt{RHCSA}}}
+\end{tcolorbox}
+
+\tableofcontents
+\vspace{0.3cm}
+
+\section{Chrony (NTP), \emph{Slew} vs \emph{Step}, PTP \& \texttt{logrotate}}
+
+\begin{itemize}
+    \item \textbf{Chrony (\texttt{chronyc tracking}, \texttt{chronyc sources -v}):} sui server usa sempre fuso \textbf{UTC} (\texttt{timedatectl set-timezone UTC}). \textbf{Slew} aggiusta gradualmente la frequenza del clock senza salti indietro (sicuro per DB e cluster \texttt{etcd}); \textbf{Step} (\texttt{makestep 1.0 3}) si usa solo al boot. \textbf{PTP (\texttt{ptp4l})} scende a precisione sub-microsecondo.
+    \item \textbf{\texttt{logrotate} (\texttt{/etc/logrotate.d/}):} preferisci sempre \textbf{\texttt{postrotate}} (rinomina atomica + \texttt{systemctl reload} per chiudere il vecchio FD) rispetto a \texttt{copytruncate} (rischio perdita righe). Testa sempre con \texttt{sudo logrotate -d <file>}.
+\end{itemize}
+
+\section{Nginx Internals: \texttt{epoll}, Capacit\`a Worker, Rate Limiting \& Troubleshooting}
+
+Nginx usa worker single-threaded \textbf{event-driven non-bloccanti (\texttt{epoll()})}: come reverse proxy ogni client consuma 2 FD (client + upstream), quindi:
+\[
+    \text{Max Client Simultanei} \approx \frac{\texttt{worker\_processes} \times \texttt{worker\_connections}}{2}
+\]
+Configurazione chiave: \texttt{keepalive 64} nell'upstream + \texttt{proxy\_http\_version 1.1; proxy\_set\_header Connection "";} per eliminare i picchi di \texttt{TIME\_WAIT}; \texttt{limit\_req\_zone} per rate limiting; \texttt{server\_tokens off}; TLS 1.2/1.3. Codici d'errore: \textbf{502} (backend gi\`u/SELinux), \textbf{504} (backend lento oltre \texttt{proxy\_read\_timeout}), \textbf{499} (client disconnesso prima della risposta), \textbf{413} (\texttt{client\_max\_body\_size}).
+
+\section{Cgroups v2 Nativi (\texttt{/sys/fs/cgroup/}) \& File Sharing (NFSv4 / SMB3)}
+
+\begin{itemize}
+    \item \textbf{Cgroups v2:} gerarchia unificata gestita da \texttt{systemd} (\texttt{system.slice}, \texttt{user.slice}, \texttt{machine.slice}). File chiave: \texttt{cpu.max}, \texttt{cpu.stat} (\texttt{nr\_throttled}!), \texttt{memory.high} (soft cap), \texttt{memory.max} (hard cap OOM), \texttt{memory.events}, \texttt{pids.max}. Comandi: \texttt{systemd-cgls}, \texttt{systemd-cgtop}, \texttt{systemd-run --scope -p MemoryMax=256M ...}.
+    \item \textbf{NFSv4 (porta TCP unica 2049):} server con \texttt{root\_squash,sync} (\texttt{exportfs -rav}); client con \texttt{\_netdev,nofail,\textbf{hard}} sui dati scrivibili (\texttt{soft} rischia corruzione silenziosa!). Diagnostica: \texttt{nfsstat -m}.
+    \item \textbf{Samba/SMB3:} valida \texttt{/etc/samba/smb.conf} con \texttt{testparm}; monta da Linux con \texttt{credentials=/root/.smbcreds,vers=3.1.1,\textbf{seal}} (cifratura end-to-end!).
+\end{itemize}
+
+\section{3 Quesiti d'Esame Universitario (con Soluzione)}
+
+\begin{exambox}{1 --- Perch\'e su un database in produzione un mount NFSv4 deve usare \texttt{hard} e non \texttt{soft}?}
+\textbf{Soluzione:} Con \texttt{soft}, se il server NFS non risponde entro il timeout, il kernel restituisce un errore I/O all'applicazione causando scritture parziali o corruzione silenziosa; con \texttt{hard} il client attende il ripristino garantendo l'integrit\`a dei dati.
+\end{exambox}
+
+\begin{exambox}{2 --- Cosa indica un rapido aumento di \texttt{nr\_throttled} in \texttt{/sys/fs/cgroup/.../cpu.stat}?}
+\textbf{Soluzione:} Il servizio (o container) sta esaurendo la propria \texttt{CPUQuota} (\texttt{cpu.max}) e viene frenato dal CFS bandwidth throttling anche se il server host ha core CPU liberi, causando picchi di latenza.
+\end{exambox}
+
+\begin{exambox}{3 --- Differenza tra \texttt{502 Bad Gateway} e \texttt{504 Gateway Timeout} in Nginx?}
+\textbf{Soluzione:} \texttt{502} significa che Nginx non riesce a connettersi al backend o riceve una risposta invalida (backend spento, crashato o bloccato da SELinux); \texttt{504} significa che il backend ha accettato la connessione ma non ha risposto entro \texttt{proxy\_read\_timeout}.
+\end{exambox}
+
+\end{document}

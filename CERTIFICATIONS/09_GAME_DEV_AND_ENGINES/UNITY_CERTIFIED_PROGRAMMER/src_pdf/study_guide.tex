@@ -1,0 +1,235 @@
+\documentclass[11pt,a4paper]{article}
+
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage{lmodern}
+\usepackage[margin=2.2cm]{geometry}
+\usepackage{xcolor}
+\usepackage{tcolorbox}
+\usepackage{fancyhdr}
+\usepackage{hyperref}
+\usepackage{array}
+\usepackage{listings}
+
+\definecolor{primary}{RGB}{24, 54, 97}
+\definecolor{accent}{RGB}{0, 130, 150}
+\definecolor{bglight}{RGB}{245, 248, 252}
+\definecolor{warnbg}{RGB}{255, 245, 235}
+\definecolor{warnborder}{RGB}{210, 105, 30}
+\definecolor{codebg}{RGB}{247, 247, 249}
+
+\hypersetup{
+    colorlinks=true,
+    linkcolor=primary,
+    urlcolor=accent,
+    pdftitle={Unity Certified Professional: Programmer - Study Guide},
+    pdfauthor={Manuale di Preparazione Ufficiale}
+}
+
+\pagestyle{fancy}
+\fancyhf{}
+\fancyhead[L]{\small\color{primary}\textbf{Unity Certified Programmer --- Study Guide}}
+\fancyhead[R]{\small\color{gray}Manuale Ufficiale d'Esame}
+\fancyfoot[C]{\small\thepage}
+\renewcommand{\headrulewidth}{0.4pt}
+
+\lstset{
+    basicstyle=\ttfamily\footnotesize,
+    backgroundcolor=\color{codebg},
+    frame=single,
+    rulecolor=\color{gray!40},
+    breaklines=true,
+    numbers=left,
+    numberstyle=\tiny\color{gray},
+    keywordstyle=\color{primary}\bfseries,
+    commentstyle=\color{green!45!black}\itshape,
+    stringstyle=\color{orange!70!black},
+    showstringspaces=false,
+    tabsize=4
+}
+
+\newtcolorbox{examtip}[1][Trappola d'Esame]{
+    colback=warnbg,
+    colframe=warnborder,
+    fonttitle=\bfseries,
+    title=#1,
+    boxrule=0.8pt,
+    arc=3pt
+}
+
+\newtcolorbox{keybox}[1][Concetto Chiave]{
+    colback=bglight,
+    colframe=primary,
+    fonttitle=\bfseries,
+    title=#1,
+    boxrule=0.8pt,
+    arc=3pt
+}
+
+\begin{document}
+
+\begin{titlepage}
+    \centering
+    \vspace*{2cm}
+    {\Huge\bfseries\color{primary} Unity Certified Professional:\\Programmer \& Associate\par}
+    \vspace{0.8cm}
+    {\Large\color{accent} Guida Completa di Studio e Manuale d'Esame\par}
+    \vspace{1.5cm}
+    \begin{tcolorbox}[colback=bglight,colframe=primary,width=0.9\textwidth,arc=4pt]
+        \centering
+        \textbf{Domini Coperti:}\\[0.3cm]
+        C\# per Unity \& MonoBehaviour Lifecycle $\bullet$ Prefabs \& Variants\\
+        ScriptableObjects Architecture \& Event Channels $\bullet$ Design Patterns\\
+        Fisica 2D/3D, Raycasting, New Input System \& Animator / Blend Trees\\
+        Rendering URP/HDRP, SRP Batcher, Lighting \& Shader Graph\\
+        Profiler, Zero-Alloc GC, ObjectPool, Addressables, DOTS/ECS \& Netcode (NGO)
+    \end{tcolorbox}
+    \vfill
+    {\large Versione Target: Unity 2022.3 LTS / Unity 6 LTS\par}
+    \vspace{0.5cm}
+    {\normalsize Formato Esame: 60--65 domande $\bullet$ Durata: 90--105 min $\bullet$ Soglia: 700/1000\par}
+\end{titlepage}
+
+\tableofcontents
+\newpage
+
+\section{Architettura Unity, C\# Internals \& MonoBehaviour Lifecycle}
+
+\subsection{Core C++ Nativo vs Managed C\# Layer}
+Il motore Unity esegue fisica (PhysX/Box2D), rendering, audio e serializzazione in \textbf{C++ nativo}, mentre gli script utente girano in un runtime gestito \textbf{C\#} (Mono o IL2CPP).
+\begin{itemize}
+    \item \textbf{Mono}: compilazione JIT veloce, ideale per l'iterazione in Editor.
+    \item \textbf{IL2CPP}: traduce IL in sorgente C++ compilato in codice macchina nativo. Obbligatorio su iOS, WebGL e console; offre migliori performance e maggiore protezione da reverse engineering, ma applica \textit{Code Stripping} aggressivo (richiede \texttt{link.xml} per la Reflection).
+\end{itemize}
+
+\begin{examtip}[Fake Null su UnityEngine.Object]
+Quando invochi \texttt{Destroy(obj)}, Unity distrugge la parte C++ nativa a fine frame ma lascia vivo il wrapper C\# fino al Garbage Collector. L'operatore \texttt{==} di \texttt{UnityEngine.Object} e' sovrascritto per gestire questo stato. \textbf{Non usare mai} \texttt{?.} o \texttt{??} su oggetti Unity (bypassano l'override di \texttt{==} e causano \texttt{MissingReferenceException}).
+\end{examtip}
+
+\subsection{Ordine di Esecuzione (MonoBehaviour Execution Order)}
+\begin{enumerate}
+    \item \textbf{\texttt{Awake()}}: eseguito una sola volta al caricamento su GameObject attivo, \textbf{anche se il componente e' disabilitato} (\texttt{enabled = false}). Ideale per \texttt{GetComponent<T>()}.
+    \item \textbf{\texttt{OnEnable()}}: eseguito ogni volta che l'oggetto e il componente diventano attivi (sottoscrivi qui gli eventi \texttt{+=}).
+    \item \textbf{\texttt{Start()}}: eseguito una sola volta prima del primo \texttt{Update()}, solo se abilitato. Ideale per leggere riferimenti inizializzati da altri script in \texttt{Awake()}.
+    \item \textbf{\texttt{FixedUpdate()}}: timestep fisso (\texttt{Time.fixedDeltaTime}, default 0.02s = 50 Hz). Usato per manipolare \texttt{Rigidbody}.
+    \item \textbf{\texttt{Update()}}: una volta per frame (\texttt{Time.deltaTime}). Input polling, timer e logica gameplay.
+    \item \textbf{\texttt{LateUpdate()}}: dopo tutti gli \texttt{Update()} e le animazioni. Ideale per Camera Follow.
+    \item \textbf{\texttt{OnDisable()} e \texttt{OnDestroy()}}: disiscrivere sempre gli eventi (\texttt{-=}) in \texttt{OnDisable()}.
+\end{enumerate}
+
+\subsection{Serializzazione e Prefabs}
+Unity serializza campi \texttt{public} o marcati \texttt{[SerializeField]} se di tipo supportato (primitivi, \texttt{UnityEngine.Object}, \texttt{[Serializable]} struct/class, \texttt{T[]}, \texttt{List<T>}). \textbf{\texttt{Dictionary<K,V>} non e' serializzato nativamente}: occorre implementare \texttt{ISerializationCallbackReceiver}.
+
+I \textbf{Nested Prefabs} consentono di annidare Prefab dentro altri Prefab; i \textbf{Prefab Variants} implementano l'ereditarieta' tra Prefab mantenendo override specifici per ogni variante.
+
+\section{ScriptableObjects Architecture \& Design Patterns}
+
+Uno \texttt{ScriptableObject} e' un asset indipendente dalle scene che consente di condividere dati in memoria (1 sola copia per 500 istanze) e disaccoppiare i moduli tramite \textbf{Event Channels} e \textbf{Runtime Sets}.
+
+\begin{lstlisting}[language=C,caption={ScriptableObject Event Channel disaccoppiato}]
+[CreateAssetMenu(menuName = "Architecture/Events/IntEventChannel")]
+public class IntEventChannelSO : ScriptableObject
+{
+    public event Action<int> OnEventRaised;
+    public void RaiseEvent(int value) => OnEventRaised?.Invoke(value);
+}
+\end{lstlisting}
+
+\begin{examtip}[Persistenza ScriptableObject: Editor vs Build]
+Nell'Editor le modifiche fatte in Play Mode sui campi serializzati di uno \texttt{ScriptableObject} persistono anche dopo lo Stop; nelle Build standalone si perdono alla chiusura dell'app. Usa \texttt{[NonSerialized]} per i valori runtime e resettali in \texttt{OnEnable()}.
+\end{examtip}
+
+\subsection{Tabella Comparativa Meccanismi di Comunicazione}
+\begin{center}
+\begin{tabular}{|l|l|c|l|}
+\hline
+\textbf{Meccanismo} & \textbf{Performance} & \textbf{Inspector} & \textbf{Note Critiche} \\
+\hline
+C\# \texttt{event Action<T>} & Massima & No & Fare \texttt{-=} in \texttt{OnDisable} \\
+\texttt{UnityEvent<T>} & Media & Si & Overhead Reflection / GC \\
+SO Event Channel & Alta & Si & Disaccoppiamento cross-scene \\
+\texttt{SendMessage()} & Pessima & No & String-based Reflection: evitare \\
+\hline
+\end{tabular}
+\end{center}
+
+\section{Fisica 2D/3D, Raycasting, Input System \& Animazione}
+
+\subsection{PhysX (3D), Box2D (2D) e Rigidbody}
+I collider 2D e 3D non interagiscono mai tra loro.
+\begin{itemize}
+    \item \textbf{Static Collider} (no Rigidbody): immobile. Spostarlo via \texttt{transform.position} forza PhysX a ricostruire l'albero statico.
+    \item \textbf{Kinematic Rigidbody} (\texttt{isKinematic = true}): per piattaforme mobili/porte; spostarlo con \texttt{rb.MovePosition()} in \texttt{FixedUpdate()}.
+    \item \textbf{Dynamic Rigidbody}: soggetto a gravita' e forze (\texttt{Force}, \texttt{Acceleration}, \texttt{Impulse}, \texttt{VelocityChange}). Abilita \texttt{Interpolate} per eliminare lo stuttering ad alti FPS.
+\end{itemize}
+
+\begin{examtip}[LayerMask Bitwise vs Layer Index]
+\texttt{LayerMask.NameToLayer("Enemy")} restituisce l'indice (0--31), NON una bitmask! In \texttt{Physics.Raycast} devi sempre passare \texttt{1 << LayerMask.NameToLayer("Enemy")} oppure \texttt{LayerMask.GetMask("Enemy")}. Preferisci \texttt{Physics.RaycastNonAlloc} a \texttt{RaycastAll} per evitare allocazioni GC.
+\end{examtip}
+
+\subsection{New Input System \& Animator}
+Il New Input System usa \texttt{InputActionAsset}, \texttt{Action Maps} e fasi \texttt{started}, \texttt{performed}, \texttt{canceled}. In produzione usa la classe C\# generata o \texttt{Invoke C\# Events}.
+
+Nel sistema \textbf{Mecanim}:
+\begin{itemize}
+    \item Usa \textbf{Blend Trees} (1D/2D) per transizioni fluide di locomozione e \textbf{Avatar Masks} per animazioni parziali (es. parte superiore del corpo).
+    \item Fai caching degli ID parametro con \texttt{Animator.StringToHash("Speed")}.
+    \item Disabilita \textbf{\texttt{Has Exit Time}} sulle transizioni guidate dall'input (salto, attacco) per evitare ritardi percepiti.
+\end{itemize}
+
+\section{Rendering URP/HDRP, Lighting \& Shader Graph}
+
+\begin{center}
+\begin{tabular}{|l|l|l|}
+\hline
+\textbf{Pipeline} & \textbf{Target} & \textbf{Rendering Paths} \\
+\hline
+Built-in (Legacy) & Deprecata & Forward, Deferred \\
+\textbf{URP} & Mobile, VR, Web, Switch, PC, Console & Forward, Forward+, Deferred \\
+\textbf{HDRP} & High-End PC, PS5, Xbox Series X/S & Deferred (default), Ray Tracing \\
+\hline
+\end{tabular}
+\end{center}
+
+\begin{keybox}[Batching e Lighting in Produzione]
+\begin{itemize}
+    \item \textbf{SRP Batcher}: non riduce il numero di Draw Calls, ma riduce drasticamente il costo CPU dei SetPass mantenendo i CBUFFER dei materiali in GPU. \texttt{MaterialPropertyBlock} rompe l'SRP Batcher!
+    \item \textbf{GPU Instancing}: disegna molte copie della stessa Mesh+Materiale in 1 Draw Call.
+    \item \textbf{Light Probes}: indispensabili per illuminare oggetti dinamici in scene con illuminazione \texttt{Baked}.
+    \item \textbf{Shader Graph}: usa precisione \texttt{half} su mobile, evita \texttt{Alpha Clip} (rompe Early-Z) e minimizza l'Overdraw sui trasparenti.
+\end{itemize}
+\end{keybox}
+
+\section{Ottimizzazione, Profiler, Addressables, DOTS \& Netcode}
+
+\subsection{Profiler e Zero-Allocation C\#}
+\begin{itemize}
+    \item \texttt{Gfx.WaitForPresentOnGfxThread} alto sul Main Thread = \textbf{GPU-Bound}.
+    \item \texttt{BehaviourUpdate} / \texttt{GC.Collect} / \texttt{Physics.Processing} alti = \textbf{CPU-Bound}.
+    \item Elimina le allocazioni GC: usa \texttt{CompareTag("Enemy")} invece di \texttt{tag == "Enemy"}, \texttt{NonAlloc} physics APIs, caching di \texttt{WaitForSeconds}, evita LINQ nei cicli di \texttt{Update()}.
+    \item Usa \texttt{UnityEngine.Pool.ObjectPool<T>} per proiettili/VFX ricordando di resettare lo stato fisico in \texttt{actionOnGet}.
+\end{itemize}
+
+\subsection{Addressables, DOTS/ECS e Netcode for GameObjects}
+\begin{itemize}
+    \item \textbf{Addressables}: sostituisce \texttt{Resources/}. Usa \texttt{AssetReferenceT<T>}, caricamento asincrono \texttt{LoadAssetAsync} e \textbf{rilascio esplicito} tramite \texttt{Addressables.Release(handle)} (Reference Counting).
+    \item \textbf{DOTS}: combina \textbf{Entities (ECS)} (dati contigui in chunk da 16KB), \textbf{C\# Job System} (multithreading con \texttt{NativeArray<T>} da liberare con \texttt{.Dispose()}) e \textbf{Burst Compiler} (compilazione SIMD LLVM).
+    \item \textbf{Netcode for GameObjects (NGO)}: architettura Server-Authoritative. Usa \texttt{OnNetworkSpawn()} (non \texttt{Start()}) per logica di rete, \texttt{NetworkVariable<T>} per stato replicato (anche per Late Joiners) e \texttt{[Rpc(SendTo.Server)]} per richieste dal Client al Server.
+\end{itemize}
+
+\begin{lstlisting}[language=C,caption={Pattern Server-Authoritative in Netcode for GameObjects}]
+public class NetHealth : NetworkBehaviour
+{
+    public NetworkVariable<int> HP = new(
+        100, NetworkVariableReadPermission.Everyone,
+        NetworkVariableWritePermission.Server);
+
+    [Rpc(SendTo.Server)]
+    public void RequestDamageRpc(int amount)
+    {
+        if (amount > 0) HP.Value = Mathf.Max(0, HP.Value - amount);
+    }
+}
+\end{lstlisting}
+
+\end{document}

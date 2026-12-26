@@ -1,0 +1,108 @@
+\documentclass[11pt,a4paper]{article}
+\usepackage[utf8]{inputenc}\usepackage[T1]{fontenc}\usepackage[italian]{babel}
+\usepackage{lmodern}\usepackage[margin=2.1cm, headheight=15pt]{geometry}
+\usepackage{xcolor}\usepackage[most]{tcolorbox}\usepackage{listings}
+\usepackage{fancyhdr}\usepackage{hyperref}\usepackage{booktabs}\usepackage{tabularx}
+\usepackage{enumitem}
+
+\definecolor{navy}{HTML}{0F172A}\definecolor{academicblue}{HTML}{1D4ED8}
+\definecolor{tealaccent}{HTML}{0F766E}\definecolor{warmorange}{HTML}{C2410C}
+\definecolor{dangerred}{HTML}{B91C1C}\definecolor{slate}{HTML}{334155}
+\definecolor{codebg}{HTML}{F8FAFC}\definecolor{bluebg}{HTML}{EFF6FF}
+\definecolor{warnbg}{HTML}{FFF7ED}\definecolor{redbg}{HTML}{FEF2F2}
+
+\hypersetup{colorlinks=true, linkcolor=academicblue, urlcolor=tealaccent, pdftitle={Lezione 06 - CIS Hardening, Backup 3-2-1-1-0 e Incident Response Forense}}
+\lstset{basicstyle=\ttfamily\small, backgroundcolor=\color{codebg}, frame=single, rulecolor=\color{slate!30}, breaklines=true, columns=fullflexible, keepspaces=true}
+
+\pagestyle{fancy}\fancyhf{}
+\fancyhead[L]{\textcolor{slate}{\small\textbf{Corso 01: Linux SysAdmin \& SRE --- Lezione 06}}}
+\fancyhead[R]{\textcolor{slate}{\small CIS Hardening, Backup \& Incident Response}}
+\fancyfoot[C]{\textcolor{slate}{\small Pagina \thepage}}
+\renewcommand{\headrulewidth}{0.4pt}
+
+\newtcolorbox{defbox}[1]{colback=bluebg, colframe=academicblue, fonttitle=\bfseries, title={Principio Accademico: #1}, arc=3pt, boxrule=0.8pt, breakable}
+\newtcolorbox{trapbox}[1]{colback=redbg, colframe=dangerred, fonttitle=\bfseries, title={Trappola di Produzione \& Esame: #1}, arc=3pt, boxrule=0.8pt, breakable}
+\newtcolorbox{exambox}[1]{colback=warnbg, colframe=warmorange, fonttitle=\bfseries, title={Quesito d'Esame #1}, arc=3pt, boxrule=0.8pt, breakable}
+
+\setlength{\parskip}{0.55em}\setlength{\parindent}{0pt}
+\setlist[itemize]{leftmargin=1.4em, itemsep=2pt, topsep=3pt}
+
+\begin{document}
+
+\begin{tcolorbox}[colback=navy, colframe=navy, coltext=white, arc=4pt, boxrule=0pt, top=12pt, bottom=12pt, left=14pt, right=14pt]
+    {\small\texttt{ACCADEMIA LEARN --- CORSO DI SISTEMI OPERATIVI \& AMMINISTRAZIONE LINUX / SRE}}\\[0.3cm]
+    {\LARGE\bfseries Lezione 06: Server Hardening (CIS Benchmark), Backup Consistente 3-2-1-1-0 \& Incident Response Forense}\\[0.3cm]
+    {\small\textcolor{cyan!70!white}{Allineata a: \texttt{06\_LINUX\_SYSADMIN (Mod. 05)} $\bullet$ \texttt{CompTIA Security+} $\bullet$ \texttt{GIAC GCFA}}}
+\end{tcolorbox}
+
+\begin{tcolorbox}[colback=codebg, colframe=slate!40, arc=3pt, boxrule=0.6pt]
+\textbf{Scheda Didattica:} Durata 2h teoria + 1h esercitazione su triage e restore drill.\\
+\textbf{Collegamenti Workspace:} \texttt{CERTIFICATIONS/05\_SECURITY/COMPTIA\_SECURITY\_PLUS\_SY0\_701/} e \texttt{06\_DIGITAL\_FORENSICS/}.
+\end{tcolorbox}
+
+\tableofcontents
+\vspace{0.3cm}
+
+\section{Hardening Difensivo in Profondit\`a (CIS Benchmark)}
+
+\begin{itemize}
+    \item \textbf{Riduzione Superficie \& \texttt{/proc} (\texttt{hidepid=2}):} spegni e fai \texttt{mask} di ogni servizio superfluo; monta \texttt{/proc} con \texttt{hidepid=2,gid=proc} cos\`i ogni utente vede solo i propri processi; monta \texttt{/tmp}, \texttt{/var/tmp}, \texttt{/dev/shm} con \texttt{noexec,nosuid,nodev}.
+    \item \textbf{Hardening Kernel \texttt{sysctl} (\texttt{/etc/sysctl.d/99-hardening.conf}):} \texttt{kernel.kptr\_restrict=2}, \texttt{kernel.dmesg\_restrict=1}, \texttt{kernel.yama.ptrace\_scope=1}, \texttt{kernel.unprivileged\_bpf\_disabled=1}, \texttt{kernel.kexec\_load\_disabled=1}, \texttt{fs.suid\_dumpable=0}, \texttt{net.ipv4.conf.all.rp\_filter=1}.
+    \item \textbf{FIM (\texttt{AIDE}) \& Audit (\texttt{lynis}):} \texttt{AIDE} verifica hash SHA-256 dei binari di sistema rispetto a una baseline off-host; \texttt{sudo lynis audit system} fornisce l'Hardening Index e remediation CIS.
+\end{itemize}
+
+\section{Backup Consistente, Cifrato \& Anti-Ransomware (3-2-1-1-0)}
+
+\textbf{3} copie $\bullet$ \textbf{2} supporti diversi $\bullet$ \textbf{1} copia Off-Site $\bullet$ \textbf{1} copia \textbf{Immutabile / Air-Gapped} (S3 Object Lock Compliance) $\bullet$ \textbf{0} errori nei \textbf{Restore Drill}!
+
+\begin{trapbox}{Consistenza Transazionale dei Database}
+\textbf{Mai} copiare \texttt{/var/lib/postgresql} o \texttt{/var/lib/mysql} con \texttt{rsync}/\texttt{tar} a database acceso: otterresti file corrotti a met\`a transazione! Usa \texttt{pg\_dumpall}/\texttt{pgBackRest} (PITR), \texttt{mysqldump --single-transaction}, oppure snapshot LVM con \texttt{fsfreeze}.
+\end{trapbox}
+
+\begin{lstlisting}[language=bash]
+export RESTIC_REPOSITORY="s3:s3.eu-south-1.amazonaws.com/backups-prod-node1"
+export RESTIC_PASSWORD_FILE="/root/.restic-pass"
+sudo -u postgres pg_dumpall | restic backup --stdin --stdin-filename pg.sql
+restic backup /etc /opt/myapp /var/www --exclude-caches
+restic forget --keep-daily 7 --keep-weekly 4 --keep-monthly 6 --prune
+restic check --read-data-subset=5%
+\end{lstlisting}
+
+\section{Triage Forense (RFC 3227), Threat Hunting \& 8 Playbook IR}
+
+In caso di sospetta intrusione, \textbf{NON riavviare il server} (perderesti RAM, connessioni e malware fileless!). Acquisisci secondo l'\textbf{Ordine di Volatilit\`a (RFC 3227)}: rete $\to$ processi/RAM $\to$ \texttt{/tmp}/\texttt{/dev/shm} $\to$ log e disco.
+
+\begin{lstlisting}[language=bash]
+# 1. Processi fileless / eseguiti da /tmp o memfd_create:
+sudo ls -l /proc/*/exe 2>/dev/null | grep -E "deleted|/tmp|/dev/shm|memfd:"
+# 2. Rootkit user-space via LD_PRELOAD:
+cat /etc/ld.so.preload 2>/dev/null; sudo grep -a "LD_PRELOAD" /proc/*/environ 2>/dev/null
+# 3. Integrita binari ufficiali (scopre sshd/ps/ls trojanizzati!):
+sudo rpm -Va | grep '^..5'           # RHEL/Rocky (Debian/Ubuntu: sudo debsums -c)
+# 4. Persistenze SSH, cron, systemd e backdoor PAM:
+sudo grep -rnE "pam_exec|pam_script" /etc/pam.d/
+\end{lstlisting}
+
+\begin{defbox}{Regola d'Oro Post-Compromissione}
+Se l'attaccante ha ottenuto \texttt{root}, \textbf{non ``ripulire'' mai il server a mano}: isola la rete, salva snapshot e prove forensi, ricostruisci da immagine pulita e ruota \textbf{tutte} le chiavi, password e token presenti sull'host.
+\end{defbox}
+
+\section{4 Quesiti d'Esame Universitario (con Soluzione)}
+
+\begin{exambox}{1 --- Perch\'e \texttt{Object Lock} (immutabilit\`a) \`e essenziale contro i ransomware moderni?}
+\textbf{Soluzione:} I ransomware moderni attaccano prima i backup online usando le credenziali trovate sul server compromesso. Un bucket S3 con Object Lock in modalit\`a Compliance impedisce la cancellazione degli snapshot anche a chi possiede le chiavi \texttt{root} del server.
+\end{exambox}
+
+\begin{exambox}{2 --- Cosa rivela \texttt{sudo ls -l /proc/*/exe | grep memfd:} durante un triage?}
+\textbf{Soluzione:} Un processo \emph{fileless} eseguito direttamente dalla RAM tramite la syscall \texttt{memfd\_create()} senza toccare il disco --- tecnica tipica di malware avanzati in memoria.
+\end{exambox}
+
+\begin{exambox}{3 --- Qual \`e il primo passo da fare se \texttt{df -h} mostra `/` al 100\% ma \texttt{du -sh /*} trova solo il 50\%?}
+\textbf{Soluzione:} Eseguire \texttt{sudo lsof +L1} per trovare file cancellati ancora aperti da un processo, quindi ricaricare il servizio o troncare \texttt{/proc/<PID>/fd/<FD>}.
+\end{exambox}
+
+\begin{exambox}{4 --- Perch\'e \texttt{kernel.kexec\_load\_disabled = 1} \`e raccomandato nel CIS Benchmark?}
+\textbf{Soluzione:} Impedisce a \texttt{root} di caricare e avviare a caldo un nuovo kernel non firmato in RAM via \texttt{kexec}, chiudendo un vettore di bypass di Secure Boot e installazione di bootkit.
+\end{exambox}
+
+\end{document}

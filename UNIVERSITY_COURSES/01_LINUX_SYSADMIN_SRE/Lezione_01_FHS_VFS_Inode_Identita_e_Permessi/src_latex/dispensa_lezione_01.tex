@@ -1,0 +1,254 @@
+\documentclass[11pt,a4paper]{article}
+
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage[italian]{babel}
+\usepackage{lmodern}
+\usepackage[margin=2.1cm, headheight=15pt]{geometry}
+\usepackage{xcolor}
+\usepackage[most]{tcolorbox}
+\usepackage{listings}
+\usepackage{fancyhdr}
+\usepackage{hyperref}
+\usepackage{booktabs}
+\usepackage{tabularx}
+\usepackage{amsmath}
+\usepackage{enumitem}
+\usepackage{tikz}
+\usetikzlibrary{arrows.meta, positioning, shapes.geometric}
+
+% Palette Accademica
+\definecolor{navy}{HTML}{0F172A}
+\definecolor{academicblue}{HTML}{1D4ED8}
+\definecolor{tealaccent}{HTML}{0F766E}
+\definecolor{warmorange}{HTML}{C2410C}
+\definecolor{dangerred}{HTML}{B91C1C}
+\definecolor{slate}{HTML}{334155}
+\definecolor{codebg}{HTML}{F8FAFC}
+\definecolor{bluebg}{HTML}{EFF6FF}
+\definecolor{tealbg}{HTML}{F0FDFA}
+\definecolor{warnbg}{HTML}{FFF7ED}
+\definecolor{redbg}{HTML}{FEF2F2}
+
+\hypersetup{
+    colorlinks=true, linkcolor=academicblue, urlcolor=tealaccent,
+    pdftitle={Lezione 01 - FHS, VFS, Inode, Identita e Permessi Linux},
+    pdfauthor={Corso di Sistemi Operativi e Amministrazione Linux/SRE}
+}
+
+\lstset{
+    basicstyle=\ttfamily\small,
+    backgroundcolor=\color{codebg},
+    frame=single,
+    rulecolor=\color{slate!30},
+    breaklines=true,
+    columns=fullflexible,
+    keepspaces=true,
+    xleftmargin=4pt,
+    xrightmargin=4pt,
+    aboveskip=6pt,
+    belowskip=6pt
+}
+
+\pagestyle{fancy}
+\fancyhf{}
+\fancyhead[L]{\textcolor{slate}{\small\textbf{Corso 01: Linux SysAdmin \& SRE --- Lezione 01}}}
+\fancyhead[R]{\textcolor{slate}{\small FHS, VFS, Inode, Identit\`a \& Permessi}}
+\fancyfoot[C]{\textcolor{slate}{\small Pagina \thepage}}
+\renewcommand{\headrulewidth}{0.4pt}
+
+\newtcolorbox{defbox}[1]{
+    colback=bluebg, colframe=academicblue, fonttitle=\bfseries,
+    title={Definizione Formale: #1}, arc=3pt, boxrule=0.8pt, breakable
+}
+\newtcolorbox{profbox}[1]{
+    colback=tealbg, colframe=tealaccent, fonttitle=\bfseries,
+    title={Spiegazione del Professore: #1}, arc=3pt, boxrule=0.8pt, breakable
+}
+\newtcolorbox{trapbox}[1]{
+    colback=redbg, colframe=dangerred, fonttitle=\bfseries,
+    title={Trappola di Produzione \& Esame: #1}, arc=3pt, boxrule=0.8pt, breakable
+}
+\newtcolorbox{exambox}[1]{
+    colback=warnbg, colframe=warmorange, fonttitle=\bfseries,
+    title={Quesito d'Esame #1}, arc=3pt, boxrule=0.8pt, breakable
+}
+
+\setlength{\parskip}{0.55em}
+\setlength{\parindent}{0pt}
+\setlist[itemize]{leftmargin=1.4em, itemsep=2pt, topsep=3pt}
+
+\begin{document}
+
+% ==================== INTESTAZIONE UNIVERSITARIA ====================
+\begin{tcolorbox}[colback=navy, colframe=navy, coltext=white, arc=4pt, boxrule=0pt, top=12pt, bottom=12pt, left=14pt, right=14pt]
+    {\small\texttt{ACCADEMIA LEARN --- CORSO DI SISTEMI OPERATIVI \& AMMINISTRAZIONE LINUX / SRE}}\\[0.3cm]
+    {\LARGE\bfseries Lezione 01: Gerarchia FHS, Layer VFS, Inode,\\Identit\`a del Kernel, Permessi DAC, ACL Mask \& \texttt{xattr}}\\[0.3cm]
+    {\small\textcolor{cyan!70!white}{Allineata a: \texttt{06\_LINUX\_SYSADMIN (Mod. 00)} $\bullet$ \texttt{RHCSA (EX200)} $\bullet$ \texttt{CompTIA Linux+ (Domain 1)}}}
+\end{tcolorbox}
+
+\begin{tcolorbox}[colback=codebg, colframe=slate!40, arc=3pt, boxrule=0.6pt]
+\textbf{Scheda Didattica della Lezione:}
+\begin{itemize}
+    \item \textbf{Durata stimata:} 2 ore di lezione teorica + 1 ora di laboratorio guidato (\texttt{06\_LINUX\_SYSADMIN/labs/lab00}).
+    \item \textbf{Obiettivi di apprendimento:} (1) Progettare il layout FHS di un server di produzione; (2) Comprendere le 4 strutture del Virtual File System (\texttt{super\_block}, \texttt{inode}, \texttt{dentry}, \texttt{struct file}); (3) Distinguere \texttt{RUID}/\texttt{EUID}/\texttt{SUID}/\texttt{FSUID} e configurare \texttt{sudoers} in sicurezza; (4) Applicare l'algoritmo esatto DAC/ACL del kernel evitando la trappola della \texttt{mask}.
+    \item \textbf{Letture collegate in \texttt{BOOKS\_FREE\_PDF/}:} W. Shotts, \emph{The Linux Command Line} (Cap. 1--4, 9); R. \& A. Arpaci-Dusseau, \emph{OSTEP} (\texttt{29\_file-intro.pdf}, \texttt{34\_file-implementation.pdf}).
+\end{itemize}
+\end{tcolorbox}
+
+\tableofcontents
+\vspace{0.4cm}
+
+% ==================== SEZIONE 1 ====================
+\section{Filosofia Unix e Standard FHS (\emph{Filesystem Hierarchy Standard})}
+
+Il principio architettonico pi\`u potente di Unix e Linux \`e riassunto nella celebre frase \textbf{\emph{``Everything is a file''}}: quasi ogni risorsa del sistema --- un disco NVMe (\texttt{/dev/nvme0n1}), un terminale seriale (\texttt{/dev/ttyS0}), un socket locale (\texttt{/run/docker.sock}) o lo stato interno della memoria RAM (\texttt{/proc/meminfo}) --- \`e esposta tramite un percorso all'interno di un \textbf{unico albero gerarchico} radicato in \texttt{/}.
+
+A differenza di Windows, dove ogni volume ha una propria radice separata (\texttt{C:\textbackslash}, \texttt{D:\textbackslash}), in Linux qualsiasi nuovo disco, volume LVM o share NFS viene \emph{montato} sopra una directory dell'albero unico. Questo consente al System Administrator di separare fisicamente i dati critici senza cambiare alcun percorso applicativo.
+
+\subsection{Mappa FHS e Decisioni di Partizionamento in Produzione}
+\begin{tabularx}{\textwidth}{l l X}
+\toprule
+\textbf{Directory} & \textbf{Natura} & \textbf{Ruolo Operativo \& Best Practice di Produzione} \\
+\midrule
+\texttt{/boot} & Partizione dedicata & Contiene kernel (\texttt{vmlinuz-*}), \texttt{initramfs} e GRUB2; \texttt{/boot/efi} ospita la partizione FAT32 UEFI. Dimensionare almeno 1 GB. \\
+\texttt{/etc} & Su \texttt{/} (testo) & Configurazioni globali dell'host (\texttt{fstab}, \texttt{passwd}, \texttt{ssh/}, \texttt{systemd/system/}). Mai mettere log o binari qui. \\
+\texttt{/var} & \textbf{LV separata} & Dati variabili: \texttt{/var/log}, \texttt{/var/lib} (DB, Docker), \texttt{/var/spool}. Separare \texttt{/var/log} impedisce che un log impazzito blocchi \texttt{/}! \\
+\texttt{/usr} & Su \texttt{/} o LV & Eseguibili (\texttt{/usr/bin}, \texttt{/usr/sbin}) e librerie (\texttt{/usr/lib*}). Con \emph{UsrMerge}, \texttt{/bin}, \texttt{/sbin} e \texttt{/lib} sono symlink verso \texttt{/usr/*}. \\
+\texttt{/opt}, \texttt{/usr/local} & Su \texttt{/} o LV & Software di terze parti o compilati dal SysAdmin: mai toccati da \texttt{apt}/\texttt{dnf}. \\
+\texttt{/tmp}, \texttt{/var/tmp} & \texttt{tmpfs} / LV & File temporanei (\texttt{1777}). Montare sempre con \texttt{noexec,nosuid,nodev} in \texttt{/etc/fstab} per bloccare payload eseguiti da \texttt{/tmp}. \\
+\texttt{/run} & \texttt{tmpfs} (RAM) & Stato runtime effimero (PID, socket Unix), azzerato al reboot. \\
+\texttt{/dev} & \texttt{devtmpfs} & Nodi dispositivo gestiti da \texttt{udev}: block (\texttt{b}) e character (\texttt{c}), identificati da coppia \textbf{Major:Minor} (driver:istanza). \\
+\texttt{/proc}, \texttt{/sys} & Virtuali (RAM) & Interfacce dirette verso il kernel: processi e \texttt{/proc/sys/} in \texttt{procfs}; hardware, driver e \texttt{/sys/fs/cgroup} in \texttt{sysfs}. \\
+\bottomrule
+\end{tabularx}
+
+% ==================== SEZIONE 2 ====================
+\section{Under the Hood: Il Layer VFS, Inode, Dentry e File Descriptors}
+
+Un'applicazione Linux usa sempre le stesse system call (\texttt{openat()}, \texttt{read()}, \texttt{write()}, \texttt{close()}) sia che il file risieda su \texttt{ext4}, su \texttt{XFS}, su un server remoto \texttt{NFS} o in RAM (\texttt{tmpfs}). Questo polimorfismo \`e reso possibile dal \textbf{VFS (\emph{Virtual File System})} del kernel, che si basa su quattro strutture dati fondamentali.
+
+\begin{center}
+\begin{tikzpicture}[
+    node distance=0.85cm and 0.9cm,
+    box/.style={rectangle, rounded corners=3pt, draw=academicblue, fill=bluebg, thick, align=left, font=\footnotesize, inner sep=5pt},
+    kbox/.style={rectangle, rounded corners=3pt, draw=tealaccent, fill=tealbg, thick, align=left, font=\footnotesize, inner sep=5pt},
+    arr/.style={-{Stealth[length=2.5mm]}, thick, color=slate}
+]
+    \node[box] (fd) {\textbf{1. Process FD Table}\\(per processo)\\\texttt{fd 0, 1, 2, 3 -> struct file*}};
+    \node[kbox, right=of fd] (ofd) {\textbf{2. Open File Description}\\(\texttt{struct file})\\flags (\texttt{O\_RDONLY}), \textbf{offset}\\refcount};
+    \node[kbox, right=of ofd] (den) {\textbf{3. Dentry Cache}\\(\texttt{struct dentry})\\\texttt{"access.log" -> inode*}\\cache in RAM (\texttt{Slab})};
+    \node[kbox, below=0.9cm of den] (ino) {\textbf{4. Inode} (\texttt{struct inode})\\Inode \#40219, mode, UID/GID\\size, timestamps, \texttt{i\_nlink}\\puntatori ai blocchi/extents};
+    \node[box, left=of ino, draw=warmorange, fill=warnbg] (sb) {\textbf{Superblock}\\(\texttt{struct super\_block})\\tipo FS (\texttt{ext4}), block size 4K\\totale/liberi inode};
+
+    \draw[arr] (fd) -- (ofd);
+    \draw[arr] (ofd) -- (den);
+    \draw[arr] (den) -- (ino);
+    \draw[arr] (ino) -- (sb);
+\end{tikzpicture}
+\end{center}
+
+\begin{defbox}{Separazione tra Nome del File (\texttt{dentry}) e Identit\`a del File (\texttt{inode})}
+Su Linux \textbf{un file non ha un nome dentro il proprio inode}. L'inode contiene esclusivamente metadati (tipo, permessi, UID/GID, dimensione, timestamp, \texttt{i\_nlink}, \texttt{xattr}) e i puntatori ai blocchi dati su disco. Una \textbf{directory} \`e semplicemente una tabella che associa stringhe (nomi) a numeri di inode.
+\end{defbox}
+
+Da questa singola verit\`a architetturale discendono tre conseguenze operative cruciali:
+\begin{enumerate}
+    \item \textbf{Hard Link vs Symbolic Link:} un \emph{hard link} (\texttt{ln src dst}) crea una seconda voce di directory verso lo \textbf{stesso numero di inode} (non pu\`o attraversare filesystem diversi n\'e puntare a directory). Un \emph{symlink} (\texttt{ln -s target link}) \`e un inode distinto di tipo \texttt{l} che contiene il percorso testuale del target (ideale per switch atomici: \texttt{ln -sfn /opt/app/v2.4 /opt/app/current}).
+    \item \textbf{Regola di Deallocazione del Kernel:} il comando \texttt{rm} esegue la syscall \texttt{unlink()}, che rimuove solo il nome dalla directory e decrementa \texttt{i\_nlink}. Il kernel libera fisicamente i blocchi su disco \textbf{solo quando}:
+    \[
+        \texttt{i\_nlink} == 0 \quad \land \quad \texttt{i\_count (FD aperti in RAM)} == 0
+    \]
+    Ecco perch\'e cancellare un log da 40 GB mentre Nginx lo tiene aperto \textbf{non libera 1 solo byte su disco} finch\'e non ricarichi Nginx o non svuoti \texttt{/proc/<PID>/fd/<FD>}!
+    \item \textbf{I 4 Timestamp (\texttt{stat <file>}) e Forensics:} \texttt{atime} (ultima lettura, mitigato con \texttt{noatime}/\texttt{relatime}), \texttt{mtime} (ultima modifica contenuto), \texttt{btime} (creazione inode) e \textbf{\texttt{ctime}} (ultima modifica a \emph{metadati} o contenuto). Mentre un attaccante pu\`o falsificare \texttt{atime} e \texttt{mtime} con \texttt{touch -d}, \textbf{\texttt{ctime} viene sempre aggiornato dal kernel all'ora reale}: un \texttt{ctime} molto pi\`u recente di \texttt{mtime} smaschera il \emph{timestomping}!
+\end{enumerate}
+
+% ==================== SEZIONE 3 ====================
+\section{Modello delle Identit\`a, Credenziali del Kernel, NSS e \texttt{sudoers}}
+
+Quando un processo gira sul sistema, il kernel non memorizza un solo UID, ma \textbf{quattro credenziali} (visibili in \texttt{/proc/<PID>/status} alla riga \texttt{Uid:}):
+\begin{itemize}
+    \item \textbf{\texttt{RUID} (Real UID):} chi ha lanciato realmente il processo (usato per accounting e permessi di invio segnali).
+    \item \textbf{\texttt{EUID} (Effective UID):} l'identit\`a \textbf{realmente verificata dal kernel} per autorizzare l'accesso a file e syscall. Su un binario SUID \texttt{root} come \texttt{/usr/bin/passwd}, l'utente \texttt{mario} (\texttt{1000}) gira con \texttt{RUID=1000} ma \texttt{EUID=0}!
+    \item \textbf{\texttt{SUID} (Saved Set-UID):} conserva temporaneamente il vecchio \texttt{EUID} privilegiato quando un demone abbassa i privilegi.
+    \item \textbf{\texttt{FSUID} (Filesystem UID):} usato nei controlli VFS (normalmente uguale a \texttt{EUID}).
+\end{itemize}
+
+\subsection{File Locali, \texttt{yescrypt} e Name Service Switch (NSS)}
+In \texttt{/etc/shadow} (leggibile solo da \texttt{root}), le password moderne usano l'algoritmo \textbf{\texttt{yescrypt} (\texttt{\$y\$})} resistente a GPU/ASIC. Nei datacenter aziendali gli utenti spesso risiedono su LDAP/FreeIPA/Active Directory tramite \textbf{SSSD}, interrogato secondo l'ordine definito in \texttt{/etc/nsswitch.conf}. Per questo, invece di fare \texttt{grep mario /etc/passwd}, un sistemista professionista usa sempre \textbf{\texttt{getent passwd mario}}.
+
+\begin{trapbox}{Disabilitare un Account \& \texttt{sudoers} senza Falla GTFOBins}
+\begin{itemize}
+    \item \textbf{Lockout incompleto:} \texttt{usermod -L mario} blocca \emph{solo} la password in \texttt{/etc/shadow}, ma lascia attive le chiavi pubbliche SSH! Per chiudere completamente un account occorre \texttt{sudo chage -E 0 mario} + \texttt{usermod -s /usr/sbin/nologin mario}.
+    \item \textbf{Privilege Escalation in \texttt{sudoers}:} modificare sempre con \texttt{sudo visudo -f /etc/sudoers.d/nome} (permessi \texttt{0440}). Mai concedere \texttt{sudo} a editor (\texttt{vim}, \texttt{less}), \texttt{find}, \texttt{tar}, \texttt{python} o wildcard (\texttt{/var/log/*}): basta \texttt{:!bash} da \texttt{sudo vim} per ottenere una shell \texttt{root}! Per modificare un file di configurazione usa sempre \textbf{\texttt{sudoedit /etc/nginx/nginx.conf}}.
+\end{itemize}
+\end{trapbox}
+
+% ==================== SEZIONE 4 ====================
+\section{Algoritmo Esatto DAC, Bit Speciali, \texttt{umask}, ACL Mask \& \texttt{xattr}}
+
+\subsection{Ordine di Valutazione DAC nel Kernel}
+Quando un processo con \texttt{(EUID, EGID, SuppGIDs)} accede a un inode:
+\begin{enumerate}
+    \item Se \texttt{EUID == 0}: lettura/scrittura sempre consentite (salvo FS \texttt{ro}, \texttt{chattr +i} o blocchi MAC SELinux/AppArmor); esecuzione consentita solo se almeno un bit \texttt{x} (\texttt{u}, \texttt{g} o \texttt{o}) \`e attivo.
+    \item \textbf{Match Proprietario:} se \texttt{EUID == inode.uid}, il kernel controlla \textbf{SOLO la tripletta \texttt{User}} e non scende mai a \texttt{Group} o \texttt{Others}! \emph{(Paradosso classico: su un file \texttt{0077} di propriet\`a \texttt{mario:mario}, \texttt{mario} riceve \texttt{Permission denied} mentre gli altri membri del gruppo possono leggerlo!)}
+    \item \textbf{Match Named User ACL:} se presente, applica \texttt{ACL\_user \& ACL\_mask}.
+    \item \textbf{Match Gruppo (proprietario + supplementari + Named Group ACL):} applica l'OR dei gruppi corrispondenti intersecato con \texttt{\& ACL\_mask}.
+    \item \textbf{Fallback \texttt{Others}:} applicato solo se nessuno dei passi precedenti ha fatto match.
+\end{enumerate}
+
+\subsection{I 3 Bit Speciali (\texttt{4xxx}, \texttt{2xxx}, \texttt{1xxx}) e \texttt{umask}}
+\begin{itemize}
+    \item \textbf{SUID (\texttt{4xxx}, \texttt{rws}):} esegue il binario con l'\texttt{EUID} del proprietario. \textbf{Il kernel Linux ignora SUID sugli script shell (\texttt{\#!/bin/bash})} per prevenire race condition TOCTOU.
+    \item \textbf{SGID (\texttt{2xxx}, \texttt{rws}):} su directory condivise di team (\texttt{chmod 2770 /srv/team}), ogni nuovo file creato eredita automaticamente il gruppo della directory.
+    \item \textbf{Sticky Bit (\texttt{1xxx}, \texttt{rwt}):} su \texttt{/tmp} (\texttt{1777}), impedisce agli utenti di cancellare o rinominare file di altri utenti.
+    \item \textbf{\texttt{umask}:} maschera di sottrazione bit-a-bit (\texttt{base \& \textasciitilde umask}) su \texttt{0666} (file) e \texttt{0777} (directory). Con \texttt{umask 0027} i file nascono \texttt{640} e le directory \texttt{750} (zero accesso a \texttt{Others}).
+\end{itemize}
+
+\subsection{La Trappola della ACL \texttt{mask} e gli Attributi Estesi (\texttt{xattr}/\texttt{chattr})}
+Un file con POSIX ACL mostra il suffisso \texttt{+} in \texttt{ls -l} (\texttt{-rw-r-----+}) e memorizza le regole nell'attributo esteso \texttt{system.posix\_acl\_access}. Le ACL introducono una voce \textbf{\texttt{mask::}} che funge da tetto massimo effettivo per utenti ACL e gruppi:
+
+\begin{lstlisting}[language=bash]
+# 1. Aggiungi accesso rw per auditor e default ACL (-d) ereditabile su una directory:
+sudo setfacl -m u:auditor:rw /var/log/app.log
+sudo setfacl -R -d -m g:devops:rX /var/log/myapp
+
+# 2. TRAPPOLA: se ora lanci 'chmod 640 /var/log/app.log', il '4' centrale NON cambia
+#    il gruppo ma abbassa la ACL mask a 'r--', tagliando la scrittura ad auditor (#effective:r--)!
+getfacl /var/log/app.log
+
+# 3. Ispezione xattr (security.selinux, security.capability) e attributo immutabile/append-only:
+getfattr -d -m - /usr/bin/ping
+sudo chattr +a /var/log/security-audit.log    # Append-only anche contro root!
+lsattr /var/log/security-audit.log
+\end{lstlisting}
+
+% ==================== SEZIONE 5: ESAME ====================
+\section{Verifica d'Apprendimento: 5 Quesiti d'Esame (con Soluzione)}
+
+\begin{exambox}{1 --- Permessi su Directory Intermedie}
+Un file \texttt{/srv/app/config.yml} ha permessi \texttt{0644}, ma l'utente \texttt{mario} riceve \texttt{Permission denied} quando esegue \texttt{cat /srv/app/config.yml}. Qual \`e la causa pi\`u probabile e con quale singolo comando la verifichi?\\[3pt]
+\textbf{Soluzione:} Manca il bit di attraversamento \texttt{x} su almeno una directory genitore (\texttt{/srv} o \texttt{/srv/app}). Si verifica immediatamente lungo l'intero path con \textbf{\texttt{namei -l /srv/app/config.yml}}.
+\end{exambox}
+
+\begin{exambox}{2 --- \texttt{rm} da \texttt{root} con \texttt{Operation not permitted}}
+Come \texttt{root} esegui \texttt{rm /etc/cron.d/sospetto} e il kernel risponde \texttt{Operation not permitted}. Elenca le due possibili cause tecniche.\\[3pt]
+\textbf{Soluzione:} (1) Il file ha l'attributo esteso immutabile \texttt{+i} o append-only \texttt{+a} (verifica con \texttt{lsattr} e rimuovi con \texttt{chattr -i}); (2) il filesystem \`e stato rimontato in sola lettura (\texttt{ro}) dal kernel per errori I/O (verifica con \texttt{mount | grep " / "}).
+\end{exambox}
+
+\begin{exambox}{3 --- File Cancellato ma Spazio Non Liberato}
+Un log da 30 GB \`e stato cancellato con \texttt{rm}, ma \texttt{df -h} mostra ancora il disco pieno al 100\%. Spiega il fenomeno tramite i contatori dell'inode e indica il comando di diagnosi.\\[3pt]
+\textbf{Soluzione:} \texttt{rm} porta \texttt{i\_nlink} a 0, ma un processo tiene ancora aperto un File Descriptor su quell'inode (\texttt{i\_count > 0}), impedendo la deallocazione dei blocchi. Si individua con \textbf{\texttt{sudo lsof +L1}} e si risolve ricaricando il demone o troncando \texttt{/proc/<PID>/fd/<FD>}.
+\end{exambox}
+
+\begin{exambox}{4 --- Paradosso DAC \texttt{0077}}
+Un file di propriet\`a \texttt{mario:ops} ha permessi \texttt{0070}. \texttt{mario} fa parte del gruppo \texttt{ops}. Pu\`o leggere il file?\\[3pt]
+\textbf{Soluzione:} \textbf{No.} Poich\'e \texttt{EUID == inode.uid}, il kernel valuta esclusivamente la tripletta \texttt{User} (\texttt{---}) e nega l'accesso senza mai controllare la tripletta \texttt{Group}.
+\end{exambox}
+
+\begin{exambox}{5 --- Timestomping Forense}
+Un attaccante modifica \texttt{/usr/local/bin/backup.sh} e poi esegue \texttt{touch -r /bin/ls /usr/local/bin/backup.sh} per mascherare la data di modifica. Quale campo di \texttt{stat} lo smaschera?\\[3pt]
+\textbf{Soluzione:} Il campo \textbf{\texttt{Change (ctime)}}, che il kernel aggiorna obbligatoriamente all'orario corrente a ogni modifica di contenuto o metadati (inclusa la chiamata \texttt{utimensat()} di \texttt{touch}).
+\end{exambox}
+
+\end{document}

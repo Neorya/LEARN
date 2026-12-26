@@ -1,0 +1,233 @@
+\documentclass[11pt,a4paper]{article}
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage[italian]{babel}
+\usepackage{lmodern}
+\usepackage[margin=2.2cm]{geometry}
+\usepackage{xcolor}
+\usepackage{hyperref}
+\usepackage{booktabs}
+\usepackage{tabularx}
+\usepackage{enumitem}
+\usepackage{tcolorbox}
+\usepackage{fancyhdr}
+\usepackage{titlesec}
+
+\definecolor{awsdark}{HTML}{232F3E}
+\definecolor{awsteal}{HTML}{147EB8}
+\definecolor{lightgray}{HTML}{F5F7FA}
+
+\hypersetup{
+    colorlinks=true,
+    linkcolor=awsdark,
+    urlcolor=awsteal,
+    pdftitle={AWS Certified SysOps Administrator Associate (SOA-C02) - Study Guide},
+    pdfauthor={Guida d'Esame Completa}
+}
+
+\pagestyle{fancy}
+\fancyhf{}
+\fancyhead[L]{\small\textcolor{awsdark}{\textbf{AWS SOA-C02} -- Study Guide}}
+\fancyhead[R]{\small\textcolor{gray}{SysOps Administrator Associate}}
+\fancyfoot[C]{\small\thepage}
+\renewcommand{\headrulewidth}{0.5pt}
+
+\titleformat{\section}{\Large\bfseries\color{awsdark}}{\thesection}{0.8em}{}[\titlerule]
+\titleformat{\subsection}{\large\bfseries\color{awsdark!85}}{\thesubsection}{0.6em}{}
+
+\newtcolorbox{examtip}[1][Trappola d'Esame SysOps]{
+    colback=lightgray,
+    colframe=awsteal,
+    fonttitle=\bfseries,
+    title=#1,
+    boxrule=0.8pt,
+    arc=3pt
+}
+
+\begin{document}
+
+\begin{titlepage}
+    \centering
+    \vspace*{2.2cm}
+    {\color{awsteal}\rule{\linewidth}{2.5pt}}\\[0.6cm]
+    {\Huge\bfseries\color{awsdark} AWS Certified SysOps Administrator\\[0.2cm] Associate (SOA-C02)}\\[0.4cm]
+    {\Large\color{awsdark!75} Manuale Operativo di Ripasso, Troubleshooting e Automazione}\\[0.5cm]
+    {\color{awsteal}\rule{\linewidth}{2.5pt}}\\[1.3cm]
+
+    \begin{tabularx}{0.92\linewidth}{lX}
+        \toprule
+        \textbf{Codice Esame} & SOA-C02 (Associate) \\
+        \textbf{Durata / Formato} & 130 minuti -- 65 domande (50 valutate, 15 unscored) \\
+        \textbf{Passing Score} & 720 / 1000 \\
+        \textbf{Dominio 1 (20\%)} & Monitoring, Logging, and Remediation \\
+        \textbf{Dominio 2 (16\%)} & Reliability and Business Continuity \\
+        \textbf{Dominio 3 (18\%)} & Deployment, Provisioning, and Automation \\
+        \textbf{Dominio 4 (16\%)} & Security and Compliance \\
+        \textbf{Dominio 5 (18\%)} & Networking and Content Delivery \\
+        \textbf{Dominio 6 (12\%)} & Cost and Performance Optimization \\
+        \bottomrule
+    \end{tabularx}
+    \vfill
+    {\small\color{gray} Corso Autosufficiente in Italiano -- Livello Manuale d'Esame}
+\end{titlepage}
+
+\tableofcontents
+\newpage
+
+\section{Monitoring, Logging e Remediation (20\%)}
+
+\subsection{CloudWatch Metrics, Unified Agent e Alarms}
+\begin{itemize}[noitemsep]
+    \item \textbf{Metriche native vs OS}: CloudWatch raccoglie nativamente solo metriche hypervisor (CPU, rete, disk I/O). Per \textbf{RAM} e \textbf{spazio disco libero} è obbligatorio installare il \textbf{CloudWatch Unified Agent} + IAM Role con \texttt{CloudWatchAgentServerPolicy}.
+    \item \textbf{Status Checks}: \texttt{StatusCheckFailed\_System} = guasto hardware host AWS $\rightarrow$ azione CloudWatch \textbf{EC2 Recover} (mantiene Instance ID, IP privato, EIP, EBS). \texttt{StatusCheckFailed\_Instance} = errore OS $\rightarrow$ \textbf{Reboot}.
+    \item \textbf{Metric Filters vs Logs Insights}: Usa \textbf{Metric Filters} per trasformare pattern di log (es. \texttt{"HTTP 500"}) in metriche/allarmi real-time; usa \textbf{Logs Insights} per query ad-hoc; imposta sempre una \textbf{Log Retention} (default \textit{Never Expire}).
+    \item \textbf{Composite Alarms}: Combinano più allarmi con logica booleana (\texttt{AND}/\texttt{OR}) per ridurre l'alarm fatigue.
+    \item \textbf{Auto-Remediation}: \texttt{CloudWatch Alarm / GuardDuty / AWS Health} $\rightarrow$ \textbf{EventBridge} $\rightarrow$ \textbf{SSM Automation} o \textbf{Lambda}. Per non-conformità risorse (es. SSH 22 aperta): \textbf{AWS Config Auto-Remediation}.
+\end{itemize}
+
+\section{Reliability e Business Continuity (16\%)}
+
+\subsection{Auto Scaling, Database e AWS Backup}
+\begin{itemize}[noitemsep]
+    \item \textbf{ASG Lifecycle Hooks}: Mettono in pausa \texttt{Pending:Wait} o \texttt{Terminating:Wait} (es. per caricare log su S3 prima della terminazione tramite EventBridge + SSM Run Command).
+    \item \textbf{Troubleshooting ASG}: Per ispezionare un'istanza senza farla terminare, mettila in stato \textbf{Standby} o sospendi \texttt{ReplaceUnhealthy}.
+    \item \textbf{RDS / Aurora}: \textbf{Multi-AZ} per HA automatica (replica sincrona); \textbf{Automated Backups} (1--35g) abilitano PITR; \textbf{Aurora Backtrack} ripristina rapidamente Aurora MySQL senza nuovo cluster; \textbf{Aurora Fast Cloning} usa Copy-on-Write.
+    \item \textbf{AWS Backup}: Centralizza backup multi-servizio e cross-account via Tag; usa \textbf{Backup Vault Lock (Compliance Mode)} per immutabilità anti-ransomware.
+    \item \textbf{S3 RTC}: \textbf{S3 Replication Time Control} garantisce SLA del 99,99\% entro \textbf{15 minuti} per CRR/SRR.
+\end{itemize}
+
+\section{Deployment, Provisioning e Automazione (18\%)}
+
+\subsection{AWS CloudFormation}
+\begin{table}[h!]
+\centering
+\small
+\begin{tabularx}{\linewidth}{lX}
+\toprule
+\textbf{Funzionalità} & \textbf{Ruolo Operativo} \\
+\midrule
+\textbf{Drift Detection} & Rileva modifiche manuali fatte fuori da CloudFormation (non le corregge da sola). \\
+\textbf{Change Sets} & Anteprima delle modifiche (verifica se una risorsa critica verrà \textit{Replaced}). \\
+\textbf{StackSets} & Deploy multi-account e multi-region integrato con AWS Organizations. \\
+\textbf{DeletionPolicy} & \texttt{Retain} o \texttt{Snapshot} per evitare perdita dati o errore \texttt{DELETE\_FAILED} su S3 non vuoto. \\
+\textbf{Stack Policy} & Protegge risorse critiche da \texttt{Update:Replace} o \texttt{Update:Delete} accidentali. \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\subsection{AWS Systems Manager (SSM)}
+Prerequisiti su EC2: (1) \textbf{SSM Agent} attivo, (2) IAM Role \texttt{AmazonSSMManagedInstanceCore}, (3) connettività verso i 3 endpoint (\texttt{ssm}, \texttt{ssmmessages}, \texttt{ec2messages}) via NAT GW o \textbf{VPC Interface Endpoints}.
+\begin{itemize}[noitemsep]
+    \item \textbf{Session Manager}: Shell sicura senza porta 22, senza Bastion Host e senza chiavi SSH; audit su CloudWatch/S3.
+    \item \textbf{Patch Manager}: Patch Baselines + Tag \texttt{Patch Group} + \textbf{Maintenance Windows} con \texttt{MaxConcurrency} e \texttt{MaxErrors}.
+    \item \textbf{Run Command / State Manager / Automation}: Run Command esegue script su flotte; State Manager previene drift OS; Automation esegue runbook AWS.
+    \item \textbf{Service Catalog}: Provisioning self-service per sviluppatori senza permessi IAM diretti grazie ai \textbf{Launch Constraints}.
+\end{itemize}
+
+\section{Security e Compliance (16\%)}
+\begin{itemize}[noitemsep]
+    \item \textbf{AWS Config}: Registra storia configurazioni + valutazione regole + Auto-Remediation SSM + Conformance Packs.
+    \item \textbf{CloudTrail}: Management Events (default) vs \textbf{Data Events} (necessari per audit \texttt{s3:GetObject/PutObject}); abilita \textbf{Log File Integrity Validation} (SHA-256) e \textbf{Organization Trail}.
+    \item \textbf{IAM Access Analyzer}: Trova risorse esposte esternamente e genera policy least-privilege da CloudTrail.
+    \item \textbf{KMS \& S3}: Abilita \textbf{S3 Bucket Keys} per tagliare i costi KMS fino al 99\%. Forza HTTPS con Bucket Policy \texttt{Deny} su \texttt{aws:SecureTransport: false}. Cancellazione CMK: attesa 7--30 giorni.
+    \item \textbf{ACM}: Rinnova automaticamente solo certificati emessi da ACM; per certificati \textit{importati} monitora \texttt{DaysToExpiry}.
+\end{itemize}
+
+\section{Networking, Content Delivery (18\%) e Cost/Performance (12\%)}
+
+\subsection{Troubleshooting Rete, Route 53 e CloudFront}
+\begin{itemize}[noitemsep]
+    \item \textbf{VPC Reachability Analyzer}: Analisi \textbf{statica} (zero pacchetti reali) per individuare SG, NACL o Route Table che bloccano il traffico.
+    \item \textbf{VPC Flow Logs}: \texttt{ACCEPT} in ingresso + \texttt{REJECT} in uscita su porte alte $\rightarrow$ manca regola Outbound \textbf{porte effimere (1024--65535)} nella \textbf{NACL stateless}.
+    \item \textbf{Codici Errore ALB}: \textbf{502} = risposta backend malformata/reset TCP; \textbf{503} = nessun target sano (\texttt{Unhealthy}); \textbf{504} = backend supera Idle Timeout ALB (60s).
+    \item \textbf{Route 53 Health Check su risorse private}: Usa un \textbf{CloudWatch Alarm Health Check} (i checker Route 53 non raggiungono IP privati).
+    \item \textbf{CloudFront}: Massimizza Cache Hit Ratio riducendo header/cookie/query nella \textbf{Cache Key}. Usa \textbf{Signed URL} (singolo file) vs \textbf{Signed Cookies} (molti file/streaming).
+\end{itemize}
+
+\begin{examtip}[Tuning Prestazioni e FinOps (Dominio 6)]
+\begin{itemize}[noitemsep]
+    \item \textbf{T3 lenta dopo picco}: \texttt{CPUCreditBalance = 0} $\rightarrow$ passa a \textbf{M6i/C6i} o abilita \textbf{T3 Unlimited}.
+    \item \textbf{EBS gp2 lento}: \texttt{BurstBalance = 0} / \texttt{VolumeQueueLength} alta $\rightarrow$ migra online a \textbf{gp3} (3.000 IOPS base indipendenti dalla taglia; cooldown 6 ore tra modifiche) o \textbf{io2}.
+    \item \textbf{EFS lento}: \texttt{BurstCreditBalance = 0} $\rightarrow$ abilita \textbf{Elastic Throughput}.
+    \item \textbf{FinOps}: \textbf{Compute Optimizer} (+ CloudWatch Agent per RAM), \textbf{AWS Budgets Actions} (applica IAM/SCP \texttt{Deny}), \textbf{Cost Anomaly Detection}, \textbf{Trusted Advisor} (risorse idle e Service Quotas).
+\end{itemize}
+\end{examtip}
+
+\newpage
+\section{Matrici Decisionali Avanzate (Quando Usare X vs Y)}
+
+\subsection{Systems Manager: Run Command vs State Manager vs Automation vs Patch Manager}
+\begin{table}[h!]
+\centering
+\small
+\begin{tabularx}{\linewidth}{lXX}
+\toprule
+\textbf{Strumento SSM} & \textbf{Scopo Operativo} & \textbf{Scenario Tipico d'Esame} \\
+\midrule
+\textbf{Run Command} & Esecuzione ad-hoc/one-shot su flotte EC2 con rate control (\texttt{MaxConcurrency}/\texttt{MaxErrors}). & Caricare log su S3 durante un ASG Termination Lifecycle Hook. \\
+\textbf{State Manager} & Mantiene nel tempo la configurazione desiderata OS (previene drift). & Assicurare che CloudWatch Agent sia sempre aggiornato ogni 24h. \\
+\textbf{SSM Automation} & Runbook multi-step su risorse AWS (anche EC2 spente, S3, SG, RDS). & Auto-remediation AWS Config per revocare porta 22 o quarantena GuardDuty. \\
+\textbf{Patch Manager} & Patching con \textbf{Patch Baselines} e tag \texttt{Patch Group} dentro Maintenance Windows. & Patch di sicurezza critiche approvate da 7 giorni ogni domenica 02:00. \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\subsection{Strumenti di Sicurezza, Audit e Diagnostica di Rete}
+\begin{table}[h!]
+\centering
+\small
+\begin{tabularx}{\linewidth}{lXX}
+\toprule
+\textbf{Esigenza Operativa} & \textbf{Servizio Esatto} & \textbf{Dettaglio / Edge-Case} \\
+\midrule
+Chi ha chiamato \texttt{DeleteBucket} / \texttt{s3:GetObject}? & \textbf{AWS CloudTrail} & Management Events (90g gratis); per \texttt{GetObject}/\texttt{PutObject} abilitare \textbf{Data Events}. \\
+Storico configurazioni + conformità SG/S3 & \textbf{AWS Config} & Regole gestite/custom + Auto-Remediation SSM + Conformance Packs. \\
+Rilevamento crypto-mining / C2 senza agent & \textbf{Amazon GuardDuty} & Analizza CloudTrail, VPC Flow Logs, DNS Logs, S3 Data Events, EBS Malware. \\
+Scansione continua CVE su EC2, ECR, Lambda & \textbf{Amazon Inspector} & Sfrutta SSM Agent su EC2 + Network Reachability. \\
+Verifica connettività statica senza pacchetti live & \textbf{VPC Reachability Analyzer} & Analizza staticamente Route Table, SG, NACL, TGW, VPC Endpoints. \\
+Audit conformità percorsi VPC (es. zero IGW su DB) & \textbf{VPC Network Access Analyzer} & Verifica staticamente che nessun percorso violi i requisiti di isolamento. \\
+Deep Packet Inspection (payload L2--L7) & \textbf{VPC Traffic Mirroring} & Clona pacchetti live verso appliance IDS/IPS (Suricata/Zeek). \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\section{Playbook di Troubleshooting e Comandi CLI Essenziali}
+
+\subsection{Playbook Rapidi ad Alta Frequenza}
+\begin{itemize}[noitemsep]
+    \item \textbf{Cross-Account S3 cifrato SSE-KMS (\texttt{AccessDenied})}: Servono 4 permessi simultanei: (1) IAM Policy Account B (\texttt{s3:GetObject} + \texttt{kms:Decrypt}), (2) S3 Bucket Policy Account A, (3) \textbf{KMS Key Policy} Account A che autorizzi Account B, (4) nessun Explicit Deny. Le chiavi gestite \texttt{aws/s3} \textit{non} sono condivisibili cross-account.
+    \item \textbf{CloudFormation \texttt{UPDATE\_ROLLBACK\_FAILED}}: Eseguire \texttt{aws cloudformation continue-update-rollback --stack-name <name> --resources-to-skip <LogicalId>} per saltare la risorsa modificata manualmente.
+    \item \textbf{ALB HTTP 502 intermittente}: Race condition Keep-Alive $\rightarrow$ impostare il \textbf{Keep-Alive Timeout del backend} (Nginx/Node) \textit{maggiore} dell'Idle Timeout ALB (es. 65s vs 60s).
+    \item \textbf{EC2 assente in SSM Fleet Manager}: Verificare (1) IAM Role \texttt{AmazonSSMManagedInstanceCore}, (2) SSM Agent attivo, (3) 3 VPC Interface Endpoints (\texttt{ssm}, \texttt{ssmmessages}, \texttt{ec2messages}) con Private DNS abilitato e TCP 443 aperto, (4) \texttt{no\_proxy=169.254.169.254}.
+    \item \textbf{CloudWatch Agent RAM per ASG}: Includere \texttt{"AutoScalingGroupName"} sia in \texttt{append\_dimensions} sia in \texttt{aggregation\_dimensions} nel JSON dell'agente.
+    \item \textbf{DNS Ibrido Bidirezionale}: \textbf{Route 53 Resolver Outbound Endpoint} + Forwarding Rules (VPC $\rightarrow$ On-Premises) e \textbf{Inbound Endpoint} (On-Premises $\rightarrow$ VPC Private Hosted Zone).
+\end{itemize}
+
+\subsection{Comandi AWS CLI Chiave per l'Esame}
+\begin{itemize}[noitemsep]
+    \item \textbf{EC2 Recover su System Check}:\\
+    {\small\texttt{aws cloudwatch put-metric-alarm --metric-name StatusCheckFailed\_System --alarm-actions arn:aws:automate:eu-west-1:ec2:recover}}
+    \item \textbf{Isolare istanza ASG in debug}:\\
+    {\small\texttt{aws autoscaling enter-standby --instance-ids <id> --auto-scaling-group-name <asg>}}
+    \item \textbf{Port Forwarding SSM (no porta 22)}:\\
+    {\small\texttt{aws ssm start-session --target <id> --document-name AWS-StartPortForwardingSessionToRemoteHost}}
+    \item \textbf{Migrazione EBS online gp2 $\rightarrow$ gp3}:\\
+    {\small\texttt{aws ec2 modify-volume --volume-id <vol> --volume-type gp3 --iops 6000 --throughput 250}}
+    \item \textbf{Validare integrità CloudTrail}:\\
+    {\small\texttt{aws cloudtrail validate-logs --trail-arn <arn> --start-time <iso8601>}}
+    \item \textbf{Analisi statica rete VPC}:\\
+    {\small\texttt{aws ec2 create-network-insights-path} + \texttt{aws ec2 start-network-insights-analysis}}
+\end{itemize}
+
+\begin{examtip}[Numeri Magici ed Edge-Case da Ricordare]
+\begin{tabularx}{\linewidth}{lX}
+    \textbf{CW Metrics Retention} & \texttt{<60s}: 3h $|$ \texttt{1m}: 15g $|$ \texttt{5m}: 63g $|$ \texttt{1h}: \textbf{15 mesi}. Logs default: \textit{Never Expire}. \\
+    \textbf{RDS / DynamoDB PITR} & Retention fino a \textbf{35 giorni} (granularità al secondo; su RDS \texttt{0} disabilita PITR e Read Replicas). \\
+    \textbf{S3 RTC \& CRR} & SLA \textbf{99,99\% entro 15 min}. CRR replica solo oggetti \textit{nuovi}; per esistenti usare \textbf{S3 Batch Replication}. \\
+    \textbf{KMS \& Vault Lock} & KMS deletion waiting period: \textbf{7--30 giorni}. Backup Vault Lock Compliance: cooling-off minimo \textbf{3 giorni}. \\
+    \textbf{VPC Flow Logs} & Non catturano traffico IMDS (\texttt{169.254.169.254}), Amazon Time Sync (\texttt{169.254.169.123}), DNS \texttt{.2} e DHCP. \\
+    \textbf{Route 53 Zone Apex} & Solo record \textbf{Alias} (mai CNAME) su dominio root; Alias verso risorse AWS è gratuito. \\
+\end{tabularx}
+\end{examtip}
+
+\end{document}

@@ -1,0 +1,98 @@
+\documentclass[11pt,a4paper]{article}
+\usepackage[utf8]{inputenc}\usepackage[T1]{fontenc}\usepackage[italian]{babel}
+\usepackage{lmodern}\usepackage[margin=2.1cm, headheight=15pt]{geometry}
+\usepackage{xcolor}\usepackage[most]{tcolorbox}\usepackage{listings}
+\usepackage{fancyhdr}\usepackage{hyperref}\usepackage{booktabs}\usepackage{tabularx}
+\usepackage{enumitem}
+
+\definecolor{navy}{HTML}{0F172A}\definecolor{academicblue}{HTML}{1D4ED8}
+\definecolor{tealaccent}{HTML}{0F766E}\definecolor{warmorange}{HTML}{C2410C}
+\definecolor{dangerred}{HTML}{B91C1C}\definecolor{slate}{HTML}{334155}
+\definecolor{codebg}{HTML}{F8FAFC}\definecolor{bluebg}{HTML}{EFF6FF}
+\definecolor{warnbg}{HTML}{FFF7ED}\definecolor{redbg}{HTML}{FEF2F2}
+
+\hypersetup{colorlinks=true, linkcolor=academicblue, urlcolor=tealaccent, pdftitle={Lezione 08 - PAM, Capabilities, SELinux, AppArmor, auditd, LUKS2 e PKI/mTLS}}
+\lstset{basicstyle=\ttfamily\small, backgroundcolor=\color{codebg}, frame=single, rulecolor=\color{slate!30}, breaklines=true, columns=fullflexible, keepspaces=true}
+
+\pagestyle{fancy}\fancyhf{}
+\fancyhead[L]{\textcolor{slate}{\small\textbf{Corso 01: Linux SysAdmin \& SRE --- Lezione 08}}}
+\fancyhead[R]{\textcolor{slate}{\small PAM, Capabilities, SELinux, \texttt{auditd}, LUKS2 \& PKI}}
+\fancyfoot[C]{\textcolor{slate}{\small Pagina \thepage}}
+\renewcommand{\headrulewidth}{0.4pt}
+
+\newtcolorbox{defbox}[1]{colback=bluebg, colframe=academicblue, fonttitle=\bfseries, title={Definizione Formale: #1}, arc=3pt, boxrule=0.8pt, breakable}
+\newtcolorbox{trapbox}[1]{colback=redbg, colframe=dangerred, fonttitle=\bfseries, title={Trappola di Produzione \& Esame: #1}, arc=3pt, boxrule=0.8pt, breakable}
+\newtcolorbox{exambox}[1]{colback=warnbg, colframe=warmorange, fonttitle=\bfseries, title={Quesito d'Esame #1}, arc=3pt, boxrule=0.8pt, breakable}
+
+\setlength{\parskip}{0.55em}\setlength{\parindent}{0pt}
+\setlist[itemize]{leftmargin=1.4em, itemsep=2pt, topsep=3pt}
+
+\begin{document}
+
+\begin{tcolorbox}[colback=navy, colframe=navy, coltext=white, arc=4pt, boxrule=0pt, top=12pt, bottom=12pt, left=14pt, right=14pt]
+    {\small\texttt{ACCADEMIA LEARN --- CORSO DI SISTEMI OPERATIVI \& AMMINISTRAZIONE LINUX / SRE}}\\[0.3cm]
+    {\LARGE\bfseries Lezione 08: Sicurezza Enterprise Linux --- PAM, 5 Set Capabilities, SELinux/AppArmor, \texttt{auditd}, LUKS2 \& PKI/mTLS}\\[0.3cm]
+    {\small\textcolor{cyan!70!white}{Allineata a: \texttt{06\_LINUX\_SYSADMIN (Mod. 07)} $\bullet$ \texttt{RHCSA} $\bullet$ \texttt{Security+} $\bullet$ \texttt{OSCP}}}
+\end{tcolorbox}
+
+\tableofcontents
+\vspace{0.3cm}
+
+\section{PAM (\emph{Pluggable Authentication Modules}) \& Linux Capabilities}
+
+\begin{itemize}
+    \item \textbf{PAM (\texttt{/etc/pam.d/}):} 4 stack (\texttt{auth}, \texttt{account}, \texttt{password}, \texttt{session}) con flag \texttt{required}, \texttt{requisite}, \texttt{sufficient}. Gestisci il blocco anti-brute-force con \texttt{pam\_faillock} (\texttt{sudo faillock --user mario --reset}).
+    \item \textbf{I 5 Set di Linux Capabilities:} spezzano \texttt{root} in $\sim 41$ privilegi atomici (\texttt{CapEff}, \texttt{CapPrm}, \texttt{CapInh}, \texttt{CapBnd}, \texttt{CapAmb} in \texttt{/proc/<PID>/status}, decodificabili con \texttt{capsh --decode=}).
+    \item Esempio: \texttt{sudo setcap 'cap\_net\_bind\_service=+ep' /opt/myapp/server} permette il bind su porta 443 senza SUID \texttt{root}!
+\end{itemize}
+
+\section{Mandatory Access Control (MAC): SELinux Deep Dive \& AppArmor}
+
+In SELinux ogni processo e inode ha un contesto \texttt{user:role:type:level} salvato in \texttt{security.selinux}. Le \textbf{Domain Transitions} confinano automaticamente \texttt{nginx} in \texttt{httpd\_t}; le categorie \textbf{MCS} (\texttt{s0:c123,c456}) isolano tra loro container Podman/Docker e VM KVM (\texttt{sVirt}).
+
+\begin{trapbox}{La Trappola \#1 di SELinux: \texttt{cp} vs \texttt{mv}}
+\texttt{cp} crea un nuovo inode che \textbf{eredita} il contesto della directory di destinazione (\texttt{httpd\_sys\_content\_t}); \texttt{mv} sposta l'inode mantenendo il vecchio contesto (\texttt{user\_tmp\_t}), causando \texttt{403 Forbidden} anche con \texttt{chmod 777}! Fix immediato: \textbf{\texttt{sudo restorecon -Rv /var/www/html}}.
+\end{trapbox}
+
+\begin{lstlisting}[language=bash]
+# MAI usare setenforce 0 in produzione! Risolvi sempre con questi comandi:
+sudo semanage fcontext -a -t httpd_sys_content_t "/srv/webapp(/.*)?"
+sudo restorecon -Rv /srv/webapp
+sudo semanage port -a -t http_port_t -p tcp 8443
+sudo setsebool -P httpd_can_network_connect on
+sudo ausearch -m avc -ts recent | audit2why
+# Su Ubuntu/Debian (AppArmor): sudo aa-status | aa-complain | aa-logprof | aa-enforce
+\end{lstlisting}
+
+\section{\texttt{auditd}, Cifratura LUKS2 (TPM2) \& PKI / mTLS}
+
+\begin{lstlisting}[language=bash]
+# 1. auditd: traccia file critici e comandi root (auid conserva l'utente umano originale anche dopo sudo su!):
+sudo augenrules --load && sudo ausearch -k root_exec -i && sudo aureport --auth --failed
+
+# 2. LUKS2 (argon2id + aes-xts-plain64) + BACKUP VITALE HEADER + sblocco automatico TPM2:
+sudo cryptsetup luksFormat --type luks2 /dev/sdb1
+sudo cryptsetup luksHeaderBackup /dev/sdb1 --header-backup-file /offline/sdb1.hdr
+sudo systemd-cryptenroll --tpm2-device=auto --tpm2-pcrs=7 /dev/sdb1
+
+# 3. PKI / OpenSSL & mTLS:
+openssl x509 -pubkey -noout -in server.crt | sha256sum
+openssl pkey -pubout -in server.key | sha256sum
+curl --cert client.crt --key client.key --cacert internal-ca.crt https://api.internal/health
+\end{lstlisting}
+
+\section{3 Quesiti d'Esame Universitario (con Soluzione)}
+
+\begin{exambox}{1 --- Perch\'e \texttt{auid} in \texttt{auditd} \`e fondamentale nelle indagini di sicurezza?}
+\textbf{Soluzione:} L'\emph{Audit UID} (\texttt{auid}) viene impostato al login iniziale e resta immutato anche dopo \texttt{sudo su -}, permettendo di risalire esattamente a quale amministratore umano ha eseguito un comando come \texttt{root}.
+\end{exambox}
+
+\begin{exambox}{2 --- Cosa succede se si danneggiano i primi 16 MB di un disco cifrato LUKS2 senza backup dell'header?}
+\textbf{Soluzione:} Tutti i dati diventano irrecuperabili per sempre anche conoscendo la passphrase, perch\'e la Master Key cifrata e i keyslot risiedono nell'header LUKS. Ecco perch\'e \texttt{cryptsetup luksHeaderBackup} va salvato offline!
+\end{exambox}
+
+\begin{exambox}{3 --- Qual \`e la differenza tra \texttt{CAP\_NET\_BIND\_SERVICE} e \texttt{CAP\_SYS\_ADMIN} in un container?}
+\textbf{Soluzione:} \texttt{CAP\_NET\_BIND\_SERVICE} concede solo l'apertura di porte $<1024$ (rischio basso); \texttt{CAP\_SYS\_ADMIN} abilita mount, namespace, \texttt{bpf} e decine di syscall privilegiate, equivalendo di fatto a \texttt{root} sull'host (container escape!).
+\end{exambox}
+
+\end{document}

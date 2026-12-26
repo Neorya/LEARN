@@ -1,0 +1,123 @@
+\documentclass[11pt,a4paper]{article}
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage{lmodern}
+\usepackage{amsmath,amssymb}
+\usepackage[margin=2.2cm]{geometry}
+\usepackage{xcolor}
+\usepackage[most]{tcolorbox}
+\usepackage{fancyhdr}
+\usepackage{array}
+\usepackage[colorlinks=true,linkcolor=blue!60!black,urlcolor=blue!60!black]{hyperref}
+
+\definecolor{primary}{HTML}{0F766E}
+\definecolor{accent}{HTML}{1E3A8A}
+\definecolor{softbg}{HTML}{F0FDFA}
+
+\pagestyle{fancy}
+\fancyhf{}
+\fancyhead[L]{\small\color{primary}\textbf{05 -- Fisica Applicata e Ingegneria}}
+\fancyhead[R]{\small\color{gray}Study Guide}
+\fancyfoot[C]{\small\thepage}
+
+\newtcolorbox{keybox}[1]{
+  colback=softbg,
+  colframe=primary,
+  fonttitle=\bfseries,
+  title={#1},
+  arc=3pt,
+  boxrule=0.8pt
+}
+
+\title{\color{primary}\textbf{Fisica Applicata e Ingegneria}\\[0.4em]\large Elettronica, CFD, Meccanica dei Continui, Simulazione Numerica, Controllo, Fotonica, DSP e Fisica Medica}
+\author{Corso 05 -- Dipartimento di Fisica e Ingegneria}
+\date{\today}
+
+\begin{document}
+\maketitle
+\tableofcontents
+\vspace{1em}
+\hrule
+\vspace{1em}
+
+\section{Elettronica e Fisica dei Semiconduttori}
+
+\subsection{Giunzione p-n, Diodi, BJT e MOSFET}
+Il potenziale di built-in di una giunzione p-n e l'equazione di Shockley del diodo sono:
+\[
+V_{bi} = V_T \ln\left(\frac{N_a N_d}{n_i^2}\right), \qquad I_D = I_S\left(e^{\frac{V_D}{nV_T}} - 1\right), \qquad V_T = \frac{k_B T}{q} \approx 25.85\text{ mV}.
+\]
+Nel \textbf{BJT} in zona attiva $I_C = \beta I_B$ e $g_m = I_C / V_T$. Nel \textbf{MOSFET} nMOS in saturazione ($V_{DS} \ge V_{GS}-V_{th}$):
+\[
+I_D = \frac{1}{2}\mu_n C_{ox}\frac{W}{L}(V_{GS} - V_{th})^2(1+\lambda V_{DS}).
+\]
+
+\subsection{CMOS, Amplificatori Operazionali e RF}
+La potenza totale di un circuito digitale \textbf{CMOS} \`e $P_{\text{tot}} = \alpha C_L V_{DD}^2 f_{\text{clk}} + I_{\text{leak}} V_{DD}$.
+Per gli \textbf{Op-Amp} ideali con retroazione negativa ($V_+ = V_-$): guadagno invertente $A = -R_f/R_{\text{in}}$, non-invertente $A = 1 + R_f/R_1$, vincolo $A_{CL}\cdot BW = \text{GBWP}$.
+Nelle \textbf{linee di trasmissione RF} di impedenza caratteristica $Z_0 = \sqrt{L'/C'}$:
+\[
+\Gamma_L = \frac{Z_L - Z_0}{Z_L + Z_0}, \qquad \text{VSWR} = \frac{1+|\Gamma_L|}{1-|\Gamma_L|}.
+\]
+
+\section{Fluidodinamica (CFD), Aerodinamica e Meccanica dei Continui}
+
+\subsection{Meccanica dei Continui}
+Il tensore di deformazione infinitesima $\varepsilon_{ij} = \frac{1}{2}(\partial_j u_i + \partial_i u_j)$ e il tensore degli sforzi di Cauchy $\sigma_{ij}$ sono legati nei solidi elastici isotropi dalla \textbf{Legge di Hooke generalizzata}:
+\[
+\sigma_{ij} = \lambda \varepsilon_{kk}\delta_{ij} + 2\mu \varepsilon_{ij}, \qquad \rho \ddot{\mathbf{u}} = \nabla\cdot\boldsymbol{\sigma} + \mathbf{f}.
+\]
+Lo snervamento duttile \`e verificato tramite la tensione equivalente di \textbf{Von Mises} $\sigma_{\text{vM}} \le \sigma_y$.
+
+\begin{keybox}{Equazioni di Navier-Stokes (Fluido Incomprimibile) e Aerodinamica}
+\[
+\nabla\cdot\mathbf{v} = 0, \qquad \rho\left(\frac{\partial\mathbf{v}}{\partial t} + (\mathbf{v}\cdot\nabla)\mathbf{v}\right) = -\nabla p + \mu\nabla^2\mathbf{v} + \rho\mathbf{g}
+\]
+\[
+Re = \frac{\rho v L}{\mu}, \qquad \delta_{\text{Blasius}}(x) \approx \frac{5x}{\sqrt{Re_x}}, \qquad L = \frac{1}{2}\rho U_\infty^2 S C_L, \qquad L' = \rho U_\infty \Gamma
+\]
+\end{keybox}
+
+\section{Fisica Computazionale e Simulazione Numerica}
+
+\begin{center}
+\small
+\begin{tabular}{|p{4.0cm}|p{5.5cm}|p{5.2cm}|}
+\hline
+\textbf{Metodo Numerico} & \textbf{Formulazione / Proprieta'} & \textbf{Applicazione Tipica} \\
+\hline
+Runge-Kutta RK4 & Ordine globale $\mathcal{O}(h^4)$, 4 stadi & ODE generiche, controllo, circuiti \\
+Velocity Verlet & Ordine $\mathcal{O}(h^2)$, \textbf{simplettico} & Dinamica molecolare, N-body, motori fisici \\
+FDM (FTCS / Crank-Nicolson) & Griglia regolare, CFL $C = c\Delta t/\Delta x \le 1$ & PDE calore, onde, CFD su griglie regolari \\
+FEM (Galerkin) & Forma debole, matrice di rigidezza $\mathbf{K}\mathbf{u}=\mathbf{F}$ & Strutture complesse, termica, EM \\
+Monte Carlo / Metropolis & Errore $\mathcal{O}(N^{-1/2})$ indip. da $d$ & Ising, path tracing, trasporto particelle \\
+\hline
+\end{tabular}
+\end{center}
+
+\section{Controllo, Fotonica, Acustica/DSP e Fisica Medica}
+
+\subsection{Teoria del Controllo, PID e Filtro di Kalman}
+Nel dominio di Laplace, un sistema LTI $G(s) = Y(s)/U(s)$ \`e BIBO-stabile se tutti i poli hanno $\text{Re}(p_i) < 0$. Il \textbf{controllore PID} implementa:
+\[
+u(t) = K_p e(t) + K_i \int_0^t e(\tau)\,d\tau + K_d \frac{de(t)}{dt}.
+\]
+Nello spazio di stato ($\dot{\mathbf{x}} = \mathbf{A}\mathbf{x} + \mathbf{B}\mathbf{u}$, $\mathbf{y} = \mathbf{C}\mathbf{x}$), il \textbf{Filtro di Kalman} stima lo stato ottimo in presenza di rumore gaussiano tramite predizione e aggiornamento del guadagno $\mathbf{K}_k = \mathbf{P}_{k|k-1}\mathbf{H}^T(\mathbf{H}\mathbf{P}_{k|k-1}\mathbf{H}^T + \mathbf{R})^{-1}$.
+
+\subsection{Fotonica, Laser, Acustica e DSP (FFT)}
+\begin{itemize}
+  \item \textbf{Laser e Fibre}: emissione stimolata con inversione di popolazione ($N_2 > N_1$); modi di cavita' Fabry-P\'erot $\Delta\nu_{\text{FSR}} = \frac{c}{2nL}$; apertura numerica $\text{NA} = \sqrt{n_1^2 - n_2^2}$.
+  \item \textbf{Acustica e DSP}: $L_p = 20\log_{10}(p_{\text{rms}}/p_0)$ dB SPL; Teorema di Nyquist-Shannon $f_s > 2f_{\max}$; algoritmo \textbf{FFT} di Cooley-Tukey in $\mathcal{O}(N\log_2 N)$ per analisi spettrale e filtri FIR/IIR.
+\end{itemize}
+
+\subsection{Biofisica e Fisica Medica}
+\begin{keybox}{Principi Fisici della Diagnostica e Terapia Medica}
+\begin{itemize}
+  \item \textbf{MRI}: precessione di Larmor $\omega_0 = \gamma B_0$ ($\sim 42.58\text{ MHz/T}$ per ${}^1\text{H}$), rilassamento $T_1/T_2$ (equazioni di Bloch), k-space e IFFT. Radiazione \textbf{non ionizzante}.
+  \item \textbf{TAC}: attenuazione raggi X (Beer-Lambert $I = I_0 e^{-\int\mu\,ds}$), Trasformata di Radon e retroproiezione filtrata.
+  \item \textbf{PET}: annichilazione $e^+e^- \to 2\gamma$ ($511\text{ keV}$ a $180^\circ$) in coincidenza temporale.
+  \item \textbf{Radioterapia}: dose assorbita in Gray ($\text{J/kg}$), equivalente in Sievert; adroterapia basata sul \textbf{Picco di Bragg}.
+\end{itemize}
+\end{keybox}
+
+\end{document}

@@ -1,0 +1,202 @@
+\documentclass[11pt,a4paper]{article}
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage[italian]{babel}
+\usepackage[margin=2.2cm]{geometry}
+\usepackage{booktabs}
+\usepackage{tabularx}
+\usepackage{xcolor}
+\usepackage{enumitem}
+\usepackage{fancyhdr}
+\usepackage{hyperref}
+
+\definecolor{primaryblue}{RGB}{20, 65, 115}
+\definecolor{accentgray}{RGB}{90, 95, 105}
+\definecolor{softbg}{RGB}{242, 245, 250}
+
+\hypersetup{
+    colorlinks=true,
+    linkcolor=primaryblue,
+    urlcolor=primaryblue,
+    pdftitle={CSA - Certified SOC Analyst (EC-Council 312-39) Study Guide},
+    pdfauthor={Corso di Certificazione CSA}
+}
+
+\pagestyle{fancy}
+\fancyhf{}
+\lhead{\textcolor{accentgray}{\small CSA -- Certified SOC Analyst (EC-Council 312-39)}}
+\rhead{\textcolor{accentgray}{\small Study Guide Ufficiale}}
+\cfoot{\textcolor{accentgray}{\small Pagina \thepage}}
+\renewcommand{\headrulewidth}{0.4pt}
+
+\setlength{\parindent}{0pt}
+\setlength{\parskip}{6pt}
+
+\begin{document}
+
+% -------------------- TITLE PAGE --------------------
+\begin{titlepage}
+    \centering
+    \vspace*{2.5cm}
+    {\Large\textcolor{accentgray}{\textbf{GUIDA DI STUDIO COMPLETA E CHEAT SHEET}}}\\[0.8cm]
+    {\Huge\textcolor{primaryblue}{\textbf{CSA -- Certified SOC Analyst}}}\\[0.4cm]
+    {\LARGE\textbf{EC-Council Exam 312-39}}\\[1.5cm]
+    \rule{\textwidth}{1.2pt}\\[0.6cm]
+    \begin{tabularx}{0.85\textwidth}{l X}
+        \textbf{Ente Certificatore:} & EC-Council \\
+        \textbf{Codice Esame:} & 312-39 \\
+        \textbf{Formato e Durata:} & 100 domande Multiple Choice -- 3 ore (180 min) \\
+        \textbf{Passing Score:} & 70\% \\
+        \textbf{Validit\`a:} & 3 anni (rinnovo tramite crediti ECE) \\
+    \end{tabularx}\\[0.6cm]
+    \rule{\textwidth}{1.2pt}\\[2.2cm]
+    {\large\textbf{Copertura Completa dei 6 Moduli Ufficiali}}\\
+    \vspace{0.4cm}
+    \begin{itemize}[leftmargin=2cm, itemsep=4pt]
+        \item Modulo 01: Security Operations \& Management
+        \item Modulo 02: Cyber Threats, IoCs \& Attack Methodology
+        \item Modulo 03: Incidents, Events \& Logging
+        \item Modulo 04: Incident Detection with SIEM
+        \item Modulo 05: Enhanced Incident Detection with Threat Intelligence
+        \item Modulo 06: Incident Response \& Escalation Playbooks
+    \end{itemize}
+    \vfill
+    {\small\textcolor{accentgray}{Materiale di preparazione tecnica -- Italiano con terminologia ufficiale d'esame}}
+\end{titlepage}
+
+\tableofcontents
+\newpage
+
+% -------------------- MODULO 01 --------------------
+\section{Modulo 01 -- Security Operations \& Management}
+Il SOC si fonda su tre pilastri bilanciati: \textbf{People} (analisti Tier 1/2/3 e manager), \textbf{Process} (SOP, playbook, SLA, escalation) e \textbf{Technology} (SIEM, SOAR, EDR, TIP).
+
+\begin{table}[h!]
+\centering
+\renewcommand{\arraystretch}{1.2}
+\begin{tabularx}{\textwidth}{l X X}
+\toprule
+\textbf{Ruolo / Modello} & \textbf{Responsabilit\`a / Caratteristica} & \textbf{Nota d'Esame} \\
+\midrule
+Tier 1 (Alert Analyst) & Triage iniziale, validazione TP/FP, arricchimento base & Non chiude alert dubbi; scala a Tier 2 \\
+Tier 2 (Incident Responder) & Indagine deep-dive, correlazione avanzata, contenimento & Redige RCA e coordina remediation \\
+Tier 3 (Threat Hunter) & Threat hunting proattivo, nuovi use case SIEM & Approccio proattivo su TTP \\
+Co-Managed (Hybrid) SOC & Team interno + MSSP per copertura 24/7 & Richiede matrice RACI e SLA chiari \\
+\bottomrule
+\end{tabularx}
+\caption{Ruoli e modelli chiave del Modulo 01}
+\end{table}
+
+\textbf{Metriche essenziali:} \texttt{MTTD} (tempo alla rilevazione), \texttt{MTTA} (tempo alla presa in carico), \texttt{MTTR} (tempo al contenimento/risoluzione), \texttt{Dwell Time} (permanenza totale dell'attaccante).
+
+% -------------------- MODULO 02 --------------------
+\section{Modulo 02 -- Cyber Threats, IoCs \& Attack Methodology}
+Comprendere la progressione delle minacce permette di mappare le detection e distinguere evidenze statiche da segnali comportamentali.
+
+\begin{table}[h!]
+\centering
+\renewcommand{\arraystretch}{1.2}
+\begin{tabularx}{\textwidth}{l X X}
+\toprule
+\textbf{Concetto} & \textbf{Definizione} & \textbf{Uso nel SOC} \\
+\midrule
+Cyber Kill Chain & 7 fasi sequenziali (Recon $\rightarrow$ Actions on Objectives) & Difesa perimetrale e interruzione precoce \\
+MITRE ATT\&CK & Matrice Tattiche $\times$ Tecniche (non lineare) & Gap analysis detection e post-compromissione \\
+IoC & Artefatto statico reattivo (hash, IP, dominio) & Matching rapido su feed CTI \\
+IoA & Segnale comportamentale di intento in corso & Correlazione SIEM, EDR, UEBA \\
+\bottomrule
+\end{tabularx}
+\caption{Framework e indicatori chiave del Modulo 02}
+\end{table}
+
+% -------------------- MODULO 03 --------------------
+\section{Modulo 03 -- Incidents, Events \& Logging}
+La gerarchia operativa distingue \textbf{Event} (occorrenza grezza), \textbf{Alert} (notifica sospetta) e \textbf{Incident} (violazione confermata della triade CIA). Requisiti imprescindibili: \textbf{centralizzazione}, \textbf{sincronizzazione NTP (UTC)}, integrit\`a e trasporto cifrato (Syslog over TLS su \texttt{6514/TCP}).
+
+\begin{table}[h!]
+\centering
+\renewcommand{\arraystretch}{1.2}
+\begin{tabularx}{\textwidth}{l X X}
+\toprule
+\textbf{Sorgente Log} & \textbf{Artefatti / Canali Principali} & \textbf{Valore nel Triage} \\
+\midrule
+Windows Security/System & Logon (\texttt{4624}/\texttt{4625}), account (\texttt{4720}), servizi (\texttt{4697}/\texttt{7045}), processi (\texttt{4688}) + Sysmon & Autenticazione, persistenza, catena processi \\
+Linux & \texttt{/var/log/auth.log} (\texttt{secure}), \texttt{journalctl}, \texttt{auditd} & SSH, \texttt{sudo}, modifiche file critici \\
+Firewall / IDS / Proxy & Azioni \texttt{ALLOW}/\texttt{DENY}, firme IDS, URL/User-Agent & Conferma traffico consentito vs bloccato \\
+\bottomrule
+\end{tabularx}
+\caption{Sorgenti di telemetria fondamentali del Modulo 03}
+\end{table}
+
+% -------------------- MODULO 04 --------------------
+\section{Modulo 04 -- Incident Detection with SIEM}
+Pipeline SIEM standard: \textbf{Collection} (Agent-based vs Agentless) $\rightarrow$ \textbf{Parsing \& Normalization} (CEF/LEEF/ECS) $\rightarrow$ \textbf{Aggregation \& Enrichment} $\rightarrow$ \textbf{Correlation} $\rightarrow$ \textbf{Alerting}.
+
+\begin{table}[h!]
+\centering
+\renewcommand{\arraystretch}{1.2}
+\begin{tabularx}{\textwidth}{l X X}
+\toprule
+\textbf{Esito} & \textbf{Significato} & \textbf{Azione di Tuning} \\
+\midrule
+True Positive (TP) & Minaccia reale rilevata correttamente & Seguire playbook / escalation \\
+False Positive (FP) & Falso allarme su attivit\`a legittima & Allowlist stretta (IP + ruolo/finestra), soglie \\
+False Negative (FN) & Minaccia reale non rilevata (rischio massimo) & Analisi gap su MITRE ATT\&CK e nuove regole \\
+True Negative (TN) & Attivit\`a normale correttamente ignorata & Baseline sana \\
+\bottomrule
+\end{tabularx}
+\caption{Matrice di confusione e tuning SIEM}
+\end{table}
+
+% -------------------- MODULO 05 --------------------
+\section{Modulo 05 -- Enhanced Incident Detection with Threat Intelligence}
+\textbf{Quattro livelli CTI:} \textit{Strategic} (Executive/Board), \textit{Tactical} (TTP per SOC/Hunters), \textit{Operational} (campagne attive per IR), \textit{Technical} (IoC immediati per SIEM/EDR).
+
+\begin{itemize}[itemsep=3pt]
+    \item \textbf{Pyramid of Pain (dal basso verso l'alto):} Hash Values (Trivial) $\rightarrow$ IP Addresses (Easy) $\rightarrow$ Domain Names (Simple) $\rightarrow$ Network/Host Artifacts (Annoying) $\rightarrow$ Tools (Challenging) $\rightarrow$ \textbf{TTPs (Tough)}.
+    \item \textbf{Standard e Piattaforme:} \textbf{STIX} (formato strutturato JSON), \textbf{TAXII} (protocollo di trasporto HTTPS), \textbf{MISP} e \textbf{OpenCTI} (piattaforme TIP per condivisione, scoring e aging degli indicatori).
+\end{itemize}
+
+% -------------------- MODULO 06 --------------------
+\section{Modulo 06 -- Incident Response \& Escalation Playbooks}
+Ciclo di vita NIST SP 800-61: \textbf{Preparation} $\rightarrow$ \textbf{Detection \& Analysis} $\rightarrow$ \textbf{Containment, Eradication \& Recovery} $\rightarrow$ \textbf{Post-Incident Activity (Lessons Learned)}.
+
+\begin{table}[h!]
+\centering
+\renewcommand{\arraystretch}{1.2}
+\begin{tabularx}{\textwidth}{l X}
+\toprule
+\textbf{Principio IR} & \textbf{Regola Operativa d'Esame} \\
+\midrule
+Contenimento Iniziale & Isolare l'host in rete (EDR/VLAN), \textbf{non} spegnere bruscamente se servono evidenze RAM \\
+Order of Volatility & Acquisire prima RAM e connessioni di rete attive, poi disco e backup \\
+Escalation & \textit{Funzionale} (Tier 1 $\rightarrow$ Tier 2/IR) vs \textit{Gerarchica} (SOC Manager, CISO, Legal/DPO) \\
+Playbook vs Runbook & Playbook = guida completa per tipo incidente; Runbook = procedura tecnica step-by-step \\
+\bottomrule
+\end{tabularx}
+\caption{Principi operativi di Incident Response ed Escalation}
+\end{table}
+
+% -------------------- CHEAT SHEET --------------------
+\section{Cheat Sheet Comandi e Concetti Chiave}
+\begin{itemize}[itemsep=3pt]
+    \item \textbf{Triage rapido rete/servizi Linux:} \texttt{ss -tunap}, \texttt{systemctl list-units --type=service --state=running}
+    \item \textbf{Consultazione log Linux:} \texttt{journalctl -u ssh --since "1 hour ago"}, \texttt{auditctl -l}, \texttt{ausearch -k <key> -i}
+    \item \textbf{Parsing log da CLI:} \texttt{awk}, \texttt{grep}, \texttt{sort | uniq -c | sort -nr}
+    \item \textbf{Mnemonico STIX/TAXII:} \textbf{STIX} = Structure (formato), \textbf{TAXII} = Transport (trasporto).
+    \item \textbf{Mnemonico MTTA vs MTTR:} \textbf{A} = Acknowledge (presa in carico), \textbf{R} = Respond/Remediate (risoluzione).
+\end{itemize}
+
+% -------------------- CHECKLIST PRE-ESAME --------------------
+\section{Checklist Pre-Esame (312-39)}
+\begin{enumerate}[itemsep=3pt]
+    \item So distinguere immediatamente ruoli Tier 1, Tier 2, Tier 3 e modelli SOC (Hybrid vs MSSP vs In-House).
+    \item Ricordo la differenza tra Cyber Kill Chain e MITRE ATT\&CK, e tra IoC e IoA.
+    \item Riconosco gli Event ID critici Windows di autenticazione/servizi/processi e i percorsi log Linux.
+    \item Padroneggio la sequenza della pipeline SIEM e le tecniche sicure per ridurre i False Positives.
+    \item Conosco i 4 livelli CTI, la Pyramid of Pain e il ruolo di STIX, TAXII, MISP e OpenCTI.
+    \item Applico sempre isolamento di rete prima dello spegnimento e rispetto l'Order of Volatility.
+    \item Ho completato i 3 laboratori pratici e ottenuto almeno 80\% al Mock Exam cronometrato.
+\end{enumerate}
+
+\end{document}

@@ -1,0 +1,87 @@
+\documentclass[11pt,a4paper]{article}
+\usepackage[utf8]{inputenc}\usepackage[T1]{fontenc}\usepackage[italian]{babel}
+\usepackage{lmodern}\usepackage[margin=2.1cm, headheight=15pt]{geometry}
+\usepackage{xcolor}\usepackage[most]{tcolorbox}\usepackage{listings}
+\usepackage{fancyhdr}\usepackage{hyperref}\usepackage{booktabs}\usepackage{tabularx}
+\usepackage{enumitem}
+
+\definecolor{navy}{HTML}{0F172A}\definecolor{academicblue}{HTML}{1D4ED8}
+\definecolor{tealaccent}{HTML}{0F766E}\definecolor{warmorange}{HTML}{C2410C}
+\definecolor{dangerred}{HTML}{B91C1C}\definecolor{slate}{HTML}{334155}
+\definecolor{codebg}{HTML}{F8FAFC}\definecolor{bluebg}{HTML}{EFF6FF}
+\definecolor{warnbg}{HTML}{FFF7ED}\definecolor{redbg}{HTML}{FEF2F2}
+
+\hypersetup{colorlinks=true, linkcolor=academicblue, urlcolor=tealaccent, pdftitle={Lezione 07 - Boot UEFI, GRUB2, initramfs, Moduli Kernel e Package Internals}}
+\lstset{basicstyle=\ttfamily\small, backgroundcolor=\color{codebg}, frame=single, rulecolor=\color{slate!30}, breaklines=true, columns=fullflexible, keepspaces=true}
+
+\pagestyle{fancy}\fancyhf{}
+\fancyhead[L]{\textcolor{slate}{\small\textbf{Corso 01: Linux SysAdmin \& SRE --- Lezione 07}}}
+\fancyhead[R]{\textcolor{slate}{\small Boot UEFI/GRUB2, Kernel/DKMS \& Pacchetti}}
+\fancyfoot[C]{\textcolor{slate}{\small Pagina \thepage}}
+\renewcommand{\headrulewidth}{0.4pt}
+
+\newtcolorbox{defbox}[1]{colback=bluebg, colframe=academicblue, fonttitle=\bfseries, title={Definizione Formale: #1}, arc=3pt, boxrule=0.8pt, breakable}
+\newtcolorbox{trapbox}[1]{colback=redbg, colframe=dangerred, fonttitle=\bfseries, title={Trappola di Produzione \& Esame: #1}, arc=3pt, boxrule=0.8pt, breakable}
+\newtcolorbox{exambox}[1]{colback=warnbg, colframe=warmorange, fonttitle=\bfseries, title={Quesito d'Esame #1}, arc=3pt, boxrule=0.8pt, breakable}
+
+\setlength{\parskip}{0.55em}\setlength{\parindent}{0pt}
+\setlist[itemize]{leftmargin=1.4em, itemsep=2pt, topsep=3pt}
+
+\begin{document}
+
+\begin{tcolorbox}[colback=navy, colframe=navy, coltext=white, arc=4pt, boxrule=0pt, top=12pt, bottom=12pt, left=14pt, right=14pt]
+    {\small\texttt{ACCADEMIA LEARN --- CORSO DI SISTEMI OPERATIVI \& AMMINISTRAZIONE LINUX / SRE}}\\[0.3cm]
+    {\LARGE\bfseries Lezione 07: Boot Process (UEFI, Secure Boot, GRUB2, \texttt{initramfs}), Moduli Kernel/DKMS, Recovery \& Package Internals}\\[0.3cm]
+    {\small\textcolor{cyan!70!white}{Allineata a: \texttt{06\_LINUX\_SYSADMIN (Mod. 06)} $\bullet$ \texttt{RHCSA (EX200)} $\bullet$ \texttt{LPIC-1/2}}}
+\end{tcolorbox}
+
+\tableofcontents
+\vspace{0.3cm}
+
+\section{Catena di Boot Crittografica: UEFI $\to$ Shim/MOK $\to$ GRUB2 $\to$ \texttt{initramfs} $\to$ \texttt{systemd}}
+
+\begin{enumerate}
+    \item \textbf{UEFI \& ESP (\texttt{/boot/efi}):} il firmware legge la NVRAM (\texttt{sudo efibootmgr -v}) ed esegue \texttt{shimx64.efi} dalla partizione FAT32 ESP.
+    \item \textbf{Secure Boot \& MOK:} verifica la firma di GRUB, del kernel (\texttt{vmlinuz}) e dei moduli \texttt{.ko}. Moduli out-of-tree (ZFS/NVIDIA) richiedono firma e registrazione chiave con \texttt{mokutil --import MOK.der}.
+    \item \textbf{GRUB2 \& \texttt{initramfs}:} GRUB carica \texttt{vmlinuz} + \texttt{initramfs} (archivio \texttt{cpio} compresso ispezionabile con \texttt{lsinitrd}/\texttt{lsinitramfs}) che contiene i driver necessari a sbloccare LUKS/LVM/RAID e fare \texttt{switch\_root} verso \texttt{/} reale e \texttt{systemd} (PID 1).
+\end{enumerate}
+
+\section{Recovery Reali (\texttt{rd.break}, \texttt{emergency.target}, \texttt{chroot})}
+
+\begin{lstlisting}[language=bash]
+# 1. Analisi tempi di boot e target di default:
+systemd-analyze blame | head -n 15 && systemctl get-default
+
+# 2. Reset password root su RHEL/Rocky (aggiungendo 'rd.break' in GRUB):
+mount -o remount,rw /sysroot && chroot /sysroot
+passwd root && touch /.autorelabel     # OBBLIGATORIO su SELinux!
+
+# 3. Recovery completo da Live ISO via chroot:
+sudo vgchange -ay && sudo mount /dev/mapper/vg_sys-lv_root /mnt
+for d in dev dev/pts proc sys run; do sudo mount --bind /$d /mnt/$d; done
+sudo chroot /mnt   # -> grub-install, update-grub / grub2-mkconfig, dracut / update-initramfs
+\end{lstlisting}
+
+\section{Moduli Kernel (LKM), DKMS, Package Internals \& Dynamic Linker (\texttt{ld.so})}
+
+\begin{itemize}
+    \item \textbf{Moduli Kernel:} \texttt{lsmod}, \texttt{modinfo}, \texttt{modprobe}, parametri runtime in \texttt{/sys/module/<mod>/parameters/}, \texttt{dkms status}. Per disabilitare moduli anche come dipendenze in \texttt{/etc/modprobe.d/hardening.conf}: \texttt{install usb-storage /bin/false}.
+    \item \textbf{APT/\texttt{dpkg} vs DNF/\texttt{rpm}:} estrazione senza installazione (\texttt{dpkg-deb -x} / \texttt{rpm2cpio | cpio -idmv}), ispezione script maintainer (\texttt{rpm -qp --scripts}), verifica integrit\`a (\texttt{rpm -Va} / \texttt{dpkg --verify}), pinning (\texttt{apt-mark hold} / \texttt{dnf versionlock}), rollback (\texttt{dnf history undo <ID>}).
+    \item \textbf{Dynamic Linker \texttt{ld.so}:} ordine di ricerca librerie \texttt{.so}: \texttt{DT\_RPATH} $\to$ \texttt{LD\_LIBRARY\_PATH} (ignorato su SUID!) $\to$ \texttt{DT\_RUNPATH} $\to$ \texttt{/etc/ld.so.cache} (\texttt{ldconfig}) $\to$ \texttt{/lib64}/\texttt{/usr/lib64}. Su binari non fidati usa \texttt{readelf -d} al posto di \texttt{ldd}!
+\end{itemize}
+
+\section{3 Quesiti d'Esame Universitario (con Soluzione)}
+
+\begin{exambox}{1 --- Perch\'e dimenticare \texttt{touch /.autorelabel} dopo un reset password \texttt{root} via \texttt{rd.break} blocca tutti i login su RHEL?}
+\textbf{Soluzione:} Dentro \texttt{initramfs} SELinux non \`e ancora attivo: riscrivendo \texttt{/etc/shadow}, il file perde il contesto \texttt{shadow\_t} (diventando \texttt{unlabeled\_t}). Al riavvio SELinux in Enforcing impedisce a \texttt{sshd}/\texttt{login} di leggere \texttt{/etc/shadow}!
+\end{exambox}
+
+\begin{exambox}{2 --- Differenza tra \texttt{blacklist usb-storage} e \texttt{install usb-storage /bin/false} in \texttt{/etc/modprobe.d/} ?}
+\textbf{Soluzione:} \texttt{blacklist} impedisce solo il caricamento automatico via alias hardware, ma il modulo pu\`o comunque essere caricato come dipendenza o con \texttt{modprobe}. \texttt{install ... /bin/false} blocca qualsiasi tentativo di caricamento.
+\end{exambox}
+
+\begin{exambox}{3 --- Perch\'e non bisogna eseguire \texttt{ldd} su un binario ELF sconosciuto o potenzialmente malevolo?}
+\textbf{Soluzione:} In molte implementazioni \texttt{ldd} invoca direttamente il dynamic loader del binario, che in binari manipolati pu\`o eseguire codice arbitrario. Per ispezionare le dipendenze in sicurezza si usa \texttt{readelf -d <bin>} o \texttt{objdump -p <bin>}.
+\end{exambox}
+
+\end{document}

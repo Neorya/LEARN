@@ -1,0 +1,311 @@
+\documentclass[aspectratio=169,11pt]{beamer}
+
+\usetheme{Madrid}
+\usecolortheme{default}
+
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage[italian]{babel}
+\usepackage{lmodern}
+\usepackage{booktabs}
+\usepackage{xcolor}
+\usepackage{listings}
+\usepackage{amsmath}
+\usepackage{tikz}
+\usetikzlibrary{arrows.meta, positioning}
+
+\definecolor{navy}{HTML}{0F172A}
+\definecolor{academicblue}{HTML}{1D4ED8}
+\definecolor{tealaccent}{HTML}{0F766E}
+\definecolor{warmorange}{HTML}{C2410C}
+\definecolor{softbg}{HTML}{F1F5F9}
+
+\setbeamercolor{palette primary}{bg=navy,fg=white}
+\setbeamercolor{palette secondary}{bg=academicblue,fg=white}
+\setbeamercolor{palette tertiary}{bg=tealaccent,fg=white}
+\setbeamercolor{structure}{fg=academicblue}
+\setbeamercolor{frametitle}{bg=navy,fg=white}
+\setbeamercolor{title}{bg=navy,fg=white}
+\setbeamercolor{block title}{bg=academicblue,fg=white}
+\setbeamercolor{block body}{bg=softbg,fg=black}
+\setbeamercolor{block title example}{bg=tealaccent,fg=white}
+\setbeamercolor{block title alerted}{bg=warmorange,fg=white}
+\setbeamertemplate{navigation symbols}{}
+
+\lstset{
+    basicstyle=\ttfamily\footnotesize,
+    backgroundcolor=\color{softbg},
+    frame=single,
+    rulecolor=\color{navy!25},
+    breaklines=true,
+    columns=fullflexible
+}
+
+\title[Linux SysAdmin \& SRE --- Lez. 01]{Lezione 01: FHS, VFS, Inode, Identit\`a \& Permessi}
+\subtitle{Corso Universitario di Sistemi Operativi \& Amministrazione Linux / SRE}
+\author[Accademia LEARN]{Cattedra di Sistemi Operativi \& Ingegneria delle Infrastrutture}
+\institute[LEARN]{Allineata a \texttt{06\_LINUX\_SYSADMIN (Mod. 00)} $\bullet$ \texttt{RHCSA} $\bullet$ \texttt{CompTIA Linux+}}
+\date{Anno Accademico 2026/2027}
+
+\begin{document}
+
+% --- SLIDE 1 ---
+\begin{frame}
+    \titlepage
+\end{frame}
+
+% --- SLIDE 2 ---
+\begin{frame}{Obiettivi della Lezione 01}
+    \begin{enumerate}
+        \item \textbf{Albero FHS \& Partizionamento:} progettare un server Linux resistente a saturazione disco.
+        \item \textbf{Layer VFS del Kernel:} \texttt{super\_block}, \texttt{inode}, \texttt{dentry} e \texttt{struct file}.
+        \item \textbf{Inode, Link e Timestamp:} hard link vs symlink, regola di deallocazione e forensics (\texttt{ctime}).
+        \item \textbf{Identit\`a nel Kernel:} \texttt{RUID}/\texttt{EUID}/\texttt{SUID}/\texttt{FSUID}, NSS (\texttt{getent}) e \texttt{sudoers} sicuro.
+        \item \textbf{Controllo Accessi DAC, Bit Speciali \& ACL:} algoritmo esatto del kernel e la trappola della \texttt{mask}.
+        \item \textbf{Attributi Estesi (\texttt{xattr}/\texttt{chattr})} e preparazione al Laboratorio \texttt{lab00}.
+    \end{enumerate}
+\end{frame}
+
+% --- SLIDE 3 ---
+\begin{frame}{1. Tutto \`e un File \& Gerarchia FHS in Produzione}
+    \footnotesize
+    \begin{tabular}{llp{7.8cm}}
+        \toprule
+        \textbf{Path} & \textbf{Natura} & \textbf{Regola da Senior SysAdmin} \\
+        \midrule
+        \texttt{/boot}, \texttt{/boot/efi} & Partiz. dedicata & Kernel, \texttt{initramfs}, GRUB2, ESP FAT32 ($\ge$ 1 GB). \\
+        \texttt{/etc} & Testo su \texttt{/} & Solo configurazioni host (mai log o database!). \\
+        \texttt{/var}, \texttt{/var/log} & \textbf{LV separata} & Isola crescita log/DB cos\`i \texttt{/} non arriva mai al 100\%. \\
+        \texttt{/tmp}, \texttt{/var/tmp} & \texttt{tmpfs} / LV & Montare con \texttt{noexec,nosuid,nodev} in \texttt{/etc/fstab}. \\
+        \texttt{/run} & \texttt{tmpfs} (RAM) & PID e socket runtime (\texttt{/run/docker.sock}), azzerato al reboot. \\
+        \texttt{/dev} & \texttt{devtmpfs} & Block (\texttt{b}) e Character (\texttt{c}) device (\texttt{Major:Minor}). \\
+        \texttt{/proc}, \texttt{/sys} & Virtuali (RAM) & Stato live del kernel: processi, \texttt{/proc/sys/}, \texttt{/sys/fs/cgroup}. \\
+        \bottomrule
+    \end{tabular}
+    \vspace{0.2cm}
+    \begin{exampleblock}{Concetto Chiave}
+        In Linux esiste un \textbf{unico albero radicato in \texttt{/}}: nuovi dischi LVM o share NFS si agganciano (\texttt{mount}) a qualsiasi directory senza cambiare i percorsi delle applicazioni.
+    \end{exampleblock}
+\end{frame}
+
+% --- SLIDE 4 ---
+\begin{frame}{2. Under the Hood: Le 4 Strutture del Layer VFS}
+    \begin{center}
+    \begin{tikzpicture}[
+        node distance=0.6cm and 0.65cm,
+        box/.style={rectangle, rounded corners=3pt, draw=academicblue, fill=softbg, thick, align=left, font=\scriptsize, inner sep=5pt},
+        kbox/.style={rectangle, rounded corners=3pt, draw=tealaccent, fill=tealaccent!10, thick, align=left, font=\scriptsize, inner sep=5pt},
+        arr/.style={-{Stealth[length=2.2mm]}, thick, color=navy}
+    ]
+        \node[box] (fd) {\textbf{FD Table (Processo)}\\fd 3 $\to$ \texttt{struct file*}};
+        \node[kbox, right=of fd] (ofd) {\textbf{Open File Description}\\\texttt{struct file}\\flags + \textbf{offset} + refcount};
+        \node[kbox, right=of ofd] (den) {\textbf{Dentry Cache}\\\texttt{"app.log"} $\to$ \texttt{inode*}\\(in RAM \texttt{Slab})};
+        \node[kbox, below=0.75cm of den] (ino) {\textbf{Inode (\#40219)}\\mode, UID/GID, size\\timestamps, \texttt{i\_nlink}\\puntatori blocchi};
+        \node[box, left=of ino, draw=warmorange, fill=warmorange!10] (sb) {\textbf{Superblock}\\tipo FS (\texttt{ext4}), block 4K\\inode totali/liberi};
+
+        \draw[arr] (fd) -- (ofd);
+        \draw[arr] (ofd) -- (den);
+        \draw[arr] (den) -- (ino);
+        \draw[arr] (ino) -- (sb);
+    \end{tikzpicture}
+    \end{center}
+    \begin{block}{Regola Fondamentale}
+        \textbf{L'inode NON contiene il nome del file!} Una directory \`e semplicemente una tabella che mappa \texttt{Nome $\to$ Numero Inode}.
+    \end{block}
+\end{frame}
+
+% --- SLIDE 5 ---
+\begin{frame}{3. Hard Link, Symlink \& Regola di Deallocazione del Kernel}
+    \begin{columns}[T]
+        \begin{column}{0.48\textwidth}
+            \begin{block}{Hard Link (\texttt{ln a b})}
+                \begin{itemize}
+                    \item Stesso identico \textbf{Inode} (\texttt{i\_nlink++}).
+                    \item Sopravvive a \texttt{rm a}.
+                    \item Solo sullo stesso filesystem; vietato su directory.
+                \end{itemize}
+            \end{block}
+        \end{column}
+        \begin{column}{0.48\textwidth}
+            \begin{exampleblock}{Symlink (\texttt{ln -s target link})}
+                \begin{itemize}
+                    \item Inode separato (tipo \texttt{l}) col path testuale.
+                    \item Attraversa filesystem e punta a directory.
+                    \item Deploy atomico: \texttt{ln -sfn v2.4 current}.
+                \end{itemize}
+            \end{exampleblock}
+        \end{column}
+    \end{columns}
+    \vspace{0.25cm}
+    \begin{alertblock}{Quando il Kernel Libera Davvero lo Spazio su Disco?}
+        Solo quando \textbf{$\texttt{i\_nlink} == 0 \;\land\; \texttt{i\_count (FD aperti in RAM)} == 0$}.\\
+        Se fai \texttt{rm} su un log ancora aperto da Nginx, lo spazio resta occupato! Diagnosi: \texttt{sudo lsof +L1}.
+    \end{alertblock}
+\end{frame}
+
+% --- SLIDE 6 ---
+\begin{frame}{4. I 4 Timestamp dell'Inode (\texttt{stat}) \& Forensics}
+    \begin{itemize}
+        \item \textbf{\texttt{atime} (Access):} ultima lettura (disabilitato/mitigato con \texttt{noatime} per salvare IOPS su SSD).
+        \item \textbf{\texttt{mtime} (Modify):} ultima modifica al \textbf{contenuto} del file.
+        \item \textbf{\texttt{ctime} (Change):} ultima modifica ai \textbf{metadati dell'inode} (\texttt{chmod}, \texttt{chown}, \texttt{ln}, \texttt{mv}, \texttt{touch}) o contenuto.
+        \item \textbf{\texttt{Birth (btime)}:} data di creazione dell'inode (via \texttt{statx}).
+    \end{itemize}
+    \vspace{0.25cm}
+    \begin{alertblock}{Uso in Digital Forensics (Anti-Timestomping)}
+        Un attaccante pu\`o falsificare \texttt{atime} e \texttt{mtime} con \texttt{touch -d}, ma \textbf{NON pu\`o falsificare \texttt{ctime}}: il kernel lo aggiorna sempre all'ora attuale! Un \texttt{ctime} molto pi\`u recente di \texttt{mtime} \`e un forte indizio di manomissione.
+    \end{alertblock}
+\end{frame}
+
+% --- SLIDE 7 ---
+\begin{frame}{5. Le 4 Credenziali UID nel Kernel \& NSS (\texttt{getent})}
+    \begin{columns}[T]
+        \begin{column}{0.52\textwidth}
+            \begin{block}{\texttt{/proc/<PID>/status} $\to$ \texttt{Uid: R E S F}}
+                \begin{itemize}
+                    \item \textbf{\texttt{RUID} (Real):} chi ha lanciato il processo.
+                    \item \textbf{\texttt{EUID} (Effective):} \textbf{controllato dal kernel} per i permessi! (Su SUID \texttt{passwd}: \texttt{RUID=1000, EUID=0}).
+                    \item \textbf{\texttt{SUID} (Saved):} salva l'EUID privilegiato.
+                    \item \textbf{\texttt{FSUID}:} controlli VFS.
+                \end{itemize}
+            \end{block}
+        \end{column}
+        \begin{column}{0.44\textwidth}
+            \begin{exampleblock}{NSS (\texttt{/etc/nsswitch.conf})}
+                In azienda gli utenti vivono su LDAP/AD via \textbf{SSSD}.\\
+                Usa sempre \textbf{\texttt{getent passwd mario}} invece di \texttt{grep /etc/passwd}!
+            \end{exampleblock}
+            \begin{alertblock}{Lockout Completo Account}
+                \texttt{usermod -L} blocca solo la password (non le chiavi SSH!). Aggiungi sempre \textbf{\texttt{chage -E 0}}.
+            \end{alertblock}
+        \end{column}
+    \end{columns}
+\end{frame}
+
+% --- SLIDE 8 ---
+\begin{frame}[fragile]{6. \texttt{sudoers} Sicuro: \texttt{visudo}, \texttt{sudoedit} \& Rischio GTFOBins}
+    \begin{lstlisting}[language=bash]
+# Modifica sempre file modulari in /etc/sudoers.d/ (0440) tramite visudo:
+sudo visudo -f /etc/sudoers.d/10-ops-policy
+    \end{lstlisting}
+    \begin{lstlisting}
+Defaults use_pty
+Defaults logfile="/var/log/sudo.log"
+deploy ALL=(root) NOPASSWD: /usr/bin/systemctl reload nginx
+ops    ALL=(root) sudoedit /etc/nginx/conf.d/app.conf
+    \end{lstlisting}
+    \begin{alertblock}{Trappola Privilege Escalation (GTFOBins)}
+        Mai concedere \texttt{sudo} a \texttt{vim}, \texttt{less}, \texttt{find}, \texttt{tar}, \texttt{python} o wildcard (\texttt{/var/log/*})! Da \texttt{sudo vim} basta \texttt{:!bash} per diventare \texttt{root}. Con \textbf{\texttt{sudoedit}} l'editor gira da utente non privilegiato!
+    \end{alertblock}
+\end{frame}
+
+% --- SLIDE 9 ---
+\begin{frame}{7. Algoritmo Esatto di Valutazione DAC nel Kernel}
+    Quando un processo \texttt{(EUID, EGID, SuppGIDs)} chiede \texttt{R/W/X} su un inode:
+    \begin{enumerate}
+        \item \textbf{\texttt{EUID == 0}:} R/W sempre concessi (salvo FS \texttt{ro}, \texttt{chattr +i} o MAC); X solo se almeno un bit \texttt{x} \`e attivo.
+        \item \textbf{Match Proprietario (\texttt{EUID == inode.uid}):} controlla \textbf{ESCLUSIVAMENTE} la tripletta \texttt{User} e si ferma!
+        \item \textbf{Match Named User ACL:} valuta \texttt{ACL\_user \& ACL\_mask}.
+        \item \textbf{Match Gruppo (primario + supplementari + Group ACL):} valuta \texttt{(OR gruppi) \& ACL\_mask}.
+        \item \textbf{Fallback \texttt{Others}:} applicato solo se nessun caso precedente ha fatto match.
+    \end{enumerate}
+    \begin{alertblock}{Paradosso Classico d'Esame}
+        Su un file \texttt{0070} di propriet\`a \texttt{mario:ops}, \texttt{mario} (anche se nel gruppo \texttt{ops}!) riceve \textbf{\texttt{Permission denied}} perch\'e il kernel si ferma al passo 2!
+    \end{alertblock}
+\end{frame}
+
+% --- SLIDE 10 ---
+\begin{frame}{8. Permessi su Directory, Bit Speciali \& \texttt{umask}}
+    \begin{columns}[T]
+        \begin{column}{0.48\textwidth}
+            \begin{block}{Su una Directory (\texttt{rwx})}
+                \begin{itemize}
+                    \item \texttt{r} (4): elencare i nomi (\texttt{ls}).
+                    \item \texttt{w} (2): creare/rinominare/\textbf{cancellare} file!
+                    \item \texttt{x} (1): attraversare (\texttt{cd}) e accedere agli inode. Diagnosi: \texttt{namei -l <path>}.
+                \end{itemize}
+            \end{block}
+            \begin{exampleblock}{\texttt{umask} (Sottrazione bit-a-bit)}
+                \texttt{0022} $\to$ file \texttt{644}, dir \texttt{755}.\\
+                \texttt{0027} $\to$ file \texttt{640}, dir \texttt{750} (hardened!).
+            \end{exampleblock}
+        \end{column}
+        \begin{column}{0.48\textwidth}
+            \begin{alertblock}{I 3 Bit Speciali (\texttt{4xxx}, \texttt{2xxx}, \texttt{1xxx})}
+                \begin{itemize}
+                    \item \textbf{SUID (\texttt{4}, \texttt{rws}):} gira come proprietario. \emph{Ignorato sugli script shell!}
+                    \item \textbf{SGID (\texttt{2}, \texttt{rws}):} su directory, nuovi file ereditano il gruppo (\texttt{chmod 2770}).
+                    \item \textbf{Sticky (\texttt{1}, \texttt{rwt}):} su \texttt{/tmp}, solo il proprietario o \texttt{root} pu\`o cancellare.
+                \end{itemize}
+            \end{alertblock}
+        \end{column}
+    \end{columns}
+\end{frame}
+
+% --- SLIDE 11 ---
+\begin{frame}[fragile]{9. La Trappola della ACL \texttt{mask} (\texttt{setfacl} vs \texttt{chmod})}
+    \begin{lstlisting}[language=bash]
+sudo setfacl -m u:auditor:rw /var/log/app.log
+# getfacl -> user:auditor:rw-  |  group::r--  |  mask::rw-
+
+# ERRORE CLASSICO: qualcuno lancia chmod 640 pensando di non cambiare nulla!
+sudo chmod 640 /var/log/app.log
+# Su un file con ACL ('+'), il '4' centrale abbassa 'mask::' a 'r--'!
+# getfacl -> user:auditor:rw-  #effective:r--  <-- SCRITTURA PERSA!
+    \end{lstlisting}
+    \begin{block}{Regola Operativa}
+        Quando \texttt{ls -l} mostra il segno \textbf{\texttt{+}} (\texttt{-rw-r-----+}), usa sempre \texttt{getfacl}/\texttt{setfacl} (e \texttt{-d} per Default ACL ereditabili sulle directory), mai \texttt{chmod} alla cieca!
+    \end{block}
+\end{frame}
+
+% --- SLIDE 12 ---
+\begin{frame}[fragile]{10. Extended Attributes (\texttt{xattr}) \& \texttt{chattr}/\texttt{lsattr}}
+    \begin{itemize}
+        \item \textbf{\texttt{xattr} (\texttt{getfattr -d -m - <file>}):} metadati chiave-valore nell'inode nei namespace \texttt{security.*} (SELinux e Linux Capabilities!), \texttt{system.*} (POSIX ACL), \texttt{trusted.*} e \texttt{user.*}.
+        \item \textbf{Attributi Filesystem (\texttt{chattr} / \texttt{lsattr}):}
+        \begin{itemize}
+            \item \texttt{chattr +i}: \textbf{Immutabile} (neanche \texttt{root} pu\`o modificare o cancellare!).
+            \item \texttt{chattr +a}: \textbf{Append-only} (solo \texttt{>>}, ideale per file di audit).
+            \item \texttt{chattr +C}: disabilita Copy-on-Write su Btrfs per directory DB/VM.
+        \end{itemize}
+    \end{itemize}
+    \begin{lstlisting}[language=bash]
+# Se 'rm' fallisce da root con "Operation not permitted", controlla subito:
+lsattr /etc/cron.d/file_sospetto
+    \end{lstlisting}
+\end{frame}
+
+% --- SLIDE 13 ---
+\begin{frame}[fragile]{11. Comandi di Audit Sicurezza (Da Ricordare)}
+    \begin{lstlisting}[language=bash]
+# 1. Verifica che esista un SOLO utente con UID 0 (root):
+awk -F: '$3 == 0 {print $1}' /etc/passwd
+
+# 2. Cerca tutti i binari SUID/SGID sul filesystem root:
+sudo find / -xdev \( -perm -4000 -o -perm -2000 \) -type f -ls 2>/dev/null
+
+# 3. Trova file scrivibili da chiunque (world-writable):
+sudo find / -xdev -type f -perm -0002 2>/dev/null
+
+# 4. Verifica permessi lungo tutto il path verso un file:
+namei -l /srv/app/config.yml
+    \end{lstlisting}
+\end{frame}
+
+% --- SLIDE 14 ---
+\begin{frame}{Compiti a Casa, Laboratorio \& Letture Consigliate}
+    \begin{exampleblock}{1. Laboratorio Pratico (1 ora)}
+        Svolgi \texttt{06\_LINUX\_SYSADMIN/labs/lab00-permessi-utenti-e-processi/README.md}: calcola permessi ottali, testa \texttt{umask}/SGID/Sticky Bit e riproduci il file cancellato ancora aperto (\texttt{lsof +L1}).
+    \end{exampleblock}
+    \begin{block}{2. Letture nella Biblioteca \texttt{BOOKS\_FREE\_PDF/}}
+        \begin{itemize}
+            \item W. Shotts, \emph{The Linux Command Line} --- Cap. 1--4 (navigazione, link) e Cap. 9 (permessi).
+            \item \emph{OSTEP} (\texttt{03\_OS\_OSTEP\_Chapters/}) --- \texttt{29\_file-intro.pdf} e \texttt{34\_file-implementation.pdf}.
+        \end{itemize}
+    \end{block}
+    \begin{alertblock}{Prossima Lezione}
+        \textbf{Lezione 02:} Processi, \texttt{task\_struct}, Scheduler CFS/EEVDF, \texttt{/proc}, \texttt{lsof}/\texttt{strace}, \texttt{systemd} \& \texttt{journald}!
+    \end{alertblock}
+\end{frame}
+
+\end{document}

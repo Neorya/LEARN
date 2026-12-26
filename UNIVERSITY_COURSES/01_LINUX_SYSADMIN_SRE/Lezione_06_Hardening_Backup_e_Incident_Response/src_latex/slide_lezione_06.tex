@@ -1,0 +1,73 @@
+\documentclass[aspectratio=169,11pt]{beamer}
+\usetheme{Madrid}
+\usepackage[utf8]{inputenc}\usepackage[T1]{fontenc}\usepackage[italian]{babel}
+\usepackage{lmodern}\usepackage{booktabs}\usepackage{xcolor}\usepackage{listings}
+
+\definecolor{navy}{HTML}{0F172A}\definecolor{academicblue}{HTML}{1D4ED8}
+\definecolor{tealaccent}{HTML}{0F766E}\definecolor{warmorange}{HTML}{C2410C}\definecolor{softbg}{HTML}{F1F5F9}
+\setbeamercolor{palette primary}{bg=navy,fg=white}\setbeamercolor{palette secondary}{bg=academicblue,fg=white}
+\setbeamercolor{palette tertiary}{bg=tealaccent,fg=white}\setbeamercolor{structure}{fg=academicblue}
+\setbeamercolor{frametitle}{bg=navy,fg=white}\setbeamercolor{title}{bg=navy,fg=white}
+\setbeamercolor{block title}{bg=academicblue,fg=white}\setbeamercolor{block body}{bg=softbg,fg=black}
+\setbeamercolor{block title example}{bg=tealaccent,fg=white}\setbeamercolor{block title alerted}{bg=warmorange,fg=white}
+\setbeamertemplate{navigation symbols}{}
+\lstset{basicstyle=\ttfamily\footnotesize, backgroundcolor=\color{softbg}, frame=single, rulecolor=\color{navy!25}, breaklines=true}
+
+\title[Linux SysAdmin --- Lez. 06]{Lezione 06: CIS Hardening, Backup 3-2-1-1-0 \& Forensics IR}
+\subtitle{Corso Universitario di Sistemi Operativi \& Amministrazione Linux / SRE}
+\author[Accademia LEARN]{Cattedra di Sistemi Operativi \& Ingegneria delle Infrastrutture}
+\institute[LEARN]{Allineata a \texttt{06\_LINUX\_SYSADMIN (Mod. 05)} $\bullet$ \texttt{Security+} $\bullet$ \texttt{GCFA}}
+\date{Anno Accademico 2026/2027}
+
+\begin{document}
+\begin{frame}\titlepage\end{frame}
+
+\begin{frame}{1. Defense in Depth: Baseline CIS Benchmark}
+    \begin{itemize}
+        \item \textbf{Superficie minima:} \texttt{ss -tulpn}, \texttt{systemctl mask} dei servizi inutili.
+        \item \textbf{\texttt{/proc} isolato:} \texttt{hidepid=2,gid=proc}; \texttt{/tmp}, \texttt{/var/tmp}, \texttt{/dev/shm} con \texttt{noexec,nosuid,nodev}.
+        \item \textbf{\texttt{sysctl} security:} \texttt{kptr\_restrict=2}, \texttt{yama.ptrace\_scope=1}, \texttt{unprivileged\_bpf\_disabled=1}, \texttt{kexec\_load\_disabled=1}, \texttt{suid\_dumpable=0}.
+        \item \textbf{FIM \& Audit:} \texttt{AIDE} (hash SHA-256 off-host) + \texttt{sudo lynis audit system}.
+    \end{itemize}
+\end{frame}
+
+\begin{frame}[fragile]{2. Backup 3-2-1-1-0 \& Consistenza Database}
+    \begin{alertblock}{Mai \texttt{rsync}/\texttt{tar} su \texttt{/var/lib/postgresql} live!}
+        Usa dump consistenti (\texttt{pg\_dumpall}, \texttt{mysqldump --single-transaction}), PITR (\texttt{pgBackRest}) o snapshot LVM + \texttt{fsfreeze}.
+    \end{alertblock}
+    \begin{lstlisting}[language=bash]
+sudo -u postgres pg_dumpall | restic backup --stdin --stdin-filename pg.sql
+restic backup /etc /opt/myapp --exclude-caches
+restic forget --keep-daily 7 --keep-weekly 4 --keep-monthly 6 --prune
+restic check --read-data-subset=5%
+    \end{lstlisting}
+\end{frame}
+
+\begin{frame}[fragile]{3. Triage Forense (RFC 3227) \& Threat Hunting}
+    \begin{block}{Ordine di Volatilit\`a (MAI riavviare prima di raccogliere le prove!)}
+        1. Connessioni rete (\texttt{ss -tunap}) $\to$ 2. RAM/Processi $\to$ 3. \texttt{/tmp}/\texttt{/dev/shm} $\to$ 4. Log \& Disco.
+    \end{block}
+    \begin{lstlisting}[language=bash]
+sudo ls -l /proc/*/exe 2>/dev/null | grep -E "deleted|/tmp|/dev/shm|memfd:"
+cat /etc/ld.so.preload 2>/dev/null
+sudo rpm -Va | grep '^..5'          # Verifica hash binari ufficiali (Debian: debsums -c)
+sudo grep -rnE "pam_exec|pam_script" /etc/pam.d/
+    \end{lstlisting}
+\end{frame}
+
+\begin{frame}{4. I 6 Playbook d'Emergenza da Sapere a Memoria}
+    \footnotesize
+    \begin{tabular}{llp{6.0cm}}
+        \toprule
+        \textbf{Emergenza} & \textbf{Comando \#1} & \textbf{Soluzione} \\
+        \midrule
+        Disco 100\% ma \texttt{du} 50\% & \texttt{sudo lsof +L1} & Reload servizio o \texttt{truncate -s 0 /proc/PID/fd/FD}. \\
+        No space ma \texttt{df -h} 50\% & \texttt{df -i} & Pulisci directory con milioni di file (\texttt{find -delete}). \\
+        Load 25 + CPU 5\% & \texttt{vmstat 1}, \texttt{iotop -oPa} & I/O wait / disco guasto / NFS morto (\texttt{umount -l}). \\
+        Processo sparito & \texttt{dmesg -T | grep -i oom} & OOM Killer $\to$ indaga leak, imposta \texttt{MemoryMax}. \\
+        Timeout sotto carico & \texttt{dmesg | grep conntrack} & Alza \texttt{nf\_conntrack\_max} + HTTP Keep-Alive. \\
+        Compromissione \texttt{root} & \texttt{ss -tunap}, \texttt{rpm -Va} & Isola rete, salva prove, \textbf{rebuild pulito} + ruota segreti! \\
+        \bottomrule
+    \end{tabular}
+\end{frame}
+\end{document}

@@ -1,0 +1,285 @@
+\documentclass[11pt,a4paper]{article}
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage[italian]{babel}
+\usepackage{lmodern}
+\usepackage[margin=2.2cm]{geometry}
+\usepackage{xcolor}
+\usepackage{hyperref}
+\usepackage{booktabs}
+\usepackage{tabularx}
+\usepackage{enumitem}
+\usepackage{tcolorbox}
+\usepackage{fancyhdr}
+\usepackage{titlesec}
+
+\definecolor{awsdark}{HTML}{232F3E}
+\definecolor{awsorange}{HTML}{FF9900}
+\definecolor{lightgray}{HTML}{F5F7FA}
+
+\hypersetup{
+    colorlinks=true,
+    linkcolor=awsdark,
+    urlcolor=awsorange,
+    pdftitle={AWS Certified Solutions Architect Associate (SAA-C03) - Study Guide},
+    pdfauthor={Guida d'Esame Completa}
+}
+
+\pagestyle{fancy}
+\fancyhf{}
+\fancyhead[L]{\small\textcolor{awsdark}{\textbf{AWS SAA-C03} -- Study Guide}}
+\fancyhead[R]{\small\textcolor{gray}{Solutions Architect Associate}}
+\fancyfoot[C]{\small\thepage}
+\renewcommand{\headrulewidth}{0.5pt}
+
+\titleformat{\section}{\Large\bfseries\color{awsdark}}{\thesection}{0.8em}{}[\titlerule]
+\titleformat{\subsection}{\large\bfseries\color{awsdark!85}}{\thesubsection}{0.6em}{}
+
+\newtcolorbox{examtip}[1][Trappola d'Esame]{
+    colback=lightgray,
+    colframe=awsorange,
+    fonttitle=\bfseries,
+    title=#1,
+    boxrule=0.8pt,
+    arc=3pt
+}
+
+\begin{document}
+
+\begin{titlepage}
+    \centering
+    \vspace*{2.5cm}
+    {\color{awsorange}\rule{\linewidth}{2.5pt}}\\[0.6cm]
+    {\Huge\bfseries\color{awsdark} AWS Certified Solutions Architect\\[0.2cm] Associate (SAA-C03)}\\[0.4cm]
+    {\Large\color{awsdark!75} Manuale Compatto di Ripasso e Matrici Decisionali}\\[0.5cm]
+    {\color{awsorange}\rule{\linewidth}{2.5pt}}\\[1.5cm]
+
+    \begin{tabularx}{0.9\linewidth}{lX}
+        \toprule
+        \textbf{Codice Esame} & SAA-C03 (Associate) \\
+        \textbf{Durata / Formato} & 130 minuti -- 65 domande (50 valutate, 15 unscored) \\
+        \textbf{Passing Score} & 720 / 1000 (scoring compensativo) \\
+        \textbf{Dominio 1 (30\%)} & Design Secure Architectures \\
+        \textbf{Dominio 2 (26\%)} & Design Resilient Architectures \\
+        \textbf{Dominio 3 (24\%)} & Design High-Performing Architectures \\
+        \textbf{Dominio 4 (20\%)} & Design Cost-Optimized Architectures \\
+        \bottomrule
+    \end{tabularx}
+    \vfill
+    {\small\color{gray} Corso Autosufficiente in Italiano -- Livello Manuale d'Esame}
+\end{titlepage}
+
+\tableofcontents
+\newpage
+
+\section{Dominio 1: Design Secure Architectures (30\%)}
+
+\subsection{IAM Policy Evaluation Logic}
+In AWS vige il principio dell'\textbf{Implicit Deny}. L'ordine di valutazione segue regole ferree:
+\begin{enumerate}[noitemsep]
+    \item \textbf{Explicit Deny}: vince sempre in qualunque policy (Identity, Resource, SCP, Boundary, Session).
+    \item \textbf{AWS Organizations SCP}: definisce il guardrail massimo per OU/Account. \textit{Non si applica al Management Account} e non concede mai permessi da sola.
+    \item \textbf{Resource-based Policy}: per accessi \textit{same-account}, un Explicit Allow nella Resource Policy (es. S3, SQS, KMS) può bastare; per accessi \textbf{cross-account} servono \textbf{entrambi} gli Allow (Identity Policy + Resource Policy) oppure \texttt{sts:AssumeRole}.
+    \item \textbf{Permissions Boundary \& Session Policy}: agiscono come intersezione (tetto massimo).
+    \item \textbf{Identity-based Policy}: concede i permessi effettivi a utenti, gruppi e ruoli.
+\end{enumerate}
+
+\subsection{Crittografia, Segreti e Protezione Perimetrale}
+\begin{table}[h!]
+\centering
+\small
+\begin{tabularx}{\linewidth}{lX}
+\toprule
+\textbf{Servizio} & \textbf{Caso d'Uso Chiave per l'Esame} \\
+\midrule
+\textbf{AWS KMS (CMK)} & Envelope Encryption (limite API 4 KB). Usa Customer Managed Key per accesso cross-account (\texttt{kms:Decrypt} in Key Policy + IAM Policy) e controllo rotazione. \\
+\textbf{AWS CloudHSM} & Hardware dedicato \textbf{single-tenant} nella VPC gestito dal cliente (PKCS\#11/JCE). \\
+\textbf{Secrets Manager} & Credenziali DB con \textbf{rotazione automatica nativa} (RDS/Aurora/Redshift). \\
+\textbf{SSM Parameter Store} & Configurazioni e parametri applicativi gratuiti (Standard, max 4 KB), nessuna rotazione nativa. \\
+\textbf{Cognito User vs Identity} & \textbf{User Pool} = Autenticazione (JWT/directory utenti); \textbf{Identity Pool} = Autorizzazione (credenziali STS per risorse AWS). \\
+\textbf{WAF / Shield} & WAF = L7 (SQLi, XSS, rate limit, geo-block su CloudFront/ALB/API GW); Shield Advanced = DDoS L3-L7 + SRT 24/7 + protezione costi. \\
+\textbf{GuardDuty / Macie / Inspector} & GuardDuty = threat detection ML su log; \textbf{Macie} = scoperta PII su S3; \textbf{Inspector} = vulnerabilità CVE su EC2/ECR/Lambda. \\
+\textbf{CloudTrail / Config} & CloudTrail = \textit{chi} ha chiamato \textit{quale} API; Config = storico configurazioni e compliance risorse. \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\begin{examtip}
+\textbf{IMDSv2}: Abilita sempre IMDSv2 sulle istanze EC2 (richiede token di sessione HTTP \texttt{PUT}) per prevenire furti di credenziali IAM Role tramite vulnerabilità SSRF. Per i certificati SSL su \textbf{CloudFront}, creali sempre in \textbf{us-east-1} con ACM.
+\end{examtip}
+
+\section{Networking, VPC, Connettività Ibrida ed Edge}
+
+\subsection{VPC, Subnet, SG vs NACL}
+Una VPC è regionale (CIDR \texttt{/16}--\texttt{/28}); ogni Subnet è in una singola AZ e riserva \textbf{5 indirizzi IP}. Per alta disponibilità in uscita dalle subnet private, posiziona \textbf{un NAT Gateway per AZ} nelle subnet pubbliche.
+
+\begin{table}[h!]
+\centering
+\small
+\begin{tabularx}{\linewidth}{lXX}
+\toprule
+\textbf{Aspetto} & \textbf{Security Group (SG)} & \textbf{Network ACL (NACL)} \\
+\midrule
+Livello / Stato & ENI / Istanza -- \textbf{Stateful} & Subnet -- \textbf{Stateless} (aprire porte effimere 1024--65535) \\
+Regole & Solo \textbf{ALLOW} (può referenziare altri SG) & \textbf{ALLOW e DENY} (valutate in ordine numerico) \\
+Uso tipico & Firewall applicativo (SG Chaining) & Bloccare singoli IP malevoli con regola DENY \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\subsection{VPC Endpoints, Transit Gateway, VPN vs Direct Connect}
+\begin{itemize}[noitemsep]
+    \item \textbf{Gateway Endpoint}: \textbf{Gratuito}, solo per \textbf{S3 e DynamoDB}. Elimina i costi NAT Gateway per il traffico S3.
+    \item \textbf{Interface Endpoint (PrivateLink)}: ENI privata nella subnet per altri servizi AWS o servizi esposti da terze parti dietro NLB senza VPC Peering.
+    \item \textbf{VPC Peering vs Transit Gateway}: Peering è 1-a-1 e \textbf{non transitivo}; \textbf{Transit Gateway} è hub-and-spoke, transitivo, scalabile a migliaia di VPC e condivisibile con \textbf{AWS RAM}.
+    \item \textbf{Site-to-Site VPN vs Direct Connect}: VPN = rapida, cifrata IPsec su Internet; Direct Connect = link fisico dedicato a bassa latenza ma \textbf{non cifrato di default} (usa VPN over DX o MACsec per cifratura).
+\end{itemize}
+
+\subsection{Route 53, CloudFront e Global Accelerator}
+\begin{itemize}[noitemsep]
+    \item \textbf{Route 53}: Usa \textbf{Alias} (gratuito, funziona su Zone Apex) per risorse AWS. Policy: \textit{Latency} (prestazioni), \textit{Geolocation} (compliance/lingua), \textit{Failover} (DR), \textit{Weighted} (canary/A-B).
+    \item \textbf{CloudFront}: CDN L7 HTTP/HTTPS con caching ai margini. Proteggi S3 con \textbf{Origin Access Control (OAC)}.
+    \item \textbf{Global Accelerator}: Layer 4 TCP/UDP, \textbf{2 IP Anycast statici globali} (whitelisting firewall), failover istantaneo (< 1 min) senza cache DNS.
+\end{itemize}
+
+\section{Compute, Load Balancing, Serverless e Container}
+
+\subsection{EC2, Placement Groups e Load Balancers}
+\begin{itemize}[noitemsep]
+    \item \textbf{Placement Groups}: \textit{Cluster} (stesso rack, max banda/min latenza, HPC); \textit{Spread} (hardware separato, max 7/AZ, app critiche); \textit{Partition} (HDFS, Kafka, Cassandra).
+    \item \textbf{ALB (L7)}: HTTP/HTTPS, routing per path/host/header, WAF, target Lambda/EC2/ECS.
+    \item \textbf{NLB (L4)}: TCP/UDP/TLS, milioni req/s, IP statici per AZ, preserva IP sorgente.
+    \item \textbf{GWLB (L3/L4)}: Inoltro trasparente GENEVE verso firewall/IDS/IPS virtuali di terze parti.
+    \item \textbf{ASG Health Check}: Imposta sempre \texttt{ELB} dietro un Load Balancer. Usa \textbf{Warm Pools} per boot veloci.
+\end{itemize}
+
+\subsection{Serverless e Container}
+\begin{itemize}[noitemsep]
+    \item \textbf{AWS Lambda}: Timeout max \textbf{15 minuti}, RAM 128 MB -- 10 GB, \texttt{/tmp} fino a 10 GB (monta EFS per storage condiviso). \textit{Provisioned Concurrency} elimina i cold start; \textit{Reserved Concurrency} limita la concorrenza verso DB. Usa \textbf{RDS Proxy} per connection pooling.
+    \item \textbf{API Gateway}: \textit{HTTP API} (70\% più economica, JWT) vs \textit{REST API} (WAF, Usage Plans, Caching, Private API).
+    \item \textbf{ECS Fargate vs EKS}: \textbf{ECS Fargate} = serverless, minimo overhead operativo; \textbf{EKS} = Kubernetes gestito (ecosistema CNCF/ibrido).
+\end{itemize}
+
+\section{Storage, Database e Analytics}
+
+\subsection{Matrice Storage AWS}
+\begin{table}[h!]
+\centering
+\small
+\begin{tabularx}{\linewidth}{lX}
+\toprule
+\textbf{Servizio} & \textbf{Caratteristiche e Scelta Architetturale} \\
+\midrule
+\textbf{S3 Classi} & \textit{Intelligent-Tiering} (accessi imprevedibili, zero retrieval fee); \textit{Standard-IA} (30g, $\ge$3 AZ); \textit{One Zone-IA} (1 AZ, -20\%); \textit{Glacier Instant} (ms, 90g); \textit{Flexible} (min/ore); \textit{Deep Archive} (12-48h, 180g, minimo costo). \\
+\textbf{S3 Object Lock} & WORM immutabile. \textbf{Compliance Mode}: nemmeno Root può cancellare prima della scadenza. \\
+\textbf{EBS (Singola AZ)} & \textbf{gp3} (default SSD, IOPS/throughput indipendenti); \textbf{io2 Block Express} (fino a 256k IOPS, Multi-Attach stessa AZ); \textbf{st1/sc1} (HDD sequenziale, non boot). Snapshot incrementali su S3. \\
+\textbf{EFS vs FSx} & \textbf{EFS} = NFSv4 Linux Multi-AZ elastico; \textbf{FSx Windows} = SMB + AD; \textbf{FSx Lustre} = HPC/ML integrato con S3. \\
+\textbf{Storage Gateway} & Ibrido on-prem: S3 File GW (NFS/SMB), Volume GW (iSCSI), Tape GW (VTL). Trasferimento veloce online: \textbf{AWS DataSync}. \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\subsection{Database e Analytics}
+\begin{itemize}[noitemsep]
+    \item \textbf{RDS Multi-AZ vs Read Replicas}: \textbf{Multi-AZ} = replica sincrona, failover automatico, HA/DR (standby non legge). \textbf{Read Replicas} = replica asincrona, scala le letture, supporta Cross-Region.
+    \item \textbf{Amazon Aurora}: 6 copie su 3 AZ (128 TB), fino a 15 repliche, \textbf{Serverless v2} (carichi intermittenti), \textbf{Global Database} (RPO < 1s, RTO < 1 min).
+    \item \textbf{DynamoDB}: NoSQL millisecondi, \textit{On-Demand} vs \textit{Provisioned}, \textbf{DAX} (cache microsecondi), \textbf{Global Tables} (Active-Active multi-region), \textbf{Streams} + Lambda, \textbf{TTL}.
+    \item \textbf{ElastiCache}: \textbf{Redis/Valkey} (Multi-AZ, persistenza, leaderboard) vs \textbf{Memcached} (multi-threaded, semplice).
+    \item \textbf{Athena + Glue}: Query SQL serverless su S3. Per tagliare i costi Athena, converti JSON/CSV in \textbf{Apache Parquet} compresso e \textbf{partiziona} per data.
+\end{itemize}
+
+\section{Disaccoppiamento, Disaster Recovery e Cost Optimization}
+
+\subsection{Messaging e Streaming}
+\begin{itemize}[noitemsep]
+    \item \textbf{SQS Standard vs FIFO}: Standard = throughput illimitato, at-least-once; \textbf{FIFO} = ordine stretto (\texttt{MessageGroupId}) + \textbf{Exactly-Once}. Usa \textbf{Long Polling} (20s) per ridurre i costi e \textbf{DLQ} per messaggi falliti.
+    \item \textbf{SNS + SQS (Fan-Out)}: Un evento pubblicato su SNS viene recapitato a più code SQS indipendenti.
+    \item \textbf{EventBridge}: Event bus con regole JSON, eventi AWS e integrazione SaaS di terze parti.
+    \item \textbf{Kinesis Data Streams vs Firehose}: KDS = streaming real-time ordinato multi-consumer; \textbf{Data Firehose} = delivery gestito near real-time verso S3/Redshift/OpenSearch con conversione Parquet.
+\end{itemize}
+
+\subsection{Strategie DR e FinOps}
+\begin{table}[h!]
+\centering
+\small
+\begin{tabularx}{\linewidth}{lXXX}
+\toprule
+\textbf{Strategia DR} & \textbf{RPO / RTO} & \textbf{Architettura DR} & \textbf{Costo} \\
+\midrule
+Backup \& Restore & Ore / Ore & Solo backup replicati; provisioning al disastro & Basso \\
+Pilot Light & Minuti / Decine min & Dati replicati live; compute spento & Medio-Basso \\
+Warm Standby & Sec-Min / Minuti & Stack ridotto sempre attivo; scale-up al failover & Medio-Alto \\
+Multi-Site Active-Active & Zero / Quasi zero & Produzione attiva in entrambe le Region & Alto \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\begin{examtip}[Regole d'Oro Cost Optimization (Dominio 4 -- 20\%)]
+\begin{itemize}[noitemsep]
+    \item \textbf{Compute Savings Plans} (fino -66\%): coprono EC2 (qualsiasi famiglia/Region), Fargate e Lambda.
+    \item \textbf{Spot Instances} (fino -90\%): carichi stateless/batch fault-tolerant (2 min preavviso; strategia \texttt{price-capacity-optimized} in ASG Mixed Instances).
+    \item \textbf{Dedicated Hosts}: obbligatorio per licenze \textbf{BYOL} per socket/core fisico (SQL Server, Oracle).
+    \item \textbf{Strumenti FinOps}: \textbf{Cost Explorer} (storico/forecast), \textbf{Budgets} (alert spesa), \textbf{Compute Optimizer} (ML rightsizing), \textbf{CUR} (dettaglio massimo per Athena).
+\end{itemize}
+\end{examtip}
+
+\newpage
+\section{Deep Dive Tecnico: Matrici Avanzate, CLI v2 e Troubleshooting}
+
+\subsection{Matrici Decisionali Rapide (Quando usare X vs Y)}
+\begin{table}[h!]
+\centering
+\small
+\begin{tabularx}{\linewidth}{lXX}
+\toprule
+\textbf{Ambito} & \textbf{Opzione A} & \textbf{Opzione B} \\
+\midrule
+\textbf{S3 Privato} & \textbf{S3 Gateway Endpoint}: gratuito, solo da risorse dentro la stessa VPC. & \textbf{S3 Interface Endpoint}: ENI privata raggiungibile da \textbf{on-premises} (VPN/DX) o via TGW. \\
+\textbf{Direct Connect VIF} & \textbf{Private VIF} (VPC/VGW) o \textbf{Transit VIF} (DX GW $\rightarrow$ TGW). & \textbf{Public VIF}: servizi pubblici AWS e \textbf{IPsec VPN over Direct Connect}. \\
+\textbf{Hybrid DNS} & \textbf{Resolver Inbound Endpoint}: on-prem risolve Private Hosted Zones AWS. & \textbf{Resolver Outbound Endpoint + Rules}: VPC risolve DNS on-prem (condivisibile via RAM). \\
+\textbf{Edge Compute} & \textbf{CloudFront Functions}: JS $<$1ms, header/URL/JWT, milioni req/s. & \textbf{Lambda@Edge}: Node/Python 5--30s, accesso rete/DB, tutti i 4 eventi. \\
+\textbf{RDS vs Aurora} & \textbf{RDS Multi-AZ DB Cluster}: 1 Writer + 2 readable standby (failover $\sim$35s). & \textbf{Aurora}: 6 copie/3 AZ (quorum W=4/6, R=3/6), fino a 15 reader, Global DB (RPO $<$1s). \\
+\textbf{DynamoDB Indici} & \textbf{LSI}: stessa PK, solo alla creazione, condivide RCU/WCU, Strong Consistency. & \textbf{GSI}: PK diversa, creabile sempre, RCU/WCU proprie (rischio back-pressure!), Eventual. \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\subsection{Comandi AWS CLI v2 Essenziali per Architetti}
+\begin{itemize}[noitemsep]
+    \item \textbf{IAM Debug}:\\ \small\texttt{aws iam simulate-principal-policy --policy-source-arn <ARN> --action-names s3:GetObject kms:Decrypt}\normalsize
+    \item \textbf{STS Cross-Account}:\\ \small\texttt{aws sts assume-role --role-arn <ARN> --role-session-name audit --external-id <ID>}\normalsize
+    \item \textbf{Forza IMDSv2}:\\ \small\texttt{aws ec2 modify-instance-metadata-options --instance-id <ID>}\\ \texttt{  --http-tokens required --http-put-response-hop-limit 1}\normalsize
+    \item \textbf{Migrazione EBS gp2 $\rightarrow$ gp3 live}:\\ \small\texttt{aws ec2 modify-volume --volume-id <VOL> --volume-type gp3 --iops 6000 --throughput 250}\normalsize
+    \item \textbf{S3 Pre-Signed URL}:\\ \small\texttt{aws s3 presign s3://bucket/file.pdf --expires-in 900}\normalsize
+    \item \textbf{SQS + Lambda Partial Batch}:\\ \small\texttt{aws lambda create-event-source-mapping --function-name <FN>}\\ \texttt{  --event-source-arn <SQS> --function-response-types ReportBatchItemFailures}\normalsize
+\end{itemize}
+
+\subsection{Playbook di Troubleshooting Rapido (Scenari PBQ d'Esame)}
+\begin{table}[h!]
+\centering
+\small
+\begin{tabularx}{\linewidth}{lX}
+\toprule
+\textbf{Sintomo / Errore} & \textbf{Causa Tipica e Risoluzione Immediata} \\
+\midrule
+\textbf{S3 AccessDenied (Cross-Account SSE-KMS)} & Oggetti cifrati con \texttt{aws/s3} (immutabile). Migrare a \textbf{CMK} e concedere \texttt{kms:Decrypt} sia in Key Policy (Acc. A) sia in IAM Policy (Acc. B). Abilitare \textbf{S3 Bucket Keys} (-99\% chiamate KMS). \\
+\textbf{EC2 in Private Subnet: timeout HTTPS su NACL} & NACL è \textbf{stateless}: manca regola Inbound ALLOW sulle \textbf{porte effimere 1024--65535} per il traffico di ritorno! \\
+\textbf{ECS Fargate Privato: CannotPullContainerError} & Senza NAT GW servono 4 VPC Endpoint: Interface \texttt{ecr.api}, \texttt{ecr.dkr}, \texttt{logs} \textbf{+ Gateway Endpoint S3} (layer immagini) + \textbf{Task Execution Role}. \\
+\textbf{Lambda + SQS: duplicati o loop batch} & Impostare \texttt{VisibilityTimeout $\ge$ 6 $\times$ Lambda Timeout}, abilitare \texttt{ReportBatchItemFailures} e configurare una \textbf{DLQ}. \\
+\textbf{TGW + Inspection VPC: pacchetti droppati} & Abilitare \textbf{Appliance Mode} sull'attachment TGW della Inspection VPC per evitare asymmetric routing tra AZ. \\
+\textbf{ALB 502 Bad Gateway / 504 Timeout} & 502 = keep-alive backend $<$ Idle Timeout ALB (60s); 504 = app lenta o SG/NACL bloccano il target. \\
+\textbf{DynamoDB Throttling (Hot Partition)} & Partition Key a bassa cardinalità ($>$1000 WCU / 3000 RCU per partizione) o GSI back-pressure. Usa write sharding, On-Demand o \textbf{DAX}. \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\begin{examtip}[Edge-Case Critici da Memorizzare prima dell'Esame]
+\begin{itemize}[noitemsep]
+    \item \textbf{Delegare creazione ruoli IAM}: usa \textbf{Permissions Boundary} + condizione \texttt{iam:PermissionsBoundary} nella policy degli sviluppatori.
+    \item \textbf{S3 Data Exfiltration}: applica una \textbf{VPC Endpoint Policy} con condizione \texttt{aws:ResourceOrgID} per consentire accesso solo ai bucket della tua AWS Organization.
+    \item \textbf{S3 Costi Invisibili}: aggiungi sempre \texttt{AbortIncompleteMultipartUpload} (7 giorni) nelle S3 Lifecycle Rules; oggetti $<$128 KB non migrano in S3 IA/Intelligent-Tiering.
+    \item \textbf{SSM Session Manager privato}: richiede 3 Interface Endpoints (\texttt{ssm}, \texttt{ssmmessages}, \texttt{ec2messages}) + Private DNS.
+\end{itemize}
+\end{examtip}
+
+\end{document}

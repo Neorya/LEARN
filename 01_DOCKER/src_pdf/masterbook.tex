@@ -1,0 +1,690 @@
+\documentclass[11pt,a4paper]{report}
+
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage{lmodern}
+\usepackage[margin=2.2cm, headheight=15pt]{geometry}
+\usepackage{xcolor}
+\usepackage{tikz}
+\usetikzlibrary{arrows.meta, positioning, shapes.geometric, fit, backgrounds}
+\usepackage[most]{tcolorbox}
+\usepackage{listings}
+\usepackage{fancyhdr}
+\usepackage{hyperref}
+\usepackage{array}
+\usepackage{longtable}
+
+% Color Palette (Docker & System Design Theme)
+\definecolor{dockerblue}{HTML}{0B5394}
+\definecolor{dockercyan}{HTML}{0284C7}
+\definecolor{darkblue}{HTML}{0F172A}
+\definecolor{slate}{HTML}{334155}
+\definecolor{lightbg}{HTML}{F8FAFC}
+\definecolor{codebg}{HTML}{0F172A}
+\definecolor{codetext}{HTML}{E2E8F0}
+\definecolor{warnorange}{HTML}{D97706}
+\definecolor{warnbg}{HTML}{FFFBEB}
+\definecolor{secgreen}{HTML}{059669}
+\definecolor{secbg}{HTML}{ECFDF5}
+\definecolor{dangerred}{HTML}{DC2626}
+\definecolor{dangerbg}{HTML}{FEF2F2}
+
+\hypersetup{
+    colorlinks=true,
+    linkcolor=dockerblue,
+    urlcolor=dockercyan,
+    pdftitle={Docker per System Designer - Masterbook Completo},
+    pdfauthor={Corso Architetturale LEARN\_DOCKER}
+}
+
+% Header & Footer
+\pagestyle{fancy}
+\fancyhf{}
+\fancyhead[L]{\textcolor{slate}{\small\textbf{Docker \& System Design Masterbook}}}
+\fancyhead[R]{\textcolor{slate}{\small\nouppercase{\leftmark}}}
+\fancyfoot[C]{\textcolor{slate}{\small Pagina \thepage}}
+\renewcommand{\headrulewidth}{0.4pt}
+
+% Custom Callout Boxes
+\newtcolorbox{sysdesign}[1]{
+    colback=lightbg,
+    colframe=dockerblue,
+    fonttitle=\bfseries,
+    title={Lente del System Designer: #1},
+    arc=3pt,
+    boxrule=0.8pt,
+    left=8pt, right=8pt, top=6pt, bottom=6pt
+}
+
+\newtcolorbox{warningbox}[1]{
+    colback=warnbg,
+    colframe=warnorange,
+    fonttitle=\bfseries,
+    title={Attenzione in Produzione / Trade-off: #1},
+    arc=3pt,
+    boxrule=0.8pt,
+    left=8pt, right=8pt, top=6pt, bottom=6pt
+}
+
+\newtcolorbox{securitybox}[1]{
+    colback=secbg,
+    colframe=secgreen,
+    fonttitle=\bfseries,
+    title={Best Practice Architetturale \& Security: #1},
+    arc=3pt,
+    boxrule=0.8pt,
+    left=8pt, right=8pt, top=6pt, bottom=6pt
+}
+
+\newtcolorbox{antipattern}[1]{
+    colback=dangerbg,
+    colframe=dangerred,
+    fonttitle=\bfseries,
+    title={Anti-Pattern Architetturale: #1},
+    arc=3pt,
+    boxrule=0.8pt,
+    left=8pt, right=8pt, top=6pt, bottom=6pt
+}
+
+% Code Listings Style
+\lstset{
+    backgroundcolor=\color{lightbg},
+    basicstyle=\ttfamily\small\color{darkblue},
+    breaklines=true,
+    frame=single,
+    rulecolor=\color{dockercyan!50},
+    keywordstyle=\bfseries\color{dockerblue},
+    commentstyle=\itshape\color{slate!80},
+    stringstyle=\color{secgreen!80!black},
+    showstringspaces=false,
+    tabsize=2,
+    xleftmargin=4pt,
+    xrightmargin=4pt,
+    aboveskip=8pt,
+    belowskip=8pt
+}
+
+\setlength{\parskip}{0.55em}
+\setlength{\parindent}{0pt}
+
+\begin{document}
+
+% ==============================================================================
+% COVER PAGE
+% ==============================================================================
+\begin{titlepage}
+    \pagecolor{darkblue}
+    \color{white}
+    \vspace*{1.5cm}
+    \begin{center}
+        {\large\texttt{CORSO DI INGEGNERIA DEI SISTEMI DISTRIBUITI}}\\[0.6cm]
+        \rule{\textwidth}{1.5pt}\\[0.8cm]
+        {\Huge\bfseries DOCKER PER\\[0.3cm] SYSTEM DESIGNER}\\[0.6cm]
+        {\Large\textcolor{dockercyan}{Dai Linux Kernel Internals alle Architetture Microservizi,\\Zero-Trust Networking, Resilienza e Produzione}}\\[0.8cm]
+        \rule{\textwidth}{1.5pt}\\[1.5cm]
+
+        % Vector Cover Diagram
+        \begin{tikzpicture}[
+            node distance=0.8cm and 1.2cm,
+            box/.style={rectangle, rounded corners=4pt, draw=dockercyan, fill=slate!60!black, text=white, minimum width=3.4cm, minimum height=1.1cm, align=center, font=\small\bfseries},
+            kern/.style={rectangle, rounded corners=4pt, draw=secgreen, fill=secgreen!25!black, text=white, minimum width=11.4cm, minimum height=1.2cm, align=center, font=\small\bfseries},
+            arr/.style={-{Stealth[length=2.5mm]}, thick, color=dockercyan}
+        ]
+            \node[box] (gw) {API Gateway\\{\footnotesize Nginx / Envoy (DMZ)}};
+            \node[box, right=of gw] (api) {Stateless API Pool\\{\footnotesize Multi-Stage + PID 1}};
+            \node[box, right=of api] (db) {Stateful Backing\\{\footnotesize Postgres + Redis}};
+            \node[kern, below=1.0cm of api] (kernel) {Linux Kernel Condiviso: Namespaces (Vista) | cgroups v2 (Risorse) | OverlayFS (CoW) | Seccomp};
+
+            \draw[arr] (gw) -- (api);
+            \draw[arr] (api) -- (db);
+            \draw[arr] (gw.south) -- (gw.south |- kernel.north);
+            \draw[arr] (api.south) -- (kernel.north);
+            \draw[arr] (db.south) -- (db.south |- kernel.north);
+        \end{tikzpicture}
+
+        \vfill
+        \begin{tcolorbox}[colback=slate!40!black, colframe=dockercyan, width=0.92\textwidth, arc=4pt]
+            \color{white}\small
+            \textbf{Contenuto del Masterbook:}
+            \begin{itemize}
+                \item \textbf{Cap. 1}: Kernel Linux Internals (\texttt{namespaces}, \texttt{cgroups v2}, \texttt{OverlayFS}) e Stack OCI (\texttt{containerd}, \texttt{shim}, \texttt{runc}).
+                \item \textbf{Cap. 2}: Image Engineering, Layer Caching Deterministico, Multi-Stage Builds e \texttt{Distroless} vs \texttt{Alpine}.
+                \item \textbf{Cap. 3}: Gestione dello Stato, Penalit\`a I/O Copy-on-Write, Volumes vs Bind vs \texttt{tmpfs} e Database Tuning.
+                \item \textbf{Cap. 4}: Networking Internals (\texttt{veth}, \texttt{bridge}, \texttt{iptables}, DNS \texttt{127.0.0.11}) e Topologie Zero-Trust.
+                \item \textbf{Cap. 5}: Docker Compose Dichiarativo, DAG di Readiness, Secrets in RAM e Multi-Environment.
+                \item \textbf{Cap. 6}: System Design Container Patterns (Sidecar, Ambassador, Adapter, Async Worker Queue, 12-Factor).
+                \item \textbf{Cap. 7}: Security Hardening, Il Problema del PID 1, Graceful Shutdown (\texttt{SIGTERM}) ed Exit Codes.
+                \item \textbf{Cap. 8}: Observability Stack, Scaling (Compose vs Swarm vs Kubernetes) e 3 System Design Case Studies.
+            \end{itemize}
+        \end{tcolorbox}
+        \vspace{0.6cm}
+        {\small Repository Pratico: \texttt{/home/samshia/Documents/LEARN\_DOCKER} --- Edizione Completa}
+    \end{center}
+\end{titlepage}
+\nopagecolor
+\color{black}
+
+\tableofcontents
+\newpage
+
+% ==============================================================================
+% CAPITOLO 0 (FONDAMENTI CLI & ISTRUZIONI DOCKERFILE)
+% ==============================================================================
+\chapter*{Capitolo 0: Guida Completa ai Comandi CLI e alle Istruzioni Base di Docker}
+\addcontentsline{toc}{chapter}{Capitolo 0: Comandi CLI e Istruzioni Base di Docker}
+\markboth{Capitolo 0: Comandi CLI e Istruzioni Base}{Capitolo 0: Comandi CLI e Istruzioni Base}
+
+\begin{sysdesign}{Il Modello Mentale: Dockerfile $\rightarrow$ Immagine $\rightarrow$ Container}
+\begin{itemize}
+    \item \textbf{\texttt{Dockerfile}}: Il file di testo con la ``ricetta'' di costruzione.
+    \item \textbf{Immagine (\emph{Image})}: Il pacchetto \textbf{immutabile e in sola lettura} generato con \texttt{docker build} (la ``Classe'' in programmazione).
+    \item \textbf{Container}: Un'istanza \textbf{viva e in esecuzione} di un'immagine avviata con \texttt{docker run} (l'``Oggetto'' istanziato). Dalla stessa immagine puoi avviare decine di container isolati in pochi millisecondi.
+\end{itemize}
+\end{sysdesign}
+
+\section*{1. I Comandi CLI Fondamentali per Immagini e Container}
+
+\begin{center}
+\renewcommand{\arraystretch}{1.28}
+\begin{tabular}{|p{4.8cm}|p{10.4cm}|}
+\hline
+\textbf{Comando CLI} & \textbf{Cosa fa e quando si usa} \\
+\hline
+\texttt{docker pull <img:tag>} & Scarica un'immagine da Docker Hub sul disco locale senza avviarla. \\
+\hline
+\texttt{docker build -t <nome:tag> .} & Costruisce un'immagine leggendo il \texttt{Dockerfile} nella cartella corrente (\texttt{.}). \\
+\hline
+\texttt{docker images} / \texttt{docker rmi} & Elenca le immagini presenti su disco / Cancella un'immagine locale. \\
+\hline
+\texttt{docker run [flags] <img>} & Crea e avvia un \textbf{nuovo} container a partire dall'immagine specificata. \\
+\hline
+\texttt{docker ps} / \texttt{docker ps -a} & Mostra i container \textbf{accesi} (\texttt{ps}) oppure \textbf{tutti} inclusi quelli spenti (\texttt{ps -a}). \\
+\hline
+\texttt{docker logs -f <container>} & Mostra i log (\texttt{stdout}/\texttt{stderr}) del container e li segue in tempo reale (\texttt{-f}). \\
+\hline
+\texttt{docker exec -it <cont> sh} & Apre una shell interattiva dentro un container \textbf{che \`e gi\`a acceso}. \\
+\hline
+\texttt{docker cp <src> <cont>:<dst>} & Copia file o cartelle dal PC host dentro il container (o viceversa). \\
+\hline
+\texttt{docker stats} / \texttt{docker top} & Mostra l'utilizzo live di CPU/RAM/Rete (\texttt{stats}) o i processi interni (\texttt{top}). \\
+\hline
+\texttt{docker stop} / \texttt{docker start} & Ferma gentilmente il container (\texttt{SIGTERM}) / Riaccende un container spento. \\
+\hline
+\texttt{docker rm -f <container>} & Elimina definitivamente un container (con \texttt{-f} lo ferma anche se \`e acceso). \\
+\hline
+\texttt{docker system prune} & Pulizia generale: elimina tutti i container spenti, le reti inutilizzate e le immagini orfane. \\
+\hline
+\end{tabular}
+\end{center}
+
+\section*{2. Tutti i Flag Essenziali di \texttt{docker run}}
+
+\begin{itemize}
+    \item \textbf{\texttt{-d} (\texttt{--detach})}: Avvia il container in \textbf{background} restituendoti subito il terminale (usato per server web, API, database).
+    \item \textbf{\texttt{-it} (\texttt{-i} interactive + \texttt{-t} tty)}: Collega la tua tastiera e il tuo terminale al container (es. \texttt{docker run --rm -it alpine sh}).
+    \item \textbf{\texttt{--name <nome>}}: Assegna un nome leggibile al container (es. \texttt{--name mio-postgres}).
+    \item \textbf{\texttt{-p <PORTA\_HOST>:<PORTA\_CONTAINER>}}: Mappa una porta del tuo PC (a sinistra dei \texttt{:}) verso una porta interna del container (a destra dei \texttt{:}). Es. \texttt{-p 8080:80}.
+    \item \textbf{\texttt{-e CHIAVE=VALORE}} (o \texttt{--env-file .env}): Inietta variabili d'ambiente nel container a runtime.
+    \item \textbf{\texttt{-v <nome\_vol>:<path\_container>}}: Monta un volume persistente (i dati sopravvivono a \texttt{docker rm}).
+    \item \textbf{\texttt{--rm}}: Cancella automaticamente il container non appena termina (perfetto per test e comandi usa-e-getta).
+\end{itemize}
+
+\section*{3. Tutte le Istruzioni del \texttt{Dockerfile} e le Differenze Chiave}
+
+\begin{center}
+\renewcommand{\arraystretch}{1.28}
+\begin{tabular}{|p{3.8cm}|p{11.4cm}|}
+\hline
+\textbf{Istruzione} & \textbf{Spiegazione e Regola d'Uso} \\
+\hline
+\texttt{FROM <img:tag>} & Specifica l'immagine base di partenza (prima istruzione obbligatoria). \\
+\hline
+\texttt{WORKDIR /app} & Crea la directory \texttt{/app} e ci si sposta stabilmente per tutte le righe successive (non usare mai \texttt{RUN cd /app} perch\'e ogni \texttt{RUN} apre una nuova sub-shell!). \\
+\hline
+\texttt{ARG NOME=val} & Variabile temporanea che esiste \textbf{SOLO durante \texttt{docker build}} (\texttt{--build-arg}). \\
+\hline
+\texttt{ENV NOME=val} & Variabile d'ambiente permanente che esiste \textbf{anche durante \texttt{docker run}} (sovrascrivibile con \texttt{-e}). \\
+\hline
+\texttt{COPY <src> <dst>} & Copia file/cartelle dal tuo PC dentro l'immagine. \textbf{Preferire sempre \texttt{COPY} rispetto ad \texttt{ADD}} (che estrae archivi \texttt{.tar} in modo implicito). \\
+\hline
+\texttt{RUN <comando>} & Esegue un comando Linux \textbf{SOLO durante \texttt{docker build}} (es. installare pacchetti) e congela il risultato in un nuovo layer dell'immagine. \\
+\hline
+\texttt{EXPOSE <porta>} & Documenta su quale porta ascolta il container (non apre la porta sull'host da solo: serve comunque \texttt{-p} in \texttt{docker run}!). \\
+\hline
+\texttt{USER <uid:gid>} & Imposta l'utente non-root con cui gireranno i comandi successivi e il container a runtime. \\
+\hline
+\texttt{ENTRYPOINT ["bin"]} & Definisce l'eseguibile principale fisso che parte \textbf{durante \texttt{docker run}}. \\
+\hline
+\texttt{CMD ["arg1"]} & Definisce gli argomenti di default passati a \texttt{ENTRYPOINT} (o il comando di default), facilmente sovrascrivibili passando parametri a fine \texttt{docker run}. \\
+\hline
+\end{tabular}
+\end{center}
+
+% ==============================================================================
+% CAPITOLO 1
+% ==============================================================================
+\chapter{Fondamenti e Linux Internals: Dal Kernel allo Standard OCI}
+
+\begin{sysdesign}{In Linux non esiste un oggetto chiamato ``Container''}
+Un container \textbf{non \`e una macchina virtuale leggera}. Dal punto di vista del kernel Linux, un container \`e un normale processo (eseguito direttamente dalla CPU host senza traduzione d'istruzioni) a cui vengono applicati tre sottosistemi ortogonali del kernel:
+\begin{enumerate}
+    \item \textbf{Linux Namespaces}: isolano \emph{ci\`o che il processo pu\`o vedere} (PID, rete, mount table, hostname, IPC, UID).
+    \item \textbf{Control Groups (\texttt{cgroups v2})}: limitano e contabilizzano \emph{ci\`o che il processo pu\`o consumare} (RAM, CPU quota, I/O disco, numero massimo di PID).
+    \item \textbf{Union Filesystem (\texttt{OverlayFS})}: stratifica layer immutabili condivisi in sola lettura (\texttt{lowerdir}) sotto un sottile layer scrivibile effimero Copy-on-Write (\texttt{upperdir}).
+\end{enumerate}
+\end{sysdesign}
+
+\section{Virtual Machines vs Containers: La Matrice Architetturale}
+
+In un'architettura cloud moderna, \textbf{VM e Container non sono rivali ma complementari}: le VM forniscono il confine di isolamento hardware (tramite Hypervisor KVM/Nitro), mentre i container eseguiti dentro quelle VM forniscono densit\`a di calcolo, avvio sub-secondo e immutabilit\`a dell'artefatto di deploy.
+
+\begin{center}
+\renewcommand{\arraystretch}{1.35}
+\begin{tabular}{|p{3.4cm}|p{5.2cm}|p{6.6cm}|}
+\hline
+\textbf{Dimensione} & \textbf{Virtual Machine (VM)} & \textbf{Container (Docker / OCI)} \\
+\hline
+\textbf{Astrazione} & Hardware virtualizzato (Guest Kernel dedicato per ogni VM) & Spazio utente isolato su \textbf{Kernel Host condiviso} (syscall dirette) \\
+\hline
+\textbf{Cold Start} & 20 -- 90 secondi (boot dell'OS) & \textbf{50 -- 500 millisecondi} (\texttt{execve} diretto) \\
+\hline
+\textbf{Page Cache RAM} & Duplicata per ogni Guest OS & \textbf{Condivisa nel kernel} per tutti i container che usano gli stessi layer base \\
+\hline
+\textbf{Blast Radius / Sicurezza} & \textbf{Forte} (isolamento hardware VT-x/AMD-V) & \textbf{Moderato} (una vulnerabilit\`a kernel host impatta tutti i container sul nodo) \\
+\hline
+\end{tabular}
+\end{center}
+
+\section{I 7 Linux Namespaces e i Controller \texttt{cgroups v2}}
+
+Quando avvii un container, il runtime invoca la system call \texttt{clone()} con flag specifici che creano 7 namespaces:
+\begin{itemize}
+    \item \textbf{\texttt{pid} (\texttt{CLONE\_NEWPID})}: Il processo principale diventa \textbf{PID 1} dentro il container (pur avendo ad es. PID \texttt{24910} sull'host). Non pu\`o vedere n\'e inviare segnali ai processi degli altri container.
+    \item \textbf{\texttt{net} (\texttt{CLONE\_NEWNET})}: Stack di rete privato (\texttt{eth0}, loopback \texttt{lo}, tabella di routing, porte TCP/UDP). Permette a 20 container sullo stesso host di ascoltare tutti sulla propria porta \texttt{8080} interna.
+    \item \textbf{\texttt{mnt} (\texttt{CLONE\_NEWNS})}: Isola la tabella dei mount point tramite \texttt{pivot\_root}.
+    \item \textbf{\texttt{uts}}, \textbf{\texttt{ipc}}, \textbf{\texttt{user}}, \textbf{\texttt{cgroup}}: Isolano rispettivamente hostname, memoria condivisa POSIX/SysV, mappatura UID/GID (fondamento del \emph{Rootless mode}) e vista di \texttt{/sys/fs/cgroup}.
+\end{itemize}
+
+\subsection{Prevenire il ``Noisy Neighbor Problem'' con \texttt{cgroups v2}}
+Senza limiti \texttt{cgroups}, un singolo microservizio con un memory leak o una regex bloccata al 100\% CPU abbatte tutti gli altri servizi sul nodo.
+\begin{itemize}
+    \item \textbf{Memory Hard Limit (\texttt{--memory="512m"} $\rightarrow$ \texttt{memory.max})}: Se il processo sfora il tetto di RAM, il kernel invoca l'\textbf{OOM Killer} sul container inviando \texttt{SIGKILL} (\textbf{Exit Code 137}).
+    \item \textbf{CPU Quota (\texttt{--cpus="1.5"} $\rightarrow$ \texttt{cpu.max = 150000 100000})}: Tetto rigido (150ms di CPU ogni periodo di 100ms). Se il container consuma la quota prima della fine dei 100ms, viene \textbf{throttlato} (aumentando la latenza tail \texttt{p99}).
+    \item \textbf{CPU Shares (\texttt{--cpu-shares=512} $\rightarrow$ \texttt{cpu.weight})}: Limite proporzionale morbido che agisce \emph{solo quando la CPU dell'host \`e contesa al 100\%}.
+    \item \textbf{PID Limit (\texttt{--pids-limit=256} $\rightarrow$ \texttt{pids.max})}: Difesa essenziale contro fork-bomb o thread leak.
+\end{itemize}
+
+\section{Architettura Disaccoppiata del Motore Docker (Standard OCI)}
+
+\begin{center}
+\begin{tikzpicture}[
+    node distance=0.6cm and 0.9cm,
+    comp/.style={rectangle, rounded corners=3pt, draw=dockerblue, fill=lightbg, minimum width=3.8cm, minimum height=0.95cm, align=center, font=\small\bfseries},
+    proc/.style={rectangle, rounded corners=3pt, draw=secgreen, fill=secbg, minimum width=4.2cm, minimum height=0.95cm, align=center, font=\small\bfseries},
+    arr/.style={-{Stealth[length=2.2mm]}, thick, color=dockerblue}
+]
+    \node[comp] (cli) {docker CLI (Client)};
+    \node[comp, right=1.2cm of cli] (dockerd) {dockerd (Docker Daemon)\\{\footnotesize API, Reti, Volumi, BuildKit}};
+    \node[comp, right=1.2cm of dockerd] (contd) {containerd\\{\footnotesize Lifecycle \& Image Snapshotter}};
+    \node[comp, below=0.9cm of contd] (shim) {containerd-shim-runc-v2\\{\footnotesize Resta padre del container!}};
+    \node[comp, left=1.2cm of shim] (runc) {runc (OCI Runtime)\\{\footnotesize Crea namespaces/cgroups ed esce}};
+    \node[proc, left=1.2cm of runc] (app) {Processo Container (PID 1)\\{\footnotesize Figlio diretto dello shim}};
+
+    \draw[arr] (cli) -- node[above, font=\scriptsize]{REST / Unix Socket} (dockerd);
+    \draw[arr] (dockerd) -- node[above, font=\scriptsize]{gRPC} (contd);
+    \draw[arr] (contd) -- node[right, font=\scriptsize]{Fork per container} (shim);
+    \draw[arr] (shim) -- node[above, font=\scriptsize]{Invoca} (runc);
+    \draw[arr] (runc) -- node[above, font=\scriptsize]{execve()} (app);
+    \draw[arr, dashed, color=secgreen] (shim.south) -- ++(0,-0.45) -| node[pos=0.25, below, font=\scriptsize]{\textbf{Custodisce stdio ed exit code (Live-Restore senza downtime!)}} (app.south);
+\end{tikzpicture}
+\end{center}
+
+\begin{securitybox}{Perch\'e esiste \texttt{containerd-shim}?}
+Una volta che \texttt{runc} ha configurato i namespaces e i cgroups, esegue \texttt{execve()} sul binario della tua applicazione e termina. Il processo padre del tuo container sull'host diventa \textbf{\texttt{containerd-shim}}. Questo disaccoppiamento permette di \textbf{aggiornare o riavviare il demone \texttt{dockerd} in produzione (\texttt{live-restore: true}) senza uccidere i container attivi}!
+\end{securitybox}
+
+% ==============================================================================
+% CAPITOLO 2
+% ==============================================================================
+\chapter{Image Engineering, Layer Caching e Multi-Stage Builds}
+
+\section{Architettura Content-Addressable e Determinismo della Cache}
+
+Un'immagine OCI non \`e un blocco unico, ma un \textbf{Manifest JSON} che elenca una \textbf{Config JSON} (variabili \texttt{ENV}, \texttt{USER}, \texttt{ENTRYPOINT}) e una pila ordinata di \textbf{Layer immutabili} identificati dal proprio hash \texttt{sha256}.
+
+\begin{antipattern}{Tre Errori Critici nella Costruzione delle Immagini}
+\begin{enumerate}
+    \item \textbf{Usare il tag \texttt{:latest} in produzione}: \texttt{:latest} \`e mutabile. Causa \emph{Version Drift} quando i nodi scalano in momenti diversi e impedisce rollback deterministici. Usa tag immutabili legati al commit Git (\texttt{api:1.4.0-sha8f3a1}) o il digest \texttt{@sha256:...}.
+    \item \textbf{Cancellare file in un layer \texttt{RUN} successivo}: Se scarichi 400 MB nel Layer 2 e fai \texttt{RUN rm file} nel Layer 3, il Layer 3 aggiunge solo un marker \emph{whiteout}, ma i 400 MB restano per sempre nel Layer 2! Scarica, compila e pulisci nello \textbf{stesso comando \texttt{RUN}} o usa Multi-Stage builds.
+    \item \textbf{Copiare il codice sorgente (\texttt{COPY . .}) prima di installare le dipendenze}: Invalida la cache delle dipendenze a ogni singola modifica di una riga di codice, rallentando la CI/CD da 3 secondi a 5 minuti.
+\end{enumerate}
+\end{antipattern}
+
+\section{Multi-Stage Builds: Separazione Totale tra Build-Time e Run-Time}
+
+In produzione non devono mai esistere compilatori (\texttt{gcc}, \texttt{go}, \texttt{maven}, \texttt{npm}), header C o codice sorgente non compilato.
+
+\begin{lstlisting}[language=bash, caption={Pattern Multi-Stage Production-Ready con BuildKit Cache Mounts}]
+# syntax=docker/dockerfile:1.7
+# --- STAGE 1: Builder (Contiene SDK e compilatori - verra' scartato!) ---
+FROM golang:1.22-alpine AS builder
+WORKDIR /src
+COPY go.mod go.sum ./
+RUN --mount=type=cache,target=/go/pkg/mod go mod download
+
+COPY . .
+RUN --mount=type=cache,target=/go/pkg/mod \
+    --mount=type=cache,target=/root/.cache/go-build \
+    CGO_ENABLED=0 GOOS=linux go build -ldflags="-s -w" -o /out/api ./cmd/api
+
+# --- STAGE 2: Production Runtime (~2 MB, Zero Shell, Zero Package Manager) ---
+FROM gcr.io/distroless/static-debian12:nonroot AS production
+COPY --from=builder --chown=nonroot:nonroot /out/api /app/api
+USER nonroot:nonroot
+EXPOSE 8080
+ENTRYPOINT ["/app/api"]
+\end{lstlisting}
+
+\section{Matrice di Scelta della Base Image (\texttt{glibc} vs \texttt{musl})}
+
+\begin{center}
+\renewcommand{\arraystretch}{1.3}
+\begin{tabular}{|p{3.2cm}|p{1.8cm}|p{1.8cm}|p{8.2cm}|}
+\hline
+\textbf{Base Image} & \textbf{Peso} & \textbf{Libc} & \textbf{Trade-off per il System Designer} \\
+\hline
+\texttt{*-bookworm-slim} & $\sim$30--50 MB & \texttt{glibc} & \textbf{Scelta ideale per Python, Node, Java}: piena compatibilit\`a con wheel C precompilate (\texttt{manylinux}) e allocatore memoria veloce. \\
+\hline
+\texttt{alpine:3.20} & $\sim$5--7 MB & \texttt{musl} & Ottima per Go/C statici o proxy. \textbf{Attenzione con Python/Node}: \texttt{musl} costringe a compilare da sorgente molte librerie C (\texttt{numpy}, \texttt{psycopg2}) e ha un allocatore multi-thread pi\`u lento di \texttt{glibc}. \\
+\hline
+\texttt{distroless} / \texttt{scratch} & 0--20 MB & \texttt{glibc} / static & \textbf{Massima sicurezza in produzione}: non contiene nemmeno \texttt{/bin/sh}, \texttt{curl} o \texttt{apt}. Neutralizza le reverse shell in caso di RCE. \\
+\hline
+\end{tabular}
+\end{center}
+
+% ==============================================================================
+% CAPITOLO 3
+% ==============================================================================
+\chapter{Storage, Gestione dello Stato e Persistenza I/O}
+
+\begin{sysdesign}{La Leggenda dei Container ``Senza Stato'' e la Gravità dei Dati}
+I container applicativi devono essere progettati \textbf{100\% Stateless} (sessioni su Redis/JWT, upload su Object Storage S3/MinIO, log su \texttt{stdout}) per poter scalare orizzontalmente da 1 a $N$ repliche in meno di un secondo. I servizi \textbf{Stateful} (PostgreSQL, Redis, Kafka) in container devono \textbf{sempre bypassare \texttt{OverlayFS}} montando un volume nativo.
+\end{sysdesign}
+
+\section{Perch\'e \texttt{OverlayFS} \`e un Anti-Pattern per i Dati Transazionali}
+Scrivere nel layer scrivibile del container (\texttt{upperdir}) comporta:
+\begin{enumerate}
+    \item \textbf{Perdita dati al deploy}: Ogni aggiornamento del container (\texttt{docker rm} + \texttt{docker run}) distrugge l'\texttt{upperdir}.
+    \item \textbf{Penalit\`a \texttt{copy\_up}}: Modificare 1 byte di un file esistente in un layer inferiore obbliga il kernel a copiare l'intero file nell'\texttt{upperdir} prima di completare la system call \texttt{write()}.
+\end{enumerate}
+
+\section{Matrice Decisionale: Named Volumes vs Bind Mounts vs \texttt{tmpfs}}
+
+\begin{center}
+\renewcommand{\arraystretch}{1.35}
+\begin{tabular}{|p{3.0cm}|p{4.1cm}|p{4.1cm}|p{3.8cm}|}
+\hline
+\textbf{Criterio} & \textbf{Named Volume (\texttt{volume})} & \textbf{Bind Mount (\texttt{bind})} & \textbf{\texttt{tmpfs} Mount} \\
+\hline
+\textbf{Posizione Host} & \texttt{/var/lib/docker/volumes/} (o storage cloud CSI/NFS) & Path arbitrario dell'host (es. \texttt{./src} o \texttt{/etc/app.conf}) & \textbf{Solo in RAM Host} (zero scritture su disco) \\
+\hline
+\textbf{Performance I/O} & Nativa (\texttt{ext4}/\texttt{xfs} diretto) & Nativa (\texttt{ext4}/\texttt{xfs} diretto) & Latenza memoria RAM \\
+\hline
+\textbf{Pre-popolamento} & Copia i file dell'immagine se il volume \`e nuovo e vuoto & Sovrascrive/nasconde sempre la cartella del container & Cartella vuota in RAM \\
+\hline
+\textbf{Caso d'uso} & \textbf{Database in produzione}, stato persistente, volumi condivisi con Sidecar & \textbf{Sviluppo locale} (live code reload), iniezione file config host (\texttt{:ro}) & \textbf{Segreti}, \texttt{/tmp} per container \texttt{--read-only}, socket \\
+\hline
+\end{tabular}
+\end{center}
+
+\begin{warningbox}{PostgreSQL in Docker: Il Collo di Bottiglia di \texttt{/dev/shm} (64 MB)}
+Di default Docker limita la partizione di memoria condivisa \texttt{/dev/shm} a soli \textbf{64 MB}. PostgreSQL usa \texttt{/dev/shm} per i \emph{Parallel Hash Joins} e le query parallele: con 64 MB le query analitiche falliscono con \texttt{ERROR: could not resize shared memory segment: No space left on device}.
+\textbf{Fix Architetturale}: Imposta sempre \texttt{shm\_size: '256mb'} (o superiore) e un \texttt{stop\_grace\_period: 30s} per permettere il flush pulito del WAL su \texttt{SIGTERM}.
+\end{warningbox}
+
+% ==============================================================================
+% CAPITOLO 4
+% ==============================================================================
+\chapter{Networking Internals, DNS Discovery e Topologie Zero-Trust}
+
+\section{Cosa Costruisce il Kernel Linux: \texttt{veth}, \texttt{bridge}, \texttt{iptables} e DNS \texttt{127.0.0.11}}
+
+Ogni container su una rete \texttt{bridge} riceve un proprio \textbf{Network Namespace} collegato a uno switch virtuale L2 del kernel (\texttt{br-<id>}) tramite una coppia di cavi virtuali \textbf{\texttt{veth pair}}.
+Sulle reti \textbf{User-Defined} (create con \texttt{docker network create} o Docker Compose), Docker avvia un server \textbf{DNS Embedded all'indirizzo \texttt{127.0.0.11}} che risolve automaticamente i nomi dei servizi collegati alla \emph{stessa rete} (Service Discovery dinamico senza IP cablati).
+
+\section{Topologia di Riferimento: Segmentazione Zero-Trust (DMZ vs Rete Interna)}
+
+\begin{center}
+\begin{tikzpicture}[
+    node distance=0.8cm and 1.1cm,
+    srv/.style={rectangle, rounded corners=3pt, draw=dockerblue, fill=white, minimum width=3.1cm, minimum height=1.1cm, align=center, font=\small\bfseries},
+    dbnode/.style={rectangle, rounded corners=3pt, draw=secgreen!80!black, fill=white, minimum width=3.1cm, minimum height=1.0cm, align=center, font=\small\bfseries},
+    arr/.style={-{Stealth[length=2.2mm]}, thick, color=dockerblue}
+]
+    \node[srv] (internet) {Internet / Client\\{\footnotesize Porta Host :443}};
+    \node[srv, right=1.3cm of internet] (nginx) {Nginx Gateway\\{\footnotesize (Unica porta -p!)}};
+    \node[srv, right=1.5cm of nginx] (api) {API Service\\{\footnotesize Dual-Homed (eth0 + eth1)}};
+    \node[dbnode, above right=0.1cm and 1.5cm of api] (pg) {PostgreSQL :5432\\{\footnotesize (Zero porte sull'host)}};
+    \node[dbnode, below right=0.1cm and 1.5cm of api] (redis) {Redis :6379\\{\footnotesize (Zero porte sull'host)}};
+
+    \begin{scope}[on background layer]
+        \node[draw=dockercyan, dashed, thick, fill=dockercyan!8, rounded corners=5pt, fit=(nginx) (api), label={[font=\scriptsize\bfseries, text=dockerblue]above:Rete 1: frontend\_dmz (driver: bridge)}] {};
+        \node[draw=secgreen, dashed, thick, fill=secgreen!8, rounded corners=5pt, fit=(api) (pg) (redis), label={[font=\scriptsize\bfseries, text=secgreen!70!black]below:Rete 2: backend\_internal (driver: bridge, internal: true -> NO Internet Egress!)}] {};
+    \end{scope}
+
+    \draw[arr] (internet) -- (nginx);
+    \draw[arr] (nginx) -- node[above, font=\scriptsize]{:8000} (api);
+    \draw[arr] (api) -- (pg);
+    \draw[arr] (api) -- (redis);
+\end{tikzpicture}
+\end{center}
+
+\begin{securitybox}{Tre Regole d'Oro del Container Networking}
+\begin{enumerate}
+    \item \textbf{Non usare MAI \texttt{-p} (\texttt{ports:}) per Database, Cache o Code}: I container sulla stessa rete Docker comunicano direttamente senza esporre porte sull'host. Ricorda che \texttt{-p 5432:5432} scrive nella catena \texttt{PREROUTING} di \texttt{iptables}, \textbf{bypassando \texttt{ufw}} ed esponendo il DB a Internet! Se ti serve accesso locale sull'host, usa \texttt{127.0.0.1:5432:5432}.
+    \item \textbf{Imposta \texttt{internal: true} sulla rete Backend/Dati}: Impedisce a chiunque comprometta un servizio interno o il DB di aprire connessioni verso Internet per esfiltrare dati.
+    \item \textbf{Debugging su container Distroless senza tool installati}: Non installare \texttt{curl} o \texttt{tcpdump} nell'immagine di produzione; condividi il network namespace al volo con:\\
+    \texttt{docker run --rm -it --network container:<target\_container> nicolaka/netshoot}
+\end{enumerate}
+\end{securitybox}
+
+% ==============================================================================
+% CAPITOLO 5
+% ==============================================================================
+\chapter{Docker Compose e Orchestrazione del Grafo delle Dipendenze}
+
+\section{DAG di Avvio: \emph{Container Started} $\neq$ \emph{Service Ready}}
+
+Il semplice \texttt{depends\_on: [postgres]} attende solo che il container \texttt{postgres} sia stato creato dal kernel, non che il motore SQL accetti connessioni TCP. Un System Designer costruisce un \textbf{Directed Acyclic Graph (DAG)} basato su \texttt{healthcheck} reali e job one-shot di migrazione:
+
+\begin{lstlisting}[language=bash, caption={Pattern DAG completo in compose.yaml: Healthchecks + One-Shot DB Migration}]
+services:
+  postgres:
+    image: postgres:16-alpine
+    shm_size: 256mb
+    secrets: [db_password]
+    environment:
+      POSTGRES_PASSWORD_FILE: /run/secrets/db_password
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres -h 127.0.0.1"]
+      interval: 5s
+      timeout: 3s
+      retries: 5
+
+  db-migrate:
+    image: myorg/api:1.4.0
+    command: ["alembic", "upgrade", "head"]
+    restart: "no"
+    depends_on:
+      postgres:
+        condition: service_healthy
+
+  api:
+    image: myorg/api:1.4.0
+    init: true
+    read_only: true
+    depends_on:
+      postgres:
+        condition: service_healthy
+      db-migrate:
+        condition: service_completed_successfully
+\end{lstlisting}
+
+\begin{warningbox}{Proteggere il Disco Host dalla Saturazione dei Log}
+Il driver di default \texttt{json-file} di Docker accumula i log di \texttt{stdout}/\texttt{stderr} all'infinito sul disco dell'host (\texttt{/var/lib/docker/containers/}). Configura \textbf{sempre} la rotazione su ogni servizio:
+\texttt{logging: \{ driver: "json-file", options: \{ max-size: "10m", max-file: "3" \} \}}.
+\end{warningbox}
+
+% ==============================================================================
+% CAPITOLO 6
+% ==============================================================================
+\chapter{System Design Patterns per Architetture Containerizzate}
+
+\begin{sysdesign}{Principio Cardine: Single Responsibility \& Single Lifecycle}
+Non trasformare un container in una VM monolitica con dentro supervisor, app, log shipper e proxy SSL. \textbf{Un container = Una responsabilit\`a con un ciclo di vita autonomo}. Le capacit\`a trasversali (\emph{cross-cutting concerns}) si aggiungono componendo container ausiliari.
+\end{sysdesign}
+
+\section{I Pattern Multi-Container Co-Locati (Sidecar, Ambassador, Adapter)}
+
+\begin{enumerate}
+    \item \textbf{Sidecar Pattern (Estensione)}: Un container ausiliario affianca il container primario condividendone un volume (es. \texttt{Fluent Bit} che legge in sola lettura \texttt{:ro} i log scritti dall'app) o il Network Namespace (\texttt{network\_mode: "service:app"}, es. \texttt{Envoy Proxy} per mTLS). Permette di isolare i consumi RAM/CPU dell'agente di infrastruttura dall'applicazione.
+    \item \textbf{Ambassador Pattern (Egress Proxy)}: L'app si connette a un proxy locale (\texttt{ambassador:5432}), mentre il container Ambassador (es. \texttt{PgBouncer} o \texttt{Twemproxy}) gestisce connection pooling, TLS esterno, sharding e read/write splitting verso il database remoto.
+    \item \textbf{Adapter Pattern (Normalizzazione)}: Traduce il formato proprietario di un database o servizio legacy in un'interfaccia standardizzata (es. \texttt{postgres-exporter} o \texttt{redis-exporter} che espongono \texttt{GET /metrics} per Prometheus).
+\end{enumerate}
+
+\section{Pattern di Disaccoppiamento Asincrono (API Producer + Queue + Worker Pool)}
+
+\begin{center}
+\begin{tikzpicture}[
+    node distance=0.8cm and 1.0cm,
+    box/.style={rectangle, rounded corners=3pt, draw=dockerblue, fill=lightbg, minimum width=3.0cm, minimum height=1.0cm, align=center, font=\small\bfseries},
+    qbox/.style={rectangle, rounded corners=3pt, draw=warnorange, fill=warnbg, minimum width=3.2cm, minimum height=1.0cm, align=center, font=\small\bfseries},
+    wbox/.style={rectangle, rounded corners=3pt, draw=secgreen, fill=secbg, minimum width=3.2cm, minimum height=0.95cm, align=center, font=\small\bfseries},
+    arr/.style={-{Stealth[length=2.2mm]}, thick, color=dockerblue}
+]
+    \node[box] (client) {Client HTTP\\{\footnotesize POST /orders}};
+    \node[box, right=1.1cm of client] (api) {Container API\\{\footnotesize Stateless (<10ms)}};
+    \node[qbox, right=1.1cm of api] (redis) {Redis / RabbitMQ\\{\footnotesize Buffer Assorbi-Picchi}};
+    \node[wbox, above right=-0.1cm and 1.1cm of redis] (w1) {Container Worker \#1\\{\footnotesize PDF / Email / AI Job}};
+    \node[wbox, below right=-0.1cm and 1.1cm of redis] (w2) {Container Worker \#2\\{\footnotesize Scala su Queue Depth}};
+
+    \draw[arr] (client) -- node[above, font=\scriptsize]{1. Req} (api);
+    \draw[arr] (api) -- node[above, font=\scriptsize]{2. LPUSH} (redis);
+    \draw[arr] (redis) -- node[above, sloped, font=\scriptsize]{3. BRPOP} (w1);
+    \draw[arr] (redis) -- node[below, sloped, font=\scriptsize]{3. BRPOP} (w2);
+\end{tikzpicture}
+\end{center}
+
+\textbf{Vantaggi di System Design}:
+\begin{itemize}
+    \item L'API risponde \texttt{HTTP 202 Accepted} in $<10\text{ ms}$ senza bloccare i worker HTTP su operazioni lente (generazione PDF, invio email, inferenza ML).
+    \item \textbf{Scaling Asimmetrico con la Stessa Immagine}: Puoi usare la \textbf{stessa immagine Docker} sia per \texttt{api} (\texttt{command: ["--role=api"]}) sia per \texttt{worker} (\texttt{command: ["--role=worker"]}), scalando i container \texttt{api} in base agli RPS HTTP e i container \texttt{worker} in base alla lunghezza della coda, con quote CPU/RAM distinte.
+\end{itemize}
+
+% ==============================================================================
+% CAPITOLO 7
+% ==============================================================================
+\chapter{Security Hardening, Il Problema del PID 1 e Graceful Shutdown}
+
+\section{Il Problema del PID 1 e il Timeout Brutale di 10 Secondi}
+
+Il kernel Linux tratta il processo \textbf{PID 1} del namespace in modo speciale: \textbf{ignora il comportamento di terminazione di default per \texttt{SIGTERM} (15)} e gli assegna il compito di raccogliere (\texttt{waitpid}) i processi figli orfani (altrimenti restano \textbf{Processi Zombie \texttt{<defunct>}}).
+
+\begin{antipattern}{Shell Form vs Exec Form nel \texttt{Dockerfile}}
+\begin{itemize}
+    \item \textbf{ERRATO (\emph{Shell Form})}: \texttt{ENTRYPOINT python3 server.py}\\
+    Docker esegue \texttt{/bin/sh -c "python3 server.py"}. Il \textbf{PID 1} diventa \texttt{/bin/sh}, che \textbf{NON inoltra \texttt{SIGTERM}} a \texttt{python3}! Quando fai \texttt{docker stop} o un deploy, il container ignora \texttt{SIGTERM}, attende 10 secondi inutilmente e viene ucciso con \textbf{\texttt{SIGKILL} (Exit Code 137)}, troncando le richieste HTTP degli utenti (\texttt{502 Bad Gateway}).
+    \item \textbf{CORRETTO (\emph{Exec Form} + \texttt{init: true})}: \texttt{ENTRYPOINT ["python3", "server.py"]}\\
+    Combinato con \texttt{init: true} (che inietta \texttt{tini} come PID 1 per fare il reaping degli zombie e inoltrare i segnali), la tua applicazione riceve subito \texttt{SIGTERM}, chiude il socket a nuove richieste, completa quelle in volo in $<200\text{ ms}$, chiude il pool DB ed esce con \textbf{Exit Code 0}!
+\end{itemize}
+\end{antipattern}
+
+\section{Tabella Diagnostica degli Exit Codes POSIX ($128 + \text{Signal}$)}
+
+\begin{center}
+\renewcommand{\arraystretch}{1.3}
+\begin{tabular}{|c|c|p{4.2cm}|p{7.8cm}|}
+\hline
+\textbf{Code} & \textbf{Segnale} & \textbf{Significato} & \textbf{Causa Radice \& Azione del System Designer} \\
+\hline
+\textbf{0} & \texttt{exit(0)} & Shutdown pulito & Graceful shutdown completato o job one-shot riuscito. \\
+\hline
+\textbf{1} & \texttt{exit(1)} & Errore applicativo & Eccezione non gestita o config/DB mancante $\rightarrow$ \texttt{docker logs}. \\
+\hline
+\textbf{126 / 127} & Exec Err & Non eseguibile / Non trovato & Permesso \texttt{chmod +x} mancante, path errato, o binario \texttt{glibc} eseguito su immagine \texttt{alpine} (\texttt{musl}). \\
+\hline
+\textbf{137} & \texttt{SIGKILL} (9) & \textbf{Kill immediato ($128+9$)} & \textbf{1) OOM Killer} ha ucciso il container per aver superato \texttt{--memory} (verifica \texttt{State.OOMKilled}). \textbf{2)} Timeout di 10s scaduto su \texttt{docker stop} perch\'e PID 1 ignorava \texttt{SIGTERM}. \\
+\hline
+\textbf{139} & \texttt{SIGSEGV} (11) & Segmentation Fault & Crash di memoria in codice nativo C/C++/Rust. \\
+\hline
+\textbf{143} & \texttt{SIGTERM} (15) & Terminazione gentile & Il container ha ricevuto \texttt{SIGTERM} ed \`e uscito regolarmente. \\
+\hline
+\end{tabular}
+\end{center}
+
+\section{Defense-in-Depth: I 6 Strati di Hardening del Container}
+
+\begin{enumerate}
+    \item \textbf{Utente Non-Root (\texttt{USER 10001:10001})}: Impedisce che il processo abbia \texttt{UID 0} (che sul kernel condiviso coincide con \texttt{root} dell'host se non si usa userns-remap).
+    \item \textbf{Drop di tutte le Capabilities (\texttt{cap\_drop: [ALL]})}: Rimuove i 14 privilegi del kernel concessi di default (es. \texttt{CAP\_NET\_RAW}, \texttt{CAP\_SETUID}).
+    \item \textbf{Blocco Privilege Escalation (\texttt{security\_opt: [no-new-privileges:true]})}: Neutralizza qualsiasi binario \texttt{setuid}/\texttt{setgid}.
+    \item \textbf{Root Filesystem Immutabile (\texttt{read\_only: true} + \texttt{tmpfs: [/tmp:noexec,nosuid]})}: Impedisce a un attaccante di modificare il codice applicativo o scrivere ed eseguire payload sul filesystem del container.
+    \item \textbf{Profili Seccomp e AppArmor}: Bloccano oltre 44 syscall pericolose del kernel (\texttt{mount}, \texttt{kexec\_load}, \texttt{bpf}).
+    \item \textbf{Protezione di \texttt{/var/run/docker.sock}}: Non montare mai il socket Docker dentro un container esposto (equivale a dare accesso \texttt{root} totale sull'host).
+\end{enumerate}
+
+% ==============================================================================
+% CAPITOLO 8
+% ==============================================================================
+\chapter{Produzione, Observability, Scaling e Case Studies di System Design}
+
+\section{I Tre Pilastri dell'Observability Container-Native}
+
+\begin{itemize}
+    \item \textbf{Logging Strutturato}: I container non scrivono mai file di log su disco; emettono righe JSON su \texttt{stdout}/\texttt{stderr} con \texttt{trace\_id}, raccolte asincronamente da Fluent Bit / Vector / Promtail verso Loki o OpenSearch.
+    \item \textbf{Metriche Kernel (\texttt{cAdvisor}) + Applicative (\texttt{Prometheus})}: Monitora non solo l'uso medio della CPU, ma soprattutto \textbf{\texttt{container\_cpu\_cfs\_throttled\_periods\_total}} (quante volte il limite \texttt{cpus} del cgroup sta rallentando le richieste) e la distanza tra \texttt{working\_set\_bytes} e il limite OOM.
+    \item \textbf{Distributed Tracing (\texttt{OpenTelemetry})}: Propaga l'header HTTP \texttt{traceparent} attraverso API Gateway, Microservizi e Code per isolare i colli di bottiglia di latenza.
+\end{itemize}
+
+\section{Quando Basta Docker Compose e Quando Passare a Swarm o Kubernetes}
+
+\begin{center}
+\renewcommand{\arraystretch}{1.35}
+\begin{tabular}{|p{3.3cm}|p{3.8cm}|p{3.9cm}|p{4.0cm}|}
+\hline
+\textbf{Requisito} & \textbf{Docker Compose (1 Nodo)} & \textbf{Docker Swarm / AWS ECS} & \textbf{Kubernetes (K8s)} \\
+\hline
+\textbf{Overhead Operativo} & \textbf{Minimo} (1 server, zero control plane tax) & \textbf{Basso} (stesso formato \texttt{compose.yaml}, HA multi-nodo) & \textbf{Alto} (Control plane, CNI, CSI, Ingress, RBAC, Helm) \\
+\hline
+\textbf{Tolleranza Guasto Server (HA)} & No (1 server = Single Point of Failure) & S\`i (rischedulazione automatica dei container su altri nodi) & S\`i (Self-healing avanzato, Pod Anti-Affinity, Zones) \\
+\hline
+\textbf{Quando sceglierlo} & Ambienti Dev/CI, MVP, B2B SaaS verticali su nodo dedicato con backup S3 & Team piccoli/medi (2--15 dev) che vogliono High Availability senza complessit\`a K8s & Piattaforme enterprise $>20$ microservizi, multi-team, auto-scaling complesso \\
+\hline
+\end{tabular}
+\end{center}
+
+\section{Tre Blueprint di System Design Pronti per Colloqui e Produzione}
+
+\begin{sysdesign}{Blueprint 1: Zero-Downtime Rolling Update su Singolo Nodo}
+Come aggiornare il servizio \texttt{api} senza perdere nemmeno una richiesta HTTP?
+\begin{enumerate}
+    \item Il Reverse Proxy (Traefik o Nginx) instrada il traffico solo verso i container con stato \texttt{healthy}.
+    \item Avvia le nuove repliche accanto alle vecchie (\texttt{docker compose up -d --scale api=4 --no-recreate}).
+    \item Attendi che il \texttt{healthcheck} dei nuovi container passi a \texttt{healthy}.
+    \item Invia \texttt{SIGTERM} ai vecchi container: grazie al \textbf{Graceful Shutdown}, completano le richieste in corso in $<200\text{ ms}$ e si spengono senza un singolo errore \texttt{502}!
+\end{enumerate}
+\end{sysdesign}
+
+\begin{sysdesign}{Blueprint 2: Sandbox Air-Gapped per Elaborazione File Untrusted (PDF/Video/AI)}
+Quando gli utenti caricano file che devono essere processati da parser nativi (\texttt{ffmpeg}, \texttt{ImageMagick}, OCR):
+\begin{enumerate}
+    \item L'\texttt{upload-api} salva il file su Object Storage e inserisce il job in coda Redis (\texttt{HTTP 202}).
+    \item I container \texttt{media-worker} girano su una rete \textbf{\texttt{internal: true}} (zero accesso a Internet), con \textbf{\texttt{read\_only: true}}, \textbf{\texttt{cap\_drop: [ALL]}}, \textbf{\texttt{no-new-privileges}}, utente non-root e tetto rigido \texttt{memory: 1G, pids\_limit: 64}. Anche un exploit zero-day nel parser video resta completamente confinato.
+\end{enumerate}
+\end{sysdesign}
+
+\begin{sysdesign}{Blueprint 3: Migrazione Monolite Legacy con Strangler Fig Pattern}
+Posiziona un container \textbf{API Gateway} davanti al monolite containerizzato. Estrai un dominio alla volta (es. \texttt{/api/v1/payments/*}) in un nuovo microservizio containerizzato sulla stessa rete bridge del Gateway e redirigi quella rotta L7 nel Gateway, mantenendo la possibilit\`a di rollback istantaneo in $<1\text{ s}$.
+\end{sysdesign}
+
+\end{document}

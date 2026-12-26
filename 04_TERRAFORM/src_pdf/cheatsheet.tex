@@ -1,0 +1,142 @@
+\documentclass[10pt,a4paper,landscape]{article}
+
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage{lmodern}
+\usepackage[margin=0.75cm]{geometry}
+\usepackage{multicol}
+\usepackage{xcolor}
+\usepackage[most]{tcolorbox}
+\usepackage{array}
+
+\definecolor{tfpurple}{HTML}{7B42BC}
+\definecolor{tfcyan}{HTML}{0284C7}
+\definecolor{lightbg}{HTML}{F8FAFC}
+\definecolor{secgreen}{HTML}{059669}
+\definecolor{warnorange}{HTML}{D97706}
+\definecolor{dangerred}{HTML}{DC2626}
+
+\pagestyle{empty}
+\setlength{\parindent}{0pt}
+\setlength{\parskip}{1pt}
+
+\newtcolorbox{cbox}[2][tfpurple]{
+    colback=lightbg, colframe=#1, fonttitle=\bfseries\footnotesize,
+    title={#2}, arc=2pt, boxrule=0.6pt,
+    left=3pt, right=3pt, top=2pt, bottom=2pt, before skip=3pt, after skip=3pt
+}
+
+\begin{document}
+
+\begin{center}
+    {\Large\bfseries\textcolor{tfpurple}{TERRAFORM \& INFRASTRUCTURE AS CODE --- SYSTEM DESIGN CHEAT SHEET}}\\[2pt]
+    {\footnotesize Riferimento Rapido per System Designer: Workflow CLI, Blocchi HCL, Motore DAG, State Engineering, for\_each vs count, Lifecycle, Moduli \& GitOps Security}
+\end{center}
+\vspace{-4pt}
+
+\begin{multicols}{3}
+\small
+
+\begin{cbox}{1. Workflow CLI \& Simboli del Plan}
+\renewcommand{\arraystretch}{1.15}
+{\footnotesize
+\begin{tabular}{|p{3.3cm}|p{4.4cm}|}
+\hline
+\textbf{Comando} & \textbf{Azione} \\
+\hline
+\texttt{terraform init} & Scarica Provider e prepara Backend. \\
+\hline
+\texttt{terraform fmt -recursive} & Formatta tutti i file \texttt{.tf}. \\
+\hline
+\texttt{terraform validate} & Valida sintassi e tipi offline. \\
+\hline
+\texttt{terraform plan -out=tfplan} & Calcola diff e salva piano firmato. \\
+\hline
+\texttt{terraform apply tfplan} & Esegue il piano firmato senza prompt. \\
+\hline
+\texttt{terraform plan -refresh-only} & Rileva \textbf{Drift} manuale senza toccare nulla. \\
+\hline
+\texttt{terraform apply -replace=X} & Ricrea forzatamene la sola risorsa \texttt{X}. \\
+\hline
+\texttt{terraform state list / show} & Ispeziona le risorse nel \texttt{tfstate}. \\
+\hline
+\end{tabular}
+}
+\textbf{Legenda Simboli \texttt{plan}:}
+\textbf{\texttt{+}} Create | \textbf{\texttt{\~{}}} Update in-place | \textbf{\texttt{-/+}} \textcolor{dangerred}{\textbf{Destroy \& Recreate!}}
+\end{cbox}
+
+\begin{cbox}[tfcyan]{2. Gli 8 Blocchi Fondamentali HCL}
+\renewcommand{\arraystretch}{1.15}
+{\footnotesize
+\begin{tabular}{|p{1.9cm}|p{5.8cm}|}
+\hline
+\textbf{Blocco} & \textbf{Ruolo e Sintassi Riferimento} \\
+\hline
+\texttt{terraform} & \texttt{required\_version}, \texttt{required\_providers}, \texttt{backend}. \\
+\hline
+\texttt{provider} & Configura API target (solo nel \textbf{Root Module}!). \\
+\hline
+\texttt{variable} & Input parametrizzato $\rightarrow$ si legge con \textbf{\texttt{var.<nome>}}. \\
+\hline
+\texttt{locals} & Costanti/formule interne $\rightarrow$ si legge con \textbf{\texttt{local.<nome>}}. \\
+\hline
+\texttt{resource} & Oggetto creato/gestito $\rightarrow$ \textbf{\texttt{<tipo>.<nome>.<attr>}}. \\
+\hline
+\texttt{data} & Legge risorsa preesistente (\textbf{Read-Only}) $\rightarrow$ \textbf{\texttt{data.<t>.<n>}}. \\
+\hline
+\texttt{module} & Istanzia un Child Module $\rightarrow$ \textbf{\texttt{module.<nome>.<out>}}. \\
+\hline
+\texttt{output} & Esporta valori alla CLI o al modulo padre. \\
+\hline
+\end{tabular}
+}
+\end{cbox}
+
+\begin{cbox}[secgreen]{3. \texttt{for\_each} vs \texttt{count} \& \texttt{lifecycle}}
+\begin{itemize}\setlength\itemsep{0pt}
+    \item \textbf{\texttt{count = N}}: Indicizza per posizione (\texttt{[0], [1]}). \textbf{Pericolo}: rimuovere un elemento a met\`a lista fa distruggere e ricreare tutti i successivi! Usalo \emph{solo} come booleano \texttt{count = var.enabled ? 1 : 0}.
+    \item \textbf{\texttt{for\_each = map/set}}: Indicizza per chiave stabile (\texttt{["auth"], ["orders"]}). Rimuovere una chiave elimina \textbf{solo quella risorsa}!
+    \item \textbf{\texttt{lifecycle}} (dentro \texttt{resource}):
+    \begin{itemize}\setlength\itemsep{0pt}
+        \item \texttt{create\_before\_destroy = true} (Zero-Downtime).
+        \item \texttt{prevent\_destroy = true} (Protegge DB/Storage).
+        \item \texttt{ignore\_changes = [tags, replicas]} (Convivenza con HPA).
+    \end{itemize}
+\end{itemize}
+\end{cbox}
+
+\begin{cbox}[warnorange]{4. State Engineering \& Refactoring}
+\begin{itemize}\setlength\itemsep{0pt}
+    \item \textbf{Regola Git}: Ignora \textbf{\texttt{.terraform/}} e \textbf{\texttt{*.tfstate*}} in \texttt{.gitignore}, ma \textbf{committa sempre \texttt{.terraform.lock.hcl}}!
+    \item \textbf{Remote Backend}: Usa S3/GCS con \textbf{KMS Encryption}, \textbf{Object Versioning} e \textbf{State Locking} (DynamoDB).
+    \item \textbf{Rinominare senza distruggere (\texttt{moved})}:\\
+    \texttt{moved \{ from = docker\_network.old \ \ to = docker\_network.new \}}
+    \item \textbf{Importare risorse esistenti (\texttt{import})}:\\
+    \texttt{import \{ id = "real-id" \ \ to = docker\_network.net \}}
+\end{itemize}
+\end{cbox}
+
+\begin{cbox}[tfpurple]{5. Funzioni Built-in \& Precedenza Variabili}
+\textbf{Ordine Precedenza Variabili (5 vince su 1):}
+\begin{enumerate}\setlength\itemsep{0pt}
+    \item \texttt{default} nel blocco \texttt{variable}
+    \item Env var \texttt{TF\_VAR\_<nome>}
+    \item \texttt{terraform.tfvars} (auto-caricato)
+    \item \texttt{*.auto.tfvars} (auto-caricato)
+    \item Flag CLI \textbf{\texttt{-var}} o \textbf{\texttt{-var-file="prod.tfvars"}} (Massima!)
+\end{enumerate}
+\textbf{Top Funzioni Built-in (\texttt{terraform console}):}
+\texttt{cidrsubnet("10.0.0.0/16", 8, 1)}, \texttt{merge(m1, m2)}, \texttt{toset(list)}, \texttt{templatefile(path, vars)}, \texttt{jsonencode(obj)}, \texttt{try(expr, def)}, \texttt{filesha256(f)}.
+\end{cbox}
+
+\begin{cbox}[dangerred]{6. Architettura Enterprise \& Security}
+\begin{itemize}\setlength\itemsep{0pt}
+    \item \textbf{Evita il ``Terralith''}: Non mettere tutta l'azienda in un unico \texttt{tfstate}! Dividi per \textbf{Ambiente} (\texttt{environments/dev/}, \texttt{environments/prod/}) e per \textbf{Layer} (\texttt{01-network}, \texttt{02-db}, \texttt{03-compute}).
+    \item \textbf{Segreti}: \texttt{sensitive = true} nasconde l'output a schermo ma \textbf{NON cifra il valore in \texttt{tfstate}}! Usa \textbf{OIDC} per i provider (zero chiavi statiche), Vault/Secrets Manager o \texttt{ephemeral} blocks.
+    \item \textbf{GitOps Pipeline}: \texttt{fmt -check} $\rightarrow$ \texttt{validate} $\rightarrow$ \textbf{Checkov / OPA Policy-as-Code} $\rightarrow$ \texttt{plan} commentato sulla PR $\rightarrow$ \texttt{apply} solo dopo approvazione e Merge.
+\end{itemize}
+\end{cbox}
+
+\end{multicols}
+\end{document}

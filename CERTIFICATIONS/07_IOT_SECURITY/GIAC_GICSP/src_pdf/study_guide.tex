@@ -1,0 +1,248 @@
+\documentclass[11pt,a4paper]{article}
+
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage[italian]{babel}
+\usepackage[margin=2.2cm]{geometry}
+\usepackage{booktabs}
+\usepackage{tabularx}
+\usepackage{xcolor}
+\usepackage{enumitem}
+\usepackage{fancyhdr}
+\usepackage{hyperref}
+
+% Palette professionale OT / Industrial Security
+\definecolor{PrimaryBlue}{HTML}{0F2C59}
+\definecolor{AccentTeal}{HTML}{1B6B93}
+\definecolor{LightGray}{HTML}{F4F6F9}
+\definecolor{AlertRed}{HTML}{A31621}
+
+\hypersetup{
+    colorlinks=true,
+    linkcolor=PrimaryBlue,
+    urlcolor=AccentTeal,
+    pdftitle={GIAC GICSP Study Guide (SANS ICS410)},
+    pdfauthor={ICS/OT Security Certification Track}
+}
+
+\pagestyle{fancy}
+\fancyhf{}
+\fancyhead[L]{\textcolor{PrimaryBlue}{\textbf{GIAC GICSP — Study Guide (SANS ICS410)}}}
+\fancyhead[R]{\textcolor{AccentTeal}{ICS / OT Security Essentials}}
+\fancyfoot[C]{\thepage}
+\renewcommand{\headrulewidth}{0.6pt}
+
+\setlength{\parskip}{0.5em}
+\setlength{\parindent}{0pt}
+
+\begin{document}
+
+% ==================== TITLE PAGE ====================
+\begin{titlepage}
+    \centering
+    \vspace*{2.2cm}
+    {\color{AccentTeal}\rule{\linewidth}{2pt}}\\[0.6cm]
+    {\Huge\bfseries\color{PrimaryBlue} GIAC GICSP}\\[0.3cm]
+    {\LARGE\bfseries Global Industrial Cyber Security Professional}\\[0.3cm]
+    {\large\color{AccentTeal} Study Guide Completo \& Cheat Sheet Open-Book (Allineato a SANS ICS410)}\\[0.6cm]
+    {\color{AccentTeal}\rule{\linewidth}{2pt}}\\[1.5cm]
+
+    \begin{tabularx}{0.88\linewidth}{lX}
+        \toprule
+        \textbf{Parametro Esame} & \textbf{Specifica Ufficiale} \\
+        \midrule
+        Ente Certificatore & GIAC (Global Information Assurance Certification) / SANS \\
+        Corso di Riferimento & SANS ICS410 — ICS/SCADA Security Essentials \\
+        Formato & 115 domande, 3 ore (180 min), \textbf{Open-Book} (solo cartaceo) \\
+        Passing Score & \textbf{71\%} \\
+        Validità & 4 anni (rinnovo tramite 36 CPE o ricertificazione) \\
+        \bottomrule
+    \end{tabularx}
+
+    \vfill
+    \textbf{Struttura dei 5 Domini Fondativi}\\
+    \small
+    01. Fondamenti ICS/SCADA/DCS, Purdue Model \& Standard (IEC 62443, NIST 800-82, NERC CIP)\\
+    02. Architettura di Rete Industriale, Protocolli Fieldbus/Ethernet, IDMZ \& Data Diodes\\
+    03. Hardening Sistemi Windows/Linux ICS, Controllori (PLC/RTU), Patching \& Allowlisting\\
+    04. Wireless Industriale, Remote Access Sicuro, Vendor Management \& Sicurezza Fisica\\
+    05. Governance OT, Risk Assessment Cyber-Fisico (PHA/HAZOP), Backup \& Incident Response\\[1.2cm]
+    {\small\color{gray} Documento progettato per stampa e consultazione rapida durante l'esame Open-Book GIAC.}
+\end{titlepage}
+
+\tableofcontents
+\newpage
+
+% ==================== DOMINIO 1 ====================
+\section{Dominio 01: Fondamenti ICS, Purdue Model \& Standard}
+
+\subsection{Triade di Sicurezza OT vs IT}
+In ambiente \textbf{OT/ICS} la priorità è sempre \textbf{Safety $>$ Availability $>$ Integrity $>$ Confidentiality}. Il determinismo real-time, il ciclo di vita degli asset (15--25+ anni) e le conseguenze fisiche impongono controlli diversi rispetto all'IT aziendale.
+
+\begin{table}[h!]
+\centering
+\renewcommand{\arraystretch}{1.2}
+\begin{tabularx}{\linewidth}{lXX}
+\toprule
+\textbf{Aspetto} & \textbf{IT Aziendale} & \textbf{OT / ICS} \\
+\midrule
+Priorità & C $>$ I $>$ A & \textbf{Safety} $>$ A $>$ I $>$ C \\
+Patching & Automatico / mensile & Solo in \textbf{Maintenance Window} dopo test in staging \\
+Scansioni Attive & Standard & Rischiose su PLC; preferire \textbf{monitoraggio passivo} \\
+Antivirus & Firme quotidiane & Preferire \textbf{Application Allowlisting} (AppLocker/WDAC) \\
+\bottomrule
+\end{tabularx}
+\caption{Confronto sintetico tra vincoli operativi IT e OT.}
+\end{table}
+
+\subsection{Architettura Purdue Model (PERA / ISA-95)}
+\begin{itemize}[leftmargin=1.5em]
+    \item \textbf{Livello 5 / 4 (Enterprise IT)}: Internet, ERP, Email, Active Directory corporate.
+    \item \textbf{Livello 3.5 (IDMZ — Industrial DMZ)}: Zona cuscinetto obbligatoria. Contiene Jump Host/PAM, Historian Mirror, Patch Staging Server, AV Relay. \textbf{Nessun pass-through diretto} tra Livello 4 e Livello 3.
+    \item \textbf{Livello 3 (Site Operations)}: SCADA Server, Historian primario, EWS, Active Directory OT dedicato (senza trust verso AD IT).
+    \item \textbf{Livello 2 (Area Supervisory)}: HMI locali, pannelli operatore, gestione allarmi.
+    \item \textbf{Livello 1 (Basic Control)}: PLC, RTU, controllori DCS, IED.
+    \item \textbf{Livello 0 (Physical Process)}: Sensori, valvole, attuatori, motori, pompe.
+    \item \textbf{SIS (Safety Instrumented System)}: Fisicamente e logicamente separato dal BPCS (IEC 61511 / IEC 62443).
+\end{itemize}
+
+\subsection{Standard Principali: IEC 62443, NIST SP 800-82, NERC CIP}
+\begin{table}[h!]
+\centering
+\renewcommand{\arraystretch}{1.2}
+\begin{tabularx}{\linewidth}{llX}
+\toprule
+\textbf{Standard} & \textbf{Ambito} & \textbf{Concetti Chiave d'Esame} \\
+\midrule
+\textbf{IEC 62443} & IACS (Globale) & \textbf{Zones \& Conduits}; 7 Foundational Requirements (FR 1--7); Security Levels \textbf{SL 1} (accidentale), \textbf{SL 2} (mezzi semplici), \textbf{SL 3} (mezzi sofisticati + competenze ICS), \textbf{SL 4} (risorse estese/nation-state). Distingue SL-T, SL-C, SL-A. \\
+\textbf{NIST SP 800-82} & Linee guida OT & Best practice architetturali, \textbf{OT Overlays} su NIST 800-53, controlli compensativi per sistemi legacy. \\
+\textbf{NERC CIP} & Elettrico (BES) & Normativa vincolante: \textbf{ESP} (Electronic Security Perimeter), \textbf{EAP}, \textbf{PSP} (Physical Security Perimeter), CIP-002/005/007/010/013. \\
+\bottomrule
+\end{tabularx}
+\caption{Riepilogo standard di sicurezza ICS/OT.}
+\end{table}
+
+% ==================== DOMINIO 2 ====================
+\section{Dominio 02: Reti Industriali, Protocolli \& Segmentazione}
+
+\subsection{Seriali Industriali e Protocolli OT}
+\begin{itemize}[leftmargin=1.5em]
+    \item \textbf{RS-232}: Point-to-point, single-ended, max $\sim$15 m, nessuna sicurezza.
+    \item \textbf{RS-485}: Multi-drop (fino a 32 unità), \textbf{segnalazione differenziale} (alta immunità EMI), fino a $\sim$1.200 m.
+    \item \textbf{Serial-to-Ethernet Gateway}: Rischio critico se espone porte TCP raw non protette o credenziali di default.
+\end{itemize}
+
+\begin{table}[h!]
+\centering
+\renewcommand{\arraystretch}{1.2}
+\begin{tabularx}{\linewidth}{lllX}
+\toprule
+\textbf{Protocollo} & \textbf{Porta / Layer} & \textbf{Sicurezza Nativa} & \textbf{Dettagli Critici d'Esame} \\
+\midrule
+\textbf{Modbus TCP} & TCP/502 (TLS: 802) & Nessuna (in chiaro) & MBAP Header (7B) + PDU. Lettura: FC 01--04. \textbf{Scrittura critica}: FC 05, 06, 15, 16. \\
+\textbf{DNP3} & TCP/UDP 20000 & SAv5/v6 (HMAC), TLS 19999 & Energia/acqua. Unsolicited responses, Time Sync, \textbf{Select-Before-Operate (SBO)} (FC 03+04). \\
+\textbf{PROFINET} & L2 (\texttt{0x8892}), UDP/34964 & Minima (RT/IRT L2) & RT bypassa TCP/IP per latenza 1--10 ms; DCP (L2) non autenticato. \\
+\textbf{OPC-UA} & TCP/4840 & \textbf{X.509 + SignAndEncrypt} & Supera OPC Classic (DCOM/porte RPC dinamiche). Disabilitare policy \texttt{None}. \\
+\textbf{BACnet/IP} & UDP/47808 (\texttt{0xBAC0}) & Nessuna (SC: TLS 1.3) & Building Automation (HVAC/BMS); isolare sempre in VLAN dedicata. \\
+\bottomrule
+\end{tabularx}
+\caption{Tabella comparativa dei protocolli industriali chiave.}
+\end{table}
+
+\subsection{IDMZ, Data Diodes e Monitoraggio Passivo}
+\begin{itemize}[leftmargin=1.5em]
+    \item \textbf{IDMZ (Livello 3.5)}: Termina tutti i flussi IT$\leftrightarrow$OT. Preferire \textbf{Dual-Firewall} di vendor differenti.
+    \item \textbf{Data Diode}: Unidirezionalità garantita \textbf{fisicamente} (LED TX solo lato OT, fotodiodo RX solo lato IT). Richiede proxy applicativi UDP/FEC ai due estremi per log SIEM o replica Historian.
+    \item \textbf{Monitoraggio Passivo}: Usare \textbf{Network TAP} (o SPAN) con IDS passivo. Evitare IPS in modalità \textit{inline blocking} tra HMI e PLC per non rischiare falsi positivi e arresti impianto.
+\end{itemize}
+
+% ==================== DOMINIO 3 ====================
+\section{Dominio 03: Hardening Sistemi ICS, Controllori \& Patching}
+
+\begin{itemize}[leftmargin=1.5em]
+    \item \textbf{Engineering Workstation (EWS)}: Asset ad altissimo privilegio; isolare, disabilitare Internet/email, bloccare USB, applicare MFA e Application Allowlisting.
+    \item \textbf{HMI}: Modalità Kiosk bloccata, account operatore a privilegi minimi, disabilitazione CMD/PowerShell/Explorer e autorun USB.
+    \item \textbf{Application Allowlisting}: Preferito all'AV a firme in OT (ambiente statico, protegge da zero-day, overhead minimo). Eseguire sempre una fase iniziale in \textbf{Audit-Only} prima di \textbf{Enforce}.
+    \item \textbf{PLC/RTU Hardening}:
+    \begin{itemize}
+        \item \textbf{Key Switch}: Mantenere in posizione \textbf{RUN} (con chiave rimossa) in esercizio normale; evitare \texttt{REM} permanente.
+        \item Disabilitare HTTP, FTP, Telnet, SNMP v1/v2c non usati; applicare port blockers fisici RJ45/USB.
+        \item Verificare sempre l'integrità dei firmware con \texttt{sha256sum} prima del caricamento offline.
+    \end{itemize}
+    \item \textbf{Patch Management OT}: Inventario $\rightarrow$ Advisory CISA/Vendor $\rightarrow$ Approvazione Vendor ICS $\rightarrow$ Test in Staging $\rightarrow$ Backup Offline $\rightarrow$ \textbf{Maintenance Window}. Se non patchabile: \textbf{Controlli Compensativi} (ACL, segmentazione, allowlisting, IDS passivo).
+\end{itemize}
+
+% ==================== DOMINIO 4 ====================
+\section{Dominio 04: Wireless, Remote Access \& Sicurezza Fisica}
+
+\begin{table}[h!]
+\centering
+\renewcommand{\arraystretch}{1.2}
+\begin{tabularx}{\linewidth}{lllX}
+\toprule
+\textbf{Tecnologia} & \textbf{Banda / Standard} & \textbf{Sicurezza} & \textbf{Note d'Esame} \\
+\midrule
+\textbf{WirelessHART} & 2.4 GHz (802.15.4) & AES-128 obbligatoria & Mesh TDMA + Channel Hopping; ideale per monitoraggio processo, \textbf{mai per SIS}. \\
+\textbf{ISA100.11a} & 2.4 GHz (802.15.4) & AES-128, IPv6/6LoWPAN & Multiprotocollo, Security Manager dedicato, Frequency Hopping. \\
+\textbf{LoRaWAN} & Sub-GHz (868/915 MHz) & AES-128 (NwkSKey/AppSKey) & Lungo raggio (2--15 km). Preferire \textbf{OTAA} (chiavi dinamiche) rispetto ad ABP. \\
+\textbf{Wi-Fi Ind.} & 2.4 / 5 / 6 GHz & WPA3-Enterprise (EAP-TLS) & Tablet operatori/AGV; proteggere da Rogue AP con WIDS e 802.1X. \\
+\bottomrule
+\end{tabularx}
+\caption{Tecnologie wireless industriali.}
+\end{table}
+
+\subsection{Remote Access, Vendor Management e Sicurezza Fisica}
+\begin{itemize}[leftmargin=1.5em]
+    \item \textbf{Remote Access Sicuro}: VPN + MFA terminata nella \textbf{IDMZ (Livello 3.5)} su Jump Host/PAM con \textbf{Session Recording}, account \textbf{Just-In-Time (time-boxed)}, no split tunneling, supervisione operatore. Bandire router 4G/5G non gestiti nei quadri PLC (\textit{shadow gateways}).
+    \item \textbf{Vendor / Transient Cyber Assets}: Preferire EWS aziendali hardened o \textbf{USB/Laptop Sanitization Kiosk} prima dell'ingresso in OT.
+    \item \textbf{Sicurezza Fisica}: PSP con badge/biometria, armadi chiusi con chiavi univoche e \textbf{door contact switch} allarmati verso SCADA, blocchi fisici porte RJ45/USB, UPS e controllo ambientale.
+\end{itemize}
+
+% ==================== DOMINIO 5 ====================
+\section{Dominio 05: Governance, Risk Assessment \& Incident Response}
+
+\begin{itemize}[leftmargin=1.5em]
+    \item \textbf{Governance \& MOC}: L'autorità di fermare l'impianto spetta sempre al \textbf{Plant Manager / Operations}. Ogni modifica passa dal \textit{Management of Change (MOC)}.
+    \item \textbf{Risk Assessment Cyber-Fisico}: \textbf{PHA}, \textbf{HAZOP} (parole guida su parametri fisici), \textbf{LOPA} (Independent Protection Layers) e \textbf{Cyber-PHA} (partire dalle conseguenze fisiche catastrofiche; la barriera ultima più affidabile è una protezione meccanica non connessa in rete + SIS segregato).
+    \item \textbf{Backup Offline (3-2-1-1)}: Includere sorgenti PLC (con simboli/commenti), immagini bare-metal HMI/EWS, config firewall/switch e firmware certificati. Almeno una copia \textbf{offline / air-gapped} verificata periodicamente con \texttt{sha256sum}.
+    \item \textbf{Supply Chain OT}: Richiedere \textbf{SBOM}, certificazione vendor \textbf{IEC 62443-4-1}, verifica hash out-of-band, test FAT/SAT in laboratorio prima della produzione.
+    \item \textbf{Incident Response OT}:
+    \begin{itemize}
+        \item \textbf{Contenimento ransomware IT (Liv. 4)}: Isolare la \textbf{IDMZ (Livello 3.5)} passando in \textbf{Island Mode}. \textbf{Non spegnere ciecamente i PLC}.
+        \item Distinguere \textit{Loss of View} (perdita visibilità HMI) da \textit{Loss of Control} (perdita controllo processo).
+        \item Eseguire \textbf{Tabletop Exercises} congiunti tra Cybersecurity, IT, Ingegneria e Operations.
+    \end{itemize}
+\end{itemize}
+
+% ==================== CHEAT SHEET CLI ====================
+\section{Cheat Sheet Comandi Difensivi \& Verifiche Rapide}
+
+\begin{table}[h!]
+\centering
+\renewcommand{\arraystretch}{1.2}
+\begin{tabularx}{\linewidth}{lX}
+\toprule
+\textbf{Obiettivo} & \textbf{Comando / Configurazione di Riferimento} \\
+\midrule
+Cattura passiva Modbus & \texttt{tcpdump -i eth1 -nn -s 0 'tcp port 502' -w modbus.pcap} \\
+Filtro scritture Modbus & \texttt{tshark -r modbus.pcap -Y "modbus.func\_code in \{5 6 15 16\}"} \\
+Filtro DNP3 Operate & \texttt{tshark -r dnp3.pcap -Y "dnp3.al.func == 4 || dnp3.al.func == 5"} \\
+Verifica porte aperte & \texttt{ss -tulpn} \\
+Disabilita SMBv1 (Win) & \texttt{Set-SmbServerConfiguration -EnableSMB1Protocol \$false -Force} \\
+Integrità Backup PLC & \texttt{sha256sum -c golden\_archive.sha256} \\
+Audit file critici Linux & \texttt{auditctl -w /opt/ics/config/ -p wa -k ot\_ics\_config} \\
+\bottomrule
+\end{tabularx}
+\caption{Comandi difensivi e di analisi passiva per l'esame GICSP.}
+\end{table}
+
+% ==================== CHECKLIST PRE-ESAME ====================
+\section{Checklist Pre-Esame GIAC GICSP}
+\begin{enumerate}[leftmargin=1.6em]
+    \item \textbf{Indice Cartaceo Completo}: Hai ordinato alfabeticamente protocolli, porte, Function Codes, livelli Purdue, standard (IEC 62443 SL/FR, NERC CIP) e concetti chiave?
+    \item \textbf{Regola Safety First}: In ogni domanda situazionale, verifica se una risposta mette a rischio la sicurezza fisica o il determinismo del processo (scartala subito).
+    \item \textbf{Attenzione alle Trappole IT}: Diffida di risposte che propongono scansioni attive su PLC, patching immediato senza finestra di manutenzione, IPS inline tra HMI e PLC, o bypass della IDMZ.
+    \item \textbf{Gestione del Tempo}: 115 domande in 180 minuti $\approx$ 93 secondi/domanda. Usa la funzione \textit{Skip} per non bloccarti su un singolo quesito.
+\end{enumerate}
+
+\end{document}

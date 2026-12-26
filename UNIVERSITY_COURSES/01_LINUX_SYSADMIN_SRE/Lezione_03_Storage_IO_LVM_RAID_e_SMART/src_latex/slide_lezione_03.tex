@@ -1,0 +1,116 @@
+\documentclass[aspectratio=169,11pt]{beamer}
+\usetheme{Madrid}
+\usepackage[utf8]{inputenc}\usepackage[T1]{fontenc}\usepackage[italian]{babel}
+\usepackage{lmodern}\usepackage{booktabs}\usepackage{xcolor}\usepackage{listings}
+
+\definecolor{navy}{HTML}{0F172A}\definecolor{academicblue}{HTML}{1D4ED8}
+\definecolor{tealaccent}{HTML}{0F766E}\definecolor{warmorange}{HTML}{C2410C}\definecolor{softbg}{HTML}{F1F5F9}
+\setbeamercolor{palette primary}{bg=navy,fg=white}\setbeamercolor{palette secondary}{bg=academicblue,fg=white}
+\setbeamercolor{palette tertiary}{bg=tealaccent,fg=white}\setbeamercolor{structure}{fg=academicblue}
+\setbeamercolor{frametitle}{bg=navy,fg=white}\setbeamercolor{title}{bg=navy,fg=white}
+\setbeamercolor{block title}{bg=academicblue,fg=white}\setbeamercolor{block body}{bg=softbg,fg=black}
+\setbeamercolor{block title example}{bg=tealaccent,fg=white}\setbeamercolor{block title alerted}{bg=warmorange,fg=white}
+\setbeamertemplate{navigation symbols}{}
+\lstset{basicstyle=\ttfamily\footnotesize, backgroundcolor=\color{softbg}, frame=single, rulecolor=\color{navy!25}, breaklines=true}
+
+\title[Linux SysAdmin --- Lez. 03]{Lezione 03: Storage I/O Stack, Filesystem, LVM, RAID \& SMART}
+\subtitle{Corso Universitario di Sistemi Operativi \& Amministrazione Linux / SRE}
+\author[Accademia LEARN]{Cattedra di Sistemi Operativi \& Ingegneria delle Infrastrutture}
+\institute[LEARN]{Allineata a \texttt{06\_LINUX\_SYSADMIN (Mod. 02)} $\bullet$ \texttt{RHCSA} $\bullet$ \emph{OSTEP}}
+\date{Anno Accademico 2026/2027}
+
+\begin{document}
+\begin{frame}\titlepage\end{frame}
+
+\begin{frame}{1. Il Linux Storage I/O Stack (6 Strati)}
+    \begin{block}{Percorso di una \texttt{write()} fino al Disco}
+        App (\texttt{write}/\texttt{fsync}/\texttt{O\_DIRECT}/\texttt{io\_uring}) $\to$ \textbf{VFS \& Page Cache} $\to$ \textbf{Filesystem} $\to$ \textbf{Block Layer \texttt{blk-mq}} $\to$ \textbf{Device Mapper (LVM/LUKS/RAID)} $\to$ \textbf{Driver NVMe/SCSI}.
+    \end{block}
+    \begin{itemize}
+        \item \textbf{\texttt{fsync()}:} forza flush Page Cache + cache controller (cuore durabilit\`a DB).
+        \item \textbf{\texttt{O\_DIRECT}:} bypassa Page Cache (evita doppia cache su InnoDB/Oracle).
+        \item \textbf{I/O Scheduler:} \texttt{none} su NVMe/cloud, \texttt{mq-deadline} su SATA SSD, \texttt{bfq} su HDD.
+    \end{itemize}
+\end{frame}
+
+\begin{frame}[fragile]{2. La Trappola degli Inode (\texttt{df -i}) \& Loop Devices}
+    \begin{alertblock}{``No space left on device'' con 50\% di Spazio Libero!}
+        Su \texttt{ext4} gli inode sono fissi alla creazione. Milioni di file piccoli portano \texttt{df -i = 100\%}!
+    \end{alertblock}
+    \begin{lstlisting}[language=bash]
+df -hT && df -i
+sudo find /var -xdev -printf '%h\n' | sort | uniq -c | sort -rn | head -n 10
+sudo find /var/spool/colpevole -type f -delete   # Evita 'Argument list too long'
+# Laboratorio sicuro su file senza dischi fisici:
+truncate -s 2G /tmp/disk1.img && sudo losetup -fP --show /tmp/disk1.img
+    \end{lstlisting}
+\end{frame}
+
+\begin{frame}{3. Filesystem a Confronto (\texttt{ext4}, \texttt{XFS}, \texttt{Btrfs}, \texttt{ZFS})}
+    \footnotesize
+    \begin{tabular}{lp{5.5cm}p{4.8cm}}
+        \toprule
+        \textbf{FS} & \textbf{Punti di Forza} & \textbf{Attenzioni Critiche} \\
+        \midrule
+        \textbf{\texttt{ext4}} & Maturo, grow online + shrink offline. & Inode fissi; 5\% riservato a \texttt{root} (\texttt{tune2fs -m 1}). \\
+        \textbf{\texttt{XFS}} & Inode dinamici, top su file grandi/DB. & \textbf{SHRINK IMPOSSIBILE!} Solo \texttt{xfs\_growfs}. \\
+        \textbf{\texttt{Btrfs}} & CoW, snapshot, \texttt{zstd}, checksum dati. & \texttt{chattr +C} su DB/VM; no RAID 5/6. \\
+        \textbf{\texttt{ZFS}} & Pool + RAID-Z + auto-healing + \texttt{zfs send}. & Out-of-tree (CDDL); richiede buona RAM. \\
+        \bottomrule
+    \end{tabular}
+    \vspace{0.2cm}
+    \begin{exampleblock}{Regole \texttt{/etc/fstab}}
+        Usa \textbf{\texttt{UUID=}}, aggiungi \textbf{\texttt{noatime,nofail}} (e \texttt{\_netdev} su NFS), verifica \textbf{sempre} con \texttt{sudo findmnt --verify \&\& sudo mount -a}. Su SSD abilita \texttt{fstrim.timer}.
+    \end{exampleblock}
+\end{frame}
+
+\begin{frame}[fragile]{4. LVM Avanzato: Resize Online, Snapshot \& \texttt{pvmove}}
+    \begin{lstlisting}[language=bash]
+# Espansione A CALDO LV + Filesystem (-r = --resizefs):
+sudo pvcreate /dev/sdc && sudo vgextend vg_data /dev/sdc
+sudo lvextend -r -L +50G /dev/vg_data/lv_postgres
+
+# Snapshot consistente per backup (congelamento FS 1s + nouuid per XFS):
+sudo fsfreeze -f /mnt/data
+sudo lvcreate -s -L 5G -n snap_bkp /dev/vg_data/lv_data
+sudo fsfreeze -u /mnt/data
+sudo mount -o ro,nouuid /dev/vg_data/snap_bkp /mnt/snap
+
+# Migrazione a caldo fuori da disco vecchio + Recovery metadata:
+sudo pvmove /dev/sdb /dev/sdd && sudo vgcfgrestore --list vg_data
+    \end{lstlisting}
+\end{frame}
+
+\begin{frame}{5. RAID \texttt{mdadm}, SMART/NVMe \& Swap/\texttt{zram}}
+    \begin{columns}[T]
+        \begin{column}{0.49\textwidth}
+            \begin{block}{RAID Software (\texttt{mdadm})}
+                \begin{itemize}
+                    \item \textbf{RAID 10:} scelta aurea DB/VM.
+                    \item \textbf{RAID 5:} rischioso su HDD $>4$ TB (URE).
+                    \item \textbf{RAID NON \`e un backup!}
+                    \item Stato: \texttt{cat /proc/mdstat}.
+                \end{itemize}
+            \end{block}
+        \end{column}
+        \begin{column}{0.47\textwidth}
+            \begin{alertblock}{Salute Dischi SMART / NVMe}
+                \begin{itemize}
+                    \item \texttt{smartctl -A /dev/sda}: ID 5 (\texttt{Reallocated}), 197 (\texttt{Pending}), 198 (\texttt{Uncorrectable}) $> 0 \to$ sostituire!
+                    \item NVMe: \texttt{nvme smart-log /dev/nvme0n1}.
+                    \item \textbf{\texttt{zram}:} swap compresso in RAM.
+                \end{itemize}
+            \end{alertblock}
+        \end{column}
+    \end{columns}
+\end{frame}
+
+\begin{frame}{Letture in \texttt{BOOKS\_FREE\_PDF/} \& Prossima Lezione}
+    \begin{exampleblock}{Letture Consigliate (\emph{OSTEP} in \texttt{BOOKS\_FREE\_PDF/03\_OS\_OSTEP\_Chapters/})}
+        \texttt{17\_file-disks.pdf} (Dischi) $\bullet$ \texttt{23\_file-raid.pdf} (RAID) $\bullet$ \texttt{43\_file-journaling.pdf} (Journaling) $\bullet$ \texttt{51\_file-ssd.pdf} (SSD/Flash).
+    \end{exampleblock}
+    \begin{alertblock}{Prossima Lezione}
+        \textbf{Lezione 04:} Packet Flow Kernel, \texttt{iproute2}, \texttt{nf\_conntrack}, TCP/PMTUD, VLAN/Netns, \texttt{nftables}, WireGuard \& SSH!
+    \end{alertblock}
+\end{frame}
+\end{document}

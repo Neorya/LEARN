@@ -1,0 +1,233 @@
+\documentclass[11pt,a4paper]{article}
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage[italian]{babel}
+\usepackage[margin=2.2cm]{geometry}
+\usepackage{booktabs}
+\usepackage{tabularx}
+\usepackage{xcolor}
+\usepackage{enumitem}
+\usepackage{amssymb}
+\usepackage{fancyhdr}
+\usepackage{hyperref}
+
+% Palette colori professionale
+\definecolor{primary}{HTML}{0F2C59}
+\definecolor{accent}{HTML}{1D5B79}
+\definecolor{softbg}{HTML}{F4F6F9}
+\definecolor{warncolor}{HTML}{8B1E3F}
+
+\hypersetup{
+    colorlinks=true,
+    linkcolor=primary,
+    urlcolor=accent,
+    pdftitle={GIAC GCFE Study Guide - Windows Forensic Analysis (SANS FOR500)},
+    pdfauthor={GIAC GCFE Certification Track}
+}
+
+\pagestyle{fancy}
+\fancyhf{}
+\fancyhead[L]{\small\textcolor{primary}{\textbf{GIAC GCFE (SANS FOR500)} --- Study Guide \& Open-Book Reference}}
+\fancyhead[R]{\small\textcolor{accent}{Windows Forensic Analysis}}
+\fancyfoot[C]{\small Pagina \thepage}
+\renewcommand{\headrulewidth}{0.4pt}
+
+\setlength{\parskip}{0.45em}
+\setlength{\parindent}{0pt}
+
+\begin{document}
+
+% ==================== TITLE PAGE ====================
+\begin{titlepage}
+    \centering
+    \vspace*{2cm}
+    {\Large\textcolor{accent}{\textbf{CERTIFICAZIONE DIGITAL FORENSICS}}}\\[0.6cm]
+    \rule{\textwidth}{1.5pt}\\[0.5cm]
+    {\Huge\textcolor{primary}{\textbf{GIAC GCFE}}}\\[0.3cm]
+    {\LARGE\textbf{GIAC Certified Forensic Examiner}}\\[0.3cm]
+    {\large Allineato a \textbf{SANS FOR500: Windows Forensic Analysis}}\\[0.5cm]
+    \rule{\textwidth}{1.5pt}\\[1.5cm]
+
+    \begin{tabularx}{0.88\textwidth}{>{\bfseries}l X}
+        \toprule
+        Parametro & Dettaglio Ufficiale Esame \\
+        \midrule
+        Codice \& Ente & GIAC GCFE (SANS Institute) \\
+        Formato & Open-Book (cartaceo), Proctored, Multiple Choice + CyberLive \\
+        Numero Domande & 82 -- 115 domande \\
+        Durata & 3 ore (180 minuti) \\
+        Passing Score & 71\% \\
+        Validit\`{a} & 4 anni (36 CPE o re-exam) \\
+        \bottomrule
+    \end{tabularx}
+
+    \vfill
+    {\normalsize Guida di studio stampabile per l'indice Open-Book: tabelle di riferimento rapido,\\
+    chiavi di Registro, Event ID, formati timestamp, comandi Eric Zimmerman \& Plaso.}\\[0.6cm]
+    {\small\textcolor{gray}{Versione 2026 --- Documento Autosufficiente per Preparazione GCFE}}
+\end{titlepage}
+
+\tableofcontents
+\newpage
+
+% ==================== DOMINIO 1 ====================
+\section{Dominio 01: Acquisizione, Triage \& Windows Registry Forensics (22\%)}
+
+\subsection{Ordine di Volatilit\`{a} e Triage Live}
+\begin{itemize}[leftmargin=1.5em]
+    \item \textbf{Priorit\`{a}}: 1) RAM (chiavi cifratura, processi, socket), 2) Stato rete/sessioni, 3) Artefatti bloccati (\texttt{\$MFT}, \texttt{\$UsnJrnl}, Registry Hives, \texttt{SRUDB.dat}, \texttt{WebCacheV01.dat}), 4) Immagine disco (\texttt{E01}/\texttt{RAW}), 5) VSS e log remoti.
+    \item \textbf{Dirty Hives}: da Windows 8.1/10/11 le modifiche al Registro finiscono nei Transaction Logs (\texttt{.LOG1}/\texttt{.LOG2}). Eseguire sempre il replay con \texttt{rla.exe} o \texttt{Registry Explorer} prima dell'analisi.
+    \item \textbf{ControlSet Attivo}: negli hive \texttt{SYSTEM} offline \texttt{CurrentControlSet} non esiste; verificare \texttt{SYSTEM\textbackslash Select\textbackslash Current} (es. \texttt{1} $\rightarrow$ \texttt{ControlSet001}).
+\end{itemize}
+
+\subsection{Mappa degli Hive e Chiavi Forensi Chiave}
+\begin{tabularx}{\textwidth}{l l X}
+\toprule
+\textbf{Hive} & \textbf{Artefatto / Chiave} & \textbf{Valore Investigativo} \\
+\midrule
+\texttt{SYSTEM} & \texttt{Control\textbackslash TimeZoneInformation} & \texttt{ActiveTimeBias} (minuti da sottrarre a UTC), fuso orario locale. \\
+\texttt{SYSTEM} & \texttt{Services\textbackslash bam\textbackslash State\textbackslash UserSettings\textbackslash <SID>} & \textbf{Prova di esecuzione} (GUI + CLI) con FILETIME UTC e SID utente (Win 10 1809+). \\
+\texttt{SOFTWARE} & \texttt{ProfileList\textbackslash <SID>} & Mappa SID $\rightarrow$ \texttt{ProfileImagePath} (username). \\
+\texttt{SOFTWARE} & \texttt{NetworkList\textbackslash Profiles} & SSID Wi-Fi/LAN, \texttt{DateCreated}, \texttt{DateLastConnected} (SYSTEMTIME), MAC Gateway. \\
+\texttt{SAM} & \texttt{Domains\textbackslash Account\textbackslash Users\textbackslash <RID>} & Account locali, \texttt{Last Login}, \texttt{Failed Login Count}, \texttt{Password Reset}. \\
+\texttt{NTUSER.DAT} & \texttt{Explorer\textbackslash UserAssist\textbackslash \{GUID\}\textbackslash Count} & \textbf{Prova di esecuzione GUI} (codifica ROT13, RunCount, FocusTime, LastRun UTC). Ignora CLI! \\
+\texttt{NTUSER.DAT} & \texttt{RecentDocs}, \texttt{TypedPaths}, \texttt{WordWheelQuery}, \texttt{RunMRU} & File aperti, percorsi digitati, ricerche Explorer, comandi \texttt{Win+R}. \\
+\texttt{UsrClass.dat} & \texttt{Local Settings\textbackslash ...\textbackslash Shell\textbackslash BagMRU} & \textbf{Shellbags}: navigazione cartelle locali, USB, ZIP e share SMB (anche cancellate). \\
+\texttt{UsrClass.dat} & \texttt{Local Settings\textbackslash ...\textbackslash Shell\textbackslash MuiCache} & Percorso e nome descrittivo app GUI (nessun timestamp per singolo valore). \\
+\bottomrule
+\end{tabularx}
+
+% ==================== DOMINIO 2 ====================
+\section{Dominio 02: USB, External Devices \& File Knowledge Artifacts (20\%)}
+
+\subsection{Correlazione Dispositivi USB (Workflow FOR500)}
+\begin{enumerate}[leftmargin=1.5em]
+    \item \textbf{Identificazione}: \texttt{SYSTEM\textbackslash ControlSet00X\textbackslash Enum\textbackslash USBSTOR} (Vendor, Product, Serial) e \texttt{Enum\textbackslash USB} (VID/PID). Se il \textbf{2\textdegree{} carattere} del seriale \`{e} \texttt{\&} (es. \texttt{7\&1a2b3c\&0}), il seriale \`{e} generato da Windows e \textbf{non} univoco hardware.
+    \item \textbf{Prima Connessione}: \texttt{C:\textbackslash Windows\textbackslash inf\textbackslash setupapi.dev.log} (\textbf{ATTENZIONE: Local Time!}) e chiave \texttt{Properties\textbackslash \{83da6326-97a6-4088-9453-a1923f573b29\}\textbackslash 0064} (\textbf{UTC}).
+    \item \textbf{Ultima Connessione / Rimozione}: \texttt{Properties\textbackslash \{83da6326...\}\textbackslash 0066} (Last Arrival UTC) e \texttt{0067} (Last Removal UTC).
+    \item \textbf{Volume GUID, Lettera \& VSN}: \texttt{SYSTEM\textbackslash MountedDevices} (\texttt{\textbackslash ??\textbackslash Volume\{GUID\}} e \texttt{\textbackslash DosDevices\textbackslash E:}) + \texttt{SOFTWARE\textbackslash ...\textbackslash EMDMgmt} (Volume Name + VSN decimale).
+    \item \textbf{Attribuzione Utente}: \texttt{NTUSER.DAT\textbackslash ...\textbackslash Explorer\textbackslash MountPoints2\textbackslash \{Volume-GUID\}}.
+    \item \textbf{Event Log Win 10/11}: \texttt{Microsoft-Windows-Partition/Diagnostic.evtx} Event ID \textbf{1006} (attivo di default: modello, seriale, VBR/MBR).
+\end{enumerate}
+
+\subsection{File Knowledge Artifacts (LNK, Jump Lists, Recycle Bin)}
+\begin{tabularx}{\textwidth}{l X}
+\toprule
+\textbf{Artefatto} & \textbf{Metadati Forensi e Trappole d'Esame} \\
+\midrule
+\textbf{LNK Files} & \texttt{Source Created} = prima apertura file; \texttt{Source Modified} = ultima apertura. Metadati interni: Target MACB, Volume Label, VSN, \texttt{TrackerDataBlock} (NetBIOS Machine Name + MAC Address nel GUID v1). \\
+\textbf{Jump Lists} & \texttt{AutomaticDestinations} (OLE Compound File con stream \texttt{.lnk} + \texttt{DestList} che include \textbf{Access Count} e Pin Status) e \texttt{CustomDestinations}. Identificati da \textbf{AppID} a 64-bit. \\
+\textbf{Recycle Bin} & \texttt{C:\textbackslash \$Recycle.Bin\textbackslash <SID>\textbackslash }: \texttt{\$R<6char>} = contenuto; \texttt{\$I<6char>} = metadati (Win 10/11 Header \texttt{0x02}: Size 8B, Deletion FILETIME UTC 8B, PathLen 4B, Path UTF-16LE). \texttt{\$I} orfano prova comunque cancellazione e path! \\
+\bottomrule
+\end{tabularx}
+
+% ==================== DOMINIO 3 ====================
+\section{Dominio 03: Program Execution \& Persistence Artifacts (22\%)}
+
+\subsection{Esecuzione vs Presenza (Tabella Critica GCFE)}
+\begin{tabularx}{\textwidth}{l c c X}
+\toprule
+\textbf{Artefatto} & \textbf{Prova Esec.?} & \textbf{RunCount} & \textbf{Caratteristiche Chiave} \\
+\midrule
+\textbf{Prefetch (\texttt{.pf})} & \textbf{S\`{i}} & \textbf{S\`{i}} & Ultime \textbf{8 esecuzioni} (Win 8/10/11), file/DLL caricati nei primi 10s, VSN. Header \texttt{MAM\textbackslash x04} (compresso Win 10/11). Disabilitato di default su Windows Server! \\
+\textbf{Shimcache} & \textbf{NO} & No & \texttt{SYSTEM\textbackslash ...\textbackslash AppCompatCache}. Timestamp = \texttt{\$SI} Modified del file (NON ora esecuzione!). Scritto solo allo shutdown. Su Win 10/11 \textbf{non} ha Execution Flag. \\
+\textbf{Amcache.hve} & \textbf{NO} & No & \texttt{Root\textbackslash InventoryApplicationFile}: contiene \textbf{SHA-1} (\texttt{FileId} senza i primi 4 zeri \texttt{0000}), percorso, Publisher, LinkDate. \\
+\textbf{SRUM (\texttt{SRUDB.dat})} & \textbf{S\`{i}} & No & Database ESE (\texttt{System32\textbackslash sru\textbackslash SRUDB.dat}), retention 30--60 giorni. Registra \texttt{BytesSent}/\texttt{BytesRecvd} per app + \textbf{SID utente} (esfiltrazione!). \\
+\textbf{BAM / DAM} & \textbf{S\`{i}} & No & \texttt{SYSTEM\textbackslash ...\textbackslash bam\textbackslash State\textbackslash UserSettings\textbackslash <SID>}. Ultima esecuzione UTC (GUI + CLI) attribuita al SID. \\
+\textbf{UserAssist} & \textbf{S\`{i}} (GUI) & \textbf{S\`{i}} & Solo lanci via Explorer GUI (ROT13). Non vede comandi \texttt{cmd}/\texttt{powershell}. \\
+\bottomrule
+\end{tabularx}
+
+\subsection{Persistenza Windows}
+\begin{itemize}[leftmargin=1.5em]
+    \item \textbf{Run / RunOnce / Winlogon}: chiavi in \texttt{SOFTWARE} e \texttt{NTUSER.DAT}; \texttt{Winlogon\textbackslash Userinit} e \texttt{Shell}; cartelle \texttt{Startup}.
+    \item \textbf{Scheduled Tasks}: XML in \texttt{C:\textbackslash Windows\textbackslash System32\textbackslash Tasks\textbackslash }, Registro \texttt{SOFTWARE\textbackslash ...\textbackslash Schedule\textbackslash TaskCache\textbackslash (Tree|Tasks)}, Event ID \texttt{106}/\texttt{200} (TaskScheduler) e \texttt{4698} (Security).
+    \item \textbf{Services}: \texttt{SYSTEM\textbackslash ControlSet00X\textbackslash Services\textbackslash <Name>} (\texttt{ImagePath}, \texttt{Start=2} Auto, \texttt{Parameters\textbackslash ServiceDll}); Event ID \textbf{7045} (System) e \textbf{4697} (Security).
+    \item \textbf{WMI Permanent Event Subscriptions}: \texttt{\_\_EventFilter}, \texttt{\_\_EventConsumer}, \texttt{\_\_FilterToConsumerBinding} salvati in \texttt{C:\textbackslash Windows\textbackslash System32\textbackslash wbem\textbackslash Repository\textbackslash OBJECTS.DATA}; Event ID \textbf{5861} (\texttt{WMI-Activity/Operational}).
+\end{itemize}
+
+% ==================== DOMINIO 4 ====================
+\section{Dominio 04: Browser Forensics, Email \& Cloud Sync (18\%)}
+
+\subsection{Browser, Email \& Cloud}
+\begin{itemize}[leftmargin=1.5em]
+    \item \textbf{Chrome / Edge (Chromium)}: SQLite \texttt{History} (\texttt{urls}, \texttt{visits}, \texttt{downloads}, \texttt{downloads\_url\_chains}), \texttt{Network\textbackslash Cookies}, \texttt{Login Data}, \texttt{Web Data} (autofill), \texttt{Bookmarks} (JSON). Acquisire sempre \texttt{-wal} e \texttt{-shm}! Bitmask \texttt{transition \& 255}: \texttt{0}=LINK, \texttt{1}=TYPED, \texttt{5}=GENERATED.
+    \item \textbf{Firefox}: \texttt{places.sqlite} (\texttt{moz\_places}, \texttt{moz\_historyvisits}, \texttt{moz\_annos}), \texttt{cookies.sqlite}, \texttt{formhistory.sqlite}, \texttt{recovery.jsonlz4}.
+    \item \textbf{ESE \texttt{WebCacheV01.dat}}: usato da IE/Edge Legacy/WinINet/Office; traccia anche file locali (\texttt{file:///C:/...}).
+    \item \textbf{Zone.Identifier (MOTW)}: Alternate Data Stream NTFS con \texttt{ZoneId=3} (Internet), \texttt{HostUrl} e \texttt{ReferrerUrl}. \textbf{Perso} se copiato su FAT32/exFAT!
+    \item \textbf{Outlook}: \texttt{.ost} (Exchange/M365), \texttt{.pst} (archivi), allegati aperti temporaneamente in \texttt{INetCache\textbackslash Content.Outlook\textbackslash <8char>\textbackslash }. Header \texttt{Received:} si leggono \textbf{dal basso verso l'alto}.
+    \item \textbf{Cloud Sync}: OneDrive (\texttt{.odl}/\texttt{.odlgz} + \texttt{SyncEngineDatabase.db}), Dropbox (\texttt{info.json}, \texttt{host.db}), Google Drive (\texttt{metadata\_sqlite\_db}).
+\end{itemize}
+
+\subsection{Formati Timestamp Forensi (Reference Rapido)}
+\begin{tabularx}{\textwidth}{l l l X}
+\toprule
+\textbf{Formato} & \textbf{Epoca (Zero)} & \textbf{Unit\`{a}} & \textbf{Conversione / Artefatti} \\
+\midrule
+\textbf{FILETIME} & 1601-01-01 UTC & 100 ns & \texttt{\$MFT}, Registry, Prefetch, LNK, BAM, \texttt{\$I}, EVTX \\
+\textbf{WebKit/Chrome} & 1601-01-01 UTC & $\mu$s & \texttt{(ts / 1000000) - 11644473600} (Chrome/Edge SQLite) \\
+\textbf{PRTime} & 1970-01-01 UTC & $\mu$s & \texttt{ts / 1000000} (Firefox \texttt{places.sqlite}) \\
+\textbf{Unix Epoch} & 1970-01-01 UTC & Secondi & \texttt{SOFTWARE\textbackslash ...\textbackslash InstallDate}, Linux \\
+\textbf{OLE Automation} & 1899-12-30 UTC & Giorni (float64) & SRUM, documenti Office OLE \\
+\bottomrule
+\end{tabularx}
+
+% ==================== DOMINIO 5 ====================
+\section{Dominio 05: Event Logs (EVTX), VSS \& Timeline Creation (18\%)}
+
+\subsection{Event ID Critici da Memorizzare}
+\begin{tabularx}{\textwidth}{l l X}
+\toprule
+\textbf{Log EVTX} & \textbf{Event ID} & \textbf{Significato Forense} \\
+\midrule
+\texttt{Security.evtx} & \textbf{4624 / 4625} & Successful / Failed Logon. LogonTypes: \textbf{2}=Interactive, \textbf{3}=Network (SMB/PsExec), \textbf{7}=Unlock (anche RDP Reconnect!), \textbf{9}=NewCredentials, \textbf{10}=RDP (RemoteInteractive). \\
+\texttt{Security.evtx} & \textbf{4648 / 4672 / 4688} & Explicit Creds / Special Privileges / Process Creation. \\
+\texttt{Security.evtx} & \textbf{4720 / 4732 / 1102} & User Created / Added to Local Group / \textbf{Audit Log Cleared}. \\
+\texttt{System.evtx} & \textbf{7045 / 104} & Nuovo Servizio Installato / Event Log Cleared (non-Security). \\
+\texttt{TS-RemoteConnMgr} & \textbf{1149} & RDP NLA Auth (Source IP; non prova da solo sessione riuscita!). \\
+\texttt{TS-LocalSessionMgr} & \textbf{21 / 24 / 25} & RDP Logon Succeeded / Disconnected / \textbf{Reconnection} (genera 4624 Type 7). \\
+\texttt{PowerShell/Op.} & \textbf{4103 / 4104} & Module Logging / \textbf{Script Block Logging} (codice deoffuscato). \\
+\bottomrule
+\end{tabularx}
+
+\subsection{NTFS \texttt{\$MFT} Timestomping \& VSS}
+\begin{itemize}[leftmargin=1.5em]
+    \item \textbf{Timestomping}: confrontare \texttt{\$STANDARD\_INFORMATION} (\texttt{\$SI}, alterabile user-mode) con \texttt{\$FILE\_NAME} (\texttt{\$FN}, gestito dal kernel). Se \texttt{\$SI Created < \$FN Created} o nanosecondi \texttt{\$SI} = \texttt{.0000000} $\rightarrow$ manipolazione! (Nota: \texttt{\$SI Modified < \$SI Created} \`{e} normale per file copiati/scaricati).
+    \item \textbf{VSS}: montaggio su Windows con \texttt{mklink /d C:\textbackslash VSS1 \textbackslash \textbackslash ?\textbackslash GLOBALROOT\textbackslash Device\textbackslash HarddiskVolumeShadowCopy1\textbackslash }; su SIFT Linux con \texttt{vshadowinfo} e \texttt{vshadowmount}.
+\end{itemize}
+
+% ==================== CHEAT SHEET CLI ====================
+\section{Cheat Sheet Comandi CLI (Eric Zimmerman Tools, KAPE \& Plaso)}
+
+\begin{tabularx}{\textwidth}{l X}
+\toprule
+\textbf{Tool} & \textbf{Comando Tipo d'Esame} \\
+\midrule
+\texttt{KAPE} & \texttt{kape.exe --tsource E: --tdest C:\textbackslash Triage --target !SANS\_Triage --msource C:\textbackslash Triage --mdest C:\textbackslash Out --module !EZParser} \\
+\texttt{rla.exe} & \texttt{rla.exe -f SYSTEM --out C:\textbackslash CleanHives} (replay \texttt{.LOG1}/\texttt{.LOG2}) \\
+\texttt{RECmd} & \texttt{RECmd.exe -d C:\textbackslash CleanHives --bn Kroll\_Batch.reb --csv C:\textbackslash Out} \\
+\texttt{SBECmd} & \texttt{SBECmd.exe -d C:\textbackslash Users\textbackslash Alice --csv C:\textbackslash Out} (Shellbags) \\
+\texttt{LECmd / JLECmd} & \texttt{LECmd.exe -d ...\textbackslash Recent --csv C:\textbackslash Out --all} (LNK / Jump Lists) \\
+\texttt{RBCmd} & \texttt{RBCmd.exe -d C:\textbackslash \$Recycle.Bin --csv C:\textbackslash Out} (Recycle Bin \texttt{\$I}) \\
+\texttt{PECmd} & \texttt{PECmd.exe -d C:\textbackslash Windows\textbackslash Prefetch --csv C:\textbackslash Out -q} (Prefetch) \\
+\texttt{AppCompatCacheParser} & \texttt{AppCompatCacheParser.exe -f SYSTEM --csv C:\textbackslash Out} (Shimcache) \\
+\texttt{AmcacheParser} & \texttt{AmcacheParser.exe -f Amcache.hve -i --csv C:\textbackslash Out} (Amcache SHA-1) \\
+\texttt{SrumECmd} & \texttt{SrumECmd.exe -f SRUDB.dat -r SOFTWARE --csv C:\textbackslash Out} (SRUM) \\
+\texttt{EvtxECmd} & \texttt{EvtxECmd.exe -d C:\textbackslash Logs --inc 4624,4625,7045,1102 --csv C:\textbackslash Out} \\
+\texttt{MFTECmd} & \texttt{MFTECmd.exe -f \$MFT --csv C:\textbackslash Out} \;|\; \texttt{MFTECmd.exe -f \$J -m \$MFT --csv C:\textbackslash Out} \\
+\texttt{Plaso (SIFT)} & \texttt{log2timeline.py --storage-file case.plaso image.E01} \\
+\texttt{psort (SIFT)} & \texttt{psort.py -o l2tcsv -w slice.csv case.plaso "date > '2026-05-12 08:00:00'"} \\
+\bottomrule
+\end{tabularx}
+
+% ==================== CHECKLIST PRE-ESAME ====================
+\section{Checklist Pre-Esame GIAC GCFE}
+\begin{itemize}[leftmargin=1.5em]
+    \item[$\square$] Indice alfabetico stampato (A--Z) rilegato con linguette per accesso in $< 15$ secondi.
+    \item[$\square$] Padronanza distinzione \textbf{Esecuzione} (Prefetch, BAM/DAM, SRUM, UserAssist GUI) vs \textbf{Presenza} (Shimcache Win10, Amcache, MUICache).
+    \item[$\square$] Memorizzati i fusi orari: \texttt{setupapi.dev.log} = \textbf{Local Time}; quasi tutto il resto = \textbf{UTC}.
+    \item[$\square$] Pronti i comandi base di \textbf{Eric Zimmerman Tools} (\texttt{-f}, \texttt{-d}, \texttt{--csv}, \texttt{--csvf}) per le domande pratiche CyberLive.
+    \item[$\square$] Gestione tempo: max 90--100 secondi per le domande multiple choice, riservando 35--45 minuti finali per le domande CyberLive su VM.
+\end{itemize}
+
+\end{document}

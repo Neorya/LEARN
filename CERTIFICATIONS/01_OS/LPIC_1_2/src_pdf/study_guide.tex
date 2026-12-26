@@ -1,0 +1,464 @@
+\documentclass[11pt,a4paper]{article}
+
+\usepackage[T1]{fontenc}
+\usepackage{lmodern}
+\usepackage[margin=2.1cm,headheight=14pt]{geometry}
+\usepackage{xcolor}
+\usepackage{tcolorbox}
+\usepackage{fancyhdr}
+\usepackage{hyperref}
+\usepackage{array}
+\usepackage{listings}
+
+\definecolor{lpiprimary}{RGB}{20, 62, 110}
+\definecolor{lpisecondary}{RGB}{45, 115, 165}
+\definecolor{lpitrapbg}{RGB}{255, 245, 238}
+\definecolor{lpitrapborder}{RGB}{192, 57, 43}
+\definecolor{codebg}{RGB}{246, 248, 250}
+\definecolor{codeborder}{RGB}{210, 218, 226}
+
+\hypersetup{
+    colorlinks=true,
+    linkcolor=lpiprimary,
+    urlcolor=lpisecondary,
+    pdftitle={LPIC-1 e LPIC-2 Guida di Studio Completa},
+    pdfauthor={Corso LPIC-1 (101/102) e LPIC-2 (201/202)}
+}
+
+\pagestyle{fancy}
+\fancyhf{}
+\fancyhead[L]{\small\color{lpiprimary}\textbf{LPIC-1 (101/102) \& LPIC-2 (201/202) --- Study Guide}}
+\fancyhead[R]{\small\color{gray}\nouppercase{\leftmark}}
+\fancyfoot[C]{\small\thepage}
+
+\newtcolorbox{trapbox}[1][Trappole d'Esame LPI]{
+    colback=lpitrapbg,
+    colframe=lpitrapborder,
+    fonttitle=\bfseries,
+    title=#1,
+    boxrule=0.8pt,
+    arc=3pt
+}
+
+\newtcolorbox{infobox}[1][Riepilogo Chiave]{
+    colback=codebg,
+    colframe=lpiprimary,
+    fonttitle=\bfseries,
+    title=#1,
+    boxrule=0.8pt,
+    arc=3pt
+}
+
+\lstset{
+    basicstyle=\ttfamily\small,
+    backgroundcolor=\color{codebg},
+    frame=single,
+    rulecolor=\color{codeborder},
+    breaklines=true,
+    columns=fullflexible,
+    keepspaces=true,
+    showstringspaces=false,
+    xleftmargin=4pt,
+    xrightmargin=4pt
+}
+
+\setlength{\parskip}{5pt}
+\setlength{\parindent}{0pt}
+\sloppy
+
+\begin{document}
+
+% ==================== TITLE PAGE ====================
+\begin{titlepage}
+    \centering
+    \vspace*{2.2cm}
+    {\color{lpiprimary}\rule{\linewidth}{2pt}}\\[0.6cm]
+    {\Huge\bfseries\color{lpiprimary} LPIC-1 \& LPIC-2}\\[0.3cm]
+    {\LARGE\bfseries\color{lpisecondary} Guida di Studio Completa per gli Esami}\\[0.2cm]
+    {\large 101-500 \quad|\quad 102-500 \quad|\quad 201-450 \quad|\quad 202-450}\\[0.6cm]
+    {\color{lpiprimary}\rule{\linewidth}{2pt}}\\[1.4cm]
+
+    \begin{infobox}[Struttura Ufficiale degli Esami Linux Professional Institute]
+    \begin{tabular}{@{}p{3.2cm}p{3.4cm}p{2.2cm}p{2.4cm}p{3.6cm}@{}}
+    \textbf{Certificazione} & \textbf{Esami} & \textbf{Durata} & \textbf{Domande} & \textbf{Passing Score} \\
+    \hline
+    LPIC-1 (v5.0) & 101-500 \& 102-500 & 90 min cad. & 60 cad. & 500 / 800 \\
+    LPIC-2 (v4.5) & 201-450 \& 202-450 & 90 min cad. & 60 cad. & 500 / 800 \\
+    \end{tabular}
+    \vspace{4pt}
+    
+    Formato: domande a scelta multipla (singola e multipla) e \textit{fill-in-the-blank} (comandi, flag e percorsi esatti). Per ottenere LPIC-2 \`e richiesta una certificazione LPIC-1 attiva.
+    \end{infobox}
+
+    \vfill
+    {\large Manuale di riferimento rapido, tabelle dei comandi, file di configurazione critici e trappole d'esame LPI.}\\[0.4cm]
+    {\small Edizione autonoma --- Linux System Administration \& Engineering}
+\end{titlepage}
+
+\tableofcontents
+\newpage
+
+% ==================== SECTION 1: LPIC-1 101-500 ====================
+\section{LPIC-1 --- Esame 101-500 (Topic 101--104)}
+
+\subsection{Architettura di Sistema, Moduli Kernel e Sequenza di Boot (Topic 101)}
+
+Linux espone le informazioni hardware e i parametri runtime del kernel attraverso tre pseudo-filesystem montati in RAM:
+\begin{itemize}
+    \item \texttt{/proc}: processi (\texttt{/<PID>/}), \texttt{/proc/cpuinfo}, \texttt{/proc/meminfo}, \texttt{/proc/interrupts}, \texttt{/proc/ioports}, \texttt{/proc/dma}, \texttt{/proc/cmdline}, \texttt{/proc/sys/}.
+    \item \texttt{/sys} (\texttt{sysfs}): gerarchia hardware e bus (\texttt{/sys/block/}, \texttt{/sys/class/net/}, \texttt{/sys/bus/pci/}).
+    \item \texttt{/dev} (\texttt{devtmpfs}): nodi dispositivo gestiti dinamicamente da \texttt{systemd-udevd}.
+\end{itemize}
+
+\begin{center}
+\begin{tabular}{|p{4.0cm}|p{11.4cm}|}
+\hline
+\textbf{Comando / File} & \textbf{Funzione Principale} \\
+\hline
+\texttt{lspci -k} / \texttt{lsusb -t} & Mostra dispositivi PCI/USB, driver del kernel in uso e topologia bus \\
+\hline
+\texttt{lsmod} / \texttt{modinfo <m>} & Elenca moduli caricati / ispeziona parametri e dipendenze di un modulo \\
+\hline
+\texttt{modprobe <m>} / \texttt{-r} & Carica o scarica un modulo risolvendo automaticamente le dipendenze (\texttt{depmod -a}) \\
+\hline
+\texttt{/etc/modprobe.d/*.conf} & Blacklist persistente (\texttt{blacklist nouveau}) e opzioni moduli \\
+\hline
+\texttt{/etc/default/grub} & Configurazione sorgente GRUB2; rigenerare con \texttt{update-grub} o \texttt{grub-mkconfig -o} \\
+\hline
+\texttt{systemctl set-default} & Imposta il target di boot (\texttt{multi-user.target} = RL 3, \texttt{graphical.target} = RL 5) \\
+\hline
+\texttt{systemctl isolate} & Cambia target immediatamente (equivalente a \texttt{telinit N} in SysVinit) \\
+\hline
+\end{tabular}
+\end{center}
+
+\subsection{Gestione Pacchetti Debian/RPM e Librerie Condivise (Topic 102)}
+
+\begin{center}
+\begin{tabular}{|p{4.3cm}|p{5.5cm}|p{5.5cm}|}
+\hline
+\textbf{Operazione} & \textbf{Debian / Ubuntu} & \textbf{RHEL / Fedora / SUSE} \\
+\hline
+Installa file locale & \texttt{dpkg -i pkg.deb} & \texttt{rpm -ivh pkg.rpm} / \texttt{-Uvh} \\
+\hline
+Rimuovi (con config) & \texttt{apt purge pkg} / \texttt{dpkg -P} & \texttt{dnf remove pkg} / \texttt{rpm -e} \\
+\hline
+A quale pkg appartiene un file & \texttt{dpkg -S /path/file} & \texttt{rpm -qf /path/file} \\
+\hline
+Lista file di un pkg & \texttt{dpkg -L pkg} & \texttt{rpm -ql pkg} \\
+\hline
+Verifica integrit\`a file & \texttt{debsums} / \texttt{dpkg -V} & \texttt{rpm -V pkg} (\texttt{S,M,5,U,G,T}) \\
+\hline
+Repository config & \texttt{/etc/apt/sources.list(.d/)} & \texttt{/etc/yum.repos.d/*.repo} \\
+\hline
+\end{tabular}
+\end{center}
+
+\textbf{Librerie condivise}: \texttt{ldd /bin/ls} elenca le librerie \texttt{.so} richieste; \texttt{/etc/ld.so.conf.d/*.conf} definisce i percorsi; \texttt{ldconfig} rigenera \texttt{/etc/ld.so.cache}; \texttt{LD\_LIBRARY\_PATH} ha precedenza a runtime.
+
+\subsection{GNU/Unix, Processi, Filesystem e Permessi (Topic 103--104)}
+
+\begin{itemize}
+    \item \textbf{Redirezioni}: \texttt{0}=stdin, \texttt{1}=stdout, \texttt{2}=stderr. Unione corretta: \texttt{cmd > out.log 2>\&1}.
+    \item \textbf{Segnali POSIX}: \texttt{1}=\texttt{SIGHUP} (reload), \texttt{2}=\texttt{SIGINT} (Ctrl+C), \texttt{9}=\texttt{SIGKILL} (forzato), \texttt{15}=\texttt{SIGTERM} (default \texttt{kill}).
+    \item \textbf{Nice}: da \texttt{-20} (massima priorit\`a, solo root) a \texttt{+19} (minima); default \texttt{0}. Comandi: \texttt{nice -n}, \texttt{renice}.
+    \item \textbf{Bit speciali}: \textbf{SUID} (\texttt{4000}, \texttt{s}/\texttt{S}), \textbf{SGID} (\texttt{2000}, eredita gruppo sulle directory), \textbf{Sticky Bit} (\texttt{1000}, \texttt{t}/\texttt{T}, impedisce cancellazione file altrui es. \texttt{/tmp 1777}).
+    \item \textbf{Hard vs Soft Link}: gli hard link (\texttt{ln}) condividono lo stesso inode (non attraversano filesystem, no directory); i symlink (\texttt{ln -s}) hanno inode proprio e puntano al percorso.
+    \item \textbf{Filesystem}: \texttt{df -i} verifica inode liberi; \texttt{e2fsck} solo su filesystem \textbf{smontati}; \texttt{tune2fs -m 1} cambia blocchi riservati root; \texttt{/etc/fstab} ha 6 campi (\texttt{pass}: \texttt{1} per \texttt{/}, \texttt{2} per altri ext4, \texttt{0} per swap/NFS/XFS).
+\end{itemize}
+
+\begin{trapbox}[Trappole d'Esame 101-500]
+\begin{itemize}
+    \item \texttt{cmd 2>\&1 > file} \textbf{NON} redirige stderr nel file: l'ordine corretto \`e \texttt{cmd > file 2>\&1}.
+    \item \texttt{uniq} elimina solo duplicati \textbf{adiacenti}: precederlo sempre con \texttt{sort}.
+    \item \texttt{dpkg -S} (Debian) vs \texttt{rpm -qf} (RHEL): non confondere con \texttt{dpkg -L} / \texttt{rpm -ql}.
+    \item \texttt{S} maiuscola in \texttt{-rwS--x--x} indica SUID attivo \textbf{senza} il bit \texttt{x} proprietario (\texttt{4611}).
+\end{itemize}
+\end{trapbox}
+
+\newpage
+
+% ==================== SECTION 2: LPIC-1 102-500 ====================
+\section{LPIC-1 --- Esame 102-500 (Topic 105--110)}
+
+\subsection{Shell Bash, Scripting e SQL Base (Topic 105)}
+
+\begin{itemize}
+    \item \textbf{Login shell} (SSH, tty): carica \texttt{/etc/profile}, poi il primo trovato tra \texttt{\~/.bash\_profile}, \texttt{\~/.bash\_login}, \texttt{\~/.profile}. Alla chiusura esegue \texttt{\~/.bash\_logout}.
+    \item \textbf{Non-login interattiva}: carica \texttt{/etc/bash.bashrc} (o \texttt{/etc/bashrc}) e \texttt{\~/.bashrc}.
+    \item \textbf{Variabili speciali}: \texttt{\$?} (exit status), \texttt{\$\#} (numero argomenti), \texttt{"\$@"} (tutti gli argomenti preservando spazi), \texttt{\$\$} (PID corrente).
+    \item \textbf{SQL}: \texttt{SELECT ... FROM a INNER JOIN b ON a.id=b.aid WHERE cond GROUP BY col HAVING COUNT(*) > 5 ORDER BY col DESC;}. Ricorda: \texttt{WHERE} filtra le righe prima di \texttt{GROUP BY}; \texttt{HAVING} filtra i gruppi aggregati.
+\end{itemize}
+
+\subsection{Utenti, Scheduling, Servizi di Sistema e Localizzazione (Topic 106--108)}
+
+\begin{center}
+\begin{tabular}{|p{4.5cm}|p{10.9cm}|}
+\hline
+\textbf{File / Comando} & \textbf{Ruolo Amministrativo} \\
+\hline
+\texttt{/etc/passwd} / \texttt{/etc/shadow} & Account utente (7 campi) / password hash (\texttt{\$6\$} SHA-512, \texttt{\$y\$} yescrypt) e scadenze (9 campi) \\
+\hline
+\texttt{usermod -aG grp user} & Aggiunge a gruppo supplementare \textbf{senza} rimuovere i gruppi esistenti \\
+\hline
+\texttt{chage -M 90 -W 7 -d 0 u} & Imposta max 90 gg, avviso 7 gg, cambio obbligatorio al prossimo login \\
+\hline
+\texttt{/etc/cron.allow} & Se esiste, solo gli utenti elencati possono usare \texttt{crontab} (\texttt{cron.deny} ignorato) \\
+\hline
+\texttt{LC\_ALL} > \texttt{LC\_*} > \texttt{LANG} & Gerarchia localizzazione; \texttt{TZ} o \texttt{/etc/localtime} per timezone; \texttt{iconv -f -t} per encoding \\
+\hline
+\texttt{chronyc tracking/sources} & Verifica sincronizzazione NTP (UDP 123); \texttt{ntpq -p} per \texttt{ntpd} \\
+\hline
+\texttt{/etc/rsyslog.conf} & Regole \texttt{facility.severity} (\texttt{@host} UDP, \texttt{@@host} TCP 514); \texttt{journalctl -u -b -p} \\
+\hline
+\texttt{/etc/aliases} + \texttt{newaliases} & Alias email locali; \texttt{mailq} mostra la coda MTA; CUPS usa porta TCP 631 \\
+\hline
+\end{tabular}
+\end{center}
+
+\subsection{Networking TCP/IP, Sicurezza Host, SSH e GPG (Topic 109--110)}
+
+\begin{itemize}
+    \item \textbf{RFC 1918}: \texttt{10.0.0.0/8}, \texttt{172.16.0.0/12}, \texttt{192.168.0.0/16}. Host utilizzabili: $2^{32-\mathrm{CIDR}} - 2$ (\texttt{/26}=62, \texttt{/27}=30, \texttt{/28}=14, \texttt{/30}=2).
+    \item \textbf{IPv6}: \texttt{::1/128} loopback, \texttt{fe80::/10} link-local, \texttt{fc00::/7} ULA, \texttt{ff00::/8} multicast (no broadcast).
+    \item \textbf{Risoluzione DNS client}: \texttt{/etc/nsswitch.conf} (\texttt{hosts: files dns}), \texttt{/etc/hosts}, \texttt{/etc/resolv.conf}. \texttt{getent hosts} rispetta \texttt{nsswitch.conf}, mentre \texttt{dig} interroga solo DNS.
+    \item \textbf{Hardening}: \texttt{find / -type f \textbackslash( -perm -4000 -o -perm -2000 \textbackslash)} per audit SUID/SGID; \texttt{visudo} per \texttt{/etc/sudoers}; \texttt{/etc/nologin} blocca login non-root; TCP Wrappers valuta prima \texttt{/etc/hosts.allow} poi \texttt{/etc/hosts.deny}.
+    \item \textbf{OpenSSH}: \texttt{/etc/ssh/sshd\_config} (\texttt{PermitRootLogin no}, \texttt{PasswordAuthentication no}); permessi obbligatori: \texttt{\~/.ssh} (\texttt{700}), \texttt{authorized\_keys} (\texttt{600}). Tunnel: \texttt{-L} local, \texttt{-R} remote, \texttt{-D} SOCKS.
+    \item \textbf{GPG}: cifratura con chiave pubblica del destinatario (\texttt{gpg --encrypt -r}), firma con chiave privata (\texttt{--clearsign}, \texttt{--detach-sign}).
+\end{itemize}
+
+\begin{trapbox}[Trappole d'Esame 102-500]
+\begin{itemize}
+    \item \texttt{usermod -G} senza \texttt{-a} sovrascrive e rimuove tutti gli altri gruppi supplementari dell'utente!
+    \item Se \texttt{/etc/cron.allow} esiste (anche vuoto), \texttt{/etc/cron.deny} viene ignorato.
+    \item Dopo aver modificato \texttt{/etc/aliases} occorre sempre eseguire \texttt{newaliases}.
+    \item \texttt{LC\_ALL=C} sovrascrive \texttt{LANG} e tutte le altre variabili \texttt{LC\_*}.
+\end{itemize}
+\end{trapbox}
+
+\newpage
+
+% ==================== SECTION 3: LPIC-2 201-450 ====================
+\section{LPIC-2 --- Esame 201-450 (Topic 200--206)}
+
+\subsection{Capacity Planning e Analisi Performance (Topic 200)}
+
+\begin{center}
+\begin{tabular}{|p{3.2cm}|p{12.2cm}|}
+\hline
+\textbf{Strumento} & \textbf{Metriche Critiche e Diagnosi} \\
+\hline
+\texttt{vmstat 2 5} & \texttt{r} (runnable), \texttt{b} (blocked I/O), \texttt{si}/\texttt{so} (swap-in/out: se alti = memory thrashing), \texttt{wa} (I/O wait). \textit{Nota: la prima riga \`e sempre la media dal boot!} \\
+\hline
+\texttt{iostat -xz 2} & \texttt{await} (latenza I/O in ms) e \texttt{\%util} (saturazione dispositivo a blocchi) \\
+\hline
+\texttt{mpstat -P ALL} & Carico CPU per singolo core (rileva bottleneck single-thread) \\
+\hline
+\texttt{sar} & Storico (\texttt{/var/log/sysstat/saXX}) e real-time: \texttt{-u} CPU, \texttt{-r} RAM, \texttt{-W} swap, \texttt{-n DEV} rete \\
+\hline
+\texttt{iotop -oPa} & Mostra I/O disco in tempo reale per singolo processo/PID \\
+\hline
+\texttt{collectd} / \texttt{RRDtool} & Raccolta serie temporali e database circolare per trend di capacity planning \\
+\hline
+\end{tabular}
+\end{center}
+
+\subsection{Compilazione Kernel Linux, \texttt{sysctl} e Regole \texttt{udev} (Topic 201)}
+
+\begin{lstlisting}[caption={Sequenza completa di compilazione e installazione del Kernel Linux}]
+cd /usr/src/linux
+patch -p1 < ../patch-6.x.y          # Applicazione patch (opzionale)
+make clean                          # Pulisce .o ma MANTIENE .config (mrproper cancella .config!)
+make oldconfig                      # Oppure: make menuconfig / make localmodconfig
+make -j$(nproc) bzImage modules     # Compila kernel compresso e moduli
+make modules_install                # Installa in /lib/modules/<ver>/ ed esegue depmod
+make install                        # Copia vmlinuz, System.map, config in /boot/
+mkinitramfs -o /boot/initrd.img-6.x.y 6.x.y   # Oppure: dracut (RHEL/Fedora)
+update-grub                         # Rigenera /boot/grub/grub.cfg
+\end{lstlisting}
+
+\textbf{Regole \texttt{udev} (\texttt{/etc/udev/rules.d/99-custom.rules})}:
+\begin{lstlisting}
+ACTION=="add", SUBSYSTEM=="block", ATTRS{idVendor}=="0781", ATTRS{idProduct}=="5581", \
+  SYMLINK+="backup_drive", GROUP="backup", MODE="0660"
+\end{lstlisting}
+Comandi: \texttt{udevadm info -a -n /dev/sdb1}, \texttt{udevadm control --reload-rules}, \texttt{udevadm trigger}, \texttt{udevadm test}.
+
+\subsection{Startup Recovery, Filesystem Avanzati, RAID e LVM (Topic 202--204, 206)}
+
+\begin{itemize}
+    \item \textbf{PXE Boot}: DHCP (\texttt{next-server}, \texttt{filename "pxelinux.0"}) + TFTP (UDP \textbf{69}). GRUB Legacy conta partizioni da \texttt{0} (\texttt{(hd0,0)}), GRUB2 da \texttt{1} (\texttt{(hd0,1)}).
+    \item \textbf{XFS vs ext4 vs Btrfs}: \texttt{xfs\_growfs /mountpoint} espande XFS online (XFS \textbf{non supporta shrink}!); \texttt{resize2fs} per ext4; \texttt{btrfs subvolume} e \texttt{btrfs scrub} per Btrfs (CoW).
+    \item \textbf{\texttt{autofs}}: \texttt{/etc/auto.master} mappa directory base a file mappa (\texttt{/etc/auto.nfs}), montando on-demand.
+    \item \textbf{SMART}: \texttt{smartctl -H /dev/sda} (stato salute), \texttt{smartctl -A} (attributi), \texttt{smartctl -t short}.
+    \item \textbf{RAID (\texttt{mdadm})}: RAID 0 (no ridondanza), RAID 1 (mirror), RAID 5 (min 3 dischi, 1 guasto), RAID 6 (min 4, 2 guasti), RAID 10 (min 4). Stato: \texttt{/proc/mdstat}. Sostituzione: \texttt{--fail}, \texttt{--remove}, \texttt{--add}.
+    \item \textbf{LVM2}: \texttt{pvcreate} $\rightarrow$ \texttt{vgcreate} $\rightarrow$ \texttt{lvcreate}. Espansione atomica con filesystem: \texttt{lvextend -r -L +10G /dev/vg/lv}. Migrazione disco: \texttt{pvmove} + \texttt{vgreduce}.
+    \item \textbf{iSCSI (TCP 3260)}: \texttt{iscsiadm -m discovery -t sendtargets -p <IP>} e \texttt{iscsiadm -m node --login}.
+    \item \textbf{Backup \& \texttt{rsync}}: \texttt{rsync -avz --delete /src/ /dst/} (lo slash finale su \texttt{/src/} copia il contenuto, senza copia la directory); nastri \texttt{/dev/nst0} (non-rewinding) vs \texttt{/dev/st0}.
+\end{itemize}
+
+\begin{trapbox}[Trappole d'Esame 201-450]
+\begin{itemize}
+    \item \texttt{make mrproper} cancella \texttt{.config}; usa \texttt{make clean} per preservarlo.
+    \item In \texttt{udev}, \texttt{ATTRS\{\}} risale i dispositivi genitori (\texttt{idVendor}/\texttt{idProduct}), mentre \texttt{ATTR\{\}} legge solo il device foglia.
+    \item \texttt{xfs\_growfs} accetta il \textbf{mountpoint} montato, non il device \texttt{/dev/...}, e XFS non pu\`o essere ridotto.
+    \item \texttt{lvextend} senza \texttt{-r} (\texttt{--resizefs}) estende solo il volume logico ma non il filesystem!
+\end{itemize}
+\end{trapbox}
+
+\newpage
+
+% ==================== SECTION 4: LPIC-2 202-450 ====================
+\section{LPIC-2 --- Esame 202-450 (Topic 205, 207--212)}
+
+\subsection{DNS Autorevole e Sicuro con BIND 9 (Topic 207)}
+
+File di configurazione: \texttt{/etc/bind/named.conf} (Debian) o \texttt{/etc/named.conf} (RHEL). Zone transfer AXFR/IXFR avvengono su \textbf{TCP 53} e si autenticano con chiavi simmetriche \textbf{TSIG} (\texttt{tsig-keygen}). \textbf{DNSSEC} usa \textbf{ZSK} (firma record $\rightarrow$ \texttt{RRSIG}) e \textbf{KSK} (firma \texttt{DNSKEY} $\rightarrow$ record \texttt{DS} nella zona padre).
+
+\begin{lstlisting}[caption={Estratto file di zona BIND 9 (/etc/bind/zones/db.esempio.lab)}]
+$TTL 86400
+@     IN  SOA  ns1.esempio.lab. hostmaster.esempio.lab. (
+               2026113001 ; Serial (incrementare SEMPRE per gli slave!)
+               3600 900 1209600 3600 )
+@     IN  NS   ns1.esempio.lab.
+@     IN  MX   10 mail.esempio.lab.
+ns1   IN  A    192.168.10.10
+web   IN  A    192.168.10.30
+www   IN  CNAME web.esempio.lab.
+\end{lstlisting}
+
+Validazione e gestione: \texttt{named-checkconf}, \texttt{named-checkzone}, \texttt{rndc reload}, \texttt{dig @IP -x <IP>} (PTR).
+
+\subsection{Web Services (Apache, Nginx, Squid) e File Sharing (Samba, NFS) (Topic 208--209)}
+
+\begin{itemize}
+    \item \textbf{Apache 2.4}: MPM \texttt{event} (default moderno), \texttt{worker}, \texttt{prefork}; controllo accessi \texttt{Require all granted}; verifica con \texttt{apachectl configtest} e \texttt{apachectl -S}; TLS con \texttt{SSLEngine on}.
+    \item \textbf{Nginx}: event-driven; blocco \texttt{upstream} (\texttt{least\_conn}, \texttt{ip\_hash}) + \texttt{proxy\_pass} + header \texttt{X-Forwarded-For}; test con \texttt{nginx -t} e \texttt{nginx -s reload}.
+    \item \textbf{Squid (TCP 3128)}: \texttt{/etc/squid/squid.conf}; ACL valutate top-down con \texttt{http\_access allow|deny}; \texttt{squid -k parse}.
+    \item \textbf{Samba 4 (TCP 445)}: \texttt{/etc/samba/smb.conf} (validare con \texttt{testparm}), demoni \texttt{smbd}/\texttt{nmbd}/\texttt{winbindd}, utenti con \texttt{smbpasswd -a} (devono esistere anche in \texttt{/etc/passwd}), client \texttt{smbclient -L}.
+    \item \textbf{NFS}: NFSv4 usa solo \textbf{TCP 2049}; configurazione in \texttt{/etc/exports} (\texttt{rw,sync,no\_subtree\_check,root\_squash}); applicare con \texttt{exportfs -ra}.
+\end{itemize}
+
+\subsection{DHCP, PAM, OpenLDAP, E-Mail e System Security (Topic 210--212)}
+
+\begin{itemize}
+    \item \textbf{DHCP (UDP 67/68)}: \texttt{/etc/dhcp/dhcpd.conf}, lease in \texttt{/var/lib/dhcp/dhcpd.leases}; IPv6 SLAAC con \texttt{radvd}.
+    \item \textbf{PAM (\texttt{/etc/pam.d/})}: 4 tipi (\texttt{auth}, \texttt{account}, \texttt{password}, \texttt{session}) e 4 control flag:
+    \begin{itemize}
+        \item \texttt{required}: fallisce lo stack ma continua a valutare i moduli successivi.
+        \item \texttt{requisite}: fallisce e interrompe immediatamente lo stack.
+        \item \texttt{sufficient}: termina subito con successo \textbf{solo se} nessun \texttt{required} precedente \`e fallito.
+        \item \texttt{optional}: influente solo se unico modulo del gruppo.
+    \end{itemize}
+    \item \textbf{OpenLDAP (TCP 389/636)}: demone \texttt{slapd}, configurazione dinamica \texttt{cn=config} in \texttt{slapd.d/}, formato LDIF, client \texttt{ldapsearch}/\texttt{ldapadd}/\texttt{ldapmodify}, backup offline \texttt{slapcat}/\texttt{slapadd}, client Linux \texttt{SSSD} (\texttt{/etc/sssd/sssd.conf} permessi \texttt{0600}).
+    \item \textbf{Postfix \& Dovecot}: \texttt{/etc/postfix/main.cf} (\texttt{smtpd\_relay\_restrictions = permit\_mynetworks, permit\_sasl\_authenticated, reject\_unauth\_destination}); tabelle hash compilate con \texttt{postmap}; coda con \texttt{postqueue -p} e \texttt{postsuper -d}; Dovecot IMAP/POP3 (993/995) con \texttt{Maildir} e filtri \textbf{Sieve}.
+    \item \textbf{Firewall, VPN \& Audit}: \texttt{iptables} (\texttt{-t filter} vs \texttt{-t nat} per \texttt{MASQUERADE}/\texttt{DNAT}, abilitare \texttt{net.ipv4.ip\_forward=1}) e \texttt{nftables}; \textbf{OpenVPN} (UDP 1194, \texttt{tun} L3 vs \texttt{tap} L2); \textbf{Fail2ban} (modificare \texttt{jail.local}, mai \texttt{jail.conf}); \textbf{OpenSSL} (\texttt{openssl req -x509}, \texttt{openssl s\_client}).
+\end{itemize}
+
+\begin{lstlisting}[caption={Regole iptables stateful e NAT Masquerade per Router Linux}]
+iptables -P INPUT DROP
+iptables -A INPUT -i lo -j ACCEPT
+iptables -A INPUT -m conntrack --ctstate ESTABLISHED,RELATED -j ACCEPT
+iptables -A INPUT -p tcp -s 192.168.10.0/24 --dport 22 -j ACCEPT
+iptables -t nat -A POSTROUTING -s 192.168.10.0/24 -o eth0 -j MASQUERADE
+\end{lstlisting}
+
+\begin{trapbox}[Trappole d'Esame 202-450]
+\begin{itemize}
+    \item \textbf{Spazio in \texttt{/etc/exports}}: \texttt{/srv 192.168.1.0/24 (rw)} esporta in \texttt{ro} alla LAN e in \textbf{\texttt{rw} a tutto il mondo (\texttt{*})}! Mai lasciare spazi tra IP e parentesi \texttt{(}.
+    \item \textbf{BIND 9}: dimenticare il punto finale \texttt{.} negli FQDN duplica il dominio; dimenticare di incrementare il \textbf{Serial SOA} impedisce l'aggiornamento degli slave.
+    \item \textbf{PAM}: un modulo \texttt{sufficient} riuscito \textbf{non} salva lo stack se un \texttt{required} precedente \`e fallito.
+    \item \textbf{Postfix}: eseguire sempre \texttt{postmap} dopo modifiche a \texttt{virtual}/\texttt{transport}/\texttt{access}.
+    \item \textbf{Fail2ban \& SSSD}: usare \texttt{jail.local} (non \texttt{jail.conf}); \texttt{sssd.conf} richiede permessi \texttt{0600}.
+\end{itemize}
+\end{trapbox}
+
+\newpage
+
+% ==================== SECTION 5: DEEP DIVE, MATRICI & PLAYBOOK ====================
+\section{Deep Dive Tecnico, Matrici Decisionali e Playbook di Troubleshooting}
+
+\subsection{Matrici Decisionali d'Esame (Quando usare X vs Y)}
+
+\begin{center}
+\begin{tabular}{|p{3.4cm}|p{12.0cm}|}
+\hline
+\textbf{Confronto} & \textbf{Criterio Decisionale Tecnico (LPIC-1 \& LPIC-2)} \\
+\hline
+\texttt{ext4} vs \texttt{XFS} vs \texttt{Btrfs} & \texttt{ext4}: grow online, shrink offline (\texttt{e2fsck}+\texttt{resize2fs}). \texttt{XFS}: grow online (\texttt{xfs\_growfs /mnt}), \textbf{NO shrink}, ideale per file grandi/DB. \texttt{Btrfs}: CoW, subvolume, snapshot, \texttt{btrfs scrub}. \\
+\hline
+\texttt{RAID 5} vs \texttt{6} vs \texttt{10} & RAID 5: min 3 dischi, 1 guasto, $(N-1)S$. RAID 6: min 4 dischi, 2 guasti, $(N-2)S$. RAID 10: min 4 dischi, stripe di mirror, $(N/2)S$, massime IOPS scrittura. \\
+\hline
+\texttt{/etc/fstab} vs \texttt{autofs} & \texttt{fstab} per volumi fissi al boot; \texttt{autofs} (\texttt{/etc/auto.master}, wildcard \texttt{* ...:/home/\&}) per mount NFS/SMB on-demand con umount automatico dopo timeout. \\
+\hline
+\texttt{SNAT} vs \texttt{MASQUERADE} & \texttt{SNAT --to-source IP} per IP WAN statico (pi\`u efficiente); \texttt{MASQUERADE} per IP WAN dinamico. Entrambi solo in \texttt{-t nat POSTROUTING} con \texttt{-o <wan>}. \\
+\hline
+\texttt{OpenVPN tun} vs \texttt{tap} & \texttt{tun}: Layer 3 (pacchetti IP, routing, leggero, raccomandato). \texttt{tap}: Layer 2 (frame Ethernet, bridging, trasporta broadcast/ARP). \\
+\hline
+\texttt{TSIG} vs \texttt{DNSSEC} & \texttt{TSIG}: chiave simmetrica HMAC (\texttt{tsig-keygen}) per autenticare zone transfer AXFR/IXFR tra Master e Slave. \texttt{DNSSEC}: asimmetrico (\texttt{ZSK}/\texttt{KSK}, \texttt{RRSIG}, \texttt{DS}) per integrit\`a end-to-end. \\
+\hline
+\texttt{NFSv3} vs \texttt{NFSv4} vs \texttt{Samba 4} & \texttt{NFSv3}: richiede \texttt{rpcbind} (111) + porte dinamiche. \texttt{NFSv4}: solo \textbf{TCP 2049}, stateful, Kerberos. \texttt{Samba 4}: SMB/CIFS (\textbf{TCP 445}) per client Windows e Active Directory. \\
+\hline
+\texttt{mbox} vs \texttt{Maildir} & \texttt{mbox}: singolo file (\texttt{/var/mail/u}), soggetto a lock. \texttt{Maildir}: 1 file per email (\texttt{\~/Maildir/\{cur,new,tmp\}}), lock-free, ideale su NFS. \\
+\hline
+\end{tabular}
+\end{center}
+
+\subsection{Flusso Netfilter e Playbook di Troubleshooting Passo-Passo}
+
+\begin{infobox}[Flusso Pacchetti Netfilter (iptables / nftables)]
+\texttt{NIC IN} $\rightarrow$ \textbf{\texttt{PREROUTING}} (\texttt{raw} $\rightarrow$ \texttt{conntrack} $\rightarrow$ \texttt{mangle} $\rightarrow$ \texttt{nat/DNAT}) $\rightarrow$ \textit{Routing Decision}:
+\begin{itemize}
+    \item \textbf{Destinazione Locale}: \texttt{INPUT} (\texttt{mangle} $\rightarrow$ \texttt{filter}) $\rightarrow$ Processo $\rightarrow$ \texttt{OUTPUT} $\rightarrow$ \texttt{POSTROUTING} $\rightarrow$ \texttt{NIC OUT}.
+    \item \textbf{Destinazione Esterna} (richiede \texttt{net.ipv4.ip\_forward=1}): \texttt{FORWARD} (\texttt{mangle} $\rightarrow$ \texttt{filter}) $\rightarrow$ \texttt{POSTROUTING} (\texttt{nat/SNAT|MASQUERADE}) $\rightarrow$ \texttt{NIC OUT}.
+\end{itemize}
+\textit{Regola critica DNAT}: dopo \texttt{DNAT} in \texttt{PREROUTING}, il pacchetto verso un host LAN attraversa \textbf{\texttt{filter/FORWARD}} (non \texttt{INPUT}) con IP e porta gi\`a tradotti!
+\end{infobox}
+
+\begin{enumerate}
+    \item \textbf{Boot Recovery da Live ISO (\texttt{initramfs} o GRUB corrotto)}: montare \texttt{/} su \texttt{/mnt}, \texttt{/boot} su \texttt{/mnt/boot}, eseguire \texttt{mount --bind} per \texttt{/dev}, \texttt{/proc}, \texttt{/sys} dentro \texttt{/mnt}, poi \texttt{chroot /mnt /bin/bash}, rigenerare con \texttt{update-initramfs -u -k all} (o \texttt{dracut}) e \texttt{grub-install /dev/sda \&\& update-grub}.
+    \item \textbf{Errore ``No space left on device'' con \texttt{df -h} libero}: verificare esaurimento inode con \textbf{\texttt{df -i}} (\texttt{IUse\% = 100\%}) e file eliminati ancora aperti da processi con \textbf{\texttt{lsof +L1}} (riavviare il servizio proprietario del FD per liberare i blocchi).
+    \item \textbf{Triangolazione Performance}: \texttt{uptime} (Load Average) $\rightarrow$ \texttt{vmstat 1 5} (ignorare la 1\textsuperscript{a} riga; \texttt{si}/\texttt{so} = thrashing, \texttt{wa} = I/O wait) $\rightarrow$ \texttt{mpstat -P ALL} (CPU per core) / \texttt{iostat -xz} (\texttt{await}, \texttt{\%util}) / \texttt{iotop -oPa} (PID I/O) / \texttt{sar -f /var/log/sysstat/saXX} (storico).
+    \item \textbf{DNSSEC \texttt{SERVFAIL}}: confrontare \texttt{dig @resolver dominio A} con \textbf{\texttt{dig @resolver dominio A +cd}} (Checking Disabled). Se \texttt{+cd} risolve, il guasto \`e nella catena DNSSEC (\texttt{RRSIG} scaduta, \texttt{DS} errato o clock NTP fuori sincronia).
+    \item \textbf{SSH / PAM / Fail2ban Lockout}: debug live con \texttt{sshd -d -p 2222} + \texttt{ssh -vvv -p 2222}; verificare \texttt{/etc/nologin}, \texttt{faillock --user <u>}, \texttt{fail2ban-client status sshd} e permessi \texttt{700}/\texttt{600} su \texttt{\~/.ssh}.
+\end{enumerate}
+
+\subsection{Compendio Rapido Fill-in-the-Blank (Top 14 Comandi e Percorsi)}
+
+\begin{center}
+\begin{tabular}{|p{1.2cm}|p{8.8cm}|p{5.2cm}|}
+\hline
+\textbf{Esame} & \textbf{Obiettivo / Scenario d'Esame} & \textbf{Risposta Esatta} \\
+\hline
+101 & Trovare a quale pacchetto \texttt{.deb} / \texttt{.rpm} appartiene un file & \texttt{dpkg -S} / \texttt{rpm -qf} \\
+\hline
+101 & Rigenerare \texttt{/etc/ld.so.cache} dopo aggiunta libreria & \texttt{ldconfig} \\
+\hline
+101 & Redirezione corretta di stdout e stderr sullo stesso file & \texttt{> file 2>\&1} \\
+\hline
+102 & File che limita \texttt{crontab} ai soli utenti elencati & \texttt{/etc/cron.allow} \\
+\hline
+102 & Comando obbligatorio dopo modifica di \texttt{/etc/aliases} & \texttt{newaliases} \\
+\hline
+102 & File che blocca il login a tutti gli utenti tranne \texttt{root} & \texttt{/etc/nologin} \\
+\hline
+201 & Target \texttt{make} kernel che pulisce \texttt{.o} mantenendo \texttt{.config} & \texttt{make clean} \\
+\hline
+201 & Espansione online filesystem XFS montato su \texttt{/data} & \texttt{xfs\_growfs /data} \\
+\hline
+201 & Stato array RAID software nel kernel & \texttt{/proc/mdstat} \\
+\hline
+201 & Ricaricare regole \texttt{udev} senza riavviare & \texttt{udevadm control --reload-rules} \\
+\hline
+202 & Validazione sintassi \texttt{/etc/samba/smb.conf} & \texttt{testparm} \\
+\hline
+202 & Compilazione tabelle hash Postfix (\texttt{virtual}, \texttt{transport}) & \texttt{postmap} \\
+\hline
+202 & Backup offline database OpenLDAP (\texttt{cn=config} / DIT) & \texttt{slapcat -n 0} / \texttt{-n 1} \\
+\hline
+202 & Ispezione ed eliminazione singolo messaggio coda Postfix & \texttt{postcat -q} / \texttt{postsuper -d} \\
+\hline
+\end{tabular}
+\end{center}
+
+\end{document}

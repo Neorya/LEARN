@@ -1,0 +1,178 @@
+\documentclass[10pt,a4paper,landscape]{article}
+
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage{lmodern}
+\usepackage[margin=0.75cm]{geometry}
+\usepackage{multicol}
+\usepackage{xcolor}
+\usepackage[most]{tcolorbox}
+\usepackage{array}
+
+\definecolor{dockerblue}{HTML}{0B5394}
+\definecolor{dockercyan}{HTML}{0284C7}
+\definecolor{darkblue}{HTML}{0F172A}
+\definecolor{lightbg}{HTML}{F8FAFC}
+\definecolor{secgreen}{HTML}{059669}
+\definecolor{warnorange}{HTML}{D97706}
+\definecolor{dangerred}{HTML}{DC2626}
+
+\pagestyle{empty}
+\setlength{\parindent}{0pt}
+\setlength{\parskip}{1pt}
+
+\newtcolorbox{cbox}[2][dockerblue]{
+    colback=lightbg,
+    colframe=#1,
+    fonttitle=\bfseries\footnotesize,
+    title={#2},
+    arc=2pt,
+    boxrule=0.6pt,
+    left=3pt, right=3pt, top=2pt, bottom=2pt,
+    before skip=3pt, after skip=3pt
+}
+
+\begin{document}
+
+\begin{center}
+    {\Large\bfseries\textcolor{dockerblue}{DOCKER \& SYSTEM DESIGN --- ARCHITECTURE CHEAT SHEET}}\\[2pt]
+    {\footnotesize Riferimento Rapido per System Designer: Kernel Internals, Matrici Decisionali, Hardening, Networking Zero-Trust \& Diagnostica Produzione}
+\end{center}
+\vspace{-4pt}
+
+\begin{multicols}{3}
+\small
+
+\begin{cbox}{1. Kernel Internals \& OCI Stack}
+\textbf{Formula del Container Linux:}
+$$\text{Container} = \text{Namespaces} + \text{cgroups v2} + \text{OverlayFS} + \text{Seccomp}$$
+\begin{itemize}\setlength\itemsep{1pt}
+    \item \textbf{7 Namespaces (\emph{Vista})}: \texttt{pid} (PID 1), \texttt{net} (stack IP/porte), \texttt{mnt} (\texttt{pivot\_root}), \texttt{uts} (hostname), \texttt{ipc} (shm), \texttt{user} (UID map), \texttt{cgroup}.
+    \item \textbf{cgroups v2 (\emph{Risorse})}:
+    \begin{itemize}\setlength\itemsep{0pt}
+        \item \texttt{--memory="512m"} $\rightarrow$ \texttt{memory.max} (Hard limit; se superato $\rightarrow$ \textbf{OOM Killer Exit 137}).
+        \item \texttt{--cpus="1.5"} $\rightarrow$ \texttt{cpu.max} (Hard quota 150ms/100ms; se superato $\rightarrow$ \textbf{CPU Throttling}).
+        \item \texttt{--cpu-shares=512} $\rightarrow$ Peso relativo solo sotto contesa CPU al 100\%.
+        \item \texttt{--pids-limit=128} $\rightarrow$ Anti-Fork Bomb.
+    \end{itemize}
+    \item \textbf{Catena di Esecuzione OCI}:\\
+    \texttt{docker CLI} $\rightarrow$ \texttt{dockerd} $\rightarrow$ \texttt{containerd} $\rightarrow$ \texttt{containerd-shim} (resta padre del container!) $\rightarrow$ \texttt{runc} (configura kernel ed esce) $\rightarrow$ \texttt{Processo App}.
+\end{itemize}
+\end{cbox}
+
+\begin{cbox}[dockercyan]{2. Scelta Base Image \& Multi-Stage}
+\renewcommand{\arraystretch}{1.15}
+{\footnotesize
+\begin{tabular}{|p{2.2cm}|p{1.2cm}|p{4.3cm}|}
+\hline
+\textbf{Base Image} & \textbf{Libc} & \textbf{Quando usarla} \\
+\hline
+\texttt{*-slim} (Debian) & \texttt{glibc} & \textbf{Python/Node/Java}: wheel C native veloci, zero ricompilazioni. \\
+\hline
+\texttt{alpine:3.20} & \texttt{musl} & Go/C statici, CLI, Proxy. Evitare con Python Data Science. \\
+\hline
+\texttt{distroless} / \texttt{scratch} & \texttt{glibc} / none & \textbf{Produzione Hardened}: zero shell (\texttt{/bin/sh}), zero \texttt{apt/apk}. \\
+\hline
+\end{tabular}
+}
+\textbf{Ordine Ottimale dei Layer (Cache Hit Rate):}
+\begin{enumerate}\setlength\itemsep{0pt}
+    \item \texttt{FROM} + pacchetti OS + creazione \texttt{USER 10001}
+    \item \texttt{COPY package*.json ./} (o \texttt{go.mod} / \texttt{requirements.txt})
+    \item \texttt{RUN --mount=type=cache,...} installazione dipendenze
+    \item \texttt{COPY src/ ./src/} (cambia ad ogni commit!)
+    \item \texttt{USER 10001:10001} + \texttt{ENTRYPOINT ["bin", "arg"]}
+\end{enumerate}
+\end{cbox}
+
+\begin{cbox}[secgreen]{3. Matrice Storage \& Stato I/O}
+\renewcommand{\arraystretch}{1.15}
+{\footnotesize
+\begin{tabular}{|p{1.9cm}|p{2.7cm}|p{3.1cm}|}
+\hline
+\textbf{Tipo Mount} & \textbf{Dove scrive} & \textbf{Uso System Design} \\
+\hline
+\textbf{OverlayFS} (\texttt{upperdir}) & Layer effimero CoW (\textbf{Lento:} \texttt{copy\_up}) & \textbf{MAI per dati!} Solo stato effimero non critico. \\
+\hline
+\textbf{Named Volume} & \texttt{/var/lib/docker/volumes/} (I/O nativo) & \textbf{Database (Postgres, Redis)}, stato persistente, Sidecar volumes. \\
+\hline
+\textbf{Bind Mount} & Path specifico Host (I/O nativo) & Live-reload in Dev, file di config host (\texttt{:ro}). \\
+\hline
+\textbf{\texttt{tmpfs}} & \textbf{RAM dell'Host} (Zero disco) & Segreti, \texttt{/tmp} con \texttt{noexec} su container \texttt{--read-only}. \\
+\hline
+\end{tabular}
+}
+\textbf{DB Checklist}: \texttt{shm\_size: 256mb+} per Postgres; \texttt{stop\_grace\_period: 30s}; backup solo con \texttt{pg\_dump} o snapshot atomico (mai copiare file \texttt{PGDATA} a caldo!).
+\end{cbox}
+
+\begin{cbox}[dockerblue]{4. Networking \& Zero-Trust Topology}
+\renewcommand{\arraystretch}{1.15}
+{\footnotesize
+\begin{tabular}{|p{2.0cm}|p{5.8cm}|}
+\hline
+\textbf{Driver} & \textbf{Comportamento \& Caso d'Uso} \\
+\hline
+\texttt{bridge} (User) & Stack isolato + \textbf{DNS Embedded \texttt{127.0.0.11}} (Service Discovery automatico per nome). \\
+\hline
+\texttt{bridge} + \texttt{internal:true} & \textbf{Rete Backend Air-Gapped}: comunicazione interna permessa, \textbf{accesso a Internet bloccato}! \\
+\hline
+\texttt{host} & Condivide stack rete Host (zero NAT, max throughput, \texttt{node-exporter}). \\
+\hline
+\texttt{none} & Nessuna scheda \texttt{eth0} (solo \texttt{lo}): worker batch isolati su dati sensibili. \\
+\hline
+\texttt{container:<id>} & Condivide \texttt{netns} (e \texttt{127.0.0.1}!) con un altro container $\rightarrow$ \textbf{Sidecar Pattern / Pod K8s}. \\
+\hline
+\end{tabular}
+}
+\textbf{Attenzione Firewall}: \texttt{-p 5432:5432} scrive in \texttt{iptables PREROUTING} e \textbf{scavalca \texttt{ufw}}! Non esporre mai porte dei DB sull'host (o usa \texttt{127.0.0.1:5432:5432}).
+\end{cbox}
+
+\begin{cbox}[warnorange]{5. PID 1, Segnali \& Exit Codes POSIX}
+\textbf{Perch\'e \texttt{docker stop} impiega 10s e tronca le richieste?}
+Se usi la \emph{Shell Form} (\texttt{ENTRYPOINT python app.py}), il \textbf{PID 1} \`e \texttt{/bin/sh}, che non inoltra \texttt{SIGTERM} all'app. Dopo 10s Docker invia \textbf{\texttt{SIGKILL} (137)}!
+\begin{itemize}\setlength\itemsep{0pt}
+    \item \textbf{Soluzione}: Usa sempre la \textbf{Exec Form} \texttt{["python", "app.py"]} + \texttt{init: true} (\texttt{tini}) + handler \texttt{SIGTERM} nel codice.
+\end{itemize}
+\renewcommand{\arraystretch}{1.15}
+{\footnotesize
+\begin{tabular}{|c|l|p{5.1cm}|}
+\hline
+\textbf{Code} & \textbf{Segnale} & \textbf{Diagnosi Immediata} \\
+\hline
+\textbf{0} & \texttt{exit(0)} & Shutdown pulito / Migrazione completata. \\
+\hline
+\textbf{1} & \texttt{exit(1)} & Crash applicativo / Connessione DB rifiutata. \\
+\hline
+\textbf{127} & Not Found & Binario assente o \texttt{glibc} binario su \texttt{alpine}. \\
+\hline
+\textbf{137} & \texttt{SIGKILL} (9) & \textbf{OOM Killed} (superato \texttt{--memory}) oppure timeout 10s su \texttt{docker stop}. \\
+\hline
+\textbf{143} & \texttt{SIGTERM}(15) & Terminazione gentile completata su \texttt{SIGTERM}. \\
+\hline
+\end{tabular}
+}
+\end{cbox}
+
+\begin{cbox}[dangerred]{6. Checklist Hardening \& Comandi Debug}
+\textbf{Template Security Hardening (\texttt{compose.yaml}):}
+\begin{itemize}\setlength\itemsep{0pt}
+    \item \texttt{init: true} + \texttt{user: "10001:10001"}
+    \item \texttt{read\_only: true} + \texttt{tmpfs: ["/tmp:size=32M,noexec,nosuid"]}
+    \item \texttt{cap\_drop: [ALL]} + \texttt{security\_opt: [no-new-privileges:true]}
+    \item \texttt{secrets:} montati in \texttt{/run/secrets/*} (mai password in \texttt{ENV}!)
+    \item \texttt{logging: \{options: \{max-size: "10m", max-file: "3"\}\}}
+\end{itemize}
+\textbf{Comandi Diagnostici da Senior System Designer:}
+\begin{itemize}\setlength\itemsep{0pt}
+    \item \textbf{Verificare se ucciso da OOM Killer}:\\
+    \texttt{docker inspect -f '\{\{.State.OOMKilled\}\}' <container>}
+    \item \textbf{Debug di rete su container Distroless}:\\
+    \texttt{docker run --rm -it --network container:<id> nicolaka/netshoot}
+    \item \textbf{Trovare il vero PID sull'Host e leggere i cgroups}:\\
+    \texttt{PID=\$(docker inspect -f '\{\{.State.Pid\}\}' <id>)}\\
+    \texttt{cat /proc/\$PID/cgroup \&\& ls -l /proc/\$PID/ns}
+\end{itemize}
+\end{cbox}
+
+\end{multicols}
+\end{document}

@@ -1,0 +1,237 @@
+\documentclass[11pt,a4paper]{article}
+
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage[italian]{babel}
+\usepackage[margin=2.2cm]{geometry}
+\usepackage{booktabs}
+\usepackage{tabularx}
+\usepackage{xcolor}
+\usepackage{enumitem}
+\usepackage{amssymb}
+\usepackage{fancyhdr}
+\usepackage{hyperref}
+
+\definecolor{armblue}{HTML}{0091BD}
+\definecolor{armdark}{HTML}{1B2A4A}
+\definecolor{armgray}{HTML}{F4F6F9}
+\definecolor{armaccent}{HTML}{D9534F}
+
+\hypersetup{
+  colorlinks=true,
+  linkcolor=armdark,
+  urlcolor=armblue,
+  pdftitle={Arm Accredited Engineer (AAE) -- Study Guide},
+  pdfauthor={Arm Architecture \& Embedded Systems Certification Track}
+}
+
+\pagestyle{fancy}
+\fancyhf{}
+\fancyhead[L]{\small\textcolor{armdark}{\textbf{Arm Accredited Engineer (AAE) -- Study Guide}}}
+\fancyhead[R]{\small\textcolor{armblue}{Arm Architecture \& Embedded Systems}}
+\fancyfoot[C]{\small Pagina \thepage}
+\renewcommand{\headrulewidth}{0.4pt}
+
+\setlength{\parindent}{0pt}
+\setlength{\parskip}{6pt}
+
+\newcommand{\examtrap}[1]{%
+  \vspace{4pt}
+  \noindent\colorbox{armgray}{%
+    \parbox{\dimexpr\linewidth-2\fboxsep\relax}{%
+      \textcolor{armaccent}{\textbf{Trappola d'esame:}} #1
+    }%
+  }
+  \vspace{4pt}
+}
+
+\begin{document}
+
+% ==================== TITLE PAGE ====================
+\begin{titlepage}
+  \centering
+  \vspace*{1.5cm}
+  {\Large\textcolor{armblue}{\textbf{CERTIFICATION STUDY GUIDE}}\par}
+  \vspace{0.6cm}
+  {\Huge\textcolor{armdark}{\textbf{Arm Accredited Engineer (AAE)}}\par}
+  \vspace{0.3cm}
+  {\Large\textbf{Arm Architecture \& Embedded Systems}\par}
+  \vspace{0.8cm}
+  \rule{\linewidth}{1.5pt}
+  \vspace{0.6cm}
+
+  {\normalsize
+  Guida completa di riferimento rapido per la preparazione all'esame \texttt{AAE-ARM}:\\
+  Architettura Armv7-M / Armv8-M (Cortex-M0+/M4/M7/M33) e Armv8-A (Cortex-A),\\
+  NVIC \& Fault Analysis, Memoria/Cache/MPU/TrustZone-M, CMSIS/Boot/AAPCS,\\
+  CoreSight Debug/Trace e Ottimizzazione Low-Power per Sistemi IoT.\par}
+
+  \vspace{1.2cm}
+
+  \begin{table}[h!]
+    \centering
+    \renewcommand{\arraystretch}{1.25}
+    \begin{tabularx}{0.88\linewidth}{l X}
+      \toprule
+      \textbf{Parametro Esame} & \textbf{Specifica Ufficiale} \\
+      \midrule
+      Codice / Ente & \texttt{AAE-ARM} -- Arm Ltd. (Pearson VUE / Arm Education) \\
+      Durata & 120 minuti (2 ore) \\
+      Formato & 70 domande a scelta multipla e scenari di analisi codice/registri \\
+      Passing Score & 70\% (49/70 risposte corrette) \\
+      Domini (5 x 20\%) & Architettura, NVIC/Faults, Memoria/MPU/TZ-M, CMSIS/ABI, Debug/Low-Power \\
+      \bottomrule
+    \end{tabularx}
+  \end{table}
+
+  \vfill
+  {\small\textcolor{gray}{Documento autosufficiente -- Versione Italiana con terminologia tecnica ufficiale Arm}}
+\end{titlepage}
+
+\tableofcontents
+\newpage
+
+% ==================== DOMINIO 1 ====================
+\section{Dominio 1: Architettura Arm \& Famiglie Cortex (20\%)}
+
+\subsection{Confronto Profili Arm (A, R, M) e Famiglie Cortex-M}
+
+\begin{table}[h!]
+  \centering
+  \small
+  \renewcommand{\arraystretch}{1.2}
+  \begin{tabularx}{\linewidth}{l l l l X}
+    \toprule
+    \textbf{Core} & \textbf{ISA} & \textbf{Pipeline} & \textbf{FPU / DSP} & \textbf{Caratteristiche Distintive} \\
+    \midrule
+    Cortex-M0+ & Armv6-M & 2 stadi & No / No & Thumb 16-bit (56 istr.), no \texttt{BASEPRI}, no \texttt{LDREX/STREX} \\
+    Cortex-M4 & Armv7E-M & 3 stadi & FPv4-SP / Si & Thumb-2, SIMD 1-ciclo, MPU 8 reg., 3x AHB-Lite \\
+    Cortex-M7 & Armv7E-M & 6 stadi & FPv5-DP / Si & Dual-issue, I/D-Cache, ITCM/DTCM, AXI4 64-bit \\
+    Cortex-M33 & Armv8-M & 3 stadi & FPv5-SP / Si & \textbf{TrustZone-M}, \texttt{MSPLIM/PSPLIM}, AHB5, MPU 16 reg. \\
+    Cortex-A53/55 & Armv8-A & 8+ stadi & NEON / Si & AArch64 (\texttt{X0-X30}), MMU, EL0--EL3, GIC esterno \\
+    \bottomrule
+  \end{tabularx}
+\end{table}
+
+\subsection{Registri Core Cortex-M, \texttt{xPSR} e Livelli di Privilegio}
+\begin{itemize}[leftmargin=1.5em]
+  \item \textbf{Registri General Purpose:} \texttt{R0--R7} (Low, accessibili a Thumb 16-bit), \texttt{R8--R12} (High, Thumb-2 32-bit), \texttt{R13} (\texttt{SP} bancato in \texttt{MSP} e \texttt{PSP}), \texttt{R14} (\texttt{LR}), \texttt{R15} (\texttt{PC}, letto come \texttt{addr + 4} per la pipeline a 3 stadi).
+  \item \textbf{\texttt{xPSR}:} composto da \textbf{APSR} (flag \texttt{N, Z, C, V, Q, GE[3:0]}), \textbf{IPSR} (Exception Number corrente, read-only, \texttt{0} = Thread Mode) ed \textbf{EPSR} (bit 24 \texttt{T} = Thumb bit sempre \texttt{1}, stato \texttt{ICI/IT}).
+  \item \textbf{Modalita:} \textbf{Handler Mode} e sempre \textbf{Privileged} e usa sempre \texttt{MSP}. \textbf{Thread Mode} puo essere Privileged (\texttt{CONTROL.nPRIV=0}) o Unprivileged (\texttt{nPRIV=1}) e usare \texttt{MSP} o \texttt{PSP} (\texttt{CONTROL.SPSEL}).
+\end{itemize}
+
+\examtrap{Un codice in Thread Mode Unprivileged NON puo elevarsi scrivendo \texttt{CONTROL.nPRIV = 0}: la scrittura via \texttt{MSR} viene silenziosamente ignorata (RAZ/WI). L'unica transizione legale verso Privileged avviene tramite eccezione (\texttt{SVC}).}
+
+% ==================== DOMINIO 2 ====================
+\section{Dominio 2: Eccezioni, Interrupt \& NVIC (20\%)}
+
+\subsection{Vector Table, Stacking Hardware e \texttt{EXC\_RETURN}}
+Al reset, la CPU legge \texttt{Initial MSP} da \texttt{VTOR+0x00} e \texttt{Reset\_Handler} da \texttt{VTOR+0x04} (bit \texttt{[0]=1} obbligatorio per stato Thumb). All'ingresso di un'eccezione (12 cicli), l'hardware esegue lo stacking automatico di 8 registri (\texttt{R0-R3, R12, LR, PC, xPSR}) sullo stack attivo e carica in \texttt{LR} il codice \texttt{EXC\_RETURN}:
+\begin{itemize}[leftmargin=1.5em]
+  \item \texttt{0xFFFF\_FFF1}: ritorno a Handler Mode (eccezione annidata), unstack da \texttt{MSP}.
+  \item \texttt{0xFFFF\_FFF9}: ritorno a Thread Mode, unstack da \texttt{MSP}.
+  \item \texttt{0xFFFF\_FFFD}: ritorno a Thread Mode, unstack da \texttt{PSP} (task RTOS).
+\end{itemize}
+
+\subsection{NVIC Priority Grouping, Mascheramento e Fault Diagnostics}
+
+\begin{table}[h!]
+  \centering
+  \small
+  \renewcommand{\arraystretch}{1.2}
+  \begin{tabularx}{\linewidth}{l l X}
+    \toprule
+    \textbf{Meccanismo} & \textbf{Registro / Istruzione} & \textbf{Regola Chiave d'Esame} \\
+    \midrule
+    Preemption vs Sub & \texttt{SCB->AIRCR.PRIGROUP} & Numero piu basso = priorita piu alta. Subpriority NON fa preemption (solo tie-breaker). Scrittura richiede \texttt{VECTKEY=0x05FA}. \\
+    Tail-Chaining & Hardware NVIC & Passaggio diretto ISR1 $\rightarrow$ ISR2 in 6 cicli senza unstack/restack. \\
+    Late Arrival & Hardware NVIC & IRQ piu urgente arrivato durante lo stacking ruba il vector fetch. \\
+    \texttt{PRIMASK} & \texttt{CPSID i} & Maschera tutte le eccezioni configurabili (lascia Reset, NMI, HardFault). \\
+    \texttt{BASEPRI} & \texttt{MSR BASEPRI, Rx} & Maschera priorita numericamente $\ge$ valore (\textbf{shiftato ai bit MSB!}). \\
+    \texttt{FAULTMASK} & \texttt{CPSID f} & Maschera anche HardFault; si auto-azzera all'uscita dall'handler. \\
+    SysTick & \texttt{SYST\_RVR} (24-bit) & Periodo di $N$ cicli richiede \texttt{LOAD = N - 1}. \\
+    Fault Analysis & \texttt{CFSR}, \texttt{HFSR}, \texttt{MMFAR/BFAR} & Bit W1C. \texttt{IMPRECISERR} (write buffer) implica \texttt{BFARVALID = 0}. \\
+    \bottomrule
+  \end{tabularx}
+\end{table}
+
+\examtrap{Scrivere \texttt{\_\_set\_BASEPRI(5)} su un MCU con 4 bit di priorita NVIC (\texttt{[7:4]}) scrive \texttt{0x05}, letto dall'hardware come \texttt{0x00} (nessun interrupt mascherato!). Usare sempre \texttt{5 << (8 - \_\_NVIC\_PRIO\_BITS)}.}
+
+% ==================== DOMINIO 3 ====================
+\section{Dominio 3: Memoria, Cache, MPU \& TrustZone-M (20\%)}
+
+\subsection{Memory Map Cortex-M, Barriere e Cache Coherency}
+Spazio 4 GB fisso: \texttt{Code} (\texttt{0x0000\_0000}), \texttt{SRAM} (\texttt{0x2000\_0000}), \texttt{Peripheral} (\texttt{0x4000\_0000}, XN), \texttt{External RAM/Device}, \texttt{PPB} (\texttt{0xE000\_0000}, XN, Strongly-Ordered, solo Privileged). In Big-Endian (\textbf{BE-8}), gli instruction fetch sono sempre Little-Endian.
+
+\begin{itemize}[leftmargin=1.5em]
+  \item \textbf{\texttt{DMB}} (Data Memory Barrier): ordina la visibilita degli accessi in memoria (es. prima di scrivere il registro trigger DMA).
+  \item \textbf{\texttt{DSB}} (Data Synchronization Barrier): blocca la CPU finche tutti gli accessi memoria/cache precedenti sono completati.
+  \item \textbf{\texttt{ISB}} (Instruction Synchronization Barrier): svuota la pipeline CPU (obbligatoria dopo modifica \texttt{CONTROL}, \texttt{VTOR}, \texttt{MPU->CTRL}, \texttt{SAU}).
+  \item \textbf{DMA + D-Cache (Cortex-M7):} \textbf{TX} (CPU $\rightarrow$ DMA) richiede \texttt{SCB\_CleanDCache\_by\_Addr()}; \textbf{RX} (DMA $\rightarrow$ CPU) richiede \texttt{SCB\_InvalidateDCache\_by\_Addr()}. Allineare sempre i buffer DMA a \textbf{32 byte} (cache line size)!
+\end{itemize}
+
+\subsection{MPU (Armv7-M vs Armv8-M) e Arm TrustZone-M (Cortex-M33)}
+
+\begin{table}[h!]
+  \centering
+  \small
+  \renewcommand{\arraystretch}{1.2}
+  \begin{tabularx}{\linewidth}{l X X}
+    \toprule
+    \textbf{Aspetto} & \textbf{MPU Armv7-M (M4/M7)} & \textbf{MPU Armv8-M (M33)} \\
+    \midrule
+    Dimensione & Potenza di 2 (32B..4GB), allineata alla size & Multiplo di 32B via \texttt{RBAR} + \texttt{RLAR} (no pot. 2) \\
+    Sub-regioni & 8 bit \texttt{SRD} per regioni $\ge$ 256B & Rimosse \\
+    Overlap & Consentito (vince indice piu alto) & \textbf{Vietato} (genera \texttt{MemManage}) \\
+    \bottomrule
+  \end{tabularx}
+\end{table}
+
+\textbf{TrustZone-M:} partiziona la memoria tramite \textbf{IDAU} (fisso) + \textbf{SAU} (programmabile; vince l'attributo piu restrittivo: \texttt{Secure > NSC > Non-Secure}). Le chiamate NS $\rightarrow$ S entrano solo in regioni \textbf{NSC} tramite l'istruzione \textbf{\texttt{SG}} (Secure Gateway) e ritornano con \textbf{\texttt{BXNS}} (azzerando i registri scratch). I puntatori passati dal mondo NS vanno sempre validati con \texttt{cmse\_check\_address\_range()} (istruzione hardware \textbf{\texttt{TT}}).
+
+% ==================== DOMINIO 4 ====================
+\section{Dominio 4: Software, CMSIS, Boot Sequence \& ABI (20\%)}
+
+\begin{itemize}[leftmargin=1.5em]
+  \item \textbf{AAPCS:} \texttt{R0--R3, R12} caller-saved (argomenti/return); \texttt{R4--R11, SP} callee-saved; allineamento \textbf{SP a 8 byte} alle interfacce pubbliche. \texttt{-mfloat-abi=hard} (parametri in \texttt{S0--S15}) e \texttt{softfp} (parametri in \texttt{R0--R3}) sono \textbf{incompatibili al link time}.
+  \item \textbf{Boot Sequence:} \texttt{Reset\_Handler} copia \texttt{.data} da Flash (LMA) a SRAM (VMA), azzera \texttt{.bss}, invoca \texttt{SystemInit()} (clock, FPU \texttt{CPACR}, \texttt{VTOR}), costruttori C++ e \texttt{main()}.
+  \item \textbf{Dimensioni ELF (\texttt{arm-none-eabi-size}):} Flash = \texttt{text + data}; SRAM statica = \texttt{data + bss}. Usare sempre \texttt{KEEP(*(.isr\_vector))} nel linker script con \texttt{--gc-sections}.
+  \item \textbf{CMSIS:} \texttt{CMSIS-Core} (registri/intrinsics), \texttt{CMSIS-DSP} (FFT/FIR SIMD), \texttt{CMSIS-RTOS2} (API RTOS portabili), \texttt{CMSIS-NN} (TinyML).
+  \item \textbf{\texttt{volatile} vs Atomic:} \texttt{volatile} impedisce ottimizzazioni del compilatore ma NON rende atomico \texttt{cnt++} (\texttt{LDR/ADD/STR}). Usare \texttt{LDREX}/\texttt{STREX} su Armv7-M/v8-M o \texttt{PRIMASK} su Cortex-M0+.
+\end{itemize}
+
+% ==================== DOMINIO 5 ====================
+\section{Dominio 5: Debug, Trace, Low-Power \& Ottimizzazione (20\%)}
+
+\begin{itemize}[leftmargin=1.5em]
+  \item \textbf{SWD vs JTAG:} SWD usa solo \textbf{2 pin} (\texttt{SWCLK}, \texttt{SWDIO}) + \texttt{SWO} opzionale ed e lo standard Cortex-M; JTAG usa 4--5 pin ma supporta daisy-chaining e boundary scan PCB.
+  \item \textbf{CoreSight:} \textbf{FPB} (breakpoint hardware Flash), \textbf{DWT} (data watchpoint + \texttt{CYCCNT} 32-bit up-counter), \textbf{ITM} (\texttt{printf} non bloccante su SWO), \textbf{ETM} (instruction trace completo), \textbf{TPIU} (uscita pin).
+  \item \textbf{Low-Power (\texttt{SCB->SCR}):} \texttt{SLEEPDEEP} (Sleep vs DeepSleep), \texttt{SLEEPONEXIT} (rientro automatico in Sleep al termine ISR per sistemi event-driven), \texttt{SEVONPEND} (risveglia \texttt{WFE} anche su IRQ disabilitati in NVIC).
+  \item \textbf{Ottimizzazione IoT:} \textbf{Race-to-Sleep} con DMA + DSP, \texttt{-Os} + \texttt{-flto} per ridurre fetch Flash, tipi \texttt{uint32\_t} nativi per indici di loop, clock gating periferiche e GPIO inutilizzati in \textbf{Analog Input}.
+\end{itemize}
+
+\examtrap{Per usare \texttt{DWT->CYCCNT} occorre prima abilitare \texttt{CoreDebug->DEMCR.TRCENA = 1} (bit 24). Inoltre, \texttt{WFI} si risveglia su un IRQ abilitato in NVIC anche con \texttt{PRIMASK = 1} (\texttt{CPSID i}): questo consente il pattern atomico check-then-sleep senza race condition.}
+
+% ==================== CHEAT SHEET & CHECKLIST ====================
+\section{Cheat Sheet Comandi CLI \& Checklist Pre-Esame}
+
+\subsection{Comandi Essenziali Toolchain Arm}
+\begin{itemize}[leftmargin=1.5em]
+  \item \textbf{Compilazione Cortex-M4 FPU:} \texttt{arm-none-eabi-gcc -mcpu=cortex-m4 -mthumb -mfpu=fpv4-sp-d16 -mfloat-abi=hard -Os -ffunction-sections -fdata-sections -Wl,--gc-sections -T linker.ld main.c -o app.elf}
+  \item \textbf{Compilazione TrustZone-M (M33):} \texttt{arm-none-eabi-gcc -mcpu=cortex-m33 -mthumb -mcmse -Wl,--cmse-implib -Wl,--out-implib=sg\_lib.o secure.c -o secure.elf}
+  \item \textbf{Analisi ELF e Disassembly:} \texttt{arm-none-eabi-size app.elf}, \texttt{arm-none-eabi-readelf -S -l app.elf}, \texttt{arm-none-eabi-objdump -d -S app.elf}
+  \item \textbf{Debug SWD:} \texttt{openocd -f interface/stlink.cfg -f transport/hla\_swd.cfg -f target/stm32f4x.cfg}
+\end{itemize}
+
+\subsection{Checklist Finale Pre-Esame (Verifica Rapida)}
+\begin{itemize}[leftmargin=1.5em]
+  \item[$\square$] So decodificare \texttt{EXC\_RETURN} (\texttt{F1/F9/FD}) e i bit di \texttt{CFSR} (\texttt{MMFSR/BFSR/UFSR}) + \texttt{HFSR.FORCED}.
+  \item[$\square$] Ricordo che priorita NVIC piu bassa numericamente = priorita piu alta, e che \texttt{BASEPRI} usa i bit MSB.
+  \item[$\square$] Distinguo con sicurezza \texttt{DMB}, \texttt{DSB} e \texttt{ISB}, e \texttt{Clean} (TX) vs \texttt{Invalidate} (RX) per D-Cache + DMA.
+  \item[$\square$] Conosco le differenze tra MPU Armv7-M (potenza di 2, overlap OK) e Armv8-M (\texttt{RBAR/RLAR}, no overlap).
+  \item[$\square$] Conosco il flusso TrustZone-M: \texttt{SAU/IDAU}, regione \texttt{NSC}, \texttt{SG}, \texttt{BXNS}/\texttt{BLXNS}, validazione \texttt{TT}.
+  \item[$\square$] So calcolare Flash (\texttt{text+data}) e SRAM (\texttt{data+bss}) e spiegare AAPCS + \texttt{LDREX/STREX}.
+  \item[$\square$] Ricordo il comportamento di \texttt{WFI} con \texttt{PRIMASK=1}, \texttt{SLEEPONEXIT} e \texttt{DEMCR.TRCENA} per \texttt{DWT->CYCCNT}.
+\end{itemize}
+
+\end{document}

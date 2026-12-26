@@ -1,0 +1,61 @@
+\documentclass[aspectratio=169,11pt]{beamer}
+\usetheme{Madrid}
+\usepackage[utf8]{inputenc}\usepackage[T1]{fontenc}\usepackage[italian]{babel}
+\usepackage{lmodern}\usepackage{booktabs}\usepackage{xcolor}\usepackage{listings}
+
+\definecolor{navy}{HTML}{0F172A}\definecolor{academicblue}{HTML}{1D4ED8}
+\definecolor{tealaccent}{HTML}{0F766E}\definecolor{warmorange}{HTML}{C2410C}\definecolor{softbg}{HTML}{F1F5F9}
+\setbeamercolor{palette primary}{bg=navy,fg=white}\setbeamercolor{palette secondary}{bg=academicblue,fg=white}
+\setbeamercolor{palette tertiary}{bg=tealaccent,fg=white}\setbeamercolor{structure}{fg=academicblue}
+\setbeamercolor{frametitle}{bg=navy,fg=white}\setbeamercolor{title}{bg=navy,fg=white}
+\setbeamercolor{block title}{bg=academicblue,fg=white}\setbeamercolor{block body}{bg=softbg,fg=black}
+\setbeamercolor{block title example}{bg=tealaccent,fg=white}\setbeamercolor{block title alerted}{bg=warmorange,fg=white}
+\setbeamertemplate{navigation symbols}{}
+\lstset{basicstyle=\ttfamily\footnotesize, backgroundcolor=\color{softbg}, frame=single, rulecolor=\color{navy!25}, breaklines=true}
+
+\title[Linux SysAdmin --- Lez. 07]{Lezione 07: Boot UEFI/GRUB2, Kernel/DKMS \& Package Internals}
+\subtitle{Corso Universitario di Sistemi Operativi \& Amministrazione Linux / SRE}
+\author[Accademia LEARN]{Cattedra di Sistemi Operativi \& Ingegneria delle Infrastrutture}
+\institute[LEARN]{Allineata a \texttt{06\_LINUX\_SYSADMIN (Mod. 06)} $\bullet$ \texttt{RHCSA} $\bullet$ \texttt{LPIC-1/2}}
+\date{Anno Accademico 2026/2027}
+
+\begin{document}
+\begin{frame}\titlepage\end{frame}
+
+\begin{frame}{1. Catena di Boot UEFI, Secure Boot \& \texttt{initramfs}}
+    \begin{block}{Sequenza Completa}
+        UEFI (\texttt{efibootmgr}) $\to$ \textbf{Shim/MOK} (Secure Boot) $\to$ \textbf{GRUB2} $\to$ \textbf{Kernel \texttt{vmlinuz}} $\to$ \textbf{\texttt{initramfs}} (driver LUKS/LVM/RAID) $\to$ \texttt{switch\_root} $\to$ \textbf{\texttt{systemd} (PID 1)}.
+    \end{block}
+    \begin{itemize}
+        \item \texttt{systemd-analyze blame} e \texttt{critical-chain} per diagnosticare boot lenti.
+        \item Rigenera GRUB: \texttt{update-grub} (Debian/Ubuntu) o \texttt{grub2-mkconfig -o /boot/grub2/grub.cfg} (RHEL).
+        \item Rigenera \texttt{initramfs}: \texttt{update-initramfs -u -k all} o \texttt{dracut --force}.
+    \end{itemize}
+\end{frame}
+
+\begin{frame}[fragile]{2. Recovery Reali: \texttt{rd.break} \& \texttt{chroot} da Live ISO}
+    \begin{lstlisting}[language=bash]
+# Reset password root su RHEL/Rocky (parametro GRUB 'rd.break'):
+mount -o remount,rw /sysroot && chroot /sysroot
+passwd root && touch /.autorelabel      # VITALE su SELinux!
+
+# Ripristino da Live ISO:
+sudo vgchange -ay && sudo mount /dev/mapper/vg_sys-lv_root /mnt
+for d in dev dev/pts proc sys run; do sudo mount --bind /$d /mnt/$d; done
+sudo chroot /mnt && grub-install /dev/sda && update-grub
+    \end{lstlisting}
+\end{frame}
+
+\begin{frame}[fragile]{3. Moduli Kernel (LKM), DKMS, Pacchetti \& \texttt{ld.so}}
+    \begin{lstlisting}[language=bash]
+lsmod && modinfo overlay && dkms status
+# Blacklist forte (/etc/modprobe.d/hardening.conf):
+#   install usb-storage /bin/false
+# Verifica integrita binari & rollback:
+sudo rpm -Va | grep '^..5'          # Debian/Ubuntu: sudo dpkg --verify
+sudo dnf history undo <ID>
+# Dipendenze librerie .so in sicurezza (evita ldd su binari sconosciuti!):
+readelf -d /usr/sbin/nginx | grep -E "NEEDED|RPATH|RUNPATH"
+    \end{lstlisting}
+\end{frame}
+\end{document}

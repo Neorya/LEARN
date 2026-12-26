@@ -1,0 +1,180 @@
+\documentclass[11pt,a4paper]{article}
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage{lmodern}
+\usepackage[margin=2cm]{geometry}
+\usepackage{xcolor}
+\usepackage{tcolorbox}
+\usepackage{fancyhdr}
+\usepackage{hyperref}
+\usepackage{array}
+\usepackage{listings}
+\usepackage{amsmath}
+\usepackage{amssymb}
+
+\definecolor{primary}{HTML}{1B365D}
+\definecolor{accent}{HTML}{0077B6}
+\definecolor{codebg}{HTML}{F4F6F8}
+\definecolor{boxbg}{HTML}{EEF4FA}
+
+\hypersetup{
+    colorlinks=true,
+    linkcolor=primary,
+    urlcolor=accent,
+    pdftitle={04 - Global Illumination, Path Tracing and Volumetric Rendering},
+    pdfauthor={AAA Engine and Cinema/VFX Study Guide}
+}
+
+\pagestyle{fancy}
+\fancyhf{}
+\lhead{\small\textcolor{primary}{\textbf{04 --- Global Illumination, Path Tracing \& Volumetrics}}}
+\rhead{\small\textcolor{gray}{AAA Engine \& VFX Manual}}
+\cfoot{\thepage}
+
+\lstset{
+    backgroundcolor=\color{codebg},
+    basicstyle=\ttfamily\footnotesize,
+    breaklines=true,
+    frame=single,
+    rulecolor=\color{gray!40},
+    keywordstyle=\color{primary}\bfseries,
+    commentstyle=\color{gray}\itshape,
+    stringstyle=\color{accent},
+    showstringspaces=false
+}
+
+\newtcolorbox{keybox}[1]{
+    colback=boxbg,
+    colframe=primary,
+    title=\textbf{#1},
+    fonttitle=\bfseries\small
+}
+
+\title{\vspace{-1cm}\Huge\bfseries\textcolor{primary}{Global Illumination, Path Tracing \& Volumetrics}\\[0.4em]
+\Large\textcolor{accent}{Guida Tecnica AAA Engine \& Cinema/VFX Production}}
+\author{Corso 04 --- Computer Graphics \& Rendering}
+\date{\today}
+
+\begin{document}
+\maketitle
+\tableofcontents
+\vspace{1em}
+\hrule
+\vspace{1em}
+
+\section{Equazione del Rendering di Kajiya \& Monte Carlo}
+
+\subsection{Forma Emisferica e Path Integral di Veach}
+L'Equazione del Rendering di Kajiya (1986) modella il trasporto della radianza $L_o(\mathbf{x}, \omega_o)$:
+\[
+    L_o(\mathbf{x}, \omega_o) = L_e(\mathbf{x}, \omega_o) + \int_{\Omega^+} f_r(\mathbf{x}, \omega_i, \omega_o)\, L_i(\mathbf{x}, \omega_i)\, (\mathbf{n} \cdot \omega_i)\, d\omega_i
+\]
+In forma d'area compare il termine geometrico $G(\mathbf{x} \leftrightarrow \mathbf{y}) = V(\mathbf{x} \leftrightarrow \mathbf{y}) \frac{|\mathbf{n}_x \cdot \omega_{x\to y}||\mathbf{n}_y \cdot \omega_{y\to x}|}{\|\mathbf{x}-\mathbf{y}\|^2}$. Veach (1997) riformula l'equazione come integrale sullo spazio di tutti i cammini di trasporto $\bar{\mathbf{x}}$: $I_j = \int_{\mathcal{P}} f_j(\bar{\mathbf{x}})\, d\mu(\bar{\mathbf{x}})$.
+
+\subsection{Monte Carlo, Importance Sampling, MIS, NEE e Russian Roulette}
+\begin{itemize}
+    \item \textbf{Stimatore Monte Carlo:} $\langle I \rangle_N = \frac{1}{N} \sum_{i=1}^N \frac{g(X_i)}{p(X_i)}$. Unbiased, con errore RMSE che decresce come $O(1/\sqrt{N})$ (4x raggi per dimezzare il rumore).
+    \item \textbf{Importance Sampling:} Cosine-weighted ($p = \cos\theta/\pi$) per diffuse; \textbf{GGX VNDF} (Heitz 2018) per speculare (campiona solo microfacet visibili da $\mathbf{v}$, eliminando i fireflies a grazing angles).
+    \item \textbf{NEE + MIS (Multiple Importance Sampling):} combina Direct Light Sampling (ottimo per luci piccole/superfici diffuse) e BSDF Sampling (ottimo per luci grandi/superfici lucide) tramite \textbf{Power Heuristic} ($\beta = 2$):
+    \[
+        w_1 = \frac{p_1^2}{p_1^2 + p_2^2}, \qquad w_2 = \frac{p_2^2}{p_1^2 + p_2^2}
+    \]
+    \item \textbf{Russian Roulette:} termina i cammini dopo 2--3 rimbalzi con probabilita' $1-q$ e scala il throughput sopravvissuto per $1/q$ ($q = \min(\max(\beta), 0.95)$), preservando l'unbiasedness esatta.
+\end{itemize}
+
+\section{Ray Tracing, BVH (SAH) \& Hardware RT (Vulkan KHR / DXR)}
+
+\subsection{BVH con Surface Area Heuristic (SAH) e Traversal}
+Il costo atteso di uno split BVH in due figli $(L, R)$ di un nodo $P$ e' proporzionale alle aree superficiali degli AABB:
+\[
+    \text{Cost}(L, R) = C_{\text{trav}} + \frac{S(L)}{S(P)} N_L C_{\text{isect}} + \frac{S(R)}{S(P)} N_R C_{\text{isect}}
+\]
+\textbf{Binned SAH} (8--16 bin per asse) costruisce BVH al 99\% della qualita' del Full SAH in $O(N\log N)$ 10x piu' veloce. Durante il traversal stack-based si usa lo \textbf{Slab Method} (waterproof) discendendo sempre nel figlio piu' vicino (\textit{Ordered Traversal}) per accorciare subito \texttt{ray.tMax}.
+
+\subsection{TLAS/BLAS, Pipeline RT e Shader Binding Table (SBT)}
+\begin{itemize}
+    \item \textbf{BLAS:} triangoli di una singola mesh in Object Space (supporta \textbf{BVH Refit} $O(N)$ per skinned meshes).
+    \item \textbf{TLAS:} istanze + matrici $3\times 4$ + maschere di visibilita', ricostruita ogni frame in microsecondi.
+    \item \textbf{Pipeline Vulkan KHR / DXR:} \texttt{RayGen} $\to$ HW BVH Traversal $\to$ (\texttt{Intersection}, \texttt{AnyHit}) $\to$ \texttt{ClosestHit} / \texttt{Miss}. Marcare sempre le mesh opache come \texttt{OPAQUE} per evitare stalli degli RT Cores su Any-Hit.
+    \item \textbf{SBT:} tabella GPU che lega geometrie/istanze agli shader handle: $\text{Idx} = \text{InstOffset} + \text{GeomIdx} \times \text{Stride} + \text{SBTOffset}$.
+    \item \textbf{Inline Ray Tracing (\texttt{RayQuery}):} traccia raggi in Compute/Fragment shader senza SBT (usato da UE5 Lumen, DDGI, Shadow Rays).
+\end{itemize}
+
+\begin{lstlisting}[language=C++,caption={Inline Ray Tracing Shadow Ray in GLSL (VK\_KHR\_ray\_query)}]
+rayQueryEXT rq;
+rayQueryInitializeEXT(rq, topLevelAS,
+    gl_RayFlagsTerminateOnFirstHitEXT | gl_RayFlagsOpaqueEXT,
+    0xFF, origin, 0.001, lightDir, lightDist);
+while (rayQueryProceedEXT(rq)) { }
+bool inShadow = (rayQueryGetIntersectionTypeEXT(rq, true) != gl_RayQueryCommittedIntersectionNoneEXT);
+\end{lstlisting}
+
+\section{Path Tracing nel Cinema \& VFX}
+
+\begin{itemize}
+    \item \textbf{BDPT \& VCM:} connettono sottocammini da camera e luce (BDPT) e fondono fotoni (VCM) per risolvere caustiche \texttt{LSDE} e \texttt{LSDSE}.
+    \item \textbf{Metropolis Light Transport (MLT/PSSMLT):} Markov Chain Monte Carlo nello spazio dei cammini per esplorare fessure e caustiche difficili.
+    \item \textbf{Spectral Rendering (Hero Wavelength):} trasporta 4 lunghezze d'onda stratificate per simulare dispersione, iridescenza e metamerismo (Weta Manuka, RenderMan).
+    \item \textbf{Light Path Expressions (LPE):} espressioni regolari per estrarre AOV di compositing (es. \texttt{C<RD>L} Direct Diffuse, \texttt{C<RD>[DSGV]+L} Indirect GI, \texttt{C<T[GS]>.*L} Vetro).
+    \item \textbf{Wavefront Path Tracing (Cycles X / RenderMan XPU):} divide il megakernel in kernel compatti collegati da code per ridurre register pressure e warp divergence (2x--3x speedup su GPU).
+\end{itemize}
+
+\section{Real-Time Global Illumination \& Denoising (SVGF)}
+
+\begin{center}
+\begin{tabular}{|l|p{5.5cm}|p{5.2cm}|}
+\hline
+\textbf{Tecnica} & \textbf{Principio Core} & \textbf{Punti di Forza / Limiti} \\
+\hline
+\textbf{Radiance Cascades} & Piramide di cascate (Penumbra Theorem: alta densita' spaziale vicino, alta angolare lontano) & Zero rumore Monte Carlo, zero light leaking, costo costante \\
+\hline
+\textbf{VXGI} & Voxelization 3D clipmap + anisotropic cone tracing & Dinamico senza RT hardware; alto costo VRAM e leaking \\
+\hline
+\textbf{DDGI} & Griglia 3D di probe RT con Irradiance + Chebyshev Visibility maps & Ottimo diffuso multi-bounce; risoluzione spaziale limitata \\
+\hline
+\textbf{ReSTIR (DI/GI/PT)} & Weighted Reservoir Sampling + Temporal/Spatial Reuse & Milioni di luci con 1 shadow ray/px; richiede MIS per bias \\
+\hline
+\textbf{UE5 Lumen} & Screen Traces + Mesh/Global SDF + HW RT + Surface Cache Cards & Multi-bounce GI + riflessi scalabili su tutte le GPU \\
+\hline
+\end{tabular}
+\end{center}
+
+\begin{keybox}{SVGF --- Spatiotemporal Variance-Guided Filtering}
+\begin{enumerate}
+    \item \textbf{Albedo Demodulation:} divide per l'albedo prima del filtro e rimoltiplica dopo per preservare le texture.
+    \item \textbf{Temporal Reprojection:} accumula storia via motion vectors scartando disocclusioni (Depth/Normal/MeshID).
+    \item \textbf{Variance Estimation:} calcola $\sigma^2 = E[L^2] - E[L]^2$ per guidare la forza del filtro.
+    \item \textbf{A-Trous Wavelet (5 pass, step 1..16):} filtro bilaterale edge-stopping su Depth, Normale e Luminanza/Varianza.
+\end{enumerate}
+\end{keybox}
+
+\section{Volumetric Rendering: Atmosphere, Clouds \& Fog}
+
+\subsection{Beer-Lambert, Henyey-Greenstein e Integrazione Analitica}
+Con estinzione $\sigma_t = \sigma_a + \sigma_s$, la trasmittanza e' $T(a,b) = \exp(-\int_a^b \sigma_t\, ds)$. Le funzioni di fase principali sono \textbf{Rayleigh} $p_R(\theta) = \frac{3}{16\pi}(1+\cos^2\theta)$ e \textbf{Henyey-Greenstein}:
+\[
+    p_{\text{HG}}(\theta, g) = \frac{1}{4\pi}\frac{1 - g^2}{(1 + g^2 - 2g\cos\theta)^{3/2}}
+\]
+Su ogni passo $\Delta s$ di raymarching si usa l'\textbf{integrazione analitica energy-conserving}:
+\[
+    \Delta L = T \cdot S \cdot \frac{1 - e^{-\sigma_t \Delta s}}{\sigma_t}, \qquad T \leftarrow T \cdot e^{-\sigma_t \Delta s}
+\]
+
+\subsection{Sky Hillaire (UE5), Nubis Clouds (Decima) \& Froxel Fog}
+\begin{itemize}
+    \item \textbf{Sky \& Atmosphere (Hillaire/UE5):} 4 piccole LUT dinamiche (\texttt{Transmittance 256x64}, \texttt{Multi-Scattering 32x32}, \texttt{Sky-View 192x108}, \texttt{Aerial Perspective 32x32x32}), includendo Rayleigh, Mie e assorbimento dell'\textbf{Ozono} (essenziale per il blu allo zenit al tramonto).
+    \item \textbf{Nubis Volumetric Clouds:} Weather Map 2D + Perlin-Worley 3D + Detail Erosion Worley 3D; illuminazione multi-scattering con \textbf{Beer-Powder Effect} $2 e^{-\tau}(1 - e^{-2\tau})$ e temporal reprojection $4\times 4$.
+    \item \textbf{Froxel Volumetric Fog:} griglia 3D (\texttt{160x90x64}) esponenziale in Z: Density Injection $\to$ Light/Shadow Injection + Temporal Blend $\to$ Front-to-Back Accumulation $\to$ singolo texture lookup 3D per opachi e trasparenti.
+\end{itemize}
+
+\begin{lstlisting}[language=C++,caption={Integrazione Analitica Volumetric Step \& Beer-Powder (GLSL)}]
+float stepT = exp(-sigmaT * ds);
+vec3 stepScatt = (inScattering - inScattering * stepT) / max(sigmaT, 1e-6);
+accumRadiance += transmittance * stepScatt;
+transmittance *= stepT;
+
+// Nubis Beer-Powder attenuation per nuvole
+float beerPowder = 2.0 * exp(-opticalDepth) * (1.0 - exp(-2.0 * opticalDepth));
+\end{lstlisting}
+
+\end{document}

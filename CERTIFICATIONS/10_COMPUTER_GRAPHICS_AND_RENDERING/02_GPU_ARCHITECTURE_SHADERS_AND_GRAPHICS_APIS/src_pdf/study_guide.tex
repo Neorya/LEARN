@@ -1,0 +1,172 @@
+\documentclass[11pt,a4paper]{article}
+\usepackage[T1]{fontenc}
+\usepackage[utf8]{inputenc}
+\usepackage{lmodern}
+\usepackage[margin=2.2cm]{geometry}
+\usepackage{xcolor}
+\usepackage{tcolorbox}
+\usepackage{fancyhdr}
+\usepackage{hyperref}
+\usepackage{array}
+\usepackage{listings}
+\usepackage{amsmath,amssymb}
+
+\definecolor{primary}{RGB}{22, 54, 92}
+\definecolor{accent}{RGB}{196, 77, 45}
+\definecolor{codebg}{RGB}{246, 248, 250}
+\definecolor{bordergray}{RGB}{200, 208, 218}
+
+\hypersetup{
+    colorlinks=true,
+    linkcolor=primary,
+    urlcolor=accent,
+    pdftitle={02 - GPU Architecture, Shaders and Modern Graphics APIs},
+    pdfauthor={Computer Graphics Track}
+}
+
+\lstset{
+    backgroundcolor=\color{codebg},
+    basicstyle=\ttfamily\footnotesize,
+    breaklines=true,
+    frame=single,
+    rulecolor=\color{bordergray},
+    keywordstyle=\color{primary}\bfseries,
+    commentstyle=\color{gray}\itshape,
+    stringstyle=\color{accent},
+    showstringspaces=false,
+    tabsize=4
+}
+
+\pagestyle{fancy}
+\fancyhf{}
+\lhead{\small\textcolor{primary}{\textbf{02 -- GPU Architecture, Shaders \& Graphics APIs}}}
+\rhead{\small\textcolor{gray}{Study Guide -- Senior Graphics Track}}
+\cfoot{\thepage}
+
+\newtcolorbox{keybox}[1]{
+    colback=codebg,
+    colframe=primary,
+    title=\textbf{#1},
+    fonttitle=\small\sffamily
+}
+
+\begin{document}
+
+\begin{titlepage}
+    \centering
+    \vspace*{2.5cm}
+    {\Large\textsc{\textcolor{accent}{Computer Graphics \& Rendering Certification Track}}\par}
+    \vspace{0.8cm}
+    {\Huge\bfseries\textcolor{primary}{02 -- GPU Architecture, Shaders, Modern Graphics APIs \& Profiling}\par}
+    \vspace{0.6cm}
+    {\large Manuale di Studio Completo -- Livello Universitario / Senior Graphics Programmer\par}
+    \vspace{1.5cm}
+    \begin{tcolorbox}[colback=codebg,colframe=primary,width=0.88\textwidth]
+        \textbf{Argomenti Coperti:}
+        \begin{itemize}
+            \item GPU Architecture: Graphics Pipeline, SM/CU, SIMT Warps/Wavefronts, Divergence, Occupancy, Shared Memory/LDS Bank Conflicts, Early-Z \& Compute Shaders
+            \item Shaders (GLSL, HLSL, WGSL), Signed Distance Fields (SDF), Raymarching, Derivate Schermo \texttt{dFdx}/\texttt{dFdy} \& Quad Overdraw
+            \item OpenGL Moderno: DSA (Direct State Access), AZDO, Persistent Mapping, \texttt{std140}/\texttt{std430} \& \texttt{MultiDrawIndirect}
+            \item Vulkan 1.3+ \& DirectX 12: Command Queues, Synchronization Barriers/Semaphores/Fences, Dynamic Rendering, Bindless SM 6.6 \& VMA/D3D12MA
+            \item DirectX 11, Apple Metal (TBDR/Unified Memory), WebGPU \& Debugging/Profiling (RenderDoc, Nsight, PIX, Tracy)
+        \end{itemize}
+    \end{tcolorbox}
+    \vfill
+    {\small Dispensa Autosufficiente -- Corso 02 di 02 (Hardware GPU, Shader \& API Moderne)}
+\end{titlepage}
+
+\tableofcontents
+\newpage
+
+\section{GPU Architecture \& Graphics Pipeline}
+
+Una GPU \`e un processore \textbf{throughput-oriented} progettato per nascondere la latenza della VRAM (400--800 cicli) eseguendo decine di gruppi di thread (\textbf{Warp} da 32 thread su NVIDIA, \textbf{Wavefront} da 32/64 su AMD) su ciascun \textbf{SM / CU} con cambio di contesto a zero cicli.
+
+\subsection{SIMT, Branch Divergence, Occupancy e Memoria}
+\begin{itemize}
+    \item \textbf{Branch Divergence:} se i thread di uno stesso Warp prendono rami opposti di un \texttt{if}, il Warp serializza entrambi i rami tramite una \textit{execution mask}. I branch uniformi (coerenti sul Warp) hanno costo nullo.
+    \item \textbf{Occupancy \& Register Pressure:} il Register File per SM \`e fisso (es. 256 KB). Troppi VGPR per thread riducono i Warp residenti o causano \textit{Register Spilling} in VRAM.
+    \item \textbf{Shared Memory / LDS Bank Conflicts:} divisa in 32 banchi da 4 byte; accessi con stride multiplo di 32 serializzano. Fix classico: padding \texttt{tile[32][33]}.
+    \item \textbf{Early-Z / Hi-Z:} scarta i pixel occlusi prima del Fragment Shader. Viene disabilitato da \texttt{discard}/\texttt{clip()} e scritture esplicite su \texttt{gl\_FragDepth}.
+    \item \textbf{Subgroup / Wave Intrinsics:} \texttt{subgroupAdd} / \texttt{WaveActiveSum} scambiano dati tra registri intra-warp evitando Shared Memory e \texttt{barrier()}.
+\end{itemize}
+
+\section{Shaders, SDF, Raymarching \& Quad Overdraw}
+
+\subsection{Signed Distance Fields \& Sphere Tracing}
+Una SDF $f(\mathbf{p})$ misura la distanza euclidea con segno dalla superficie. Lo \textbf{Sphere Tracing} avanza il raggio di $t \mathrel{+}= f(\mathbf{p})$ a ogni iterazione fino a $f(\mathbf{p}) < \epsilon$. Le operazioni CSG booleane (\texttt{min}, \texttt{max}) e lo \textbf{Smooth Minimum} (\texttt{smin}) permettono fusioni organiche, mentre le normali si calcolano con sole 4 valutazioni SDF tramite il \textbf{gradiente al tetraedro}.
+
+\subsection{Derivate Schermo (\texttt{dFdx}/\texttt{dFdy}) e Quad Overdraw}
+Il rasterizer hardware emette sempre blocchi atomici \textbf{2$\times$2 pixel (Quads)}. Le istruzioni \texttt{dFdx}/\texttt{dFdy} (usate implicitamente da \texttt{texture()} per scegliere il Mipmap Level) calcolano differenze tra lane adiacenti del Quad:
+\begin{keybox}{Due Trappole Critiche dei 2x2 Quads}
+\begin{enumerate}
+    \item \textbf{Branch Non-Uniformi:} chiamare \texttt{texture()} dentro un \texttt{if} divergente su un Quad genera artefatti 2$\times$2. Usare \texttt{textureGrad()} con derivate calcolate fuori dall'\texttt{if}.
+    \item \textbf{Helper Lanes \& Quad Overdraw:} un micro-triangolo da 1 pixel attiva comunque 4 thread Fragment Shader (3 \textit{Helper Lanes} sprecate = 75\% spreco ALU!). Risolvere con LOD o Software Compute Rasterization (Nanite).
+\end{enumerate}
+\end{keybox}
+
+\section{OpenGL Moderno: DSA \& AZDO}
+
+L'OpenGL 4.6 moderno sostituisce il vecchio \textit{Bind-to-Edit} con \textbf{DSA} (\texttt{glCreateBuffers}, \texttt{glNamedBufferStorage}, \texttt{glCreateTextures}) e applica i principi \textbf{AZDO}:
+\begin{itemize}
+    \item \textbf{Persistent Mapped Buffers:} \texttt{GL\_MAP\_PERSISTENT\_BIT | GL\_MAP\_COHERENT\_BIT} con triple-buffering sincronizzato via \texttt{GLsync}.
+    \item \textbf{Layout \texttt{std140} vs \texttt{std430}:} in \texttt{std140} ogni elemento di array \`e arrotondato a 16 byte e i \texttt{vec3} hanno allineamento 16 byte. Preferire SSBO in \texttt{std430} o impacchettare in \texttt{vec4}.
+    \item \textbf{GPU-Driven Rendering:} un Compute Shader fa frustum/Hi-Z culling e compila un buffer \texttt{DrawElementsIndirectCommand}, eseguito dalla CPU con una singola \texttt{glMultiDrawElementsIndirect}.
+\end{itemize}
+
+\section{Vulkan 1.3+ \& DirectX 12 Deep Dive}
+
+\begin{center}
+\begin{tabular}{|>{\bfseries}l|l|l|}
+\hline
+Concetto & Vulkan 1.3+ & DirectX 12 \\
+\hline
+Command List & \texttt{VkCommandBuffer} & \texttt{ID3D12GraphicsCommandList} \\
+Multi-Queue & Graphics / Async Compute / Transfer & Direct / Compute / Copy \\
+Sync Intra-Queue & \texttt{vkCmdPipelineBarrier2} (Sync2) & \texttt{ResourceBarrier} / Enhanced \\
+Sync Inter-Queue & \texttt{VkSemaphore} (Binary/Timeline) & \texttt{ID3D12Fence} (GPU Wait) \\
+Sync GPU--CPU & \texttt{VkFence} & \texttt{ID3D12Fence} (CPU Event) \\
+Bindless & Descriptor Indexing + BDA & SM 6.6 \texttt{ResourceDescriptorHeap} \\
+Memory Allocator & \textbf{VMA} (Vulkan Memory Allocator) & \textbf{D3D12MA} \\
+\hline
+\end{tabular}
+\end{center}
+
+\subsection{Pipeline Hazards e Sincronizzazione}
+\begin{itemize}
+    \item \textbf{RAW (Read-After-Write):} richiede sia \textit{Execution Barrier} sia \textit{Memory Barrier} (flush + invalidate cache).
+    \item \textbf{WAR (Write-After-Read):} richiede \textbf{solo} \textit{Execution Barrier} (nessun cache flush).
+    \item \textbf{WAW (Write-After-Write):} richiede \textit{Execution + Memory Barrier}.
+\end{itemize}
+
+\begin{lstlisting}[language=C++,caption={Vulkan 1.3 Synchronization2: Compute Write -> Fragment Read}]
+VkImageMemoryBarrier2 b{};
+b.sType         = VK_STRUCTURE_TYPE_IMAGE_MEMORY_BARRIER_2;
+b.srcStageMask  = VK_PIPELINE_STAGE_2_COMPUTE_SHADER_BIT;
+b.srcAccessMask = VK_ACCESS_2_SHADER_STORAGE_WRITE_BIT;
+b.dstStageMask  = VK_PIPELINE_STAGE_2_FRAGMENT_SHADER_BIT;
+b.dstAccessMask = VK_ACCESS_2_SHADER_SAMPLED_READ_BIT;
+b.oldLayout     = VK_IMAGE_LAYOUT_GENERAL;
+b.newLayout     = VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL;
+\end{lstlisting}
+
+Con \textbf{Dynamic Rendering} (\texttt{vkCmdBeginRendering}) si eliminano \texttt{VkRenderPass} e \texttt{VkFramebuffer}. Nei sistemi \textbf{Bindless}, l'indicizzazione divergente di texture richiede sempre \texttt{NonUniformResourceIndex} (\texttt{nonuniformEXT} in GLSL) per evitare corruzioni SGPR su GPU AMD.
+
+\section{DX11, Metal, WebGPU \& GPU Debugging/Profiling}
+
+\begin{itemize}
+    \item \textbf{DirectX 11:} API implicita matura, rapida da prototipare, ma priva di Async Compute reale e controllo esplicito delle barriere.
+    \item \textbf{Apple Metal 3:} API esplicita su \textbf{Unified Memory} (zero copie PCIe) e architettura \textbf{TBDR} (impostare sempre \texttt{Load=Clear}, \texttt{Store=DontCare} sui Depth Buffer temporanei per restare in SRAM on-chip).
+    \item \textbf{WebGPU:} successore sicuro di WebGL con Compute Shaders, pipeline precompilate e linguaggio \textbf{WGSL}.
+\end{itemize}
+
+\begin{keybox}{Toolchain Professionale di Debugging \& Profiling}
+\begin{itemize}
+    \item \textbf{RenderDoc (Correttezza):} Event Browser, Mesh Viewer (VS In/Out), Pipeline State, Texture Viewer (overlay Quad Overdraw), Pixel History e \textbf{Shader Debugger} step-by-step.
+    \item \textbf{NVIDIA Nsight Graphics (Performance):} GPU Trace, SOL \% (Memory-Bound vs Compute-Bound) e \textit{Warp Stall Reasons} (\texttt{Long Scoreboard}, \texttt{Barrier}, \texttt{Math Pipe}).
+    \item \textbf{PIX on Windows:} Timing Captures DX12 con timeline Async Compute e Wave Occupancy.
+    \item \textbf{Tracy Profiler:} profiling CPU + GPU real-time con timestamp hardware per verificare il corretto \textit{Frame Pipelining} (Frames-in-Flight = 2).
+\end{itemize}
+\end{keybox}
+
+\end{document}

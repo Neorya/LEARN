@@ -1,0 +1,242 @@
+\documentclass[11pt,a4paper]{article}
+
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage[italian]{babel}
+\usepackage[margin=2.2cm]{geometry}
+\usepackage{booktabs}
+\usepackage{tabularx}
+\usepackage{xcolor}
+\usepackage{enumitem}
+\usepackage{amssymb}
+\usepackage{fancyhdr}
+\usepackage{hyperref}
+
+\definecolor{primary}{RGB}{18, 52, 86}
+\definecolor{accent}{RGB}{192, 57, 43}
+\definecolor{softbg}{RGB}{244, 246, 249}
+
+\hypersetup{
+    colorlinks=true,
+    linkcolor=primary,
+    urlcolor=primary,
+    pdftitle={CompTIA CySA+ (CS0-003) Study Guide},
+    pdfauthor={Learn Virtualization Certification Track}
+}
+
+\setlength{\headheight}{14pt}
+\pagestyle{fancy}
+\fancyhf{}
+\fancyhead[L]{\small\textcolor{primary}{\textbf{CompTIA CySA+ (CS0-003)} --- Study Guide}}
+\fancyhead[R]{\small\textcolor{gray}{Security Operations \& Incident Response}}
+\fancyfoot[C]{\small Pagina \thepage}
+
+\newenvironment{examtrap}
+{\par\medskip\noindent\colorbox{softbg}{\parbox{\dimexpr\linewidth-2\fboxsep\relax}{%
+\textbf{\textcolor{accent}{Trappola d'esame:}} }}%
+\par\medskip}
+{}
+
+\newcommand{\trapbox}[1]{%
+\par\medskip\noindent\fcolorbox{accent}{softbg}{%
+\parbox{\dimexpr\linewidth-2\fboxsep-2\fboxrule\relax}{%
+\textbf{\textcolor{accent}{Trappola d'esame:}} #1}}%
+\par\medskip}
+
+\begin{document}
+
+% ==================== TITLE PAGE ====================
+\begin{titlepage}
+    \centering
+    \vspace*{2.2cm}
+    {\Large\textcolor{accent}{\textbf{PERCORSO DI CERTIFICAZIONE CYBERSECURITY}}\par}
+    \vspace{0.8cm}
+    {\Huge\textcolor{primary}{\textbf{CompTIA CySA+ (CS0-003)}}\par}
+    \vspace{0.4cm}
+    {\LARGE\textbf{Cybersecurity Analyst --- Study Guide Completo}\par}
+    \vspace{1.2cm}
+    \rule{\linewidth}{1.5pt}\\[0.5cm]
+    {\large Security Operations (33\%) $\cdot$ Vulnerability Management (30\%)\\
+    Incident Response (20\%) $\cdot$ Reporting \& Communication (17\%)\\
+    Deep Dive: Log Analysis, Regex, YARA, Sigma, KQL \& SPL\par}
+    \vspace{0.5cm}
+    \rule{\linewidth}{1.5pt}
+    \vspace{1.5cm}
+
+    \begin{tabularx}{0.88\linewidth}{>{\bfseries}l X}
+        \toprule
+        Parametro Esame & Dettaglio Ufficiale CompTIA CS0-003 \\
+        \midrule
+        Codice Esame & CS0-003 (Versione 3) \\
+        Durata & 165 minuti \\
+        Domande & Massimo 85 (MCQ singola/multipla + PBQ pratici) \\
+        Passing Score & 750 / 900 \\
+        Validit\`a & 3 anni (rinnovo tramite 60 CEU o certificazione superiore) \\
+        Ruoli Target & SOC Analyst (Tier 2/3), Vulnerability Analyst, Threat Hunter, CSIRT \\
+        \bottomrule
+    \end{tabularx}
+
+    \vfill
+    {\small Documento generato per la preparazione autonoma all'esame CompTIA CySA+ (CS0-003).\\
+    Tutti i termini tecnici ufficiali d'esame sono mantenuti in lingua inglese.\par}
+\end{titlepage}
+
+\tableofcontents
+\newpage
+
+% ==================== DOMAIN 1 ====================
+\section{Dominio 1 --- Security Operations (33\%)}
+
+Il Dominio 1 costituisce un terzo dell'intero esame. Richiede la padronanza delle architetture SOC, della telemetria multi-livello, dei framework di Threat Intelligence e delle tecniche di Threat Hunting proattivo.
+
+\subsection{Architettura SOC: SIEM, EDR/XDR, NDR, SOAR e UEBA}
+
+\begin{tabularx}{\linewidth}{>{\bfseries}l X X}
+    \toprule
+    Tecnologia & Funzione Principale & Quando Usarla \\
+    \midrule
+    SIEM & Raccolta centralizzata, normalizzazione, correlazione log e retention. & Detection cross-source, audit, compliance, analisi storica. \\
+    EDR & Visibilit\`a profonda su endpoint (processi, RAM, file) e isolamento host. & Contenimento rapido endpoint, malware fileless, root cause. \\
+    XDR & Correlazione nativa cross-domain (endpoint, rete, identit\`a, email, cloud). & Riduzione alert fatigue con risposta unificata multi-layer. \\
+    NDR & Analisi traffico est-ovest/nord-sud (NetFlow, Zeek, JA3, DNS). & Rilevamento C2, lateral movement, dispositivi IoT/OT senza agente. \\
+    SOAR & Automazione playbook e orchestrazione via API (enrichment, ticketing). & Riduzione MTTR, triage phishing, blocco automatico IoC. \\
+    UEBA & Baseline comportamentale statistica/ML di utenti ed entit\`a. & Insider threat, impossible travel, privilege abuse. \\
+    \bottomrule
+\end{tabularx}
+
+\subsection{Framework di Threat Intelligence e Threat Hunting}
+\begin{itemize}[leftmargin=1.4em]
+    \item \textbf{Cyber Kill Chain (7 fasi)}: Reconnaissance, Weaponization, Delivery, Exploitation, Installation, Command \& Control (C2), Actions on Objectives. Modello lineare per attacchi esterni.
+    \item \textbf{Diamond Model}: 4 vertici core (\textit{Adversary, Capability, Infrastructure, Victim}) collegati da asse socio-politico e asse tecnologico.
+    \item \textbf{MITRE ATT\&CK}: Matrice non lineare di \textit{Tactics} (il perch\'e) e \textit{Techniques} (il come), essenziale per mappare TTPs post-compromissione.
+    \item \textbf{Pyramid of Pain}: Hash (Trivial) $<$ IP (Easy) $<$ Domini (Simple) $<$ Host Artifacts (Annoying) $<$ Tools (Challenging) $<$ \textbf{TTPs (Tough)}.
+    \item \textbf{STIX \& TAXII}: \textbf{STIX} \`e il formato JSON strutturato per la Threat Intelligence; \textbf{TAXII} \`e il protocollo HTTPS/REST per trasportare STIX.
+    \item \textbf{Ciclo Threat Hunting}: 1) Ipotesi (\textit{Assume Breach}) $\rightarrow$ 2) Investigazione (SIEM/EDR/LFO) $\rightarrow$ 3) Scoperta nuovi pattern/TTPs $\rightarrow$ 4) Automazione in nuove regole di detection.
+    \item \textbf{Email Security}: \textbf{SPF} (IP autorizzati nel record TXT), \textbf{DKIM} (firma crittografica degli header/body), \textbf{DMARC} (allineamento + policy \texttt{p=none/quarantine/reject}).
+\end{itemize}
+
+\trapbox{Un SIEM raccoglie e correla i log ma \textbf{non blocca} autonomamente il traffico senza integrazione SOAR/EDR/IPS. Per contenere query C2 DNS identificando tutti gli host infetti senza causare DoS, usa il \textbf{DNS Sinkholing} anzich\'e bloccare la porta UDP 53.}
+
+% ==================== DOMAIN 2 ====================
+\section{Dominio 2 --- Vulnerability Management (30\%)}
+
+\subsection{Tecniche di Scansione e Vincoli Operativi}
+
+\begin{tabularx}{\linewidth}{>{\bfseries}l X X}
+    \toprule
+    Modalit\`a & Caratteristiche & Caso d'Uso Ideale \\
+    \midrule
+    Credentialed & Accesso autenticato (SSH, WMI, SNMPv3) al database pacchetti locale. & Massima accuratezza; elimina falsi positivi da backported patches Linux. \\
+    Non-Credentialed & Probe di rete esterni e banner grabbing senza credenziali. & Vista dell'attaccante esterno; rapido ma soggetto a falsi positivi. \\
+    Agent-Based & Agente leggero sull'host che invia telemetria periodica. & Laptop remoti, endpoint intermittenti, workload cloud effimeri. \\
+    Passive Scanning & Ascolto traffico via SPAN/TAP senza inviare pacchetti attivi. & Ambienti fragili \textbf{OT/ICS/SCADA} e dispositivi medicali. \\
+    \bottomrule
+\end{tabularx}
+
+\subsection{CVSS v3.1 e Novit\`a CVSS v4.0}
+Vettore base CVSS v3.1: \texttt{AV} (Network/Adjacent/Local/Physical), \texttt{AC} (Low/High), \texttt{PR} (None/Low/High), \texttt{UI} (None/Required), \texttt{S} (Unchanged/Changed), \texttt{C/I/A} (High/Low/None).
+\begin{itemize}[leftmargin=1.4em]
+    \item \textbf{Scala Severit\`a}: None (0.0), Low (0.1--3.9), Medium (4.0--6.9), High (7.0--8.9), \textbf{Critical (9.0--10.0)}.
+    \item \textbf{Vettori di riferimento}: \texttt{AV:N/AC:L/PR:N/UI:N/S:U/C:H/I:H/A:H} = \textbf{9.8}; con \texttt{S:C} = \textbf{10.0}; Reflected XSS (\texttt{AV:N/AC:L/PR:N/UI:R/S:C/C:L/I:L/A:N}) = \textbf{6.1}.
+    \item \textbf{CVSS v4.0}: Separa l'impatto tra \textit{Vulnerable System} (\texttt{VC/VI/VA}) e \textit{Subsequent System} (\texttt{SC/SI/SA}), introduce \texttt{AT} (\textit{Attack Requirements}) e metriche supplementari (\textit{Safety, Automatable, Recovery}).
+    \item \textbf{Risk-Based Prioritization}: Non basarsi mai solo sul CVSS Base! Combinare \textbf{Asset Criticality/Exposure} (Internet-facing vs Air-gapped), \textbf{CISA KEV} (sfruttata attivamente) ed \textbf{EPSS} (probabilit\`a di exploit a 30 giorni).
+\end{itemize}
+
+\subsection{Application Security (SAST, DAST, IAST, SCA) e Mitigazioni}
+\begin{itemize}[leftmargin=1.4em]
+    \item \textbf{SAST}: White-box su codice sorgente (CI/Coding). \textbf{DAST}: Black-box sull'app in esecuzione (Staging). \textbf{IAST}: Gray-box con agente runtime. \textbf{SCA}: Dipendenze open-source di terze parti e generazione \textbf{SBOM}.
+    \item \textbf{Difese chiave}: SQLi $\rightarrow$ \textit{Parameterized Queries}; XSS $\rightarrow$ \textit{Output Encoding + CSP + HttpOnly}; CSRF $\rightarrow$ \textit{Anti-CSRF Token + SameSite}; SSRF su cloud $\rightarrow$ \textit{IMDSv2 + URL Allowlist}.
+    \item \textbf{Compensating Controls}: Virtual patching (WAF/IPS), segmentazione ACL, disabilitazione feature vulnerabili quando il patching immediato non \`e possibile.
+\end{itemize}
+
+\trapbox{Un analista SOC \textbf{non pu\`o mai} approvare autonomamente la \textbf{Risk Acceptance}. Pu\`o proporre remediation o compensating controls, ma l'accettazione formale del rischio residuo spetta esclusivamente al \textbf{Senior Management / Business Risk Owner}.}
+
+% ==================== DOMAIN 3 ====================
+\section{Dominio 3 --- Incident Response and Management (20\%)}
+
+\subsection{NIST SP 800-61: Le 4 Fasi}
+\begin{enumerate}[leftmargin=1.6em]
+    \item \textbf{Preparation}: IRP, CSIRT, Playbook, Jump Bag forense, backup offline, centralizzazione log, NTP, Tabletop Exercises, canali Out-of-Band.
+    \item \textbf{Detection \& Analysis}: Validazione alert, scoping (host/account coinvolti), raccolta IoC, prioritizzazione e timeline UTC.
+    \item \textbf{Containment, Eradication \& Recovery}:
+    \begin{itemize}
+        \item \textit{Containment}: Isolamento EDR, VLAN quarantena, revoca credenziali/token, blocco C2.
+        \item \textit{Eradication}: Rimozione malware/persistenza, patching root cause, \textbf{re-imaging da Golden Image}.
+        \item \textit{Recovery}: Ripristino da backup verificati, validazione e monitoraggio rafforzato.
+    \end{itemize}
+    \item \textbf{Post-Incident Activity}: Riunione \textit{Lessons Learned} (blameless), Root Cause Analysis (RCA), aggiornamento regole SIEM/EDR/WAF e report finale.
+\end{enumerate}
+
+\subsection{Digital Forensics, Order of Volatility e Triage}
+\begin{itemize}[leftmargin=1.4em]
+    \item \textbf{Order of Volatility (RFC 3227)}: 1) Registri/Cache CPU $\rightarrow$ 2) \textbf{RAM} $\rightarrow$ 3) Swap/Temp $\rightarrow$ 4) Dischi locali $\rightarrow$ 5) Log remoti $\rightarrow$ 6) Configurazioni fisiche $\rightarrow$ 7) Backup offline.
+    \item \textbf{Chain of Custody \& Legal Hold}: Documentare ogni passaggio di custodia con timestamp UTC e hash \textbf{SHA-256}; lavorare sempre su copie forensi acquisite con Write Blocker.
+    \item \textbf{Anomalie Processi Windows}: \texttt{w3wp.exe} o \texttt{winword.exe} che lanciano \texttt{cmd.exe}/\texttt{powershell.exe}; \texttt{svchost.exe} con parent diverso da \texttt{services.exe}.
+    \item \textbf{Cloud/Container IR}: Revocare chiavi IAM, applicare Security Group / NetworkPolicy deny-all e creare snapshot prima di terminare istanze o pod.
+\end{itemize}
+
+\trapbox{In presenza di malware in memoria (fileless) o di un Legal Hold attivo, \textbf{non spegnere mai} il server staccando la corrente: isola l'host dalla rete e acquisisci prima il dump della \textbf{RAM}.}
+
+% ==================== DOMAIN 4 ====================
+\section{Dominio 4 --- Reporting and Communication (17\%)}
+
+\subsection{Metriche SOC, KPI vs KRI e Compliance}
+
+\begin{tabularx}{\linewidth}{>{\bfseries}l X}
+    \toprule
+    Metrica / Concetto & Significato e Impatto Operativo \\
+    \midrule
+    KPI & \textit{Key Performance Indicator}: misura l'efficienza operativa (es. MTTD, MTTR, \% patch in SLA). \\
+    KRI & \textit{Key Risk Indicator}: segnala l'esposizione al rischio (es. CVE critiche Internet-facing $>30$gg). \\
+    MTTD / Dwell Time & Tempo medio tra compromissione e rilevamento; migliorabile con EDR, UEBA e Threat Hunting. \\
+    MTTC / MTTR & Tempo medio di contenimento (MTTC) e ripristino completo (MTTR); riducibili con SOAR e backup. \\
+    Executive Report & Linguaggio di business: impatto finanziario/reputazionale, trend rischio, costi/benefici (no log grezzi). \\
+    Technical Report & Azionabile per IT/SOC: hostname, IP, CVE, CVSS, IoC, step di patching e criteri di verifica. \\
+    GDPR / PCI-DSS & GDPR: notifica data breach entro \textbf{72 ore}. PCI-DSS: scansioni trimestrali interne ed esterne (ASV). \\
+    \bottomrule
+\end{tabularx}
+
+\trapbox{Se l'attaccante ha compromesso Active Directory o il server email aziendale, coordina la risposta esclusivamente tramite canali \textbf{Out-of-Band (OOB)} pre-approvati. Per sospetti Insider Threat, coinvolgi \textbf{HR e Legal} senza allertare il dipendente.}
+
+% ==================== DOMAIN 5 / CHEAT SHEET ====================
+\section{Cheat Sheet Operativo: Log, Event ID, YARA, Sigma, KQL e SPL}
+
+\subsection{Windows Security \& Sysmon Event IDs Essenziali}
+
+\begin{tabularx}{\linewidth}{>{\bfseries}c >{\bfseries}l X}
+    \toprule
+    Event ID & Sorgente & Significato in Analisi SOC \\
+    \midrule
+    4624 / 4625 & Security & Logon riuscito / fallito (Type 3=Network, 10=RDP). Cruciale per Brute Force vs Password Spraying. \\
+    4672 / 4688 & Security & Assegnazione privilegi speciali / Creazione processo (con Command Line logging). \\
+    4720 / 4732 & Security & Creazione nuovo account utente / Aggiunta a gruppo locale privilegiato. \\
+    7045 / 4104 & System / PS & Nuovo servizio installato (es. PsExec) / PowerShell Script Block de-offuscato. \\
+    1 / 3 / 11 & Sysmon & Process Create (Parent/Child+Hash) / Network Connection / File Create. \\
+    13 / 22 & Sysmon & Modifica chiave Registro (persistenza Run) / Query DNS associata al processo. \\
+    \bottomrule
+\end{tabularx}
+
+\subsection{Comandi CLI, Regex e Query SIEM Chiave}
+\begin{itemize}[leftmargin=1.4em]
+    \item \textbf{HTTP Status Codes}: \texttt{200} (OK/possibile exploit riuscito), \texttt{401/403} (auth/permessi negati), \texttt{404} (directory fuzzing), \texttt{500} (errore server/SQLi).
+    \item \textbf{Nmap \& Tshark}: \texttt{nmap -sS -sV --script vuln <target>}; \texttt{tshark -r cap.pcap -q -z conv,ip}; \texttt{tshark -r cap.pcap -Y "http.request.method == POST"}.
+    \item \textbf{Volatility 3}: \texttt{vol -f mem.dmp windows.pstree}, \texttt{windows.malfind}, \texttt{windows.netscan}, \texttt{windows.cmdline}.
+    \item \textbf{Regex utili}: IPv4 \texttt{([0-9]\{1,3\}\textbackslash.)\{3\}[0-9]\{1,3\}}; SHA-256 \texttt{[a-fA-F0-9]\{64\}}.
+    \item \textbf{YARA vs Sigma}: \textbf{YARA} identifica file/malware (sezioni \texttt{meta}, \texttt{strings}, \texttt{condition}); \textbf{Sigma} \`e YAML vendor-agnostic per regole di detection su log convertibili in SPL/KQL.
+    \item \textbf{Splunk SPL (Password Spraying)}: \texttt{index=win EventCode=4625 | stats dc(user) as u, count by src\_ip | where u >= 10}
+    \item \textbf{Sentinel KQL (Password Spraying)}: \texttt{SecurityEvent | where EventID == 4625 | summarize u=dcount(TargetUserName), c=count() by IpAddress | where u >= 10}
+\end{itemize}
+
+% ==================== CHECKLIST PRE-ESAME ====================
+\section{Checklist Pre-Esame CS0-003}
+\begin{itemize}[label=$\square$, leftmargin=1.6em]
+    \item So leggere un vettore \textbf{CVSS v3.1} a colpo d'occhio e combinare CVSS + \textbf{CISA KEV} + \textbf{EPSS} + esposizione asset.
+    \item Distinguo immediatamente \textbf{Brute Force} da \textbf{Password Spraying} nei log Windows/Linux e in SPL/KQL.
+    \item Conosco la differenza tra \textbf{Credentialed}, \textbf{Non-Credentialed}, \textbf{Agent} e \textbf{Passive Scanning} (OT/ICS).
+    \item Conosco le 4 fasi \textbf{NIST SP 800-61}, l'\textbf{Order of Volatility} e il ruolo di \textbf{Chain of Custody} e \textbf{Legal Hold}.
+    \item Distinguo chiaramente \textbf{SIEM, EDR, XDR, NDR, SOAR, UEBA} e i protocolli \textbf{STIX/TAXII} e \textbf{SPF/DKIM/DMARC}.
+    \item Riconosco pattern di \textbf{SQLi, XSS, CSRF, SSRF, Directory Traversal, DNS Tunneling e Webshell} nei log.
+    \item Ho completato i 3 laboratori pratici e ottenuto almeno 17/20 nel Mock Exam cronometrato.
+\end{itemize}
+
+\end{document}

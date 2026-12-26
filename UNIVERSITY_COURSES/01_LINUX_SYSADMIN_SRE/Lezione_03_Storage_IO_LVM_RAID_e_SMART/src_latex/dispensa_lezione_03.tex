@@ -1,0 +1,124 @@
+\documentclass[11pt,a4paper]{article}
+\usepackage[utf8]{inputenc}\usepackage[T1]{fontenc}\usepackage[italian]{babel}
+\usepackage{lmodern}\usepackage[margin=2.1cm, headheight=15pt]{geometry}
+\usepackage{xcolor}\usepackage[most]{tcolorbox}\usepackage{listings}
+\usepackage{fancyhdr}\usepackage{hyperref}\usepackage{booktabs}\usepackage{tabularx}
+\usepackage{enumitem}\usepackage{amsmath}\usepackage{tikz}
+\usetikzlibrary{arrows.meta, positioning}
+
+\definecolor{navy}{HTML}{0F172A}\definecolor{academicblue}{HTML}{1D4ED8}
+\definecolor{tealaccent}{HTML}{0F766E}\definecolor{warmorange}{HTML}{C2410C}
+\definecolor{dangerred}{HTML}{B91C1C}\definecolor{slate}{HTML}{334155}
+\definecolor{codebg}{HTML}{F8FAFC}\definecolor{bluebg}{HTML}{EFF6FF}
+\definecolor{tealbg}{HTML}{F0FDFA}\definecolor{warnbg}{HTML}{FFF7ED}\definecolor{redbg}{HTML}{FEF2F2}
+
+\hypersetup{colorlinks=true, linkcolor=academicblue, urlcolor=tealaccent, pdftitle={Lezione 03 - Storage IO Stack, Filesystem, fstab, LVM, RAID e SMART}}
+\lstset{basicstyle=\ttfamily\small, backgroundcolor=\color{codebg}, frame=single, rulecolor=\color{slate!30}, breaklines=true, columns=fullflexible, keepspaces=true}
+
+\pagestyle{fancy}\fancyhf{}
+\fancyhead[L]{\textcolor{slate}{\small\textbf{Corso 01: Linux SysAdmin \& SRE --- Lezione 03}}}
+\fancyhead[R]{\textcolor{slate}{\small Storage I/O Stack, LVM, RAID \& SMART}}
+\fancyfoot[C]{\textcolor{slate}{\small Pagina \thepage}}
+\renewcommand{\headrulewidth}{0.4pt}
+
+\newtcolorbox{defbox}[1]{colback=bluebg, colframe=academicblue, fonttitle=\bfseries, title={Definizione Formale: #1}, arc=3pt, boxrule=0.8pt, breakable}
+\newtcolorbox{trapbox}[1]{colback=redbg, colframe=dangerred, fonttitle=\bfseries, title={Trappola di Produzione \& Esame: #1}, arc=3pt, boxrule=0.8pt, breakable}
+\newtcolorbox{exambox}[1]{colback=warnbg, colframe=warmorange, fonttitle=\bfseries, title={Quesito d'Esame #1}, arc=3pt, boxrule=0.8pt, breakable}
+
+\setlength{\parskip}{0.55em}\setlength{\parindent}{0pt}
+\setlist[itemize]{leftmargin=1.4em, itemsep=2pt, topsep=3pt}
+
+\begin{document}
+
+\begin{tcolorbox}[colback=navy, colframe=navy, coltext=white, arc=4pt, boxrule=0pt, top=12pt, bottom=12pt, left=14pt, right=14pt]
+    {\small\texttt{ACCADEMIA LEARN --- CORSO DI SISTEMI OPERATIVI \& AMMINISTRAZIONE LINUX / SRE}}\\[0.3cm]
+    {\LARGE\bfseries Lezione 03: Storage I/O Stack, Filesystem Internals,\\ \texttt{/etc/fstab}, LVM Avanzato, RAID \texttt{mdadm} \& Salute Dischi (SMART)}\\[0.3cm]
+    {\small\textcolor{cyan!70!white}{Allineata a: \texttt{06\_LINUX\_SYSADMIN (Mod. 02)} $\bullet$ \texttt{RHCSA (EX200)} $\bullet$ \texttt{LFCS}}}
+\end{tcolorbox}
+
+\begin{tcolorbox}[colback=codebg, colframe=slate!40, arc=3pt, boxrule=0.6pt]
+\textbf{Scheda Didattica:} Durata 2h teoria + 1h pratica con loop devices (\texttt{losetup}).\\
+\textbf{Letture in \texttt{BOOKS\_FREE\_PDF/}:} \emph{OSTEP} (\texttt{17\_file-disks.pdf}, \texttt{23\_file-raid.pdf}, \texttt{43\_file-journaling.pdf}, \texttt{51\_file-ssd.pdf}).
+\end{tcolorbox}
+
+\tableofcontents
+\vspace{0.3cm}
+
+\section{Il Linux Storage I/O Stack (Dalla Syscall al Disco Fisico)}
+
+Ogni operazione di scrittura o lettura attraversa 6 livelli nel kernel: \textbf{App (\texttt{write}/\texttt{fsync}/\texttt{O\_DIRECT}/\texttt{io\_uring}) $\to$ VFS \& Page Cache $\to$ Filesystem (\texttt{ext4}/\texttt{XFS}/\texttt{Btrfs}) $\to$ Block Layer \texttt{blk-mq} (I/O Scheduler) $\to$ Device Mapper (LVM/LUKS/RAID) $\to$ Driver NVMe/SCSI/VirtIO}.
+\begin{itemize}
+    \item \textbf{Buffered I/O vs \texttt{fsync()} vs \texttt{O\_DIRECT}:} di default \texttt{write()} scrive in Page Cache (RAM) e ritorna subito; i database chiamano \texttt{fsync()} per forzare il flush fisico su disco (WAL commit) o aprono i file con \texttt{O\_DIRECT} per evitare doppia cache in RAM.
+    \item \textbf{I/O Scheduler (\texttt{/sys/block/<dev>/queue/scheduler}):} \texttt{none} su NVMe e dischi cloud (code hardware parallele); \texttt{mq-deadline} su SATA SSD; \texttt{bfq} su HDD meccanici.
+\end{itemize}
+
+\section{Esaurimento Inode, GPT vs MBR e Confronto Filesystem}
+
+\begin{trapbox}{``No space left on device'' con 50\% di Disco Libero (\texttt{df -i})}
+Su \texttt{ext4} il numero di inode \`e fisso alla creazione. Milioni di file minuscoli in \texttt{/var/spool} o \texttt{/tmp} portano \texttt{df -i} al 100\% bloccando il server! Trova la directory colpevole con:\\
+\texttt{sudo find /var -xdev -printf '\%h\textbackslash n' | sort | uniq -c | sort -rn | head -n 15}\\
+e cancella senza \texttt{Argument list too long} tramite \texttt{sudo find /path -type f -delete}.
+\end{trapbox}
+
+\begin{tabularx}{\textwidth}{l X X}
+\toprule
+\textbf{Filesystem} & \textbf{Punti di Forza} & \textbf{Limiti Critici} \\
+\midrule
+\textbf{\texttt{ext4}} & Maturo, extents, grow online (\texttt{resize2fs}) e shrink offline. & Inode fissi; 5\% riservato a \texttt{root} (\texttt{tune2fs -m 1} sui dischi dati!). \\
+\textbf{\texttt{XFS}} & Default RHEL/Rocky; inode dinamici; top su file grandi e DB. & \textbf{NON pu\`o mai essere ridotto (shrink)!} Solo \texttt{xfs\_growfs}. \\
+\textbf{\texttt{Btrfs}} & CoW, snapshot, compressione \texttt{zstd}, checksum anti-bitrot. & Disabilita CoW (\texttt{chattr +C}) su DB/VM; evita RAID 5/6. \\
+\textbf{\texttt{OpenZFS}} & Pool + RAID-Z + checksum + auto-healing + \texttt{zfs send/recv}. & Licenza CDDL (out-of-tree); richiede buona RAM (ARC). \\
+\bottomrule
+\end{tabularx}
+
+\begin{itemize}
+    \item \textbf{GPT vs MBR:} GPT supera il limite 2 TB di MBR, supporta 128 partizioni native, checksum CRC32 e backup della tabella in fondo al disco. Allineare sempre a 1 MiB (settori 4K). Su SSD abilita \texttt{sudo systemctl enable --now fstrim.timer}.
+    \item \textbf{\texttt{/etc/fstab} a prova di boot:} usa sempre \texttt{UUID=}, aggiungi \texttt{noatime,nofail} (e \texttt{\_netdev,nofail} su NFS/CIFS) e valida \textbf{sempre} prima di riavviare con \texttt{sudo findmnt --verify \&\& sudo mount -a}.
+\end{itemize}
+
+\section{LVM Avanzato: Resize Online, Thin Provisioning, Snapshot \& Recovery}
+
+LVM disaccoppia storage fisico e filesystem tramite 3 strati: \textbf{PV} (\texttt{pvcreate}) $\to$ \textbf{VG} (\texttt{vgcreate}/\texttt{vgextend}) $\to$ \textbf{LV} (\texttt{lvcreate}/\texttt{lvextend}).
+\begin{lstlisting}[language=bash]
+# 1. Espansione a caldo LV + Filesystem in un comando (-r = --resizefs):
+sudo pvcreate /dev/sdc && sudo vgextend vg_data /dev/sdc
+sudo lvextend -r -L +50G /dev/vg_data/lv_postgres
+
+# 2. Snapshot LVM consistente (congelando il FS per 1 secondo):
+sudo fsfreeze -f /mnt/data
+sudo lvcreate -s -L 5G -n snap_bkp /dev/vg_data/lv_data
+sudo fsfreeze -u /mnt/data
+sudo mount -o ro,nouuid /dev/vg_data/snap_bkp /mnt/snap   # nouuid obbligatorio su XFS!
+
+# 3. Migrazione dati fuori da un disco vecchio A CALDO & Recovery metadata:
+sudo pvmove /dev/sdb /dev/sdd && sudo vgreduce vg_data /dev/sdb
+sudo vgcfgrestore --list vg_data
+\end{lstlisting}
+
+\section{RAID \texttt{mdadm}, SMART/NVMe \& Swap/\texttt{zram}}
+
+\begin{itemize}
+    \item \textbf{RAID:} RAID 1 (mirror, 50\% cap.), RAID 5 (1 guasto, rischioso su HDD $>4$ TB per URE durante rebuild), RAID 6 (2 guasti), \textbf{RAID 10} (scelta aurea per DB/VM). \textbf{Ricorda: RAID non \`e un backup!}
+    \item \textbf{SMART/NVMe:} in \texttt{sudo smartctl -A /dev/sda} controlla \texttt{Reallocated\_Sector\_Ct}, \texttt{Current\_Pending\_Sector} e \texttt{Offline\_Uncorrectable} ($>0$ = sostituisci disco!). Su NVMe usa \texttt{sudo nvme smart-log /dev/nvme0n1}.
+    \item \textbf{Swapfile \& \texttt{zram}:} crea swapfile con \texttt{fallocate -l 4G /swapfile \&\& chmod 600 /swapfile \&\& mkswap /swapfile \&\& swapon /swapfile}; \texttt{zram} crea swap compresso in RAM 100$\times$ pi\`u veloce.
+\end{itemize}
+
+\section{4 Quesiti d'Esame Universitario (con Soluzione)}
+
+\begin{exambox}{1 --- Perch\'e non usare mai \texttt{/dev/sdb1} in \texttt{/etc/fstab}?}
+\textbf{Soluzione:} L'ordine di enumerazione dei controller/dischi al boot pu\`o cambiare facendo diventare \texttt{/dev/sdb1} un altro disco. Si usa sempre \texttt{UUID=} (ottenuto con \texttt{blkid}) o path LVM \texttt{/dev/mapper/...} + opzione \texttt{nofail} sui dischi dati.
+\end{exambox}
+
+\begin{exambox}{2 --- Si pu\`o ridurre (shrink) una partizione XFS da 200 GB a 100 GB?}
+\textbf{Soluzione:} \textbf{No.} XFS supporta solo l'espansione online (\texttt{xfs\_growfs}). Per ridurre un volume XFS occorre fare backup, ricreare il LV pi\`u piccolo, riformattare XFS e ripristinare i dati.
+\end{exambox}
+
+\begin{exambox}{3 --- Perch\'e serve l'opzione \texttt{nouuid} quando monti uno snapshot LVM di un volume XFS?}
+\textbf{Soluzione:} Lo snapshot contiene una copia bit-a-bit dello stesso UUID del volume originale ancora montato: XFS rifiuta di montare due filesystem con UUID identico se non si passa \texttt{-o ro,nouuid}.
+\end{exambox}
+
+\begin{exambox}{4 --- Qual \`e il rischio principale del Thin Provisioning LVM se non configurato bene?}
+\textbf{Soluzione:} Se il thin pool raggiunge il 100\% di occupazione fisica, tutti i LV sovra-allocati al suo interno vanno in I/O error. Va sempre configurato \texttt{thin\_pool\_autoextend\_threshold = 80} in \texttt{/etc/lvm/lvm.conf} e monitorato lo spazio del VG.
+\end{exambox}
+
+\end{document}

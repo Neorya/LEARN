@@ -1,0 +1,419 @@
+\documentclass[11pt,a4paper]{report}
+
+\usepackage[T1]{fontenc}
+\usepackage{lmodern}
+\usepackage[margin=2.2cm]{geometry}
+\usepackage{xcolor}
+\usepackage{tcolorbox}
+\usepackage{fancyhdr}
+\usepackage{array}
+\usepackage{listings}
+\usepackage[hidelinks]{hyperref}
+
+% Palette colori professionale
+\definecolor{PrimaryBlue}{RGB}{20, 65, 115}
+\definecolor{AccentRed}{RGB}{175, 35, 35}
+\definecolor{SoftGray}{RGB}{245, 247, 250}
+\definecolor{CodeBg}{RGB}{246, 248, 250}
+\definecolor{CodeBorder}{RGB}{210, 218, 226}
+
+% Configurazione header e footer
+\pagestyle{fancy}
+\fancyhf{}
+\fancyhead[L]{\small\color{PrimaryBlue}\textbf{CompTIA Linux+ (XK0-005)} -- Guida di Studio Completa}
+\fancyhead[R]{\small\nouppercase{\leftmark}}
+\fancyfoot[C]{\small Pagina \thepage}
+\renewcommand{\headrulewidth}{0.4pt}
+
+% Configurazione listings
+\lstset{
+  backgroundcolor=\color{CodeBg},
+  frame=single,
+  rulecolor=\color{CodeBorder},
+  basicstyle=\ttfamily\footnotesize,
+  breaklines=true,
+  columns=fullflexible,
+  keepspaces=true,
+  showstringspaces=false,
+  tabsize=2,
+  xleftmargin=4pt,
+  xrightmargin=4pt
+}
+
+% Box personalizzati con tcolorbox
+\newtcolorbox{examtrap}[1][Trappola d'Esame XK0-005]{
+  colback=red!4!white,
+  colframe=AccentRed,
+  fonttitle=\bfseries,
+  title=#1
+}
+
+\newtcolorbox{keynote}[1][Concetto Chiave]{
+  colback=blue!4!white,
+  colframe=PrimaryBlue,
+  fonttitle=\bfseries,
+  title=#1
+}
+
+\renewcommand{\arraystretch}{1.25}
+\setlength{\parindent}{0pt}
+\setlength{\parskip}{6pt}
+
+\begin{document}
+
+% =========================================================================
+% FRONTESPIZIO
+% =========================================================================
+\begin{titlepage}
+  \centering
+  \vspace*{1.5cm}
+  {\color{PrimaryBlue}\rule{\linewidth}{2pt}}\\[0.6cm]
+  {\Huge\bfseries\color{PrimaryBlue} CompTIA Linux+ (XK0-005)}\\[0.35cm]
+  {\Large\bfseries Manuale Completo e Guida di Studio Intensiva}\\[0.5cm]
+  {\color{PrimaryBlue}\rule{\linewidth}{1pt}}\\[1.5cm]
+
+  \begin{tcolorbox}[colback=SoftGray, colframe=PrimaryBlue, width=0.92\textwidth, title=\textbf{Blueprint Ufficiale Esame XK0-005}]
+    \begin{tabular}{@{}p{4.8cm}p{9.2cm}@{}}
+      \textbf{Codice Esame:} & \texttt{XK0-005} (Vendor-Neutral: RHEL/Rocky, Debian/Ubuntu, SUSE) \\
+      \textbf{Durata:} & 90 minuti \\
+      \textbf{Numero Domande:} & Massimo 90 (Multiple-Choice + Performance-Based Questions PBQ) \\
+      \textbf{Passing Score:} & \textbf{720 / 900} \\
+      \textbf{Validit\`a:} & 3 anni (rinnovabile tramite CompTIA CE) \\
+      \textbf{Domini Ufficiali:} & 1.0 System Management (\textbf{32\%}) \quad|\quad 2.0 Security (\textbf{21\%}) \\
+                                & 3.0 Scripting, Containers \& Automation (\textbf{19\%}) \quad|\quad 4.0 Troubleshooting (\textbf{28\%}) \\
+    \end{tabular}
+  \end{tcolorbox}
+
+  \vfill
+  {\large Percorso Autosufficiente di Preparazione Tecnica}\\
+  {\normalsize Architettura, Comandi Esatti, File di Configurazione, Matrici di Troubleshooting e Trappole d'Esame}
+  \vspace*{1cm}
+\end{titlepage}
+
+\tableofcontents
+\clearpage
+
+% =========================================================================
+% CAPITOLO 1: DOMINIO 1.0 - SYSTEM MANAGEMENT (32%)
+% =========================================================================
+\chapter{Dominio 1.0: System Management (32\%)}
+
+Il Dominio 1.0 rappresenta il 32\% dell'esame XK0-005 e copre l'intera gestione operativa del sistema operativo Linux: FHS, boot process, storage locale e di rete, kernel modules, networking multi-distribuzione, package management, processi, \texttt{systemd} e backup.
+
+\section{Filesystem Hierarchy Standard (FHS) e Link}
+\begin{tabular}{|>{\ttfamily}p{2.2cm}|p{12.8cm}|}
+\hline
+\textbf{Directory} & \textbf{Ruolo e Dettagli Chiave d'Esame} \\
+\hline
+/boot & Kernel (\texttt{vmlinuz-*}), \texttt{initramfs}, GRUB2; \texttt{/boot/efi} (FAT32 ESP) su UEFI. \\
+/etc & File di configurazione statici host-specific (\texttt{fstab}, \texttt{passwd}, \texttt{hosts}, \texttt{sysctl.d}). \\
+/var & Dati variabili persistenti: \texttt{/var/log}, \texttt{/var/spool}, database, cache. \\
+/usr & Risorse read-only condivisibili (\texttt{/usr/bin}, \texttt{/usr/sbin}, \texttt{/usr/lib}); UsrMerge moderno. \\
+/run & Dati volatili di runtime in \texttt{tmpfs} dall'ultimo boot (PID, socket, lock). \\
+/proc & Pseudo-filesystem in RAM (\texttt{procfs}): processi (\texttt{/proc/<PID>/}), tuning (\texttt{/proc/sys/}). \\
+/sys & Pseudo-filesystem (\texttt{sysfs}): oggetti kernel, bus, driver e hardware per \texttt{udev}. \\
+/tmp & File temporanei con sticky bit (\texttt{1777}); \texttt{/opt} software terze parti; \texttt{/srv} dati serviti. \\
+\hline
+\end{tabular}
+
+\textbf{Hard Link vs Symbolic Link}:
+\begin{itemize}
+  \item \textbf{Hard Link} (\texttt{ln src dst}): condivide lo stesso \textbf{inode}, NON attraversa filesystem diversi, NON pu\`o puntare a directory. I dati sopravvivono finch\'e \texttt{link count > 0}.
+  \item \textbf{Soft/Symbolic Link} (\texttt{ln -s src dst}): ha un proprio inode di tipo \texttt{l}, pu\`o attraversare filesystem e puntare a directory; se il target viene cancellato diventa \textit{dangling/broken}.
+\end{itemize}
+
+\section{Boot Process: BIOS/UEFI, GRUB2, Initramfs e Systemd}
+Sequenza completa di avvio:
+\begin{enumerate}
+  \item \textbf{Firmware (BIOS/POST o UEFI)}: Legacy BIOS legge i primi 512 byte del disco (MBR, limite 2 TiB); UEFI legge la partizione ESP FAT32 (\texttt{/boot/efi}) su disco GPT (oltre 2 TiB, fino a 128 partizioni) gestibile con \texttt{efibootmgr -v}.
+  \item \textbf{GRUB2}: si configura in \texttt{/etc/default/grub} e si rigenera con \texttt{update-grub} (Debian/Ubuntu) oppure \texttt{grub2-mkconfig -o /boot/grub2/grub.cfg} (RHEL/Rocky).
+  \item \textbf{Kernel + Initramfs}: l'initramfs carica i driver LVM/RAID/LUKS/NVMe per montare la root reale. Rigenerazione: \texttt{dracut -f} (RHEL) o \texttt{update-initramfs -u} (Debian/Ubuntu).
+  \item \textbf{PID 1 (\texttt{systemd})}: esegue \texttt{switch\_root} e raggiunge il \texttt{default.target} (\texttt{multi-user.target} o \texttt{graphical.target}). Parametri di recovery GRUB: \texttt{systemd.unit=rescue.target}, \texttt{systemd.unit=emergency.target}, \texttt{rd.break} (RHEL).
+\end{enumerate}
+
+\section{Storage: LVM2, RAID, Filesystem, \texttt{/etc/fstab}, NFS/SMB e Multipath}
+\begin{lstlisting}[language=bash, caption=Workflow LVM2 + Espansione Online e Software RAID mdadm]
+# 1. Creazione PV -> VG -> LV e formattazione XFS
+pvcreate /dev/sdb /dev/sdc
+vgcreate vg_data /dev/sdb /dev/sdc
+lvcreate -L 20G -n lv_app vg_data
+mkfs.xfs /dev/vg_data/lv_app
+
+# 2. Espansione a caldo (con -r ridimensiona automaticamente ext4 o XFS!)
+vgextend vg_data /dev/sdd
+lvextend -r -L +10G /dev/vg_data/lv_app
+# Senza -r: resize2fs /dev/vg_data/lv_app (ext4) | xfs_growfs /mnt/app (XFS)
+
+# 3. Software RAID 5 con 3 dischi + 1 hot spare
+mdadm --create /dev/md0 --level=5 --raid-devices=3 /dev/sde /dev/sdf /dev/sdg --spare-devices=1 /dev/sdh
+cat /proc/mdstat
+\end{lstlisting}
+
+\textbf{Regole d'oro per \texttt{/etc/fstab}}: 6 colonne (\texttt{UUID/Device}, \texttt{MountPoint}, \texttt{FSType}, \texttt{Options}, \texttt{dump}, \texttt{fsck\_pass}). Usare sempre \texttt{\_netdev} per NFS/CIFS/iSCSI e \texttt{nofail} per evitare il blocco del boot in \texttt{emergency.target}. Testare sempre con \texttt{systemctl daemon-reload \&\& mount -a}. Per LUN SAN ridondanti: \texttt{multipathd} espone \texttt{/dev/mapper/mpatha} (verifica: \texttt{multipath -ll}).
+
+\section{Kernel Modules, Networking, Package Management e Systemd}
+\begin{itemize}
+  \item \textbf{Moduli Kernel}: \texttt{lsmod}, \texttt{modinfo}, \texttt{modprobe <mod>} (risolve dipendenze; preferito a \texttt{insmod}), \texttt{modprobe -r}. Blacklist completa in \texttt{/etc/modprobe.d/*.conf}: \texttt{blacklist <mod>} + \texttt{install <mod> /bin/true}. Tuning runtime/persistente: \texttt{sysctl -w} e \texttt{/etc/sysctl.d/*.conf} + \texttt{sysctl --system}.
+  \item \textbf{Stack di Rete}: \texttt{iproute2} (\texttt{ip a}, \texttt{ip r}, \texttt{ip neigh}, \texttt{ss -tulnp}); \textbf{NetworkManager} (\texttt{nmcli con add/mod/up}, bonding \texttt{mode=802.3ad} LACP, VLAN 802.1Q); \textbf{Netplan} (\texttt{/etc/netplan/*.yaml}, \texttt{netplan try/apply}); \textbf{systemd-networkd} (\texttt{/etc/systemd/network/*.network}).
+  \item \textbf{Package Management}: \texttt{apt}/\texttt{dpkg} (\texttt{dpkg -S <file>}, \texttt{dpkg -L <pkg>}), \texttt{dnf}/\texttt{rpm} (\texttt{rpm -qf <file>}, \texttt{dnf provides}, \texttt{rpm -Va}), \texttt{zypper}; universali: Snap, Flatpak, AppImage.
+  \item \textbf{Systemd e Backup}: priorita unit: \texttt{/etc/systemd/system} > \texttt{/run/systemd/system} > \texttt{/usr/lib/systemd/system}. Usare \texttt{systemctl daemon-reload}, \texttt{systemctl edit}, \texttt{systemctl mask}. Backup: \texttt{tar --acls --xattrs --selinux -czpf}, \texttt{rsync -avzHAX --delete}, \texttt{dd}.
+\end{itemize}
+
+\begin{examtrap}[Trappole d'Esame -- Dominio 1.0]
+  \begin{enumerate}
+    \item \texttt{xfs\_growfs} richiede il \textbf{mount point} (non il device) e \textbf{XFS non supporta lo shrink}.
+    \item \texttt{systemctl mask} impedisce qualsiasi avvio (manuale, al boot o come dipendenza); \texttt{disable} impedisce solo l'avvio automatico al boot.
+    \item Valori \texttt{nice}: da \texttt{-20} (massima priorit\`a, solo \texttt{root}) a \texttt{+19} (minima priorit\`a).
+    \item \texttt{rsync -av /src/ /dst/} copia il \textit{contenuto} di \texttt{src}; senza trailing slash crea \texttt{/dst/src}.
+  \end{enumerate}
+\end{examtrap}
+
+% =========================================================================
+% CAPITOLO 2: DOMINIO 2.0 - SECURITY (21%)
+% =========================================================================
+\chapter{Dominio 2.0: Security (21\%)}
+
+Il Dominio 2.0 copre il 21\% dell'esame e si concentra su hardening, PKI/TLS, PAM, IAM, firewalling multi-distribuzione, Mandatory Access Control (SELinux e AppArmor), permessi avanzati e cifratura.
+
+\section{Hardening: PKI/TLS, PAM, SSH, \texttt{auditd} e AIDE}
+\begin{itemize}
+  \item \textbf{PKI/OpenSSL}: generazione chiave privata + CSR (\texttt{openssl req -new}), ispezione certificati (\texttt{openssl x509 -in cert.pem -noout -text}, \texttt{openssl s\_client -connect host:443}). Trust store: \texttt{update-ca-trust extract} (RHEL) vs \texttt{update-ca-certificates} (Debian).
+  \item \textbf{PAM} (\texttt{/etc/pam.d/}): 4 tipi (\texttt{auth}, \texttt{account}, \texttt{password}, \texttt{session}) e 4 control flag (\texttt{required}, \texttt{requisite}, \texttt{sufficient}, \texttt{optional}). Lockout tentativi falliti: \texttt{pam\_faillock.so} (\texttt{faillock --user alice --reset}).
+  \item \textbf{SSH Hardening} (\texttt{/etc/ssh/sshd\_config}): \texttt{PermitRootLogin no}, \texttt{PasswordAuthentication no}, \texttt{PubkeyAuthentication yes}, \texttt{AllowGroups}. Validare sempre con \texttt{sshd -t}! Permessi richiesti: \texttt{\textasciitilde/.ssh} = \texttt{700}, \texttt{authorized\_keys} = \texttt{600}.
+  \item \textbf{Auditing e FIM}: \texttt{auditd} (\texttt{auditctl -w /etc/passwd -p wa -k id\_watch}, \texttt{ausearch -k id\_watch -i}, \texttt{aureport}); \textbf{AIDE} (\texttt{aide --init}, \texttt{aide --check}) per integrit\`a file basata su hash.
+\end{itemize}
+
+\section{IAM, Firewalling e MAC (SELinux vs AppArmor)}
+\textbf{IAM}: \texttt{/etc/shadow} usa hash moderni \texttt{\$6\$} (SHA-512) o \texttt{\$y\$} (yescrypt); gestione scadenze con \texttt{chage -l / -M / -d 0}. Gruppi supplementari: usare sempre \texttt{usermod -aG} (con \texttt{-a}!). \texttt{sudo} si edita solo con \texttt{visudo}. Identit\`a centralizzata: LDAP (389/636), Kerberos (88, \texttt{kinit}/\texttt{klist}, NTP stretto), SSSD (\texttt{realm join}).
+
+\textbf{Firewalling (Netfilter)}:
+\begin{itemize}
+  \item \texttt{firewalld} (RHEL): basato su zone; \texttt{firewall-cmd --zone=public --add-port=8443/tcp --permanent \&\& firewall-cmd --reload}.
+  \item \texttt{ufw} (Ubuntu/Debian): \texttt{ufw default deny incoming}, \texttt{ufw allow from 10.0.10.0/24 to any port 22 proto tcp}, \texttt{ufw enable}.
+  \item \texttt{iptables} / \texttt{nftables}: catene \texttt{INPUT}, \texttt{OUTPUT}, \texttt{FORWARD}, \texttt{PREROUTING}, \texttt{POSTROUTING}. Il NAT (\texttt{MASQUERADE}) richiede \texttt{sysctl net.ipv4.ip\_forward=1}.
+\end{itemize}
+
+\begin{tabular}{|p{3.2cm}|p{5.8cm}|p{5.8cm}|}
+\hline
+\textbf{Aspetto} & \textbf{SELinux (RHEL / Rocky)} & \textbf{AppArmor (Ubuntu / Debian)} \\
+\hline
+Modello & Label/Inode-based (\texttt{user:role:type:level}) & Path-based (\texttt{/etc/apparmor.d/}) \\
+Modalit\`a & \texttt{Enforcing}, \texttt{Permissive}, \texttt{Disabled} & \texttt{enforce}, \texttt{complain}, \texttt{unconfined} \\
+Stato / Controllo & \texttt{getenforce}, \texttt{sestatus}, \texttt{setenforce 0/1} & \texttt{aa-status}, \texttt{aa-complain}, \texttt{aa-enforce} \\
+Fix Tipici & \texttt{restorecon}, \texttt{semanage fcontext/port}, \texttt{setsebool -P}, \texttt{audit2allow} & \texttt{aa-logprof}, modifica profili \\
+\hline
+\end{tabular}
+
+\section{Permessi Speciali, ACL, \texttt{chattr}, LUKS e GPG}
+\begin{itemize}
+  \item \textbf{Bit Speciali}: SUID (\texttt{4000}), SGID (\texttt{2000}, su directory fa ereditare il gruppo ai nuovi file), Sticky Bit (\texttt{1000}, su \texttt{/tmp} impedisce cancellazione file altrui).
+  \item \textbf{ACL e Attributi Estesi}: \texttt{setfacl -m u:alice:rw file}, \texttt{getfacl}; \texttt{chattr +i file} (immutabile anche per \texttt{root}!), \texttt{chattr +a log} (append-only), verifica con \texttt{lsattr}.
+  \item \textbf{Cifratura}: \textbf{LUKS} (\texttt{cryptsetup luksFormat}, \texttt{open}, \texttt{close}, \texttt{/etc/crypttab}) per dischi a riposo; \textbf{GPG} (\texttt{gpg --encrypt -r}, \texttt{--decrypt}, \texttt{--clearsign}) per file.
+\end{itemize}
+
+\begin{examtrap}[Trappole d'Esame -- Dominio 2.0]
+  \begin{enumerate}
+    \item \texttt{mv} \textbf{preserva} il contesto SELinux sorgente (es. \texttt{tmp\_t} -> 403 Forbidden su Apache); risolvere con \texttt{restorecon -v}, NON con \texttt{setenforce 0}!
+    \item \texttt{chcon} NON \`e persistente a \texttt{restorecon}; usare \texttt{semanage fcontext -a -t ...} + \texttt{restorecon -Rv}.
+    \item Se nemmeno \texttt{root} riesce a cancellare un file su mount \texttt{rw}, controllare \texttt{lsattr} per il bit \texttt{i} (\texttt{chattr -i}).
+  \end{enumerate}
+\end{examtrap}
+
+% =========================================================================
+% CAPITOLO 3: DOMINIO 3.0 - SCRIPTING, CONTAINERS, AND AUTOMATION (19%)
+% =========================================================================
+\chapter{Dominio 3.0: Scripting, Containers, and Automation (19\%)}
+
+Il Dominio 3.0 vale il 19\% dell'esame e verifica le competenze DevOps essenziali su Linux: Bash scripting difensivo, container OCI (Docker/Podman), Git e Infrastructure as Code.
+
+\section{Bash Scripting e Text Processing}
+\begin{lstlisting}[language=bash, caption={Pattern Bash Produzione: set -euo pipefail, getopts, test e text processing}]
+#!/usr/bin/env bash
+set -euo pipefail
+
+LIMIT=80
+while getopts ":l:h" opt; do
+  case "$opt" in
+    l) LIMIT="$OPTARG" ;;
+    h) echo "Uso: $0 -l <soglia>"; exit 0 ;;
+    \?) echo "Opzione invalida: -$OPTARG" >&2; exit 2 ;;
+  esac
+done
+
+USED=$(df --output=pcent / | tail -n1 | tr -dc '0-9')
+if [[ "$USED" -gt "$LIMIT" ]]; then
+  echo "ALERT: disco root al ${USED}%" >&2
+  exit 1
+fi
+
+# Pipeline tipica d'esame: Top 5 IP con errore HTTP 500
+awk '$9 == 500 {print $1}' /var/log/nginx/access.log | sort | uniq -c | sort -nr | head -n 5
+\end{lstlisting}
+
+\textbf{Regole chiave Bash}: \texttt{[ ]} vs \texttt{[[ ]]}; operatori numerici \texttt{-eq}, \texttt{-ne}, \texttt{-gt}, \texttt{-lt}; redirezione combinata corretta: \texttt{cmd > out.log 2>\&1} (o \texttt{\&>}); \texttt{sed -i 's/old/new/g'}, \texttt{grep -Ei}, \texttt{cut}, \texttt{tr}.
+
+\section{Container (Docker \& Podman), Git e IaC}
+\begin{itemize}
+  \item \textbf{Docker vs Podman}: Docker usa un demone persistente (\texttt{dockerd}); Podman \`e \textbf{daemonless}, \textbf{rootless nativo}, supporta Pod compatibili Kubernetes (\texttt{podman generate kube}) e integrazione nativa \texttt{systemd} (Quadlet).
+  \item \textbf{Volumi e Reti}: Named Volume (\texttt{-v data:/var/lib/db}) vs Bind Mount (\texttt{-v /host/dir:/app:ro,Z} con flag SELinux \texttt{:Z}/\texttt{:z}); reti \texttt{bridge}, \texttt{host}, \texttt{none}, \texttt{overlay}. Multi-stage build nel \texttt{Dockerfile}/\texttt{Containerfile} per immagini leggere e non-root (\texttt{USER}).
+  \item \textbf{Git}: \texttt{clone}, \texttt{switch -c}, \texttt{merge} vs \texttt{rebase}, \texttt{stash}, \texttt{cherry-pick}, \texttt{.gitignore} (per file gi\`a tracciati serve \texttt{git rm --cached}). Su branch condivisi annullare commit con \texttt{git revert} (mai \texttt{reset --hard}).
+  \item \textbf{IaC e Automazione}: \textbf{Ansible} (agentless SSH, YAML playbook idempotenti, inventory, handlers, \texttt{--check --diff}) per \textit{configuration management}; \textbf{Terraform} (HCL, \texttt{init/plan/apply}, state file) per \textit{infrastructure provisioning}; \textbf{Cloud-init} (\texttt{\#cloud-config}) per bootstrap iniziale VM cloud; pipeline \textbf{CI/CD}.
+\end{itemize}
+
+\begin{examtrap}[Trappole d'Esame -- Dominio 3.0]
+  \begin{enumerate}
+    \item In \texttt{[ "\$a" > "\$b" ]}, il simbolo \texttt{>} \textbf{NON confronta numeri}: crea un file chiamato \texttt{\$b}! Usare sempre \texttt{-gt} o \texttt{(( a > b ))}.
+    \item Su host SELinux Enforcing, un bind mount container che d\`a \texttt{Permission denied} si risolve aggiungendo \texttt{:Z} o \texttt{:z} al flag \texttt{-v}.
+    \item \texttt{git fetch} scarica i metadati remoti senza toccare la working directory; \texttt{git pull} esegue \texttt{fetch + merge}.
+  \end{enumerate}
+\end{examtrap}
+
+% =========================================================================
+% CAPITOLO 4: DOMINIO 4.0 - TROUBLESHOOTING (28%)
+% =========================================================================
+\chapter{Dominio 4.0: Troubleshooting (28\%)}
+
+Il Dominio 4.0 rappresenta il 28\% dell'esame XK0-005. Richiede capacit\`a diagnostica rapida basata sull'interpretazione di output reali di sistema.
+
+\section{Matrice Completa di Troubleshooting (Sintomo $\rightarrow$ Diagnosi $\rightarrow$ Soluzione)}
+
+\begin{tabular}{|p{3.4cm}|p{2.9cm}|p{4.1cm}|p{4.4cm}|}
+\hline
+\textbf{Sintomo} & \textbf{Comando Chiave} & \textbf{Causa Radice} & \textbf{Soluzione Corretta} \\
+\hline
+\texttt{No space left on device}, ma \texttt{df -h} ha spazio & \texttt{df -i} & Esaurimento \textbf{inode} (milioni di piccoli file) & Trova dir (\texttt{find -printf}) ed elimina con \texttt{find ... -delete} \\
+\hline
+\texttt{df -h} 100\%, ma \texttt{du -sh} \`e basso & \texttt{lsof +L1} & File eliminato ancora tenuto aperto da un processo & Riavvia/reload processo oppure \texttt{: > /proc/<PID>/fd/<N>} \\
+\hline
+Filesystem diventa \texttt{Read-only} & \texttt{dmesg -T} & Errori I/O o corruzione FS (\texttt{remount-ro}) & \texttt{umount} + \texttt{e2fsck -f} (ext4) o \texttt{xfs\_repair} (XFS) \\
+\hline
+Boot bloccato in \texttt{emergency.target} & \texttt{journalctl -xb} & Errore \texttt{/etc/fstab} (UUID/disco assente) & \texttt{mount -o remount,rw /}, fix \texttt{fstab} (\texttt{nofail}, \texttt{\_netdev}) \\
+\hline
+Locale OK, remoto \texttt{Connection refused} & \texttt{ss -tulnp} & Bind su \texttt{127.0.0.1} invece di \texttt{0.0.0.0} (o firewall \texttt{REJECT}) & Modifica bind address nella config servizio e riavvia \\
+\hline
+Ping piccolo OK, SSH/HTTP grandi in timeout & \texttt{ping -M do -s 1472} & \textbf{MTU mismatch} sul path (VPN/VXLAN) & Riduci MTU interfaccia (\texttt{ip link set dev eth0 mtu 1450}) \\
+\hline
+Load average alto ma CPU idle (\texttt{\%wa} alto) & \texttt{iostat -xz 1}, \texttt{iotop} & Collo di bottiglia I/O disco o NFS (processi in stato \texttt{D}) & Identifica processo I/O bound o guasto storage/NFS \\
+\hline
+Processi \texttt{Z} (\texttt{defunct}) resistono a \texttt{kill -9} & \texttt{ps -ef | grep defunct} & Processo \textbf{Zombie} (attende \texttt{wait()} del padre) & Invia \texttt{SIGCHLD} o riavvia/termina il \textbf{PPID} \\
+\hline
+Processo muore improvvisamente & \texttt{dmesg -T | grep -i oom} & \textbf{OOM Killer} (RAM + swap esauriti) & Analizza memory leak, \texttt{vmstat 1} (\texttt{si/so}), aggiungi RAM \\
+\hline
+Servizio \texttt{systemd} fallisce all'avvio & \texttt{journalctl -xeu <svc>} & Errore config, path (\texttt{203/EXEC}) o porta occupata & Correggi unit/config, \texttt{daemon-reload}, \texttt{restart} \\
+\hline
+\texttt{cannot open shared object file} & \texttt{ldd <binario>} & Libreria mancante o cache \texttt{ld.so.cache} obsoleta & Aggiungi dir in \texttt{/etc/ld.so.conf.d/} ed esegui \texttt{ldconfig} \\
+\hline
+\end{tabular}
+
+\section{Strumenti Avanzati di Diagnostica}
+\begin{itemize}
+  \item \textbf{Rete}: \texttt{ethtool eth0} (link, speed, duplex mismatch), \texttt{ip neigh} (ARP), \texttt{tcpdump -i eth0 -nn port 443}, \texttt{dig}/\texttt{resolvectl status}, \texttt{nmap}/\texttt{nc -zv}.
+  \item \textbf{Performance e Tracing}: \texttt{vmstat 1 5} (CPU \texttt{us/sy/wa/st}, swap \texttt{si/so}), \texttt{sar} (\texttt{sysstat}, storico in \texttt{/var/log/sa/}), \texttt{strace -f -e trace=openat,connect -p <PID>} (syscall), \texttt{perf top}.
+  \item \textbf{Permessi Directory}: per leggere un file dentro una directory occorre il bit \textbf{\texttt{x} (traverse)} su tutte le directory antenate; \texttt{r} serve solo per elencarne il contenuto.
+\end{itemize}
+
+\begin{examtrap}[Trappole d'Esame -- Dominio 4.0]
+  \begin{enumerate}
+    \item \textbf{MAI eseguire \texttt{fsck} / \texttt{e2fsck} su un filesystem montato in \texttt{rw}}: smontare sempre prima (\texttt{umount}) o usare live/rescue mode.
+    \item Un \textbf{timeout silenzioso} in rete indica solitamente una regola firewall \texttt{DROP} o routing rotto; un \texttt{Connection refused} immediato indica porta chiusa (nessun demone in ascolto) o regola \texttt{REJECT}.
+    \item Controllare sempre \texttt{free -h} sulla colonna \textbf{\texttt{available}} (non \texttt{free}): Linux usa la RAM libera per cache disco rilasciabile istantaneamente.
+  \end{enumerate}
+\end{examtrap}
+
+% =========================================================================
+% CAPITOLO 5: DEEP DIVE TECNICO, MATRICI DECISIONALI E PLAYBOOK D'ESAME
+% =========================================================================
+\chapter{Deep Dive Tecnico, Matrici Decisionali e Playbook d'Esame}
+
+Questo capitolo consolida gli internals architetturali, i file di configurazione critici, le matrici decisionali ``Quando usare X vs Y'' e i playbook operativi passo-passo ad alta frequenza nell'esame CompTIA Linux+ XK0-005.
+
+\section{Matrici Decisionali Critiche}
+
+\subsection*{1. Systemd: Dipendenze di Attivazione vs Ordinamento}
+\begin{tabular}{|>{\ttfamily}p{2.5cm}|p{2.2cm}|p{2.4cm}|p{7.7cm}|}
+\hline
+\textbf{Direttiva} & \textbf{Avvia B?} & \textbf{Ordine?} & \textbf{Semantica e Caso d'Uso} \\
+\hline
+Wants=B & S\`i (debole) & NO (parallelo) & Se B fallisce, A continua normalmente (\texttt{network-online.target}). \\
+\hline
+Requires=B & S\`i (forte) & NO (parallelo!) & Se B fallisce/si ferma, anche A si ferma. Abbinare \textbf{sempre} ad \texttt{After=B}. \\
+\hline
+BindsTo=B & S\`i (stretta) & NO & Anche se B muore inaspettatamente, A viene terminata. \\
+\hline
+After=B & NO & S\`i (A dopo B) & Impone solo l'ordine di avvio, non attiva B da sola. \\
+\hline
+Conflicts=B & Ferma B & NO & Servizi mutuamente esclusivi (es. \texttt{iptables} vs \texttt{firewalld}). \\
+\hline
+\end{tabular}
+
+\subsection*{2. Storage, Sicurezza, Rete e Automazione (Quando Usare Cosa)}
+\begin{tabular}{|p{4.3cm}|p{5.0cm}|p{5.5cm}|}
+\hline
+\textbf{Scenario / Requisito} & \textbf{Soluzione Corretta} & \textbf{Trappola / Alternativa Errata} \\
+\hline
+Migrare dati da PV guasto prima di rimuoverlo & \texttt{pvmove /dev/sdb} $\rightarrow$ \texttt{vgreduce} $\rightarrow$ \texttt{pvremove} & \texttt{vgreduce} diretto fallisce o distrugge gli extent del LV \\
+\hline
+Ridurre (shrink) LV ext4 in sicurezza & \texttt{umount} $\rightarrow$ \texttt{e2fsck -f} $\rightarrow$ \texttt{lvreduce -r -L 10G} & Invertire \texttt{lvreduce} prima di \texttt{resize2fs} tronca il FS (e XFS non fa shrink) \\
+\hline
+ACL \texttt{u:alice:rw-} bloccata da \texttt{\#effective:r--} & \texttt{setfacl -m m::rw- file} (alza la \texttt{mask}) & \texttt{chmod 644} mantiene \texttt{mask::r--} e apre ad \texttt{other} \\
+\hline
+Utente bloccato da \texttt{pam\_faillock} & \texttt{faillock --user bob --reset} & \texttt{passwd -u} rimuove solo \texttt{!} in \texttt{/etc/shadow} \\
+\hline
+DNS tra container Docker per nome host & User-defined bridge (\texttt{docker network create}) & La rete \texttt{bridge} default (\texttt{docker0}) non risolve DNS per nome \\
+\hline
+Provisioning VM/VPC vs Config OS & \textbf{Terraform} (provisioning) + \textbf{Ansible} (config) & Usare solo script Bash non idempotenti \\
+\hline
+\end{tabular}
+
+\section{Configurazioni di Riferimento (Journald, Chrony, Auditd, Nftables)}
+\begin{lstlisting}[language=bash, caption={Configurazioni Chiave: systemd.timer, auditd persistente, chronyd e nftables}]
+# 1. Validazione calendario systemd.timer e persistenza journald
+systemd-analyze calendar "Mon..Fri 02:30:00"
+journalctl --disk-usage && journalctl --vacuum-size=500M
+
+# 2. Regole auditd persistenti (/etc/audit/rules.d/99-hardening.rules)
+-w /etc/ssh/sshd_config -p wa -k sshd_cfg
+-a always,exit -F arch=b64 -S execve -F euid=0 -F auid>=1000 -F auid!=4294967295 -k root_cmd
+# Caricamento: augenrules --load   |   Ricerca: ausearch -k sshd_cfg -i
+
+# 3. Sincronizzazione NTP (critica per Kerberos < 5 min skew)
+chronyc sources -v
+chronyc makestep
+timedatectl status
+
+# 4. Dry-run sintattico nftables prima di applicare in produzione
+nft -c -f /etc/nftables.conf && nft -f /etc/nftables.conf
+\end{lstlisting}
+
+\section{Playbook Operativi Passo-Passo}
+
+\subsection*{Playbook A: Reset Password Root su RHEL 9 con \texttt{rd.break} (SELinux Enforcing)}
+\begin{enumerate}
+  \item Al menu GRUB2 premere \texttt{e}, aggiungere \texttt{rd.break} in fondo alla riga \texttt{linux}, avviare con \texttt{Ctrl+X}.
+  \item Rimontare la root reale in lettura/scrittura: \texttt{mount -o remount,rw /sysroot}.
+  \item Entrare nel chroot e cambiare password: \texttt{chroot /sysroot} $\rightarrow$ \texttt{passwd root}.
+  \item \textbf{Critico per SELinux}: creare il flag di relabel \texttt{touch /.autorelabel} (senza di esso \texttt{/etc/shadow} avr\`a contesto errato e il login fallir\`a!).
+  \item Eseguire due volte \texttt{exit} per riavviare e completare il relabel automatico.
+\end{enumerate}
+
+\subsection*{Playbook B: Classificazione Rapida Server Lento con \texttt{vmstat 1 5}}
+\begin{itemize}
+  \item \textbf{CPU-Bound}: \texttt{r} (run queue) $\gg$ \texttt{nproc}, \texttt{us+sy} $\approx 100\%$, \texttt{id} $\approx 0\%$. Usare \texttt{top -H}, \texttt{perf top}.
+  \item \textbf{I/O-Bound}: \texttt{b} (processi in stato \texttt{D}) alto, \texttt{wa} (iowait) alto, \texttt{bi/bo} elevati. Usare \texttt{iostat -xz 1} (\texttt{await}, \texttt{\%util}) e \texttt{iotop -oPa}.
+  \item \textbf{Swap Thrashing}: \texttt{si} e \texttt{so} costantemente $> 0$. Controllare \texttt{free -h} (\texttt{available}) e \texttt{dmesg -T | grep -i oom}.
+  \item \textbf{Hypervisor Contention}: \texttt{st} (steal time) $>$ 5--10\% su VM indica CPU overcommit sull'host hypervisor.
+\end{itemize}
+
+\subsection*{Playbook C: Checklist Rapida SSH Login Negato}
+Verificare in ordine: (1) \texttt{ss -tulnp | grep sshd}; (2) firewall; (3) presenza file \texttt{/etc/nologin}; (4) \texttt{passwd -S} e \texttt{chage -l}; (5) \texttt{faillock --user <u>}; (6) shell in \texttt{/etc/passwd} (\texttt{/sbin/nologin}?); (7) \texttt{sshd -T} (\texttt{AllowGroups}/\texttt{PasswordAuthentication}); (8) permessi \texttt{\textasciitilde/.ssh} (\texttt{700}) e \texttt{authorized\_keys} (\texttt{600}); (9) contesto SELinux \texttt{ssh\_home\_t} (\texttt{restorecon -Rv \textasciitilde/.ssh}); (10) \texttt{journalctl -u sshd} e \texttt{ssh -vvv}.
+
+\begin{examtrap}[Edge-Case Avanzati XK0-005]
+  \begin{enumerate}
+    \item In \texttt{systemctl edit <svc>}, per sostituire \texttt{ExecStart} occorre prima una riga \texttt{ExecStart=} vuota per azzerare il valore originale, seguita dal nuovo comando.
+    \item Un modulo PAM \texttt{sufficient} concede l'accesso \textbf{solo se nessun modulo \texttt{required} precedente \`e fallito}.
+    \item Molti socket TCP in stato \texttt{CLOSE-WAIT} (\texttt{ss -tan state close-wait}) indicano un bug dell'applicazione locale che non chiude i socket; \texttt{TIME-WAIT} \`e invece normale sotto carico elevato.
+    \item \texttt{su} senza trattino mantiene il \texttt{\$PATH} dell'utente chiamante (spesso privo di \texttt{/usr/sbin}); usare sempre \texttt{su -}.
+  \end{enumerate}
+\end{examtrap}
+
+\end{document}

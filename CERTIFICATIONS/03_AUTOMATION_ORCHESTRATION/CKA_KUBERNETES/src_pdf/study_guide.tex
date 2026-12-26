@@ -1,0 +1,410 @@
+\documentclass[11pt,a4paper]{report}
+
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage[italian]{babel}
+\usepackage[margin=2.2cm]{geometry}
+\usepackage{xcolor}
+\usepackage{hyperref}
+\usepackage{listings}
+\usepackage{booktabs}
+\usepackage{longtable}
+\usepackage{fancyhdr}
+\usepackage{titlesec}
+
+% Colori personalizzati stile Kubernetes / CNCF
+\definecolor{k8sblue}{HTML}{326CE5}
+\definecolor{k8sdark}{HTML}{1A2B49}
+\definecolor{codebg}{HTML}{F4F6FA}
+\definecolor{codeframe}{HTML}{D0D7E5}
+\definecolor{codecomment}{HTML}{5C6B7A}
+
+\hypersetup{
+    colorlinks=true,
+    linkcolor=k8sblue,
+    urlcolor=k8sblue,
+    pdftitle={Certified Kubernetes Administrator (CKA) Study Guide},
+    pdfauthor={Manuale Completo d'Esame CKA 2025/2026}
+}
+
+\lstset{
+    backgroundcolor=\color{codebg},
+    frame=single,
+    rulecolor=\color{codeframe},
+    basicstyle=\ttfamily\footnotesize,
+    breaklines=true,
+    breakatwhitespace=true,
+    tabsize=2,
+    showstringspaces=false,
+    commentstyle=\color{codecomment}\itshape,
+    keywordstyle=\color{k8sblue}\bfseries,
+    columns=flexible,
+    xleftmargin=4pt,
+    xrightmargin=4pt
+}
+
+\pagestyle{fancy}
+\fancyhf{}
+\fancyhead[L]{\small\textcolor{k8sdark}{CKA --- Certified Kubernetes Administrator (Curriculum 2025/2026)}}
+\fancyhead[R]{\small\textcolor{k8sblue}{\thepage}}
+\renewcommand{\headrulewidth}{0.4pt}
+
+\titleformat{\chapter}[display]
+  {\normalfont\huge\bfseries\color{k8sdark}}
+  {\chaptertitlename\ \thechapter}{10pt}{\Huge\color{k8sblue}}
+\titlespacing*{\chapter}{0pt}{-15pt}{18pt}
+
+\titleformat{\section}
+  {\normalfont\Large\bfseries\color{k8sdark}}
+  {\thesection}{0.8em}{}
+
+\titleformat{\subsection}
+  {\normalfont\large\bfseries\color{k8sblue}}
+  {\thesubsection}{0.6em}{}
+
+\begin{document}
+
+% ==================== FRONTESPIZIO ====================
+\begin{titlepage}
+    \centering
+    \vspace*{2cm}
+    {\Huge\bfseries\color{k8sblue} Certified Kubernetes Administrator (CKA)\par}
+    \vspace{0.6cm}
+    {\LARGE\bfseries\color{k8sdark} Guida Completa di Studio e Riferimento Rapido d'Esame\par}
+    \vspace{0.4cm}
+    {\large Curriculum Ufficiale CNCF / Linux Foundation 2025/2026\par}
+    \vspace{1.8cm}
+
+    \begin{tabular}{ll}
+        \toprule
+        \textbf{Parametro d'Esame} & \textbf{Dettaglio Ufficiale} \\
+        \midrule
+        Codice Esame & \texttt{CKA} (Performance-Based Pratico) \\
+        Ente Certificatore & CNCF / The Linux Foundation \\
+        Durata & 2 ore (120 minuti) \\
+        Passing Score & 66\% \\
+        Validit\`a & 2 anni \\
+        Documentazione Consentita & \texttt{kubernetes.io/docs}, \texttt{gateway-api.sigs.k8s.io}, \texttt{helm.sh/docs} \\
+        \bottomrule
+    \end{tabular}
+
+    \vspace{1.8cm}
+
+    \begin{tabular}{clc}
+        \toprule
+        \textbf{\#} & \textbf{Dominio Ufficiale CNCF} & \textbf{Peso} \\
+        \midrule
+        1 & Cluster Architecture, Installation \& Configuration & \textbf{25\%} \\
+        2 & Workloads \& Scheduling & \textbf{15\%} \\
+        3 & Services \& Networking & \textbf{20\%} \\
+        4 & Storage & \textbf{10\%} \\
+        5 & Troubleshooting & \textbf{30\%} \\
+        \bottomrule
+    \end{tabular}
+
+    \vfill
+    {\small Manuale autosufficiente in italiano --- Include Cheat-Sheet \texttt{kubectl}, \texttt{etcdctl}, \texttt{crictl}, Gateway API e Checklist di Troubleshooting.\par}
+\end{titlepage}
+
+\tableofcontents
+\newpage
+
+% ==================== CAPITOLO 0: CHEAT SHEET ====================
+\chapter{Setup del Terminale e Cheat-Sheet Imperativo \texttt{kubectl}}
+
+Nei primi 60 secondi dell'esame PSI, imposta immediatamente l'autocompletamento, l'alias \texttt{k} e le variabili per generare manifest YAML senza errori di sintassi.
+
+\section{Setup Iniziale Shell e \texttt{vim}}
+\begin{lstlisting}[language=bash]
+source <(kubectl completion bash)
+alias k=kubectl
+complete -o default -F __start_kubectl k
+
+export do="--dry-run=client -o yaml"
+export now="--force --grace-period=0"
+
+cat << 'EOF' >> ~/.vimrc
+set tabstop=2
+set expandtab
+set shiftwidth=2
+set autoindent
+EOF
+\end{lstlisting}
+
+\section{Comandi Imperativi ad Alta Velocit\`a}
+\begin{lstlisting}[language=bash]
+# Switch di context e namespace (SEMPRE all'inizio di ogni task!)
+k config use-context <context-name>
+k config set-context --current --namespace=<ns>
+
+# Generare manifest scheletro in 2 secondi
+k run web --image=nginx:1.27 --port=80 $do > pod.yaml
+k create deploy app --image=nginx:1.27 --replicas=3 $do > deploy.yaml
+k create job calc --image=busybox:1.36 -- sh -c "echo ok" $do > job.yaml
+k create cj backup --image=busybox:1.36 --schedule="*/5 * * * *" -- echo ok $do > cj.yaml
+k expose deploy app --name=app-svc --port=80 --target-port=8080 --type=ClusterIP
+k create ingress app-ing --class=nginx --rule="app.local/api=app-svc:80,tls=app-tls" $do > ing.yaml
+
+# ConfigMap e Secret
+k create cm app-cfg --from-literal=ENV=prod --from-file=app.conf
+k create secret generic db-sec --from-literal=pass=S3cr3t
+k create secret tls app-tls --cert=tls.crt --key=tls.key
+
+# RBAC veloce
+k create sa ci-sa -n prod
+k create role pod-rdr --verb=get,list,watch --resource=pods,deployments -n prod
+k create rolebinding pod-rdr-rb --role=pod-rdr --serviceaccount=prod:ci-sa -n prod
+k auth can-i list pods -n prod --as=system:serviceaccount:prod:ci-sa
+
+# Metriche, Sorting e JSONPath
+k top pods -n prod --sort-by=cpu --no-headers | head -n 1
+k get pv --sort-by=.spec.capacity.storage
+k get nodes -o jsonpath='{range .items[*]}{.metadata.name}{" "}{.status.addresses[?(@.type=="InternalIP")].address}{"\n"}{end}'
+k get nodes -o custom-columns=NAME:.metadata.name,OS:.status.nodeInfo.osImage
+\end{lstlisting}
+
+% ==================== CAPITOLO 1 ====================
+\chapter{Cluster Architecture, Installation \& Configuration (25\%)}
+
+\section{Architettura Control Plane e Worker Nodes}
+\begin{itemize}
+    \item \textbf{\texttt{kube-apiserver} (:6443)}: unico punto di accesso a \texttt{etcd}; esegue Authentication, Authorization (RBAC) e Admission Control.
+    \item \textbf{\texttt{etcd} (:2379 client, :2380 peer)}: key-value store distribuito basato su Raft (quorum dispari: 3, 5, 7 nodi).
+    \item \textbf{\texttt{kube-scheduler}}: esegue Filtering, Scoring e Binding dei Pod privi di \texttt{nodeName}.
+    \item \textbf{\texttt{kube-controller-manager}}: esegue i loop di riconciliazione (Node, ReplicaSet, Deployment, EndpointSlice, Job).
+    \item \textbf{\texttt{kubelet} (:10250)}: demone \texttt{systemd} su ogni nodo; dialoga con il runtime CRI (\texttt{containerd}), CNI e CSI, e gestisce gli Static Pod in \texttt{/etc/kubernetes/manifests}.
+    \item \textbf{\texttt{kube-proxy}}: implementa i Virtual IP dei Service tramite \texttt{iptables} o \texttt{IPVS}.
+\end{itemize}
+
+\section{Upgrade Cluster con \texttt{kubeadm} Passo-Passo}
+Aggiornare sempre di una sola minor version alla volta (es.\ 1.31 $\rightarrow$ 1.32), partendo dal Control Plane.
+
+\begin{lstlisting}[language=bash]
+# === SUL CONTROL PLANE ===
+sudo apt-get update
+sudo apt-mark unhold kubeadm && sudo apt-get install -y kubeadm=1.32.0-1.1 && sudo apt-mark hold kubeadm
+sudo kubeadm upgrade plan
+sudo kubeadm upgrade apply v1.32.0
+
+kubectl drain <cp-node> --ignore-daemonsets --delete-emptydir-data
+sudo apt-mark unhold kubelet kubectl
+sudo apt-get install -y kubelet=1.32.0-1.1 kubectl=1.32.0-1.1
+sudo apt-mark hold kubelet kubectl
+sudo systemctl daemon-reload && sudo systemctl restart kubelet
+kubectl uncordon <cp-node>
+
+# === SUI WORKER NODES ===
+# Dal control plane: kubectl drain <worker> --ignore-daemonsets --delete-emptydir-data
+# Via SSH sul worker:
+sudo apt-mark unhold kubeadm && sudo apt-get install -y kubeadm=1.32.0-1.1 && sudo apt-mark hold kubeadm
+sudo kubeadm upgrade node
+sudo apt-mark unhold kubelet kubectl
+sudo apt-get install -y kubelet=1.32.0-1.1 kubectl=1.32.0-1.1
+sudo apt-mark hold kubelet kubectl
+sudo systemctl daemon-reload && sudo systemctl restart kubelet
+# Dal control plane: kubectl uncordon <worker>
+\end{lstlisting}
+
+\section{Backup e Restore di \texttt{etcd}}
+I percorsi dei certificati si verificano sempre in \texttt{/etc/kubernetes/manifests/etcd.yaml}.
+\begin{lstlisting}[language=bash]
+# 1. Backup (Snapshot)
+ETCDCTL_API=3 etcdctl \
+  --endpoints=https://127.0.0.1:2379 \
+  --cacert=/etc/kubernetes/pki/etcd/ca.crt \
+  --cert=/etc/kubernetes/pki/etcd/server.crt \
+  --key=/etc/kubernetes/pki/etcd/server.key \
+  snapshot save /opt/etcd-backup.db
+
+etcdutl snapshot status /opt/etcd-backup.db --write-out=table
+
+# 2. Restore in una NUOVA directory dati
+sudo etcdutl snapshot restore /opt/etcd-backup.db --data-dir=/var/lib/etcd-from-backup
+
+# 3. Aggiornare il volume hostPath "etcd-data" in /etc/kubernetes/manifests/etcd.yaml
+#    da /var/lib/etcd a /var/lib/etcd-from-backup e attendere 30s
+sudo crictl ps | grep etcd
+\end{lstlisting}
+
+\section{Certificati PKI, CSR, Helm e Kustomize}
+\begin{itemize}
+    \item \textbf{Pipeline API Server}: \texttt{AuthN} (401) $\rightarrow$ \texttt{AuthZ} (Node, RBAC; 403) $\rightarrow$ \texttt{Mutating Admission} $\rightarrow$ \texttt{Schema Validation} $\rightarrow$ \texttt{Validating Admission} $\rightarrow$ \texttt{etcd}.
+    \item \textbf{Rinnovo certificati}: \texttt{sudo kubeadm certs check-expiration} e \texttt{sudo kubeadm certs renew all}.
+    \item \textbf{CSR API}: \texttt{signerName: kubernetes.io/kube-apiserver-client}, \texttt{usages: [client auth]}, poi \texttt{kubectl certificate approve <name>}.
+    \item \textbf{Helm}: \texttt{helm repo add/update}, \texttt{helm install/upgrade/rollback/uninstall}, \texttt{helm show values}.
+    \item \textbf{Kustomize}: \texttt{kubectl kustomize overlays/prod/} e \texttt{kubectl apply -k overlays/prod/}.
+\end{itemize}
+
+\begin{table}[h!]
+\centering
+\caption{Mappa Completa PKI di un Cluster \texttt{kubeadm} (\texttt{/etc/kubernetes/pki/})}
+\begin{tabular}{p{5.8cm}p{5.8cm}p{3.0cm}}
+\toprule
+\textbf{Percorso Certificato} & \textbf{Ruolo nel Cluster} & \textbf{Firmato da} \\
+\midrule
+\texttt{ca.crt} / \texttt{ca.key} & Root CA del cluster Kubernetes (10 anni) & Self-signed \\
+\texttt{apiserver.crt} & Certificato server \texttt{kube-apiserver} (:6443) & \texttt{ca.crt} \\
+\texttt{apiserver-kubelet-client.crt} & Client cert per \texttt{apiserver} $\rightarrow$ \texttt{kubelet} (:10250) & \texttt{ca.crt} \\
+\texttt{etcd/ca.crt} / \texttt{etcd/server.crt} & CA dedicata \texttt{etcd} e server cert (:2379) & \texttt{etcd/ca.crt} \\
+\texttt{apiserver-etcd-client.crt} & Client cert per \texttt{apiserver} $\rightarrow$ \texttt{etcd} & \texttt{etcd/ca.crt} \\
+\texttt{sa.pub} / \texttt{sa.key} & Firma e verifica JWT dei ServiceAccount & N/A \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+% ==================== CAPITOLO 2 ====================
+\chapter{Workloads \& Scheduling (15\%)}
+
+\section{Pattern Multi-Container e Workload Controllers}
+\begin{itemize}
+    \item \textbf{InitContainer}: esegue in sequenza prima dei container principali fino a \texttt{exit 0}.
+    \item \textbf{Native Sidecar (K8s 1.29+)}: definito in \texttt{initContainers} con \texttt{restartPolicy: Always}. Si avvia prima del main container e non blocca il completamento dei \texttt{Job}.
+    \item \textbf{Deployment Rollout}: \texttt{kubectl rollout status/history/undo/restart deploy/<name>}.
+    \item \textbf{DaemonSet}: un Pod per ogni nodo; nessun campo \texttt{replicas}.
+    \item \textbf{StatefulSet}: identit\`a ordinata (\texttt{app-0}, \texttt{app-1}), Headless Service e \texttt{volumeClaimTemplates}.
+\end{itemize}
+
+\section{Scheduling Avanzato, Risorse, QoS e Autoscaling}
+\begin{itemize}
+    \item \textbf{Taints \& Tolerations}: effetti \texttt{NoSchedule}, \texttt{PreferNoSchedule}, \texttt{NoExecute}. Rimozione taint con suffisso \texttt{-} (\texttt{kubectl taint nodes n1 key=val:NoSchedule-}). Una Toleration \emph{permette} lo scheduling ma non lo \emph{forza} (abbinarla a \texttt{nodeAffinity}).
+    \item \textbf{Node/Pod Affinity}: \texttt{requiredDuringSchedulingIgnoredDuringExecution} (hard) vs \texttt{preferred...} (soft).
+    \item \textbf{QoS Classes}: \texttt{Guaranteed} (\texttt{requests == limits} per CPU e RAM su tutti i container), \texttt{Burstable}, \texttt{BestEffort} (primi a essere evictati).
+    \item \textbf{HPA v2}: richiede \texttt{metrics-server} e \texttt{resources.requests} sul Deployment target (\texttt{kubectl autoscale deploy web --cpu-percent=50 --min=2 --max=10}).
+    \item \textbf{VPA \& KEDA}: VPA regola requests/limits verticalmente; KEDA usa CRD (\texttt{ScaledObject}) per autoscaling event-driven con scale-to-zero.
+    \item \textbf{PodDisruptionBudget (PDB)}: limita le interruzioni volontarie (\texttt{minAvailable} o \texttt{maxUnavailable}). Se \texttt{ALLOWED DISRUPTIONS = 0}, \texttt{kubectl drain} resta bloccato: fare \texttt{cordon} + scalare temporaneamente il Deployment invece di usare \texttt{--disable-eviction}.
+\end{itemize}
+
+\begin{table}[h!]
+\centering
+\caption{Matrice Decisionale: Workloads, Scheduling \& Autoscaling}
+\begin{tabular}{p{4.5cm}p{4.6cm}p{5.5cm}}
+\toprule
+\textbf{Scenario Operativo} & \textbf{Soluzione Corretta} & \textbf{Motivo / Trappola Evitata} \\
+\midrule
+App stateful (DB/Broker) & \texttt{StatefulSet} + Headless Service & Un \texttt{Deployment} con PVC \texttt{RWO} fallisce con \texttt{Multi-Attach} su nodi diversi. \\
+Sidecar in un \texttt{Job} batch & Native Sidecar (\texttt{initContainers} + \texttt{restartPolicy: Always}) & Un sidecar classico in \texttt{spec.containers} blocca il \texttt{Job} in \texttt{Running} per sempre. \\
+Dedicare nodo a carichi GPU & Taint + Toleration + \texttt{nodeAffinity} & La sola Toleration non impedisce lo scheduling su altri nodi. \\
+Bilanciamento tra Zone (AZ) & \texttt{TopologySpreadConstraints} & \texttt{podAntiAffinity} hard limita a max 1 Pod per zona. \\
+Scaling su code + scale-to-0 & KEDA (\texttt{ScaledObject}) & HPA nativo richiede \texttt{metrics-server} e non scala a 0. \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+% ==================== CAPITOLO 3 ====================
+\chapter{Services \& Networking (20\%)}
+
+\section{Services, CoreDNS e Confronto Ingress vs Gateway API}
+\begin{itemize}
+    \item \textbf{Service Types}: \texttt{ClusterIP} (interno), \texttt{NodePort} (30000--32767), \texttt{LoadBalancer}, \texttt{ExternalName} (CNAME), \textbf{Headless} (\texttt{clusterIP: None}).
+    \item \textbf{CoreDNS}: Service FQDN \texttt{<svc>.<ns>.svc.cluster.local}; Pod FQDN \texttt{<ip-con-trattini>.<ns>.pod.cluster.local}.
+\end{itemize}
+
+\begin{table}[h!]
+\centering
+\caption{Confronto tra Ingress e Gateway API (Obiettivo CKA 2025/2026)}
+\begin{tabular}{p{3.6cm}p{5.5cm}p{5.8cm}}
+\toprule
+\textbf{Caratteristica} & \textbf{Ingress (\texttt{networking.k8s.io/v1})} & \textbf{Gateway API (\texttt{gateway.networking.k8s.io/v1})} \\
+\midrule
+Modello / Ruoli & Unica risorsa \texttt{Ingress} & Separato: \texttt{GatewayClass} $\rightarrow$ \texttt{Gateway} $\rightarrow$ \texttt{HTTPRoute} \\
+Canary / Weight & Annotazioni proprietarie & Nativo via \texttt{backendRefs[].weight} \\
+Cross-Namespace & Non nativo & Nativo e controllato via \texttt{ReferenceGrant} \\
+Protocolli & Solo HTTP/HTTPS & HTTP, HTTPS, gRPC, TCP, TLS, UDP \\
+Header Matching & Annotazioni proprietarie & Nativo in \texttt{rules[].matches} \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\section{NetworkPolicy e Gateway API: Regole Critiche}
+\begin{itemize}
+    \item \textbf{AND vs OR}: nello stesso elemento \texttt{- from:}, \texttt{namespaceSelector} e \texttt{podSelector} senza trattino intermedio formano un \textbf{AND}; con due trattini \texttt{-} separati formano un \textbf{OR}.
+    \item \textbf{DNS Egress}: se limiti l'Egress di un Pod, consenti SEMPRE la porta \textbf{53 UDP e TCP} verso \texttt{kube-system} (\texttt{k8s-app: kube-dns}).
+    \item \textbf{Porta dopo DNAT}: le \texttt{NetworkPolicy} valutano la \texttt{targetPort} reale del Pod, non la \texttt{port} del Service.
+    \item \textbf{Gateway API Cross-Namespace}: una \texttt{HTTPRoute} in \texttt{ns-a} verso un \texttt{Service} in \texttt{ns-b} richiede un \texttt{ReferenceGrant} creato nel namespace destinazione \texttt{ns-b} (altrimenti \texttt{ResolvedRefs: False}).
+    \item \textbf{CoreDNS Loop}: se CoreDNS crasha con \texttt{plugin/loop}, sostituire \texttt{forward . /etc/resolv.conf} nella ConfigMap \texttt{coredns} con un DNS upstream valido e fare \texttt{rollout restart}.
+\end{itemize}
+
+% ==================== CAPITOLO 4 ====================
+\chapter{Storage (10\%)}
+
+\begin{itemize}
+    \item \textbf{Volumi Effimeri}: \texttt{emptyDir} (vive col Pod, ottimo per Sidecar/InitContainer), \texttt{hostPath}, \texttt{configMap}, \texttt{secret}, \texttt{projected}.
+    \item \textbf{Lifecycle PV}: \texttt{Available} $\rightarrow$ \texttt{Bound} $\rightarrow$ \texttt{Released} (con \texttt{Retain}) oppure eliminato (con \texttt{Delete}).
+    \item \textbf{Access Modes}: \texttt{ReadWriteOnce} (RWO), \texttt{ReadOnlyMany} (ROX), \texttt{ReadWriteMany} (RWX), \texttt{ReadWriteOncePod} (RWOP).
+    \item \textbf{StorageClass}:
+    \begin{itemize}
+        \item \texttt{volumeBindingMode: WaitForFirstConsumer} ritarda il binding fino alla creazione del Pod (evita mismatch di zona).
+        \item \texttt{allowVolumeExpansion: true} abilita l'aumento di dimensione del PVC (\texttt{kubectl patch pvc ...}).
+        \item Default annotation: \texttt{storageclass.kubernetes.io/is-default-class: "true"}.
+    \end{itemize}
+    \item \textbf{CSI \& VolumeSnapshots}: \texttt{VolumeSnapshotClass}, \texttt{VolumeSnapshot} e restore tramite \texttt{pvc.spec.dataSource}.
+    \item \textbf{Recovery PV \texttt{Released}}: rimuovere \texttt{spec.claimRef} con \texttt{kubectl patch pv <pv> --type=json -p='[\{"op":"remove","path":"/spec/claimRef"\}]'} per riportarlo \texttt{Available}.
+    \item \textbf{PVC bloccato in \texttt{Terminating}}: dovuto al finalizer \texttt{kubernetes.io/pvc-protection}; rimuovere prima il Pod consumer.
+\end{itemize}
+
+% ==================== CAPITOLO 5 ====================
+\chapter{Troubleshooting Sistematico (30\%)}
+
+\section{Checklist Diagnostica Rapida (Top-Down)}
+\begin{longtable}{p{3.6cm}p{5.5cm}p{5.8cm}}
+\toprule
+\textbf{Livello / Sintomo} & \textbf{Comandi di Diagnosi} & \textbf{Cause Tipiche e Fix} \\
+\midrule
+\endhead
+Control Plane gi\`u (\texttt{kubectl} rifiutato) & \texttt{sudo crictl ps -a}, \texttt{sudo crictl logs <id>}, \texttt{journalctl -u kubelet} & Typo o porta errata (\texttt{2380} vs \texttt{2379}) in \texttt{/etc/kubernetes/manifests/*.yaml}; certificati scaduti. \\
+\midrule
+Worker Node \texttt{NotReady} & \texttt{ssh <node>}, \texttt{systemctl status kubelet containerd}, \texttt{journalctl -u kubelet -xe} & \texttt{kubelet} fermo, \texttt{kubelet.conf} con porta errata, \texttt{cgroupDriver} errato, disco pieno o swap attiva. \\
+\midrule
+Pod \texttt{Pending} & \texttt{kubectl describe pod <p>} & Risorse insufficienti, Taint senza Toleration, NodeAffinity, PVC non Bound, \texttt{kube-scheduler} crashato. \\
+\midrule
+Pod \texttt{CrashLoopBackOff} / \texttt{OOMKilled} & \texttt{kubectl logs <p> --previous}, \texttt{kubectl describe pod <p>} & Exit 137 = \texttt{OOMKilled} (aumenta \texttt{limits.memory}); Exit 1/127 = errore comando o Liveness Probe. \\
+\midrule
+Service senza traffico & \texttt{kubectl get ep <svc>}, \texttt{kubectl get netpol}, \texttt{kubectl run tmp --rm -it --image=busybox:1.36 -- sh} & Label mismatch (\texttt{ep = <none>}), \texttt{targetPort} errata, Readiness Probe fallita, NetworkPolicy o CoreDNS bloccati. \\
+\bottomrule
+\end{longtable}
+
+\section{Comandi Essenziali \texttt{crictl} e \texttt{systemd}}
+\begin{lstlisting}[language=bash]
+# Ispezione container sul nodo quando kube-apiserver non risponde
+sudo crictl ps -a
+sudo crictl logs <CONTAINER_ID>
+sudo crictl pods
+
+# Gestione kubelet dopo modifiche a systemd o /var/lib/kubelet/config.yaml
+sudo systemctl daemon-reload
+sudo systemctl restart kubelet
+sudo systemctl status kubelet --no-pager
+sudo journalctl -u kubelet -n 50 --no-pager
+
+# Test rapido rete e DNS dall'interno del cluster
+kubectl run net-debug --rm -it --image=busybox:1.36 -- sh
+# Dentro il pod: nslookup kubernetes.default ; wget -qO- --timeout=3 http://<svc>:<port>
+\end{lstlisting}
+
+\section{Tabella Exit Code Linux dei Container in \texttt{CrashLoopBackOff}}
+\begin{table}[h!]
+\centering
+\caption{Codici di Uscita Principali dei Container in Kubernetes}
+\begin{tabular}{clp{8.5cm}}
+\toprule
+\textbf{Exit Code} & \textbf{Significato} & \textbf{Causa Tipica e Diagnosi} \\
+\midrule
+\texttt{0} & Completato OK & Processo termina subito in un Pod con \texttt{restartPolicy: Always}. \\
+\texttt{1} & Errore applicativo & Eccezione app o config mancante (\texttt{kubectl logs <pod> --previous}). \\
+\texttt{126} & Non eseguibile & Permessi mancanti sullo script (\texttt{defaultMode: 0755} su ConfigMap). \\
+\texttt{127} & Comando non trovato & Typo in \texttt{command}/\texttt{args} o binario assente nell'immagine. \\
+\texttt{137} & \texttt{SIGKILL} (128+9) & \textbf{\texttt{OOMKilled}} (superato \texttt{limits.memory}) o kill forzato dopo \texttt{SIGTERM}. \\
+\texttt{143} & \texttt{SIGTERM} (128+15) & Terminazione graziosa (rollout, eviction, \texttt{livenessProbe} fallita). \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\section{File Chiave di Configurazione sui Nodi (\texttt{kubeadm})}
+\begin{itemize}
+    \item \texttt{/etc/kubernetes/manifests/}: Static Pod del Control Plane (\texttt{kube-apiserver}, \texttt{etcd}, \texttt{kube-scheduler}, \texttt{kube-controller-manager}). \textbf{Mai lasciare file \texttt{.bak} in questa cartella!}
+    \item \texttt{/usr/lib/systemd/system/kubelet.service.d/10-kubeadm.conf}: drop-in systemd di \texttt{kubelet} (richiede \texttt{systemctl daemon-reload}).
+    \item \texttt{/var/lib/kubelet/config.yaml} e \texttt{/etc/kubernetes/kubelet.conf}: configurazione \texttt{kubelet} (\texttt{cgroupDriver: systemd}, \texttt{staticPodPath}, porta \texttt{:6443}).
+    \item \texttt{/etc/containerd/config.toml}: configurazione CRI (\texttt{SystemdCgroup = true}).
+\end{itemize}
+
+\end{document}

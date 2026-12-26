@@ -1,0 +1,233 @@
+\documentclass[11pt,a4paper]{article}
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage[italian]{babel}
+\usepackage[margin=2.2cm]{geometry}
+\usepackage{booktabs}
+\usepackage{tabularx}
+\usepackage{xcolor}
+\usepackage{enumitem}
+\usepackage{fancyhdr}
+\usepackage{amssymb}
+\usepackage{hyperref}
+
+\definecolor{primaryblue}{RGB}{15, 58, 108}
+\definecolor{accentteal}{RGB}{0, 115, 130}
+\definecolor{softgray}{RGB}{244, 246, 249}
+\definecolor{warnamber}{RGB}{166, 94, 0}
+
+\hypersetup{
+  colorlinks=true,
+  linkcolor=primaryblue,
+  urlcolor=accentteal,
+  pdftitle={Study Guide: ETSI EN 303 645 e EU Cyber Resilience Act (CRA)},
+  pdfauthor={IoT Security Compliance Track}
+}
+
+\pagestyle{fancy}
+\fancyhf{}
+\fancyhead[L]{\small\textcolor{primaryblue}{\textbf{ETSI EN 303 645 \& EU CRA (2024/2847) --- Study Guide}}}
+\fancyhead[R]{\small\textcolor{gray}{T\"UV S\"UD / UL Compliance}}
+\fancyfoot[C]{\small\thepage}
+\renewcommand{\headrulewidth}{0.4pt}
+
+\setlength{\parindent}{0pt}
+\setlength{\parskip}{6pt}
+
+\begin{document}
+
+% ==================== TITLE PAGE ====================
+\begin{titlepage}
+  \centering
+  \vspace*{1.5cm}
+  {\color{accentteal}\large\textbf{PERCORSO DI CERTIFICAZIONE IOT SECURITY COMPLIANCE}\par}
+  \vspace{0.6cm}
+  {\color{primaryblue}\Huge\textbf{Conformit\`a ETSI EN 303 645\\\& EU Cyber Resilience Act (CRA)}\par}
+  \vspace{0.5cm}
+  {\Large\textbf{Audit di Prodotto IoT, Laboratorio ISO/IEC 17025,\\T\"UV S\"UD CSC \& UL Solutions}\par}
+  \vspace{1.2cm}
+  \rule{\textwidth}{1.2pt}
+  \vspace{0.8cm}
+
+  \begin{tabularx}{0.92\textwidth}{l X}
+    \toprule
+    \textbf{Normative Core} & ETSI EN 303 645 v2.1.1, ETSI TS 103 701, Regolamento (UE) 2024/2847 (CRA), RED 2014/53/EU (EN 18031-1/2/3), IEC 62443-4-1/4-2, ISO/SAE 21434 \\
+    \textbf{Enti di Riferimento} & T\"UV S\"UD (Notified Body / CSC), UL Solutions, Laboratori ISO/IEC 17025 \\
+    \textbf{Formato Esame} & 120 minuti, 60 domande (teoria, scenari di audit, classificazione CRA, PBQ) \\
+    \textbf{Passing Score} & 75\% (45/60) --- Target consigliato in simulazione: $\geq$ 85\% \\
+    \textbf{Validit\`a} & 3 anni (mantenimento tramite surveillance / aggiornamento normativo) \\
+    \bottomrule
+  \end{tabularx}
+
+  \vfill
+  {\small Guida rapida di studio, tabelle riassuntive per dominio, cheat sheet comandi CLI e checklist pre-esame.\par}
+  \vspace{0.6cm}
+\end{titlepage}
+
+\tableofcontents
+\newpage
+
+% ==================== DOMINIO 1 ====================
+\section{Dominio 1 (25\%): ETSI EN 303 645 \& ETSI TS 103 701}
+
+\textbf{ETSI EN 303 645 v2.1.1} definisce 13 categorie di requisiti baseline (\textbf{Provisions 5.1--5.13}) pi\`u la \textbf{Sezione 6} (Data Protection / allineamento GDPR), per un totale di 68 disposizioni classificate in \textit{Mandatory (M)}, \textit{Recommended (R)} e \textit{Conditional}.
+
+\begin{table}[h!]
+\centering
+\small
+\begin{tabularx}{\textwidth}{c l X}
+\toprule
+\textbf{Prov.} & \textbf{Titolo Ufficiale} & \textbf{Requisiti Core \& Note d'Esame} \\
+\midrule
+5.1 & No universal default passwords & 5.1-1 (M) password uniche per device; 5.1-2 (M) non derivabili da MAC/serial; 5.1-5 (M) anti brute-force. \\
+5.2 & Vulnerability disclosure & 5.2-1 (M) policy CVD pubblica con contatto e SLA; 5.2-2/5.2-3 (R) remediation e monitoraggio 3rd-party. \\
+5.3 & Keep software updated & 5.3-2 (M-cond) OTA verificato crittograficamente; 5.3-13 (M) pubblicazione \textbf{Defined Support Period}. \\
+5.4 & Secure storage parameters & 5.4-1 (M) TPM/Secure Element/TEE; 5.4-2 (M) divieto assoluto di chiavi/credenziali hardcoded. \\
+5.5 & Communicate securely & 5.5-1 (M) TLS 1.2/1.3, cifratura best-practice; 5.5-5 (M) validazione certificati server. \\
+5.6 & Minimize attack surfaces & 5.6-1 (M) disabilitare porte/servizi inutilizzati; 5.6-2/5.6-6 (M) least privilege; 5.6-3 (R) blocco JTAG/SWD/UART. \\
+5.7 & Software integrity & \textbf{Solo Recommended (R)}: Secure Boot (5.7-1), notifica manomissione (5.7-2). Diventa obbligatorio sotto CRA! \\
+5.8 & Personal data security & 5.8-1/5.8-2 (M) cifratura tecnica dati personali in transito e a riposo; 5.8-3 (M) autenticazione sensori. \\
+5.9 & Resilience to outages & \textbf{Solo Recommended (R)}: funzionamento locale offline, riconnessione con backoff + jitter. \\
+5.10 & System telemetry & \textbf{Solo Recommended (R)}: analisi telemetria per rilevare anomalie di sicurezza. \\
+5.11 & Easy delete user data & 5.11-1 (M) Factory Reset semplice e completo; 5.11-3 (M) istruzioni chiare all'utente. \\
+5.12 & Easy install \& maintain & \textbf{Solo Recommended (R)}: usabilit\`a di sicurezza, verifica facile stato firmware. \\
+5.13 & Validate input data & 5.13-1 (M) validazione rigorosa di tutti gli input su UI, API, rete e bus locali. \\
+\bottomrule
+\end{tabularx}
+\caption{Riepilogo delle 13 Disposizioni ETSI EN 303 645 v2.1.1.}
+\end{table}
+
+\textbf{Metodologia ETSI TS 103 701 (ISO/IEC 17025):}
+\begin{itemize}[noitemsep]
+  \item \textbf{ICS} (\textit{Implementation Conformance Statement}): dichiara le funzionalit\`a supportate dal DUT.
+  \item \textbf{IXIT} (\textit{Implementation eXtra Information for Testing}): dettagli tecnici (URL CVD, schema OTA, credenziali test).
+  \item \textbf{Conceptual Assessment (CA)}: verifica documentale/architetturale. \textbf{Functional Assessment (FA)}: test pratici sul DUT.
+  \item \textbf{Verdetti}: \texttt{PASS}, \texttt{FAIL}, \texttt{INCONCLUSIVE}, \texttt{NOT APPLICABLE (N/A)}.
+\end{itemize}
+
+% ==================== DOMINIO 2 ====================
+\section{Dominio 2 (25\%): EU Cyber Resilience Act (Reg. UE 2024/2847)}
+
+Il CRA copre tutti i \textbf{Prodotti con Elementi Digitali (PDE)}, incluse le soluzioni di elaborazione dati remote indispensabili al funzionamento. Sono esclusi i prodotti gi\`a coperti da normative settoriali (MDR/IVDR, veicoli UN R155, aviazione, equipaggiamento marittimo, OSS non commerciale).
+
+\textbf{Date Chiave CRA:}
+\begin{itemize}[noitemsep]
+  \item \textbf{10 dicembre 2024}: Entrata in vigore del Regolamento (UE) 2024/2847.
+  \item \textbf{11 settembre 2026 (+21 mesi)}: Obbligo di notifica vulnerabilit\`a attivamente sfruttate e incidenti gravi (Art. 14).
+  \item \textbf{11 dicembre 2027 (+36 mesi)}: Piena applicazione del CRA e marcatura CE obbligatoria.
+\end{itemize}
+
+\begin{table}[h!]
+\centering
+\small
+\begin{tabularx}{\textwidth}{l X X}
+\toprule
+\textbf{Categoria CRA} & \textbf{Esempi Tipici (Allegati III--IV)} & \textbf{Valutazione Conformit\`a (Art. 32)} \\
+\midrule
+\textbf{Default} ($\sim$90\%) & Lampadine smart, termostati, speaker, app consumer & Autovalutazione interna (\textbf{Modulo A}). \\
+\textbf{Important Class I} (All. III, Parte I) & Router/switch, OS, browser, password manager, \textbf{serrature smart, telecamere sicurezza, baby monitor} & \textbf{Modulo A} solo se applicati integralmente standard armonizzati UE; altrimenti Notified Body (\textbf{Modulo B+C} o \textbf{H}). \\
+\textbf{Important Class II} (All. III, Parte II) & \textbf{Firewall, IDS/IPS, hypervisor, container runtime}, microprocessori tamper-resistant & \textbf{Obbligatorio Notified Body} (\textbf{Modulo B+C} o \textbf{H}) o EUCC. Modulo A \textbf{vietato}. \\
+\textbf{Critical} (All. IV) & HSM, \textbf{Smart Meter Gateways}, smartcard & Certificazione europea obbligatoria \textbf{EUCC} (almeno \textit{Substantial}). \\
+\bottomrule
+\end{tabularx}
+\caption{Classificazione prodotti CRA e percorsi di conformit\`a.}
+\end{table}
+
+\textbf{Sanzioni (Art. 64):} fino a \textbf{15M EUR / 2,5\% fatturato} (violazione Allegato I o Art. 13--14); \textbf{10M EUR / 2\%} (altri obblighi); \textbf{5M EUR / 1\%} (informazioni fuorvianti). Gli \textit{Open-Source Software Steward} (Art. 24) sono esenti da sanzioni pecuniarie.
+
+% ==================== DOMINIO 3 ====================
+\section{Dominio 3 (20\%): Vulnerabilit\`a, SBOM \& Notifiche ENISA/CSIRT}
+
+Le notifiche (Art. 14) passano dalla \textbf{Single Reporting Platform (ENISA)} verso il \textbf{CSIRT nazionale} (in Italia: CSIRT Italia / ACN) ed ENISA:
+
+\begin{table}[h!]
+\centering
+\small
+\begin{tabularx}{\textwidth}{l l X}
+\toprule
+\textbf{Fase Notifica} & \textbf{Scadenza Legale} & \textbf{Contenuto Principale} \\
+\midrule
+\textbf{Early Warning} & Entro \textbf{24 ore} da T0 & Stati membri interessati, conferma sfruttamento attivo, mitigazioni preliminari. \\
+\textbf{Notification} & Entro \textbf{72 ore} da T0 & Natura vulnerabilit\`a/incidente, gravit\`a/impatto, misure correttive pianificate. \\
+\textbf{Final Report} & Entro \textbf{14 giorni} dalla patch (vulnerabilit\`a) o \textbf{1 mese} da 72h (incidenti) & Descrizione completa, root cause, stato patch e advisory utenti (CSAF). \\
+\bottomrule
+\end{tabularx}
+\caption{SLA di notifica obbligatori ENISA/CSIRT ai sensi dell'Articolo 14 CRA.}
+\end{table}
+
+\begin{itemize}[noitemsep]
+  \item \textbf{SBOM (Allegato I Parte II)}: formato \textit{machine-readable} (\textbf{CycloneDX} per sicurezza/VEX o \textbf{SPDX} per licenze/ISO 5962), almeno dipendenze top-level. Conservata nel Fascicolo Tecnico, \textbf{non obbligatoria la pubblicazione pubblica}.
+  \item \textbf{VEX}: attesta falsi positivi (es. \texttt{not\_affected} con \texttt{code\_not\_present}).
+  \item \textbf{CVD \& RFC 9116}: pubblicazione \texttt{/.well-known/security.txt} con \texttt{Contact}, \texttt{Expires}, \texttt{Policy}.
+  \item \textbf{Support Period (Art. 13(8))}: minimo \textbf{5 anni} (eccezione solo se la vita utile prevista \`e $<$ 5 anni); conservazione Fascicolo Tecnico per \textbf{10 anni}.
+\end{itemize}
+
+% ==================== DOMINIO 4 ====================
+\section{Dominio 4 (15\%): RED (EN 18031), IEC 62443 \& ISO/SAE 21434}
+
+\begin{table}[h!]
+\centering
+\small
+\begin{tabularx}{\textwidth}{l l X}
+\toprule
+\textbf{Normativa / Standard} & \textbf{Applicazione} & \textbf{Focus Tecnico e Trappole d'Esame} \\
+\midrule
+\textbf{RED DA (EN 18031-1/2/3)} & Dal \textbf{1 agosto 2025} (solo dispositivi radio) & Art. 3(3)(d) Rete (18031-1), (e) Privacy (18031-2), (f) Frode (18031-3). Restrizione GUUE: \textbf{password opzionale} invalida Modulo A $\rightarrow$ serve Notified Body! \\
+\textbf{IEC 62443-4-1 / 4-2} & Industrial IoT / OT & \textbf{4-1}: processo SDL (8 pratiche: SM, SR, SD, SI, SVV, DM, SUM, SG). \textbf{4-2}: prodotto (FR 1--7, Security Levels SL 1--4). \\
+\textbf{ISO/SAE 21434 / UN R155} & Automotive & Veicoli omologati esclusi dal CRA (Art. 2); dispositivi aftermarket (es. dongle OBD-II) \textbf{inclusi} nel CRA. Fornisce metodologia \textbf{TARA}. \\
+\bottomrule
+\end{tabularx}
+\caption{Mappatura cross-standard in ambito europeo.}
+\end{table}
+
+% ==================== DOMINIO 5 ====================
+\section{Dominio 5 (15\%): Audit T\"UV S\"UD / UL, Fascicolo Tecnico \& EU DoC}
+
+\textbf{Contenuto Obbligatorio Fascicolo Tecnico (CRA Allegato VII):}
+\begin{enumerate}[noitemsep]
+  \item Descrizione generale prodotto, versioni software, architettura hardware/cloud.
+  \item Processi SDL, policy CVD e \textbf{SBOM} machine-readable.
+  \item \textbf{Cybersecurity Risk Assessment (Art. 13(2))}: Threat Modeling \textbf{STRIDE} (Consumer IoT) o \textbf{TARA} (Class I/II, IIoT) mappato sull'Allegato I.
+  \item Giustificazione del \textbf{Support Period} ($\geq$ 5 anni).
+  \item Standard armonizzati applicati, \textbf{Test Reports} (TS 103 701, EN 18031, pentest hardware/firmware: blocco JTAG/SWD/UART, verifica OTA anti-rollback, Factory Reset).
+  \item \textbf{EU Declaration of Conformity (Allegato V)} e istruzioni di sicurezza utente (Allegato II).
+\end{enumerate}
+
+\textbf{Regola d'oro EU DoC:} Il Notified Body rilascia il \textit{Certificate of Conformity (Modulo B)}, ma la \textbf{EU DoC} \`e sempre redatta e firmata esclusivamente dal \textbf{Fabbricante} (o Rappresentante Autorizzato) sotto la propria responsabilit\`a esclusiva.
+
+% ==================== CHEAT SHEET CLI ====================
+\section{Cheat Sheet Comandi CLI di Pre-Audit e Verifica}
+
+\begin{table}[h!]
+\centering
+\small
+\begin{tabularx}{\textwidth}{l X}
+\toprule
+\textbf{Verifica / Requisito} & \textbf{Comando CLI di Riferimento} \\
+\midrule
+TLS \& Certificati (5.5) & \texttt{openssl s\_client -connect <ip>:443 -tls1\_3 -brief} \\
+Firma OTA (5.3-2) & \texttt{openssl dgst -sha256 -verify pub.pem -signature fw.sig fw.bin} \\
+Superficie Porte (5.6-1) & \texttt{nmap -sT -sV --top-ports 1000 <dut\_ip>} \\
+Segreti Firmware (5.4-2) & \texttt{strings -n 8 fw.bin | grep -iE "PRIVATE KEY|password="} \\
+Hardening ELF (CRA All. I) & \texttt{checksec --file=/usr/bin/iotd} \\
+SBOM CycloneDX (CRA) & \texttt{syft dir:/build/rootfs -o cyclonedx-json=sbom.cdx.json} \\
+Scansione CVE (CI/CD) & \texttt{grype sbom:sbom.cdx.json --fail-on high} \\
+Integrit\`a Fascicolo & \texttt{sha256sum -c TECHNICAL\_FILE\_SHA256SUMS.txt} \\
+\bottomrule
+\end{tabularx}
+\caption{Comandi essenziali per pre-audit ETSI EN 303 645 e CRA.}
+\end{table}
+
+% ==================== CHECKLIST PRE-ESAME ====================
+\section{Checklist Rapida Pre-Esame}
+
+\begin{itemize}[noitemsep]
+  \item[$\square$] Ricordo quali Provisions ETSI 303 645 sono solo \textit{Recommended} (5.7, 5.9, 5.10, 5.12) e la differenza tra 5.8 e Sezione 6.
+  \item[$\square$] So distinguere \textbf{ICS} vs \textbf{IXIT} e \textbf{CA} vs \textbf{FA} in ETSI TS 103 701.
+  \item[$\square$] Conosco le date chiave: RED DA (\textbf{1 ago 2025}), CRA Art. 14 (\textbf{11 set 2026}), CRA pieno (\textbf{11 dic 2027}).
+  \item[$\square$] Classifico correttamente \textit{Default}, \textit{Important Class I} (smart lock/camera/router), \textit{Class II} (firewall/hypervisor) e \textit{Critical} (HSM/Smart Meter Gateway).
+  \item[$\square$] Padroneggio gli SLA ENISA/CSIRT: \textbf{24h} Early Warning, \textbf{72h} Notification, \textbf{14gg dalla patch} (vulnerabilit\`a) o \textbf{1 mese} (incidenti).
+  \item[$\square$] So che la SBOM non va pubblicata al pubblico, il supporto minimo \`e \textbf{5 anni}, la conservazione fascicolo \textbf{10 anni}, e la EU DoC \`e firmata solo dal \textbf{Fabbricante}.
+\end{itemize}
+
+\end{document}

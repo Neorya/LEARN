@@ -1,0 +1,146 @@
+\documentclass[11pt,a4paper]{article}
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage[italian]{babel}
+\usepackage{lmodern}
+\usepackage[margin=2.1cm, headheight=15pt]{geometry}
+\usepackage{xcolor}
+\usepackage[most]{tcolorbox}
+\usepackage{listings}
+\usepackage{fancyhdr}
+\usepackage{hyperref}
+\usepackage{booktabs}
+\usepackage{tabularx}
+\usepackage{enumitem}
+\usepackage{tikz}
+\usetikzlibrary{arrows.meta, positioning}
+
+\definecolor{navy}{HTML}{0F172A}
+\definecolor{academicblue}{HTML}{1D4ED8}
+\definecolor{tealaccent}{HTML}{0F766E}
+\definecolor{warmorange}{HTML}{C2410C}
+\definecolor{dangerred}{HTML}{B91C1C}
+\definecolor{slate}{HTML}{334155}
+\definecolor{codebg}{HTML}{F8FAFC}
+\definecolor{bluebg}{HTML}{EFF6FF}
+\definecolor{tealbg}{HTML}{F0FDFA}
+\definecolor{warnbg}{HTML}{FFF7ED}
+\definecolor{redbg}{HTML}{FEF2F2}
+
+\hypersetup{colorlinks=true, linkcolor=academicblue, urlcolor=tealaccent, pdftitle={Lezione 02 - Processi, Scheduler, IPC, systemd e journald}}
+\lstset{basicstyle=\ttfamily\small, backgroundcolor=\color{codebg}, frame=single, rulecolor=\color{slate!30}, breaklines=true, columns=fullflexible, keepspaces=true}
+
+\pagestyle{fancy}\fancyhf{}
+\fancyhead[L]{\textcolor{slate}{\small\textbf{Corso 01: Linux SysAdmin \& SRE --- Lezione 02}}}
+\fancyhead[R]{\textcolor{slate}{\small Processi, Scheduler, \texttt{systemd} \& \texttt{journald}}}
+\fancyfoot[C]{\textcolor{slate}{\small Pagina \thepage}}
+\renewcommand{\headrulewidth}{0.4pt}
+
+\newtcolorbox{defbox}[1]{colback=bluebg, colframe=academicblue, fonttitle=\bfseries, title={Definizione Formale: #1}, arc=3pt, boxrule=0.8pt, breakable}
+\newtcolorbox{trapbox}[1]{colback=redbg, colframe=dangerred, fonttitle=\bfseries, title={Trappola di Produzione \& Esame: #1}, arc=3pt, boxrule=0.8pt, breakable}
+\newtcolorbox{exambox}[1]{colback=warnbg, colframe=warmorange, fonttitle=\bfseries, title={Quesito d'Esame #1}, arc=3pt, boxrule=0.8pt, breakable}
+
+\setlength{\parskip}{0.55em}\setlength{\parindent}{0pt}
+\setlist[itemize]{leftmargin=1.4em, itemsep=2pt, topsep=3pt}
+
+\begin{document}
+
+\begin{tcolorbox}[colback=navy, colframe=navy, coltext=white, arc=4pt, boxrule=0pt, top=12pt, bottom=12pt, left=14pt, right=14pt]
+    {\small\texttt{ACCADEMIA LEARN --- CORSO DI SISTEMI OPERATIVI \& AMMINISTRAZIONE LINUX / SRE}}\\[0.3cm]
+    {\LARGE\bfseries Lezione 02: Processi, \texttt{task\_struct}, Scheduler (CFS/EEVDF), IPC, \texttt{/proc}, \texttt{lsof}/\texttt{strace}, \texttt{systemd} \& \texttt{journald}}\\[0.3cm]
+    {\small\textcolor{cyan!70!white}{Allineata a: \texttt{06\_LINUX\_SYSADMIN (Mod. 01)} $\bullet$ \texttt{RHCSA (EX200)} $\bullet$ \texttt{CompTIA Linux+}}}
+\end{tcolorbox}
+
+\begin{tcolorbox}[colback=codebg, colframe=slate!40, arc=3pt, boxrule=0.6pt]
+\textbf{Scheda Didattica:} Durata 2h teoria + 1h lab (\texttt{06\_LINUX\_SYSADMIN/labs/lab01-systemd-service-e-timers/}).\\
+\textbf{Letture in \texttt{BOOKS\_FREE\_PDF/}:} \emph{OSTEP} (\texttt{08\_cpu-intro.pdf}, \texttt{14\_cpu-api.pdf}, \texttt{26\_cpu-sched.pdf}, \texttt{31\_cpu-sched-mlfq.pdf}); W. Shotts, \emph{The Linux Command Line} (Cap. 10).
+\end{tcolorbox}
+
+\tableofcontents
+\vspace{0.3cm}
+
+\section{Internals dei Processi: \texttt{task\_struct}, \texttt{clone()}, CoW e Stati}
+
+Nel kernel Linux non esiste una struttura dati separata per i thread: processi e thread sono entrambi rappresentati da una \textbf{\texttt{struct task\_struct}} e creati tramite la syscall \textbf{\texttt{clone()}}.
+\begin{itemize}
+    \item \textbf{\texttt{fork()} e Copy-on-Write (CoW):} duplica solo le \emph{Page Tables} marcando le pagine fisiche in sola lettura. Una pagina da 4 KB viene copiata fisicamente solo al primo tentativo di scrittura (\emph{page fault CoW}).
+    \item \textbf{Thread (LWP):} \texttt{pthread\_create()} chiama \texttt{clone(CLONE\_VM | CLONE\_FILES | CLONE\_SIGHAND | CLONE\_THREAD)}: nuovo stack e nuovo \texttt{TID}, ma stesso spazio di indirizzi, stessa tabella FD e stesso \textbf{\texttt{TGID}} (che \`e il ``PID'' visibile in \texttt{ps}).
+    \item \textbf{Process Groups (\texttt{PGID}) e Sessions (\texttt{SID}):} quando cade una sessione SSH, il kernel invia \texttt{SIGHUP} al leader della sessione (la shell), che lo propaga ai job figli. Per servizi persistenti in produzione si usa sempre \textbf{\texttt{systemd}}, mai \texttt{nohup} o \texttt{tmux}.
+\end{itemize}
+
+\begin{center}
+\begin{tikzpicture}[
+    node distance=0.9cm and 1.1cm,
+    st/.style={rectangle, rounded corners=4pt, draw=academicblue, fill=bluebg, thick, align=center, font=\footnotesize, minimum width=2.4cm, inner sep=5pt},
+    al/.style={rectangle, rounded corners=4pt, draw=dangerred, fill=redbg, thick, align=center, font=\footnotesize, minimum width=2.5cm, inner sep=5pt},
+    arr/.style={-{Stealth[length=2.2mm]}, thick, color=slate}
+]
+    \node[st] (R) {\textbf{R (Runnable)}\\Su CPU o in\\run queue};
+    \node[st, right=of R] (S) {\textbf{S (Interruptible)}\\Attesa socket/timer\\(normale)};
+    \node[al, right=of S] (D) {\textbf{D (Uninterruptible)}\\Attesa I/O kernel\\(\texttt{kill -9} inutile!)};
+    \node[al, below=0.8cm of S] (Z) {\textbf{Z (Zombie)}\\Morto, attesa \texttt{waitpid()}\\del processo padre};
+    \draw[arr, bend left=15] (R) to (S);
+    \draw[arr, bend left=15] (S) to (R);
+    \draw[arr, bend left=20] (R) to (D);
+    \draw[arr] (R) -- (Z);
+\end{tikzpicture}
+\end{center}
+
+\begin{trapbox}{Processi in Stato \texttt{D} e Processi Zombie (\texttt{Z})}
+\begin{itemize}
+    \item \textbf{Stato \texttt{D}:} il processo \`e bloccato dentro una routine I/O del kernel (disco guasto o NFS morto) e ignora anche \texttt{SIGKILL}. Per vedere la funzione C esatta in cui \`e inchiodato esegui \textbf{\texttt{sudo cat /proc/<PID>/stack}}.
+    \item \textbf{Stato \texttt{Z}:} \`e gi\`a morto e non consuma RAM; \texttt{kill -9} sullo zombie non fa nulla. Devi segnalare o riavviare il \textbf{processo padre (\texttt{PPID})}.
+\end{itemize}
+\end{trapbox}
+
+\section{Scheduler CPU (CFS / EEVDF), Context Switch, Affinity \& NUMA}
+
+Lo scheduler normale (\texttt{SCHED\_OTHER}) utilizza \textbf{CFS} (fino al kernel 6.5) ed \textbf{EEVDF} (kernel 6.6+) pesando il tempo virtuale \texttt{vruntime} tramite il valore \textbf{\texttt{nice}} (\texttt{-20} massima priorit\`a $\to$ \texttt{+19} minima priorit\`a).
+\begin{itemize}
+    \item \textbf{\texttt{pidstat -w 1}:} distingue \texttt{cswch/s} (volontari: attesa I/O) da \textbf{\texttt{nvcswch/s}} (involontari: lo scheduler strappa la CPU per contesa!).
+    \item \textbf{CPU Affinity \& NUMA:} su server multi-socket, \texttt{taskset -cp 0-3 <PID>} e \texttt{numactl --cpunodebind=0 --membind=0} evitano latenze cross-socket e cache miss L1/L2.
+    \item \textbf{Priorit\`a I/O:} \texttt{nice -n 19 ionice -c 3 tar ...} fa girare backup pesanti solo quando il disco \`e idle!
+\end{itemize}
+
+\section{Radiografia \texttt{/proc/<PID>/}, IPC, \texttt{lsof} e \texttt{strace}}
+
+Ogni strumento (\texttt{ps}, \texttt{top}, \texttt{lsof}) legge da \texttt{/proc/<PID>/}: \texttt{exe} (binario reale; \texttt{(deleted)} indica upgrade non riavviato o malware fileless), \texttt{fd/} e \texttt{fdinfo/} (offset live), \texttt{limits} (reale \texttt{Max open files}), \texttt{smaps\_rollup} (\texttt{PSS} reale), \texttt{io} e \texttt{stack}.
+\begin{lstlisting}[language=bash]
+sudo lsof -iTCP -sTCP:LISTEN -P -n    # Porte TCP in ascolto + processo
+sudo lsof +L1                         # File cancellati ma ancora aperti!
+strace -f -Z -e trace=file /usr/bin/myapp   # Solo syscall file FALLITE (-Z)!
+sudo strace -c -f -p <PID>            # Statistiche syscall piu lente (usa per pochi sec: ptrace overhead!)
+\end{lstlisting}
+
+\section{\texttt{systemd} Internals, Sandboxing \& \texttt{journald}}
+
+\begin{defbox}{Ordinamento (\texttt{After=}) vs Dipendenza (\texttt{Wants=}/\texttt{Requires=}/\texttt{BindsTo=})}
+\texttt{After=} definisce \textbf{solo l'ordine temporale} ma non avvia l'altra unit! Per avviarla si aggiunge \texttt{Wants=} (debole, preferita) o \texttt{Requires=}/\texttt{BindsTo=} (forte). Le modifiche a unit di sistema vanno fatte \textbf{sempre} con drop-in override: \texttt{sudo systemctl edit nginx}.
+\end{defbox}
+
+\begin{itemize}
+    \item \textbf{Tipi di servizio:} \texttt{simple}, \texttt{oneshot}, \texttt{forking}, e \textbf{\texttt{notify}} (gold standard: il demone notifica \texttt{READY=1} e supporta \texttt{WatchdogSec=30s} contro deadlock!).
+    \item \textbf{Socket Activation (\texttt{.socket})} e \textbf{Template Units (\texttt{worker@.service}):} consentono zero-downtime restart (il kernel bufferizza le connessioni nel socket) e istanze multiple parametrizzate via \texttt{\%i}.
+    \item \textbf{Sandboxing del kernel:} \texttt{ProtectSystem=strict}, \texttt{PrivateTmp=true}, \texttt{NoNewPrivileges=true}, \texttt{MemoryDenyWriteExecute=true}, \texttt{SystemCallFilter=@system-service}, \texttt{MemoryHigh=}/\texttt{MemoryMax=}. Verifica sempre con \textbf{\texttt{systemd-analyze security <svc>}}.
+    \item \textbf{\texttt{journald}:} archivio binario strutturato (\texttt{journalctl -u nginx -f}, \texttt{journalctl -k -b -1} per il boot precedente, \texttt{Storage=persistent} e \texttt{Seal=yes} per integrit\`a crittografica FSS).
+\end{itemize}
+
+\section{4 Quesiti d'Esame Universitario (con Soluzione)}
+
+\begin{exambox}{1 --- Differenza \texttt{SIGTERM} (15) vs \texttt{SIGKILL} (9) vs \texttt{SIGHUP} (1)}
+\textbf{Soluzione:} \texttt{SIGTERM} (default di \texttt{kill}) \`e intercettabile e permette shutdown pulito; \texttt{SIGHUP} ricarica la configurazione a caldo nei demoni senza downtime; \texttt{SIGKILL} non \`e intercettabile e uccide subito il processo lato kernel (ultima risorsa, rischio corruzione dati/lock orfani).
+\end{exambox}
+
+\begin{exambox}{2 --- Perch\'e non modificare \texttt{/usr/lib/systemd/system/nginx.service}?}
+\textbf{Soluzione:} Il prossimo aggiornamento di \texttt{apt}/\texttt{dnf} sovrascriver\`a il file perdendo le modifiche. Si crea un drop-in override in \texttt{/etc/systemd/system/nginx.service.d/override.conf} con \texttt{sudo systemctl edit nginx}.
+\end{exambox}
+
+\begin{exambox}{3 --- Un processo \`e in stato \texttt{D} e non risponde a \texttt{kill -9}. Come indaghi?}
+\textbf{Soluzione:} Eseguo \texttt{sudo cat /proc/<PID>/stack} per leggere la funzione kernel in cui \`e bloccato (es. NFS o block device), poi controllo \texttt{dmesg -T} e \texttt{iostat -xz 1}.
+\end{exambox}
+
+\begin{exambox}{4 --- A cosa serve \texttt{journalctl -b -1 -p err}?}
+\textbf{Soluzione:} Mostra tutti gli errori di priorit\`a \texttt{err..emerg} registrati durante il \textbf{boot precedente} (\texttt{-b -1}), indispensabile per diagnosticare la causa di un crash o reboot improvviso del server.
+\end{exambox}
+
+\end{document}

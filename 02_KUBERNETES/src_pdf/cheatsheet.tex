@@ -1,0 +1,138 @@
+\documentclass[10pt,a4paper,landscape]{article}
+
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage{lmodern}
+\usepackage[margin=0.75cm]{geometry}
+\usepackage{multicol}
+\usepackage{xcolor}
+\usepackage[most]{tcolorbox}
+\usepackage{array}
+
+\definecolor{k8sblue}{HTML}{326CE5}
+\definecolor{k8scyan}{HTML}{0284C7}
+\definecolor{lightbg}{HTML}{F8FAFC}
+\definecolor{secgreen}{HTML}{059669}
+\definecolor{warnorange}{HTML}{D97706}
+\definecolor{dangerred}{HTML}{DC2626}
+
+\pagestyle{empty}
+\setlength{\parindent}{0pt}
+\setlength{\parskip}{1pt}
+
+\newtcolorbox{cbox}[2][k8sblue]{
+    colback=lightbg, colframe=#1, fonttitle=\bfseries\footnotesize,
+    title={#2}, arc=2pt, boxrule=0.6pt,
+    left=3pt, right=3pt, top=2pt, bottom=2pt, before skip=3pt, after skip=3pt
+}
+
+\begin{document}
+
+\begin{center}
+    {\Large\bfseries\textcolor{k8sblue}{KUBERNETES \& CLOUD-NATIVE --- SYSTEM DESIGN CHEAT SHEET}}\\[2pt]
+    {\footnotesize Riferimento Rapido per System Designer: Control Plane, Workloads, Probes, CNI Networking, Storage CSI, QoS, Autoscaling \& Zero-Trust Security}
+\end{center}
+\vspace{-4pt}
+
+\begin{multicols}{3}
+\small
+
+\begin{cbox}{1. Control Plane \& Reconciliation Loop}
+\begin{itemize}\setlength\itemsep{0pt}
+    \item \textbf{\texttt{kube-apiserver}}: Unico componente che parla con \texttt{etcd}. Stateless (scalabile orizzontalmente). Pipeline: \emph{AuthN $\rightarrow$ AuthZ (RBAC) $\rightarrow$ Mutating Admission $\rightarrow$ Schema Validation $\rightarrow$ Validating Admission $\rightarrow$ etcd}.
+    \item \textbf{\texttt{etcd} (Raft Consensus)}: Quorum = $\lfloor N/2 \rfloor + 1$. Usa sempre \textbf{3 o 5 nodi dispari} su SSD a bassa latenza \texttt{fsync}.
+    \item \textbf{\texttt{kube-scheduler}}: Osserva Pod con \texttt{nodeName == ""} (\texttt{Pending}) $\rightarrow$ \emph{1. Filtering (Predicates)} $\rightarrow$ \emph{2. Scoring (Priorities)} $\rightarrow$ Binding.
+    \item \textbf{Worker Node}: \textbf{\texttt{kubelet}} (CRI gRPC $\rightarrow$ \texttt{containerd} + esegue Probes) + \textbf{\texttt{kube-proxy} / Cilium eBPF} (routing Services L4).
+\end{itemize}
+\end{cbox}
+
+\begin{cbox}[k8scyan]{2. Scelta Workload Controller}
+\renewcommand{\arraystretch}{1.15}
+{\footnotesize
+\begin{tabular}{|p{2.1cm}|p{5.7cm}|}
+\hline
+\textbf{Controller} & \textbf{Quando sceglierlo nel System Design} \\
+\hline
+\texttt{Deployment} & \textbf{Microservizi Stateless}: Pod intercambiabili, RollingUpdate (\texttt{maxSurge}, \texttt{maxUnavailable:0}), Rollback. \\
+\hline
+\texttt{StatefulSet} & \textbf{Database / Quorum}: Identit\`a stabile (\texttt{db-0}, \texttt{db-1}), un PVC dedicato per replica (\texttt{volumeClaimTemplates}), avvio ordinato. Richiede \textbf{Headless Service}. \\
+\hline
+\texttt{DaemonSet} & \textbf{1 Pod su ogni Nodo}: Log shippers (FluentBit), Node Exporter, CNI (Cilium/Calico), CSI drivers. \\
+\hline
+\texttt{Job} / \texttt{CronJob} & \textbf{Batch / Migrazioni DB}: Esegue fino a \texttt{Exit 0}. Usa \texttt{concurrencyPolicy: Forbid} sui CronJob. \\
+\hline
+\end{tabular}
+}
+\end{cbox}
+
+\begin{cbox}[secgreen]{3. Health Probes \& Zero-Downtime}
+\renewcommand{\arraystretch}{1.15}
+{\footnotesize
+\begin{tabular}{|p{2.2cm}|p{2.0cm}|p{3.4cm}|}
+\hline
+\textbf{Probe} & \textbf{Se Fallisce} & \textbf{Regola d'Oro} \\
+\hline
+\texttt{startupProbe} & Restart Pod & Disabilita le altre due finch\'e l'avvio lento non finisce. \\
+\hline
+\texttt{livenessProbe} & \textbf{Restart Pod} & Solo deadlock locale. \textbf{MAI testare DB esterni qui!} \\
+\hline
+\texttt{readinessProbe} & \textbf{Rimuove da Service LB} & Nessun restart! Toglie traffico finch\'e non torna \texttt{200 OK}. \\
+\hline
+\end{tabular}
+}
+\textbf{Zero-Downtime Shutdown}: Aggiungi \texttt{lifecycle.preStop: ["sh", "-c", "sleep 5"]} per attendere la rimozione dell'IP da \texttt{iptables}/Ingress prima che l'app riceva \texttt{SIGTERM}!
+\end{cbox}
+
+\begin{cbox}[k8sblue]{4. Networking, Services \& DNS}
+\textbf{FQDN CoreDNS}: \texttt{<svc>.<namespace>.svc.cluster.local}
+\renewcommand{\arraystretch}{1.15}
+{\footnotesize
+\begin{tabular}{|p{2.2cm}|p{5.6cm}|}
+\hline
+\textbf{Tipo} & \textbf{Funzione Architetturale} \\
+\hline
+\texttt{ClusterIP} & IP virtuale interno L4 (default per tutti i backend). \\
+\hline
+\texttt{Headless} (\texttt{None}) & Restituisce i record DNS dei singoli Pod (\texttt{db-0.db-hl}). \\
+\hline
+\texttt{LoadBalancer} & Provisiona un LB Cloud esterno L4 (usane 1 per l'Ingress!). \\
+\hline
+\texttt{Ingress} / \texttt{Gateway API} & Reverse Proxy L7 (HTTP/TLS, Host/Path routing, Canary splitting versoi \texttt{ClusterIP} interni). \\
+\hline
+\end{tabular}
+}
+\end{cbox}
+
+\begin{cbox}[warnorange]{5. QoS, Scheduling \& Autoscaling}
+\begin{itemize}\setlength\itemsep{0pt}
+    \item \textbf{\texttt{requests}} $\rightarrow$ Usate dallo \textbf{Scheduler} (e dall'\textbf{HPA} per calcolare la \% CPU!).
+    \item \textbf{\texttt{limits}} $\rightarrow$ Applicate dai \textbf{cgroups}: CPU $>$ limit $\rightarrow$ \textbf{Throttling}; RAM $>$ limit $\rightarrow$ \textbf{\texttt{OOMKilled} (Exit 137)}.
+    \item \textbf{Ordine di Sopravvivenza QoS}:
+    \begin{enumerate}\setlength\itemsep{0pt}
+        \item \textbf{\texttt{Guaranteed}} (\texttt{requests == limits} su tutto): Intoccabili.
+        \item \textbf{\texttt{Burstable}} (\texttt{requests < limits}): Intermedia.
+        \item \textbf{\texttt{BestEffort}} (nessun valore): \textbf{Uccisi per primi!}
+    \end{enumerate}
+    \item \textbf{Autoscaling}: \textbf{HPA} (scala Pod su CPU/RPS) + \textbf{KEDA} (scala Worker su code Kafka/Redis, anche $0 \rightarrow N$) + \textbf{Karpenter / Cluster Autoscaler} (aggiunge VM Nodi quando ci sono Pod \texttt{Pending}).
+\end{itemize}
+\end{cbox}
+
+\begin{cbox}[dangerred]{6. Security Hardening \& Comandi Debug}
+\textbf{Hardening Checklist (PSS \texttt{restricted}):}
+\begin{itemize}\setlength\itemsep{0pt}
+    \item \texttt{automountServiceAccountToken: false}
+    \item \texttt{runAsNonRoot: true}, \texttt{runAsUser: 10001}, \texttt{fsGroup: 10001}
+    \item \texttt{readOnlyRootFilesystem: true} + \texttt{allowPrivilegeEscalation: false} + \texttt{capabilities.drop: ["ALL"]}
+    \item \textbf{\texttt{NetworkPolicy}}: \texttt{default-deny-all} (\texttt{podSelector: \{\}}) + Whitelist L4/L7 + porta \texttt{53} verso CoreDNS.
+    \item \textbf{\texttt{PodDisruptionBudget} (PDB)}: \texttt{minAvailable} per sopravvivere a \texttt{kubectl drain}.
+\end{itemize}
+\textbf{Comandi Top \texttt{kubectl}:}
+\begin{itemize}\setlength\itemsep{0pt}
+    \item \texttt{kubectl get events --sort-by='.lastTimestamp' -A}
+    \item \texttt{kubectl logs <pod> --previous} (vede il crash precedente!)
+    \item \texttt{kubectl debug -it <pod> --image=nicolaka/netshoot}
+\end{itemize}
+\end{cbox}
+
+\end{multicols}
+\end{document}

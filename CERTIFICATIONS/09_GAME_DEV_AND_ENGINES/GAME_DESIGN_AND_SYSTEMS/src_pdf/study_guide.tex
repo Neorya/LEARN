@@ -1,0 +1,240 @@
+\documentclass[11pt,a4paper]{article}
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage{lmodern}
+\usepackage[margin=2.2cm]{geometry}
+\usepackage[table]{xcolor}
+\usepackage{tcolorbox}
+\usepackage{fancyhdr}
+\usepackage{hyperref}
+\usepackage{array}
+\usepackage{listings}
+
+\definecolor{primary}{HTML}{1B365D}
+\definecolor{accent}{HTML}{C84B31}
+\definecolor{softbg}{HTML}{F4F6F9}
+\definecolor{codebg}{HTML}{F8F9FA}
+\definecolor{bordergray}{HTML}{D0D7DE}
+
+\hypersetup{
+    colorlinks=true,
+    linkcolor=primary,
+    urlcolor=accent,
+    pdftitle={Game Design \& Game System Design - Study Guide},
+    pdfauthor={Manuale Universitario e Professionale}
+}
+
+\pagestyle{fancy}
+\fancyhf{}
+\fancyhead[L]{\small\textcolor{primary}{\textbf{Game Design \& Game System Design}}}
+\fancyhead[R]{\small\textcolor{gray}{Study Guide Completa}}
+\fancyfoot[C]{\small\thepage}
+\renewcommand{\headrulewidth}{0.4pt}
+
+\tcbset{
+    colback=softbg,
+    colframe=primary,
+    fonttitle=\bfseries,
+    arc=3pt,
+    boxrule=0.8pt
+}
+
+\lstset{
+    backgroundcolor=\color{codebg},
+    frame=single,
+    rulecolor=\color{bordergray},
+    basicstyle=\ttfamily\small,
+    breaklines=true,
+    keywordstyle=\color{primary}\bfseries,
+    commentstyle=\color{gray}\itshape,
+    stringstyle=\color{accent},
+    showstringspaces=false
+}
+
+\title{\vspace{-1cm}\textbf{\Huge Game Design \& Game System Design}\\[0.4cm]
+\large\textcolor{accent}{Manuale di Riferimento Rapido — Teoria, Formule Matematiche, Architetture e Metodologie}}
+\author{Percorso Certificativo Game Dev \& Engines}
+\date{Edizione 2026}
+
+\begin{document}
+\maketitle
+\thispagestyle{empty}
+
+\begin{tcolorbox}[title=Obiettivo di questa Study Guide]
+Questa guida riassume in forma strutturata e immediatamente consultabile i cinque pilastri del Game Design e del Game System Design professionale: framework formali (MDA, Core Loop, Flow), ingegneria del Game Feel e del Juice, modellazione matematica di economie e bilanciamento, architettura del Level Design, narrativa interattiva e processi di prototipazione e playtesting.
+\end{tcolorbox}
+
+\tableofcontents
+\newpage
+
+\section{Fondamenti: MDA, Core Gameplay Loop e Flow Channel}
+
+\subsection{Il Framework MDA (Mechanics, Dynamics, Aesthetics)}
+Introdotto da Hunicke, LeBlanc e Zubek (2004), il framework MDA formalizza il ponte tra regole e risposte emotive:
+\begin{itemize}
+    \item \textbf{Mechanics:} Regole, dati, algoritmi e vincoli implementati nel codice.
+    \item \textbf{Dynamics:} Comportamenti emergenti a runtime dall'interazione tra meccaniche e giocatori (es. bluff, kiting, pressione temporale).
+    \item \textbf{Aesthetics:} Risposte emotive evocate nel giocatore (NON la grafica!).
+\end{itemize}
+
+\begin{center}
+\renewcommand{\arraystretch}{1.25}
+\begin{tabular}{|>{\bfseries}p{3.2cm}|p{5.8cm}|p{5.0cm}|}
+\hline
+\rowcolor{primary}\textcolor{white}{Estetica (LeBlanc)} & \textcolor{white}{\textbf{Definizione}} & \textcolor{white}{\textbf{Esempi}} \\
+\hline
+Sensation & Piacere sensoriale (visivo, audio, aptico) & Tetris Effect, Journey \\
+\hline
+Fantasy & Finzione e immedesimazione in un ruolo & The Witcher 3, Skyrim \\
+\hline
+Narrative & Dramma e progressione della storia & Disco Elysium, Hades \\
+\hline
+Challenge & Percorso a ostacoli e maestria tecnica & Dark Souls, Celeste \\
+\hline
+Fellowship & Quadro sociale, cooperazione o PvP & It Takes Two, Among Us \\
+\hline
+Discovery & Esplorazione e comprensione del mondo & Outer Wilds, Subnautica \\
+\hline
+Expression & Creativita e personalizzazione & Minecraft, The Sims \\
+\hline
+Submission & Passatempi rilassanti e abitudinari & Vampire Survivors \\
+\hline
+\end{tabular}
+\end{center}
+
+\textbf{Regola progettuale:} Il designer lavora in ordine inverso (Estetiche $\rightarrow$ Dinamiche $\rightarrow$ Meccaniche), mentre il giocatore percepisce il gioco partendo dalle Estetiche.
+
+\subsection{Core Gameplay Loop (Nested Loops)}
+\begin{itemize}
+    \item \textbf{Micro Loop (5--30 s):} Azione momento-per-momento (osserva $\rightarrow$ agisci $\rightarrow$ feedback). Deve essere divertente in isolamento.
+    \item \textbf{Meso Loop (5--30 min):} Ciclo di sessione (esplora $\rightarrow$ ottieni risorse $\rightarrow$ potenzia build).
+    \item \textbf{Macro Loop (Ore/Giorni):} Meta-progressione, nuovi biomi, boss, endgame e retention di lungo periodo.
+\end{itemize}
+
+\subsection{Flow Channel e Meaningful Choices}
+Il \textbf{Flow} (Csikszentmihalyi) richiede equilibrio tra \textit{Skill} e \textit{Challenge}: sfida eccessiva causa ansia, abilita eccessiva causa noia. Si utilizza una \textbf{curva a dente di sega} (picchi seguiti da brevi decompressioni). Secondo Sid Meier, una scelta e \textbf{significativa} solo se evita strategie dominanti, impone trade-off reali (Risk vs Reward), offre informazione sufficiente e produce conseguenze visibili.
+
+\section{Game Feel, Juice, Controlli e Feedback}
+
+\subsection{I Tre Pilastri di Steve Swink}
+Il Game Feel nasce dall'intersezione di: (1) \textbf{Real-Time Control} (latenza $< 50\mathrm{--}100\mathrm{ ms}$), (2) \textbf{Simulated Space} (fisica, inerzia, collisioni), (3) \textbf{Polish / Juice} (feedback visivo, audio, aptico, camera).
+
+\subsection{Frame Data e Player Forgiveness}
+Ogni azione d'attacco si divide in \textbf{Startup} (anticipazione/telegraphing), \textbf{Active} (hitbox/i-frames) e \textbf{Recovery} (impegno/rischio, talvolta cancellabile). Per compensare l'imprecisione umana si applicano:
+\begin{itemize}
+    \item \textbf{Coyote Time:} 80--120 ms di grazia per saltare dopo aver lasciato un bordo.
+    \item \textbf{Input Buffering:} 100--150 ms di memorizzazione del tasto prima che l'azione sia eseguibile.
+    \item \textbf{Corner Correction:} Micro-spostamento laterale se la testa sfiora uno spigolo durante il salto.
+\end{itemize}
+
+\subsection{Fisica Parametrica del Salto}
+Definendo direttamente l'altezza $h$ e il tempo all'apice $t_{\mathrm{apex}}$:
+\[
+g = \frac{2h}{t_{\mathrm{apex}}^2}, \qquad v_0 = \frac{2h}{t_{\mathrm{apex}}}
+\]
+Si combinano inoltre \textbf{Fall Multiplier} ($1.5\times\mathrm{--}2.2\times$ gravita in discesa), \textbf{Variable Jump Height} (taglio velocita al rilascio) e \textbf{Apex Hang Time}.
+
+\subsection{Juice e Camera Design}
+Lo Screen Shake moderno usa un parametro \texttt{trauma} $\in [0, 1]$ con decadimento lineare e spostamento proporzionale a $\mathrm{trauma}^2$ campionato con rumore Perlin. L'interpolazione della camera deve essere indipendente dal frame rate:
+\[
+\mathrm{pos} = \mathrm{lerp}\left(\mathrm{pos}, \mathrm{target}, 1 - e^{-\lambda \cdot \Delta t}\right)
+\]
+
+\begin{lstlisting}[language=Python, caption=Pseudocodice Trauma-Based Screen Shake]
+def update_camera_shake(trauma, decay, dt, t, max_offset=16.0):
+    trauma = max(0.0, trauma - decay * dt)
+    shake = trauma * trauma
+    ox = max_offset * shake * perlin_1d(1, t * 25.0)
+    oy = max_offset * shake * perlin_1d(2, t * 25.0)
+    return trauma, ox, oy
+\end{lstlisting}
+
+\section{System Design, Balancing Matematico ed Economia}
+
+\subsection{Faucets, Sinks e Mudflation (Machinations)}
+La massa monetaria totale evolve come $\frac{dM}{dt} = \mathrm{Faucets}(t) - \mathrm{Sinks}(t)$:
+\begin{itemize}
+    \item \textbf{Faucet (Sorgente):} Crea nuove risorse (drop, quest, rigenerazione).
+    \item \textbf{Sink (Scarico):} Distrugge risorse (riparazioni, consumabili, tasse di transazione).
+    \item \textbf{Trader (Mercato P2P):} Sposta risorse tra giocatori; \textbf{non} e un Sink senza una tassa di sistema!
+\end{itemize}
+
+\subsection{Curve XP e Time To Level}
+\[
+TTL(L) = \frac{XP_{\mathrm{richiesti}}(L)}{XP_{\mathrm{guadagnati/minuto}}(L)}
+\]
+Curve polinomiali ($a \cdot L^p + b$, con $p \in [1.5, 3]$) offrono una crescita controllata negli RPG; curve esponenziali ($a \cdot r^L$) creano soft-cap naturali.
+
+\subsection{DPS, Armatura Iperbolica, EHP e TTK}
+\begin{tcolorbox}[title=Formule Fondamentali del Combat Balancing]
+\[
+\mathrm{Sustained DPS} = \frac{\mathrm{Danno} \times \mathrm{Caricatore}}{\frac{\mathrm{Caricatore}}{\mathrm{Rateo}} + T_{\mathrm{ricarica}}}, \qquad DR(A) = \frac{A}{A + K}
+\]
+\[
+\mathrm{EHP} = \frac{\mathrm{HP}}{1 - DR(A)} = \mathrm{HP} \cdot \left(1 + \frac{A}{K}\right), \qquad \mathrm{TTK} = \frac{\mathrm{EHP}_{\mathrm{difensore}}}{\mathrm{DPS}_{\mathrm{attaccante}}}
+\]
+\end{tcolorbox}
+
+La formula iperbolica $DR(A) = A / (A + K)$ impedisce di raggiungere il 100\% di riduzione danni e garantisce che ogni punto di armatura aumenti l'EHP in modo esattamente lineare.
+
+\subsection{Probabilita, PRD e Pity Timer}
+\begin{itemize}
+    \item \textbf{Input vs Output Randomness:} L'Input Randomness (mappe, carte pescate) precede la decisione ed e percepita come equa; l'Output Randomness (miss al 95\%) la segue e puo frustrare.
+    \item \textbf{PRD (Pseudo-Random Distribution):} $P(N) = C \cdot N$ azzera le serie estreme di fallimenti mantenendo la media nominale.
+    \item \textbf{Pity Timer:} Soft Pity (aumento progressivo della probabilita) + Hard Pity (100\% garantito al tentativo $N_{\max}$).
+\end{itemize}
+
+\section{Level Design, Pacing, Narrativa e Onboarding}
+
+\subsection{Greyboxing e Navigazione Spaziale}
+Il \textbf{Greyboxing} valida scale, metriche di salto, coperture e ingombri camera (corridoi $\ge 3\times$ larghezza personaggio in 3D) prima dell'Environment Art. Gli strumenti di guida non intrusivi sono: \textbf{Leading Lines}, \textbf{Landmarks/Weenies}, \textbf{Sightlines \& Framing}, \textbf{Affordance \& Signifiers} e \textbf{Breadcrumb Trails}.
+
+\subsection{Struttura Kishotenketsu (4 Atti)}
+\begin{enumerate}
+    \item \textbf{Ki (Introduzione):} Meccanica presentata in uno spazio totalmente sicuro.
+    \item \textbf{Sho (Sviluppo):} Applicazione della meccanica con rischio reale.
+    \item \textbf{Ten (Svolta/Twist):} Combinazione o ribaltamento inatteso della meccanica.
+    \item \textbf{Ketsu (Conclusione):} Prova finale spettacolare e decompressione.
+\end{enumerate}
+
+\subsection{Narrativa Ludica e Onboarding}
+\begin{itemize}
+    \item \textbf{Ludonarrative Resonance vs Dissonance:} Coerenza tra tema narrativo e azioni richieste dal gameplay.
+    \item \textbf{Environmental Storytelling \& Diegetic UI:} Narrativa integrata nello spazio e interfaccia fisicamente presente nel mondo di gioco.
+    \item \textbf{Invisible Tutorial \& Progressive Disclosure:} Insegnare tramite lo spazio (es. World 1-1 di Super Mario Bros.) svelando una meccanica alla volta senza muri di testo.
+\end{itemize}
+
+\section{Documentazione (GDD), Prototipazione e Playtesting}
+
+\subsection{Documenti Vivi e Prototipazione}
+\begin{itemize}
+    \item \textbf{Design Pillars \& Razor:} 3 pilastri specifici che stabiliscono anche cosa il gioco \textit{non} e.
+    \item \textbf{One-Page Design \& GDD Modulare:} Documenti visivi e aggiornabili per singola feature.
+    \item \textbf{Fail Faster:} Paper Prototyping, Digital Toy (greybox minimo), Spreadsheet/Monte Carlo e Vertical Slice (10--15 min a qualita finale).
+\end{itemize}
+
+\subsection{Playtesting Scientifico e Telemetria}
+\begin{center}
+\renewcommand{\arraystretch}{1.25}
+\begin{tabular}{|>{\bfseries}p{3.6cm}|p{5.4cm}|p{5.0cm}|}
+\hline
+\rowcolor{primary}\textcolor{white}{Strumento} & \textcolor{white}{\textbf{Tipo di Dato}} & \textcolor{white}{\textbf{Domanda a cui Risponde}} \\
+\hline
+Blind / Kleenex Test & Qualitativo (osservazione diretta) & Perche i nuovi giocatori si bloccano? \\
+\hline
+Think-Aloud Protocol & Qualitativo (modello mentale) & Cosa pensano di dover fare? \\
+\hline
+Death Heatmap & Quantitativo (spaziale) & Dove avvengono i picchi di morte? \\
+\hline
+Funnel Analysis & Quantitativo (sequenziale) & A quale step si verifica il drop-off? \\
+\hline
+Retention D1 / D7 / D30 & Quantitativo (temporale) & Micro (D1), Meso (D7) o Macro (D30)? \\
+\hline
+\end{tabular}
+\end{center}
+
+\begin{tcolorbox}[title=Regola d'Oro del Playtesting]
+I giocatori sono eccellenti nell'individuare i \textbf{sintomi} (quando qualcosa non funziona), ma raramente propongono la \textbf{soluzione} corretta. Il compito del designer e isolare la causa radice, modificare 1--2 variabili per ciclo e verificare tramite un nuovo test.
+\end{tcolorbox}
+
+\end{document}

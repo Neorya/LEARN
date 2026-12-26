@@ -1,0 +1,423 @@
+\documentclass[11pt,a4paper]{article}
+\usepackage[T1]{fontenc}
+\usepackage{lmodern}
+\usepackage[margin=2cm]{geometry}
+\usepackage{xcolor}
+\usepackage{tcolorbox}
+\usepackage{fancyhdr}
+\usepackage{array}
+\usepackage{listings}
+\usepackage[colorlinks=true,linkcolor=lfcsblue,urlcolor=lfcsblue]{hyperref}
+
+\definecolor{lfcsblue}{RGB}{15, 76, 129}
+\definecolor{lfcsdark}{RGB}{30, 41, 59}
+\definecolor{lfcsgray}{RGB}{245, 247, 250}
+\definecolor{lfcsred}{RGB}{185, 28, 28}
+\definecolor{lfcsredbg}{RGB}{254, 242, 242}
+\definecolor{lfcsgreen}{RGB}{21, 128, 61}
+\definecolor{lfcsgreenbg}{RGB}{240, 253, 244}
+
+\lstset{
+  basicstyle=\ttfamily\small,
+  backgroundcolor=\color{lfcsgray},
+  frame=single,
+  rulecolor=\color{lfcsblue!40},
+  breaklines=true,
+  columns=fullflexible,
+  keepspaces=true,
+  showstringspaces=false,
+  xleftmargin=4pt,
+  xrightmargin=4pt
+}
+
+\newtcolorbox{trapbox}[1][Trappole d'Esame LFCS]{
+  colback=lfcsredbg,
+  colframe=lfcsred,
+  fonttitle=\bfseries,
+  title=#1
+}
+
+\newtcolorbox{tipbox}[1][Best Practice Operativa]{
+  colback=lfcsgreenbg,
+  colframe=lfcsgreen,
+  fonttitle=\bfseries,
+  title=#1
+}
+
+\pagestyle{fancy}
+\fancyhf{}
+\lhead{\textcolor{lfcsblue}{\textbf{LFCS Study Guide}} --- Linux Foundation Certified System Administrator}
+\rhead{\textcolor{lfcsdark}{Ubuntu LTS / Cross-Distro}}
+\cfoot{\thepage}
+\renewcommand{\headrulewidth}{0.4pt}
+
+\setlength{\parindent}{0pt}
+\setlength{\parskip}{5pt}
+
+\begin{document}
+
+\begin{titlepage}
+  \centering
+  \vspace*{2.2cm}
+  {\color{lfcsblue}\rule{\textwidth}{2pt}}\\[0.6cm]
+  {\Huge\bfseries\color{lfcsdark} LFCS Study Guide}\\[0.4cm]
+  {\Large\color{lfcsblue} Linux Foundation Certified System Administrator}\\[0.6cm]
+  {\color{lfcsblue}\rule{\textwidth}{2pt}}\\[1.5cm]
+
+  \large
+  Guida Completa di Riferimento Tecnico e Preparazione all'Esame Pratico\\[0.4cm]
+  \normalsize
+  Ambiente Ufficiale: \textbf{Ubuntu LTS} (con riferimenti cross-distro RHEL/Rocky)\\
+  Formato: \textbf{100\% Performance-Based} $|$ Durata: \textbf{120 minuti} $|$ Passing Score: \textbf{66\%}\\[2cm]
+
+  \begin{tabular}{|l|c|}
+    \hline
+    \textbf{Dominio Ufficiale LFCS} & \textbf{Peso \%} \\
+    \hline
+    Operations Deployment & 25\% \\
+    Networking & 25\% \\
+    Storage & 20\% \\
+    Essential Commands & 20\% \\
+    Users and Groups & 10\% \\
+    \hline
+  \end{tabular}
+
+  \vfill
+  {\small Manuale Autosufficiente in Italiano --- Revisione Completa dei 5 Domini Ufficiali}
+\end{titlepage}
+
+\tableofcontents
+\newpage
+
+% ============================================================================
+\section{Dominio 1: Essential Commands (20\%)}
+% ============================================================================
+
+\subsection{Filesystem Hierarchy Standard (FHS), Inode e Link}
+Ogni file POSIX \`e identificato da un \textbf{inode} (metadati: UID, GID, permessi, link count, puntatori ai blocchi) separato dal nome memorizzato nella directory entry.
+\begin{itemize}
+  \item \textbf{Hard Link} (\texttt{ln src dst}): stesso inode, solo sullo stesso filesystem, vietato sulle directory; i dati sopravvivono finch\'e link count $> 0$.
+  \item \textbf{Symbolic Link} (\texttt{ln -s /abs/src dst}): inode distinto, attraversa filesystem e punta anche a directory; diventa \textit{dangling} se il target viene rimosso.
+\end{itemize}
+
+\subsection{Comandi Essenziali di Ricerca, Archiviazione e Text Processing}
+
+\begin{tabular}{|p{4.3cm}|p{11.5cm}|}
+\hline
+\textbf{Strumento} & \textbf{Uso e Flag Critici d'Esame} \\
+\hline
+\texttt{find} & \texttt{find /usr -type f -perm -4000 2>/dev/null}; \texttt{-mtime -7}; \texttt{-size +10M}; \texttt{-exec cmd \{\} +}; \texttt{-xdev} (non attraversa altri FS). \\
+\hline
+\texttt{tar} & \texttt{-c} crea, \texttt{-x} estrae, \texttt{-t} lista, \texttt{-z} gzip, \texttt{-j} bzip2, \texttt{-J} xz, \texttt{-p} preserva permessi, \texttt{-C dir} directory target. \\
+\hline
+\texttt{grep} & \texttt{grep -Ev '\^{}\textbackslash s*(\#|\$)' file} (rimuove commenti e righe vuote); \texttt{-r} ricorsivo, \texttt{-i} case-insensitive, \texttt{-o} solo match. \\
+\hline
+\texttt{sed} & \texttt{sed -i.bak 's|vecchio|nuovo|g' file}; \texttt{sed -n '10,20p' file}; \texttt{sed -E '/\^{}\#/d'}. \\
+\hline
+\texttt{awk} & \texttt{awk -F: '\$3 >= 1000 \{print \$1, \$7\}' /etc/passwd}; somma colonna: \texttt{awk '\{s+=\$10\} END \{print s\}'}. \\
+\hline
+\texttt{cut/sort/uniq/tr} & \texttt{cut -d: -f7 /etc/passwd | sort | uniq -c | sort -rn}; \texttt{tr '[:upper:]' '[:lower:]'}. \\
+\hline
+\texttt{ps/pgrep/renice/kill} & \texttt{ps aux --sort=-\%mem}; \texttt{pgrep -af nginx}; \texttt{nice -n 15 cmd}; \texttt{renice -n -5 -p PID}; \texttt{kill -HUP/-TERM/-KILL PID}. \\
+\hline
+\end{tabular}
+
+\begin{trapbox}
+\begin{itemize}
+  \item \textbf{Ordine delle redirezioni}: usare sempre \texttt{cmd > out.log 2>\&1} (mai \texttt{2>\&1 > out.log}).
+  \item \textbf{\texttt{uniq} richiede input ordinato}: abbinare sempre \texttt{sort | uniq -c}.
+  \item \textbf{\texttt{find -perm -4000}}: il segno meno \`e obbligatorio per cercare file che \textit{includono} SUID.
+  \item \textbf{Priorit\`a \texttt{nice}}: valori da \texttt{-20} (massima priorit\`a) a \texttt{+19} (minima priorit\`a).
+\end{itemize}
+\end{trapbox}
+
+% ============================================================================
+\section{Dominio 2: Operations Deployment (25\%)}
+% ============================================================================
+
+\subsection{Parametri Kernel (\texttt{sysctl}) e GRUB2}
+Le modifiche temporanee con \texttt{sysctl -w} si perdono al riavvio. Per la persistenza creare un file in \texttt{/etc/sysctl.d/99-custom.conf} e applicare con \texttt{sysctl --system}:
+\begin{lstlisting}
+# /etc/sysctl.d/99-custom.conf
+net.ipv4.ip_forward = 1
+vm.swappiness = 10
+\end{lstlisting}
+Per GRUB2 modificare \texttt{/etc/default/grub} (es. \texttt{GRUB\_TIMEOUT}, \texttt{GRUB\_CMDLINE\_LINUX}) e rigenerare \texttt{/boot/grub/grub.cfg} con \texttt{sudo update-grub} (Ubuntu) o \texttt{grub2-mkconfig -o /boot/grub2/grub.cfg} (RHEL).
+
+\subsection{\texttt{systemd}: Service Unit, Drop-In Override, Timer e \texttt{journalctl}}
+Ordine di precedenza: \texttt{/etc/systemd/system/} $>$ \texttt{/run/systemd/system/} $>$ \texttt{/lib/systemd/system/}.
+
+\begin{lstlisting}
+# /etc/systemd/system/webapp.service
+[Unit]
+Description=Custom WebApp Service
+After=network-online.target
+
+[Service]
+Type=simple
+User=appuser
+ExecStart=/usr/bin/python3 /opt/webapp/app.py
+Restart=on-failure
+RestartSec=5s
+
+[Install]
+WantedBy=multi-user.target
+\end{lstlisting}
+
+\begin{itemize}
+  \item \textbf{Drop-in Override}: \texttt{systemctl edit webapp.service} crea \texttt{/etc/systemd/system/webapp.service.d/override.conf}. Verificare con \texttt{systemctl cat webapp.service}.
+  \item \textbf{Timer}: coppia \texttt{job.service} (\texttt{Type=oneshot}) + \texttt{job.timer} (\texttt{OnCalendar=*-*-* 02:30:00}, \texttt{Persistent=true}, \texttt{WantedBy=timers.target}). Verificare con \texttt{systemd-analyze calendar} e \texttt{systemctl list-timers --all}.
+  \item \textbf{Journald persistente}: creare \texttt{/var/log/journal}, impostare \texttt{Storage=persistent} in \texttt{/etc/systemd/journald.conf} e riavviare \texttt{systemd-journald}.
+\end{itemize}
+
+\subsection{Package Management, Cron, Container e KVM}
+
+\begin{tabular}{|p{4.3cm}|p{5.5cm}|p{5.6cm}|}
+\hline
+\textbf{Azione} & \textbf{Ubuntu (\texttt{apt}/\texttt{dpkg})} & \textbf{RHEL (\texttt{dnf}/\texttt{rpm})} \\
+\hline
+Installa / Rimuovi & \texttt{apt install / purge pkg} & \texttt{dnf install / remove pkg} \\
+\hline
+File del pacchetto & \texttt{dpkg -L pkg} & \texttt{rpm -ql pkg} \\
+\hline
+Pacchetto di un file & \texttt{dpkg -S /path/file} & \texttt{rpm -qf /path/file} \\
+\hline
+Blocca versione & \texttt{apt-mark hold pkg} & \texttt{dnf versionlock add pkg} \\
+\hline
+\end{tabular}
+
+\begin{itemize}
+  \item \textbf{Cron}: \texttt{min ora giorno mese dow comando}. In \texttt{/etc/cron.d/*} \`e obbligatorio il \textbf{6\textsuperscript{o} campo USER} prima del comando! Escape di \texttt{\%} come \texttt{\textbackslash\%}.
+  \item \textbf{Docker / Podman}: \texttt{docker run -d --name web -p 8080:80 -v /srv/www:/usr/share/nginx/html:ro --restart unless-stopped nginx:alpine}.
+  \item \textbf{KVM / \texttt{virsh}}: \texttt{virsh list --all}, \texttt{virsh start/shutdown/destroy/autostart <vm>}, \texttt{virsh dumpxml/define}.
+\end{itemize}
+
+\begin{trapbox}
+Dopo ogni creazione o modifica manuale di una unit in \texttt{/etc/systemd/system/}, eseguire sempre \texttt{systemctl daemon-reload} e usare \texttt{systemctl enable --now <unit>} per garantire sia l'avvio immediato sia la persistenza al reboot.
+\end{trapbox}
+
+% ============================================================================
+\section{Dominio 3: Networking (25\%)}
+% ============================================================================
+
+\subsection{\texttt{iproute2} e Configurazione Persistente con Netplan}
+Comandi runtime (temporanei): \texttt{ip -br addr}, \texttt{ip -br link}, \texttt{ip route show}, \texttt{ip route get 8.8.8.8}, \texttt{ip neigh}.\\
+Configurazione persistente su Ubuntu LTS in \texttt{/etc/netplan/01-netcfg.yaml} (permessi \texttt{0600}):
+\begin{lstlisting}
+network:
+  version: 2
+  renderer: networkd
+  ethernets:
+    ens33:
+      dhcp4: false
+      addresses: [192.168.50.10/24]
+      routes:
+        - to: default
+          via: 192.168.50.1
+        - to: 10.20.0.0/16
+          via: 192.168.50.254
+      nameservers:
+        addresses: [1.1.1.1, 8.8.8.8]
+\end{lstlisting}
+Applicazione sicura: \texttt{sudo netplan try} (rollback automatico) oppure \texttt{sudo netplan apply}. Su RHEL/NetworkManager: \texttt{nmcli con add/mod/up}.
+
+\subsection{Firewalling (\texttt{ufw} e \texttt{nftables}), SSH Hardening e Nginx}
+\begin{lstlisting}
+# UFW (consentire SEMPRE SSH prima di enable!)
+sudo ufw default deny incoming
+sudo ufw default allow outgoing
+sudo ufw allow 22/tcp
+sudo ufw allow from 192.168.50.0/24 to any port 80,443 proto tcp
+sudo ufw enable && sudo ufw status verbose numbered
+\end{lstlisting}
+Con \texttt{nftables}: configurazione persistente in \texttt{/etc/nftables.conf}, controllo sintassi \texttt{nft -c -f /etc/nftables.conf}, applicazione \texttt{nft -f /etc/nftables.conf}, servizio \texttt{systemctl enable --now nftables}.
+
+\textbf{SSH Hardening}: creare \texttt{/etc/ssh/sshd\_config.d/01-hardening.conf} (in OpenSSH vince la \textbf{prima} occorrenza, quindi \texttt{01-} prevale su \texttt{50-cloud-init.conf}!):
+\begin{lstlisting}
+PermitRootLogin no
+PasswordAuthentication no
+PubkeyAuthentication yes
+AllowUsers admin ops
+MaxAuthTries 3
+\end{lstlisting}
+Validare sempre con \texttt{sudo sshd -t} e verificare i valori effettivi con \texttt{sudo sshd -T} prima di \texttt{systemctl reload ssh}.
+
+\textbf{Diagnostica e Servizi}: \texttt{ss -tulpn} (porte in ascolto), \texttt{tcpdump -i any -nn port 80}, \texttt{dig @8.8.8.8 example.com +short}, \texttt{resolvectl status}, \texttt{timedatectl}, \texttt{chronyc sources -v}, \texttt{nginx -t} prima del reload.
+
+% ============================================================================
+\section{Dominio 4: Storage (20\%)}
+% ============================================================================
+
+\subsection{Partizionamento, Filesystem e \texttt{/etc/fstab}}
+\begin{itemize}
+  \item \textbf{MBR vs GPT}: MBR supporta max 2 TiB e 4 partizioni primarie; GPT supporta fino a 128 partizioni e dischi $>2$ TiB. Comandi: \texttt{parted -s /dev/sdb mklabel gpt}, \texttt{fdisk}, \texttt{gdisk}, \texttt{partprobe}.
+  \item \textbf{Filesystem}: \texttt{ext4} (estendibile online con \texttt{resize2fs}, riducibile solo offline), \texttt{xfs} (estendibile online con \texttt{xfs\_growfs /mnt}, \textbf{MAI riducibile!}), \texttt{btrfs}, \texttt{vfat}.
+  \item \textbf{\texttt{/etc/fstab}}: 6 campi (\texttt{UUID=... /mnt/data ext4 defaults,noatime 0 2}). Testare sempre con \texttt{sudo mount -a \&\& sudo findmnt --verify}.
+\end{itemize}
+
+\subsection{LVM, Software RAID (\texttt{mdadm}) e Cifratura LUKS}
+\begin{lstlisting}
+# 1. Software RAID 1 + persistenza
+sudo mdadm --create /dev/md0 --level=1 --raid-devices=2 /dev/sdb /dev/sdc
+sudo mdadm --detail --scan | sudo tee -a /etc/mdadm/mdadm.conf
+sudo update-initramfs -u
+# Gestione fault: mdadm --manage /dev/md0 --fail /dev/sdc --remove /dev/sdc --add /dev/sdd
+
+# 2. Cifratura LUKS2 + apertura + /etc/crypttab
+sudo cryptsetup luksFormat /dev/md0
+sudo cryptsetup open /dev/md0 crypt_data
+# /etc/crypttab: crypt_data UUID=<UUID_di_/dev/md0> none luks
+
+# 3. LVM sopra /dev/mapper/crypt_data + estensione atomica (-r)
+sudo pvcreate /dev/mapper/crypt_data
+sudo vgcreate vg_data /dev/mapper/crypt_data
+sudo lvcreate -L 2G -n lv_app vg_data
+sudo mkfs.ext4 /dev/vg_data/lv_app
+sudo lvextend -r -L +1G /dev/vg_data/lv_app
+\end{lstlisting}
+
+\begin{trapbox}
+\begin{itemize}
+  \item \textbf{Mai ridurre XFS}: \texttt{lvreduce} su un filesystem XFS distrugge i dati.
+  \item \textbf{Usare sempre \texttt{lvextend -r}}: ridimensiona insieme LV e filesystem (\texttt{ext4}/\texttt{xfs}).
+  \item \textbf{\texttt{/etc/crypttab} vs \texttt{/etc/fstab}}: \texttt{crypttab} usa l'UUID del device cifrato (\texttt{crypto\_LUKS}), mentre \texttt{fstab} usa \texttt{/dev/mapper/<nome>}.
+\end{itemize}
+\end{trapbox}
+
+% ============================================================================
+\section{Dominio 5: Users, Groups, Permessi e Sicurezza (10\%)}
+% ============================================================================
+
+\subsection{Account, \texttt{chage}, \texttt{sudo}, Permessi Speciali e ACL}
+\begin{itemize}
+  \item \textbf{Utenti/Gruppi}: \texttt{useradd -m -s /bin/bash -G devops alice}; aggiungere gruppo senza sovrascrivere: \texttt{usermod -aG docker alice}; scadenze password: \texttt{chage -M 90 -W 14 alice}.
+  \item \textbf{\texttt{sudo}}: usare \texttt{visudo -f /etc/sudoers.d/custom}, sempre percorsi assoluti dei binari, verificare con \texttt{visudo -c} e \texttt{sudo -l -U alice}.
+  \item \textbf{Bit Speciali}: \textbf{SUID} (\texttt{4000}), \textbf{SGID} (\texttt{2000}, eredita il gruppo su directory), \textbf{Sticky Bit} (\texttt{1000}, solo il proprietario cancella i propri file). Directory collaborativa tipica: \texttt{chmod 3770 /srv/shared}.
+  \item \textbf{ACL e Attributi}: \texttt{setfacl -m u:bob:rx /srv/shared}, default ACL \texttt{setfacl -m d:u:bob:rx /srv/shared}, verifica \texttt{getfacl}; file immutabile: \texttt{chattr +i file} (\texttt{lsattr}).
+\end{itemize}
+
+\subsection{Limiti PAM e AppArmor vs SELinux}
+\begin{lstlisting}
+# /etc/security/limits.d/99-appuser.conf (valido per sessioni PAM, NON per systemd!)
+appuser  soft  nofile  4096
+appuser  hard  nofile  65536
+@devops  hard  nproc   512
+\end{lstlisting}
+
+\begin{tabular}{|p{3.5cm}|p{5.8cm}|p{5.8cm}|}
+\hline
+\textbf{Aspetto} & \textbf{AppArmor (Ubuntu LTS)} & \textbf{SELinux (RHEL/Rocky)} \\
+\hline
+Modello & Path-based (\texttt{/etc/apparmor.d/}) & Label-based (xattr sugli inode) \\
+\hline
+Modalit\`a & \texttt{enforce}, \texttt{complain}, \texttt{unconfined} & \texttt{enforcing}, \texttt{permissive}, \texttt{disabled} \\
+\hline
+Comandi & \texttt{aa-status}, \texttt{aa-enforce}, \texttt{aa-complain} & \texttt{sestatus}, \texttt{getenforce}, \texttt{setenforce} \\
+\hline
+\end{tabular}
+
+\newpage
+% ============================================================================
+\section{Deep Dive Tecnico, Matrici Decisionali e Troubleshooting}
+% ============================================================================
+
+\subsection{Resource Control (\texttt{cgroups v2}) e Sandboxing \texttt{systemd}}
+Su Ubuntu LTS moderno \texttt{systemd} impone limiti CPU/RAM/I/O via \texttt{cgroups v2} (gerarchia \texttt{.slice} $\rightarrow$ \texttt{.service}/\texttt{.scope}) e isola i processi senza richiedere privilegi di \texttt{root}:
+\begin{lstlisting}
+# /etc/systemd/system/apps.slice         |  # Drop-in override su ExecStart:
+[Slice]                                  |  [Service]
+CPUQuota=50%                             |  Slice=apps.slice
+MemoryHigh=256M                          |  ExecStart=
+MemoryMax=512M                           |  ExecStart=/usr/bin/python3 /opt/api.py --port 80
+TasksMax=128                             |  AmbientCapabilities=CAP_NET_BIND_SERVICE
+                                         |  ProtectSystem=strict
+                                         |  PrivateTmp=true
+                                         |  NoNewPrivileges=true
+                                         |  ReadWritePaths=/var/log/api
+\end{lstlisting}
+Verifiche: \texttt{systemd-cgtop -n 1}, \texttt{systemd-analyze security <unit>},\\
+\texttt{systemd-analyze verify <unit>}.
+
+\subsection{\texttt{nftables} NAT/Masquerade e Netplan VLAN + Policy Routing}
+\begin{lstlisting}
+# /etc/nftables.conf (richiede net.ipv4.ip_forward = 1)
+table ip nat {
+    chain prerouting {
+        type nat hook prerouting priority -100; policy accept;
+        iifname "ens33" tcp dport 8443 dnat to 10.50.0.20:443
+    }
+    chain postrouting {
+        type nat hook postrouting priority 100; policy accept;
+        oifname "ens33" ip saddr 10.50.0.0/24 masquerade
+    }
+}
+\end{lstlisting}
+Con \textbf{Netplan} (VLAN 802.1Q + tabella routing dedicata \texttt{200} per evitare conflitti di default gateway):
+\begin{lstlisting}
+  vlans:
+    vlan200:
+      id: 200
+      link: ens34
+      addresses: [10.200.0.15/24]
+      routes: [{ to: default, via: 10.200.0.1, table: 200 }]
+      routing-policy: [{ from: 10.200.0.0/24, table: 200, priority: 100 }]
+\end{lstlisting}
+Diagnostica: \texttt{ip -d link show vlan200}, \texttt{ip rule show},\\
+\texttt{ip route show table 200}, \texttt{nft -c -f /etc/nftables.conf}.
+
+\subsection{Matrici Decisionali Rapide (Quando Usare X vs Y)}
+
+\begin{tabular}{|p{3.0cm}|p{4.0cm}|p{8.2cm}|}
+\hline
+\textbf{Ambito} & \textbf{Opzioni} & \textbf{Criterio Decisionale LFCS} \\
+\hline
+Firewall & \texttt{ufw} vs \texttt{nftables} & Usa \texttt{ufw} per regole host semplici; usa \texttt{nftables} per router, NAT/DNAT/Masquerade, set dinamici e caricamento atomico. \\
+\hline
+Scheduling & \texttt{cron} vs \texttt{systemd.timer} vs \texttt{at} & \texttt{at} per esecuzioni una tantum; \texttt{systemd.timer} per job ricorrenti con \texttt{Persistent=true}, logging in \texttt{journalctl} e limiti cgroup; \texttt{cron} per sintassi classica (\texttt{/etc/cron.d/} richiede 6\textsuperscript{o} campo USER). \\
+\hline
+Filesystem & \texttt{ext4} vs \texttt{xfs} vs \texttt{btrfs} & \texttt{ext4} se pu\`o servire riduzione offline (\texttt{lvreduce -r}); \texttt{xfs} per grandi file/DB (inode dinamici, mai riducibile); \texttt{btrfs} per snapshot/subvolume nativi. \\
+\hline
+LVM Recovery & \texttt{pvmove} + \texttt{vgreduce} & Per rimuovere un PV fisico online senza downtime: prima \texttt{pvmove /dev/sdX}, poi \texttt{vgreduce}, infine \texttt{pvremove}. \\
+\hline
+Precedenza & OpenSSH vs \texttt{sudoers} & In \texttt{sshd\_config.d/} vince la \textbf{PRIMA} occorrenza (\texttt{01-*.conf}); in \texttt{sudoers.d/} e \texttt{sysctl.d/} vince l'\textbf{ULTIMA} (\texttt{99-*.conf}). \\
+\hline
+\end{tabular}
+
+\subsection{Playbook di Troubleshooting e Decodifica Exit Code \texttt{systemd}}
+
+\begin{tabular}{|p{3.6cm}|p{4.6cm}|p{7.0cm}|}
+\hline
+\textbf{Sintomo / Codice} & \textbf{Causa Tipica} & \textbf{Diagnosi e Risoluzione Immediata} \\
+\hline
+\texttt{ENOSPC} ma \texttt{df -h} libero & Inode al 100\% oppure file \texttt{(deleted)} ancora aperto & \texttt{df -i}; \texttt{lsof +L1} o \texttt{find /proc/*/fd -ls | grep deleted}; ricarica servizio o \texttt{truncate -s 0 /proc/PID/fd/N}. \\
+\hline
+\texttt{systemd} \texttt{203/EXEC} & Binario mancante, non \texttt{+x} o shebang errato & Verifica path assoluto, \texttt{chmod +x}, \texttt{file script}, \texttt{systemctl reset-failed}. \\
+\hline
+\texttt{systemd} \texttt{226/NAMESPACE} & \texttt{ReadWritePaths=} inesistente con \texttt{ProtectSystem=strict} & Crea la directory con ownership corretta e riavvia il servizio. \\
+\hline
+Boot in Emergency Mode & Errore UUID o sintassi in \texttt{/etc/fstab} o \texttt{crypttab} & \texttt{mount -o remount,rw /}; \texttt{journalctl -xb -p err}; \texttt{findmnt --verify}; correggi e \texttt{systemctl default}. \\
+\hline
+SSH \texttt{Permission denied} & \texttt{StrictModes} (home \texttt{0777} o \texttt{.ssh} errato) o drop-in & \texttt{chmod 755 \textasciitilde}; \texttt{chmod 700 \textasciitilde/.ssh}; \texttt{chmod 600 authorized\_keys}; verifica \texttt{sshd -T}. \\
+\hline
+ACL ignorata (\texttt{\#effective:r--}) & \texttt{chmod g-w} ha abbassato la ACL mask & Ripristina la mask con \texttt{setfacl -m m::rwx <file>} e verifica con \texttt{getfacl}. \\
+\hline
+\end{tabular}
+
+\begin{trapbox}[Trappole d'Esame Avanzate LFCS]
+\begin{itemize}
+  \item \textbf{Drop-in \texttt{ExecStart}}: in \texttt{override.conf} scrivere sempre prima una riga vuota \texttt{ExecStart=} prima del nuovo comando.
+  \item \textbf{\texttt{/etc/cron.d/*}}: niente punti nel nome file (es. NO \texttt{job.sh} su Ubuntu), 6\textsuperscript{o} campo \texttt{USER} obbligatorio, permessi \texttt{0644}, escape \texttt{\textbackslash\%} nei comandi \texttt{date}.
+  \item \textbf{Offboarding account}: \texttt{usermod -L} blocca solo la password, non le chiavi SSH! Usare \texttt{usermod -L -e 1 -s /usr/sbin/nologin <user>}.
+  \item \textbf{DNAT + \texttt{forward} in \texttt{nftables}}: la regola in \texttt{forward} deve fare match sull'IP/porta \textbf{post-DNAT} (es. \texttt{10.50.0.20:443}), non sulla porta pubblica \texttt{8443}.
+\end{itemize}
+\end{trapbox}
+
+\begin{tipbox}[Checklist Rapida Pre-Consegna all'Esame LFCS]
+\begin{enumerate}
+  \item Ogni configurazione modificata \`e \textbf{persistente al riavvio}? (\texttt{fstab}, \texttt{crypttab}, \texttt{mdadm.conf} + \texttt{update-initramfs -u}, \texttt{sysctl.d}, \texttt{netplan}, \texttt{systemctl enable}).
+  \item Ogni servizio modificato \`e stato validato e ricaricato senza errori? (\texttt{sshd -t}, \texttt{nginx -t}, \texttt{nft -c -f}, \texttt{visudo -c}, \texttt{mount -a}, \texttt{findmnt --verify}, \texttt{systemctl status}).
+  \item Il firewall lascia aperta la porta \texttt{22/tcp} per l'accesso SSH di valutazione?
+\end{enumerate}
+\end{tipbox}
+
+\end{document}

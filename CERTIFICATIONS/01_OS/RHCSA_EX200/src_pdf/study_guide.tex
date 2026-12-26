@@ -1,0 +1,502 @@
+\documentclass[11pt,a4paper]{article}
+\usepackage[T1]{fontenc}
+\usepackage{lmodern}
+\usepackage[margin=2.2cm]{geometry}
+\usepackage{xcolor}
+\usepackage{tcolorbox}
+\usepackage{fancyhdr}
+\usepackage{array}
+\usepackage{listings}
+\usepackage[hidelinks]{hyperref}
+
+\definecolor{rhred}{RGB}{190,0,0}
+\definecolor{rhdark}{RGB}{35,40,48}
+\definecolor{rhgray}{RGB}{245,246,248}
+\definecolor{rhblue}{RGB}{20,75,130}
+\definecolor{warnbg}{RGB}{255,245,240}
+
+\lstset{
+    basicstyle=\ttfamily\small,
+    backgroundcolor=\color{rhgray},
+    frame=single,
+    rulecolor=\color{rhdark!30},
+    breaklines=true,
+    columns=fullflexible,
+    keepspaces=true,
+    showstringspaces=false,
+    xleftmargin=4pt,
+    xrightmargin=4pt
+}
+
+\newtcolorbox{examtrap}[1][Trappola d'Esame EX200]{
+    colback=warnbg,
+    colframe=rhred,
+    fonttitle=\bfseries,
+    title=#1,
+    boxrule=0.8pt,
+    arc=3pt
+}
+
+\newtcolorbox{keynote}[1][Regola d'Oro RHEL 9]{
+    colback=rhgray,
+    colframe=rhblue,
+    fonttitle=\bfseries,
+    title=#1,
+    boxrule=0.8pt,
+    arc=3pt
+}
+
+\pagestyle{fancy}
+\fancyhf{}
+\fancyhead[L]{\small\color{rhdark}RHCSA EX200 -- Guida di Studio Completa (RHEL 9)}
+\fancyhead[R]{\small\color{rhred}\textbf{Red Hat Enterprise Linux 9}}
+\fancyfoot[C]{\small\thepage}
+\renewcommand{\headrulewidth}{0.4pt}
+
+\setlength{\parskip}{5pt}
+\setlength{\parindent}{0pt}
+
+\begin{document}
+
+% --- COPERTINA ---
+\begin{titlepage}
+    \centering
+    \vspace*{2cm}
+    {\color{rhred}\rule{\textwidth}{2pt}}\\[0.6cm]
+    {\Huge\bfseries\color{rhdark} RHCSA EX200}\\[0.3cm]
+    {\LARGE\bfseries\color{rhred} Red Hat Certified System Administrator}\\[0.2cm]
+    {\Large Guida di Studio Completa e Prontuario d'Esame (RHEL 9)}\\[0.6cm]
+    {\color{rhred}\rule{\textwidth}{2pt}}\\[1.5cm]
+
+    \begin{tcolorbox}[colback=rhgray,colframe=rhdark,width=0.9\textwidth,arc=4pt]
+        \centering
+        \textbf{Blueprint Ufficiale Esame EX200 (RHEL 9)}\\[6pt]
+        \begin{tabular}{ll}
+            \textbf{Formato:} & 100\% Performance-Based (Pratico su 2 nodi RHEL 9) \\
+            \textbf{Durata:} & 3 ore (180 minuti) senza accesso a Internet \\
+            \textbf{Passing Score:} & 210 / 300 (70\%) \\
+            \textbf{Requisiti Critici:} & SELinux \texttt{Enforcing}, \texttt{firewalld} attivo, persistenza al reboot \\
+            \textbf{Validit\`a:} & 3 anni dal conseguimento \\
+        \end{tabular}
+    \end{tcolorbox}
+
+    \vfill
+    {\large Copertura integrale di tutti i 9 Domini Ufficiali Red Hat EX200:\\
+    Shell \& Script $\cdot$ Boot \& Systemd $\cdot$ Storage LVM \& Autofs $\cdot$ Rete, Firewalld, SELinux \& DNF $\cdot$ Podman Rootless}\\[1cm]
+    {\small Manuale di riferimento autosufficiente -- Edizione RHEL 9}
+\end{titlepage}
+
+\tableofcontents
+\newpage
+
+% ==============================================================================
+\section{Blueprint dell'Esame EX200 e Strategia Operativa}
+% ==============================================================================
+
+L'esame \textbf{EX200} valuta esclusivamente lo stato finale persistente di due nodi RHEL 9 (\texttt{node1.example.com} e \texttt{node2.example.com}) \textbf{dopo un riavvio completo} eseguito automaticamente dal sistema di grading.
+
+\begin{center}
+\renewcommand{\arraystretch}{1.25}
+\begin{tabular}{|c|p{6.5cm}|c|p{4.8cm}|}
+\hline
+\textbf{\#} & \textbf{Dominio Ufficiale EX200} & \textbf{Peso} & \textbf{Focus Principale} \\
+\hline
+1 & Understand and use essential tools & $\sim$10\% & I/O, \texttt{grep}, \texttt{tar}, link, UGO/SGID/ACL \\
+2 & Create simple shell scripts & $\sim$7\% & Bash \texttt{if}/\texttt{case}/\texttt{for}, \texttt{\$1}, \texttt{\$?}, \texttt{stderr} \\
+3 & Operate running systems & $\sim$12\% & \texttt{rd.break}, \texttt{systemd}, \texttt{tuned}, \texttt{journald} \\
+4 & Configure local storage & $\sim$15\% & GPT/MBR, LVM, resize, swap, \texttt{/etc/fstab} \\
+5 & Create and configure file systems & $\sim$12\% & XFS/ext4/vfat, NFS, \textbf{autofs}, Stratis \\
+6 & Deploy, configure, and maintain systems & $\sim$12\% & \texttt{cron}/\texttt{at}/timers, DNF repo, \texttt{chronyd} \\
+7 & Manage basic networking & $\sim$10\% & \texttt{nmcli}, keyfile, hostname, \texttt{firewalld} \\
+8 & Manage users and groups & $\sim$8\% & \texttt{useradd}/\texttt{usermod}, \texttt{chage}, \texttt{sudoers.d} \\
+9 & Manage security \& Manage containers & $\sim$14\% & \textbf{SELinux}, \textbf{Podman rootless} + \texttt{linger} \\
+\hline
+\end{tabular}
+\end{center}
+
+\begin{keynote}[Strategia nei Primi 10 Minuti]
+1. Verifica la rete su entrambi i nodi. 2. Esegui subito il reset della password di \texttt{root} sul nodo bloccato (\texttt{rd.break} + \texttt{touch /.autorelabel}). 3. Configura i repository DNF locali (\texttt{BaseOS} e \texttt{AppStream}) su entrambi i nodi. 4. Lascia almeno 20 minuti finali per riavviare entrambi i nodi e verificare ogni task.
+\end{keynote}
+
+% ==============================================================================
+\section{Strumenti Essenziali, Permessi, ACL e Bash Scripting}
+% ==============================================================================
+
+\subsection{Redirezione I/O, Pipe, \texttt{grep}, \texttt{find} e \texttt{tar}}
+Ogni processo apre FD \texttt{0} (\texttt{stdin}), \texttt{1} (\texttt{stdout}) e \texttt{2} (\texttt{stderr}). L'ordine delle redirezioni \`e valutato da sinistra a destra: usa sempre \texttt{cmd > file 2>\&1} oppure \texttt{cmd \&> file}.
+
+\begin{lstlisting}[language=bash]
+# Estrae righe contenenti 'seismic' nell'ordine originale
+grep 'seismic' /usr/share/dict/words > /root/wordlist
+
+# Trova tutti i file di proprieta di natasha e li copia preservando i permessi
+mkdir -p /root/findresults
+find / -user natasha -type f -exec cp -a {} /root/findresults/ \; 2>/dev/null
+
+# Archivi tar: -z (gzip), -j (bzip2), -J (xz)
+tar -cjf /root/backup.tar.bz2 /usr/local
+tar -tf /root/backup.tar.bz2
+\end{lstlisting}
+
+\subsection{Hard Link vs Soft Link}
+\begin{itemize}
+    \item \textbf{Hard Link} (\texttt{ln src dst}): stesso inode, non attraversa filesystem diversi, vietato sulle directory, i dati sopravvivono alla cancellazione dell'originale.
+    \item \textbf{Soft Link} (\texttt{ln -s /path/assoluto dst}): inode distinto, attraversa filesystem, supporta directory, si rompe se l'originale viene eliminato.
+\end{itemize}
+
+\subsection{Permessi Speciali (SUID, SGID, Sticky Bit) e ACL POSIX}
+\begin{center}
+\renewcommand{\arraystretch}{1.2}
+\begin{tabular}{|l|c|p{4.5cm}|p{5.5cm}|}
+\hline
+\textbf{Permesso} & \textbf{Ottale} & \textbf{Effetto su File} & \textbf{Effetto su Directory} \\
+\hline
+\textbf{SUID} (\texttt{u+s}) & \texttt{4000} & Esegue con EUID proprietario & Nessun effetto su Linux \\
+\textbf{SGID} (\texttt{g+s}) & \texttt{2000} & Esegue con EGID gruppo & I nuovi file ereditano il gruppo della dir \\
+\textbf{Sticky} (\texttt{o+t}) & \texttt{1000} & Ignorato & Solo proprietario file/dir o root pu\`o eliminare \\
+\hline
+\end{tabular}
+\end{center}
+
+\begin{lstlisting}[language=bash]
+# Directory collaborativa (SGID + Sticky Bit + rwxrwx---)
+mkdir -p /shared/sysmgrs
+chown root:sysmgrs /shared/sysmgrs
+chmod 3770 /shared/sysmgrs
+
+# ACL POSIX: prima chmod/chown, POI setfacl!
+setfacl -m u:natasha:rw-,u:harry:--- /var/tmp/fstab
+setfacl -m d:g:sysmgrs:rwx /shared/sysmgrs   # ACL di default per nuovi file
+getfacl /var/tmp/fstab
+\end{lstlisting}
+
+\subsection{Template Bash Script d'Esame}
+\begin{lstlisting}[language=bash]
+#!/bin/bash
+if [[ $# -ne 1 ]]; then
+    echo "Usage: $0 {redhat|fedora}" >&2
+    exit 1
+fi
+case "$1" in
+    redhat) echo "fedora" ;;
+    fedora) echo "redhat" ;;
+    *) echo "Usage: $0 {redhat|fedora}" >&2; exit 1 ;;
+esac
+exit 0
+\end{lstlisting}
+Ricorda sempre \texttt{chmod +x /usr/local/bin/script} e verifica la sintassi con \texttt{bash -n}.
+
+% ==============================================================================
+\section{Processo di Boot, Systemd, Utenti e Scheduling}
+% ==============================================================================
+
+\subsection{Reset Password di \texttt{root} su RHEL 9 (\texttt{rd.break})}
+\begin{enumerate}
+    \item Al menu GRUB2 premi un tasto freccia, seleziona il kernel RHEL 9 e premi \texttt{e}.
+    \item Alla fine della riga \texttt{linux} aggiungi \texttt{rd.break} e premi \texttt{Ctrl+x}.
+    \item Nella shell \texttt{switch\_root:/\#} esegui esattamente:
+\end{enumerate}
+\begin{lstlisting}[language=bash]
+mount -o remount,rw /sysroot
+chroot /sysroot
+passwd root
+touch /.autorelabel
+exit
+exit
+\end{lstlisting}
+
+\begin{examtrap}[Mai dimenticare \texttt{touch /.autorelabel}!]
+Senza \texttt{/.autorelabel}, il nuovo file \texttt{/etc/shadow} creato da \texttt{passwd} resta senza contesto SELinux. Al riavvio successivo in modalit\`a \texttt{Enforcing}, nessun utente (nemmeno \texttt{root}) riuscir\`a pi\`u ad accedere!
+\end{examtrap}
+
+\subsection{Systemd, Target, \texttt{journald} Persistente e \texttt{tuned}}
+\begin{lstlisting}[language=bash]
+# Target di default e gestione servizi
+systemctl set-default multi-user.target
+systemctl enable --now httpd
+systemctl --failed
+
+# Journald persistente al reboot
+mkdir -p /etc/systemd/journald.conf.d /var/log/journal
+printf "[Journal]\nStorage=persistent\n" > /etc/systemd/journald.conf.d/persistent.conf
+systemd-tmpfiles --create --prefix /var/log/journal
+systemctl restart systemd-journald
+journalctl --list-boots
+
+# Profilo tuned consigliato
+systemctl enable --now tuned
+tuned-adm recommend
+tuned-adm profile "$(tuned-adm recommend)"
+\end{lstlisting}
+
+\subsection{Utenti, Gruppi, Password Aging e \texttt{sudo}}
+\begin{lstlisting}[language=bash]
+groupadd -g 4000 sysmgrs
+useradd -u 3533 -G sysmgrs -s /sbin/nologin sarah
+usermod -aG wheel natasha            # SEMPRE -aG per non rimuovere altri gruppi!
+echo "Password123" | passwd --stdin natasha
+
+# Scadenza password: /etc/login.defs (nuovi utenti) + chage (utenti esistenti)
+sed -i 's/^PASS_MAX_DAYS.*/PASS_MAX_DAYS   90/' /etc/login.defs
+chage -M 90 -W 7 natasha
+
+# Regola sudoers sicura
+echo "%sysmgrs ALL=(ALL) NOPASSWD: ALL" > /etc/sudoers.d/sysmgrs
+chmod 440 /etc/sudoers.d/sysmgrs && visudo -c
+\end{lstlisting}
+
+\subsection{Scheduling: \texttt{cron}, \texttt{at} e Systemd Timers}
+\begin{lstlisting}[language=bash]
+# Crontab utente (5 campi + comando, NO username!)
+echo "23 14 * * * /usr/bin/logger 'EX200 check'" | crontab -u natasha -
+
+# Systemd Timer: abilita il .timer (NON il .service!)
+systemctl daemon-reload
+systemctl enable --now backup.timer
+systemctl list-timers --all
+\end{lstlisting}
+
+% ==============================================================================
+\section{Storage Locale, LVM, Filesystem e Autofs}
+% ==============================================================================
+
+\subsection{Partizionamento GPT, LVM (PV/VG/LV), Resize e Swap}
+\begin{lstlisting}[language=bash]
+# Partizionamento GPT non interattivo
+parted -s /dev/vdb mklabel gpt
+parted -s /dev/vdb mkpart primary 1MiB 2049MiB
+parted -s /dev/vdb set 1 lvm on
+udevadm settle
+
+# Stack LVM con Physical Extent size (-s) 16 MiB e LV di 50 extents (-l)
+pvcreate /dev/vdb1
+vgcreate -s 16M datastore /dev/vdb1
+lvcreate -n database -l 50 datastore
+mkfs.ext4 /dev/datastore/database
+
+# Estensione ONLINE (XFS o ext4) tutto-in-uno con -r (--resizefs)
+lvextend -r -L +500M /dev/datastore/database
+
+# Riduzione sicura (SOLO ext4! XFS NON e riducibile!)
+umount /mnt/database
+lvreduce -r -L 500M /dev/datastore/database
+mount /mnt/database
+
+# Swap persistente su LV
+lvcreate -n lv_swap -L 512M datastore
+mkswap /dev/datastore/lv_swap
+# Aggiungi UUID in /etc/fstab: UUID=... none swap defaults 0 0
+swapon -a && swapon --show
+\end{lstlisting}
+
+\begin{examtrap}[Verifica OBBLIGATORIA di \texttt{/etc/fstab}]
+Dopo ogni modifica a \texttt{/etc/fstab} (usando sempre \texttt{UUID=...}), esegui \textbf{sempre}:
+\texttt{systemctl daemon-reload \&\& mount -a}. Se \texttt{mount -a} restituisce un errore, il nodo entrer\`a in \textit{emergency mode} al riavvio del grader!
+\end{examtrap}
+
+\subsection{Configurazione \texttt{autofs} (Mappe Indirette Wildcard e Dirette)}
+\begin{lstlisting}[language=bash]
+dnf install -y autofs nfs-utils
+
+# Mappa Indiretta Wildcard (home directory NFS /rhome/*)
+# ATTENZIONE: estensione .autofs OBBLIGATORIA in /etc/auto.master.d/!
+echo "/rhome   /etc/auto.rhome" > /etc/auto.master.d/rhome.autofs
+echo "*   -rw,sync,fstype=nfs4   nfs.example.com:/rhome/&" > /etc/auto.rhome
+
+# Mappa Diretta (percorso assoluto arbitrario)
+echo "/-   /etc/auto.direct" > /etc/auto.master.d/direct.autofs
+echo "/mnt/docs/proj   -ro,sync   nfs.example.com:/exports/proj" > /etc/auto.direct
+
+systemctl enable --now autofs
+systemctl restart autofs
+\end{lstlisting}
+
+% ==============================================================================
+\section{Networking, Firewalld, SELinux e DNF}
+% ==============================================================================
+
+\subsection{NetworkManager (\texttt{nmcli}), Hostname e \texttt{chronyd}}
+Su RHEL 9 i profili di rete sono keyfile INI in \texttt{/etc/NetworkManager/system-connections/*.nmconnection} (permessi obbligatori \texttt{0600}).
+\begin{lstlisting}[language=bash]
+hostnamectl set-hostname node1.example.com
+
+nmcli connection modify eth0 \
+    ipv4.addresses 192.168.122.10/24 \
+    ipv4.gateway 192.168.122.1 \
+    ipv4.dns 192.168.122.1 \
+    ipv4.dns-search example.com \
+    ipv4.method manual \
+    connection.autoconnect yes
+nmcli connection up eth0
+
+# NTP con chronyd
+echo "server ntp.example.com iburst" >> /etc/chrony.conf
+systemctl enable --now chronyd && systemctl restart chronyd
+chronyc sources -v
+\end{lstlisting}
+
+\subsection{\texttt{firewalld} e SELinux Approfondito}
+\begin{lstlisting}[language=bash]
+# Firewalld: sempre --permanent seguito da --reload!
+firewall-cmd --permanent --add-service=http
+firewall-cmd --permanent --add-port=82/tcp
+firewall-cmd --reload
+firewall-cmd --list-all
+
+# SELinux: modalita Enforcing persistente (/etc/selinux/config)
+getenforce
+setenforce 1
+
+# Contesti file persistenti (MAI chcon! Usa semanage fcontext + restorecon)
+dnf install -y policycoreutils-python-utils
+semanage fcontext -a -t httpd_sys_content_t "/srv/webcontent(/.*)?"
+# Alternativa: regola di equivalenza (-e) da /var/www a /srv/webcontent
+semanage fcontext -a -e /var/www /srv/webcontent
+restorecon -Rv /srv/webcontent
+
+# Porte custom (-a per porta libera, -m se gia assegnata a un altro tipo!)
+semanage port -a -t http_port_t -p tcp 82
+semanage port -m -t http_port_t -p tcp 8000
+setsebool -P httpd_enable_homedirs on
+setsebool -P httpd_can_network_connect_db on
+
+# Salvataggio rapido regole firewalld gia testate a runtime:
+firewall-cmd --runtime-to-permanent
+
+# Troubleshooting AVC denial
+ausearch -m AVC,USER_AVC -ts recent
+sealert -a /var/log/audit/audit.log
+\end{lstlisting}
+
+\subsection{Repository DNF Locali}
+\begin{lstlisting}[language=bash]
+cat <<'EOF' > /etc/yum.repos.d/local.repo
+[BaseOS]
+name=RHEL 9 BaseOS
+baseurl=http://repo.example.com/rhel9/BaseOS
+enabled=1
+gpgcheck=0
+
+[AppStream]
+name=RHEL 9 AppStream
+baseurl=http://repo.example.com/rhel9/AppStream
+enabled=1
+gpgcheck=0
+EOF
+dnf clean all && dnf repolist
+\end{lstlisting}
+
+% ==============================================================================
+\section{Container Rootless con Podman e Systemd}
+% ==============================================================================
+
+Podman \`e \textbf{daemonless} e \textbf{rootless}: i container di utenti non privilegiati girano in user namespace con storage in \texttt{\textasciitilde/.local/share/containers/storage/}, porte host $> 1024$ e volumi etichettati SELinux (\texttt{:Z} privato, \texttt{:z} condiviso).
+
+\begin{examtrap}[Le 3 Trappole Fatali di Podman all'EX200]
+1. \textbf{MAI usare \texttt{su - utente}}: accedi sempre con \texttt{ssh utente@localhost} affinch\'e \texttt{systemctl --user} trovi il bus D-Bus.\\
+2. \textbf{MAI dimenticare \texttt{loginctl enable-linger utente}}: senza linger il container non parte al reboot finch\'e l'utente non fa login.\\
+3. \textbf{Ferma e rimuovi il container manuale} prima di avviare \texttt{container-<nome>.service}.
+\end{examtrap}
+
+\subsection{Procedura Completa Persistente (\texttt{podman generate systemd})}
+\begin{lstlisting}[language=bash]
+# Accedi via SSH come utente non privilegiato!
+ssh walhalla@localhost
+
+mkdir -p ~/container_data ~/.config/systemd/user
+podman login registry.example.com
+podman run -d --name logserver \
+    -p 8080:80 \
+    -v /home/walhalla/container_data:/var/log/journal:Z \
+    registry.example.com/rsyslog:latest
+
+cd ~/.config/systemd/user
+podman generate systemd --name logserver --files --new
+podman stop logserver && podman rm logserver
+
+systemctl --user daemon-reload
+systemctl --user enable --now container-logserver.service
+loginctl enable-linger walhalla
+loginctl show-user walhalla -p Linger
+\end{lstlisting}
+
+\subsection{Alternativa Moderna RHEL 9.2+: Quadlet (\texttt{.container})}
+Salva il file in \texttt{\textasciitilde/.config/containers/systemd/logserver.container}:
+\begin{lstlisting}
+[Unit]
+Description=Logserver Rootless Container (Quadlet)
+After=network-online.target
+
+[Container]
+Image=registry.example.com/rsyslog:latest
+ContainerName=logserver
+PublishPort=8080:80
+Volume=/home/walhalla/container_data:/var/log/journal:Z
+
+[Service]
+Restart=always
+
+[Install]
+WantedBy=default.target
+\end{lstlisting}
+Attivazione: \texttt{systemctl --user daemon-reload \&\& systemctl --user start logserver.service} + \texttt{loginctl enable-linger walhalla}. Verifica sintassi con \texttt{/usr/libexec/podman/quadlet -dryrun -user}. Per container con utente interno non-root (es. \texttt{UID 1001}), usa \texttt{:Z,U} sul volume oppure \texttt{podman unshare chown -R 1001:1001 \textasciitilde/dir}.
+
+% ==============================================================================
+\section{Matrici Decisionali e Playbook di Troubleshooting EX200}
+% ==============================================================================
+
+\subsection{Matrice Boot Recovery (Parametri Kernel GRUB2)}
+\begin{center}
+\renewcommand{\arraystretch}{1.2}
+\begin{tabular}{|l|c|c|p{6.2cm}|}
+\hline
+\textbf{Parametro GRUB2} & \textbf{Pwd root?} & \textbf{fstab?} & \textbf{Caso d'Uso Esatto} \\
+\hline
+\texttt{rd.break} & No & No & Scelta \#1 per reset password \texttt{root} sconosciuta \\
+\texttt{init=/bin/sh} & No & No & Fallback se \texttt{rd.break} chiede \texttt{sulogin} \\
+\texttt{systemd.unit=emergency.target} & S\`i & No & Riparare \texttt{/etc/fstab} corrotto conoscendo pwd \texttt{root} \\
+\texttt{systemd.unit=rescue.target} & S\`i & S\`i & Riparare servizi/rete quando \texttt{/etc/fstab} \`e sano \\
+\texttt{enforcing=0} & -- & S\`i & Recovery in 30s dopo \texttt{rd.break} senza \texttt{/.autorelabel} \\
+\hline
+\end{tabular}
+\end{center}
+
+\subsection{Matrice Storage, Autofs e Podman}
+\begin{center}
+\renewcommand{\arraystretch}{1.2}
+\begin{tabular}{|p{3.4cm}|p{5.5cm}|p{5.5cm}|}
+\hline
+\textbf{Decisione} & \textbf{Opzione A} & \textbf{Opzione B} \\
+\hline
+\textbf{XFS vs ext4} & \textbf{XFS}: default RHEL 9, solo grow online (\texttt{xfs\_growfs}), \textbf{NO shrink}, \texttt{xfs\_repair}. & \textbf{ext4}: grow online e \textbf{shrink offline} (\texttt{umount} + \texttt{lvreduce -r}), \texttt{e2fsck}. \\
+\textbf{Autofs Indiretta vs Diretta} & \textbf{Indiretta} (\texttt{/rhome /etc/auto.rhome} + \texttt{*}/\texttt{\&}): home NFS; nasconde file locali in \texttt{/rhome}. & \textbf{Diretta} (\texttt{/- /etc/auto.direct}): singolo path assoluto senza oscurare file fratelli. \\
+\textbf{Podman Systemd vs Quadlet} & \texttt{podman generate systemd --files --new}: genera \texttt{container-<nome>.service}; richiede \texttt{enable --now}. & \textbf{Quadlet} (\texttt{.container} in \texttt{\textasciitilde/.config/containers/systemd/}): usa \texttt{daemon-reload} + \texttt{start} (NO \texttt{enable}). \\
+\hline
+\end{tabular}
+\end{center}
+
+\subsection{Playbook Rapidi di Troubleshooting}
+\begin{enumerate}
+    \item \textbf{Nodo in Emergency Mode (\texttt{/etc/fstab} rotto)}: accedi come \texttt{root}, esegui \texttt{mount -o remount,rw /}, diagnostica con \texttt{journalctl -xb -p err}, verifica UUID con \texttt{blkid}, aggiungi \texttt{\_netdev,nofail} su NFS e \texttt{x-systemd.requires=stratisd.service} su Stratis, poi valida con \texttt{systemctl daemon-reload \&\& findmnt --verify \&\& mount -a}.
+    \item \textbf{Login bloccato dopo \texttt{rd.break} (dimenticato \texttt{/.autorelabel})}: avvia una volta con \texttt{enforcing=0} in GRUB2, accedi come \texttt{root}, esegui \texttt{restorecon -v /etc/shadow \&\& setenforce 1}.
+    \item \textbf{ACL \texttt{Permission denied} con \texttt{ausearch} vuoto}: verifica \texttt{getfacl} per \texttt{\#effective:r--} (causato da \texttt{chmod} dopo \texttt{setfacl}) e ripristina con \texttt{setfacl -m m::rw- <file>}; controlla anche \texttt{namei -l <file>} e \texttt{lsattr}.
+    \item \textbf{Parametri kernel persistenti BLS su RHEL 9}: usa \texttt{grubby --update-kernel=ALL --args="audit=1"} (aggiorna direttamente \texttt{/boot/loader/entries/*.conf}).
+    \item \textbf{Debug \texttt{autofs} live}: \texttt{systemctl stop autofs \&\& automount -f -v}, verifica estensione \texttt{.autofs} in \texttt{/etc/auto.master.d/} e abilita \texttt{setsebool -P use\_nfs\_home\_dirs on} se SELinux blocca le home NFS.
+\end{enumerate}
+
+% ==============================================================================
+\section{Checklist Finale Pre-Reboot (Ultimi 20 Minuti d'Esame)}
+% ==============================================================================
+
+Esegui \texttt{systemctl reboot} su \texttt{node1} e \texttt{node2}, poi verifica ogni voce:
+\begin{itemize}
+    \item \texttt{getenforce} $\rightarrow$ \texttt{Enforcing} su entrambi i nodi.
+    \item \texttt{systemctl is-active firewalld} e \texttt{firewall-cmd --list-all} $\rightarrow$ regole permanenti attive.
+    \item \texttt{df -hT}, \texttt{lvs}, \texttt{swapon --show} $\rightarrow$ tutti i volumi LVM, filesystem e swap montati correttamente.
+    \item \texttt{systemctl --failed} $\rightarrow$ \texttt{0 loaded units listed}.
+    \item \texttt{journalctl --list-boots} $\rightarrow$ mostra almeno 2 boot (\texttt{-1} e \texttt{0}).
+    \item \texttt{ssh utente@node1 "podman ps"} $\rightarrow$ container rootless \texttt{Up} senza avvio manuale.
+    \item \texttt{ls -la /rhome/<utente>} $\rightarrow$ mount \texttt{autofs} automatico funzionante.
+\end{itemize}
+
+\end{document}

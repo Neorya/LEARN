@@ -1,0 +1,239 @@
+\documentclass[11pt,a4paper]{article}
+
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage[italian]{babel}
+\usepackage[margin=2.2cm]{geometry}
+\usepackage{booktabs}
+\usepackage{tabularx}
+\usepackage{xcolor}
+\usepackage{enumitem}
+\usepackage{amssymb}
+\usepackage{fancyhdr}
+\usepackage{hyperref}
+
+\definecolor{primaryblue}{RGB}{20, 60, 110}
+\definecolor{accentgray}{RGB}{90, 100, 115}
+\definecolor{softbg}{RGB}{244, 247, 251}
+
+\hypersetup{
+    colorlinks=true,
+    linkcolor=primaryblue,
+    urlcolor=primaryblue,
+    pdftitle={EC-Council CPENT Study Guide},
+    pdfauthor={CPENT Certification Study Track}
+}
+
+\pagestyle{fancy}
+\fancyhf{}
+\fancyhead[L]{\textcolor{accentgray}{\small EC-Council CPENT (312-39) --- Study Guide}}
+\fancyhead[R]{\textcolor{accentgray}{\small Certified Penetration Testing Professional}}
+\fancyfoot[C]{\thepage}
+\renewcommand{\headrulewidth}{0.4pt}
+
+\begin{document}
+
+% -------------------- TITLE PAGE --------------------
+\begin{titlepage}
+    \centering
+    \vspace*{2.2cm}
+    {\color{primaryblue}\rule{\textwidth}{1.8pt}}\\[0.6cm]
+    {\Huge\bfseries\color{primaryblue} EC-Council CPENT}\\[0.35cm]
+    {\Large\bfseries Certified Penetration Testing Professional}\\[0.25cm]
+    {\large\color{accentgray} Study Guide Completo \& Cheat Sheet d'Esame (312-39)}\\[0.5cm]
+    {\color{primaryblue}\rule{\textwidth}{1.8pt}}\\[1.5cm]
+
+    \begin{tabularx}{0.92\textwidth}{lX}
+        \toprule
+        \textbf{Ente Certificatore} & EC-Council \\
+        \textbf{Codice Esame} & 312-39 (Practical Cyber Range Exam) \\
+        \textbf{Durata} & 24 ore (sessione unica da 24h oppure 2 sessioni da 12h) \\
+        \textbf{Soglia Superamento} & $\ge$ 70\% per \textbf{CPENT} \;|\; $\ge$ 90\% per \textbf{LPT (Master)} \\
+        \textbf{Domini Coperti} & Multi-Zone Pivoting, IoT/Firmware, OT/ICS, Binary Analysis, AD/Cloud/Web, Automazione \& Reportistica \\
+        \bottomrule
+    \end{tabularx}
+
+    \vfill
+    {\small\color{accentgray} Documento di sintesi didattica e riferimento rapido per la preparazione all'esame pratico CPENT.}
+\end{titlepage}
+
+\tableofcontents
+\newpage
+
+% -------------------- SEZIONE 1 --------------------
+\section{Panoramica dell'Esame e Blueprint Ufficiale}
+
+L'esame \textbf{EC-Council CPENT} è una valutazione pratica da 24 ore su un cyber range segmentato in più zone di rete. Oltre alla competenza tecnica multi-dominio, richiede disciplina operativa, gestione del tempo e stesura di un report Executive e Tecnico chiaro e verificabile.
+
+\begin{table}[h!]
+\centering
+\renewcommand{\arraystretch}{1.25}
+\begin{tabularx}{\textwidth}{clXc}
+\toprule
+\textbf{\#} & \textbf{Dominio} & \textbf{Argomenti Chiave} & \textbf{Peso} \\
+\midrule
+01 & Scoping \& Multi-Zone Pivoting & RoE, segmentazione, NAT/firewall, SSH/Chisel/Ligolo-ng & 15\% \\
+02 & IoT \& Firmware Security & UART/SPI/JTAG, Binwalk, QEMU/FirmAE, ARM/MIPS, MQTT/CoAP/BLE & 15\% \\
+03 & OT/SCADA \& ICS Security & Modello Purdue, Modbus/DNP3/S7comm/OPC-UA, Safety OT & 15\% \\
+04 & Binary Analysis \& RE & ELF, ASLR/NX/Canary/PIE/RELRO, ROP/Format String, Ghidra/GDB & 20\% \\
+05 & AD, Cloud \& Web Security & Kerberos Delegation, ADCS, SSRF/IMDSv2, Container Hardening & 20\% \\
+06 & Automazione \& Reportistica & Scripting Python/Bash, gestione evidenze, Executive/Technical Report & 15\% \\
+\bottomrule
+\end{tabularx}
+\caption{Riepilogo dei 6 domini principali del percorso CPENT.}
+\end{table}
+
+% -------------------- SEZIONE 2 --------------------
+\section{Dominio 01: Scoping, Metodologia \& Multi-Zone Pivoting}
+
+\begin{itemize}[leftmargin=1.5em]
+    \item \textbf{Rules of Engagement (RoE)}: verificare sempre subnet autorizzate, sistemi out-of-scope, finestre temporali e canali di escalation prima di iniziare.
+    \item \textbf{Diagnostica di Rete}: mappare interfacce (\texttt{ip -br addr}), rotte (\texttt{ip route}), socket attivi (\texttt{ss -tulpn}) e vicini L2 (\texttt{ip neigh}) su ogni jump host autorizzato.
+    \item \textbf{Scelta del Tunneling}:
+\end{itemize}
+
+\begin{table}[h!]
+\centering
+\renewcommand{\arraystretch}{1.2}
+\begin{tabularx}{\textwidth}{lXX}
+\toprule
+\textbf{Soluzione} & \textbf{Livello / Meccanismo} & \textbf{Caso d'Uso Ideale} \\
+\midrule
+SSH (\texttt{-L/-D/-J}) & Port forwarding / SOCKS5 / ProxyJump & Accesso multi-hop rapido senza chiavi sui nodi intermedi \\
+Chisel & Tunneling su HTTP/WebSocket & Reti con egress filtering severo su porte 80/443 e proxy HTTP \\
+Ligolo-ng & Interfaccia virtuale Layer 3 (\texttt{tun}) & Double/triple pivoting complesso con routing IP nativo \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\noindent\textbf{Nota d'esame}: un proxy SOCKS5 inoltra traffico TCP applicativo, non pacchetti ICMP (\texttt{ping}). Verificare sempre l'assenza di IP overlapping tra le zone.
+
+% -------------------- SEZIONE 3 --------------------
+\section{Dominio 02: IoT \& Firmware Security Assessment}
+
+\begin{itemize}[leftmargin=1.5em]
+    \item \textbf{Interfacce Hardware}: \textbf{UART} (TX/RX/GND, console di boot), \textbf{SPI} (MOSI/MISO/SCLK/CS, lettura flash), \textbf{JTAG/SWD} (debug CPU). In produzione vanno disabilitate e protette con \textbf{Secure Boot}.
+    \item \textbf{Analisi Firmware}: usare \texttt{file}, \texttt{strings}, \texttt{binwalk -e} e \texttt{binwalk -E}. Un'entropia piatta vicina a 1.0 indica cifratura, non semplice compressione.
+    \item \textbf{Emulazione ARM/MIPS}: controllare sempre l'endianness con \texttt{readelf -h} (\texttt{MSB} = Big-Endian \texttt{qemu-mips-static}; \texttt{LSB} = Little-Endian \texttt{qemu-mipsel-static}). Per sistemi completi usare QEMU Full-System o FirmAE.
+    \item \textbf{Protocolli IoT}:
+\end{itemize}
+
+\begin{table}[h!]
+\centering
+\renewcommand{\arraystretch}{1.2}
+\begin{tabularx}{\textwidth}{lcX}
+\toprule
+\textbf{Protocollo} & \textbf{Porte (Chiaro / Sicuro)} & \textbf{Controlli di Hardening Richiesti} \\
+\midrule
+MQTT & 1883/TCP \;|\; 8883/TCP & TLS 1.2+, disabilitare \texttt{allow\_anonymous}, mTLS e ACL per topic \\
+CoAP & 5683/UDP \;|\; 5684/UDP & Protezione \textbf{DTLS} / OSCORE, restrizione discovery risorse \\
+BLE & Radio 2.4 GHz (GATT) & \textbf{LE Secure Connections (LESC)}, evitare pairing \textit{Just Works} \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+% -------------------- SEZIONE 4 --------------------
+\section{Dominio 03: OT/SCADA \& ICS Security Architecture}
+
+Negli ambienti industriali la priorità assoluta è \textbf{Safety $>$ Availability $>$ Integrity $>$ Confidentiality}.
+
+\begin{itemize}[leftmargin=1.5em]
+    \item \textbf{Modello Purdue (IEC 62443)}: Livello 0 (Processo fisico), Livello 1 (PLC/RTU), Livello 2 (HMI), Livello 3 (SCADA/Historian/EWS), \textbf{Livello 3.5 (IDMZ)}, Livello 4/5 (Enterprise IT).
+    \item \textbf{Approccio di Verifica}: su reti di produzione attive privilegiare sempre il \textbf{monitoraggio passivo} (porte SPAN, network TAP, analisi PCAP con \texttt{tshark}). I test attivi vanno confinati a laboratori o Digital Twin.
+    \item \textbf{Hardening OT}: segmentazione Zone/Conduit con DPI industriale, \textbf{Data Diode} unidirezionali verso l'IT, selettori PLC in modalità \texttt{RUN}, adozione di protocolli cifrati.
+\end{itemize}
+
+\begin{table}[h!]
+\centering
+\renewcommand{\arraystretch}{1.2}
+\begin{tabularx}{\textwidth}{lcX}
+\toprule
+\textbf{Protocollo ICS} & \textbf{Porta Default} & \textbf{Note di Sicurezza} \\
+\midrule
+Modbus TCP & 502/TCP & Legacy in chiaro; estensione TLS su porta 802 \\
+DNP3 & 20000/TCP & Supporta Secure Authentication (\textbf{DNP3-SA}) \\
+S7comm / Plus & 102/TCP & S7comm legacy non cifrato; S7commPlus aggiunge anti-replay e TLS \\
+OPC-UA & 4840/TCP & Sicuro nativamente: certificati X.509 e modalità \texttt{SignAndEncrypt} \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+% -------------------- SEZIONE 5 --------------------
+\section{Dominio 04: Binary Analysis, Fuzzing \& Reverse Engineering}
+
+\begin{table}[h!]
+\centering
+\renewcommand{\arraystretch}{1.2}
+\begin{tabularx}{\textwidth}{lXX}
+\toprule
+\textbf{Protezione} & \textbf{Funzione Difensiva} & \textbf{Verifica / Abilitazione} \\
+\midrule
+\textbf{NX / DEP} & Impedisce esecuzione su Stack/Heap & \texttt{readelf -l} (\texttt{GNU\_STACK} = \texttt{RW}, no \texttt{E}) \\
+\textbf{ASLR} & Randomizza indirizzi base a runtime & \texttt{/proc/sys/kernel/randomize\_va\_space = 2} \\
+\textbf{PIE} & Randomizza anche la sezione \texttt{.text} & \texttt{readelf -h} (\texttt{Type: DYN}); flag \texttt{-fPIE -pie} \\
+\textbf{Stack Canary} & Rileva corruzione dello stack prima di \texttt{ret} & Flag \texttt{-fstack-protector-strong} \\
+\textbf{Full RELRO} & Rende la GOT in sola lettura all'avvio & \texttt{GNU\_RELRO} + \texttt{BIND\_NOW}; \texttt{-Wl,-z,relro,-z,now} \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\begin{itemize}[leftmargin=1.5em]
+    \item \textbf{Concetti Chiave}: prevenire Buffer Overflow con funzioni limitate (\texttt{snprintf}, \texttt{fgets}); prevenire Format String con formato costante (\texttt{printf("\%s", buf)}) e \texttt{-Wformat-security}; contrastare tecniche ROP tramite ASLR + PIE + CFI/CET.
+    \item \textbf{Toolchain}: \textbf{Ghidra} / \textbf{Radare2} per analisi statica e decompilazione; \textbf{GDB} (con pwndbg/PEDA) per analisi dinamica; \textbf{AFL++ / libFuzzer} con \textbf{AddressSanitizer (ASan)} per il fuzzing.
+\end{itemize}
+
+% -------------------- SEZIONE 6 --------------------
+\section{Dominio 05: Active Directory, Cloud \& Web Architecture Security}
+
+\begin{itemize}[leftmargin=1.5em]
+    \item \textbf{Active Directory Delegation}: eliminare \textit{Unconstrained Delegation} fuori dai Domain Controller; restringere \textit{Constrained Delegation (KCD)} agli SPN minimi; monitorare ACL di scrittura per prevenire modifiche non autorizzate a \textit{RBCD}; inserire gli admin nel gruppo \textbf{Protected Users}.
+    \item \textbf{ADCS}: audit dei Certificate Templates per impedire enrollment non privilegiato con EKU \textit{Client Authentication} e flag \texttt{ENROLLEE\_SUPPLIES\_SUBJECT} senza approvazione manageriale; abilitare EPA.
+    \item \textbf{Web \& Cloud (SSRF / IMDS)}: validare gli URL con allowlist di domini/schemi e bloccare IP privati/link-local (\texttt{169.254.169.254}); imporre \textbf{IMDSv2} (\texttt{HttpTokens=required}, \texttt{HttpPutResponseHopLimit=1}).
+    \item \textbf{Container Security}: evitare \texttt{--privileged} e il mount di \texttt{/var/run/docker.sock}; eseguire con utente non-root, filesystem \texttt{--read-only}, \texttt{--cap-drop=ALL} e \texttt{no-new-privileges:true}.
+\end{itemize}
+
+% -------------------- SEZIONE 7 --------------------
+\section{Dominio 06: Automazione, Scripting \& Reportistica CPENT}
+
+\begin{itemize}[leftmargin=1.5em]
+    \item \textbf{Organizzazione Evidenze}: mantenere una struttura di cartelle ordinata per zona, salvare output con timestamp e utilizzare script Python/Bash per normalizzare tabelle e riepiloghi.
+    \item \textbf{Struttura del Report}:
+    \begin{enumerate}[leftmargin=1.5em]
+        \item \textbf{Executive Summary}: orientato al rischio di business, chiaro per il management.
+        \item \textbf{Scope \& Metodologia}: perimetro, esclusioni, finestre operative.
+        \item \textbf{Zone Narrative}: collegamento logico tra le zone segmentate.
+        \item \textbf{Technical Findings}: asset, evidenze riproducibili, severità e impatto.
+        \item \textbf{Remediation Roadmap}: azioni specifiche e verificabili (0-30 / 30-90 / 90+ giorni).
+    \end{enumerate}
+\end{itemize}
+
+% -------------------- SEZIONE 8 --------------------
+\section{Cheat Sheet Comandi Rapidi \& Checklist Pre-Esame}
+
+\begin{table}[h!]
+\centering
+\renewcommand{\arraystretch}{1.2}
+\begin{tabularx}{\textwidth}{lX}
+\toprule
+\textbf{Ambito} & \textbf{Comando / Riferimento Standard} \\
+\midrule
+Rete & \texttt{ip -br addr show} \;|\; \texttt{ip route show} \;|\; \texttt{ss -tulpn} \\
+SSH Multi-Hop & \texttt{ssh -J user@jump1,user@jump2 user@target} \\
+SSH Tunneling & \texttt{ssh -N -L 127.0.0.1:8443:172.16.10.50:443 user@jump1} \\
+Firmware & \texttt{file fw.bin} \;|\; \texttt{binwalk -e fw.bin} \;|\; \texttt{binwalk -E fw.bin} \\
+PCAP OT Passivo & \texttt{tshark -r ot.pcap -Y "modbus || opcua || dnp3" -q -z io,phs} \\
+ELF Hardening & \texttt{readelf -h/-l/-d bin} \;|\; \texttt{checksec --file=bin} \\
+Container Audit & \texttt{docker inspect --format '\{\{.HostConfig.Privileged\}\}' <id>} \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\subsection*{Checklist Pre-Esame CPENT (24 Ore)}
+\begin{itemize}[leftmargin=1.5em]
+    \item[$\square$] Scegliere la modalità preferita (consigliata: \textbf{2 sessioni da 12 ore} per ridurre l'affaticamento).
+    \item[$\square$] Preparare in anticipo template di note, struttura cartelle evidenze e bozza report.
+    \item[$\square$] Verificare stabilità della connessione di rete, ambiente di lavoro e backup locale delle note.
+    \item[$\square$] Applicare time-boxing rigoroso (max 45--60 min per singolo ostacolo) e documentare ogni evidenza in tempo reale.
+\end{itemize}
+
+\end{document}

@@ -1,0 +1,193 @@
+\documentclass[11pt,a4paper]{article}
+\usepackage[T1]{fontenc}
+\usepackage[utf8]{inputenc}
+\usepackage{lmodern}
+\usepackage[margin=2.2cm]{geometry}
+\usepackage{xcolor}
+\usepackage{tcolorbox}
+\usepackage{fancyhdr}
+\usepackage{hyperref}
+\usepackage{array}
+\usepackage{listings}
+\usepackage{amsmath,amssymb}
+
+\definecolor{primary}{RGB}{22, 54, 92}
+\definecolor{accent}{RGB}{196, 77, 45}
+\definecolor{codebg}{RGB}{246, 248, 250}
+\definecolor{bordergray}{RGB}{200, 208, 218}
+
+\hypersetup{
+    colorlinks=true,
+    linkcolor=primary,
+    urlcolor=accent,
+    pdftitle={01 - Foundations: C++, 3D Math and Software Rendering},
+    pdfauthor={Computer Graphics Track}
+}
+
+\lstset{
+    backgroundcolor=\color{codebg},
+    basicstyle=\ttfamily\footnotesize,
+    breaklines=true,
+    frame=single,
+    rulecolor=\color{bordergray},
+    keywordstyle=\color{primary}\bfseries,
+    commentstyle=\color{gray}\itshape,
+    stringstyle=\color{accent},
+    showstringspaces=false,
+    tabsize=4
+}
+
+\pagestyle{fancy}
+\fancyhf{}
+\lhead{\small\textcolor{primary}{\textbf{01 -- Foundations, 3D Math \& Software Rendering}}}
+\rhead{\small\textcolor{gray}{Study Guide -- Senior Graphics Track}}
+\cfoot{\thepage}
+
+\newtcolorbox{keybox}[1]{
+    colback=codebg,
+    colframe=primary,
+    title=\textbf{#1},
+    fonttitle=\small\sffamily
+}
+
+\begin{document}
+
+\begin{titlepage}
+    \centering
+    \vspace*{2.5cm}
+    {\Large\textsc{\textcolor{accent}{Computer Graphics \& Rendering Certification Track}}\par}
+    \vspace{0.8cm}
+    {\Huge\bfseries\textcolor{primary}{01 -- Foundations: Modern C++, 3D Mathematics \& Software Rendering}\par}
+    \vspace{0.6cm}
+    {\large Manuale di Studio Completo -- Livello Universitario / Senior Graphics Programmer\par}
+    \vspace{1.5cm}
+    \begin{tcolorbox}[colback=codebg,colframe=primary,width=0.88\textwidth]
+        \textbf{Argomenti Coperti:}
+        \begin{itemize}
+            \item Modern C++20/23, Data-Oriented Design (AoS vs SoA), Cache Locality \& Bit Twiddling
+            \item Matematica 3D Completa: Algebra Lineare, MVP, Normal Matrix, Reverse-Z, Quaternioni \& Spline
+            \item Software Rasterization da Zero (TinyRenderer): Bresenham, Edge Functions, Z-Buffer, Perspective-Correct Interpolation \& Clipping
+            \item Software Ray Tracing da Zero: M\"oller--Trumbore, Materiali Fisici (Snell \& Schlick) \& BVH con SAH
+            \item Equazione del Rendering di Kajiya, Monte Carlo, Importance Sampling, MIS \& Russian Roulette
+        \end{itemize}
+    \end{tcolorbox}
+    \vfill
+    {\small Dispensa Autosufficiente -- Corso 01 di 02 (Fondamenta \& Software Rendering)}
+\end{titlepage}
+
+\tableofcontents
+\newpage
+
+\section{Modern C++, Data-Oriented Design \& Cache Locality}
+
+Nel Graphics Programming moderno il collo di bottiglia principale \`e la \textbf{banda di memoria} e la latenza della cache, non la pura potenza ALU. Una CPU trasferisce memoria in blocchi contigui detti \textbf{Cache Lines} da \textbf{64 byte} (128 byte su Apple Silicon). Un cache miss verso la RAM costa 240--400 cicli di clock.
+
+\subsection{AoS vs SoA vs AoSoA}
+Separare i dati \textit{hot} (letti in ogni frame, es. posizioni e bounding box) dai dati \textit{cold} (nomi di debug, metadata) elimina l'inquinamento della cache e abilita la vettorizzazione SIMD (AVX2/NEON).
+
+\begin{center}
+\begin{tabular}{|>{\bfseries}l|l|l|}
+\hline
+Layout & Vantaggi & Uso Ideale \\
+\hline
+AoS (Array of Structures) & Intuitivo in OOP & Strutture piccole lette sempre intere \\
+SoA (Structure of Arrays) & Massima densit\`a cache \& SIMD & Culling, particelle, fisica, skinning \\
+AoSoA (Tiled SoA) & Localit\`a spaziale + SIMD wide & BVH4/BVH8 (Intel Embree) \\
+\hline
+\end{tabular}
+\end{center}
+
+\begin{keybox}{Trappole Critiche in C++20 per Grafica}
+\begin{itemize}
+    \item \textbf{False Sharing:} due thread che scrivono variabili distinte nella stessa cache line da 64 B causano continuo \textit{cache line bouncing}. Risolvere con \texttt{alignas(64)}.
+    \item \textbf{Strict Aliasing:} per leggere i bit di un \texttt{float} usare \texttt{std::bit\_cast<uint32\_t>(x)} (C++20), mai \texttt{reinterpret\_cast}.
+    \item \textbf{Zero Allocazioni per Frame:} usare un \textit{Frame Arena Allocator} ($O(1)$ alloc, $O(1)$ reset) invece di \texttt{new}/\texttt{malloc}.
+    \item \textbf{Morton Codes (Z-Order Curves):} interlacciano i bit di $(x,y,z)$ per preservare la localit\`a spaziale 2D/3D in memoria lineare (usati in LBVH e Texture Swizzling).
+\end{itemize}
+\end{keybox}
+
+\section{Matematica 3D Completa per la Computer Grafica}
+
+\subsection{Vettori, Matrici MVP e Normal Matrix}
+\begin{itemize}
+    \item \textbf{Dot Product:} $\mathbf{a}\cdot\mathbf{b} = \|\mathbf{a}\|\|\mathbf{b}\|\cos\theta$ (shading Lambertiano, proiezioni, riflessione $\mathbf{R} = \mathbf{I} - 2(\mathbf{I}\cdot\mathbf{N})\mathbf{N}$).
+    \item \textbf{Cross Product:} $\mathbf{a}\times\mathbf{b}$ genera un vettore ortogonale di modulo uguale all'area del parallelogramma (normali di triangoli, basi ortonormali).
+    \item \textbf{Pipeline MVP:} $\mathbf{p}_{\text{clip}} = \mathbf{P}\cdot\mathbf{V}\cdot\mathbf{M}\cdot\mathbf{p}_{\text{local}}$, seguita dal \textit{Perspective Divide} $(x/w, y/w, z/w)$ per ottenere le coordinate NDC.
+    \item \textbf{Normal Matrix:} in presenza di scala non uniforme, le normali vanno trasformate con l'inversa trasposta $\mathbf{G} = (\mathbf{M}_{3\times 3}^{-1})^T$ per rimanere ortogonali alla superficie.
+\end{itemize}
+
+\subsection{Reverse-Z e Precisione IEEE-754}
+Nel depth mapping classico ($z_n \mapsto 0, z_f \mapsto 1$), la natura iperbolica di $1/z$ schiaccia gli oggetti lontani vicino a $1.0$, dove i \texttt{float} IEEE-754 hanno scarsa precisione, generando \textbf{Z-fighting}. Con \textbf{Reverse-Z} ($z_n \mapsto 1, z_f \mapsto 0$) su depth buffer \texttt{D32\_SFLOAT}, la distribuzione logaritmica degli esponenti \texttt{float} vicino a $0.0$ compensa la compressione iperbolica di $1/z$, garantendo precisione quasi uniforme anche con \textit{Infinite Far Plane}:
+\[
+z_{\text{ndc}} = \frac{z_{\text{near}}}{-z_{\text{view}}}, \qquad \text{clear} = 0.0, \qquad \text{depth test} = \texttt{GREATER\_EQUAL}.
+\]
+
+\subsection{Quaternioni, Gimbal Lock e Curve}
+Un quaternione unitario $q = (\cos\frac{\theta}{2}, \hat{\mathbf{u}}\sin\frac{\theta}{2})$ elimina il \textbf{Gimbal Lock} degli angoli di Eulero. Poich\'e $q$ e $-q$ rappresentano la stessa rotazione (\textit{double cover}), prima di eseguire \textbf{SLERP} o \textbf{NLERP} occorre verificare $\text{dot}(q_a, q_b) < 0$ e negare $q_b$ per garantire l'arco pi\`u breve.
+Per traiettorie di camera si usano curve di \textbf{B\'ezier Cubiche} (polinomi di Bernstein, algoritmo di de Casteljau) e spline \textbf{Catmull-Rom} (interpolanti $C^1$) o \textbf{B-Spline} ($C^2$).
+
+\section{Software Rasterization da Zero (TinyRenderer)}
+
+La pipeline software riproduce esattamente i passi di una GPU:
+\begin{enumerate}
+    \item \textbf{Vertex Shader:} trasforma i vertici in Clip Space.
+    \item \textbf{Homogeneous Clipping (Sutherland--Hodgman):} ritaglia i triangoli contro i 6 piani del frustum (fondamentale il Near Plane per evitare $w \le 0$ prima della divisione prospettica).
+    \item \textbf{Perspective Divide \& Viewport Transform:} salva \texttt{invW = 1.0f / clip.w}.
+    \item \textbf{Back-Face Culling:} scarta i triangoli con area con segno 2D $\le 0$ (o $\ge 0$ in base a winding e asse Y).
+    \item \textbf{Rasterizzazione con Edge Functions (Pineda):}
+    \[
+    E_{AB}(P) = (P_x - A_x)(B_y - A_y) - (P_y - A_y)(B_x - A_x)
+    \]
+    La \textbf{Top-Left Fill Rule} evita buchi (\textit{cracks}) e doppio disegno sui bordi condivisi.
+    \item \textbf{Early-Z \& Perspective-Correct Interpolation:} gli attributi (UV, normali) si interpolano dividendo per $w$:
+    \[
+    A_P = \frac{w_0 (A_0/w_0) + w_1 (A_1/w_1) + w_2 (A_2/w_2)}{w_0 (1/w_0) + w_1 (1/w_1) + w_2 (1/w_2)}
+    \]
+\end{enumerate}
+
+\begin{lstlisting}[language=C++,caption={Perspective-Correct Interpolation in un Software Rasterizer}]
+float invW   = b0 * v0.invW + b1 * v1.invW + b2 * v2.invW;
+float wRecip = 1.0f / invW;
+float u = (b0 * v0.u * v0.invW + b1 * v1.u * v1.invW + b2 * v2.u * v2.invW) * wRecip;
+float v = (b0 * v0.v * v0.invW + b1 * v1.v * v1.invW + b2 * v2.v * v2.invW) * wRecip;
+\end{lstlisting}
+
+\section{Software Ray Tracing da Zero \& BVH}
+
+\subsection{Intersezioni Fondamentali}
+\begin{itemize}
+    \item \textbf{Raggio--Sfera:} equazione quadratica ridotta $\Delta = h^2 - ac$, con $t_{\min} > 10^{-4}$ per evitare \textit{shadow acne}.
+    \item \textbf{Raggio--Triangolo (M\"oller--Trumbore):} risolve $\mathbf{O}+t\mathbf{D} = (1-u-v)V_0 + uV_1 + vV_2$ via regola di Cramer, restituendo $(t, u, v)$ senza precalcolare il piano del triangolo.
+    \item \textbf{Raggio--AABB (Kay--Kajiya Slab Method):} interseca 3 coppie di piani paralleli usando \texttt{invDir = 1.0f / dir}.
+\end{itemize}
+
+\subsection{Materiali Fisici (Snell \& Schlick)}
+Per i dielettrici (vetro $\eta \approx 1.5$, acqua $\eta \approx 1.33$), la \textbf{Legge di Snell} $\eta_i \sin\theta_i = \eta_t \sin\theta_t$ produce \textbf{Riflessione Interna Totale (TIR)} quando $\frac{\eta_i}{\eta_t}\sin\theta_i > 1$. La frazione riflessa ad angolo $\theta$ \`e approssimata dalla \textbf{formula di Schlick}:
+\[
+R_0 = \left(\frac{\eta_i - \eta_t}{\eta_i + \eta_t}\right)^2, \qquad R(\theta) = R_0 + (1 - R_0)(1 - \cos\theta)^5.
+\]
+
+\subsection{Accelerazione BVH e Surface Area Heuristic (SAH)}
+Una \textbf{BVH} riduce il costo di intersezione da $O(N)$ a $O(\log N)$. La \textbf{SAH} sceglie lo split che minimizza:
+\[
+\text{Cost} = C_{\text{trav}} + \frac{SA(L)}{SA(P)} N_L C_{\text{isect}} + \frac{SA(R)}{SA(P)} N_R C_{\text{isect}}.
+\]
+I nodi BVH sono impacchettati in un array contiguo da \textbf{32 byte per nodo} (2 nodi per cache line) e attraversati iterativamente con stack fisso in ordine \textit{front-to-back} per potare i rami lontani.
+
+\section{Equazione del Rendering, Monte Carlo \& Importance Sampling}
+
+L'equazione del rendering di Kajiya (1986) descrive l'equilibrio della luce:
+\[
+L_o(\mathbf{p}, \boldsymbol{\omega}_o) = L_e(\mathbf{p}, \boldsymbol{\omega}_o) + \int_{\Omega^+} f_r(\mathbf{p}, \boldsymbol{\omega}_i, \boldsymbol{\omega}_o)\, L_i(\mathbf{p}, \boldsymbol{\omega}_i)\, (\mathbf{n}\cdot\boldsymbol{\omega}_i)\, d\boldsymbol{\omega}_i.
+\]
+
+\begin{keybox}{Pilastri del Path Tracing Unbiased}
+\begin{itemize}
+    \item \textbf{Stimatore Monte Carlo:} $\hat{I}_N = \frac{1}{N}\sum_{i=1}^N \frac{f(X_i)}{p(X_i)}$. Convergenza $O(1/\sqrt{N})$: dimezzare il rumore richiede $4\times$ campioni.
+    \item \textbf{Cosine-Weighted Importance Sampling:} scegliendo $p(\boldsymbol{\omega}) = \frac{\cos\theta}{\pi}$ per materiali Lambertiani ($f_r = \frac{\rho}{\pi}$), i termini $\cos\theta$ e $\pi$ si cancellano esattamente.
+    \item \textbf{Next Event Estimation (NEE) + MIS:} combina campionamento diretto delle luci e campionamento BRDF tramite \textit{Power Heuristic} di Veach $w_1 = \frac{p_1^2}{p_1^2 + p_2^2}$, abbattendo drasticamente i \textit{fireflies}.
+    \item \textbf{Russian Roulette:} termina stocasticamente i raggi con probabilit\`a $1-q$ e moltiplica il throughput dei sopravvissuti per $1/q$, eliminando il bias di troncamento.
+\end{itemize}
+\end{keybox}
+
+\end{document}

@@ -1,0 +1,186 @@
+\documentclass[11pt,a4paper]{report}
+
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage{lmodern}
+\usepackage[margin=2.2cm, headheight=15pt]{geometry}
+\usepackage{xcolor}
+\usepackage{tikz}
+\usetikzlibrary{arrows.meta, positioning, shapes.geometric, fit, backgrounds}
+\usepackage[most]{tcolorbox}
+\usepackage{listings}
+\usepackage{fancyhdr}
+\usepackage{hyperref}
+\usepackage{array}
+
+\definecolor{tfpurple}{HTML}{7B42BC}
+\definecolor{tfcyan}{HTML}{0284C7}
+\definecolor{darkblue}{HTML}{0F172A}
+\definecolor{slate}{HTML}{334155}
+\definecolor{lightbg}{HTML}{F8FAFC}
+\definecolor{warnorange}{HTML}{D97706}
+\definecolor{warnbg}{HTML}{FFFBEB}
+\definecolor{secgreen}{HTML}{059669}
+\definecolor{secbg}{HTML}{ECFDF5}
+\definecolor{dangerred}{HTML}{DC2626}
+\definecolor{dangerbg}{HTML}{FEF2F2}
+
+\hypersetup{
+    colorlinks=true, linkcolor=tfpurple, urlcolor=tfcyan,
+    pdftitle={Terraform e Infrastructure as Code per System Designer - Masterbook}
+}
+
+\pagestyle{fancy}
+\fancyhf{}
+\fancyhead[L]{\textcolor{slate}{\small\textbf{Terraform \& IaC System Design Masterbook}}}
+\fancyhead[R]{\textcolor{slate}{\small\nouppercase{\leftmark}}}
+\fancyfoot[C]{\textcolor{slate}{\small Pagina \thepage}}
+\renewcommand{\headrulewidth}{0.4pt}
+
+\newtcolorbox{sysdesign}[1]{
+    colback=lightbg, colframe=tfpurple, fonttitle=\bfseries,
+    title={Lente del System Designer: #1}, arc=3pt, boxrule=0.8pt
+}
+\newtcolorbox{warningbox}[1]{
+    colback=warnbg, colframe=warnorange, fonttitle=\bfseries,
+    title={Attenzione in Produzione / Trade-off: #1}, arc=3pt, boxrule=0.8pt
+}
+\newtcolorbox{securitybox}[1]{
+    colback=secbg, colframe=secgreen, fonttitle=\bfseries,
+    title={Best Practice Architetturale \& Security: #1}, arc=3pt, boxrule=0.8pt
+}
+
+\lstset{
+    backgroundcolor=\color{lightbg}, basicstyle=\ttfamily\small\color{darkblue},
+    breaklines=true, frame=single, rulecolor=\color{tfpurple!40},
+    keywordstyle=\bfseries\color{tfpurple}, commentstyle=\itshape\color{slate!80},
+    showstringspaces=false, tabsize=2
+}
+
+\setlength{\parskip}{0.55em}
+\setlength{\parindent}{0pt}
+
+\begin{document}
+
+\begin{titlepage}
+    \pagecolor{darkblue}
+    \color{white}
+    \vspace*{1.5cm}
+    \begin{center}
+        {\large\texttt{CORSO DI INGEGNERIA INFRASTRUCTURE-AS-CODE \& CLOUD TOPOLOGIES}}\\[0.6cm]
+        \rule{\textwidth}{1.5pt}\\[0.8cm]
+        {\Huge\bfseries TERRAFORM \& IaC\\[0.3cm] PER SYSTEM DESIGNER}\\[0.6cm]
+        {\Large\textcolor{tfcyan}{Motore DAG, Provider gRPC, State Engineering (Locking \& Drift),\\for\_each vs count, Architettura a Moduli Multi-Ambiente \& GitOps}}\\[0.8cm]
+        \rule{\textwidth}{1.5pt}\\[1.5cm]
+
+        \begin{tikzpicture}[
+            node distance=0.8cm and 1.1cm,
+            box/.style={rectangle, rounded corners=4pt, draw=tfcyan, fill=slate!60!black, text=white, minimum width=3.5cm, minimum height=1.1cm, align=center, font=\small\bfseries},
+            core/.style={rectangle, rounded corners=4pt, draw=secgreen, fill=secgreen!25!black, text=white, minimum width=11.5cm, minimum height=1.2cm, align=center, font=\small\bfseries},
+            arr/.style={-{Stealth[length=2.5mm]}, thick, color=tfcyan}
+        ]
+            \node[box] (hcl) {HCL Modules (.tf)\\{\footnotesize Git Source of Truth}};
+            \node[box, right=1.0cm of hcl] (state) {Remote Backend State\\{\footnotesize KMS Encrypted + Lock}};
+            \node[box, right=1.0cm of state] (policy) {Policy-as-Code\\{\footnotesize OPA / Checkov / Test}};
+            \node[core, below=1.0cm of state] (dag) {Terraform Core DAG Engine (Parallelism=10) <-- gRPC --> Provider Plugins (Cloud/K8s/Docker)};
+            \draw[arr] (hcl.south) -- (hcl.south |- dag.north);
+            \draw[arr] (state.south) -- (dag.north);
+            \draw[arr] (policy.south) -- (policy.south |- dag.north);
+        \end{tikzpicture}
+
+        \vfill
+        \begin{tcolorbox}[colback=slate!40!black, colframe=tfcyan, width=0.92\textwidth, arc=4pt]
+            \color{white}\small
+            \textbf{Struttura del Manuale:}
+            \begin{itemize}
+                \item \textbf{Cap. 0}: Comandi CLI (\texttt{init}, \texttt{fmt}, \texttt{validate}, \texttt{plan}, \texttt{apply}, \texttt{destroy}) e gli 8 Blocchi HCL.
+                \item \textbf{Cap. 1}: Architettura Core vs Provider Plugins (gRPC), Grafo DAG e \texttt{.terraform.lock.hcl}.
+                \item \textbf{Cap. 2}: Type System (\texttt{object}, \texttt{map}, \texttt{set}), Blocchi \texttt{validation}, \texttt{locals} e Funzioni Built-in.
+                \item \textbf{Cap. 3}: State Engineering (\texttt{terraform.tfstate}), Remote Backends, State Locking, Drift \& \texttt{import}.
+                \item \textbf{Cap. 4}: Meta-Argomenti: Perch\'e \texttt{for\_each} batte \texttt{count}, \texttt{lifecycle} e refactoring con \texttt{moved}.
+                \item \textbf{Cap. 5}: Architettura a Moduli Riutilizzabili, Anti-Pattern ``Terralith'' e Multi-Environment.
+                \item \textbf{Cap. 6}: Security in Produzione (OIDC, Ephemeral Secrets), Policy-as-Code e Pipeline GitOps.
+            \end{itemize}
+        \end{tcolorbox}
+    \end{center}
+\end{titlepage}
+\nopagecolor
+\color{black}
+
+\tableofcontents
+\newpage
+
+\chapter*{Capitolo 0: Comandi CLI e gli 8 Blocchi Fondamentali di HCL}
+\addcontentsline{toc}{chapter}{Capitolo 0: Comandi CLI e Sintassi HCL Base}
+\markboth{Capitolo 0: Comandi CLI e Sintassi HCL}{Capitolo 0: Comandi CLI e Sintassi HCL}
+
+\begin{center}
+\renewcommand{\arraystretch}{1.28}
+\begin{tabular}{|p{5.2cm}|p{10.0cm}|}
+\hline
+\textbf{Comando CLI} & \textbf{Funzione nel Ciclo di Vita IaC} \\
+\hline
+\texttt{terraform init} & Scarica i plugin Provider in \texttt{.terraform/}, genera \texttt{.terraform.lock.hcl} e inizializza lo State Backend. \\
+\hline
+\texttt{terraform fmt} / \texttt{validate} & Formatta il codice HCL / Valida offline tipi, sintassi e riferimenti. \\
+\hline
+\texttt{terraform plan -out=tfplan} & Calcola il diff tra Codice, State e Mondo Reale e salva il piano firmato in \texttt{tfplan}. \\
+\hline
+\texttt{terraform apply [tfplan]} & Esegue le chiamate API in parallelo seguendo il grafo DAG e aggiorna \texttt{tfstate}. \\
+\hline
+\texttt{terraform plan -refresh-only} & Rileva eventuali modifiche manuali (\emph{Configuration Drift}) senza toccare le risorse. \\
+\hline
+\texttt{terraform state list / show} & Elenca e ispeziona le risorse registrate nel file di stato. \\
+\hline
+\texttt{terraform destroy} & Smantella tutte le risorse seguendo il grafo DAG in ordine inverso sicuro. \\
+\hline
+\end{tabular}
+\end{center}
+
+\section*{Differenza tra \texttt{resource} e \texttt{data} (Data Source)}
+\begin{itemize}
+    \item \textbf{\texttt{resource "tipo" "nome"}}: Crea, modifica e distrugge un oggetto infrastrutturale di cui Terraform diventa proprietario.
+    \item \textbf{\texttt{data "tipo" "nome"}}: \textbf{100\% Sola Lettura (Read-Only)}. Interroga l'API per leggere ID, IP o metadati di una risorsa gi\`a esistente gestita esternamente.
+\end{itemize}
+
+\chapter{Architettura Core, Grafo DAG e State Engineering}
+
+\section{Terraform Core vs Provider Plugins (gRPC) e \texttt{.terraform.lock.hcl}}
+Terraform Core calcola il \textbf{Directed Acyclic Graph (DAG)} analizzando i riferimenti impliciti tra risorse (esegue fino a 10 creazioni indipendenti in parallelo!) e comunica via \textbf{gRPC} con i binari dei Provider.
+\begin{itemize}
+    \item La cartella \textbf{\texttt{.terraform/}} va sempre ignorata in \texttt{.gitignore}.
+    \item Il file \textbf{\texttt{.terraform.lock.hcl}} va \textbf{sempre committato su Git} per garantire che tutto il team e la CI/CD usino la stessa versione del provider verificata con hash crittografico SHA-256.
+\end{itemize}
+
+\begin{warningbox}{Le Due Regole Critiche di \texttt{terraform.tfstate}}
+\begin{enumerate}
+    \item \textbf{MAI committare \texttt{terraform.tfstate} su Git}: Lo State file salva tutti gli attributi in chiaro (Plaintext JSON), incluse password e chiavi private anche se marcate con \texttt{sensitive = true}!
+    \item \textbf{In Team/Produzione usa sempre un Remote Backend con State Locking}: Salva lo stato su un bucket remoto cifrato con KMS (es. S3 + DynamoDB Lock, GCS) con Object Versioning attivo per prevenire esecuzioni concorrenti e permettere il recovery.
+\end{enumerate}
+\end{warningbox}
+
+\chapter{Meta-Argomenti (\texttt{for\_each} vs \texttt{count}), Moduli e Produzione}
+
+\section{Perch\'e \texttt{for\_each} Batte \texttt{count} nel System Design}
+\begin{itemize}
+    \item \textbf{Il problema di \texttt{count}}: Indicizza le risorse per posizione numerica (\texttt{app[0]}, \texttt{app[1]}, \texttt{app[2]}). Se rimuovi il primo elemento della lista, tutti gli indici scalano di 1 e Terraform \textbf{distrugge e ricrea anche tutte le risorse successive}!
+    \item \textbf{La soluzione \texttt{for\_each}}: Indicizza ogni risorsa per chiave univoca immutabile (\texttt{app["auth"]}, \texttt{app["orders"]}). Rimuovere una chiave elimina \textbf{solo quella specifica risorsa} senza alcun impatto sulle altre!
+\end{itemize}
+
+\section{Zero-Downtime e Refactoring Sicuro: \texttt{lifecycle}, \texttt{moved} e \texttt{import}}
+\begin{itemize}
+    \item \textbf{\texttt{lifecycle \{ create\_before\_destroy = true \}}}: Crea la nuova istanza prima di distruggere la vecchia.
+    \item \textbf{\texttt{lifecycle \{ prevent\_destroy = true \}}}: Impedisce la cancellazione accidentale di database o bucket critici.
+    \item \textbf{\texttt{moved \{ from = ... to = ... \}}}: Permette di rinominare risorse o spostarle dentro moduli aggiornando lo State file a caldo senza distruggere l'infrastruttura reale!
+    \item \textbf{\texttt{import \{ id = ... to = ... \}}}: Porta risorse preesistenti sotto il controllo di Terraform in modo dichiarativo.
+\end{itemize}
+
+\begin{securitybox}{Scomporre il ``Terralith'' in Moduli e Ambienti Isolati}
+Non mettere mai tutta l'azienda in un unico \texttt{terraform.tfstate} (``Terralith''):
+\begin{enumerate}
+    \item Incapsula i pattern ripetibili in \textbf{Child Modules} (\texttt{modules/app-tier/}) con blocchi \texttt{validation} sugli input e senza blocchi \texttt{provider} hardcoded.
+    \item Separa gli ambienti in directory distinte (\texttt{environments/dev/}, \texttt{environments/prod/}) e i layer per frequenza di modifica (\texttt{01-network}, \texttt{02-data}, \texttt{03-apps}), cos\`i un \texttt{destroy} in \texttt{dev} ha \textbf{Blast Radius zero} sulla produzione!
+\end{enumerate}
+\end{securitybox}
+
+\end{document}

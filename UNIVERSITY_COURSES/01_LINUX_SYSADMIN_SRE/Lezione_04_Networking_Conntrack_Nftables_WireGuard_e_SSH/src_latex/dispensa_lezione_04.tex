@@ -1,0 +1,110 @@
+\documentclass[11pt,a4paper]{article}
+\usepackage[utf8]{inputenc}\usepackage[T1]{fontenc}\usepackage[italian]{babel}
+\usepackage{lmodern}\usepackage[margin=2.1cm, headheight=15pt]{geometry}
+\usepackage{xcolor}\usepackage[most]{tcolorbox}\usepackage{listings}
+\usepackage{fancyhdr}\usepackage{hyperref}\usepackage{booktabs}\usepackage{tabularx}
+\usepackage{enumitem}\usepackage{tikz}
+\usetikzlibrary{arrows.meta, positioning}
+
+\definecolor{navy}{HTML}{0F172A}\definecolor{academicblue}{HTML}{1D4ED8}
+\definecolor{tealaccent}{HTML}{0F766E}\definecolor{warmorange}{HTML}{C2410C}
+\definecolor{dangerred}{HTML}{B91C1C}\definecolor{slate}{HTML}{334155}
+\definecolor{codebg}{HTML}{F8FAFC}\definecolor{bluebg}{HTML}{EFF6FF}
+\definecolor{warnbg}{HTML}{FFF7ED}\definecolor{redbg}{HTML}{FEF2F2}
+
+\hypersetup{colorlinks=true, linkcolor=academicblue, urlcolor=tealaccent, pdftitle={Lezione 04 - Packet Flow, iproute2, Conntrack, VLAN, nftables, WireGuard e SSH}}
+\lstset{basicstyle=\ttfamily\small, backgroundcolor=\color{codebg}, frame=single, rulecolor=\color{slate!30}, breaklines=true, columns=fullflexible, keepspaces=true}
+
+\pagestyle{fancy}\fancyhf{}
+\fancyhead[L]{\textcolor{slate}{\small\textbf{Corso 01: Linux SysAdmin \& SRE --- Lezione 04}}}
+\fancyhead[R]{\textcolor{slate}{\small Networking Kernel, \texttt{nftables}, WireGuard \& SSH}}
+\fancyfoot[C]{\textcolor{slate}{\small Pagina \thepage}}
+\renewcommand{\headrulewidth}{0.4pt}
+
+\newtcolorbox{defbox}[1]{colback=bluebg, colframe=academicblue, fonttitle=\bfseries, title={Definizione Formale: #1}, arc=3pt, boxrule=0.8pt, breakable}
+\newtcolorbox{trapbox}[1]{colback=redbg, colframe=dangerred, fonttitle=\bfseries, title={Trappola di Produzione \& Esame: #1}, arc=3pt, boxrule=0.8pt, breakable}
+\newtcolorbox{exambox}[1]{colback=warnbg, colframe=warmorange, fonttitle=\bfseries, title={Quesito d'Esame #1}, arc=3pt, boxrule=0.8pt, breakable}
+
+\setlength{\parskip}{0.55em}\setlength{\parindent}{0pt}
+\setlist[itemize]{leftmargin=1.4em, itemsep=2pt, topsep=3pt}
+
+\begin{document}
+
+\begin{tcolorbox}[colback=navy, colframe=navy, coltext=white, arc=4pt, boxrule=0pt, top=12pt, bottom=12pt, left=14pt, right=14pt]
+    {\small\texttt{ACCADEMIA LEARN --- CORSO DI SISTEMI OPERATIVI \& AMMINISTRAZIONE LINUX / SRE}}\\[0.3cm]
+    {\LARGE\bfseries Lezione 04: Packet Flow Kernel, \texttt{iproute2}, \texttt{nf\_conntrack}, TCP/PMTUD, VLAN/Netns, \texttt{nftables}, WireGuard \& SSH}\\[0.3cm]
+    {\small\textcolor{cyan!70!white}{Allineata a: \texttt{06\_LINUX\_SYSADMIN (Mod. 03)} $\bullet$ \texttt{Cisco CCNA} $\bullet$ \texttt{RHCSA}}}
+\end{tcolorbox}
+
+\begin{tcolorbox}[colback=codebg, colframe=slate!40, arc=3pt, boxrule=0.6pt]
+\textbf{Scheda Didattica:} Durata 2h teoria + 1h lab (\texttt{06\_LINUX\_SYSADMIN/labs/lab02}).\\
+\textbf{Letture in \texttt{BOOKS\_FREE\_PDF/}:} P. Dordal, \emph{An Introduction to Computer Networks} (Cap. 1, 7--12); B. Hall, \emph{Beej's Guide to Network Programming}.
+\end{tcolorbox}
+
+\tableofcontents
+\vspace{0.3cm}
+
+\section{Packet Flow nel Kernel Linux \& Saturazione \texttt{nf\_conntrack}}
+
+Ogni frame ricevuto dalla scheda di rete attraversa una pipeline precisa: \textbf{NIC RX Ring Buffer (\texttt{ethtool -g}) $\to$ Hard IRQ / SoftIRQ NAPI (\texttt{/proc/net/softnet\_stat}) $\to$ XDP / TC (eBPF) $\to$ Netfilter \texttt{PREROUTING} (Conntrack + DNAT) $\to$ Routing Decision (\texttt{ip rule} / \texttt{ip route}) $\to$ \texttt{INPUT} (o \texttt{FORWARD} $\to$ \texttt{POSTROUTING}) $\to$ Socket RX Buffer}.
+
+\begin{trapbox}{Saturazione \texttt{nf\_conntrack} \& Bug MTU/PMTUD Blackhole}
+\begin{itemize}
+    \item \textbf{\texttt{nf\_conntrack: table full, dropping packet}:} i firewall stateful e Docker/K8s tracciano i flussi in \texttt{nf\_conntrack}. Se la tabella si riempie, il kernel droppa silenziosamente tutti i nuovi pacchetti! Verifica con \texttt{sysctl net.netfilter.nf\_conntrack\_count net.netfilter.nf\_conntrack\_max} e alza il limite a \texttt{262144+}.
+    \item \textbf{MTU Blackhole (PMTUD):} \texttt{ping} e login SSH funzionano, ma appena esegui un comando con output grande la connessione si congela! Causa: tunnel VPN/PPPoE con MTU $<1500$ + ICMP \emph{Fragmentation Needed} bloccato. Testa subito con \texttt{ping -M do -s 1472 <IP>} scendendo finch\'e passa.
+\end{itemize}
+\end{trapbox}
+
+\section{\texttt{iproute2}, Stati TCP Critici (\texttt{ss}) \& Networking Avanzato}
+
+\begin{itemize}
+    \item \textbf{Stati TCP in \texttt{ss -tan}:} \texttt{SYN-RECV} alto = SYN flood (\texttt{tcp\_syncookies=1}); \textbf{\texttt{CLOSE-WAIT}} alto = bug applicativo locale che non chiude i socket!; \texttt{TIME-WAIT} $> 20.000$ = rischio esaurimento porte effimere (usa HTTP Keep-Alive + \texttt{tcp\_tw\_reuse=1}).
+    \item \textbf{Configurazione Persistente:} \texttt{nmcli} (RHEL/Rocky) e \textbf{\texttt{sudo netplan try}} (Ubuntu --- rollback automatico in 120s se perdi SSH!).
+    \item \textbf{VLAN 802.1Q, Bridge, Bonding LACP, Policy Routing \& \texttt{ip netns}:}
+\end{itemize}
+\begin{lstlisting}[language=bash]
+# Policy-Based Routing (evita routing asimmetrico su server con 2 NIC e 2 gateway):
+sudo ip route add default via 10.20.0.1 dev eth1 table 100
+sudo ip rule add from 10.20.0.5/32 table 100 priority 100
+
+# Network Namespace + veth pair (la base esatta della rete Docker/Kubernetes!):
+sudo ip netns add lab-ns && sudo ip link add veth-h type veth peer name veth-n
+sudo ip link set veth-n netns lab-ns
+\end{lstlisting}
+
+\section{Troubleshooting L2 $\to$ L7, \texttt{tcpdump}, \texttt{nftables}, WireGuard \& SSH}
+
+\begin{lstlisting}[language=bash]
+# 1. DNS + Latenza hop-by-hop + tempi HTTP/TLS + tcpdump solo SYN/FIN/RST:
+dig @1.1.1.1 example.com +trace && mtr -rwzbc 20 8.8.8.8
+sudo tcpdump -i any -nn 'tcp[tcpflags] & (tcp-syn|tcp-fin|tcp-rst) != 0 and port 443'
+
+# 2. Validazione sintassi nftables senza applicare (-c) e stato WireGuard:
+sudo nft -c -f /etc/nftables.conf && sudo nft list ruleset
+sudo wg show
+
+# 3. I 4 Tunnel SSH (Local -L, Remote -R, Dynamic SOCKS5 -D, ProxyJump -J):
+ssh -N -L 127.0.0.1:5433:10.0.1.20:5432 ops@bastion
+ssh -J ops@bastion admin@10.0.1.50
+\end{lstlisting}
+\textbf{Hardening SSH:} solo chiavi \texttt{Ed25519}, \texttt{PermitRootLogin no}, \texttt{PasswordAuthentication no}, \texttt{sudo sshd -t \&\& sudo systemctl reload sshd} mantenendo aperta la sessione attiva. Su flotte $>50$ server: **SSH Certificate Authority** (\texttt{TrustedUserCAKeys}).
+
+\section{4 Quesiti d'Esame Universitario (con Soluzione)}
+
+\begin{exambox}{1 --- Perch\'e migliaia di socket in stato \texttt{CLOSE-WAIT} NON si risolvono con \texttt{sysctl}?}
+\textbf{Soluzione:} \texttt{CLOSE-WAIT} indica che il peer remoto ha gi\`a inviato \texttt{FIN}, ma l'applicazione locale non ha invocato \texttt{close()} sul socket. \`E un memory/FD leak nel codice applicativo (va corretto il codice o riavviato il demone).
+\end{exambox}
+
+\begin{exambox}{2 --- Perch\'e un container Docker avviato con \texttt{-p 5432:5432} \`e raggiungibile da Internet anche se \texttt{ufw} blocca la 5432?}
+\textbf{Soluzione:} Docker inserisce regole DNAT/FORWARD direttamente in Netfilter (\texttt{PREROUTING}/\texttt{DOCKER}), scavalcando la chain \texttt{INPUT} gestita da \texttt{ufw}. Si lega sempre a localhost con \texttt{-p 127.0.0.1:5432:5432}.
+\end{exambox}
+
+\begin{exambox}{3 --- Qual \`e il vantaggio di \texttt{ssh -J bastion target} rispetto a copiare la chiave privata sul bastion?}
+\textbf{Soluzione:} Con \texttt{ProxyJump (-J)} l'autenticazione verso il target avviene end-to-end dal tuo laptop: la chiave privata non tocca mai il bastion host, annullando il rischio di furto chiave se il bastion viene compromesso.
+\end{exambox}
+
+\begin{exambox}{4 --- Quale singolo comando mostra l'interfaccia esatta e l'IP sorgente che il kernel user\`a per raggiungere \texttt{10.50.0.10}?}
+\textbf{Soluzione:} \textbf{\texttt{ip route get 10.50.0.10}}.
+\end{exambox}
+
+\end{document}

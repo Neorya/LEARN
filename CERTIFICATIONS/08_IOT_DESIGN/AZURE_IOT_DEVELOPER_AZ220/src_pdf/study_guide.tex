@@ -1,0 +1,261 @@
+\documentclass[11pt,a4paper]{article}
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage[italian]{babel}
+\usepackage[margin=2.2cm]{geometry}
+\usepackage{booktabs}
+\usepackage{tabularx}
+\usepackage{xcolor}
+\usepackage{enumitem}
+\usepackage{amssymb}
+\usepackage{fancyhdr}
+\usepackage{hyperref}
+
+% Palette Azure professionale
+\definecolor{AzureBlue}{RGB}{0, 120, 212}
+\definecolor{AzureDark}{RGB}{0, 78, 140}
+\definecolor{LightGray}{RGB}{244, 246, 248}
+\definecolor{TrapRed}{RGB}{176, 38, 38}
+
+\hypersetup{
+    colorlinks=true,
+    linkcolor=AzureDark,
+    urlcolor=AzureBlue,
+    pdftitle={Microsoft Azure IoT Developer Specialty (AZ-220) - Study Guide},
+    pdfauthor={Corso di Certificazione AZ-220}
+}
+
+\pagestyle{fancy}
+\fancyhf{}
+\fancyhead[L]{\small\textcolor{AzureDark}{\textbf{Microsoft Azure IoT Developer Specialty (AZ-220)}}}
+\fancyhead[R]{\small\textcolor{gray}{Study Guide \& Cheat Sheet}}
+\fancyfoot[C]{\small\thepage}
+\renewcommand{\headrulewidth}{0.4pt}
+
+\setlength{\parindent}{0pt}
+\setlength{\parskip}{6pt}
+
+\newcommand{\trapbox}[1]{%
+  \par\medskip
+  \noindent\fcolorbox{TrapRed}{LightGray}{%
+    \parbox{\dimexpr\linewidth-2\fboxsep-2\fboxrule\relax}{%
+      \textcolor{TrapRed}{\textbf{Trappola d'esame:}} #1%
+    }%
+  }\par\medskip
+}
+
+\begin{document}
+
+% ==================== TITLE PAGE ====================
+\begin{titlepage}
+    \centering
+    \vspace*{2cm}
+    {\Large\textcolor{AzureBlue}{\textbf{MICROSOFT CERTIFIED SPECIALTY}}}\\[0.4cm]
+    \rule{\linewidth}{1.5pt}\\[0.5cm]
+    {\Huge\textbf{\textcolor{AzureDark}{Azure IoT Developer (AZ-220)}}}\\[0.3cm]
+    {\LARGE Study Guide Completo \& Cheat Sheet d'Esame}\\[0.5cm]
+    \rule{\linewidth}{1.5pt}\\[1.5cm]
+
+    \begin{tabularx}{0.88\linewidth}{lX}
+        \toprule
+        \textbf{Codice Esame} & AZ-220 (Microsoft Azure IoT Developer) \\
+        \textbf{Durata} & 120 minuti (100 min esame + 20 min onboarding) \\
+        \textbf{Formato} & 40--60 domande (Case Study, Scelta multipla, Drag-and-Drop, Hot Area) \\
+        \textbf{Passing Score} & 700 / 1000 \\
+        \textbf{Validit\`a} & 1 anno (rinnovo online gratuito su Microsoft Learn) \\
+        \bottomrule
+    \end{tabularx}
+
+    \vfill
+    \textbf{Domini Coperti:}\\[0.3cm]
+    IoT Hub \& Device Communication $\cdot$ Device Provisioning Service (DPS)\\
+    Azure IoT Edge \& Nested Purdue $\cdot$ Stream Analytics, ADX \& Digital Twins (DTDL)\\
+    Defender for IoT, Private Link, RBAC, Monitor \& Troubleshooting
+
+    \vspace{1.2cm}
+    {\small\textcolor{gray}{Documento di riferimento rapido per la preparazione intensiva AZ-220}}
+\end{titlepage}
+
+\tableofcontents
+\newpage
+
+% ==================== DOMINIO 1 ====================
+\section{Dominio 1: Azure IoT Hub \& Device Communication (20--25\%)}
+
+Azure IoT Hub \`e il cloud gateway bidirezionale gestito per identit\`a per-device, telemetria e controllo remoto.
+
+\subsection{Tier IoT Hub: Free vs Basic vs Standard}
+\begin{tabularx}{\linewidth}{lccc}
+    \toprule
+    \textbf{Funzionalit\`a} & \textbf{Free (F1)} & \textbf{Basic (B1/B2/B3)} & \textbf{Standard (S1/S2/S3)} \\
+    \midrule
+    Messaggi/giorno per unit\`a & 8.000 & 400k / 6M / 300M & 400k / 6M / 300M \\
+    Meter chunk fatturazione & 0.5 KB & 4 KB & 4 KB \\
+    D2C Telemetry, Routing, File Upload & S\`i & S\`i & S\`i \\
+    C2D, Device Twins, Direct Methods & S\`i & \textbf{NO} & \textbf{S\`i} \\
+    Azure IoT Edge \& Device Streams & S\`i & \textbf{NO} & \textbf{S\`i} \\
+    \bottomrule
+\end{tabularx}
+
+\subsection{I 4 Pattern di Comunicazione}
+\begin{tabularx}{\linewidth}{lXX}
+    \toprule
+    \textbf{Pattern} & \textbf{Caratteristiche Chiave} & \textbf{Quando Usarlo} \\
+    \midrule
+    \textbf{D2C Telemetry} & Max 256 KB; partizioni D2C (2--32, immutabili dopo creazione). & Invio continuo dati sensori verso cloud. \\
+    \textbf{C2D Messages} & One-way asincrono; coda max 50 msg/device; TTL max 48h; max 64 KB. & Comandi accodabili per dispositivi offline. \\
+    \textbf{Direct Methods} & Request-Response \textbf{sincrono}; timeout 5--300s; payload max 128 KB; richiede device \textbf{online}. & Azioni immediate (reboot, reset, diagnostica live). \\
+    \textbf{Device Twins} & JSON persistente: \texttt{tags} (solo cloud), \texttt{desired} (cloud$\to$dev), \texttt{reported} (dev$\to$cloud). Max 32 KB/sezione. & Configurazioni a lungo termine, metadati, stato firmware. \\
+    \bottomrule
+\end{tabularx}
+
+\subsection{Protocolli, Porte e Message Routing}
+\begin{itemize}[noitemsep]
+    \item \textbf{MQTT v3.1.1}: porta \texttt{8883} (TLS) o \texttt{443} (\textbf{MQTT over WebSockets}). Ideale per dispositivi constrained 1-to-1.
+    \item \textbf{AMQP 1.0}: porta \texttt{5671} (TLS) o \texttt{443} (\textbf{AMQP over WebSockets}). Ideale per gateway che \textbf{multiplexano} pi\`u device.
+    \item \textbf{HTTPS 1.1}: porta \texttt{443}. \textbf{NON supporta Direct Methods} n\'e notifiche push Desired Properties.
+    \item \textbf{Message Enrichment}: aggiunge fino a 10 coppie chiave-valore (es. \texttt{\$twin.tags.plant}, \texttt{\$iothubname}) ai messaggi instradati senza modificare il firmware.
+\end{itemize}
+
+\trapbox{Le query di routing sul body (\texttt{\$body.temperature > 80}) funzionano \textbf{solo} se il dispositivo imposta \texttt{contentType = "application/json"} \textbf{e} \texttt{contentEncoding = "utf-8"}. Inoltre, creando una rotta custom, il flusso verso il built-in endpoint \texttt{events} si interrompe salvo rotta esplicita o Fallback Route.}
+
+% ==================== DOMINIO 2 ====================
+\section{Dominio 2: Device Provisioning Service -- DPS (20--25\%)}
+
+DPS abilita il \textbf{zero-touch, just-in-time provisioning} contattando \texttt{global.azure-devices-provisioning.net}. Dopo l'assegnazione, il dispositivo memorizza l'hostname dell'IoT Hub e vi si connette direttamente (DPS non \`e un proxy di telemetria).
+
+\subsection{Meccanismi di Attestation e Enrollment}
+\begin{tabularx}{\linewidth}{lcXX}
+    \toprule
+    \textbf{Attestation} & \textbf{Sicurezza} & \textbf{Enrollment Supportati} & \textbf{Note d'Esame} \\
+    \midrule
+    \textbf{X.509} & Molto Alta & Individual (leaf) \& \textbf{Group (CA)} & Richiede Proof-of-Possession (PoP): certificato firmato con \texttt{CN = Verification Code}. \\
+    \textbf{TPM 2.0} & Molto Alta & \textbf{Solo Individual} & Usa Endorsement Key (EK) hardware univoca; \textbf{mai Group Enrollment}. \\
+    \textbf{Symmetric Key} & Media & Individual \& Group & In Group, usare sempre \textbf{Derived Key} = Base64(HMAC-SHA256(GroupKey, RegId)). \\
+    \bottomrule
+\end{tabularx}
+
+\subsection{Allocation Policies e Reprovisioning}
+\begin{itemize}[noitemsep]
+    \item \textbf{Lowest Latency} (default): assegna all'IoT Hub con latenza minore.
+    \item \textbf{Evenly Weighted Distribution}: bilancia uniformemente il carico tra gli IoT Hub collegati.
+    \item \textbf{Static Configuration}: assegna a un IoT Hub fisso configurato nell'enrollment.
+    \item \textbf{Custom Allocation Policy (Azure Function Webhook)}: legge il \texttt{customPayload} del device, decide l'IoT Hub e restituisce l'\texttt{initialTwin} dinamico.
+    \item \textbf{Reprovisioning}: \texttt{reprovisionandmigratedata} (migra Twin), \texttt{reprovisionandresetdata} (azzera Twin, obbligatorio per cambio cliente/tenant), \texttt{never}.
+\end{itemize}
+
+\trapbox{Per revocare un \textbf{singolo dispositivo} appartenente a un Group Enrollment X.509 senza revocare l'intera CA: creare un \textbf{Individual Enrollment} per il certificato leaf del device con stato \texttt{Disabled} (l'Individual ha sempre precedenza sul Group). In Automatic Device Management (ADM), vince la priorit\`a numerica \textbf{PI\`U ALTA}.}
+
+% ==================== DOMINIO 3 ====================
+\section{Dominio 3: Azure IoT Edge \& Moduli Containerizzati (15--20\%)}
+
+Azure IoT Edge esegue carichi containerizzati (Docker/Moby) sul campo tramite IoT Hub \textbf{Standard Tier}.
+
+\begin{itemize}[noitemsep]
+    \item \textbf{IoT Edge Security Daemon (\texttt{aziot-edged})}: gestisce bootstrap, \texttt{/etc/aziot/config.toml}, HSM/TPM e identit\`a.
+    \item \textbf{\texttt{edgeAgent}}: scarica il Deployment Manifest, avvia/monitora/riavvia i container e riporta lo stato nel Module Twin.
+    \item \textbf{\texttt{edgeHub}}: broker locale MQTT/AMQP, routing tra moduli e verso \texttt{\$upstream}, autenticazione dispositivi downstream e \textbf{Store-and-Forward} offline.
+\end{itemize}
+
+\subsection{Dettagli Critici di Configurazione Edge}
+\begin{tabularx}{\linewidth}{lX}
+    \toprule
+    \textbf{Area} & \textbf{Regola / Sintassi Chiave} \\
+    \midrule
+    \textbf{Route tra moduli} & \texttt{FROM /messages/modules/<src>/outputs/<out> INTO BrokeredEndpoint("/modules/<dst>/inputs/<in>")} \\
+    \textbf{Route downstream} & \texttt{FROM /messages/* WHERE NOT IS\_DEFINED(\$connectionModuleId) INTO ...} \\
+    \textbf{Route Priority} & In \texttt{edgeHub}, \textbf{0 \`e la priorit\`a PI\`U ALTA} (opposto rispetto ad ADM/Deployment priority!). \\
+    \textbf{Persistenza Offline} & Aumentare \texttt{storeAndForwardConfiguration.timeToLiveSecs} + montare volume host (\texttt{HostConfig.Binds}) + env \texttt{storageFolder} su \texttt{edgeHub}. \\
+    \textbf{Nested Edge (Purdue)} & Relazione Parent-Child in IoT Hub + \texttt{parent\_hostname} in \texttt{config.toml} + modulo \textbf{IoT Edge API Proxy} sul parent (Level 4) per pull immagini via \texttt{\$upstream:443/...}. \\
+    \bottomrule
+\end{tabularx}
+
+% ==================== DOMINIO 4 ====================
+\section{Dominio 4: Data Processing, Digital Twins \& Analytics (15--20\%)}
+
+\subsection{Azure Stream Analytics (ASA) -- Windowing Functions}
+\begin{tabularx}{\linewidth}{lcX}
+    \toprule
+    \textbf{Finestra} & \textbf{Sovrapposta} & \textbf{Sintassi SQL \& Comportamento} \\
+    \midrule
+    \textbf{Tumbling} & No & \texttt{TumblingWindow(second, 10)} -- Finestre fisse contigue. \\
+    \textbf{Hopping} & S\`i & \texttt{HoppingWindow(second, 60, 10)} -- Finestra 60s emessa ogni 10s. \\
+    \textbf{Sliding} & S\`i & \texttt{SlidingWindow(second, 30)} -- Emette solo quando un evento entra/esce. \\
+    \textbf{Session} & No & \texttt{SessionWindow(minute, 5, 10)} -- Chiude dopo 5m inattivit\`a (max 10m). \\
+    \bottomrule
+\end{tabularx}
+
+\begin{itemize}[noitemsep]
+    \item Usare \texttt{TIMESTAMP BY <campo>} per calcolare le finestre sul tempo del sensore invece che sull'arrival time.
+    \item Usare \texttt{PARTITION BY PartitionId} per scalare ASA in parallelo oltre 6 Streaming Units (SU).
+\end{itemize}
+
+\subsection{Azure Digital Twins (ADT) \& DTDL}
+\begin{itemize}[noitemsep]
+    \item \textbf{DTDL (JSON-LD)}: \texttt{Interface} (ID \texttt{dtmi:<domain>:<name>;<ver>}), \texttt{Property} (stato persistito e interrogabile), \texttt{Telemetry} (transiente, non salvato), \texttt{Relationship} (arco tra twin separati), \texttt{Component} (sotto-modello inline).
+    \item \textbf{Ingestion Pipeline}: IoT Hub $\to$ \textbf{Event Grid} (\texttt{DeviceTelemetry}) $\to$ \textbf{Azure Function} $\to$ ADT API (\texttt{UpdateDigitalTwinAsync}).
+    \item \textbf{Storico \& Time Series}: \textbf{ADT Data History} verso \textbf{Azure Data Explorer (ADX / KQL)} o \textbf{Microsoft Fabric Real-Time Intelligence} (successore di Time Series Insights).
+\end{itemize}
+
+% ==================== DOMINIO 5 ====================
+\section{Dominio 5: Sicurezza, Monitoraggio \& Troubleshooting (15--20\%)}
+
+\subsection{Sicurezza e Rete}
+\begin{itemize}[noitemsep]
+    \item \textbf{Zero-Trust Backend}: usare \textbf{Managed Identity + Microsoft Entra ID RBAC} (\texttt{IoT Hub Data Contributor}) e impostare \texttt{disableLocalAuth = true} per disabilitare le Shared Access Policies (\texttt{iothubowner}, \texttt{service}).
+    \item \textbf{Private Link}: Private Endpoint + Private DNS Zone \texttt{privatelink.azure-devices.net} + \texttt{publicNetworkAccess = Disabled}.
+    \item \textbf{Microsoft Defender for IoT}: \textbf{Agentless OT Sensor} (porta SPAN/TAP, DPI passiva Modbus/S7comm/OPC-UA per PLC legacy) vs \textbf{Micro Agent} (Linux/RTOS/Edge).
+    \item \textbf{Device Streams}: tunnel TCP bidirezionale su porta \texttt{443} outbound per SSH/RDP remoto senza porte inbound (solo Standard Tier).
+\end{itemize}
+
+\subsection{Tabella Codici Errore MQTT / AMQP / IoT Hub}
+\begin{tabularx}{\linewidth}{clX}
+    \toprule
+    \textbf{Codice} & \textbf{Errore} & \textbf{Causa Tipica \& Risoluzione} \\
+    \midrule
+    \texttt{401003} & \texttt{IoTHubUnauthorized} & SAS token scaduto, \textbf{clock skew > 15m} (configurare \textbf{NTP}), chiave/cert errato o device disabilitato. \\
+    \texttt{403002} & \texttt{IoTHubQuotaExceeded} & Quota giornaliera messaggi esaurita. Aumentare unit\`a o upgrade tier (S1$\to$S2). \\
+    \texttt{404001} & \texttt{DeviceNotFound} & \texttt{deviceId} non registrato in questo IoT Hub. \\
+    \texttt{404103} & \texttt{DeviceNotOnline} & Direct Method invocato su device offline o connesso solo via HTTPS. \\
+    \texttt{412001} & \texttt{PreconditionFailed} & Conflitto \texttt{etag} su aggiornamento Device Twin; rileggere e riprovare. \\
+    \texttt{429001} & \texttt{ThrottlingException} & Limite richieste/sec superato; usare \textbf{Exponential Backoff with Jitter}. \\
+    \texttt{504101} & \texttt{GatewayTimeout} & Il device non ha risposto al Direct Method entro il timeout (5--300s). \\
+    \bottomrule
+\end{tabularx}
+
+% ==================== CHEAT SHEET CLI ====================
+\section{Cheat Sheet Comandi CLI \& Topic MQTT}
+
+\begin{tabularx}{\linewidth}{lX}
+    \toprule
+    \textbf{Operazione} & \textbf{Comando / Topic Ufficiale} \\
+    \midrule
+    Creare IoT Hub S1 & \texttt{az iot hub create -n <hub> -g <rg> --sku S1 --unit 1 --partition-count 4} \\
+    Creare Edge Device & \texttt{az iot hub device-identity create -n <hub> -d <id> --edge-enabled} \\
+    Parent-Child Nested & \texttt{az iot hub device-identity parent set -n <hub> -d <child> --pd <parent>} \\
+    Deploy Edge Manifest & \texttt{az iot edge set-modules -n <hub> -d <id> --content deployment.json} \\
+    Derived Key DPS & \texttt{az iot dps enrollment-group compute-device-key --dps-name <dps> -g <rg> --enrollment-id <grp> --registration-id <dev>} \\
+    Diagnostica su Edge & \texttt{sudo iotedge check --verbose} \;|\; \texttt{sudo iotedge list} \;|\; \texttt{sudo iotedge logs edgeHub} \\
+    MQTT D2C Telemetry & \texttt{devices/\{device\_id\}/messages/events/\{property\_bag\}} \\
+    MQTT C2D Receive & \texttt{devices/\{device\_id\}/messages/devicebound/\#} \\
+    MQTT Direct Method & \texttt{\$iothub/methods/POST/\#} \;$\to$\; risposta: \texttt{\$iothub/methods/res/\{status\}/?\$rid=\{id\}} \\
+    MQTT Twin Reported & \texttt{\$iothub/twin/PATCH/properties/reported/?\$rid=\{id\}} \\
+    \bottomrule
+\end{tabularx}
+
+% ==================== CHECKLIST PRE-ESAME ====================
+\section{Checklist Finale Pre-Esame AZ-220}
+\begin{itemize}[noitemsep]
+    \item[$\square$] So distinguere immediatamente quando serve \textbf{Basic (B1--B3)} vs \textbf{Standard (S1--S3)} e calcolo i blocchi da 4 KB.
+    \item[$\square$] Ricordo che \textbf{HTTPS} non supporta Direct Methods (usare \textbf{MQTT/AMQP over WebSockets 443}).
+    \item[$\square$] Ricordo i prerequisiti per \texttt{\$body.*} routing (\texttt{contentType=application/json} + \texttt{contentEncoding=utf-8}).
+    \item[$\square$] Ricordo che \textbf{TPM 2.0} in DPS supporta \textbf{solo Individual Enrollment} e che l'Individual vince sul Group per la revoca.
+    \item[$\square$] Distingo \texttt{reprovisionandmigratedata} da \texttt{reprovisionandresetdata} (multi-tenant).
+    \item[$\square$] Non confondo la priorit\`a \textbf{ADM} (pi\`u alto vince) con la priorit\`a \textbf{edgeHub route} (\texttt{0} vince).
+    \item[$\square$] So configurare \textbf{Nested IoT Edge} (Parent-Child, \texttt{parent\_hostname}, \textbf{API Proxy} \texttt{\$upstream:443}).
+    \item[$\square$] Padroneggio le 4 finestre ASA (\textbf{Tumbling}, \textbf{Hopping}, \textbf{Sliding}, \textbf{Session}) e \texttt{PARTITION BY PartitionId}.
+    \item[$\square$] Distinguo \texttt{Property} vs \texttt{Telemetry} e \texttt{Relationship} vs \texttt{Component} in \textbf{DTDL}.
+    \item[$\square$] Riconosco a colpo d'occhio i codici \texttt{401003}, \texttt{403002}, \texttt{404103}, \texttt{429001} e \texttt{504101}.
+\end{itemize}
+
+\end{document}

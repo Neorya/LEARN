@@ -1,0 +1,190 @@
+\documentclass[11pt,a4paper]{article}
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage{lmodern}
+\usepackage[margin=2.1cm]{geometry}
+\usepackage{amsmath,amssymb}
+\usepackage{xcolor}
+\usepackage{tcolorbox}
+\usepackage{fancyhdr}
+\usepackage{array}
+\usepackage{listings}
+\usepackage{hyperref}
+
+\definecolor{PrimaryNavy}{HTML}{1E293B}
+\definecolor{AccentCyan}{HTML}{0284C7}
+\definecolor{CodeBg}{HTML}{F4F6F8}
+\definecolor{BoxBg}{HTML}{EFF6FF}
+\definecolor{WarnBg}{HTML}{FEF3C7}
+\definecolor{WarnBorder}{HTML}{D97706}
+
+\hypersetup{
+    colorlinks=true,
+    linkcolor=PrimaryNavy,
+    urlcolor=AccentCyan,
+    pdftitle={Multiplayer Game Networking \& Cloud Game Backend - Study Guide}
+}
+
+\pagestyle{fancy}
+\fancyhf{}
+\fancyhead[L]{\small\textcolor{PrimaryNavy}{\textbf{Multiplayer Game Networking \& Cloud Game Backend}}}
+\fancyhead[R]{\small\textcolor{gray}{Study Guide Universitario / Senior}}
+\fancyfoot[C]{\small\thepage}
+\renewcommand{\headrulewidth}{0.4pt}
+
+\lstset{
+    backgroundcolor=\color{CodeBg},
+    basicstyle=\ttfamily\footnotesize,
+    breaklines=true,
+    frame=single,
+    rulecolor=\color{gray!40},
+    keywordstyle=\color{PrimaryNavy}\bfseries,
+    commentstyle=\color{AccentCyan}\itshape,
+    stringstyle=\color{red!60!black},
+    tabsize=4,
+    showstringspaces=false
+}
+
+\newtcolorbox{keybox}[1]{
+    colback=BoxBg,
+    colframe=PrimaryNavy,
+    fonttitle=\bfseries,
+    title=#1
+}
+
+\newtcolorbox{warnbox}[1]{
+    colback=WarnBg,
+    colframe=WarnBorder,
+    fonttitle=\bfseries,
+    title=#1
+}
+
+\begin{document}
+
+\begin{titlepage}
+    \centering
+    \vspace*{2.2cm}
+    {\color{PrimaryNavy}\rule{\linewidth}{2pt}}\\[0.6cm]
+    {\Huge\bfseries\color{PrimaryNavy} Multiplayer Game Networking\\[0.25cm] \& Cloud Game Backend}\\[0.5cm]
+    {\Large\color{AccentCyan} Compendio Universitario \& Guida Senior System Design}\\[0.4cm]
+    {\color{PrimaryNavy}\rule{\linewidth}{2pt}}\\[1.5cm]
+
+    \begin{tcolorbox}[colback=BoxBg,colframe=PrimaryNavy,width=0.88\linewidth]
+        \textbf{Ambiti Coperti:}
+        \begin{itemize}
+            \item Topologie di Rete: Authoritative Dedicated Server, Client-Hosted (Listen Server), P2P Lockstep \& Rollback (GGPO)
+            \item Protocolli di Trasporto: TCP Head-of-Line Blocking vs Reliable UDP (ACK Bitfield), ENet, GameNetworkingSockets \& QUIC
+            \item Serializzazione \& Banda: Bit-Packing, Quantizzazione Float \& Quaternioni (Smallest-Three), Delta Compression \& Interest Management (AoI / PVS)
+            \item Real-Time Netcode: Client-Side Prediction, Server Reconciliation, Entity Interpolation \& Lag Compensation (Hitbox Rewind)
+            \item Cloud Game Backend: Kubernetes + Agones (Fleet, Autoscaler, Allocation), Open Match (Director, MMF, Evaluator), Redis Leaderboards/Sessions, Multi-Region QoS \& Anti-Cheat
+        \end{itemize}
+    \end{tcolorbox}
+
+    \vfill
+    {\large Edizione Tecnica Completa -- Netcode 60--128 Hz \& Infrastrutture Multi-Region}
+\end{titlepage}
+
+\tableofcontents
+\newpage
+
+\section{Architetture Multiplayer \& Protocolli di Trasporto}
+
+\subsection{Authoritative Server vs Client-Hosted vs P2P}
+\begin{center}
+\renewcommand{\arraystretch}{1.25}
+\begin{tabular}{|>{\bfseries}p{3.4cm}|p{3.0cm}|p{3.2cm}|p{4.6cm}|}
+\hline
+\textbf{Modello} & \textbf{Sicurezza} & \textbf{Costo Cloud} & \textbf{Genere Tipico} \\
+\hline
+Dedicated Authoritative & Massima & Alto & FPS, Battle Royale, MOBA, MMO \\
+\hline
+Listen Server & Bassa (Host) & Minimo & Co-op 2--4 giocatori \\
+\hline
+P2P Lockstep & Media & Minimo & RTS con migliaia di unita \\
+\hline
+P2P Rollback (GGPO) & Media & Minimo & Fighting Games 1v1 \\
+\hline
+\end{tabular}
+\end{center}
+
+\subsection{TCP Head-of-Line (HoL) Blocking vs Reliable UDP / QUIC}
+In un gioco real-time, \textbf{TCP} soffre di \textbf{Head-of-Line Blocking}: anche con \texttt{TCP\_NODELAY}, la perdita di un singolo segmento blocca in kernel tutti gli snapshot successivi fino alla ritrasmissione, causando freeze e teletrasporti.
+
+La soluzione è un layer \textbf{Reliable UDP} (es. ENet, Valve GameNetworkingSockets) o \textbf{QUIC + RFC 9221 Unreliable Datagrams} (con TLS 1.3 nativo e \emph{Connection Migration} Wi-Fi $\leftrightarrow$ 5G). Ogni pacchetto trasporta un \textbf{ACK Bitfield} da 32 bit che conferma fino a 33 pacchetti per header senza pacchetti di ACK dedicati, usando confronti wrap-around sicuri (RFC 1982). Mantenere i datagrammi sotto \textbf{1200 byte} evita frammentazione IP.
+
+\section{Serializzazione: Bit-Packing, Delta Compression \& AoI}
+
+\subsection{Bit-Packing \& Compressione Quaternioni (Smallest-Three)}
+Un bitstream impacchetta ogni campo nel minimo numero di bit ($\lceil\log_2(\text{range})\rceil$) e quantizza i float su intervalli limitati. Per i quaternioni unitari, l'algoritmo \textbf{Smallest-Three} riduce 128 bit a \textbf{29--32 bit}:
+\begin{enumerate}
+    \item Codifica in 2 bit l'indice della componente di valore assoluto massimo.
+    \item Se negativa, nega l'intero quaternione (sfruttando $\mathbf{q} \equiv -\mathbf{q}$).
+    \item Quantizza le altre 3 componenti (garantite in $[-1/\sqrt{2}, +1/\sqrt{2}]$) su 9--10 bit ciascuna.
+    \item Ricostruisci la quarta componente in decodifica con $\sqrt{\max(0, 1 - a^2 - b^2 - c^2)}$.
+\end{enumerate}
+
+\subsection{Delta Compression \& Interest Management (AoI / PVS)}
+\begin{warnbox}{Regola d'Oro della Delta Compression su UDP}
+Calcolare sempre il delta rispetto all'ultimo snapshot \textbf{confermato (ACKed)} da ciascun client (\texttt{LastAckedSnapshot}), mai rispetto a \texttt{N-1}. Se la baseline esce dal ring buffer del server, inviare un Full Snapshot.
+\end{warnbox}
+L'\textbf{Interest Management} (Spatial Grid, \emph{PVS / Fog of War} e \emph{Priority Accumulator}) riduce la banda di oltre 50x e previene i \textbf{Wallhack} non replicando mai al client i nemici non visibili.
+
+\section{Real-Time Netcode: Prediction, Reconciliation \& Lag Compensation}
+
+\begin{itemize}
+    \item \textbf{Client-Side Prediction (CSP)}: Il client simula subito in locale gli input usando la stessa fisica deterministica del server (0 ms di input lag percepito) salvandoli in un buffer locale.
+    \item \textbf{Server Reconciliation}: All'arrivo dello snapshot autorevole (\texttt{lastProcessedSeq}), il client scarta gli input già processati, ripristina lo stato autorevole e riesegue (\emph{replay}) gli input ancora in volo, applicando \emph{Visual Error Smoothing}.
+    \item \textbf{Entity Interpolation}: Le entità remote vengono renderizzate leggermente nel passato (\texttt{INTERP\_DELAY} $\approx 2 \times \text{snapshotInterval}$) interpolando tra due snapshot ricevuti per eliminare jitter e scatti.
+    \item \textbf{Lag Compensation (Hitbox Rewind)}: Sugli spari hitscan, il server riavvolge le hitbox al tempo osservato dal tiratore:
+    \[
+        t_{\text{target}} = t_{\text{server}} - \frac{\text{RTT}_A}{2} - \text{InterpDelay}_A
+    \]
+    applicando un \textbf{Max Rewind Cap} (150--200 ms) per mitigare l'effetto \emph{Shot Behind Cover}.
+\end{itemize}
+
+\begin{lstlisting}[language=C++, caption={Core della Server Reconciliation sul Client}]
+void onServerSnapshot(PlayerState& state, std::deque<InputCmd>& pending,
+                      uint32_t lastAckedSeq, PlayerState authState, float dt) {
+    while (!pending.empty() && pending.front().seq <= lastAckedSeq) {
+        pending.pop_front();
+    }
+    PlayerState recon = authState;
+    for (const auto& cmd : pending) {
+        recon = simulateTick(recon, cmd, dt);
+    }
+    state = recon; // Con smoothing visivo per evitare rubber-banding
+}
+\end{lstlisting}
+
+\section{Cloud Game Backend: Agones \& Open Match}
+
+\subsection{Orchestrare Dedicated Game Servers con Agones}
+I normali \texttt{Deployment} Kubernetes falliscono per i Game Server perché l'HPA uccide pod live durante lo scale-down e \texttt{kube-proxy} aggiunge overhead UDP. \textbf{Agones} introduce le CRD \texttt{GameServer}, \texttt{Fleet}, \texttt{FleetAutoscaler} e \texttt{GameServerAllocation}:
+\begin{itemize}
+    \item Ciclo di vita gestito via \textbf{Sidecar SDK}: \texttt{Starting} $\to$ \texttt{Ready} (warm pool) $\to$ \texttt{Allocated} (protetto da scale-down e rolling update) $\to$ \texttt{Shutdown} a fine match.
+    \item Scheduling \texttt{Packed} per concentrare i server su meno VM cloud e permettere al Cluster Autoscaler di ridurre i costi, con accesso diretto via \texttt{HostPort} UDP.
+\end{itemize}
+
+\subsection{Matchmaking Modulare con Open Match}
+Open Match disaccoppia stato e logica di matchmaking in cinque componenti: \textbf{Frontend} (gestione Ticket/Assignments), \textbf{State Storage} (Redis), \textbf{Director} (orchestra cicli di fetch e chiama Agones), \textbf{Match Function} (logica di dominio con finestra MMR espansiva) ed \textbf{Evaluator} (deduplica proposte concorrenti scegliendo la qualità maggiore).
+
+\section{Scaling Multi-Region, Redis \& Architettura Anti-Cheat}
+
+\subsection{Redis per Leaderboards \& Session Locking}
+\begin{itemize}
+    \item \textbf{Leaderboards (\texttt{ZSET})}: \texttt{ZADD}, \texttt{ZINCRBY} e \texttt{ZREVRANK} in $O(\log N)$ su milioni di giocatori, con tie-breaking deterministico codificando \texttt{score = points + (1.0 - timestamp / 1e13)}.
+    \item \textbf{Atomic Session Lock}: Script Lua atomici su Redis (\texttt{SET key val NX PX ttl}) + Optimistic Concurrency Control sul DB persistente per bloccare double-login e item duplication.
+\end{itemize}
+
+\subsection{Multi-Region QoS \& Defense-in-Depth Anti-Cheat}
+Il routing globale si basa su \textbf{Client-Side QoS Ping Probes} verso beacon regionali (più affidabile del solo GeoIP), spillover automatico tramite \textbf{Agones Multi-Cluster Allocation (mTLS)} e \textbf{Login Queue + Exponential Backoff con Jitter} contro il \emph{Thundering Herd}.
+
+La difesa Anti-Cheat opera su quattro strati complementari:
+\begin{enumerate}
+    \item \textbf{Server-Side Authority \& PVS}: valida fisica, cooldown, economia e nasconde nemici non visibili.
+    \item \textbf{Server-Side Behavioral/ML Analytics}: intercetta Aimbot, Triggerbot e cheat DMA/CV hardware (che bypassano il Ring 0) analizzando telemetria di mira e reazione.
+    \item \textbf{Client-Side / Kernel (Ring 0)}: alza il costo dello sviluppo di cheat di memoria.
+    \item \textbf{Delayed Ban Waves}: evita di fornire feedback immediato agli autori di cheat.
+\end{enumerate}
+
+\end{document}

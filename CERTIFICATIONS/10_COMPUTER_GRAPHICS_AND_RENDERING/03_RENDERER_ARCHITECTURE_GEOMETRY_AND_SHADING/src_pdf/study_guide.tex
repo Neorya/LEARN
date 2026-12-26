@@ -1,0 +1,215 @@
+\documentclass[11pt,a4paper]{article}
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage{lmodern}
+\usepackage[margin=2cm]{geometry}
+\usepackage{xcolor}
+\usepackage{tcolorbox}
+\usepackage{fancyhdr}
+\usepackage{hyperref}
+\usepackage{array}
+\usepackage{listings}
+\usepackage{amsmath}
+\usepackage{amssymb}
+
+\definecolor{primary}{HTML}{1B365D}
+\definecolor{accent}{HTML}{0077B6}
+\definecolor{codebg}{HTML}{F4F6F8}
+\definecolor{boxbg}{HTML}{EEF4FA}
+
+\hypersetup{
+    colorlinks=true,
+    linkcolor=primary,
+    urlcolor=accent,
+    pdftitle={03 - Renderer Architecture, Geometry, Culling and Shading},
+    pdfauthor={AAA Engine and Cinema/VFX Study Guide}
+}
+
+\pagestyle{fancy}
+\fancyhf{}
+\lhead{\small\textcolor{primary}{\textbf{03 --- Renderer Architecture, Geometry \& Shading}}}
+\rhead{\small\textcolor{gray}{AAA Engine \& VFX Manual}}
+\cfoot{\thepage}
+
+\lstset{
+    backgroundcolor=\color{codebg},
+    basicstyle=\ttfamily\footnotesize,
+    breaklines=true,
+    frame=single,
+    rulecolor=\color{gray!40},
+    keywordstyle=\color{primary}\bfseries,
+    commentstyle=\color{gray}\itshape,
+    stringstyle=\color{accent},
+    showstringspaces=false
+}
+
+\newtcolorbox{keybox}[1]{
+    colback=boxbg,
+    colframe=primary,
+    title=\textbf{#1},
+    fonttitle=\bfseries\small
+}
+
+\title{\vspace{-1cm}\Huge\bfseries\textcolor{primary}{Renderer Architecture, Geometry, Culling \& Shading}\\[0.4em]
+\Large\textcolor{accent}{Guida Tecnica AAA Engine \& Cinema/VFX Production}}
+\author{Corso 03 --- Computer Graphics \& Rendering}
+\date{\today}
+
+\begin{document}
+\maketitle
+\tableofcontents
+\vspace{1em}
+\hrule
+\vspace{1em}
+
+\section{Architetture di Rendering e FrameGraph}
+
+\subsection{Forward, Deferred, Clustered Shading e Bandwidth}
+La performance dei motori moderni e' dominata dalla \textbf{larghezza di banda della memoria (VRAM Bandwidth)} e dalla coerenza dei warp GPU.
+
+\begin{itemize}
+    \item \textbf{Forward Rendering:} complessita' $O(N_{\text{geom}} \times N_{\text{lights}})$. Supporto MSAA nativo e materiali arbitrari, ma overdraw elevato.
+    \item \textbf{Deferred Shading:} disaccoppia geometria e luci tramite un \textbf{G-Buffer} (tipicamente 16--20 byte/pixel: Albedo \texttt{RGBA8}, Normali Octahedral \texttt{RGB10A2}, Roughness/Metallic \texttt{RGBA8}, Emissive \texttt{R11G11B10F}, Depth Reverse-Z \texttt{D32F}). La posizione 3D viene sempre ricostruita dal Depth Buffer.
+    \item \textbf{Clustered Shading (3D Froxels):} partiziona il frustum in una griglia 3D (es. $16 \times 9 \times 24$) con slice logaritmiche in Z:
+    \[
+        z_k = z_{\text{near}} \cdot \left(\frac{z_{\text{far}}}{z_{\text{near}}}\right)^{k / N_z}, \qquad
+        k = \left\lfloor \log_2(z) \cdot \text{scale} + \text{bias} \right\rfloor
+    \]
+    Risolve le discontinuit\`a di profondit\`a del Tiled Shading, unifica opachi/trasparenti/volumetrici ed e' eseguibile in Async Compute.
+\end{itemize}
+
+\subsection{Render Graph (FrameGraph)}
+Rappresentazione dichiarativa dell'intero frame come \textbf{DAG (Directed Acyclic Graph)} articolata in 3 fasi:
+\begin{enumerate}
+    \item \textbf{Setup:} ogni pass dichiara risorse virtuali lette/scritte senza allocare memoria.
+    \item \textbf{Compile:} esegue \textit{Dead Pass Culling}, \textit{Automatic Barrier Insertion} (Vulkan/DX12), \textit{Async Compute Scheduling} e \textit{Transient Memory Aliasing} (risparmiando 40\%--60\% di VRAM condividendo memoria fisica tra risorse con lifetime disgiunti).
+    \item \textbf{Execute:} registra i command buffer in ordine topologico.
+\end{enumerate}
+
+\subsection{GPU-Driven Rendering e Visibility Buffer}
+\begin{itemize}
+    \item \textbf{GPU-Driven:} Mega-Buffer globali + Bindless Textures + Compute Culling + Draw Compaction via \texttt{vkCmdDrawIndexedIndirectCount}.
+    \item \textbf{Visibility Buffer:} sostituisce il G-Buffer con 32--64 bit/pixel (\texttt{InstanceID + TriangleID} e opzionalmente \texttt{Depth}). Un pass di Material Shading decodifica i 3 vertici, calcola baricentriche e derivate analitiche per \texttt{textureGrad}, eliminando le helper lanes dei quad $2\times 2$.
+\end{itemize}
+
+\begin{center}
+\begin{tabular}{|l|c|c|c|c|}
+\hline
+\textbf{Architettura} & \textbf{Bandwidth G-Buf} & \textbf{Overdraw Shading} & \textbf{Micro-Triangoli} & \textbf{Esempi AAA} \\
+\hline
+Forward+ / Clustered & 0 B/px & Medio & Scarso & id Tech 7 \\
+Deferred Clustered & 16--32 B/px & Zero & Scarso & Frostbite \\
+Visibility Buffer & 4--8 B/px & Zero & Eccellente & UE5 Nanite, Decima \\
+\hline
+\end{tabular}
+\end{center}
+
+\section{Geometry, Culling, Meshlets \& Nanite}
+
+\subsection{Two-Pass Hi-Z Occlusion Culling}
+Per evitare il pop-in di 1 frame tipico dell'occlusion culling temporale:
+\begin{enumerate}
+    \item \textbf{Pass 1:} disegna gli oggetti visibili al frame $N-1$ (occluder principali).
+    \item \textbf{Hi-Z Pyramid:} genera mipmap \texttt{min} (in Reverse-Z) del Depth Buffer corrente.
+    \item \textbf{Pass 2:} ritesta gli oggetti scartati al Pass 1 contro la nuova Hi-Z; disegna quelli appena disocclusi.
+\end{enumerate}
+
+\begin{lstlisting}[language=C++,caption={Test Hi-Z Conservativo in Reverse-Z (GLSL)}]
+bool isOccludedHiZ(vec2 minUV, vec2 maxUV, float nearestZ, sampler2D hiz, vec2 hizSize) {
+    vec2 sizePx = (maxUV - minUV) * hizSize;
+    float mip = ceil(log2(max(sizePx.x, sizePx.y)));
+    float d0 = textureLod(hiz, vec2(minUV.x, minUV.y), mip).r;
+    float d1 = textureLod(hiz, vec2(maxUV.x, minUV.y), mip).r;
+    float d2 = textureLod(hiz, vec2(minUV.x, maxUV.y), mip).r;
+    float d3 = textureLod(hiz, vec2(maxUV.x, maxUV.y), mip).r;
+    float furthestOccluderZ = min(min(d0, d1), min(d2, d3));
+    return nearestZ < furthestOccluderZ; // Reverse-Z: 1=near, 0=far
+}
+\end{lstlisting}
+
+\subsection{Meshlets, Task/Mesh Shaders e meshoptimizer}
+\begin{itemize}
+    \item \textbf{Vertex Cache Optimization:} Forsyth algorithm (\texttt{meshopt\_optimizeVertexCache}) minimizza ACMR ($\approx 0.5$) e ATVR ($\approx 1.0$), seguito da overdraw e vertex fetch optimization.
+    \item \textbf{Meshlets:} cluster di max 64 vertici e 124--126 triangoli con Bounding Sphere e Normal Cone per backface culling di gruppo nel Task Shader:
+    \[
+        \frac{C - P_{\text{cam}}}{\|C - P_{\text{cam}}\|} \cdot \mathbf{a} \ge \text{cutoff} + \frac{R}{\|C - P_{\text{cam}}\|}
+    \]
+\end{itemize}
+
+\subsection{Nanite Virtualized Geometry (UE5)}
+\begin{keybox}{I 4 Pilastri di Nanite}
+\begin{enumerate}
+    \item \textbf{Cluster DAG:} raggruppa 4--8 cluster, blocca i bordi esterni del gruppo, semplifica 2:1 -> zero cracks tra LOD.
+    \item \textbf{Screen-Space Cut:} seleziona un cluster se $\text{Err}(\text{Cluster}) \le \tau$ e $\text{Err}(\text{ParentGroup}) > \tau$ ($\tau \approx 1\text{ px}$).
+    \item \textbf{Persistent Threads BVH + Two-Pass Hi-Z:} culling gerarchico interamente su GPU.
+    \item \textbf{Software Rasterizer 64-bit:} per micro-triangoli, un compute shader usa \texttt{InterlockedMax} su \texttt{(Depth << 32) | VisID}, eliminando il 75\% di spreco dei quad $2\times 2$ hardware.
+\end{enumerate}
+\end{keybox}
+
+\section{Physics of Light, PBR BRDF, OpenPBR \& IBL}
+
+\subsection{Radiometria e Cook-Torrance GGX}
+La \textbf{Radiance} $L = \frac{d^2\Phi}{d\omega\, dA \cos\theta}$ ($\text{W}\cdot\text{sr}^{-1}\cdot\text{m}^{-2}$) e' invariante nel vuoto. La BRDF microfacet speculare e':
+\[
+    f_{\text{spec}}(\mathbf{l}, \mathbf{v}) = \frac{D(\mathbf{h})\, G_2(\mathbf{l}, \mathbf{v})\, F(\mathbf{v}, \mathbf{h})}{4\,(\mathbf{n}\cdot\mathbf{l})(\mathbf{n}\cdot\mathbf{v})} = D_{\text{GGX}}(\mathbf{h}) \cdot V_{\text{Smith}}(\mathbf{l}, \mathbf{v}) \cdot F_{\text{Schlick}}(\mathbf{v}, \mathbf{h})
+\]
+con $\alpha = \text{roughness}^2$:
+\[
+    D_{\text{GGX}}(\mathbf{h}) = \frac{\alpha^2}{\pi\left((\mathbf{n}\cdot\mathbf{h})^2(\alpha^2 - 1) + 1\right)^2}, \qquad
+    F_{\text{Schlick}} = F_0 + (1 - F_0)(1 - (\mathbf{v}\cdot\mathbf{h}))^5
+\]
+\textbf{Multi-Scattering Compensation (Turquin/Kulla-Conty):} a roughness elevata, Cook-Torrance single-scattering perde fino al 50\% di energia. Si compensa moltiplicando lo speculare per $\left(1 + F_0(E(\mu_o)^{-1} - 1)\right)$.
+
+\subsection{Disney Principled BSDF \& OpenPBR (Cinema/VFX)}
+Standardizzato da ASWF/MaterialX/Pixar/Autodesk/Blender, \textbf{OpenPBR} modella materiali a strati fisici (conservazione dell'energia via $(1 - F_{\text{layer}})$):
+\begin{itemize}
+    \item \textbf{Fuzz/Sheen:} micro-fibre (velluto, polvere) con picco a grazing angles (Charlie/LTC).
+    \item \textbf{Clearcoat:} strato dielettrico trasparente con IOR e roughness propri sopra il substrato.
+    \item \textbf{Anisotropy:} GGX anisotropo con $(\alpha_t, \alpha_b)$ lungo Tangente e Bitangente.
+    \item \textbf{Subsurface Scattering:} Random-Walk volumetrico in cinema, Separable SSS in real-time.
+\end{itemize}
+
+\subsection{IBL Split-Sum Approximation}
+Spezza l'integrale ambientale speculare in: (1) \textbf{Pre-Filtered Env Cubemap} (mipmaps convoluti con GGX assumendo $\mathbf{v}=\mathbf{n}=\mathbf{r}$), e (2) \textbf{2D BRDF Integration LUT} (\texttt{RG16F}) dipendente solo da $(\mathbf{n}\cdot\mathbf{v}, \text{roughness})$. Per il diffuso si usano Irradiance Cubemap o 9 coefficienti \textbf{Spherical Harmonics L2}.
+
+\section{Lighting, Shadows \& Area Lights (LTC)}
+
+\subsection{Shadow Mapping, Bias e CSM}
+\begin{itemize}
+    \item \textbf{Normal Offset Bias:} sposta il punto di campionamento lungo la normale geometrica $\mathbf{n}$ proporzionalmente a $s_{\text{texel}} \sin\theta$, eliminando Shadow Acne senza Peter-Panning.
+    \item \textbf{CSM (PSSM Splits):} $C_i = \lambda n(f/n)^{i/N} + (1-\lambda)(n + (f-n)i/N)$. Per eliminare lo \textit{Shadow Swimming}, si calcola la \textbf{Bounding Sphere} del sub-frustum (raggio invariante alla rotazione) e si snappa il centro a multipli di $s_{\text{texel}}$.
+\end{itemize}
+
+\subsection{PCF, PCSS, Filtered Shadow Maps \& VSM (UE5)}
+\begin{itemize}
+    \item \textbf{PCF:} Vogel Disk ruotato con Interleaved Gradient Noise (IGN) + TAA.
+    \item \textbf{PCSS:} Blocker Search $\to$ Penombra per triangoli simili $w_p = \frac{d_r - d_b}{d_b} w_{\text{light}}$ $\to$ Variable PCF.
+    \item \textbf{VSM / EVSM / MSM:} memorizzano momenti statistici per supportare mipmap e blur Gaussiano; VSM soffre di \textit{Light Bleeding} (disuguaglianza di Chebyshev), mitigato da EVSM e MSM (4 momenti).
+    \item \textbf{Virtual Shadow Maps (UE5):} clipmap virtuali 16K a pagine $128\times 128$ con caching statico.
+\end{itemize}
+
+\subsection{Area Lights con Linearly Transformed Cosines (LTC)}
+Heitz et al. (2016) mappano la BRDF GGX a una distribuzione coseno clampata $D_0$ tramite matrice $M^{-1}$ pre-calcolata in LUT $64\times 64$. L'integrale sul poligono luminoso $P$ si riduce all'integrale analitico di Baum (in tempo $O(1)$) sul poligono trasformato $P_0 = M^{-1} P$ clippato all'emisfero superiore $z \ge 0$.
+
+\begin{lstlisting}[language=C++,caption={Core Edge Integration per LTC Area Lights (GLSL)}]
+vec3 integrateEdgeVec(vec3 v1, vec3 v2) {
+    float x = dot(v1, v2);
+    float y = abs(x);
+    float a = 0.8543985 + (0.4965155 + 0.0145206 * y) * y;
+    float b = 3.4175940 + (4.1616724 + y) * y;
+    float v = a / b;
+    float theta_sintheta = (x > 0.0) ? v : 0.5 * inversesqrt(max(1.0 - x*x, 1e-7)) - v;
+    return cross(v1, v2) * theta_sintheta;
+}
+\end{lstlisting}
+
+\section{Checklist Finale da Rendering Engineer}
+\begin{enumerate}
+    \item Usa sempre \textbf{Reverse-Z} (\texttt{D32\_SFLOAT}) e ricostruzione posizione invece di memorizzare WorldPos nel G-Buffer.
+    \item Progetta i pass dentro un \textbf{Render Graph} per garantire barrier corrette e transient memory aliasing.
+    \item Preferisci \textbf{Two-Pass Hi-Z} e \textbf{MultiDrawIndirect} per svincolare il rendering dal collo di bottiglia CPU.
+    \item Valida sempre gli shader PBR con il \textbf{White Furnace Test} (multi-scattering energy conservation).
+    \item Stabilizza le CSM con \textbf{Bounding Sphere + Texel Snapping} e usa \textbf{Normal Offset Bias}.
+\end{enumerate}
+
+\end{document}

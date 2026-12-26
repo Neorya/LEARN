@@ -1,0 +1,217 @@
+\documentclass[11pt,a4paper]{article}
+
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage[italian]{babel}
+\usepackage[margin=2.2cm]{geometry}
+\usepackage{booktabs}
+\usepackage{tabularx}
+\usepackage{xcolor}
+\usepackage{enumitem}
+\usepackage{amssymb}
+\usepackage{fancyhdr}
+\usepackage{hyperref}
+
+\definecolor{primary}{HTML}{1B365D}
+\definecolor{accent}{HTML}{2B6CB0}
+\definecolor{muted}{HTML}{4A5568}
+\definecolor{lightbg}{HTML}{F7FAFC}
+
+\hypersetup{
+    colorlinks=true,
+    linkcolor=primary,
+    urlcolor=accent,
+    pdftitle={CHFI v11 Study Guide - EC-Council 312-49},
+    pdfauthor={Digital Forensics Certification Track}
+}
+
+\pagestyle{fancy}
+\fancyhf{}
+\fancyhead[L]{\small\color{muted}CHFI v11 (312-49) --- Study Guide}
+\fancyhead[R]{\small\color{muted}EC-Council Digital Forensics}
+\fancyfoot[C]{\small\thepage}
+\renewcommand{\headrulewidth}{0.4pt}
+
+\setlength{\parindent}{0pt}
+\setlength{\parskip}{6pt}
+
+\begin{document}
+
+% --- TITLE PAGE ---
+\begin{titlepage}
+    \centering
+    \vspace*{2.5cm}
+    {\color{accent}\large\bfseries CERTIFICAZIONE INTERNAZIONALE IN DIGITAL FORENSICS\par}
+    \vspace{0.6cm}
+    {\color{primary}\Huge\bfseries CHFI v11\par}
+    \vspace{0.3cm}
+    {\color{primary}\Large Computer Hacking Forensic Investigator\par}
+    \vspace{0.4cm}
+    {\color{muted}\large Esame Ufficiale EC-Council \texttt{312-49} --- Guida Rapida allo Studio\par}
+    \vspace{1.5cm}
+    \rule{0.75\textwidth}{1pt}
+    \vspace{1.2cm}
+
+    \begin{tabular}{ll}
+        \toprule
+        \textbf{Ente Certificatore} & EC-Council \\
+        \textbf{Codice Esame} & \texttt{312-49} \\
+        \textbf{Formato e Durata} & 150 domande Multiple Choice --- 4 ore (240 min) \\
+        \textbf{Passing Score} & 60\% -- 85\% (target consigliato $\ge 80\%$) \\
+        \textbf{Validit\`a} & 3 anni (120 ECE credits) \\
+        \bottomrule
+    \end{tabular}
+
+    \vfill
+    {\small\color{muted} Copertura completa dei 6 macro-domini: Processo Forense \& Acquisizione, File System, OS Forensics (Windows/Linux/macOS), Network/Log/Email, Malware/Memory/Database, Mobile/Cloud/Reportistica.\par}
+\end{titlepage}
+
+\tableofcontents
+\newpage
+
+% --- DOMINIO 1 ---
+\section{Dominio 1: Processo Forense, Chain of Custody \& Acquisizione (18\%)}
+
+\begin{itemize}[leftmargin=1.5em]
+    \item \textbf{Fasi Forensi (NIST SP 800-86 / ISO 27037)}: Identification $\rightarrow$ Preservation $\rightarrow$ Collection $\rightarrow$ Examination $\rightarrow$ Analysis $\rightarrow$ Presentation.
+    \item \textbf{Principi Legali}: \emph{Locard's Exchange Principle} (ogni contatto lascia una traccia), \emph{Best Evidence Rule} (copia bit-stream con hash valido equivalente all'originale), \emph{Daubert Standard} (validit\`a scientifica di metodi e strumenti).
+    \item \textbf{Chain of Custody (CoC)}: registro cronologico di possesso e trasferimenti (chi, cosa, quando in UTC, dove, perch\'e, firme e hash SHA-256). Garantisce l'ammissibilit\`a legale.
+    \item \textbf{RFC 3227 (Ordine di Volatilit\`a)}: 1) Registri/Cache CPU $\rightarrow$ 2) RAM, tabelle routing/ARP, processi $\rightarrow$ 3) File temporanei/swap $\rightarrow$ 4) Dischi locali $\rightarrow$ 5) Log remoti/SIEM $\rightarrow$ 6) Topologia fisica $\rightarrow$ 7) Backup/archivi.
+    \item \textbf{Write Blocker}: hardware (Tableau/WiebeTech, preferito in tribunale) vs software (\texttt{mount -o ro,noload}). Sanitizzare sempre i dischi di destinazione (\emph{wiping}) prima di scrivere un'immagine.
+\end{itemize}
+
+\begin{table}[h]
+\centering
+\caption{Confronto Formati di Immagine Forense}
+\begin{tabularx}{\textwidth}{l l c X}
+\toprule
+\textbf{Formato} & \textbf{Estensione} & \textbf{Compressione} & \textbf{Caratteristiche Chiave} \\
+\midrule
+RAW / dd & \texttt{.dd}, \texttt{.raw} & No & Massima compatibilit\`a, nessun metadato interno (hash esterno). \\
+EWF (EnCase) & \texttt{.E01}, \texttt{.Ex01} & S\`i & Standard legale, metadati caso, CRC per chunk, hash integrati. \\
+AFF / AFF4 & \texttt{.aff}, \texttt{.aff4} & S\`i & Open-source moderno, RDF metadata, ideale per RAM e cloud. \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+% --- DOMINIO 2 ---
+\section{Dominio 2: File System Forensics (18\%)}
+
+\begin{itemize}[leftmargin=1.5em]
+    \item \textbf{MBR vs GPT}: MBR (512 byte a LBA 0, signature \texttt{0x55AA}, max 4 partizioni primarie, max 2 TiB). GPT (Protective MBR a LBA 0, header \texttt{EFI PART} a LBA 1, fino a 128 partizioni, backup GPT negli ultimi 33 settori).
+    \item \textbf{NTFS}: file di metadati chiave \texttt{\$MFT} (record da 1024 byte), \texttt{\$MFTMirr}, \texttt{\$LogFile} (journal breve), \texttt{\$Extend\textbackslash\$UsnJrnl} (journal esteso), \texttt{\$Bitmap}. Confrontare \texttt{\$STANDARD\_INFORMATION} vs \texttt{\$FILE\_NAME} per rilevare \emph{timestomping}.
+    \item \textbf{Alternate Data Streams (ADS)}: flussi \texttt{\$DATA} aggiuntivi in NTFS (es. \texttt{:Zone.Identifier} con \texttt{ZoneId=3} per file scaricati da Internet).
+    \item \textbf{FAT32 / ext4 / APFS}: FAT32 marca i file cancellati con \texttt{0xE5}; ext4 usa \emph{Superblock}, \emph{Inode} (senza nome file) e journal \texttt{jbd2}; APFS usa Copy-on-Write (CoW), container e snapshot locali.
+    \item \textbf{Slack Space \& Data Carving}: recupero da spazio non allocato tramite \emph{file signatures} (magic bytes); inefficace su file frammentati.
+\end{itemize}
+
+\begin{table}[h]
+\centering
+\caption{File Signatures (Magic Bytes) Principali}
+\begin{tabularx}{\textwidth}{l l l X}
+\toprule
+\textbf{Formato} & \textbf{Header (Hex)} & \textbf{Footer (Hex)} & \textbf{Note Forensi} \\
+\midrule
+JPEG & \texttt{FF D8 FF E0/E1} & \texttt{FF D9} & Verificare metadati EXIF (GPS, camera). \\
+PNG & \texttt{89 50 4E 47 0D 0A 1A 0A} & \texttt{49 45 4E 44 AE 42 60 82} & Utile per rilevare mascheramenti. \\
+PDF & \texttt{25 50 44 46} (\texttt{\%PDF}) & \texttt{25 25 45 4F 46} (\texttt{\%\%EOF}) & Pu\`o contenere JS/oggetti incorporati. \\
+ZIP/DOCX & \texttt{50 4B 03 04} (\texttt{PK..}) & \texttt{50 4B 05 06} & Base di DOCX, XLSX, APK, JAR. \\
+PE (EXE) & \texttt{4D 5A} (\texttt{MZ}) & --- & Eseguibili/DLL Windows. \\
+ELF & \texttt{7F 45 4C 46} & --- & Eseguibili/librerie Linux. \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+% --- DOMINIO 3 ---
+\section{Dominio 3: Windows, Linux \& macOS Forensics (20\%)}
+
+\begin{table}[h]
+\centering
+\caption{Artefatti Critici Windows, Linux e macOS}
+\begin{tabularx}{\textwidth}{l l X}
+\toprule
+\textbf{OS} & \textbf{Artefatto} & \textbf{Valore Investigativo} \\
+\midrule
+Windows & \texttt{SYSTEM} / \texttt{SOFTWARE} / \texttt{SAM} & USB (\texttt{USBSTOR}), fuso orario, servizi, Shimcache, utenti locali. \\
+Windows & \texttt{NTUSER.DAT} / \texttt{UsrClass.dat} & \texttt{UserAssist} (ROT13), \texttt{MountPoints2} (USB per utente), Shellbags. \\
+Windows & Prefetch (\texttt{.pf}) / Amcache & Prova esecuzione, run count, ultimi 8 timestamp; SHA-1 in Amcache. \\
+Windows & LNK / Jump Lists / \texttt{\$Recycle.Bin} & File aperti, Volume Serial, MAC; \texttt{\$I} (metadati) e \texttt{\$R} (dati). \\
+Windows & Event Logs (\texttt{.evtx}) & \textbf{4624/4625} logon, \textbf{4688} processo, \textbf{1102} log cleared, \textbf{7045} nuovo servizio. \\
+Linux & \texttt{auth.log}, \texttt{wtmp/btmp}, \texttt{journald} & Login SSH, \texttt{sudo}, tentativi falliti (\texttt{lastb}), log kernel/servizi. \\
+Linux & \texttt{/proc/<PID>/exe}, \texttt{cron} & Recupero binari eliminati in esecuzione, verifica persistenza. \\
+macOS & Plist, Unified Logs, FSEvents & Configurazioni, \texttt{LaunchDaemons/Agents}, \texttt{QuarantineEventsV2}. \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+% --- DOMINIO 4 ---
+\section{Dominio 4: Network, Log \& Email Forensics (16\%)}
+
+\begin{itemize}[leftmargin=1.5em]
+    \item \textbf{PCAP vs NetFlow}: PCAP contiene header e payload completo (ricostruzione file/exploit); NetFlow registra solo metadati di flusso (5-tuple, byte, durata) per retention estesa e rilevazione movimenti laterali/beaconing.
+    \item \textbf{Logging \& Tempo}: sincronizzazione obbligatoria tramite \textbf{NTP (UDP 123)} e normalizzazione in \textbf{UTC}. Syslog sicuro su \textbf{TCP 6514 (TLS)} verso SIEM con storage WORM.
+    \item \textbf{Web Attack Forensics}: individuare nei log HTTP pattern di SQLi (\texttt{UNION SELECT}, \texttt{\%27}), XSS (\texttt{<script>}), Path Traversal (\texttt{../}, \texttt{\%2e\%2e}), Web Shell (POST ripetuti verso script in \texttt{/uploads/}).
+    \item \textbf{Email Forensics}: leggere sempre gli header \texttt{Received:} \textbf{dal basso verso l'alto} (\emph{Bottom-Up}). Confrontare \texttt{From:}, \texttt{Return-Path:}, \texttt{Reply-To:} e \texttt{Message-ID:}.
+    \item \textbf{SPF, DKIM, DMARC}: \textbf{SPF} verifica IP del mittente rispetto a \texttt{Return-Path}; \textbf{DKIM} verifica firma crittografica e integrit\`a; \textbf{DMARC} impone \emph{alignment} con \texttt{From:} e policy (\texttt{none/quarantine/reject}).
+\end{itemize}
+
+% --- DOMINIO 5 ---
+\section{Dominio 5: Malware, Memory \& Database Forensics (14\%)}
+
+\begin{itemize}[leftmargin=1.5em]
+    \item \textbf{Memory Forensics (Volatility 3)}: acquisizione RAM con WinPmem/FTK Imager (Windows) o LiME/AVML (Linux).
+    \item \textbf{Plugin Volatility 3 Chiave}: \texttt{windows.info}, \texttt{pslist} (lista attiva), \texttt{psscan} (rileva processi terminati o nascosti via DKOM), \texttt{pstree} (gerarchia PPID), \texttt{netscan}, \texttt{cmdline}, \texttt{malfind} (code injection RWX), \texttt{dumpfiles}.
+    \item \textbf{Analisi Malware}: statica (hash SHA-256/ssdeep, \texttt{strings}, entropia PE $> 7.0$ per packer, IAT minimale, regole YARA) e dinamica in sandbox isolata (ProcMon, Regshot, Wireshark/FakeNet).
+    \item \textbf{Database Forensics}:
+    \begin{itemize}
+        \item \textbf{SQLite}: acquisire sempre \texttt{.db} insieme a \texttt{-wal} e \texttt{-shm}; i record eliminati restano recuperabili fino a sovrascrittura o \texttt{VACUUM}.
+        \item \textbf{MSSQL}: file \texttt{.mdf}/\texttt{.ndf} (dati) e \texttt{.ldf} (\emph{Transaction Log}, ispezionabile con \texttt{fn\_dblog}), \texttt{ERRORLOG}, Default Trace e SQL Server Audit.
+    \end{itemize}
+\end{itemize}
+
+% --- DOMINIO 6 ---
+\section{Dominio 6: Mobile, Cloud, Dark Web \& Reportistica (14\%)}
+
+\begin{itemize}[leftmargin=1.5em]
+    \item \textbf{Mobile Forensics}: isolamento immediato (Modalit\`a Aereo / Faraday Bag) contro \emph{Remote Wipe}. Preservare lo stato \textbf{AFU} (\emph{After First Unlock}) evitando il riavvio su dispositivi con FBE. Livelli di acquisizione (NIST SP 800-101): Manual $<$ Logical $<$ File System $<$ Physical $<$ Chip-Off.
+    \item \textbf{Cloud Forensics (AWS)}: isolare EC2 con Security Group di quarantena (senza terminare), acquisire RAM live, creare \textbf{EBS Snapshot}, copiarlo in un account forense isolato e analizzarlo in sola lettura. Fonti chiave: \textbf{AWS CloudTrail} (API audit), \textbf{VPC Flow Logs}, S3 Access Logs \& Versioning.
+    \item \textbf{Dark Web / Tor}: analisi RAM per URL \texttt{.onion}, Prefetch/Amcache/SRUM per esecuzione \texttt{tor.exe}, correlazione firewall verso Entry/Guard Nodes.
+    \item \textbf{Reportistica Peritale}: Executive Summary, Mandato/Scope, Inventario Reperti \& CoC (SHA-256), Metodologia/Tool, Findings \& Timeline UTC, Conclusioni oggettive separate dai fatti, Appendici/Glossario.
+\end{itemize}
+
+% --- CHEAT SHEET COMANDI ---
+\section{Cheat Sheet Rapido Comandi Forensi}
+
+\begin{table}[h]
+\centering
+\begin{tabularx}{\textwidth}{l X}
+\toprule
+\textbf{Attivit\`a} & \textbf{Comando CLI di Riferimento} \\
+\midrule
+Acquisizione RAW & \texttt{dd if=/dev/sdb of=evidence.dd bs=4096 conv=noerror,sync} \\
+Acquisizione + Hash & \texttt{dc3dd if=/dev/sdb of=evidence.raw hash=sha256 log=acq.log} \\
+Acquisizione E01 & \texttt{ewfacquire -t evidence -f encase6 -c fast -d sha256 /dev/sdb} \\
+Tabella Partizioni & \texttt{mmls evidence.dd} \quad / \quad \texttt{fsstat -o 2048 evidence.dd} \\
+Timeline TSK & \texttt{fls -r -m / -o 2048 evidence.dd > body.txt \&\& mactime -b body.txt -d -z UTC} \\
+Data Carving & \texttt{foremost -t jpg,pdf,zip -i evidence.dd -o /tmp/carved} \\
+Analisi PCAP & \texttt{tshark -r cap.pcap -q -z conv,tcp} \quad / \quad \texttt{--export-objects http,/tmp/out} \\
+Memory Forensics & \texttt{vol -f mem.raw windows.psscan} \quad / \quad \texttt{windows.malfind} \\
+SQLite Read-Only & \texttt{sqlite3 -readonly "file:db.sqlite?immutable=1" ".tables"} \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+% --- CHECKLIST PRE-ESAME ---
+\section{Checklist Finale Pre-Esame (\texttt{312-49})}
+
+\begin{itemize}[leftmargin=1.5em]
+    \item[$\square$] Ricordo l'ordine esatto di volatilit\`a della \textbf{RFC 3227} e la differenza tra Live e Dead Acquisition.
+    \item[$\square$] Conosco la funzione di \texttt{conv=noerror,sync}, \textbf{Chain of Custody} e \textbf{SHA-256}.
+    \item[$\square$] Distinguo MBR da GPT e so rilevare il \emph{timestomping} confrontando \texttt{\$SI} e \texttt{\$FN} in NTFS.
+    \item[$\square$] Memorizzo gli Event ID Windows chiave (\textbf{4624, 4625, 4672, 4688, 1102, 7045, 4104}) e i principali Registry Hives.
+    \item[$\square$] So leggere gli header SMTP \texttt{Received:} dal basso verso l'alto e spiegare SPF vs DKIM vs DMARC.
+    \item[$\square$] Distinguo \texttt{pslist} da \texttt{psscan} in Volatility 3 e ricordo \texttt{-wal} (SQLite) e \texttt{.ldf} (MSSQL).
+    \item[$\square$] Conosco AFU vs BFU su mobile, il workflow forense AWS EC2/CloudTrail e la struttura di un report peritale.
+\end{itemize}
+
+\end{document}

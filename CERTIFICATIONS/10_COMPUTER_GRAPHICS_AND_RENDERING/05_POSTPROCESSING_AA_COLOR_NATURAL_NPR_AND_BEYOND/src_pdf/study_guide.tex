@@ -1,0 +1,242 @@
+\documentclass[11pt,a4paper]{article}
+
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage[italian]{babel}
+\usepackage[margin=2.0cm]{geometry}
+\usepackage{amsmath,amssymb}
+\usepackage{booktabs}
+\usepackage{tabularx}
+\usepackage{xcolor}
+\usepackage{listings}
+\usepackage{fancyhdr}
+\usepackage{titlesec}
+\usepackage[hidelinks]{hyperref}
+
+\definecolor{primaryblue}{RGB}{22,66,115}
+\definecolor{accentteal}{RGB}{18,118,129}
+\definecolor{codebg}{RGB}{246,248,250}
+\definecolor{codeframe}{RGB}{208,215,222}
+\definecolor{commentgreen}{RGB}{40,120,60}
+\definecolor{keywordblue}{RGB}{0,70,160}
+
+\titleformat{\section}{\Large\bfseries\color{primaryblue}}{\thesection}{0.7em}{}[\titlerule]
+\titleformat{\subsection}{\large\bfseries\color{accentteal}}{\thesubsection}{0.6em}{}
+
+\pagestyle{fancy}
+\fancyhf{}
+\fancyhead[L]{\small\color{gray} Modulo 05 -- Post-Processing, AA, Color Science, Natural Phenomena \& NPR}
+\fancyhead[R]{\small\color{gray} Study Guide}
+\fancyfoot[C]{\thepage}
+
+\lstset{
+  basicstyle=\ttfamily\footnotesize,
+  backgroundcolor=\color{codebg},
+  frame=single,
+  rulecolor=\color{codeframe},
+  breaklines=true,
+  keywordstyle=\color{keywordblue}\bfseries,
+  commentstyle=\color{commentgreen}\itshape,
+  showstringspaces=false,
+  tabsize=4,
+  language=C++
+}
+
+\newcommand{\keybox}[2]{%
+  \par\vspace{0.4em}\noindent
+  \fcolorbox{primaryblue}{codebg}{%
+    \begin{minipage}{\dimexpr\linewidth-2\fboxsep-2\fboxrule\relax}
+    \textbf{\color{primaryblue}#1}\par\vspace{0.25em}\small #2
+    \end{minipage}%
+  }\par\vspace{0.5em}%
+}
+
+\begin{document}
+
+\begin{titlepage}
+  \centering
+  \vspace*{2.2cm}
+  {\Huge\bfseries\color{primaryblue} Computer Graphics \& Rendering\par}
+  \vspace{0.5cm}
+  {\LARGE\bfseries Modulo 05: Post-Processing, Anti-Aliasing, Color Science, Natural Phenomena, NPR \& Beyond\par}
+  \vspace{0.8cm}
+  {\large\color{accentteal} Guida di Studio Completa \& Prontuario Tecnico per Graphics Programmer\par}
+  \vspace{1.8cm}
+  \begin{tabularx}{\linewidth}{lX}
+    \toprule
+    \textbf{Area 1} & Textures, Compressione BC1--BC7 / ASTC, Mipmapping, AF \& Triplanar Normal Mapping \\
+    \textbf{Area 2} & Post-Processing HDR: Pyramidal Bloom (CoD:AW), Bokeh DoF, Motion Blur \& Hi-Z SSR \\
+    \textbf{Area 3} & Anti-Aliasing \& Upscaling: SSAA, MSAA, A2C, FXAA, SMAA, TAA, FSR 2, DLSS \& XeSS \\
+    \textbf{Area 4} & Color Science, HDR, Auto-Exposure (Istogramma EV100), ACES Filmic \& AgX \\
+    \textbf{Area 5} & Natural Phenomena (Tessendorf FFT, SSSS, CBT), NPR (JFA, Toon, Hatching), XPBD \& 3DGS \\
+    \bottomrule
+  \end{tabularx}
+  \vfill
+  {\small Percorso Certificazione Computer Graphics \& Rendering -- Edizione Indipendente e Autosufficiente\par}
+\end{titlepage}
+
+\tableofcontents
+\newpage
+
+\section{Textures, Compressione Hardware, Sampling \& Triplanar Mapping}
+
+\subsection{Compressione Hardware BC1--BC7 e ASTC}
+Le texture non compresse saturano la banda di memoria e le cache L1/L2 delle Texture Mapping Unit (TMU). I formati hardware \textbf{Block Compression (BCn)} su desktop e \textbf{ASTC} su mobile/GPU moderne garantiscono decompressione on-the-fly in $O(1)$ per blocchi di texel (tipicamente $4\times 4$ in BCn, da $4\times 4$ a $12\times 12$ in ASTC).
+
+\begin{table}[h!]
+\centering
+\small
+\begin{tabularx}{\linewidth}{llccX}
+\toprule
+\textbf{Formato} & \textbf{Alias} & \textbf{bpp} & \textbf{Canali} & \textbf{Impiego Ottimale in Produzione} \\
+\midrule
+\textbf{BC1} & DXT1 & 4 & RGB (+1b A) & Albedo opache legacy (2 endpoint RGB565 + indici 2-bit). \\
+\textbf{BC3} & DXT5 & 8 & RGBA & Albedo con alpha interpolato (legacy). \\
+\textbf{BC4} & RGTC1 & 4 & R & Singolo canale ad alta precisione: Roughness, AO, Heightmap. \\
+\textbf{BC5} & RGTC2 & 8 & RG & \textbf{Tangent-Space Normal Map}: X,Y indipendenti; $Z=\sqrt{1-x^2-y^2}$. \\
+\textbf{BC6H} & BPTC\_FLOAT & 8 & RGB16F & \textbf{HDR Environment Map, Skybox, Lightmap} (half-float). \\
+\textbf{BC7} & BPTC\_UNORM & 8 & RGB/RGBA & \textbf{Standard AAA moderno} (1--3 partizioni, supporto sRGB nativo). \\
+\textbf{ASTC} & ASTC 4x4--12x12 & 0.89--8 & 1--4, HDR & Mobile, Apple Silicon, GPU moderne; blocchi flessibili 2D/3D. \\
+\bottomrule
+\end{tabularx}
+\caption{Confronto sintetico dei formati di compressione texture hardware.}
+\end{table}
+
+\subsection{Nyquist-Shannon, Mipmapping, Derivate e Filtraggio Anisotropico}
+Quando la frequenza spaziale di una texture supera la frequenza di Nyquist ($f > \frac{1}{2} f_s$), compaiono \textbf{Moir\'e} e \emph{shimmering}. Il \textbf{Mipmapping} pre-filtra la texture (+33.3\% memoria, poich\'e $\sum_{i=0}^\infty (1/4)^i = 4/3$).
+
+La GPU esegue i Fragment Shader in \textbf{2x2 Pixel Quads}, calcolando le derivate screen-space $\mathbf{J}_x = (W\,\texttt{dFdx}(u), H\,\texttt{dFdx}(v))$ e $\mathbf{J}_y = (W\,\texttt{dFdy}(u), H\,\texttt{dFdy}(v))$:
+\begin{itemize}
+  \item \textbf{Trilineare (isotropico)}: $\lambda = \log_2(\max(\|\mathbf{J}_x\|, \|\mathbf{J}_y\|))$. Sfoca eccessivamente le superfici osservate ad angolo radente.
+  \item \textbf{Anisotropico (AF 8x/16x)}: sceglie il livello mip sull'asse \textbf{minore} $\rho_{\min}$ dell'ellisse proiettata e distribuisce fino a $N_{\max}$ tap trilineari lungo l'asse maggiore $\rho_{\max}$ (approssimazione EWA).
+  \item \textbf{Regola critica}: mai generare mipmap in spazio sRGB (scurisce le texture lontane) e mai campionare con LOD implicito dentro branch divergenti o discontinuit\`a UV di atlas (usare \texttt{textureGrad} con derivate calcolate prima del branch).
+\end{itemize}
+
+\subsection{Triplanar Normal Mapping (Whiteout Blending)}
+Su terreni o pareti rocciose prive di UV pulite, il Triplanar proietta la texture lungo i tre piani cardinali (\texttt{YZ, XZ, XY}) pesati da $|\mathbf{N}_w|^p$. Per le \textbf{Normal Map}, una media lineare naive corrompe l'orientamento: si applica il \textbf{Whiteout Blending} swizzlando la normale geometrica nel piano locale di ciascuna proiezione:
+\begin{lstlisting}
+vec3 blend = pow(abs(worldN), vec3(sharpness));
+blend /= max(blend.x + blend.y + blend.z, 1e-5);
+vec3 nX = vec3(tX.xy + worldN.zy, abs(tX.z) * worldN.x);
+vec3 nY = vec3(tY.xy + worldN.xz, abs(tY.z) * worldN.y);
+vec3 nZ = vec3(tZ.xy + worldN.xy, abs(tZ.z) * worldN.z);
+vec3 finalWorldN = normalize(nX.zyx * blend.x + nY.xzy * blend.y + nZ.xyz * blend.z);
+\end{lstlisting}
+
+\section{Post-Processing HDR: Bloom, DoF, Motion Blur \& Hi-Z SSR}
+
+Tutti gli effetti ottici fisici (SSR, TAA, DoF, Motion Blur, Auto-Exposure, Bloom) \textbf{devono operare in spazio lineare HDR} (\texttt{R11G11B10F} o \texttt{RGBA16F}) \emph{prima} del Tone Mapping.
+
+\subsection{Pyramidal Bloom (Call of Duty: Advanced Warfare, Jorge Jimenez 2014)}
+\begin{enumerate}
+  \item \textbf{Downsample a 13 Tap} (5 blocchi $2\times 2$ sovrapposti, peso 0.5 al centro e 0.125 ai 4 angoli) su 5--7 livelli mip.
+  \item \textbf{Karis Average su Mip 0 $\to$ Mip 1}: ciascuno dei 5 gruppi viene pesato con $w_k = \frac{1}{1 + \text{luma}(\mathbf{c}_k)}$ per sopprimere i \emph{firefly} speculari temporali.
+  \item \textbf{Upsample Progressivo 3x3 Tent Filter}: risalita additiva dal mip pi\`u piccolo con kernel $\frac{1}{16}\begin{pmatrix}1&2&1\\2&4&2\\1&2&1\end{pmatrix}$.
+  \item \textbf{Composizione Energy-Conserving}: \texttt{mix(sceneHDR, bloomMip0, 0.04)}.
+\end{enumerate}
+
+\subsection{Bokeh Depth of Field \& Per-Object Motion Blur}
+\begin{itemize}
+  \item \textbf{Circle of Confusion (CoC)}: $\text{CoC}(z) = \frac{f^2}{N(z_f - f)}\frac{|z - z_f|}{z}$. La pipeline separa \textbf{Near Field} (CoC dilatato per sovrapporsi morbido sopra lo sfondo a fuoco) e \textbf{Far Field} (pesato per profondit\`a cos\`i da non sanguinare sul primo piano nitido).
+  \item \textbf{Per-Object Motion Blur (McGuire et al. 2012)}: usa il \textbf{Velocity Buffer} (\texttt{RG16F}) in 3 passaggi: \emph{Tile Max Velocity} ($K\times K$) $\to$ \emph{Neighbor Max} ($3\times 3$ tile, permette agli oggetti veloci di sfumare sullo sfondo fermo) $\to$ \emph{Reconstruction Gather} con confronto morbido di profondit\`a (\emph{soft depth compare}).
+\end{itemize}
+
+\subsection{Screen Space Reflections (SSR) \& Hi-Z Stochastic SSR}
+\begin{itemize}
+  \item \textbf{Hi-Z Depth Pyramid}: memorizza il minimo (o massimo in Reverse-Z) della profondit\`a in blocchi $2^k\times 2^k$. Se il raggio \`e davanti a \texttt{cellMinZ}, sale di mip (\texttt{level++}) saltando grandi regioni vuote; se interseca, scende (\texttt{level--}) fino a hit esatto a \texttt{level == 0}.
+  \item \textbf{Stochastic SSR (Frostbite)}: campiona raggi stocastici dal lobo \textbf{GGX VNDF} con Blue Noise, esegue \emph{BRDF-weighted spatial reuse} tra pixel vicini e accumulo temporale usando la profondit\`a del punto riflesso (\emph{virtual hit depth}), con fallback morbido verso IBL/Probes sui miss.
+\end{itemize}
+
+\section{Anti-Aliasing \& Temporal Upscaling}
+
+\subsection{SSAA, MSAA, Alpha-to-Coverage, FXAA e SMAA}
+\begin{itemize}
+  \item \textbf{SSAA}: supersampling completo di visibilit\`a e shading ($4\times$--$16\times$ costo).
+  \item \textbf{MSAA}: visibilit\`a $N\times$, shading $1\times$ per triangolo. Richiede \emph{tone-map-before-resolve} in HDR; in \textbf{Deferred Shading} diventa proibitivo in banda e non elimina lo \emph{specular aliasing} interno ai triangoli.
+  \item \textbf{Alpha-to-Coverage (A2C)}: converte l'alpha continuo del fogliame in maschera di sottocampioni MSAA (OIT hardware).
+  \item \textbf{FXAA / SMAA}: post-process morfologici in spazio percettivo LDR. \textbf{SMAA} usa LUT precalcolate (\texttt{AreaTex}, \texttt{SearchTex}) per riconoscere pattern L/Z/U preservando testo e texture molto meglio di FXAA.
+\end{itemize}
+
+\subsection{Temporal Anti-Aliasing (TAA) Production-Ready}
+\begin{enumerate}
+  \item \textbf{Halton (2,3) Sub-Pixel Jitter}: trasla la matrice di proiezione di $(\Delta x, \Delta y) \in [-0.5, 0.5]$ px ogni frame.
+  \item \textbf{Velocity Buffer + Velocity Dilation}: usa la velocit\`a del pixel pi\`u vicino alla camera nell'intorno $3\times 3$ per bordi mobili nitidi.
+  \item \textbf{Catmull-Rom 5-Tap Bicubic Reprojection}: evita il blur cumulativo del bilineare sulla storia.
+  \item \textbf{YCoCg Variance Clipping}: calcola $\boldsymbol{\mu}$ e $\boldsymbol{\sigma}$ sull'intorno $3\times 3$ corrente e clippa la storia al box $\boldsymbol{\mu} \pm \gamma\boldsymbol{\sigma}$ ($\gamma \approx 1.1$) per eliminare il \textbf{ghosting} da disocclusione.
+  \item \textbf{Karis Luminance Weighting}: applica il blending temporale in spazio compresso per impedire il flickering HDR.
+\end{enumerate}
+
+\subsection{Temporal Upscaling: FSR 2/3, DLSS 2/3/3.5 e XeSS}
+Accumulano frame jitterati a risoluzione interna ridotta $R_{\text{render}}$ direttamente in un history buffer a risoluzione nativa $R_{\text{display}}$:
+\begin{itemize}
+  \item \textbf{AMD FSR 2/3}: analitico cross-vendor in Compute Shader; richiede \textbf{Reactive Mask} (particelle/trasparenze prive di motion vector) e \textbf{Transparency/Composition Mask}, pi\`u RCAS sharpening e Optical Flow Frame Generation (FSR 3).
+  \item \textbf{NVIDIA DLSS}: autoencoder AI su Tensor Cores (DLSS 2), Frame Generation con Optical Flow Accelerator (DLSS 3) e Neural Denoiser \textbf{Ray Reconstruction} (DLSS 3.5).
+  \item \textbf{Intel XeSS}: rete neurale accelerata su Intel XMX con fallback \texttt{DP4a} cross-vendor.
+  \item \textbf{Regola MipMap Bias}: applicare sempre $\text{MipBias} = -\log_2(R_{\text{display}} / R_{\text{render}})$.
+\end{itemize}
+
+\section{Color Science, HDR, Auto-Exposure \& Tone Mapping}
+
+\subsection{Spazi Colore e Pipeline Lineare}
+Uno spazio colore \`e definito da \textbf{Primari (Gamut)}, \textbf{White Point} e \textbf{Transfer Function (EOTF/OETF)}:
+\begin{itemize}
+  \item \textbf{sRGB / Rec.709} (D65, $\gamma\approx 2.2$): standard SDR; texture albedo caricate come \texttt{SRGB8\_ALPHA8}.
+  \item \textbf{Linear Rec.709 / ACEScg (AP1)}: working space lineari obbligatori per lighting, blending e mipmapping fisicamente corretti. \textbf{ACES2065-1 (AP0)} copre il 100\% dello spettro CIE per archiviazione master.
+  \item \textbf{Rec.2020 + PQ ST.2084 / HLG}: standard wide-gamut per display HDR10 (fino a 1000--4000 nits).
+\end{itemize}
+
+\subsection{Auto-Exposure via Istogramma Compute Shader}
+Un Compute Shader ($16\times 16$) accumula $\log_2(\text{luma})$ in 256 bin usando \texttt{groupshared} memory. Il secondo pass scarta gli outlier (es. 10\% pi\`u scuro e 10\% pi\`u luminoso), applica adattamento temporale esponenziale asimmetrico $1 - e^{-\Delta t \cdot \tau}$ e ricava il moltiplicatore fotografico tramite $\text{EV}_{100} = \log_2(Y_{\text{avg}} \cdot 100 / 12.5)$.
+
+\subsection{Curve di Tone Mapping: Reinhard, Uncharted 2, ACES Filmic \& AgX}
+\begin{table}[h!]
+\centering
+\small
+\begin{tabularx}{\linewidth}{lXX}
+\toprule
+\textbf{Operatore} & \textbf{Caratteristiche Principali} & \textbf{Limiti / Punti di Forza} \\
+\midrule
+\textbf{Reinhard} & $x / (1 + x)$ (o esteso con $L_w$). & Semplice ma piatto/slavato; manca il \emph{toe} cinematografico. \\
+\textbf{Uncharted 2} & Curva analitica a S (Hable) con toe, lineare, shoulder. & Ottimo contrasto, ma per-canale (rosso vira al giallo). \\
+\textbf{ACES Filmic} & RRT + ODT cinematografico (fit Narkowicz / Stephen Hill). & Look filmico profondo, ma soffre di \emph{hue skew} (\textbf{Notorious 6}: blu $\to$ viola, rosso $\to$ giallo). \\
+\textbf{AgX} & \textbf{Inset Matrix $\to$ Log2 $\to$ Sigmoid $\to$ Outset Matrix} (Sobotka). & \textbf{Stato dell'arte}: path-to-white uniforme senza hue skew su neon, fuoco e laser. \\
+\bottomrule
+\end{tabularx}
+\caption{Confronto tra gli operatori di Tone Mapping real-time.}
+\end{table}
+
+\section{Natural Phenomena, NPR, Fisica Real-Time \& Neural Rendering}
+
+\subsection{Tessendorf FFT Ocean Simulation in Compute Shaders}
+\begin{enumerate}
+  \item \textbf{Spettro di Phillips / JONSWAP}: $P_h(\mathbf{k}) = A \frac{\exp(-1/(k L_w)^2)}{k^4} |\hat{\mathbf{k}}\cdot\hat{\mathbf{w}}|^2$ per generare $\tilde{h}_0(\mathbf{k})$.
+  \item \textbf{Dispersione e Simmetria Coniugata}: $\omega(k) = \sqrt{gk}$, $\tilde{h}(\mathbf{k},t) = \tilde{h}_0(\mathbf{k})e^{i\omega t} + \tilde{h}_0^*(-\mathbf{k})e^{-i\omega t}$.
+  \item \textbf{2D IFFT Separabile su GPU}: 1D IFFT su righe + 1D IFFT su colonne ($\log_2 N$ stadi butterfly in Shared Memory) per altezza $h$ e spostamenti orizzontali \emph{choppy} $(D_x, D_z)$.
+  \item \textbf{Schiuma via Determinante Jacobiano}: $J = (1+\lambda\partial_x D_x)(1+\lambda\partial_z D_z) - \lambda^2(\partial_z D_x)(\partial_x D_z)$; dove $J < 0.2$ l'onda frange e genera schiuma.
+\end{enumerate}
+
+\subsection{Separable Subsurface Scattering (SSSS) \& GPU Terrain (CBT)}
+\begin{itemize}
+  \item \textbf{SSSS (Jorge Jimenez)}: fattorizza la diffusione sottocutanea in \textbf{2 blur 1D screen-space depth-aware} (orizzontale + verticale) solo sulla componente \emph{diffusa} (mascherata da stencil), con pesi RGB pi\`u larghi sul Rosso. Costo: \textbf{$<$ 0.5 ms}.
+  \item \textbf{Concurrent Binary Trees (CBT, Jonathan Dupuy)}: suddivisione adattiva di terreni su GPU tramite \textbf{Longest-Edge Bisection (LEB)}, bitfield + albero di somme parallelo e \texttt{DrawIndirect}: zero readback CPU e assenza topologica di crepe/T-junctions.
+\end{itemize}
+
+\subsection{Non-Photorealistic Rendering (NPR)}
+\begin{itemize}
+  \item \textbf{Toon Shading}: quantizzazione di $\mathbf{N}\cdot\mathbf{L}$ con ramp 1D o \texttt{smoothstep} anti-aliased tramite \texttt{fwidth}, rim lighting Fresnel e shadow tinting artistico.
+  \item \textbf{Outlines}: \emph{Inverted Hull} (backface extrusion lungo normali mediate) vs \emph{Sobel/Roberts Cross} su Depth/Normal vs \textbf{Jump Flood Algorithm (JFA)} (costruisce una SDF 2D esatta della silhouette in $\lceil \log_2 R \rceil$ passaggi per bordi arrotondati di spessore arbitrario privi di spaccature sugli spigoli vivi).
+  \item \textbf{Hatching}: \emph{Tonal Art Maps (TAM)} con mipmap a densit\`a di tratto costante per evitare lo \emph{shower-door effect}.
+\end{itemize}
+
+\subsection{Going Further: Fisica Real-Time \& Neural Rendering}
+\begin{itemize}
+  \item \textbf{XPBD}: estende PBD con il parametro fisico di \textbf{compliance} $\tilde{\alpha} = \alpha / \Delta t^2$, rendendo la rigidezza indipendente da iterazioni e timestep ($\Delta\lambda = \frac{-C - \tilde{\alpha}\lambda}{\nabla C \mathbf{M}^{-1} \nabla C^T + \tilde{\alpha}}$), potenziato dal \emph{substepping}.
+  \item \textbf{Rigid Body \& Sequential Impulses (Erin Catto / Box2D)}: GJK/EPA in narrow-phase, solver Projected Gauss-Seidel con \textbf{Warm Starting}, coni di attrito di Coulomb e stabilizzazione Baumgarte.
+  \item \textbf{NeRF vs 3D Gaussian Splatting (3DGS)}: NeRF valuta una rete MLP lungo raggi volumetrici (lento in real-time); \textbf{3DGS} rappresenta la scena con milioni di Gaussiane 3D anisotrope ($\boldsymbol{\Sigma} = \mathbf{R}\mathbf{S}\mathbf{S}^T\mathbf{R}^T$, colore via Spherical Harmonics) renderizzate a \textbf{100+ FPS} tramite rasterizzazione tile-based differenziabile e Radix Sort su GPU.
+  \item \textbf{Neural Denoisers \& Frame Generation}: reti come \emph{OptiX Denoiser} e \emph{DLSS 3.5 Ray Reconstruction} ricostruiscono illuminazione RT da 1 SPP; \emph{DLSS 3/4} e \emph{FSR 3} sintetizzano frame intermedi via Optical Flow.
+\end{itemize}
+
+\keybox{Promemoria Finale per il Colloquio da Graphics Programmer}{%
+Quando progetti o debugghi una pipeline moderna: (1) verifica sempre lo spazio colore (\textbf{Linear vs sRGB}) e i formati compressi (\textbf{BC5} per normali, \textbf{BC7\_SRGB} per albedo); (2) assicurati che \textbf{TAA, Bloom, DoF, Motion Blur e Auto-Exposure} girino in Linear HDR \emph{prima} del Tone Mapping; (3) usa \textbf{RenderDoc} per ispezionare velocity buffer, mipmap LOD e valori HDR pre/post-AgX.}
+
+\end{document}

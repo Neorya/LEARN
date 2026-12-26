@@ -1,0 +1,202 @@
+\documentclass[11pt,a4paper]{article}
+
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage[italian]{babel}
+\usepackage[margin=2.2cm]{geometry}
+\usepackage{booktabs}
+\usepackage{tabularx}
+\usepackage{xcolor}
+\usepackage{enumitem}
+\usepackage{fancyhdr}
+\usepackage{hyperref}
+
+\definecolor{PrimaryBlue}{RGB}{20, 58, 102}
+\definecolor{AccentGray}{RGB}{85, 95, 105}
+\definecolor{LightBg}{RGB}{244, 247, 251}
+
+\hypersetup{
+    colorlinks=true,
+    linkcolor=PrimaryBlue,
+    urlcolor=PrimaryBlue,
+    pdftitle={GIAC GCFA Study Guide (SANS FOR508)},
+    pdfauthor={Digital Forensics Certification Track}
+}
+
+\pagestyle{fancy}
+\fancyhf{}
+\fancyhead[L]{\small\textcolor{AccentGray}{GIAC GCFA --- Study Guide (SANS FOR508)}}
+\fancyhead[R]{\small\textcolor{AccentGray}{Open-Book Reference}}
+\fancyfoot[C]{\small\thepage}
+\renewcommand{\headrulewidth}{0.4pt}
+
+\setlist[itemize]{noitemsep, topsep=3pt}
+\setlist[enumerate]{noitemsep, topsep=3pt}
+
+\begin{document}
+
+% --- TITLE PAGE ---
+\begin{titlepage}
+    \centering
+    \vspace*{2.5cm}
+    {\Large\bfseries\textcolor{AccentGray}{CERTIFICATION STUDY GUIDE}\par}
+    \vspace{0.8cm}
+    {\Huge\bfseries\textcolor{PrimaryBlue}{GIAC GCFA}\par}
+    \vspace{0.4cm}
+    {\LARGE\bfseries GIAC Certified Forensic Analyst\par}
+    \vspace{0.6cm}
+    {\large Allineato a \textbf{SANS FOR508}: Advanced Incident Response,\\Threat Hunting \& Digital Forensics\par}
+    \vspace{2cm}
+
+    \begin{tabularx}{0.85\textwidth}{l X}
+        \toprule
+        \textbf{Codice Esame} & GIAC GCFA \\
+        \textbf{Formato} & 82 domande (Multiple Choice + CyberLive VM), Open-Book \\
+        \textbf{Durata} & 3 ore (180 minuti) \\
+        \textbf{Passing Score} & 71\% \\
+        \textbf{Validit\`a} & 4 anni (36 CPE o re-exam) \\
+        \bottomrule
+    \end{tabularx}
+
+    \vfill
+    {\small\textcolor{AccentGray}{Documento di riferimento rapido per la preparazione e consultazione open-book.}\par}
+\end{titlepage}
+
+\tableofcontents
+\newpage
+
+% --- DOMINIO 1 ---
+\section{Dominio 1: Enterprise Threat Hunting \& Incident Response ($\sim$20\%)}
+
+In ambienti enterprise, l'approccio FOR508 privilegia il \textbf{Rapid Triage \& Scoping} rispetto all'imaging integrale del disco su tutti gli host nelle prime fasi.
+
+\begin{itemize}
+    \item \textbf{Workflow IR}: Identificazione $\rightarrow$ Rapid Triage (Patient Zero) $\rightarrow$ Enterprise Scoping (Pivoting su tutta la flotta) $\rightarrow$ Contenimento coordinato.
+    \item \textbf{Threat Hunting}: Processo proattivo basato su ipotesi (\textit{hypothesis-driven}) e \textbf{Frequency Analysis / Stacking} (\textit{Least Frequency of Occurrence}) su flotte omogenee.
+    \item \textbf{Macro-tattiche MITRE ATT\&CK prioritarie}: Initial Access \& Execution, Credential Access \& Lateral Movement, Persistence \& Defense Evasion.
+\end{itemize}
+
+\begin{table}[h!]
+\centering
+\caption{Confronto operativo KAPE vs Velociraptor}
+\begin{tabularx}{\textwidth}{l X X}
+\toprule
+\textbf{Aspetto} & \textbf{KAPE} & \textbf{Velociraptor} \\
+\midrule
+Architettura & Standalone CLI/GUI per triage locale rapido & Client-Server scalabile su migliaia di endpoint \\
+Meccanismo & \textbf{Targets} (copia file raw) + \textbf{Modules} (parsing) & \textbf{Artifacts} con query live in \textbf{VQL} \\
+Uso ideale & Triage singolo host, bypass lock NTFS & Hunt distribuiti, ricerca IOC live, offline collector \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+% --- DOMINIO 2 ---
+\section{Dominio 2: Advanced Memory Forensics con Volatility 3 ($\sim$20\%)}
+
+Volatility 3 rileva automaticamente il profilo tramite \textbf{ISF (Intermediate Symbol Format)} senza il flag \texttt{--profile}.
+
+\begin{table}[h!]
+\centering
+\caption{Plugin essenziali di Volatility 3 per analisi Windows}
+\begin{tabularx}{\textwidth}{l X}
+\toprule
+\textbf{Plugin} & \textbf{Scopo Forense e Segnali Chiave} \\
+\midrule
+\texttt{windows.pslist} / \texttt{pstree} & Lista \texttt{ActiveProcessLinks} e gerarchia \texttt{PPID -> PID}. Verifica baseline (\texttt{services.exe -> svchost.exe -k}, singolo \texttt{lsass.exe} in \texttt{System32}). \\
+\texttt{windows.psscan} & Pool tag scanning in RAM fisica. Confrontato con \texttt{pslist}, rivela processi terminati o nascosti via \textbf{DKOM}. \\
+\texttt{windows.netscan} & Connessioni TCP/UDP attive, listener e connessioni chiuse di recente. \\
+\texttt{windows.dlllist} / \texttt{handles} & DLL registrate nella PEB e handle aperti (file, mutex, chiavi di registro). \\
+\texttt{windows.ldrmodules} & Confronta le 3 liste PEB (\texttt{InLoad}, \texttt{InInit}, \texttt{InMem}) con i VAD: rileva DLL unlinked (\texttt{False/False/False}) e Process Hollowing. \\
+\texttt{windows.malfind} & Individua regioni private VAD con \texttt{PAGE\_EXECUTE\_READWRITE} (RWX) e header \texttt{MZ} o shellcode (attenzione ai falsi positivi JIT). \\
+\texttt{windows.modules} / \texttt{driverscan} / \texttt{ssdt} & Rilevazione driver nascosti e rootkit kernel (SSDT hooking). \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+% --- DOMINIO 3 ---
+\section{Dominio 3: Super Timeline Analysis \& NTFS Deep Dive ($\sim$25\%)}
+
+La \textbf{Super Timeline} con \textbf{Plaso} unisce artefatti di file system, Event Logs, Registry e Prefetch in due fasi:
+\begin{enumerate}
+    \item \texttt{log2timeline.py}: estrae e normalizza gli eventi in un file \texttt{.plaso}.
+    \item \texttt{psort.py}: filtra per finestra temporale (UTC) ed esporta in \texttt{l2tcsv}.
+\end{enumerate}
+
+\begin{table}[h!]
+\centering
+\caption{Artefatti chiave NTFS e rilevazione Timestomping}
+\begin{tabularx}{\textwidth}{l X}
+\toprule
+\textbf{Artefatto NTFS} & \textbf{Valore Forense} \\
+\midrule
+\texttt{\$MFT} (\texttt{\$SI} \texttt{0x10} vs \texttt{\$FN} \texttt{0x30}) & \texttt{\$SI} \`e modificabile in user-mode (\texttt{SetFileTime}); \texttt{\$FN} \`e gestito solo dal kernel. \texttt{\$SI Born < \$FN Born} o nanosecondi azzerati (\texttt{.0000000}) indicano \textbf{timestomping}. \\
+Copia vs Timestomping & Un file copiato ha \texttt{Modified < Created} ma \texttt{\$SI Created == \$FN Created} (comportamento normale, non timestomping). \\
+\texttt{\$UsnJrnl:\$J} & Change Journal (giorni/settimane): registra \texttt{FILE\_CREATE}, \texttt{RENAME}, \texttt{FILE\_DELETE}. \\
+\texttt{\$LogFile} & Transaction Journal (poche ore, $\sim$64 MB): massima granularit\`a sui metadati recenti. \\
+\texttt{\$I30} Slack Space & Indice B-Tree delle directory: conserva metadati \texttt{\$FN} di file eliminati finch\'e il nodo non viene riallocato. \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+% --- DOMINIO 4 ---
+\section{Dominio 4: Lateral Movement, Credential Theft \& Persistence ($\sim$20\%)}
+
+\begin{table}[h!]
+\centering
+\caption{Eventi e indicatori chiave per Movimento Laterale e Active Directory}
+\begin{tabularx}{\textwidth}{l X}
+\toprule
+\textbf{Tecnica / Vettore} & \textbf{Tracce Forensi Principali} \\
+\midrule
+\textbf{RDP} & RCM Event ID \textbf{1149} (auth rete) + LSM \textbf{21/22/24/25} (sessione) + Security \textbf{4624} (\textbf{Type 10} nuova sessione, \textbf{Type 7} riconnessione). Sorgente: \texttt{NTUSER.DAT} e Bitmap Cache (\texttt{*.bmc}). \\
+\textbf{SMB / PsExec} & Logon \textbf{Type 3}, share \texttt{ADMIN\$}/\texttt{C\$}, installazione servizio temporaneo (Event ID 7045 / 4697). \\
+\textbf{WMI / WinRM} & Logon \textbf{Type 3}. Processi figli di \texttt{WmiPrvSE.exe} (WMI) o \texttt{wsmprovhost.exe} (WinRM). \\
+\textbf{Golden Ticket} & TGT forgiato con hash \texttt{krbtgt}: richieste TGS (\textbf{4769}) senza precedente TGT (\textbf{4768}), lifetime anomalo o RC4. \\
+\textbf{Silver Ticket} & TGS forgiato con hash del servizio target: \textbf{bypassa il DC} (nessun 4769 sul DC; verificare i log sul server target). \\
+\textbf{DCSync / NTDS.dit} & Event ID \textbf{4662} sul DC da account non-DC con diritti di replica; oppure snapshot VSS / \texttt{ntdsutil} + hive \texttt{SYSTEM}. \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+% --- DOMINIO 5 ---
+\section{Dominio 5: Anti-Forensics \& Ransomware/APT Case Study ($\sim$15\%)}
+
+\begin{itemize}
+    \item \textbf{Log Clearing}: Event ID \textbf{1102} in \texttt{Security.evtx} (log Security svuotato); Event ID \textbf{104} in \texttt{System.evtx} (altri log svuotati). Corroborare con \texttt{WEVTUTIL.EXE-*.pf}, \texttt{\$UsnJrnl} e Prefetch/Amcache.
+    \item \textbf{Shadow Copy Deletion}: \texttt{vssadmin delete shadows /all /quiet}, \texttt{wmic shadowcopy delete}, \texttt{wbadmin delete catalog}, \texttt{bcdedit /set \{default\} recoveryenabled No}.
+    \item \textbf{Ricostruzione Kill Chain}: normalizzare sempre tutti i timestamp in \textbf{UTC}, distinguere presenza su disco (\texttt{\$MFT}) da esecuzione (Prefetch/Amcache/RAM) e correlare almeno due artefatti indipendenti.
+\end{itemize}
+
+% --- CHEAT SHEET ---
+\section{Cheat Sheet Comandi CLI Essenziali}
+
+\begin{itemize}
+    \item \textbf{KAPE Triage + EZParser}:\\
+    \texttt{kape.exe --tsource C: --tdest D:\textbackslash tout --target KapeTriage --msource D:\textbackslash tout --mdest D:\textbackslash mout --module !EZParser}
+    \item \textbf{Volatility 3}:\\
+    \texttt{vol -f mem.raw windows.pstree}\\
+    \texttt{vol -f mem.raw windows.psscan}\\
+    \texttt{vol -f mem.raw -o /tmp/dump windows.malfind --pid 4120 --dump}\\
+    \texttt{vol -f mem.raw windows.ldrmodules --pid 4120}\\
+    \texttt{vol -f mem.raw windows.netscan}
+    \item \textbf{Plaso Super Timeline}:\\
+    \texttt{log2timeline.py --storage-file host.plaso /cases/host\_image.E01}\\
+    \texttt{psort.py -o l2tcsv -w out.csv host.plaso "date > '2026-10-01 00:00:00'"}
+    \item \textbf{EZ Tools (NTFS \& EVTX)}:\\
+    \texttt{MFTECmd.exe -f \$MFT --csv out --csvf mft.csv}\\
+    \texttt{MFTECmd.exe -f \$J -m \$MFT --csv out --csvf usnjrnl.csv}\\
+    \texttt{EvtxECmd.exe -d Logs --csv out --csvf evtx.csv}
+\end{itemize}
+
+% --- CHECKLIST PRE-ESAME ---
+\section{Checklist Pre-Esame GIAC GCFA}
+
+\begin{enumerate}
+    \item Indice cartaceo alfabetico pronto e testato su almeno due simulazioni cronometrate.
+    \item Conoscenza solida della gerarchia processi Windows (\texttt{smss}, \texttt{wininit}, \texttt{services}, \texttt{svchost}, \texttt{lsass}).
+    \item Differenza netta tra \texttt{\$SI} vs \texttt{\$FN}, file copiato vs timestomped, e finestra temporale di \texttt{\$UsnJrnl} vs \texttt{\$LogFile}.
+    \item Correlazione RDP (\texttt{1149}, \texttt{21-25}, \texttt{4624 Type 10/7}) e distinzione Golden vs Silver Ticket.
+    \item Gestione tempo: riservare 45--60 minuti alle domande pratiche \textbf{CyberLive} e verificare sempre ogni risposta direttamente sugli artefatti della VM.
+\end{enumerate}
+
+\end{document}

@@ -1,0 +1,85 @@
+\documentclass[11pt,a4paper]{article}
+\usepackage[utf8]{inputenc}\usepackage[T1]{fontenc}\usepackage[italian]{babel}
+\usepackage{lmodern}\usepackage[margin=2.1cm, headheight=15pt]{geometry}
+\usepackage{xcolor}\usepackage[most]{tcolorbox}\usepackage{listings}
+\usepackage{fancyhdr}\usepackage{hyperref}\usepackage{booktabs}\usepackage{tabularx}
+\usepackage{enumitem}
+
+\definecolor{navy}{HTML}{0F172A}\definecolor{academicblue}{HTML}{1D4ED8}
+\definecolor{tealaccent}{HTML}{0F766E}\definecolor{warmorange}{HTML}{C2410C}
+\definecolor{dangerred}{HTML}{B91C1C}\definecolor{slate}{HTML}{334155}
+\definecolor{codebg}{HTML}{F8FAFC}\definecolor{bluebg}{HTML}{EFF6FF}
+\definecolor{warnbg}{HTML}{FFF7ED}\definecolor{redbg}{HTML}{FEF2F2}
+
+\hypersetup{colorlinks=true, linkcolor=academicblue, urlcolor=tealaccent, pdftitle={Lezione 10 - Kernel Internals: Syscalls, vDSO, Namespaces, Seccomp, eBPF e KVM}}
+\lstset{basicstyle=\ttfamily\small, backgroundcolor=\color{codebg}, frame=single, rulecolor=\color{slate!30}, breaklines=true, columns=fullflexible, keepspaces=true}
+
+\pagestyle{fancy}\fancyhf{}
+\fancyhead[L]{\textcolor{slate}{\small\textbf{Corso 01: Linux SysAdmin \& SRE --- Lezione 10}}}
+\fancyhead[R]{\textcolor{slate}{\small Kernel Internals, Namespaces, Seccomp, eBPF \& KVM}}
+\fancyfoot[C]{\textcolor{slate}{\small Pagina \thepage}}
+\renewcommand{\headrulewidth}{0.4pt}
+
+\newtcolorbox{defbox}[1]{colback=bluebg, colframe=academicblue, fonttitle=\bfseries, title={Definizione Formale: #1}, arc=3pt, boxrule=0.8pt, breakable}
+\newtcolorbox{exambox}[1]{colback=warnbg, colframe=warmorange, fonttitle=\bfseries, title={Quesito d'Esame #1}, arc=3pt, boxrule=0.8pt, breakable}
+
+\setlength{\parskip}{0.55em}\setlength{\parindent}{0pt}
+\setlist[itemize]{leftmargin=1.4em, itemsep=2pt, topsep=3pt}
+
+\begin{document}
+
+\begin{tcolorbox}[colback=navy, colframe=navy, coltext=white, arc=4pt, boxrule=0pt, top=12pt, bottom=12pt, left=14pt, right=14pt]
+    {\small\texttt{ACCADEMIA LEARN --- CORSO DI SISTEMI OPERATIVI \& AMMINISTRAZIONE LINUX / SRE}}\\[0.3cm]
+    {\LARGE\bfseries Lezione 10: Kernel Internals --- Ring 3/0, Syscalls \& vDSO, 8 Namespaces, Seccomp-BPF, eBPF \& KVM}\\[0.3cm]
+    {\small\textcolor{cyan!70!white}{Allineata a: \texttt{06\_LINUX\_SYSADMIN (Mod. 09)} $\bullet$ \texttt{01\_DOCKER} $\bullet$ \emph{xv6 MIT} $\bullet$ \emph{OSTEP}}}
+\end{tcolorbox}
+
+\begin{tcolorbox}[colback=codebg, colframe=slate!40, arc=3pt, boxrule=0.6pt]
+\textbf{Letture collegate in \texttt{BOOKS\_FREE\_PDF/}:} MIT PDOS, \texttt{04\_OS\_xv6\_RISCV\_MIT\_Book.pdf}; \emph{OSTEP} (\texttt{20\_cpu-mechanisms.pdf}, \texttt{52\_vmm-intro.pdf}).
+\end{tcolorbox}
+
+\tableofcontents
+\vspace{0.3cm}
+
+\section{User Space vs Kernel Space (Ring 3/0), System Calls \& vDSO}
+
+Le CPU moderne separano in hardware User Space (x86\_64 Ring 3 / ARM64 EL0) e Kernel Space (Ring 0 / EL1). Una syscall (es. \texttt{read}) carica il numero in \texttt{RAX}, gli argomenti in \texttt{RDI/RSI/RDX...} ed esegue \texttt{syscall} $\to$ \texttt{entry\_SYSCALL\_64} $\to$ controlli Seccomp/Capabilities/LSM $\to$ \texttt{sysret}. Per evitare milioni di context switch su chiamate come \texttt{clock\_gettime()}, il kernel mappa \textbf{\texttt{linux-vdso.so.1}} (vDSO) in sola lettura in User Space eseguendole in $\sim 15$ ns!
+
+\section{Gli 8 Linux Namespaces, \texttt{unshare}, \texttt{nsenter} \& Seccomp-BPF}
+
+Un container \`e un normale processo Linux isolato da \textbf{8 Namespaces} (\texttt{mnt}, \texttt{pid}, \texttt{net}, \texttt{uts}, \texttt{ipc}, \texttt{user}, \texttt{cgroup}, \texttt{time}), limitato da \textbf{cgroups v2} e confinato da \textbf{Capabilities + Seccomp-BPF + MAC}.
+
+\begin{lstlisting}[language=bash]
+# 1. Mini-container rootless da zero senza Docker:
+unshare --user --map-root-user --pid --uts --mount --fork --mount-proc /bin/bash
+
+# 2. Superpotere SRE: debug di rete dentro un container 'distroless' (senza bash/curl!) usando i tool dell'HOST:
+sudo nsenter -t <CONTAINER_PID> -n ss -tulpn
+sudo nsenter -t <CONTAINER_PID> -n tcpdump -i any -nn -c 20
+
+# 3. Stato Seccomp-BPF di un processo (0=Off, 1=Strict, 2=Filter BPF):
+grep Seccomp /proc/<PID>/status
+\end{lstlisting}
+
+\section{Architettura eBPF \& Virtualizzazione Hardware KVM/QEMU/VirtIO}
+
+\begin{itemize}
+    \item \textbf{eBPF:} bytecode compilato con Clang/LLVM, verificato staticamente dall'\textbf{eBPF Verifier} (zero loop infiniti, zero NULL dereference $\to$ nessun Kernel Panic!), tradotto in codice macchina dal \textbf{JIT}, agganciato a hook (\textbf{XDP} nel driver NIC per anti-DDoS da milioni di pps, \textbf{TC}, \textbf{kprobes}, \textbf{tracepoints}, \textbf{LSM} per Falco/Tetragon) e comunicante via \textbf{eBPF Maps}. Ispezione: \texttt{sudo bpftool prog list}.
+    \item \textbf{KVM / QEMU / VirtIO / \texttt{libvirt}:} hypervisor Type-1 basato su Intel VT-x (\texttt{vmx}) / AMD-V (\texttt{svm}) + \texttt{/dev/kvm}; dispositivi paravirtualizzati \texttt{virtio-net}/\texttt{virtio-blk}; gestione con \texttt{virsh list --all}, \texttt{virsh console}, \texttt{virsh snapshot-create-as}.
+\end{itemize}
+
+\section{3 Quesiti d'Esame Universitario (con Soluzione)}
+
+\begin{exambox}{1 --- Come fai \texttt{tcpdump} dentro un container distroless che non ha n\'e shell n\'e \texttt{tcpdump} installati?}
+\textbf{Soluzione:} Trovo il PID del container sull'host e uso \textbf{\texttt{sudo nsenter -t <PID> -n tcpdump -i any -nn}}, eseguendo il binario \texttt{tcpdump} dell'host dentro il Network Namespace del container!
+\end{exambox}
+
+\begin{exambox}{2 --- Perch\'e eBPF \`e pi\`u sicuro di un modulo kernel tradizionale (\texttt{.ko})?}
+\textbf{Soluzione:} Ogni programma eBPF deve superare l'\textbf{eBPF Verifier} nel kernel, che dimostra staticamente l'assenza di loop infiniti, accessi memoria fuori dai limiti e dereferenziazioni nulle, impedendo Kernel Panic.
+\end{exambox}
+
+\begin{exambox}{3 --- Differenza fondamentale tra isolamento di un Container e isolamento di una VM KVM?}
+\textbf{Soluzione:} I container condividono lo stesso kernel dell'host (isolamento software via Namespaces/cgroups/Seccomp); ogni VM KVM esegue il proprio kernel completamente separato tramite virtualizzazione hardware CPU/MMU (VT-x/AMD-V + EPT).
+\end{exambox}
+
+\end{document}

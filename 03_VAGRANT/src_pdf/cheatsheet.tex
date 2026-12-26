@@ -1,0 +1,146 @@
+\documentclass[10pt,a4paper,landscape]{article}
+
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage{lmodern}
+\usepackage[margin=0.75cm]{geometry}
+\usepackage{multicol}
+\usepackage{xcolor}
+\usepackage[most]{tcolorbox}
+\usepackage{array}
+
+\definecolor{vagblue}{HTML}{1868F2}
+\definecolor{vagcyan}{HTML}{0284C7}
+\definecolor{lightbg}{HTML}{F8FAFC}
+\definecolor{secgreen}{HTML}{059669}
+\definecolor{warnorange}{HTML}{D97706}
+\definecolor{dangerred}{HTML}{DC2626}
+
+\pagestyle{empty}
+\setlength{\parindent}{0pt}
+\setlength{\parskip}{1pt}
+
+\newtcolorbox{cbox}[2][vagblue]{
+    colback=lightbg, colframe=#1, fonttitle=\bfseries\footnotesize,
+    title={#2}, arc=2pt, boxrule=0.6pt,
+    left=3pt, right=3pt, top=2pt, bottom=2pt, before skip=3pt, after skip=3pt
+}
+
+\begin{document}
+
+\begin{center}
+    {\Large\bfseries\textcolor{vagblue}{VAGRANT \& HYPERVISORS --- SYSTEM DESIGN CHEAT SHEET}}\\[2pt]
+    {\footnotesize Riferimento Rapido per System Designer: Hypervisors (KVM vs VirtualBox), Vagrant CLI, Ruby DSL Multi-Machine, Networking L2/L3 \& Provisioning Idempotente}
+\end{center}
+\vspace{-4pt}
+
+\begin{multicols}{3}
+\small
+
+\begin{cbox}{1. Hypervisor Internals (VM vs Container)}
+\begin{itemize}\setlength\itemsep{0pt}
+    \item \textbf{Container (Docker)}: Spazio utente isolato (\texttt{namespaces}/\texttt{cgroups}) su \textbf{Kernel Host condiviso}. Avvio $<100\text{ ms}$.
+    \item \textbf{Virtual Machine (Vagrant)}: \textbf{Kernel Guest dedicato} isolato via hardware CPU (\textbf{Intel VT-x / AMD-V} + MMU \textbf{EPT/RVI} + driver paravirtualizzati \textbf{\texttt{virtio}}).
+    \item \textbf{Quando scegliere una VM}: Isolamento multi-tenant forte, test di moduli kernel / \texttt{sysctl} / \texttt{swapoff}, bootstrap cluster Kubernetes (\texttt{kubeadm}/\texttt{k3s}), test storage block (\texttt{LVM}/\texttt{Ceph}) o VRRP failover.
+    \item \textbf{KVM/\texttt{libvirt} vs VirtualBox}: Su Linux \texttt{vagrant-libvirt} usa KVM nel kernel, clona i dischi in $<1\text{ s}$ con snapshot CoW \texttt{.qcow2} e avvia le VM in parallelo.
+\end{itemize}
+\end{cbox}
+
+\begin{cbox}[vagcyan]{2. Comandi CLI Essenziali di Vagrant}
+\renewcommand{\arraystretch}{1.15}
+{\footnotesize
+\begin{tabular}{|p{3.0cm}|p{4.8cm}|}
+\hline
+\textbf{Comando} & \textbf{Effetto} \\
+\hline
+\texttt{vagrant validate} & Controlla errori di sintassi Ruby nel \texttt{Vagrantfile}. \\
+\hline
+\texttt{vagrant up [vm]} & Crea, avvia e provisiona la VM (o tutto il cluster). \\
+\hline
+\texttt{vagrant ssh [vm]} & Entra in SSH (usa \texttt{-c "cmd"} per comandi singoli). \\
+\hline
+\texttt{vagrant reload} & Riavvia la VM applicando modifiche del \texttt{Vagrantfile}. \\
+\hline
+\texttt{vagrant provision} & Riesegue solo Shell/Ansible a VM accesa. \\
+\hline
+\texttt{vagrant suspend/resume} & Congela la RAM su disco in 2s / Riprende subito. \\
+\hline
+\texttt{vagrant halt} & Spegnimento pulito OS (conserva il disco). \\
+\hline
+\texttt{vagrant destroy -f} & Elimina la VM e cancella i suoi dischi virtuali. \\
+\hline
+\texttt{vagrant global-status} & Mostra tutte le VM attive sull'intero PC! \\
+\hline
+\texttt{vagrant snapshot save/restore <n>} & ``Macchina del tempo'' prima di test rischiosi! \\
+\hline
+\end{tabular}
+}
+\end{cbox}
+
+\begin{cbox}[secgreen]{3. Networking Virtuale (Le 3 Modalit\`a)}
+\textbf{Regola di \texttt{eth0}}: La scheda \texttt{eth0} \`e \textbf{sempre NAT} (usata da \texttt{vagrant ssh} e per uscire su Internet). Non toccarla! Le tue reti sono \texttt{eth1}, \texttt{eth2}:
+\renewcommand{\arraystretch}{1.15}
+{\footnotesize
+\begin{tabular}{|p{2.2cm}|p{5.5cm}|}
+\hline
+\textbf{Modalit\`a} & \textbf{Visibilit\`a \& Uso Architetturale} \\
+\hline
+\texttt{forwarded\_port} & Mappa porta Host $\rightarrow$ Guest. Usa sempre \textbf{\texttt{host\_ip: "127.0.0.1"}} e \texttt{auto\_correct: true}. \\
+\hline
+\texttt{private\_network} (\emph{Host-Only}) & Switch L2 isolato (\texttt{192.168.56.x}) visibile solo a Host e alle VM del cluster. \textbf{Standard per cluster Multi-VM!} \\
+\hline
+\texttt{public\_network} (\emph{Bridged}) & La VM prende un IP dal router fisico sulla tua LAN Wi-Fi/Ethernet. \\
+\hline
+\end{tabular}
+}
+\end{cbox}
+
+\begin{cbox}[warnorange]{4. Performance I/O delle Synced Folders}
+\renewcommand{\arraystretch}{1.15}
+{\footnotesize
+\begin{tabular}{|p{1.9cm}|p{5.8cm}|}
+\hline
+\textbf{Driver} & \textbf{Performance \& Quando Usarlo} \\
+\hline
+\texttt{vboxsf} (Def) & Lento su $>5.000$ file (\texttt{node\_modules}). Solo per script/config. \\
+\hline
+\texttt{virtiofs}/\texttt{9p} & \textbf{Velocissimo su KVM/Linux} (memoria condivisa Hypervisor). \\
+\hline
+\texttt{nfs} & Alta velocit\`a bidirezionale (richiede \texttt{private\_network}). \\
+\hline
+\texttt{rsync} & \textbf{100\% I/O disco nativo VM} (copia Host $\rightarrow$ Guest). \\
+\hline
+\texttt{disabled:true} & \textbf{Obbligatorio su VM Database / Nodi Cluster} (i DB devono scrivere sul vero disco interno della VM!). \\
+\hline
+\end{tabular}
+}
+\end{cbox}
+
+\begin{cbox}[dangerred]{5. Provisioning Idempotente \& Golden Boxes}
+\textbf{Regole per Script Shell Idempotenti (\texttt{vagrant provision}):}
+\begin{itemize}\setlength\itemsep{0pt}
+    \item Inizia sempre con \texttt{set -euo pipefail} e \texttt{export DEBIAN\_FRONTEND=noninteractive}.
+    \item Usa \texttt{mkdir -p} e \texttt{grep -qF "riga" /file || echo "riga" >> /file}.
+    \item Controlla se un binario esiste (\texttt{command -v nginx}) prima di lanciare \texttt{apt-get install}.
+    \item Per setup complessi, usa \textbf{\texttt{ansible\_local}} (esegue il playbook YAML direttamente dentro la VM!).
+    \item \textbf{Golden Image Pattern}: Pre-installa i pacchetti pesanti una volta sola e crea una Box immutabile con \texttt{vagrant package --output golden.box} (o \textbf{HashiCorp Packer}) per ridurre \texttt{vagrant up} da 8 minuti a 15 secondi!
+\end{itemize}
+\end{cbox}
+
+\begin{cbox}[vagblue]{6. Template Ruby Multi-Machine Cluster}
+{\footnotesize\ttfamily
+Vagrant.configure("2") do |config|\\
+\hspace*{0.3cm}config.vm.box = "debian/bookworm64"\\
+\hspace*{0.3cm}(1..3).each do |i|\\
+\hspace*{0.6cm}config.vm.define "node-\#\{i\}" do |node|\\
+\hspace*{0.9cm}node.vm.hostname = "node-\#\{i\}"\\
+\hspace*{0.9cm}node.vm.network "private\_network",\\
+\hspace*{1.2cm}ip: "192.168.56.1\#\{i\}"\\
+\hspace*{0.6cm}end\\
+\hspace*{0.3cm}end\\
+end
+}
+\end{cbox}
+
+\end{multicols}
+\end{document}

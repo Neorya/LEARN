@@ -1,0 +1,179 @@
+\documentclass[11pt,a4paper]{report}
+
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage{lmodern}
+\usepackage[margin=2.2cm, headheight=15pt]{geometry}
+\usepackage{xcolor}
+\usepackage{tikz}
+\usetikzlibrary{arrows.meta, positioning, shapes.geometric, fit, backgrounds}
+\usepackage[most]{tcolorbox}
+\usepackage{listings}
+\usepackage{fancyhdr}
+\usepackage{hyperref}
+\usepackage{array}
+
+\definecolor{vagblue}{HTML}{1868F2}
+\definecolor{vagcyan}{HTML}{0284C7}
+\definecolor{darkblue}{HTML}{0F172A}
+\definecolor{slate}{HTML}{334155}
+\definecolor{lightbg}{HTML}{F8FAFC}
+\definecolor{warnorange}{HTML}{D97706}
+\definecolor{warnbg}{HTML}{FFFBEB}
+\definecolor{secgreen}{HTML}{059669}
+\definecolor{secbg}{HTML}{ECFDF5}
+
+\hypersetup{
+    colorlinks=true, linkcolor=vagblue, urlcolor=vagcyan,
+    pdftitle={Vagrant e Hypervisors per System Designer - Masterbook}
+}
+
+\pagestyle{fancy}
+\fancyhf{}
+\fancyhead[L]{\textcolor{slate}{\small\textbf{Vagrant \& Hardware Virtualization Masterbook}}}
+\fancyhead[R]{\textcolor{slate}{\small\nouppercase{\leftmark}}}
+\fancyfoot[C]{\textcolor{slate}{\small Pagina \thepage}}
+\renewcommand{\headrulewidth}{0.4pt}
+
+\newtcolorbox{sysdesign}[1]{
+    colback=lightbg, colframe=vagblue, fonttitle=\bfseries,
+    title={Lente del System Designer: #1}, arc=3pt, boxrule=0.8pt
+}
+\newtcolorbox{warningbox}[1]{
+    colback=warnbg, colframe=warnorange, fonttitle=\bfseries,
+    title={Attenzione / Performance Trade-off: #1}, arc=3pt, boxrule=0.8pt
+}
+\newtcolorbox{securitybox}[1]{
+    colback=secbg, colframe=secgreen, fonttitle=\bfseries,
+    title={Best Practice Architetturale: #1}, arc=3pt, boxrule=0.8pt
+}
+
+\lstset{
+    backgroundcolor=\color{lightbg}, basicstyle=\ttfamily\small\color{darkblue},
+    breaklines=true, frame=single, rulecolor=\color{vagblue!40},
+    keywordstyle=\bfseries\color{vagblue}, commentstyle=\itshape\color{slate!80},
+    showstringspaces=false, tabsize=2
+}
+
+\setlength{\parskip}{0.55em}
+\setlength{\parindent}{0pt}
+
+\begin{document}
+
+\begin{titlepage}
+    \pagecolor{darkblue}
+    \color{white}
+    \vspace*{1.5cm}
+    \begin{center}
+        {\large\texttt{CORSO DI INGEGNERIA DELLA VIRTUALIZZAZIONE HARDWARE}}\\[0.6cm]
+        \rule{\textwidth}{1.5pt}\\[0.8cm]
+        {\Huge\bfseries VAGRANT \& HYPERVISORS\\[0.3cm] PER SYSTEM DESIGNER}\\[0.6cm]
+        {\Large\textcolor{vagcyan}{Architettura KVM/QEMU/libvirt vs VirtualBox, Vagrantfile Ruby DSL,\\Networking L2/L3, Provisioning Idempotente \& Cluster Multi-Macchina}}\\[0.8cm]
+        \rule{\textwidth}{1.5pt}\\[1.5cm]
+
+        \begin{tikzpicture}[
+            node distance=0.8cm and 1.1cm,
+            box/.style={rectangle, rounded corners=4pt, draw=vagcyan, fill=slate!60!black, text=white, minimum width=3.5cm, minimum height=1.1cm, align=center, font=\small\bfseries},
+            hyp/.style={rectangle, rounded corners=4pt, draw=secgreen, fill=secgreen!25!black, text=white, minimum width=11.5cm, minimum height=1.2cm, align=center, font=\small\bfseries},
+            arr/.style={-{Stealth[length=2.5mm]}, thick, color=vagcyan}
+        ]
+            \node[box] (v1) {VM 1: Load Balancer\\{\footnotesize Guest Kernel Isolato}};
+            \node[box, right=1.0cm of v1] (v2) {VM 2..N: App / K8s Nodes\\{\footnotesize virtio-net + virtio-blk}};
+            \node[box, right=1.0cm of v2] (v3) {VM 3: Stateful DB\\{\footnotesize Disco .qcow2 Dedicato}};
+            \node[hyp, below=1.0cm of v2] (kvm) {Hypervisor Layer: Linux KVM (/dev/kvm VT-x/AMD-V) + QEMU + libvirt / VirtualBox};
+            \draw[arr] (v1.south) -- (v1.south |- kvm.north);
+            \draw[arr] (v2.south) -- (kvm.north);
+            \draw[arr] (v3.south) -- (v3.south |- kvm.north);
+        \end{tikzpicture}
+
+        \vfill
+        \begin{tcolorbox}[colback=slate!40!black, colframe=vagcyan, width=0.92\textwidth, arc=4pt]
+            \color{white}\small
+            \textbf{Struttura del Manuale:}
+            \begin{itemize}
+                \item \textbf{Cap. 0}: Comandi CLI di Vagrant, Ciclo di Vita delle VM e Gestione Snapshot.
+                \item \textbf{Cap. 1}: Hypervisor Internals: Tipo 1 vs Tipo 2, VT-x/AMD-V, EPT, \texttt{virtio} e KVM/\texttt{libvirt} vs VirtualBox.
+                \item \textbf{Cap. 2}: Ingegneria del \texttt{Vagrantfile} (Ruby DSL), Boxes e Performance I/O delle Synced Folders.
+                \item \textbf{Cap. 3}: Networking Virtuale: Il Ruolo di \texttt{eth0} (NAT), Host-Only Private Networks e Bridged.
+                \item \textbf{Cap. 4}: Provisioning Idempotente con Shell (\texttt{set -euo pipefail}), Ansible e Docker.
+                \item \textbf{Cap. 5}: Multi-Machine System Design, Golden Boxes (Packer) e Case Studies.
+            \end{itemize}
+        \end{tcolorbox}
+    \end{center}
+\end{titlepage}
+\nopagecolor
+\color{black}
+
+\tableofcontents
+\newpage
+
+\chapter*{Capitolo 0: Comandi CLI di Vagrant e Ciclo di Vita della VM}
+\addcontentsline{toc}{chapter}{Capitolo 0: Comandi CLI di Vagrant e Ciclo di Vita}
+\markboth{Capitolo 0: Comandi CLI di Vagrant}{Capitolo 0: Comandi CLI di Vagrant}
+
+\begin{center}
+\renewcommand{\arraystretch}{1.28}
+\begin{tabular}{|p{5.2cm}|p{10.0cm}|}
+\hline
+\textbf{Comando CLI} & \textbf{Comportamento Architetturale} \\
+\hline
+\texttt{vagrant up [--provider=libvirt]} & Clona la Box, configura l'Hypervisor, avvia il kernel Guest ed esegue i provisioner. \\
+\hline
+\texttt{vagrant ssh [nome\_vm]} & Apre una shell SSH dentro la VM usando il tunnel automatico su \texttt{eth0} NAT. \\
+\hline
+\texttt{vagrant status} / \texttt{global-status} & Mostra lo stato delle VM del progetto corrente / di tutte le VM Vagrant sull'Host. \\
+\hline
+\texttt{vagrant halt} & Esegue lo shutdown ACPI pulito del sistema operativo Guest (libera la RAM, conserva il disco). \\
+\hline
+\texttt{vagrant suspend} / \texttt{resume} & Congela lo stato esatto della RAM della VM su disco / Riprende istantaneamente. \\
+\hline
+\texttt{vagrant reload [--provision]} & Riavvia la VM applicando modifiche hardware/rete del \texttt{Vagrantfile}. \\
+\hline
+\texttt{vagrant provision} & Riesegue solo gli script di configurazione (Shell/Ansible) a VM accesa. \\
+\hline
+\texttt{vagrant snapshot save/restore <n>} & Salva / Ripristina in 3 secondi l'intero stato di disco e RAM della VM. \\
+\hline
+\texttt{vagrant destroy -f} & Elimina definitivamente la VM e i suoi dischi virtuali dall'Hypervisor. \\
+\hline
+\end{tabular}
+\end{center}
+
+\chapter{Hypervisor Internals: Tipo 1 vs Tipo 2, KVM/libvirt vs VirtualBox}
+
+\section{Come Funziona la Virtualizzazione Hardware (VT-x/AMD-V, EPT, \texttt{virtio})}
+A differenza di un container (che condivide il kernel dell'Host), una Macchina Virtuale esegue un \textbf{Kernel Guest completo e indipendente}. Le prestazioni quasi native ($\sim 98\%$) sono garantite da:
+\begin{enumerate}
+    \item \textbf{Intel VT-x / AMD-V}: Divide l'esecuzione CPU in \texttt{VMX Root} (Hypervisor) e \texttt{VMX Non-Root} (dove il Kernel Guest esegue direttamente sulla CPU fisica nel proprio \texttt{Ring 0} senza traduzione software!).
+    \item \textbf{EPT / RVI (SLAT)}: Traduzione hardware nella MMU degli indirizzi di memoria Guest $\rightarrow$ Host.
+    \item \textbf{Paravirtualizzazione \texttt{virtio} (\texttt{virtio-net}, \texttt{virtio-blk})}: Il Kernel Guest non usa l'emulazione lenta di hardware legacy, ma code in memoria condivisa (\texttt{virtqueue}/\texttt{vhost}) con l'Hypervisor.
+\end{enumerate}
+
+\begin{sysdesign}{Perch\'e su Linux il Provider \texttt{vagrant-libvirt} (KVM) batte VirtualBox}
+\textbf{KVM} trasforma il kernel Linux in un Hypervisor di Tipo 1: supporta l'avvio parallelo di pi\`u VM contemporaneamente, clona i dischi base in $<1\text{ s}$ tramite snapshot Copy-on-Write \texttt{.qcow2} e offre I/O su cartelle condivise ad altissima velocit\`a tramite \textbf{\texttt{virtiofs}}.
+\end{sysdesign}
+
+\chapter{Ingegneria del \texttt{Vagrantfile} e Performance delle Synced Folders}
+
+\begin{warningbox}{Il Collo di Bottiglia I/O di \texttt{/vagrant} e Come Risolverlo}
+Il driver di default delle cartelle condivise (\texttt{vboxsf}) soffre di grave latenza quando il progetto contiene migliaia di piccoli file (\texttt{node\_modules}, \texttt{vendor/}, \texttt{.venv}).
+\begin{itemize}
+    \item \textbf{Soluzione 1 (KVM)}: Usa \texttt{type: "virtiofs"} o \texttt{type: "9p"}.
+    \item \textbf{Soluzione 2 (Cross-platform)}: Usa \texttt{type: "nfs"} oppure \texttt{type: "rsync"} (che copia i file sul vero disco \texttt{ext4} interno della VM!).
+    \item \textbf{Regola Assoluta}: Non salvare \textbf{MAI} i file dati di un database (\texttt{PGDATA}) dentro una Synced Folder \texttt{/vagrant}; tienili sempre sul disco virtuale nativo della VM!
+\end{itemize}
+\end{warningbox}
+
+\chapter{Networking Virtuale, Provisioning Idempotente e Multi-Machine Design}
+
+\section{La Regola di \texttt{eth0} (NAT) e le Topologie Multi-Scheda}
+In ogni VM Vagrant, \textbf{\texttt{eth0} \`e sempre una scheda NAT} (necessaria per \texttt{vagrant ssh} e per uscire su Internet). Le reti che aggiungi nel \texttt{Vagrantfile} diventano \textbf{\texttt{eth1}, \texttt{eth2}}:
+\begin{itemize}
+    \item \textbf{\texttt{forwarded\_port}}: Mappa una porta dell'Host verso la VM. Specifica sempre \texttt{host\_ip: "127.0.0.1"} per non esporre la porta sulla rete Wi-Fi pubblica!
+    \item \textbf{\texttt{private\_network} (Host-Only)}: Crea uno switch L2 privato (es. \texttt{192.168.56.0/24}) visibile solo all'Host e alle altre VM del cluster. \textbf{\`E lo standard per far comunicare Load Balancer, App Nodes e Database}.
+    \item \textbf{\texttt{public\_network} (Bridged)}: Collega la VM direttamente alla LAN fisica aziendale/domestica.
+\end{itemize}
+
+\section{Il Principio dell'Idempotenza nel Provisioning}
+Ogni script di provisioning (\texttt{shell} o \texttt{ansible\_local}) deve poter essere rieseguito $N$ volte con \texttt{vagrant provision} senza mai fallire o duplicare righe in \texttt{/etc/hosts}: usa \texttt{set -euo pipefail}, \texttt{mkdir -p}, \texttt{grep -qF ... || echo ...} o moduli dichiarativi \textbf{Ansible}.
+
+\end{document}

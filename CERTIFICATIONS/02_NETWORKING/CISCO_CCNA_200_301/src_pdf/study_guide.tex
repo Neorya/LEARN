@@ -1,0 +1,234 @@
+\documentclass[11pt,a4paper]{article}
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage{lmodern}
+\usepackage[margin=2cm]{geometry}
+\usepackage{xcolor}
+\usepackage{tcolorbox}
+\usepackage{fancyhdr}
+\usepackage{hyperref}
+\usepackage{array}
+\usepackage{listings}
+
+\definecolor{ciscoblue}{RGB}{0, 94, 155}
+\definecolor{ciscodark}{RGB}{18, 42, 66}
+\definecolor{ciscobg}{RGB}{240, 246, 252}
+\definecolor{codebg}{RGB}{245, 245, 245}
+
+\hypersetup{
+    colorlinks=true,
+    linkcolor=ciscoblue,
+    urlcolor=ciscoblue,
+    pdftitle={Cisco CCNA 200-301 Study Guide},
+    pdfauthor={Antigravity Networking Academy}
+}
+
+\pagestyle{fancy}
+\fancyhf{}
+\fancyhead[L]{\textcolor{ciscodark}{\textbf{Cisco CCNA 200-301 — Guida Completa di Studio}}}
+\fancyhead[R]{\textcolor{ciscoblue}{Certificazione Ufficiale}}
+\fancyfoot[C]{\thepage}
+\renewcommand{\headrulewidth}{0.5pt}
+
+\lstset{
+    backgroundcolor=\color{codebg},
+    basicstyle=\ttfamily\small,
+    breaklines=true,
+    frame=single,
+    rulecolor=\color{ciscoblue!40},
+    columns=fullflexible
+}
+
+\newtcolorbox{exambox}[1]{
+    colback=ciscobg,
+    colframe=ciscoblue,
+    fonttitle=\bfseries,
+    title=#1
+}
+
+\title{\vspace{-1cm}\textcolor{ciscodark}{\Huge\textbf{Cisco CCNA 200-301}}\\[0.3cm]
+\textcolor{ciscoblue}{\Large Guida Completa e Autosufficiente per l'Esame}\\[0.2cm]
+\normalsize Tutti i 6 Domini Ufficiali, Formule di Subnetting, CLI Cisco IOS e Riassunti Rapidi}
+\author{Percorso di Certificazione Networking — Edizione Italiana}
+\date{Versione CCNA 200-301 v1.1}
+
+\begin{document}
+\maketitle
+\tableofcontents
+\vspace{0.5cm}
+
+\begin{exambox}{Blueprint Ufficiale d'Esame — CCNA 200-301}
+\textbf{Codice:} 200-301 \quad|\quad \textbf{Durata:} 120 minuti \quad|\quad \textbf{Domande:} 100--120 (incl. Lab CLI) \quad|\quad \textbf{Passing Score:} $\sim$825/1000\\[0.2cm]
+\textbf{Domini:} 1. Network Fundamentals (20\%) $\cdot$ 2. Network Access (20\%) $\cdot$ 3. IP Connectivity (25\%) $\cdot$ 4. IP Services (10\%) $\cdot$ 5. Security Fundamentals (15\%) $\cdot$ 6. Automation \& Programmability (10\%).
+\end{exambox}
+
+\section{Dominio 1: Network Fundamentals (20\%)}
+
+\subsection{Modello OSI, TCP/IP e Incapsulamento}
+\begin{center}
+\begin{tabular}{|c|l|l|l|}
+\hline
+\textbf{L} & \textbf{Livello OSI} & \textbf{PDU} & \textbf{Protocolli / Dispositivi Chiave} \\
+\hline
+7--5 & Application / Pres. / Sess. & Data & HTTP/S, DNS, DHCP, SSH, SNMP, TLS \\
+4 & Transport & Segment / Datagram & TCP (affidabile, 3-way handshake), UDP (best-effort) \\
+3 & Network & Packet & Router, Switch L3; IPv4, IPv6, ICMP, OSPF, IPsec \\
+2 & Data Link & Frame & Switch L2, NIC; Ethernet 802.3, 802.1Q, Wi-Fi, ARP \\
+1 & Physical & Bits & Cavi rame/fibra, Hub, Transceiver SFP \\
+\hline
+\end{tabular}
+\end{center}
+
+\textbf{Regola d'oro del routing hop-by-hop:} Attraverso i router (senza NAT), gli indirizzi \textbf{IP sorgente e destinazione restano invariati}, mentre gli indirizzi \textbf{MAC sorgente e destinazione cambiano a ogni hop Layer 3} (e il TTL viene decrementato di 1).
+
+\subsection{Architetture, Cablaggi e PoE}
+\begin{itemize}
+    \item \textbf{3-Tier:} Access (endpoint, PoE), Distribution (confine L2/L3, ACL, FHRP), Core (backbone veloce, nessuna ACL).
+    \item \textbf{Spine-Leaf (Data Center):} Ogni Leaf connesso a ogni Spine; latenza costante a 2 hop, ottimizzato per traffico East-West.
+    \item \textbf{Fibra Ottica:} \textbf{MMF} (50 $\mu$m, LED/VCSEL, guaina acqua OM3/OM4, fino a 300--550m); \textbf{SMF} (9 $\mu$m, Laser, guaina gialla, 10--80+ km).
+    \item \textbf{PoE:} 802.3af (15.4W), 802.3at PoE+ (30W), 802.3bt Type 3 UPoE (60W), Type 4 UPoE+ (90--100W).
+    \item \textbf{Late Collisions / CRC Errors:} Sintomo tipico di \textbf{Duplex Mismatch} (un lato fisso Full, l'altro Auto ripiegato su Half).
+\end{itemize}
+
+\subsection{Subnetting IPv4 (Magic Number), VLSM e Summarization}
+\begin{center}
+\begin{tabular}{|c|l|c|c||c|l|c|c|}
+\hline
+\textbf{CIDR} & \textbf{Mask} & \textbf{Magic} & \textbf{Host} & \textbf{CIDR} & \textbf{Mask} & \textbf{Magic} & \textbf{Host} \\
+\hline
+/24 & 255.255.255.0 & 256 & 254 & /28 & 255.255.255.240 & 16 & 14 \\
+/25 & 255.255.255.128 & 128 & 126 & /29 & 255.255.255.248 & 8 & 6 \\
+/26 & 255.255.255.192 & 64 & 62 & /30 & 255.255.255.252 & 4 & 2 \\
+/27 & 255.255.255.224 & 32 & 30 & /32 & 255.255.255.255 & 1 & 1 \\
+\hline
+\end{tabular}
+\end{center}
+\textbf{Metodo Magic Number:} $\mathrm{Magic} = 256 - \mathrm{Ottetto\ Mask}$. Trova il multiplo del Magic Number $\le$ ottetto IP per ottenere il Network ID; sottrai 1 dalla subnet successiva per il Broadcast.\\
+\textbf{VLSM:} Ordina sempre le sottoreti richieste dalla \textbf{piu grande alla piu piccola}.\\
+\textbf{IPv6:} 128 bit, nessun Broadcast (sostituito da Multicast). Global Unicast \texttt{2000::/3}, Unique Local \texttt{fc00::/7}, Link-Local \texttt{fe80::/10}, All-Nodes \texttt{ff02::1}, All-Routers \texttt{ff02::2}. \textbf{NDP} (NS/NA/RS/RA) sostituisce ARP e abilita \textbf{SLAAC}. \textbf{EUI-64:} inserisci \texttt{FFFE} al centro del MAC e inverti il 7\textdegree{} bit del primo byte.
+
+\section{Dominio 2: Network Access (20\%)}
+\begin{itemize}
+    \item \textbf{VLAN \& 802.1Q:} Il tag 802.1Q aggiunge 4 byte (12 bit VLAN ID). La \textbf{Native VLAN} (default 1, best practice cambiarla) viaggia \textit{untagged} sul trunk e deve coincidere su entrambi i lati.
+    \item \textbf{DTP:} \texttt{auto} + \texttt{auto} = Access! Usa sempre \texttt{switchport mode trunk} + \texttt{switchport nonegotiate}.
+    \item \textbf{Inter-VLAN Routing:} Router-on-a-Stick (subinterface \texttt{encapsulation dot1Q <id>}) oppure Switch Layer 3 con \texttt{ip routing} e SVI (\texttt{interface vlan <id>}).
+    \item \textbf{EtherChannel:} \textbf{LACP} (802.3ad: \texttt{active/passive}), \textbf{PAgP} (Cisco: \texttt{desirable/auto}), \textbf{Static} (\texttt{on/on}). Almeno un lato deve essere attivo/desirable. Verifica: \texttt{show etherchannel summary} (\texttt{SU}, \texttt{P}).
+    \item \textbf{STP 802.1D vs RSTP 802.1w:} Root Bridge = \textbf{BID piu basso} (Priority multiplo di 4096 + VLAN + MAC). Costi: 100M=19, 1G=4, 10G=2. RSTP converge in 1--2s con 3 stati (\textbf{Discarding, Learning, Forwarding}). \textbf{PortFast + BPDU Guard} sulle porte access: se arriva un BPDU, la porta va in \texttt{err-disabled}.
+    \item \textbf{Wireless \& CAPWAP:} Canali 2.4 GHz non sovrapposti: \textbf{1, 6, 11}. Tunnel \textbf{CAPWAP}: UDP \textbf{5246} (Control, DTLS) e UDP \textbf{5247} (Data). AP Lightweight = porta switch \textbf{Access}; WLC = porta switch \textbf{Trunk}.
+\end{itemize}
+
+\section{Dominio 3: IP Connectivity (25\%)}
+\begin{exambox}{Gerarchia Assoluta di Selezione Rotta}
+1. \textbf{Longest Prefix Match} (prefisso piu lungo vince SEMPRE, prima di AD e metrica!)\\
+2. \textbf{Administrative Distance (AD)} piu bassa: Connected (0), Static (1), eBGP (20), EIGRP (90), \textbf{OSPF (110)}, IS-IS (115), RIP (120), iBGP (200).\\
+3. \textbf{Metrica} piu bassa (a parita di protocollo; se uguale, ECMP load balancing).
+\end{exambox}
+
+\subsection{OSPFv2 Single-Area (Protocollo IP 89)}
+\begin{itemize}
+    \item \textbf{Router ID:} 1) Manuale \texttt{router-id}; 2) IP Loopback piu alto; 3) IP interfaccia fisica attiva piu alto.
+    \item \textbf{7 Stati:} Down $\rightarrow$ Init $\rightarrow$ \textbf{2-Way} (elezione DR/BDR; DROTHER restano in 2-Way) $\rightarrow$ \textbf{ExStart} (blocco tipico per MTU Mismatch) $\rightarrow$ Exchange $\rightarrow$ Loading $\rightarrow$ \textbf{Full}.
+    \item \textbf{DR/BDR:} Vince \textbf{Priority piu alta} (default 1; 0 = mai DR), poi RID piu alto. \textbf{Non e preemptive}.
+    \item \textbf{Costo:} $\mathrm{Reference\ BW\ (100\ Mbps)} / \mathrm{Interface\ BW}$. Aumentare con \texttt{auto-cost reference-bandwidth 10000}.
+    \item \textbf{Multicast:} \texttt{224.0.0.5} (All OSPF Routers), \texttt{224.0.0.6} (DR/BDR).
+\end{itemize}
+
+\begin{lstlisting}
+router ospf 1
+ router-id 1.1.1.1
+ auto-cost reference-bandwidth 10000
+ passive-interface GigabitEthernet0/1
+ network 10.0.12.0 0.0.0.3 area 0
+ default-information originate
+\end{lstlisting}
+
+\subsection{FHRP: HSRP, VRRP, GLBP}
+\begin{itemize}
+    \item \textbf{HSRP (Cisco):} Ruoli Active/Standby, priority default 100, preemption \textbf{OFF} di default (\texttt{standby 10 preempt}).
+    \item \textbf{VRRP (Standard IETF):} Ruoli Master/Backup, multicast \texttt{224.0.0.18}, preemption \textbf{ON} di default.
+    \item \textbf{GLBP (Cisco):} Load balancing nativo con 1 AVG e fino a 4 AVF.
+\end{itemize}
+
+\section{Dominio 4: IP Services (10\%)}
+\begin{itemize}
+    \item \textbf{NAT/PAT:} Inside Local (IP privato), Inside Global (IP pubblico). PAT/Overload mappa molti host su 1 IP pubblico usando le porte sorgente: \texttt{ip nat inside source list 1 interface G0/1 overload}.
+    \item \textbf{DHCP (UDP 67/68):} Processo \textbf{DORA} (Discover, Offer, Request, Ack). Per server DHCP in altra VLAN usare \texttt{ip helper-address <IP\_SERVER>} sull'interfaccia gateway verso i client.
+    \item \textbf{NTP (UDP 123):} Stratum 0 (atomico) $\rightarrow$ Stratum 1..15 (16 = non sincronizzato).
+    \item \textbf{SNMP (UDP 161/162):} SNMPv3 \textbf{authPriv} (autenticazione SHA + cifratura AES). Trap = non confermato; Inform = confermato con ACK.
+    \item \textbf{Syslog (UDP 514):} Livelli 0 (Emergencies), 1 (Alerts), 2 (Critical), 3 (Errors), 4 (Warnings), 5 (Notifications), 6 (Informational), 7 (Debugging). \texttt{logging trap N} invia i livelli da \textbf{0 fino a N}.
+    \item \textbf{QoS:} VoIP = \textbf{DSCP EF (46)}, \textbf{CoS 5}, coda \textbf{LLQ}. \textbf{Policing} scarta/rimarca; \textbf{Shaping} bufferizza (solo egress).
+\end{itemize}
+
+\section{Dominio 5: Security Fundamentals (15\%)}
+\begin{itemize}
+    \item \textbf{AAA:} \textbf{TACACS+} (Cisco, TCP 49, cifra tutto, separa AAA, ideale per Device Admin CLI) vs \textbf{RADIUS} (IETF, UDP 1812/1813, cifra solo password, ideale per 802.1X e Network Access).
+    \item \textbf{ACL \& Wildcard:} $\mathrm{Wildcard} = 255.255.255.255 - \mathrm{Mask}$. Valutazione Top-Down con \textbf{Implicit Deny Any} finale. \textbf{Standard ACL (1--99)} filtra solo IP sorgente $\rightarrow$ vicino alla \textbf{Destinazione}. \textbf{Extended ACL (100--199)} filtra L3/L4 $\rightarrow$ vicino alla \textbf{Sorgente}.
+    \item \textbf{Port Security:} \texttt{Protect} (scarta), \texttt{Restrict} (scarta + syslog + contatore), \texttt{Shutdown} (default, \texttt{err-disabled}).
+    \item \textbf{DHCP Snooping + DAI:} Porte Trusted solo verso server DHCP e uplink; costruisce la Binding Table usata da \textbf{Dynamic ARP Inspection (DAI)} per bloccare ARP Spoofing / MitM.
+    \item \textbf{Wireless Security:} \textbf{WPA2} (AES-CCMP), \textbf{WPA3 Personal} (\textbf{SAE} anti-dizionario offline + PMF obbligatorio), \textbf{WPA3 Enterprise} (802.1X/EAP + RADIUS, 192-bit).
+\end{itemize}
+
+\section{Dominio 6: Automation and Programmability (10\%)}
+\begin{itemize}
+    \item \textbf{SDN:} Separa il \textbf{Control Plane} (centralizzato nel Controller, es. Cisco Catalyst Center) dal \textbf{Data Plane}. \textbf{NBI} = REST/JSON verso app; \textbf{SBI} = OpenFlow, NETCONF, RESTCONF, OpFlex verso i dispositivi.
+    \item \textbf{REST API:} \texttt{GET} (Read), \texttt{POST} (Create), \texttt{PUT} (Replace), \texttt{PATCH} (Partial Update), \texttt{DELETE}. Codici HTTP: 200 OK, 201 Created, 400 Bad Request, 401 Unauthorized, 403 Forbidden, 404 Not Found, 500 Server Error.
+    \item \textbf{Configuration Management:}
+\end{itemize}
+
+\begin{center}
+\begin{tabular}{|l|c|c|l|l|}
+\hline
+\textbf{Strumento} & \textbf{Agent} & \textbf{Modello} & \textbf{Protocollo} & \textbf{Linguaggio} \\
+\hline
+\textbf{Ansible} & Agentless & Push & SSH / NETCONF & YAML (Playbook) \\
+\textbf{Puppet} & Agent & Pull & TCP 8140 & Puppet DSL (Manifest) \\
+\textbf{Chef} & Agent & Pull & HTTPS/REST & Ruby (Cookbook) \\
+\textbf{Terraform} & Agentless & Push & API Provider & HCL (IaC) \\
+\hline
+\end{tabular}
+\end{center}
+
+\section{Deep Dive Tecnico, Matrici Decisionali e Trappole d'Esame}
+
+\subsection{Ordine di Operazioni Cisco IOS: NAT vs Routing vs ACL}
+\begin{exambox}{Regola Critica: Interazione tra ACL e NAT}
+\textbf{Inside $\rightarrow$ Outside:} \texttt{Input ACL} (vede IP \textbf{privato}) $\rightarrow$ \texttt{Routing} $\rightarrow$ \textbf{NAT} $\rightarrow$ \texttt{Output ACL} (vede IP \textbf{pubblico}!).\\
+\textbf{Outside $\rightarrow$ Inside:} \texttt{Input ACL} (vede IP \textbf{pubblico}) $\rightarrow$ \textbf{NAT} $\rightarrow$ \texttt{Routing} $\rightarrow$ \texttt{Output ACL} (vede IP \textbf{privato}!).\\[0.15cm]
+\textit{Conseguenza pratica:} Applica sempre le Extended ACL che filtrano la LAN in ingresso (\texttt{in}) sull'interfaccia \texttt{inside}, mai in uscita (\texttt{out}) sulla WAN!
+\end{exambox}
+
+\subsection{Matrice di Troubleshooting Rapido: Interfacce, OSPF ed EtherChannel}
+\begin{center}
+\small
+\begin{tabular}{|p{3.8cm}|p{3.6cm}|p{7.6cm}|}
+\hline
+\textbf{Sintomo / Output CLI} & \textbf{Causa Probabile} & \textbf{Verifica e Soluzione Cisco IOS} \\
+\hline
+\texttt{up / down} & Problema Layer 2 & Verifica incapsulamento, keepalive o \texttt{err-disabled} (\texttt{show interfaces status}). \\
+\hline
+OSPF bloccato \texttt{EXSTART} & \textbf{MTU Mismatch} & Controlla \texttt{show int | inc MTU}; uniforma \texttt{ip mtu 1500} o \texttt{ip ospf mtu-ignore}. \\
+\hline
+OSPF \texttt{FULL} ma 0 rotte & \textbf{Network Type Mismatch} & Un lato \texttt{point-to-point}, l'altro \texttt{broadcast}: uniforma su entrambi. \\
+\hline
+OSPF \texttt{2-Way} permanente & Normale tra DROTHER & Normale su Ethernet; se tutti hanno \texttt{priority 0}, alza priorita su almeno 1 router. \\
+\hline
+EtherChannel \texttt{Po1(SD)}, \texttt{(I)} & Mismatch LACP/PAgP & Verifica \texttt{active+active/passive} (no \texttt{passive+passive}, no \texttt{active+on}) e parametri trunk identici. \\
+\hline
+DAI scarta server statico & Assente in DHCP Binding & Crea \texttt{arp access-list} statica + \texttt{ip arp inspection filter <ACL> vlan <ID>}. \\
+\hline
+\end{tabular}
+\end{center}
+
+\subsection{Top 8 Trappole d'Esame (Exam Traps) e Checklist PBQ}
+\begin{itemize}
+    \item \textbf{Allowed VLAN Overwrite:} \texttt{switchport trunk allowed vlan 30} \textbf{sovrascrive} tutte le VLAN esistenti! Usa sempre la keyword \texttt{add} (\texttt{switchport trunk allowed vlan add 30}).
+    \item \textbf{HSRP Preemption + Tracking:} Se R1 (Active) perde l'uplink e la sua priorita scende sotto quella di R2, \textbf{R2 NON diventa Active} se su R2 manca \texttt{standby <grp> preempt}!
+    \item \textbf{OSPF \texttt{default-information originate}:} Non annuncia \texttt{0.0.0.0/0} se il router non possiede gia una default route in tabella, a meno di aggiungere \texttt{always}.
+    \item \textbf{IPv6 Static Route con Link-Local:} Devi obbligatoriamente abilitare \texttt{ipv6 unicast-routing} e specificare prima l'interfaccia di uscita: \texttt{ipv6 route 2001:db8:2::/64 G0/0 fe80::2}.
+    \item \textbf{DHCP Snooping Option 82:} Su switch Access disabilita l'inserimento Option 82 con \texttt{no ip dhcp snooping information option} se il router/server DHCP non la gestisce.
+    \item \textbf{NETCONF vs RESTCONF:} NETCONF usa \textbf{SSH TCP 830} + \textbf{XML}; RESTCONF usa \textbf{HTTPS TCP 443} + \textbf{JSON/XML}. Entrambi usano modelli dati \textbf{YANG}.
+    \item \textbf{CCNA v1.1 AI/ML (AIOps):} Predictive AI/ML in Cisco Catalyst Center Assurance rileva anomalie confrontando la telemetria live con baseline storiche; GenAI assiste nel troubleshooting e generazione config (sempre con validazione umana).
+    \item \textbf{PBQ Survival Rule:} Al termine di ogni laboratorio CLI all'esame, verifica con \texttt{show} ed esegui sempre \texttt{copy running-config startup-config} (\texttt{wr}) prima di passare alla domanda successiva!
+\end{itemize}
+
+\end{document}

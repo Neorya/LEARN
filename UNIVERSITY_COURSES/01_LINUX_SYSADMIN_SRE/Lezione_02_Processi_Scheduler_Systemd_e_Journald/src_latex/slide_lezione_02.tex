@@ -1,0 +1,134 @@
+\documentclass[aspectratio=169,11pt]{beamer}
+\usetheme{Madrid}
+\usepackage[utf8]{inputenc}\usepackage[T1]{fontenc}\usepackage[italian]{babel}
+\usepackage{lmodern}\usepackage{booktabs}\usepackage{xcolor}\usepackage{listings}
+
+\definecolor{navy}{HTML}{0F172A}\definecolor{academicblue}{HTML}{1D4ED8}
+\definecolor{tealaccent}{HTML}{0F766E}\definecolor{warmorange}{HTML}{C2410C}\definecolor{softbg}{HTML}{F1F5F9}
+\setbeamercolor{palette primary}{bg=navy,fg=white}\setbeamercolor{palette secondary}{bg=academicblue,fg=white}
+\setbeamercolor{palette tertiary}{bg=tealaccent,fg=white}\setbeamercolor{structure}{fg=academicblue}
+\setbeamercolor{frametitle}{bg=navy,fg=white}\setbeamercolor{title}{bg=navy,fg=white}
+\setbeamercolor{block title}{bg=academicblue,fg=white}\setbeamercolor{block body}{bg=softbg,fg=black}
+\setbeamercolor{block title example}{bg=tealaccent,fg=white}\setbeamercolor{block title alerted}{bg=warmorange,fg=white}
+\setbeamertemplate{navigation symbols}{}
+\lstset{basicstyle=\ttfamily\footnotesize, backgroundcolor=\color{softbg}, frame=single, rulecolor=\color{navy!25}, breaklines=true}
+
+\title[Linux SysAdmin --- Lez. 02]{Lezione 02: Processi, Scheduler, \texttt{systemd} \& \texttt{journald}}
+\subtitle{Corso Universitario di Sistemi Operativi \& Amministrazione Linux / SRE}
+\author[Accademia LEARN]{Cattedra di Sistemi Operativi \& Ingegneria delle Infrastrutture}
+\institute[LEARN]{Allineata a \texttt{06\_LINUX\_SYSADMIN (Mod. 01)} $\bullet$ \texttt{RHCSA} $\bullet$ \emph{OSTEP}}
+\date{Anno Accademico 2026/2027}
+
+\begin{document}
+\begin{frame}\titlepage\end{frame}
+
+\begin{frame}{1. \texttt{task\_struct}, \texttt{clone()}, Copy-on-Write \& Thread}
+    \begin{itemize}
+        \item In Linux processi e thread sono entrambi \textbf{\texttt{struct task\_struct}} creati da \texttt{clone()}.
+        \item \textbf{Copy-on-Write (CoW):} \texttt{fork()} duplica solo le Page Table in RO; la pagina fisica da 4 KB viene copiata solo alla prima scrittura.
+        \item \textbf{Thread (LWP):} condividono memoria (\texttt{CLONE\_VM}), FD (\texttt{CLONE\_FILES}) e \textbf{\texttt{TGID}} (= PID visibile).
+        \item \textbf{Sessions (\texttt{SID}) \& \texttt{SIGHUP}:} chiudere SSH manda \texttt{SIGHUP} ai job della shell $\to$ in produzione usa \textbf{sempre \texttt{systemd}}, mai \texttt{nohup}!
+    \end{itemize}
+\end{frame}
+
+\begin{frame}{2. Stati dei Processi (\texttt{STAT}) \& Emergenze Reali}
+    \footnotesize
+    \begin{tabular}{clp{8.0cm}}
+        \toprule
+        \textbf{STAT} & \textbf{Nome} & \textbf{Significato Kernel \& Azione} \\
+        \midrule
+        \texttt{R} & Runnable & Su CPU o in run queue. Se \texttt{r > nproc} $\to$ saturazione CPU. \\
+        \texttt{S} & Interruptible & In attesa di eventi (socket/timer): normale per 95\% dei demoni. \\
+        \textbf{\texttt{D}} & \textbf{Uninterruptible} & \textbf{Allarme!} I/O kernel/NFS bloccato. \texttt{kill -9} inutile $\to$ \texttt{cat /proc/<PID>/stack}. \\
+        \textbf{\texttt{Z}} & \textbf{Zombie} & Gi\`a morto, attende \texttt{waitpid()} del padre. \texttt{kill -9} inutile $\to$ riavvia \texttt{PPID}. \\
+        \texttt{T} & Stopped & Sospeso da \texttt{SIGSTOP}/\texttt{Ctrl+Z} $\to$ riprendi con \texttt{kill -CONT}. \\
+        \bottomrule
+    \end{tabular}
+\end{frame}
+
+\begin{frame}{3. Scheduler CFS/EEVDF, Context Switch, Affinity \& NUMA}
+    \begin{columns}[T]
+        \begin{column}{0.49\textwidth}
+            \begin{block}{Scheduler \& Priorit\`a}
+                \begin{itemize}
+                    \item \textbf{CFS / EEVDF (6.6+):} \texttt{vruntime} pesato da \texttt{nice} (\texttt{-20} max $\to$ \texttt{+19} min).
+                    \item \texttt{pidstat -w 1}: \texttt{nvcswch/s} alti = contesa CPU!
+                    \item \texttt{nice -n 19 ionice -c 3} per backup senza impatto.
+                \end{itemize}
+            \end{block}
+        \end{column}
+        \begin{column}{0.47\textwidth}
+            \begin{exampleblock}{CPU Pinning \& NUMA}
+                \begin{itemize}
+                    \item \texttt{taskset -cp 0-3 <PID>}: riduce cache miss L1/L2.
+                    \item \texttt{numactl --cpunodebind=0 --membind=0}: evita latenza cross-socket su server multi-CPU.
+                \end{itemize}
+            \end{exampleblock}
+        \end{column}
+    \end{columns}
+\end{frame}
+
+\begin{frame}[fragile]{4. Radiografia \texttt{/proc/<PID>/}, \texttt{lsof} e \texttt{strace}}
+    \begin{lstlisting}[language=bash]
+ls -l /proc/<PID>/exe                 # '(deleted)' = upgrade non riavviato o malware fileless!
+sudo cat /proc/<PID>/stack            # Stack kernel esatto (oro per processi in stato D!)
+cat /proc/<PID>/limits                # Limite reale Max open files (LimitNOFILE)
+sudo lsof +L1                         # File cancellati ma ancora aperti!
+strace -f -Z -e trace=file /bin/app   # Mostra SOLO syscall fallite (-Z)!
+    \end{lstlisting}
+    \begin{alertblock}{Attenzione a \texttt{strace} in Produzione}
+        \texttt{ptrace} rallenta il processo di 10$\times$--50$\times$. Usa per pochi secondi o passa a \textbf{eBPF (\texttt{opensnoop}/\texttt{bpftrace})}.
+    \end{alertblock}
+\end{frame}
+
+\begin{frame}{5. Segnali POSIX: Uso Corretto da SysAdmin}
+    \begin{itemize}
+        \item \textbf{\texttt{SIGTERM} (15, default):} shutdown pulito (usa SEMPRE questo per primo!).
+        \item \textbf{\texttt{SIGHUP} (1):} ricarica configurazione a caldo senza downtime (\texttt{nginx}, \texttt{sshd}).
+        \item \textbf{\texttt{SIGUSR1} (10):} riapertura file di log dopo \texttt{logrotate} (es. Nginx).
+        \item \textbf{\texttt{SIGSTOP} (19) / \texttt{SIGCONT} (18):} congela / riprende un job che satura CPU/IO senza ucciderlo.
+        \item \textbf{\texttt{SIGKILL} (9):} non intercettabile $\to$ ultima spiaggia (rischio corruzione dati!).
+    \end{itemize}
+\end{frame}
+
+\begin{frame}{6. \texttt{systemd}: Dipendenze, Drop-In, Socket Activation \& Watchdog}
+    \begin{block}{Regole Fondamentali}
+        \begin{itemize}
+            \item \textbf{\texttt{After=}} controlla solo l'\textbf{ordine}; \textbf{\texttt{Wants=}/\texttt{Requires=}/\texttt{BindsTo=}} controllano la \textbf{dipendenza}.
+            \item Mai editare \texttt{/usr/lib/systemd/system/}: usa sempre \textbf{\texttt{sudo systemctl edit <svc>}} (drop-in override).
+            \item \textbf{\texttt{Type=notify}} + \texttt{WatchdogSec=30s}: rileva e riavvia automaticamente processi in deadlock.
+            \item \textbf{Socket Activation (\texttt{.socket})} \& \textbf{Template (\texttt{worker@.service})}: zero-downtime restart e istanze \texttt{\%i}.
+        \end{itemize}
+    \end{block}
+\end{frame}
+
+\begin{frame}[fragile]{7. Sandboxing Nativo di \texttt{systemd} (\texttt{systemd-analyze security})}
+    \begin{lstlisting}
+[Service]
+User=appuser
+Restart=on-failure
+MemoryHigh=400M
+MemoryMax=512M
+TasksMax=256
+NoNewPrivileges=true
+ProtectSystem=strict
+ReadWritePaths=/var/lib/myapp
+PrivateTmp=true
+MemoryDenyWriteExecute=true
+SystemCallFilter=@system-service
+    \end{lstlisting}
+\end{frame}
+
+\begin{frame}[fragile]{8. \texttt{journalctl} \& \texttt{systemd.timer} (Addio a \texttt{cron})}
+    \begin{lstlisting}[language=bash]
+journalctl -u nginx -f -n 50                  # Log live del servizio
+journalctl -k -b -1 -p err                    # Errori kernel del boot PRECEDENTE (crash!)
+sudo journalctl --vacuum-size=500M            # Pulizia disco journald
+systemctl list-timers --all                   # Timer attivi (con Persistent=true e RandomizedDelaySec)
+    \end{lstlisting}
+    \begin{exampleblock}{Laboratorio \& Letture}
+        Lab: \texttt{06\_LINUX\_SYSADMIN/labs/lab01-systemd-service-e-timers/}\\
+        \emph{OSTEP} (\texttt{BOOKS\_FREE\_PDF/}): \texttt{08\_cpu-intro.pdf}, \texttt{14\_cpu-api.pdf}, \texttt{26\_cpu-sched.pdf}.
+    \end{exampleblock}
+\end{frame}
+\end{document}

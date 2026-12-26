@@ -1,0 +1,364 @@
+\documentclass[11pt,a4paper]{report}
+
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage[italian]{babel}
+\usepackage[margin=2.2cm]{geometry}
+\usepackage{xcolor}
+\usepackage{hyperref}
+\usepackage{listings}
+\usepackage{booktabs}
+\usepackage{longtable}
+\usepackage{fancyhdr}
+\usepackage{titlesec}
+\usepackage{array}
+
+\definecolor{tfpurple}{RGB}{92,78,229}
+\definecolor{tfdark}{RGB}{30,34,45}
+\definecolor{codebg}{RGB}{246,247,250}
+\definecolor{codeborder}{RGB}{210,214,225}
+\definecolor{codecomment}{RGB}{95,110,125}
+
+\hypersetup{
+  colorlinks=true,
+  linkcolor=tfpurple,
+  urlcolor=tfpurple,
+  pdftitle={HashiCorp Certified: Terraform Associate (003) - Study Guide},
+  pdfauthor={Corso Completo Terraform Associate 003}
+}
+
+\lstset{
+  basicstyle=\ttfamily\footnotesize,
+  backgroundcolor=\color{codebg},
+  frame=single,
+  rulecolor=\color{codeborder},
+  breaklines=true,
+  columns=fullflexible,
+  keepspaces=true,
+  commentstyle=\color{codecomment},
+  keywordstyle=\color{tfpurple}\bfseries,
+  showstringspaces=false,
+  tabsize=2
+}
+
+\pagestyle{fancy}
+\fancyhf{}
+\fancyhead[L]{\small\textcolor{tfdark}{HashiCorp Certified: Terraform Associate (003)}}
+\fancyhead[R]{\small\textcolor{tfpurple}{Study Guide Completa}}
+\fancyfoot[C]{\thepage}
+\renewcommand{\headrulewidth}{0.4pt}
+
+\titleformat{\chapter}[display]
+  {\normalfont\huge\bfseries\color{tfpurple}}
+  {\chaptertitlename\ \thechapter}{10pt}{\Huge\color{tfdark}}
+\titlespacing*{\chapter}{0pt}{-15pt}{18pt}
+
+\begin{document}
+
+\begin{titlepage}
+  \centering
+  \vspace*{2.5cm}
+  {\LARGE\bfseries\color{tfpurple} HASHICORP CERTIFIED\par}
+  \vspace{0.5cm}
+  {\Huge\bfseries\color{tfdark} Terraform Associate (003)\par}
+  \vspace{0.8cm}
+  {\Large Manuale Compatto di Studio, Cheat-Sheet CLI e Trappole d'Esame\par}
+  \vspace{1.8cm}
+  \begin{tabular}{ll}
+    \toprule
+    \textbf{Parametro} & \textbf{Specifica Ufficiale} \\
+    \midrule
+    Codice Esame & 003 (Terraform 1.x / 1.5+) \\
+    Durata & 60 minuti (1 ora) \\
+    Numero Domande & 57 (Multiple Choice, Multiple Answer, True/False, Text Match) \\
+    Passing Score & $\approx 70\%$ (scoring scalato) \\
+    Validit\`a & 2 anni \\
+    Domini Coperti & Tutti i 9 Domini Ufficiali HashiCorp \\
+    \bottomrule
+  \end{tabular}
+  \vfill
+  {\small Guida generata per lo studio offline e il ripasso pre-esame.\par}
+\end{titlepage}
+
+\tableofcontents
+\clearpage
+
+% ============================================================================
+\chapter{Blueprint e Mappa dei 9 Domini Ufficiali}
+% ============================================================================
+
+\begin{longtable}{c p{5.5cm} p{8.5cm}}
+\toprule
+\textbf{\#} & \textbf{Dominio Ufficiale HashiCorp} & \textbf{Focus Principale d'Esame} \\
+\midrule
+\endhead
+1 & Understand Infrastructure as Code (IaC) concepts & Dichiarativo vs imperativo, idempotenza, infrastruttura immutabile vs mutabile, drift. \\
+2 & Understand the purpose of Terraform (vs other IaC) & Multi-cloud, workflow unificato (platform-agnostic), confronto con CloudFormation, ARM, Ansible, Pulumi. \\
+3 & Understand Terraform basics & Core vs Provider Plugins (gRPC), \texttt{required\_providers}, vincoli \texttt{\string~>}, \texttt{.terraform.lock.hcl}, provider \texttt{alias}. \\
+4 & Use Terraform outside of core workflow & \texttt{import} (CLI e blocco 1.5+), \texttt{state} subcommands, \texttt{-replace} (vs \texttt{taint}), \texttt{-refresh-only} (vs \texttt{refresh}), \texttt{TF\_LOG}. \\
+5 & Interact with Terraform modules & Root vs Child module, \texttt{source}, \texttt{version} (solo Registry), variable scope, \texttt{module.<name>.<out>}, Public/Private Registry. \\
+6 & Use the core Terraform workflow & \texttt{Write -> Plan -> Apply (+ Destroy)}, \texttt{init}, \texttt{fmt}, \texttt{validate}, \texttt{plan -out}, DAG dipendenze. \\
+7 & Implement and maintain state & Anatomia \texttt{terraform.tfstate} (\texttt{serial}, \texttt{lineage}, plaintext secrets), backend remoti, locking, \texttt{terraform\_remote\_state}, CLI Workspaces. \\
+8 & Read, generate, and modify configuration & Tipi, precedenza variabili, \texttt{count} vs \texttt{for\_each}, \texttt{lifecycle}, \texttt{dynamic}, \texttt{moved}, \texttt{for}, splat, built-in functions. \\
+9 & Understand Terraform Cloud (HCP Terraform) capabilities & Remote/Local/Agent execution, VCS/CLI/API, HCP Workspaces, Variable Sets, Private Registry, Run Triggers, Sentinel \& OPA, RBAC. \\
+\bottomrule
+\end{longtable}
+
+% ============================================================================
+\chapter{Domini 1, 2, 3: IaC, Architettura e Providers}
+% ============================================================================
+
+\section{Concetti Chiave IaC e Scopo di Terraform}
+\begin{itemize}
+  \item \textbf{Dichiarativo vs Imperativo:} Terraform \`e \textbf{dichiarativo} (specifichi lo stato finale desiderato; Terraform calcola il delta tramite il DAG).
+  \item \textbf{Idempotenza:} Applicare pi\`u volte la stessa configurazione produce sempre lo stesso risultato senza modifiche inutili.
+  \item \textbf{Platform-Agnostic (NON traduttore universale):} Terraform offre un unico linguaggio (HCL) e workflow per tutti i cloud, ma ogni provider richiede le proprie risorse specifiche (\texttt{aws\_instance} $\neq$ \texttt{azurerm\_linux\_virtual\_machine}).
+  \item \textbf{Terraform vs Ansible:} Terraform \`e un tool di \textbf{provisioning infrastrutturale} stateful; Ansible \`e un tool di \textbf{configuration management} stateless. Spesso vengono usati insieme.
+\end{itemize}
+
+\section{Architettura Core vs Providers e Version Constraints}
+Terraform Core (parsing HCL, DAG, state, plan) comunica con i \textbf{Provider Plugins} (binari Go separati) via protocollo \textbf{gRPC}. I provider nel Registry appartengono ai tier: \textit{Official} (HashiCorp), \textit{Partner}, \textit{Community}, \textit{Archived}.
+
+\begin{lstlisting}
+terraform {
+  required_version = ">= 1.5.0, < 2.0.0"
+
+  required_providers {
+    aws = {
+      source  = "hashicorp/aws"
+      version = "~> 5.40.0"   # >= 5.40.0, < 5.41.0 (solo PATCH)
+    }
+    random = {
+      source  = "hashicorp/random"
+      version = "~> 3.6"      # >= 3.6, < 4.0 (solo MINOR)
+    }
+  }
+}
+
+provider "aws" {
+  alias  = "us_east"
+  region = "us-east-1"
+}
+
+resource "aws_s3_bucket" "dr" {
+  provider = aws.us_east      # Senza virgolette!
+  bucket   = "acme-dr-bucket"
+}
+\end{lstlisting}
+
+\textbf{Regola \texttt{.terraform.lock.hcl}:} Registra versioni esatte e hash crittografici dei \textbf{soli provider} (non dei moduli). \textbf{VA SEMPRE COMMITTATO in Git!} La cartella \texttt{.terraform/} va invece esclusa in \texttt{.gitignore}.
+
+% ============================================================================
+\chapter{Domini 4 e 6: Core Workflow, State CLI e Debugging}
+% ============================================================================
+
+\section{Cheat-Sheet Completo dei Comandi CLI}
+
+\begin{longtable}{p{5.8cm} p{8.8cm}}
+\toprule
+\textbf{Comando CLI} & \textbf{Funzione e Note d'Esame} \\
+\midrule
+\endhead
+\texttt{terraform init} & Inizializza backend, scarica moduli e provider (idempotente, non crea risorse). \\
+\texttt{terraform init -upgrade} & Aggiorna provider/moduli entro i vincoli e aggiorna \texttt{.terraform.lock.hcl}. \\
+\texttt{terraform init -migrate-state} & Cambia backend copiando lo state esistente nel nuovo backend. \\
+\texttt{terraform init -reconfigure} & Cambia backend ignorando lo state precedente (nessuna migrazione). \\
+\texttt{terraform fmt -check -recursive} & Verifica stile HCL in CI senza modificare file (exit 3 se servono fix). \\
+\texttt{terraform validate} & Controlla sintassi/tipi localmente (richiede \texttt{init}; non accede a state/cloud). \\
+\texttt{terraform plan -out=tfplan} & Salva piano binario su disco (contiene segreti in chiaro: non committare!). \\
+\texttt{terraform apply tfplan} & Applica esattamente il plan salvato \textbf{senza chiedere conferma} (\texttt{yes}). \\
+\texttt{terraform apply -replace=ADDR} & \textbf{Raccomandato!} Sostituisce una risorsa (sostituisce il deprecato \texttt{taint}). \\
+\texttt{terraform apply -refresh-only} & \textbf{Raccomandato!} Aggiorna solo lo state dal drift (sostituisce \texttt{refresh}). \\
+\texttt{terraform plan -destroy} & Anteprima di distruzione; equivalente a pianificare \texttt{terraform destroy}. \\
+\texttt{terraform plan -generate-config-out=f.tf} & Genera HCL automaticamente da un blocco dichiarativo \texttt{import} (1.5+). \\
+\texttt{terraform state list / show} & Elenca o ispeziona risorse nello state (sola lettura). \\
+\texttt{terraform state mv SRC DST} & Sposta/rinomina nello state senza distruggere (preferire blocco \texttt{moved}). \\
+\texttt{terraform state rm ADDR} & Rimuove dallo state senza distruggere la risorsa nel cloud! \\
+\texttt{terraform state pull / push} & Scarica JSON dello state remoto / carica forzatamente uno state locale. \\
+\texttt{terraform force-unlock LOCK\_ID} & Rimuove manualmente un lock orfano sullo state (richiede \texttt{LOCK\_ID}). \\
+\texttt{terraform console} & REPL interattiva per testare espressioni HCL e built-in functions. \\
+\bottomrule
+\end{longtable}
+
+\section{Debugging con \texttt{TF\_LOG}}
+Livelli dal pi\`u verboso al meno verboso: \textbf{\texttt{TRACE}} $>$ \texttt{DEBUG} $>$ \texttt{INFO} $>$ \texttt{WARN} $>$ \texttt{ERROR} (pi\`u \texttt{JSON} e \texttt{OFF}).
+\begin{lstlisting}
+export TF_LOG_CORE=WARN
+export TF_LOG_PROVIDER=TRACE
+export TF_LOG_PATH="./terraform-debug.log"
+\end{lstlisting}
+In caso di panic interno, Terraform genera automaticamente il file \texttt{crash.log}.
+
+% ============================================================================
+\chapter{Dominio 7: State, Backend Remoti, Locking e Workspaces}
+% ============================================================================
+
+\section{Anatomia di \texttt{terraform.tfstate} e Sicurezza}
+\begin{itemize}
+  \item Formato \textbf{JSON} con campi critici: \texttt{version} (4), \texttt{serial} (contatore crescente contro sovrascritture), \texttt{lineage} (UUID univoco del progetto), \texttt{outputs}, \texttt{resources}.
+  \item \textbf{TRAPPOLA CRITICA:} \texttt{sensitive = true} nasconde i valori \textbf{solo nell'output CLI}. Dentro \texttt{terraform.tfstate} i segreti restano \textbf{in chiaro (plaintext)}!
+  \item \textbf{Backend S3:} Usa \texttt{encrypt = true} (crittografia at-rest), HTTPS (in-transit), S3 Versioning e tabella \textbf{DynamoDB} (\texttt{dynamodb\_table} con chiave primaria \texttt{LockID} String) per lo state locking (o \texttt{use\_lockfile = true} in 1.10+).
+  \item Il blocco \texttt{backend} \textbf{non accetta variabili}: usare \texttt{terraform init -backend-config=...}.
+  \item \texttt{terraform\_remote\_state}: legge \textbf{solo i root-level outputs} di un altro state remoto (ma richiede permessi di lettura sull'intero file JSON).
+\end{itemize}
+
+\section{CLI Workspaces vs HCP Terraform Workspaces}
+\begin{longtable}{p{3.2cm} p{5.4cm} p{5.8cm}}
+\toprule
+\textbf{Aspetto} & \textbf{CLI Workspaces} & \textbf{HCP Terraform Workspaces} \\
+\midrule
+\endhead
+Natura & State file alternativi nella stessa directory (\texttt{terraform.tfstate.d/}). & Unit\`a complete e indipendenti nella piattaforma SaaS. \\
+Variabili/Segreti & Condivisi localmente (rischio errori). & Isolati per workspace + Variable Sets. \\
+RBAC \& Audit & Nessuno nativo. & RBAC per Team/Project, cronologia completa run. \\
+Workspace \texttt{default} & Presente sempre, non eliminabile. & Ogni workspace ha nome proprio. \\
+Uso per Dev/Prod & \textbf{Sconsigliato} (isolamento debole). & \textbf{Raccomandato} (isolamento completo). \\
+\bottomrule
+\end{longtable}
+
+% ============================================================================
+\chapter{Domini 5 e 8: HCL, Variabili, Meta-Arguments e Moduli}
+% ============================================================================
+
+\section{Ordine di Precedenza delle Variabili (Dal pi\`u basso al pi\`u alto)}
+\begin{longtable}{c p{5.5cm} p{7.8cm}}
+\toprule
+\textbf{Priorit\`a} & \textbf{Fonte} & \textbf{Note} \\
+\midrule
+\endhead
+1 (Min) & \texttt{default} nel blocco \texttt{variable} & Usato solo se nessun'altra fonte \`e presente. \\
+2 & Variabili d'ambiente \texttt{TF\_VAR\_<name>} & Esempio: \texttt{export TF\_VAR\_env="qa"}. \\
+3 & \texttt{terraform.tfvars} & Caricato automaticamente se presente. \\
+4 & \texttt{terraform.tfvars.json} & Caricato automaticamente se presente. \\
+5 & \texttt{*.auto.tfvars} / \texttt{*.auto.tfvars.json} & Caricati automaticamente in ordine alfabetico. \\
+6 (Max) & \texttt{-var="k=v"} e \texttt{-var-file=file} & \textbf{Vince sempre!} Valutati da sinistra a destra. \\
+\bottomrule
+\end{longtable}
+
+\section{Confronto \texttt{count} vs \texttt{for\_each}}
+\begin{longtable}{p{3.0cm} p{5.6cm} p{5.8cm}}
+\toprule
+\textbf{Caratteristica} & \textbf{\texttt{count}} & \textbf{\texttt{for\_each}} \\
+\midrule
+\endhead
+Tipo accettato & Numero intero (\texttt{number}). & Solo \texttt{map} o \texttt{set} di stringhe (usa \texttt{toset()} per liste!). \\
+Indirizzamento & Indice numerico: \texttt{res[0]}, \texttt{res[1]}. & Chiave stringa: \texttt{res["web"]}. \\
+Rimozione elemento & \textbf{Shift distruttivo} di tutti gli indici successivi! & Distrugge \textbf{solo} la chiave rimossa. \\
+Uso ideale & Risorse condizionali (\texttt{var.flag ? 1 : 0}) o identiche. & Risorse distinte/nominali (\textbf{best practice}). \\
+\bottomrule
+\end{longtable}
+
+\section{Lifecycle, Blocchi Dichiarativi e Moduli}
+\begin{itemize}
+  \item \textbf{\texttt{lifecycle}:} \texttt{create\_before\_destroy} (zero-downtime), \texttt{prevent\_destroy} (protegge solo finch\'e il blocco resta nel codice!), \texttt{ignore\_changes}, \texttt{replace\_triggered\_by}, \texttt{precondition}/\texttt{postcondition}.
+  \item \textbf{\texttt{dynamic}:} Genera blocchi annidati ripetibili (\texttt{for\_each}, \texttt{iterator}, \texttt{content}).
+  \item \textbf{\texttt{moved} / \texttt{removed} / \texttt{import}:} Refactoring, rimozione dallo state e import completamente dichiarativi in HCL.
+  \item \textbf{Moduli (Dominio 5):}
+  \begin{itemize}
+    \item I child module hanno \textbf{scope isolato}: non ereditano \texttt{var.*} dal root module.
+    \item Gli output di un child module si leggono con \texttt{module.<NAME>.<OUTPUT>}.
+    \item \texttt{version = "\string~> 5.0"} nel blocco \texttt{module} vale \textbf{solo per Terraform Registry} (per Git usare \texttt{?ref=v1.0.0}).
+  \end{itemize}
+\end{itemize}
+
+% ============================================================================
+\chapter{Dominio 9: HCP Terraform, Sentinel, OPA e Trappole d'Esame}
+% ============================================================================
+
+\section{HCP Terraform (Terraform Cloud) e Policy as Code}
+\begin{itemize}
+  \item \textbf{Execution Modes:} \textit{Remote Execution} (default su runner HashiCorp), \textit{Local Execution} (solo state remoto), \textit{Agent Execution} (agent privati in reti aziendali non esposte su Internet).
+  \item \textbf{Workflows:} \textit{VCS-Driven} (PR $\rightarrow$ Speculative Plan non applicabile; Merge $\rightarrow$ Plan/Apply), \textit{CLI-Driven} (blocco \texttt{cloud \{ organization = ... \}} + \texttt{terraform login}), \textit{API-Driven}.
+  \item \textbf{Funzionalit\`a Chiave:} \textit{Private Registry} (moduli/provider privati), \textit{Variable Sets} (variabili condivise), \textit{Sensitive Variables} (write-only!), \textit{Run Triggers} (catena tra workspace), \textit{Cost Estimation}, \textit{Health Assessments / Drift Detection}.
+  \item \textbf{Timing di Sentinel e OPA:} Valutati \textbf{TRA \texttt{plan} (e Cost Estimation) e \texttt{apply}}!
+\end{itemize}
+
+\begin{longtable}{p{3.5cm} p{7.5cm} p{3.2cm}}
+\toprule
+\textbf{Sentinel Level} & \textbf{Comportamento al Fallimento} & \textbf{Override?} \\
+\midrule
+\endhead
+\texttt{advisory} & Mostra solo un warning; il run procede verso \texttt{apply}. & Non serve \\
+\texttt{soft-mandatory} & Blocca il run; un admin autorizzato pu\`o forzare l'apply con motivazione. & \textbf{S\`i} \\
+\texttt{hard-mandatory} & Blocca definitivamente il run; il codice deve essere corretto. & \textbf{NO (Mai)} \\
+\bottomrule
+\end{longtable}
+
+\section{Top 18 Trappole d'Esame e Edge-Case Avanzati}
+\begin{enumerate}
+  \item \texttt{sensitive = true} maschera solo la CLI, \textbf{NON cifra} \texttt{terraform.tfstate}.
+  \item \texttt{.terraform.lock.hcl} \textbf{va committato in Git} e blocca solo i provider (non i moduli). Per CI multi-OS usare \texttt{terraform providers lock -platform=linux\_amd64}.
+  \item \texttt{\string~> 1.5} consente fino a \texttt{< 2.0}; \texttt{\string~> 1.5.0} consente solo patch fino a \texttt{< 1.6.0}.
+  \item \texttt{terraform taint} e \texttt{terraform refresh} sono \textbf{deprecati}: usare \texttt{-replace} e \texttt{-refresh-only}.
+  \item \texttt{terraform state rm} e il blocco \texttt{removed \{ lifecycle \{ destroy = false \} \}} \textbf{non distruggono} la risorsa nel cloud: la dimenticano solo nello state.
+  \item \texttt{terraform apply tfplan} \textbf{non chiede conferma} interattiva e applica esattamente il piano salvato.
+  \item \texttt{for\_each} accetta solo \texttt{map} o \texttt{set} (mai \texttt{list} senza \texttt{toset()}); le sue chiavi devono essere \textbf{note a plan time} e \textbf{non sensitive}.
+  \item Il blocco \texttt{backend} non accetta variabili; usare \texttt{terraform init -backend-config=...} e rieseguire \texttt{init} dopo ogni modifica.
+  \item \texttt{terraform\_remote\_state} legge solo i \textbf{root-level outputs}, ma richiede accesso in lettura all'intero JSON dello state remoto (preferire data source nativi o \texttt{tfe\_outputs}).
+  \item Il workspace CLI \texttt{default} \textbf{non pu\`o essere eliminato}.
+  \item \texttt{TF\_LOG=TRACE} \`e il livello di log pi\`u verboso (non \texttt{DEBUG}); separare con \texttt{TF\_LOG\_CORE} e \texttt{TF\_LOG\_PROVIDER}.
+  \item Sentinel e OPA girano \textbf{tra \texttt{plan} e \texttt{apply}}; \texttt{soft-mandatory} consente override, \texttt{hard-mandatory} mai.
+  \item \texttt{prevent\_destroy = true} protegge \textbf{solo finch\'e il blocco \texttt{resource} resta nel codice HCL}: se cancelli il blocco dal \texttt{.tf}, la risorsa viene distrutta!
+  \item Un child module con un proprio blocco \texttt{provider} impedisce \texttt{count}, \texttt{for\_each} e \texttt{depends\_on} sul blocco \texttt{module}: usare \texttt{configuration\_aliases} e \texttt{providers = \{...\}}.
+  \item Un \texttt{creation-time} provisioner fallito (con default \texttt{on\_failure = fail}) lascia la risorsa nel cloud ma la marca come \textbf{tainted} nello state.
+  \item Con \texttt{nullable = true} (default), passare esplicitamente \texttt{null} imposta la variabile a \texttt{null} (NON al \texttt{default}); per far scattare il \texttt{default} serve \texttt{nullable = false}.
+  \item Il blocco \texttt{check} (1.5+) emette un \textbf{warning non bloccante}, mentre \texttt{precondition}/\texttt{postcondition} emettono un \textbf{errore bloccante}.
+  \item \texttt{depends\_on} su un \texttt{data} source ritarda la lettura alla fase di \texttt{apply} (\texttt{(known after apply)}).
+\end{enumerate}
+
+% ============================================================================
+\chapter{Deep Dive Tecnico: Internals, CI/CD, Matrici e Troubleshooting}
+% ============================================================================
+
+\section{Internals: gRPC Plugin Protocol, DAG e State Locking}
+\begin{itemize}
+  \item \textbf{Plugin Protocol (gRPC v5/v6):} Terraform Core avvia ogni provider come processo figlio via \texttt{hashicorp/go-plugin} invocando in sequenza \texttt{GetProviderSchema}, \texttt{ConfigureProvider}, \texttt{UpgradeResourceState}, \texttt{ReadResource}, \texttt{PlanResourceChange} e \texttt{ApplyResourceChange}.
+  \item \textbf{DAG e Concorrenza:} Il Graph Walker esegue nodi indipendenti in parallelo (default \texttt{-parallelism=10}; ridurlo in caso di rate limiting HTTP 429). In \texttt{destroy} attraversa il grafo in ordine inverso (\textit{ReverseDepthFirst}).
+  \item \textbf{Locking \& Optimistic Concurrency:} Il backend remoto acquisisce il lock prima di leggere lo state (\texttt{serial}, \texttt{lineage}), incrementa \texttt{serial} alla scrittura e rilascia il lock. Un \texttt{terraform state push} con \texttt{serial} inferiore o \texttt{lineage} diversa viene rifiutato per sicurezza.
+  \item \textbf{Hash nel Lock File:} \texttt{h1:} verifica il contenuto estratto per piattaforma; \texttt{zh:} verifica lo zip ufficiale del Registry. Per ambienti air-gapped usare \texttt{terraform providers mirror} e \texttt{filesystem\_mirror} in \texttt{\string~/.terraformrc}.
+\end{itemize}
+
+\section{Matrici Decisionali Rapide (Quando Usare X vs Y)}
+
+\begin{longtable}{p{3.6cm} p{5.0cm} p{5.6cm}}
+\toprule
+\textbf{Scenario} & \textbf{Approccio Imperativo / Legacy} & \textbf{Approccio Moderno / Best Practice} \\
+\midrule
+\endhead
+Rinominare/spostare nello state & \texttt{terraform state mv SRC DST} & Blocco \texttt{moved \{ from = ... to = ... \}} (TF 1.1+) \\
+Importare risorsa esistente & \texttt{terraform import ADDR ID} & Blocco \texttt{import} + \texttt{-generate-config-out} (TF 1.5+) \\
+Dimenticare risorsa nello state & \texttt{terraform state rm ADDR} & Blocco \texttt{removed \{ lifecycle \{ destroy = false \} \}} (TF 1.7+) \\
+Forzare sostituzione risorsa & \texttt{terraform taint} (deprecato) & \texttt{terraform apply -replace=ADDR} / \texttt{replace\_triggered\_by} \\
+Aggiornare solo state da drift & \texttt{terraform refresh} (deprecato) & \texttt{terraform apply -refresh-only} \\
+Bootstrap / Config VM & Provisioners (\textit{Last Resort}) & \texttt{user\_data}/\texttt{cloud-init}, Packer, Ansible, \texttt{terraform\_data} \\
+Condivisione dati tra stack & \texttt{data "terraform\_remote\_state"} & Data sources nativi del provider o \texttt{tfe\_outputs} \\
+\bottomrule
+\end{longtable}
+
+\section{Variabili d'Ambiente CLI e Exit Codes per Pipeline CI/CD}
+
+\begin{longtable}{p{5.0cm} p{9.2cm}}
+\toprule
+\textbf{Variabile / Flag CI/CD} & \textbf{Comportamento e Valori} \\
+\midrule
+\endhead
+\texttt{TF\_IN\_AUTOMATION=1} & Adatta l'output CLI rimuovendo suggerimenti interattivi (best practice CI). \\
+\texttt{TF\_INPUT=0} & Equivale a \texttt{-input=false}; fallisce subito se manca una variabile. \\
+\texttt{TF\_CLI\_ARGS\_<cmd>} & Inietta flag di default per uno specifico subcommand (es. \texttt{TF\_CLI\_ARGS\_plan}). \\
+\texttt{TF\_DATA\_DIR} / \texttt{TF\_WORKSPACE} & Sovrascrive il percorso \texttt{.terraform/} o il CLI workspace attivo. \\
+\texttt{TF\_PLUGIN\_CACHE\_DIR} & Directory di cache locale per evitare download ripetuti dei provider. \\
+\texttt{terraform fmt -check} & Exit \textbf{0} = formattato; Exit \textbf{1} = errore; Exit \textbf{3} = file da formattare. \\
+\texttt{terraform plan -detailed-exitcode} & Exit \textbf{0} = no changes; Exit \textbf{1} = errore; Exit \textbf{2} = changes presenti. \\
+\bottomrule
+\end{longtable}
+
+\section{Playbook Rapido di Troubleshooting (5 Scenari)}
+\begin{enumerate}
+  \item \textbf{Lock orfano (\texttt{Error acquiring the state lock}):} Verifica che nessun job/utente sia attivo, esegui \texttt{terraform force-unlock <LOCK\_ID>}, poi verifica lo stato reale con \texttt{terraform plan -refresh-only}.
+  \item \textbf{Checksum mismatch in CI Linux dopo init su macOS:} Esegui \texttt{terraform providers lock -platform=linux\_amd64 -platform=darwin\_arm64} e committa \texttt{.terraform.lock.hcl}.
+  \item \textbf{\texttt{Invalid for\_each argument} (unknown at plan time):} Sostituisci chiavi computate (es. \texttt{subnet.id}) con chiavi statiche da variabili (\texttt{var.subnets}); solo in emergenza applica prima il layer padre con \texttt{-target}.
+  \item \textbf{Drift / risorsa rimpiazzata manualmente:} Ispeziona con \texttt{terraform plan -refresh-only}; poi riconcilia con \texttt{apply}, oppure \texttt{removed}/\texttt{state rm} + blocco \texttt{import} con il nuovo ID.
+  \item \textbf{Errori provider oscuri o HTTP 429:} Isola con \texttt{TF\_LOG\_CORE=WARN}, \texttt{TF\_LOG\_PROVIDER=TRACE}, \texttt{TF\_LOG\_PATH=debug.log}; riduci concorrenza con \texttt{-parallelism=3}; rimuovi sempre i log al termine.
+\end{enumerate}
+
+\end{document}

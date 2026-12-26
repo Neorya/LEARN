@@ -1,0 +1,104 @@
+\documentclass[11pt,a4paper]{article}
+\usepackage[utf8]{inputenc}\usepackage[T1]{fontenc}\usepackage[italian]{babel}
+\usepackage{lmodern}\usepackage[margin=2.1cm, headheight=15pt]{geometry}
+\usepackage{xcolor}\usepackage[most]{tcolorbox}\usepackage{listings}
+\usepackage{fancyhdr}\usepackage{hyperref}\usepackage{booktabs}\usepackage{tabularx}
+\usepackage{enumitem}
+
+\definecolor{navy}{HTML}{0F172A}\definecolor{academicblue}{HTML}{1D4ED8}
+\definecolor{tealaccent}{HTML}{0F766E}\definecolor{warmorange}{HTML}{C2410C}
+\definecolor{dangerred}{HTML}{B91C1C}\definecolor{slate}{HTML}{334155}
+\definecolor{codebg}{HTML}{F8FAFC}\definecolor{bluebg}{HTML}{EFF6FF}
+\definecolor{warnbg}{HTML}{FFF7ED}\definecolor{redbg}{HTML}{FEF2F2}
+
+\hypersetup{colorlinks=true, linkcolor=academicblue, urlcolor=tealaccent, pdftitle={Lezione 05 - Performance Engineering USE, Memoria Virtuale, perf, eBPF e sysctl}}
+\lstset{basicstyle=\ttfamily\small, backgroundcolor=\color{codebg}, frame=single, rulecolor=\color{slate!30}, breaklines=true, columns=fullflexible, keepspaces=true}
+
+\pagestyle{fancy}\fancyhf{}
+\fancyhead[L]{\textcolor{slate}{\small\textbf{Corso 01: Linux SysAdmin \& SRE --- Lezione 05}}}
+\fancyhead[R]{\textcolor{slate}{\small Performance USE, Memoria, \texttt{perf}, eBPF \& \texttt{sysctl}}}
+\fancyfoot[C]{\textcolor{slate}{\small Pagina \thepage}}
+\renewcommand{\headrulewidth}{0.4pt}
+
+\newtcolorbox{defbox}[1]{colback=bluebg, colframe=academicblue, fonttitle=\bfseries, title={Definizione Formale: #1}, arc=3pt, boxrule=0.8pt, breakable}
+\newtcolorbox{trapbox}[1]{colback=redbg, colframe=dangerred, fonttitle=\bfseries, title={Trappola di Produzione \& Esame: #1}, arc=3pt, boxrule=0.8pt, breakable}
+\newtcolorbox{exambox}[1]{colback=warnbg, colframe=warmorange, fonttitle=\bfseries, title={Quesito d'Esame #1}, arc=3pt, boxrule=0.8pt, breakable}
+
+\setlength{\parskip}{0.55em}\setlength{\parindent}{0pt}
+\setlist[itemize]{leftmargin=1.4em, itemsep=2pt, topsep=3pt}
+
+\begin{document}
+
+\begin{tcolorbox}[colback=navy, colframe=navy, coltext=white, arc=4pt, boxrule=0pt, top=12pt, bottom=12pt, left=14pt, right=14pt]
+    {\small\texttt{ACCADEMIA LEARN --- CORSO DI SISTEMI OPERATIVI \& AMMINISTRAZIONE LINUX / SRE}}\\[0.3cm]
+    {\LARGE\bfseries Lezione 05: Performance Engineering (Metodo USE), Memoria Virtuale \& Slab, \texttt{perf}/Flame Graphs, eBPF \& \texttt{sysctl}}\\[0.3cm]
+    {\small\textcolor{cyan!70!white}{Allineata a: \texttt{06\_LINUX\_SYSADMIN (Mod. 04)} $\bullet$ \texttt{LPIC-2} $\bullet$ \emph{OSTEP (VM)}}}
+\end{tcolorbox}
+
+\begin{tcolorbox}[colback=codebg, colframe=slate!40, arc=3pt, boxrule=0.6pt]
+\textbf{Scheda Didattica:} Durata 2h teoria + 1h lab (\texttt{06\_LINUX\_SYSADMIN/labs/lab02-troubleshooting-networking-e-performance/}).\\
+\textbf{Letture in \texttt{BOOKS\_FREE\_PDF/}:} \emph{OSTEP} (\texttt{09\_vm-intro.pdf}, \texttt{37\_vm-paging.pdf}, \texttt{41\_vm-tlbs.pdf}, \texttt{49\_vm-beyondphys.pdf}).
+\end{tcolorbox}
+
+\tableofcontents
+\vspace{0.3cm}
+
+\section{Metodo USE e Decodifica di \texttt{vmstat} \& \texttt{iostat}}
+
+Il \textbf{Metodo USE (\emph{Utilization, Saturation, Errors})} di Brendan Gregg analizza ogni risorsa (CPU, RAM, Disco, Rete, FD) con 10 comandi in 60 secondi: \texttt{uptime}, \texttt{dmesg -T}, \texttt{vmstat 1}, \texttt{mpstat -P ALL 1}, \texttt{pidstat 1}, \texttt{iostat -xz 1}, \texttt{free -h}, \texttt{/proc/pressure/*}, \texttt{sar -n DEV/TCP}, \texttt{ss -s}.
+\begin{itemize}
+    \item \textbf{Colonne critiche di \texttt{vmstat 1}:} \texttt{r > nproc} (coda CPU), \texttt{b > 0} (bloccati I/O), \texttt{si/so > 0} continuo (thrashing swap!), \texttt{wa} alto (I/O wait), \textbf{\texttt{st > 5\%}} (\emph{CPU Steal}: l'hypervisor cloud sta rubando CPU alla tua VM!).
+    \item \textbf{Colonne critiche di \texttt{iostat -xz 1}:} guarda \textbf{\texttt{r\_await}/\texttt{w\_await}} (NVMe $<2$ ms, SSD $<5$ ms) pi\`u di \texttt{\%util} (che su NVMe/RAID paralleli \`e fuorviante).
+    \item \textbf{Load Average:} include processi \texttt{R} (CPU) \textbf{+} processi \texttt{D} (I/O)! Load 25 + CPU 5\% + \texttt{wa} alto = collo di bottiglia \textbf{Disco/NFS}, non CPU!
+\end{itemize}
+
+\section{Memoria Virtuale Linux: Page Cache, Slab, \texttt{PSS}, HugePages, PSI \& OOM}
+
+\begin{defbox}{\texttt{VSZ} vs \texttt{RSS} vs \texttt{PSS} vs \texttt{USS} e \texttt{Slab}}
+\texttt{free -h} mostra sempre la RAM libera reale nella colonna \textbf{\texttt{available}} (perch\'e la \textbf{Page Cache} viene ceduta istantaneamente alle app!). Per i processi, \texttt{RSS} conta pi\`u volte le librerie condivise; \textbf{\texttt{PSS}} (\texttt{/proc/<PID>/smaps\_rollup}) le divide proporzionalmente: la somma dei \texttt{PSS} \`e il consumo fisico esatto! Se la RAM sparisce fuori dai processi, ispeziona la memoria kernel \texttt{Slab} (\texttt{SUnreclaim}) con \textbf{\texttt{sudo slabtop -o -s c}}.
+\end{defbox}
+
+\begin{itemize}
+    \item \textbf{Page Faults \& HugePages/THP:} Major Page Fault = lettura da disco/swap (thrashing). Le HugePages (2 MB) riducono i TLB miss sui DB; \textbf{Transparent HugePages (THP)} va spesso su \texttt{madvise}/\texttt{never} per Redis/PostgreSQL per evitare picchi di latenza di \texttt{khugepaged}.
+    \item \textbf{PSI (\texttt{/proc/pressure/\{cpu,memory,io\}}):} misura la \% reale di tempo perso in stallo (\texttt{some} vs \texttt{full}).
+    \item \textbf{Overcommit \& OOM Killer:} \texttt{vm.overcommit\_memory=2} impedisce overcommit oltre \texttt{Swap + RAM*ratio}; proteggi servizi vitali dall'OOM Killer con \texttt{OOMScoreAdjust=-900} in \texttt{systemd}.
+\end{itemize}
+
+\section{Profiling (\texttt{perf} + Flame Graphs), \texttt{bpftrace}, Benchmarking \& \texttt{sysctl}}
+
+\begin{lstlisting}[language=bash]
+# 1. Contatori hardware CPU (IPC < 0.8 = CPU stallata su cache/RAM!) & Flame Graph capture:
+sudo perf stat -a sleep 5
+sudo perf record -F 99 -a -g -- sleep 30 && sudo perf report --stdio | head -n 30
+
+# 2. One-liner eBPF/bpftrace sicuri in produzione:
+sudo execsnoop-bpfcc
+sudo bpftrace -e 'tracepoint:syscalls:sys_enter_fsync { printf("%s (%d) fsync\n", comm, pid); }'
+
+# 3. Benchmark disco reale (MAI usare dd! Usa fio con Direct I/O random 4K):
+fio --name=randrw --filename=/tmp/fio --size=1G --rw=randrw --bs=4k --direct=1 --iodepth=32 --runtime=20
+\end{lstlisting}
+
+\begin{trapbox}{\texttt{ulimit -n} vs \texttt{systemd} \& Tuning \texttt{sysctl}}
+\texttt{/etc/security/limits.conf} \textbf{NON si applica ai servizi \texttt{systemd}}: usa sempre \texttt{LimitNOFILE=65536} nella unit! Applica tuning persistenti (\texttt{net.core.somaxconn=4096}, \texttt{tcp\_congestion\_control=bbr}, \texttt{fs.inotify.max\_user\_watches=524288}, \texttt{vm.swappiness=10}) in \texttt{/etc/sysctl.d/99-production.conf} con \texttt{sudo sysctl --system}.
+\end{trapbox}
+
+\section{4 Quesiti d'Esame Universitario (con Soluzione)}
+
+\begin{exambox}{1 --- \texttt{free -h} mostra \texttt{free: 180Mi} e \texttt{available: 12Gi} su 16 GB. Il server \`e a rischio OOM?}
+\textbf{Soluzione:} \textbf{No.} Il kernel sta usando la RAM libera come Page Cache (\texttt{buff/cache}) per velocizzare il disco; in caso di richiesta applicativa la libera istantaneamente. La metrica reale \`e \texttt{available} (12 GiB).
+\end{exambox}
+
+\begin{exambox}{2 --- Cosa indica \texttt{st = 22\%} nell'output di \texttt{vmstat 1} su una VM cloud?}
+\textbf{Soluzione:} \emph{CPU Steal Time}: per il 22\% del tempo la VM era pronta a girare ma l'hypervisor fisico ha assegnato i core ad altre VM (\emph{noisy neighbor}). Non \`e un bug dell'applicazione.
+\end{exambox}
+
+\begin{exambox}{3 --- La somma degli \texttt{RSS} di tutti i processi \`e 4 GB su 16 GB, ma \texttt{MemAvailable} \`e solo 1 GB. Dove sono finiti gli altri 11 GB?}
+\textbf{Soluzione:} Nella memoria interna del kernel (\texttt{Slab} non recuperabile \texttt{SUnreclaim}, \texttt{PageTables}, \texttt{tmpfs}/\texttt{Shmem} o moduli kernel). Si indaga con \texttt{cat /proc/meminfo} e \texttt{sudo slabtop -o -s c}.
+\end{exambox}
+
+\begin{exambox}{4 --- Perch\'e \texttt{dd if=/dev/zero of=/tmp/test bs=1M count=1024} \`e un pessimo benchmark per un database?}
+\textbf{Soluzione:} Misura solo scritture sequenziali in Page Cache (RAM) senza \texttt{O\_DIRECT} n\'e \texttt{fsync}, mentre i database dipendono da IOPS random 4K e latenza \texttt{fsync}. Si usa \texttt{fio --direct=1 --rw=randrw --bs=4k}.
+\end{exambox}
+
+\end{document}

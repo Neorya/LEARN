@@ -1,0 +1,237 @@
+\documentclass[11pt,a4paper]{article}
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage[italian]{babel}
+\usepackage[margin=2.2cm]{geometry}
+\usepackage{booktabs}
+\usepackage{tabularx}
+\usepackage{xcolor}
+\usepackage{enumitem}
+\usepackage{fancyhdr}
+\usepackage{amssymb}
+\usepackage{hyperref}
+
+\definecolor{awsdark}{HTML}{232F3E}
+\definecolor{awsorange}{HTML}{FF9900}
+\definecolor{awsblue}{HTML}{146EB4}
+\definecolor{lightgray}{HTML}{F4F6F8}
+
+\hypersetup{
+  colorlinks=true,
+  linkcolor=awsblue,
+  urlcolor=awsblue,
+  pdftitle={AWS IoT Architecture \& Specialty Engineering - Study Guide},
+  pdfauthor={AWS IoT Specialty Track}
+}
+
+\pagestyle{fancy}
+\fancyhf{}
+\fancyhead[L]{\small\textcolor{awsdark}{\textbf{AWS IoT Architecture \& Specialty Engineering}}}
+\fancyhead[R]{\small\textcolor{awsblue}{Study Guide Ufficiale}}
+\fancyfoot[C]{\small Pagina \thepage}
+\renewcommand{\headrulewidth}{0.4pt}
+
+\setlength{\parindent}{0pt}
+\setlength{\parskip}{6pt}
+
+\begin{document}
+
+% --- TITLE PAGE ---
+\begin{titlepage}
+  \centering
+  \vspace*{2cm}
+  {\Large\textcolor{awsorange}{\textbf{AMAZON WEB SERVICES — SPECIALTY ENGINEERING TRACK}}\par}
+  \vspace{0.8cm}
+  {\Huge\textcolor{awsdark}{\textbf{AWS IoT Architecture \& Specialty Engineering}}\par}
+  \vspace{0.6cm}
+  {\Large\textcolor{awsblue}{Study Guide Completo, Tabelle Comparative \& Cheat Sheet d'Esame}\par}
+  \vspace{1.5cm}
+
+  \begin{tabularx}{0.9\textwidth}{>{\bfseries}l X}
+    \toprule
+    Parametro & Dettaglio \\
+    \midrule
+    Codice Blueprint & \texttt{AWS-IOT-ARCH-SPEC} \\
+    Ente & Amazon Web Services (AWS) \\
+    Durata / Domande & 170 minuti -- 65 domande (Multiple Choice / Multiple Response) \\
+    Passing Score & 750 / 1000 (scaled score) \\
+    Ecosistema Coperto & AWS IoT Core, Device Shadow, Rules Engine, Greengrass v2, FreeRTOS, SiteWise, FleetWise, IoT Jobs, IoT Events, Device Defender, Well-Architected IoT Lens \\
+    \bottomrule
+  \end{tabularx}
+
+  \vfill
+  {\small Materiale di preparazione autosufficiente in italiano tecnico con terminologia ufficiale AWS.\par}
+  \vspace{1cm}
+\end{titlepage}
+
+\tableofcontents
+\newpage
+
+% --- SEZIONE 1: PANORAMICA DOMINI ---
+\section{Struttura dell'Esame e Pesi dei Domini}
+
+\begin{tabularx}{\textwidth}{c >{\bfseries}l c X}
+  \toprule
+  \# & Dominio Ufficiale & Peso & Focus Tecnico Principale \\
+  \midrule
+  1 & AWS IoT Core, Connettivit\`a \& Provisioning & 24\% & MQTT 3.1.1/5.0, ALPN 443, X.509 mTLS, JITP/JITR, Fleet Provisioning, IoT Policies, Role Aliases \\
+  2 & Device Shadow, Rules Engine \& Data Pipeline & 22\% & Classic vs Named Shadows, topic \texttt{\$aws/...}, SQL Rules, Basic Ingest, Timestream, Firehose, KDS \\
+  3 & Edge Computing: Greengrass v2 \& FreeRTOS & 20\% & Nucleus, Custom Recipes, IPC, Stream Manager, SageMaker Neo ML su Edge, FreeRTOS OTA + Signer \\
+  4 & Industrial IoT, Fleet Mgmt \& Observability & 16\% & SiteWise (OPC-UA, Asset Models), FleetWise (CAN/DBC), IoT Jobs OTA, IoT Events FSM, CloudWatch \\
+  5 & Sicurezza IoT con Device Defender & 18\% & Audit checks, Detect (Rule-Based vs ML), Device-Side metrics, Mitigation Actions, IoT Lens \\
+  \bottomrule
+\end{tabularx}
+
+% --- DOMINIO 1 ---
+\section{Dominio 1: AWS IoT Core, Connettivit\`a \& Provisioning (24\%)}
+
+\subsection{Protocolli, Porte e Autenticazione}
+\begin{tabularx}{\textwidth}{l c l X}
+  \toprule
+  \textbf{Protocollo} & \textbf{Porta} & \textbf{Autenticazione} & \textbf{Note Critiche d'Esame} \\
+  \midrule
+  MQTT over TLS & 8883 & X.509 mTLS, Custom Auth & QoS 0 e QoS 1. \textbf{QoS 2 NON supportato} (disconnette il client). \\
+  MQTT + TLS ALPN & 443 & X.509 mTLS (\texttt{x-amzn-mqtt-ca}) & Soluzione standard per firewall corporate che bloccano la 8883. \\
+  MQTT over WSS & 443 & IAM SigV4, Cognito, Custom Auth & \textbf{Non} supporta X.509 mTLS. Ideale per browser/mobile app. \\
+  HTTPS & 443 / 8443 & SigV4 (443), X.509 (8443) & \textbf{Publish-only} (\texttt{POST /topics/...}); nessun Subscribe. \\
+  \bottomrule
+\end{tabularx}
+
+\subsection{Confronto Metodi di Provisioning}
+\begin{tabularx}{\textwidth}{>{\bfseries}l X X}
+  \toprule
+  Metodo & Requisito Dispositivo & Quando Sceglierlo \\
+  \midrule
+  JITP & Cert firmato da CA privata registrata & Onboarding zero-codice tramite Provisioning Template JSON dichiarativo. \\
+  JITR & Cert firmato da CA privata registrata & Serve logica custom (es. verifica seriale su ERP esterno) via Rule + Lambda su \texttt{\$aws/events/certificates/registered/<caId>}. \\
+  Fleet Provisioning by Claim & Claim Certificate condiviso in fabbrica & Dispositivi fabbricati identici. Usa \texttt{CreateCertificateFromCsr} se la chiave privata deve restare nel TPM/Secure Element. \\
+  Fleet Provisioning Trusted User & Nessun cert; app mobile (Cognito) & Consumer IoT / smart home configurati dall'utente finale. \\
+  \bottomrule
+\end{tabularx}
+
+\subsection{IoT Policies e Regole ARN Critiche}
+\begin{itemize}[leftmargin=1.2em]
+  \item \textbf{Policy Variables}: usare sempre \texttt{\$\{iot:Connection.Thing.ThingName\}} con condizione \texttt{iot:Connection.Thing.IsAttached = true} per evitare wildcard \texttt{*}.
+  \item \textbf{Prefissi ARN obbligatori}: \texttt{iot:Connect} richiede \texttt{:client/<id>}; \texttt{iot:Subscribe} richiede \textbf{\texttt{:topicfilter/<filter>}}; \texttt{iot:Publish} e \texttt{iot:Receive} richiedono \texttt{:topic/<topic>}.
+  \item \textbf{Credentials Provider (Role Alias)}: permette a un dispositivo con cert X.509 di ottenere credenziali STS temporanee via \texttt{iot:AssumeRoleWithCertificate} per caricare file grandi (> 128 KB) direttamente su Amazon S3.
+\end{itemize}
+
+% --- DOMINIO 2 ---
+\section{Dominio 2: Device Shadow, Rules Engine \& Data Pipeline (22\%)}
+
+\subsection{Classic Shadow vs Named Shadows}
+\begin{itemize}[leftmargin=1.2em]
+  \item \textbf{Classic Shadow}: 1 per Thing (max 8 KB), prefisso \texttt{\$aws/things/<thing>/shadow/...}.
+  \item \textbf{Named Shadows}: multiple per Thing (\texttt{.../shadow/name/<shadowName>/...}), ognuna con limite 8 KB, versioning indipendente (elimina errori \texttt{409 Version conflict} tra sottosistemi) e IoT Policy dedicata.
+  \item \textbf{Delta \& Delete}: \texttt{/update/delta} viene pubblicato solo quando \texttt{desired != reported}. Per rimuovere una singola chiave si pubblica \texttt{"chiave": null} su \texttt{/update} (mentre \texttt{/delete} elimina l'intero documento).
+\end{itemize}
+
+\subsection{SQL Rules Engine \& Scelta Storage Downstream}
+\begin{tabularx}{\textwidth}{>{\bfseries}l X}
+  \toprule
+  Servizio / Pattern & Caso d'Uso Ottimale \\
+  \midrule
+  Basic Ingest & Pubblicazione su \texttt{\$aws/rules/<ruleName>/<topic>}: bypassa il Message Broker azzerando i costi di messaging per ingestion pura. \\
+  Amazon Data Firehose & Aggregazione serverless di milioni di messaggi in \textbf{S3 Parquet/ORC} (evita il problema dei tiny files S3). \\
+  Amazon Timestream & Database time-series gestito con funzioni temporali (\texttt{INTERPOLATE}, \texttt{BIN}) e tiering automatico Memory $\rightarrow$ Magnetic Store. \\
+  Kinesis Data Streams & Altissimo throughput real-time, consumer multipli, replay (fino a 365 gg), ordinamento per \texttt{partitionKey=\$\{clientid()\}}. \\
+  Amazon DynamoDB & Lookup a bassa latenza (< 10 ms) di stato corrente/metadati; usabile anche inline nella Rule con \texttt{get\_dynamodb()}. \\
+  Error Action (DLQ) & Sempre configurare \texttt{errorAction} (SQS/S3/SNS) per non perdere messaggi in caso di throttling o payload non JSON. \\
+  \bottomrule
+\end{tabularx}
+
+% --- DOMINIO 3 ---
+\section{Dominio 3: Edge Computing con Greengrass v2 \& FreeRTOS (20\%)}
+
+\subsection{AWS IoT Greengrass v2}
+\begin{itemize}[leftmargin=1.2em]
+  \item \textbf{Nucleus}: gestisce lifecycle dei componenti (YAML/JSON Recipes), deployment su Thing Groups (con \texttt{failureHandlingPolicy: ROLLBACK}) e spooling MQTT offline.
+  \item \textbf{Componenti Gestiti Chiave}: \texttt{TokenExchangeService} (credenziali IAM temporanee), \texttt{SecretManager} (segreti cifrati offline), \texttt{ShadowManager} (sync shadow locale), \texttt{StreamManager} (buffer su disco ed export diretto a Kinesis/S3/SiteWise), \texttt{clientdevices.Auth + Moquette + Bridge} (broker MQTT locale per MCU in LAN).
+  \item \textbf{ML Inference su Edge}: compilare con \textbf{Amazon SageMaker Neo}; separare \textit{Model Component} e \textit{Inference Component} per aggiornare il modello ML indipendentemente dal codice applicativo.
+\end{itemize}
+
+\subsection{FreeRTOS su MCU \& OTA Updates}
+\begin{itemize}[leftmargin=1.2em]
+  \item Progettato per microcontrollori (KB di RAM) con librerie modulari LTS: \texttt{coreMQTT}, \texttt{corePKCS11} (chiavi in Secure Element/TPM), \texttt{Device Shadow}, \texttt{OTA Update}.
+  \item \textbf{OTA Sicuro}: binario su S3 firmato con \textbf{AWS Signer} (ECDSA/RSA), distribuito via IoT Jobs/Streams, installato su partizione \textbf{Dual-Bank (A/B)} con self-test watchdog e rollback automatico in caso di fallimento al boot.
+\end{itemize}
+
+% --- DOMINIO 4 ---
+\section{Dominio 4: Industrial IoT, Fleet Mgmt \& Observability (16\%)}
+
+\begin{tabularx}{\textwidth}{>{\bfseries}l X}
+  \toprule
+  Servizio & Funzionalit\`a Principali \\
+  \midrule
+  AWS IoT SiteWise & Ingestione protocolli OT (\textbf{OPC-UA}, Modbus TCP) via SiteWise Edge (Greengrass v2); Asset Models (\textit{Attributes, Measurements, Transforms, Metrics}); Hierarchies; dashboard no-code con \textbf{SiteWise Monitor} o Managed Grafana. \\
+  AWS IoT FleetWise & Veicoli connessi (\textbf{CAN bus / OBD-II / file DBC}); Signal Catalog; \textbf{Condition-based Campaigns} a bordo veicolo per abbattere i costi cellulari LTE/5G. \\
+  AWS IoT Jobs & Rollout OTA su Dynamic Thing Groups (\texttt{CONTINUOUS}) con \texttt{exponentialRate} (canary), \texttt{abortConfig} (stop su \% errori), \texttt{timeoutConfig} e \texttt{\$\{aws:iot:s3-presigned-url:...\}}. \\
+  Secure Tunneling & Accesso SSH/RDP/VNC su gateway dietro firewall NAT aziendali tramite connessione outbound TLS porta 443. \\
+  AWS IoT Events & Macchine a stati finiti (Detector Models) \textbf{stateful} con \textbf{Timers} per allarmi persistenti nel tempo (es. temperatura > 90 C per 10 min continui). \\
+  CloudWatch v2 Logs & Logging strutturato con granularit\`a per singolo Thing Group (\texttt{set-v2-logging-level}) per debug mirato a costi controllati. \\
+  \bottomrule
+\end{tabularx}
+
+% --- DOMINIO 5 ---
+\section{Dominio 5: Sicurezza IoT con Device Defender \& IoT Lens (18\%)}
+
+\subsection{Device Defender: Audit, Detect e Mitigate}
+\begin{itemize}[leftmargin=1.2em]
+  \item \textbf{Audit (Postura Statica)}: rileva certificati condivisi (\texttt{DEVICE\_CERTIFICATE\_SHARED\_CHECK}), certificati/CA in scadenza, IoT Policy permissive (\texttt{*}), \texttt{clientId} in conflitto, logging disabilitato.
+  \item \textbf{Detect (Runtime)}:
+    \begin{itemize}
+      \item \textit{Cloud-Side Metrics} (zero modifiche firmware): auth failures, messaggi inviati, disconnessioni, source IP.
+      \item \textit{Device-Side Metrics} (richiede Agent sul device): porte TCP/UDP in ascolto (\texttt{aws:listening-tcp-ports}), \texttt{aws:all-bytes-out}, IP di destinazione.
+      \item \textit{ML Detect}: baseline automatica (richiede \textbf{14 giorni} di training iniziale) ideale per anomalie complesse (botnet, data exfiltration); combinabile con regole deterministiche dal Giorno 1.
+    \end{itemize}
+  \item \textbf{Mitigation Actions}: \texttt{ADD\_THINGS\_TO\_THING\_GROUP} (sposta in \texttt{quarantine-group} con policy esplicita \texttt{Deny} preservando forensics), \texttt{UPDATE\_DEVICE\_CERTIFICATE} (\texttt{DEACTIVATE}/\texttt{REVOKED}), \texttt{REPLACE\_DEFAULT\_POLICY\_VERSION}.
+\end{itemize}
+
+\subsection{Well-Architected IoT Lens — Pattern Chiave}
+\begin{itemize}[leftmargin=1.2em]
+  \item \textbf{Reliability}: riconnessione con \textbf{Exponential Backoff + Full Jitter} per prevenire \textit{thundering herd} dopo outage di rete; buffer SQS/Kinesis; Error Actions su tutte le IoT Rules.
+  \item \textbf{Security}: certificati univoci in hardware Secure Element, Least-Privilege Policy Variables, TLS 1.2/1.3, AWS Signer per OTA.
+  \item \textbf{Cost Optimization}: Basic Ingest, Named Shadows, Firehose $\rightarrow$ S3 Parquet, FleetWise condition-based collection.
+\end{itemize}
+
+% --- CHEAT SHEET ---
+\section{Cheat Sheet Rapido: Comandi CLI, Topic MQTT \& SQL}
+
+\subsection{Comandi AWS CLI Essenziali}
+\begin{itemize}[leftmargin=1.2em]
+  \item Endpoint ATS: \texttt{aws iot describe-endpoint --endpoint-type iot:Data-ATS}
+  \item Registra CA (JITP): \texttt{aws iot register-ca-certificate --set-as-active --allow-auto-registration --registration-config file://jitp.json}
+  \item Dynamic Group: \texttt{aws iot create-dynamic-thing-group --query-string "attributes.fw:1.*"}
+  \item Named Shadow: \texttt{aws iot-data update-thing-shadow --thing-name T --shadow-name S ...}
+  \item Greengrass v2 Deploy: \texttt{aws greengrassv2 create-deployment --target-arn <groupArn> ...}
+  \item Device Defender Audit: \texttt{aws iot start-on-demand-audit-task --target-check-names ...}
+\end{itemize}
+
+\subsection{Topic MQTT Riservati da Memorizzare}
+\begin{tabularx}{\textwidth}{l X}
+  \toprule
+  \textbf{Topic Riservato} & \textbf{Scopo} \\
+  \midrule
+  \texttt{\$aws/rules/<ruleName>/<topic>} & Basic Ingest (bypassa Message Broker) \\
+  \texttt{\$aws/things/<T>/shadow/name/<S>/update/delta} & Differenza \texttt{desired} vs \texttt{reported} \\
+  \texttt{\$aws/certificates/create-from-csr/json} & Fleet Provisioning con chiave privata su TPM \\
+  \texttt{\$aws/events/certificates/registered/<caId>} & Trigger Lambda per JITR \\
+  \texttt{\$aws/things/<T>/defender/metrics/json} & Invio Device-Side Metrics a Device Defender \\
+  \texttt{\$aws/things/<T>/tunnels/notify} & Notifica apertura sessione Secure Tunneling \\
+  \bottomrule
+\end{tabularx}
+
+% --- CHECKLIST ---
+\section{Checklist Finale Pre-Esame}
+\begin{itemize}[leftmargin=1.2em]
+  \item[$\square$] So distinguere esattamente quando usare \textbf{JITP} vs \textbf{JITR} vs \textbf{Fleet Provisioning (Claim/CSR/Trusted User)}.
+  \item[$\square$] Ricordo che \texttt{iot:Subscribe} usa \texttt{:topicfilter/}, mentre \texttt{iot:Publish}/\texttt{Receive} usano \texttt{:topic/}.
+  \item[$\square$] So quando scegliere \textbf{MQTT+ALPN 443} (mTLS) vs \textbf{WSS 443} (SigV4/Cognito) vs \textbf{HTTPS} (publish-only).
+  \item[$\square$] Padronanza delle funzioni SQL Rules Engine (\texttt{topic(n)}, \texttt{clientid()}, \texttt{get\_dynamodb()}, \texttt{Error Action}, \textbf{Basic Ingest}).
+  \item[$\square$] Distinzione netta tra \textbf{FreeRTOS} (MCU, Dual-Bank OTA + Signer) e \textbf{Greengrass v2} (Linux, Recipes, IPC, Stream Manager, ML Neo).
+  \item[$\square$] Distinzione tra \textbf{SiteWise} (OPC-UA fabbrica), \textbf{FleetWise} (CAN automotive) e \textbf{IoT Events} (allarmi stateful con timer).
+  \item[$\square$] Distinzione tra \textbf{Device Defender Audit} (statico), \textbf{Detect Cloud-Side vs Device-Side} e \textbf{ML Detect} (14 giorni training).
+  \item[$\square$] Ho completato i 3 laboratori pratici e raggiunto almeno \textbf{17/20 (85\%)} nel Mock Exam.
+\end{itemize}
+
+\end{document}

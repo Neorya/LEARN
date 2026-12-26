@@ -1,0 +1,200 @@
+\documentclass[11pt,a4paper]{article}
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage[italian]{babel}
+\usepackage[margin=2.2cm]{geometry}
+\usepackage{booktabs}
+\usepackage{tabularx}
+\usepackage{xcolor}
+\usepackage{enumitem}
+\usepackage{fancyhdr}
+\usepackage{hyperref}
+
+\definecolor{primaryblue}{RGB}{18, 56, 98}
+\definecolor{accentteal}{RGB}{0, 118, 128}
+\definecolor{softgray}{RGB}{242, 245, 248}
+\definecolor{warnred}{RGB}{168, 38, 38}
+
+\hypersetup{
+    colorlinks=true,
+    linkcolor=primaryblue,
+    urlcolor=accentteal,
+    pdftitle={GIAC GRID Study Guide (SANS ICS515)},
+    pdfauthor={Corso di Certificazione ICS/OT}
+}
+
+\pagestyle{fancy}
+\fancyhf{}
+\lhead{\small\textcolor{primaryblue}{\textbf{GIAC GRID --- Study Guide}}}
+\rhead{\small\textcolor{gray}{SANS ICS515: Active Defense \& ICS IR}}
+\cfoot{\small\thepage}
+\renewcommand{\headrulewidth}{0.4pt}
+
+\setlist[itemize]{noitemsep, topsep=4pt}
+\setlist[enumerate]{noitemsep, topsep=4pt}
+
+\begin{document}
+
+% ==================== TITLE PAGE ====================
+\begin{titlepage}
+    \centering
+    \vspace*{2.5cm}
+    {\color{accentteal}\large\textbf{PERCORSO DI CERTIFICAZIONE CYBERSECURITY ICS / OT}}\\[0.6cm]
+    {\color{primaryblue}\Huge\textbf{GIAC GRID}}\\[0.3cm]
+    {\color{primaryblue}\LARGE\textbf{Response and Industrial Defense}}\\[0.5cm]
+    {\large Allineato a \textbf{SANS ICS515}: ICS Visibility, Detection, and Response}\\[1.5cm]
+
+    \rule{\textwidth}{1.2pt}\\[0.5cm]
+    \begin{tabularx}{0.85\textwidth}{lX}
+        \textbf{Codice Esame:} & GIAC GRID (Global Information Assurance Certification) \\
+        \textbf{Formato:} & 75 domande, 2 ore (120 min), Open-Book (cartaceo) \\
+        \textbf{Passing Score:} & 70\% \\
+        \textbf{Validit\`a:} & 4 anni (36 CPE o ri-esame) \\
+        \textbf{Focus:} & Purdue Model, ICS Kill Chain, NSM OT, Active Defense, ICS IR \& CMF \\
+    \end{tabularx}\\[0.5cm]
+    \rule{\textwidth}{1.2pt}
+
+    \vfill
+    {\small\textcolor{gray}{Guida di studio sintetica, tabelle di riferimento, cheat sheet operativo e checklist pre-esame.}}
+\end{titlepage}
+
+\tableofcontents
+\newpage
+
+% ==================== DOMINIO 1 ====================
+\section{Dominio 1: Architettura ICS/OT \& Purdue Model (18\%)}
+
+In ambiente OT/ICS la priorit\`a assoluta \`e \textbf{Safety} (sicurezza fisica di persone, ambiente e impianti), seguita da \textbf{Availability / Reliability}, Integrity e infine Confidentiality.
+
+\begin{table}[h!]
+\centering
+\renewcommand{\arraystretch}{1.25}
+\begin{tabularx}{\textwidth}{c l X}
+\toprule
+\textbf{Livello} & \textbf{Nome Purdue} & \textbf{Componenti e Funzione Principale} \\
+\midrule
+5 & Enterprise Network & Internet, Email, ERP Corporate (punto d'ingresso frequente). \\
+4 & Site Business Planning & IT di sito, MES, pianificazione logistica. \\
+\textbf{3.5} & \textbf{Industrial DMZ (IDMZ)} & \textbf{Confine critico IT/OT}: Jump Host, Historian Mirror, Patch Relay, Data Diode. \\
+3 & Site Operations & Historian primario, Engineering Workstations (EWS), AD OT, sensori NSM. \\
+2 & Supervisory Control & HMI, SCADA Server, OPC Server (visibilit\`a operatore e setpoint). \\
+1 & Basic Control & PLC, RTU, DCS Controller, IED (logica deterministica real-time). \\
+0 & Physical Process & Sensori (4--20 mA), attuatori, pompe, valvole, motori. \\
+\bottomrule
+\end{tabularx}
+\caption{Riepilogo dei livelli del Purdue Model (ISA-99 / IEC 62443).}
+\end{table}
+
+\subsection*{Concetti Chiave e Trappole d'Esame}
+\begin{itemize}
+    \item \textbf{SIS (Safety Instrumented System)}: sistema di sicurezza indipendente dal BPCS (Basic Process Control System). Deve essere isolato fisicamente/logicamente e avere il selettore hardware in posizione \texttt{RUN} durante la produzione normale.
+    \item \textbf{Data Diode vs Firewall}: il Data Diode garantisce trasferimento fisicamente unidirezionale (es. da Level 3 a Level 4); il firewall industriale gestisce segmentazione bidirezionale controllata tra zone interne.
+    \item \textbf{Scansioni Attive}: evitare scansioni attive (\texttt{nmap}) in Level 1--2 perch\'e possono bloccare PLC/RTU legacy; privilegiare sempre la raccolta passiva.
+\end{itemize}
+
+% ==================== DOMINIO 2 ====================
+\section{Dominio 2: ICS Cyber Kill Chain \& Threat Intelligence (18\%)}
+
+L'\textbf{ICS Cyber Kill Chain} (Assante \& Lee) separa l'intrusione iniziale IT dallo sviluppo ed esecuzione dell'effetto fisico industriale:
+\begin{itemize}
+    \item \textbf{Stage 1 (ICS Intrusion)}: Reconnaissance $\rightarrow$ Delivery $\rightarrow$ Exploitation $\rightarrow$ Installation $\rightarrow$ C2 $\rightarrow$ Act on Objectives (raccolta documentazione OT e accesso verso Level 3/2).
+    \item \textbf{Stage 2 (ICS Attack Development \& Execution)}: Develop $\rightarrow$ Test $\rightarrow$ Deliver $\rightarrow$ Install/Modify $\rightarrow$ Execute ICS Attack.
+\end{itemize}
+
+\begin{table}[h!]
+\centering
+\renewcommand{\arraystretch}{1.25}
+\begin{tabularx}{\textwidth}{l c l X}
+\toprule
+\textbf{Caso Storico} & \textbf{Anno} & \textbf{Settore} & \textbf{Lezione Difensiva Chiave} \\
+\midrule
+Stuxnet & 2010 & Nucleare & Air-gap insufficiente; validare integrit\`a logica PLC vs backup offline. \\
+Ukraine 2015 & 2015 & Elettrico & MFA su accessi remoti, segmentazione IDMZ, operativit\`a manuale. \\
+Industroyer & 2016 & Elettrico & Protocolli nativi di sottostazione (IEC 104, DNP3); serve NSM in Level 1--2. \\
+TRITON / TRISIS & 2017 & Petrolchimico & Target su SIS Triconex; isolare il SIS e mantenere chiave fisica in \texttt{RUN}. \\
+Pipedream & 2022 & Multi-settore & Toolkit modulare trasversale (Modbus, OPC UA, CODESYS); difesa comportamentale. \\
+\bottomrule
+\end{tabularx}
+\caption{Incidenti ICS storici fondamentali per GIAC GRID.}
+\end{table}
+
+% ==================== DOMINIO 3 ====================
+\section{Dominio 3: NSM \& Protocolli Industriali (24\%)}
+
+Il \textbf{Network Security Monitoring (NSM)} passivo garantisce visibilit\`a senza impattare la produzione.
+\begin{itemize}
+    \item \textbf{SPAN (Port Mirroring)}: attivabile subito su switch gestito senza scollegare cavi (ideale durante un incidente attivo), ma soggetto a possibili drop sotto carico.
+    \item \textbf{Network TAP (Hardware)}: copia fisica full-duplex a zero impatto e fisicamente receive-only; richiede una breve interruzione del cavo (da pianificare in finestra di manutenzione).
+\end{itemize}
+
+\begin{table}[h!]
+\centering
+\renewcommand{\arraystretch}{1.25}
+\begin{tabularx}{\textwidth}{l c l X}
+\toprule
+\textbf{Protocollo} & \textbf{Porta Default} & \textbf{Ambito} & \textbf{Indicatori NSM ad Alta Priorit\`a} \\
+\midrule
+Modbus/TCP & TCP 502 & Trasversale & Scritture \texttt{FC 05, 06, 15, 16} da IP non autorizzati. \\
+DNP3 & TCP/UDP 20000 & Elettrico/Acqua & \texttt{FC 05} (Direct Operate), \texttt{FC 13/14} (Cold/Warm Restart). \\
+IEC 60870-5-104 & TCP 2404 & Elettrico (EU) & Comandi ASDU di controllo da master non censiti. \\
+Siemens S7comm & TCP 102 & PLC Siemens & Stop/Start CPU, download blocchi logici fuori MoC. \\
+EtherNet/IP (CIP) & TCP 44818 / UDP 2222 & Automazione & Explicit messaging di configurazione da host non EWS. \\
+OPC UA & TCP 4840 & HMI/Historian & Sessioni con sicurezza \texttt{None} o client sconosciuti. \\
+\bottomrule
+\end{tabularx}
+\caption{Protocolli industriali core, porte e segnali di anomalia NSM.}
+\end{table}
+
+% ==================== DOMINIO 4 ====================
+\section{Dominio 4: Active Defense \& Threat Hunting ICS (20\%)}
+
+\begin{itemize}
+    \item \textbf{Sliding Scale of Cyber Security}: Architecture $\rightarrow$ Passive Defense $\rightarrow$ \textbf{Active Defense} $\rightarrow$ Intelligence $\rightarrow$ Offense. Active Defense significa analisti umani che monitorano, cacciano minacce e rispondono nel proprio perimetro (\textbf{non} hack-back).
+    \item \textbf{Active Cyber Defense Cycle (ACDC)}: Threat Intelligence Consumption $\rightarrow$ Asset ID \& NSM $\rightarrow$ Incident Response $\rightarrow$ Threat \& Environment Manipulation.
+    \item \textbf{Terminologia PLC critica}: \textbf{Upload} = lettura dal PLC verso la workstation; \textbf{Download} = scrittura dalla workstation verso il PLC.
+    \item \textbf{Raccolta Artefatti Non Invasiva}: partire da dati passivi (Zeek, firewall IDMZ, Historian), correlare con \textbf{Management of Change (MoC)} e Operations, raccogliere evidenze volatili leggere su EWS/HMI senza spegnere o accecare l'impianto.
+\end{itemize}
+
+% ==================== DOMINIO 5 ====================
+\section{Dominio 5: ICS Incident Response, Containment \& Recovery (20\%)}
+
+\begin{itemize}
+    \item \textbf{Collection Management Framework (CMF)}: matrice vivente che mappa asset, sorgenti dati, retention e procedure di raccolta sicure per ogni livello Purdue, evidenziando i gap di visibilit\`a prima dell'incidente.
+    \item \textbf{Containment Graduale}: prima scelta isolare il confine IT/OT in \textbf{Level 3.5 (IDMZ)} se l'impianto pu\`o operare in autonomia locale (\textit{islanded}); evitare shutdown improvvisi non coordinati con Operations.
+    \item \textbf{Analisi Artefatti Sospetti OT}: isolare i campioni in ambiente offline; non caricare file proprietari ICS su servizi pubblici online. Verificare stringhe legate a protocolli/vendor industriali.
+    \item \textbf{Recovery Verificato}: ricostruire prima EWS/Jump Host puliti, validare gli hash SHA-256 di firmware e Golden Backup offline, eseguire Download controllato sui PLC con gli ingegneri di processo, riportare il selettore fisico in \texttt{RUN} e monitorare via NSM.
+\end{itemize}
+
+% ==================== CHEAT SHEET ====================
+\section{Cheat Sheet Comandi e Filtri Chiave}
+
+\begin{table}[h!]
+\centering
+\renewcommand{\arraystretch}{1.25}
+\begin{tabularx}{\textwidth}{l X}
+\toprule
+\textbf{Attivit\`a} & \textbf{Comando / Filtro di Riferimento} \\
+\midrule
+Conversazioni TCP da PCAP & \texttt{tshark -r ot.pcap -q -z conv,tcp} \\
+Scritture Modbus/TCP & \texttt{tshark -r ot.pcap -Y "modbus.func\_code in \{5,6,15,16\}"} \\
+Comandi critici DNP3 & \texttt{tshark -r ot.pcap -Y "dnp3.al.func in \{4,5,13,14\}"} \\
+Log strutturati Zeek offline & \texttt{zeek -r ot.pcap local} (produce \texttt{conn.log}, \texttt{modbus.log}, \texttt{dnp3.log}) \\
+Triage Linux read-only & \texttt{ss -tunap}, \texttt{ps -eo pid,ppid,user,lstart,cmd}, \texttt{last -a} \\
+Verifica integrit\`a Golden Backup & \texttt{sha256sum -c plc\_projects.sha256} \\
+Triage statico offline & \texttt{file sample.bin \&\& strings -n 6 sample.bin | grep -iE "modbus|dnp3|s7"} \\
+\bottomrule
+\end{tabularx}
+\caption{Comandi essenziali per analisi passiva, triage non invasivo e verifica integrit\`a.}
+\end{table}
+
+% ==================== CHECKLIST PRE-ESAME ====================
+\section{Checklist Pre-Esame GIAC GRID (Open-Book)}
+
+\begin{enumerate}
+    \item \textbf{Indice Alfabetico Prontuario}: hai indicizzato tutti i termini chiave (Purdue 0--5, IDMZ, SIS, Stuxnet, Industroyer, TRITON, Pipedream, Modbus FC, DNP3 SBO, SPAN vs TAP, Sliding Scale, ACDC, Upload vs Download, CMF)?
+    \item \textbf{Regola d'Oro OT}: in ogni scenario valuti prima \textbf{Safety} e \textbf{Availability} del processo e la coordinazione con Operations?
+    \item \textbf{Gestione Tempo}: 75 domande in 120 minuti ($\sim$1,6 min/domanda); usa l'indice per conferme mirate, non per leggere interi capitoli.
+    \item \textbf{Pratica e Mock Exam}: hai completato i 3 laboratori pratici e ottenuto almeno 70\% (14/20) sul Mock Exam?
+\end{enumerate}
+
+\end{document}

@@ -1,0 +1,229 @@
+\documentclass[11pt,a4paper]{article}
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage[italian]{babel}
+\usepackage[margin=2.2cm]{geometry}
+\usepackage{booktabs}
+\usepackage{tabularx}
+\usepackage{xcolor}
+\usepackage{enumitem}
+\usepackage{fancyhdr}
+\usepackage{amsmath}
+\usepackage{amssymb}
+\usepackage{hyperref}
+
+\definecolor{ciscoblue}{RGB}{4,106,168}
+\definecolor{ciscolight}{RGB}{235,245,252}
+\definecolor{ciscodark}{RGB}{22,42,68}
+
+\hypersetup{
+    colorlinks=true,
+    linkcolor=ciscoblue,
+    urlcolor=ciscoblue,
+    pdftitle={Cisco CyberOps Associate (200-201 CBROPS) \& Cisco IoT Security - Study Guide},
+    pdfauthor={Corso di Certificazione Cisco CyberOps \& IoT Security}
+}
+
+\pagestyle{fancy}
+\fancyhf{}
+\fancyhead[L]{\small\color{ciscodark}\textbf{Cisco CyberOps Associate (200-201 CBROPS) \& Cisco IoT Security}}
+\fancyhead[R]{\small\color{ciscoblue}Study Guide}
+\fancyfoot[C]{\small Pagina \thepage}
+\renewcommand{\headrulewidth}{0.4pt}
+
+\newcommand{\examtrap}[1]{%
+\par\medskip\noindent
+\colorbox{ciscolight}{%
+  \parbox{\dimexpr\linewidth-2\fboxsep\relax}{%
+    \textbf{\color{ciscoblue}Trappola d'esame:} #1%
+  }%
+}\par\medskip
+}
+
+\begin{document}
+
+% ==================== TITLE PAGE ====================
+\begin{titlepage}
+    \centering
+    \vspace*{2cm}
+    {\color{ciscoblue}\rule{\linewidth}{2pt}}\\[0.6cm]
+    {\Huge\bfseries\color{ciscodark} Cisco CyberOps Associate\\(200-201 CBROPS)\\\& Cisco IoT Security\par}
+    \vspace{0.4cm}
+    {\Large\color{ciscoblue} Study Guide Compatta \& Cheat Sheet Pre-Esame\par}
+    \vspace{0.3cm}
+    {\color{ciscoblue}\rule{\linewidth}{2pt}}\\[1.5cm]
+
+    \begin{tabularx}{0.88\linewidth}{lX}
+        \toprule
+        \textbf{Codice Esame} & Cisco 200-201 CBROPS (+ Architetture Cisco OT/IoT) \\
+        \textbf{Durata \& Domande} & 120 minuti \textbar\ 95--105 domande (Multiple Choice, Drag-and-Drop, Scenari) \\
+        \textbf{Passing Score} & Variabile su scala 300--1000 (tipicamente $\sim$825/1000) \\
+        \textbf{Validit\`a} & 3 anni (rinnovabile via esame o 30 crediti Cisco CE) \\
+        \textbf{Focus OT/IoT} & Cisco Cyber Vision, Cisco ISE TrustSec/SGT, pxGrid, IE Switches, IR Routers \\
+        \bottomrule
+    \end{tabularx}
+
+    \vfill
+    {\large\textbf{Blueprint Ufficiale Coperto}}\\[0.4cm]
+    \begin{tabularx}{0.88\linewidth}{lXc}
+        \toprule
+        \textbf{Cap.} & \textbf{Dominio} & \textbf{Peso CBROPS} \\
+        \midrule
+        01 & Security Concepts \& Security Monitoring & 20\% + 25\% = 45\% \\
+        02 & Host-Based Analysis (Windows, Linux, EDR/Sandbox) & 20\% \\
+        03 & Network Intrusion Analysis (Snort, PCAP, Kill Chain) & 25\% \\
+        04 & Security Policies, Procedures \& Incident Response & 10\% \\
+        05 & Cisco IoT \& OT Security Architecture & Specialistico OT \\
+        \bottomrule
+    \end{tabularx}
+    \vfill
+    {\small Documento tecnico di ripasso rapido -- Compilato in \LaTeX}
+\end{titlepage}
+
+\tableofcontents
+\newpage
+
+% ==================== CAPITOLO 1 ====================
+\section{Security Concepts \& Security Monitoring (45\% CBROPS)}
+
+\subsection{Principi Fondamentali, Controlli e AAA}
+\begin{itemize}[leftmargin=1.5em]
+    \item \textbf{Triade CIA}: \emph{Confidentiality} (crittografia AES/TLS, ACL), \emph{Integrity} (SHA-256, HMAC, firme digitali, FIM), \emph{Availability} (ridondanza, HSRP/VRRP, anti-DDoS, backup).
+    \item \textbf{Risk Management}: $\text{SLE} = \text{Asset Value} \times \text{EF}$; $\text{ALE} = \text{SLE} \times \text{ARO}$.
+    \item \textbf{Controlli}: \emph{Preventive} (IPS inline, ACL, MFA), \emph{Detective} (IDS, SIEM, NetFlow), \emph{Corrective} (patching, restore), \emph{Compensating} (virtual patching WAF/IPS su PLC legacy).
+\end{itemize}
+
+\begin{table}[h!]
+\centering
+\caption{Confronto AAA: RADIUS vs TACACS+}
+\begin{tabularx}{\linewidth}{lXX}
+\toprule
+\textbf{Caratteristica} & \textbf{RADIUS (RFC 2865/2866)} & \textbf{TACACS+ (RFC 8907)} \\
+\midrule
+Trasporto \& Porte & UDP 1812 (Auth), 1813 (Acct) & TCP 49 \\
+Crittografia & Solo la password & Intero payload del pacchetto \\
+Separazione AAA & Unisce AuthN + AuthZ & Separa AuthN, AuthZ, Acct \\
+Caso d'uso & 802.1X, Wi-Fi, VPN, Cisco ISE & Device Admin CLI (per-command auth) \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\subsection{Visibilit\`a di Rete: TAP vs SPAN e Categorie Dati NSM}
+\begin{itemize}[leftmargin=1.5em]
+    \item \textbf{Network TAP}: hardware passivo L1, zero packet loss, zero impatto CPU switch, inoltra anche frame corrotti (CRC error/runt).
+    \item \textbf{SPAN / RSPAN / ERSPAN}: mirroring software/ASIC su switch (SPAN locale, RSPAN su VLAN L2, ERSPAN incapsulato GRE su L3). Scarta frame corrotti e pu\`o andare in oversubscription.
+    \item \textbf{5 Categorie NSM}: \emph{Full Packet Capture} (PCAP), \emph{Session Data} (NetFlow v5/v9, IPFIX -- \textbf{no payload}), \emph{Transaction Data} (HTTP/DNS/Proxy logs), \emph{Alert Data} (Snort/Suricata), \emph{Statistical Data} (baseline/ETA).
+    \item \textbf{Syslog Severity (0--7)}: 0 Emergency, 1 Alert, 2 Critical, 3 Error, 4 Warning, 5 Notice, 6 Informational, 7 Debug.
+\end{itemize}
+
+\examtrap{NetFlow/IPFIX \`e \textbf{Session Data} (mai payload n\'e URL). Inoltre \textbf{TLS 1.3} impone ECDHE (Perfect Forward Secrecy) e cifra il certificato server: la vecchia decifratura passiva con chiave privata RSA non funziona pi\`u; si usano SNI, JA3/JA3S o Cisco Encrypted Traffic Analytics (ETA).}
+
+% ==================== CAPITOLO 2 ====================
+\section{Host-Based Analysis (20\% CBROPS)}
+
+\subsection{Artefatti Windows \& Sysmon}
+\begin{table}[h!]
+\centering
+\caption{Windows Event ID \& Sysmon essenziali per il SOC}
+\begin{tabularx}{\linewidth}{llX}
+\toprule
+\textbf{Event ID} & \textbf{Log} & \textbf{Significato Forense} \\
+\midrule
+4624 / 4625 & Security & Logon riuscito / fallito (Type 2=Interactive, 3=Network/SMB, 10=RDP) \\
+4688 & Security & Creazione processo (con command-line auditing) \\
+4698 & Security & Creazione nuovo Scheduled Task (persistenza) \\
+7045 & System & Installazione nuovo Servizio Windows (es. PsExec, malware) \\
+1102 & Security & Cancellazione Security Audit Log (anti-forensics) \\
+Sysmon 1 / 3 / 22 & Sysmon & Process Create (SHA-256 + PPID) / Network Conn / DNS Query \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\begin{itemize}[leftmargin=1.5em]
+    \item \textbf{Processi Anomali}: \texttt{svchost.exe} fuori da \texttt{C:\textbackslash Windows\textbackslash System32\textbackslash} o non figlio di \texttt{services.exe}; pi\`u di un \texttt{lsass.exe}; \texttt{winword.exe} che lancia \texttt{powershell.exe -enc}.
+    \item \textbf{Persistenza Windows}: \texttt{HKLM/HKCU\textbackslash...\textbackslash CurrentVersion\textbackslash Run}, Services, Scheduled Tasks, NTFS Alternate Data Streams (ADS, visibili con \texttt{dir /R}), Prefetch (\texttt{*.pf}).
+    \item \textbf{Linux Forensics}: \texttt{/var/log/auth.log}, \texttt{/var/log/audit/audit.log}, \texttt{/etc/passwd} (cerca UID 0 extra), \texttt{/proc/<PID>/exe} con \texttt{(deleted)}, \texttt{ss -tunap}, \texttt{ps auxf}, cron e unit systemd.
+    \item \textbf{Cisco Secure Endpoint (AMP)}: File Reputation, Device/File Trajectory, Host Isolation e \textbf{Retrospective Security} (rileva e mette in quarantena a posteriori file zero-day riclassificati da Talos).
+\end{itemize}
+
+% ==================== CAPITOLO 3 ====================
+\section{Network Intrusion Analysis (25\% CBROPS)}
+
+\subsection{Regole Snort/Suricata \& Modificatori Payload}
+Struttura: \texttt{[Action] [Proto] [SrcIP] [SrcPort] -> [DstIP] [DstPort] ( [Options] )}.
+\begin{itemize}[leftmargin=1.5em]
+    \item \textbf{Azioni}: \texttt{alert}, \texttt{log}, \texttt{pass} (IDS); \texttt{drop}, \texttt{reject}, \texttt{sdrop} (IPS inline). Direzioni valide: \texttt{->} e \texttt{<>} (mai \texttt{<-}).
+    \item \textbf{Modificatori Assoluti vs Relativi}: \texttt{offset}/\texttt{depth} sono \textbf{assoluti} rispetto all'inizio del payload; \texttt{distance}/\texttt{within} sono \textbf{relativi} alla fine del \texttt{content} precedente.
+    \item \textbf{Opzioni chiave}: \texttt{flow:to\_server,established}, \texttt{nocase}, byte hex tra pipe (\texttt{|4d 5a|} = MZ), \texttt{pcre:"/regex/i"}, \texttt{sid} ($\ge 1000000$ per regole custom).
+\end{itemize}
+
+\subsection{Modelli di Intrusion Analysis \& Confusion Matrix}
+\begin{itemize}[leftmargin=1.5em]
+    \item \textbf{Cyber Kill Chain (7 fasi)}: Reconnaissance, Weaponization, Delivery, Exploitation, Installation, Command \& Control (C2), Actions on Objectives.
+    \item \textbf{Diamond Model (4 vertici core)}: \emph{Adversary}, \emph{Capability}, \emph{Infrastructure}, \emph{Victim} (+ Meta-Features: Timestamp, Phase, Direction). Permette il \emph{pivoting} investigativo.
+    \item \textbf{Alert Classification}: \textbf{True Positive (TP)} corretto; \textbf{False Positive (FP)} falso allarme (\emph{alert fatigue}); \textbf{True Negative (TN)} normale; \textbf{False Negative (FN)} \textbf{peggiore} (attacco reale non rilevato).
+\end{itemize}
+
+% ==================== CAPITOLO 4 ====================
+\section{Security Policies, Procedures \& Incident Response (10\% CBROPS)}
+
+\begin{itemize}[leftmargin=1.5em]
+    \item \textbf{NIST SP 800-61r2 (4 Fasi IR)}: 1) \emph{Preparation}, 2) \emph{Detection \& Analysis}, 3) \emph{Containment, Eradication \& Recovery}, 4) \emph{Post-Incident Activity} (Lessons Learned).
+    \item \textbf{NIST SP 800-86 (4 Fasi Forensics)}: Collection (write blocker + copia bit-stream + SHA-256), Examination, Analysis, Reporting.
+    \item \textbf{RFC 3227 Order of Volatility}: Registri/Cache $\rightarrow$ RAM/Processi/Socket $\rightarrow$ File temporanei/Swap $\rightarrow$ Dischi locali $\rightarrow$ Log remoti/SIEM $\rightarrow$ Topologia $\rightarrow$ Backup offline.
+    \item \textbf{Chain of Custody}: traccia chi, quando (UTC), dove, perch\'e + hash crittografico dell'evidenza.
+    \item \textbf{VERIS (4 A's)}: \textbf{Actor} (External, Internal, Partner), \textbf{Action} (Malware, Hacking, Social, Misuse, Physical, Error, Environmental), \textbf{Asset}, \textbf{Attribute} (CIA).
+    \item \textbf{CVSS v3.1}: Base (intrinseco), Temporal (cambia nel tempo), Environmental (contesto aziendale). Scala 0.0--10.0.
+\end{itemize}
+
+% ==================== CAPITOLO 5 ====================
+\section{Cisco IoT \& OT Security Architecture}
+
+In ambiente industriale (Purdue Model / IEC 62443) le priorit\`a sono \textbf{Safety \& Availability $>$ Integrity $>$ Confidentiality}. Protocolli OT tipici: Modbus/TCP (502), S7comm (102), EtherNet/IP CIP (44818), DNP3 (20000), OPC-UA (4840).
+
+\begin{table}[h!]
+\centering
+\caption{Stack Tecnologico Cisco IoT/OT Security}
+\begin{tabularx}{\linewidth}{lX}
+\toprule
+\textbf{Componente Cisco} & \textbf{Ruolo Architetturale OT/IoT} \\
+\midrule
+\textbf{Cisco Cyber Vision} & Sensori IOx integrati su Catalyst IE3300/IE3400 e IR1101/IR1800 per \textbf{DPI passivo}. Costruisce inventario PLC/firmware/CVE, mappe comunicazioni, Snort OT e Risk Score (0--100). \\
+\textbf{Cisco ISE + pxGrid} & Riceve attributi asset OT da Cyber Vision via \textbf{pxGrid} e assegna dinamicamente \textbf{SGT} (anche via MAB senza 802.1X). \\
+\textbf{Cisco TrustSec (SGT/SGACL)} & Microsegmentazione basata su ruoli (Source SGT $\rightarrow$ Dest SGT), indipendente dagli IP. Propagazione inline (CMD) o via \textbf{SXP} (TCP 64999). \\
+\textbf{Secure Equipment Access (SEA)} & Accesso remoto Zero Trust clientless (app IOx su IR1101/IE3400) per tecnici OEM: nessuna porta pubblica aperta, MFA, Just-In-Time, \textbf{session recording}. \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\examtrap{Mai eseguire scansioni attive invasive (\texttt{nmap -sV -A}) su PLC legacy: possono bloccare l'impianto. Usare sempre \textbf{DPI passivo} con Cisco Cyber Vision. Ricorda la differenza tra \textbf{pxGrid} (condivisione contesto Cyber Vision $\leftrightarrow$ ISE) e \textbf{SXP} (propagazione mapping IP-to-SGT tra apparati di rete).}
+
+% ==================== CHEAT SHEET & CHECKLIST ====================
+\section{Cheat Sheet Comandi CLI \& Checklist Pre-Esame}
+
+\begin{table}[h!]
+\centering
+\caption{Comandi CLI Essenziali per SOC \& Cisco OT}
+\begin{tabularx}{\linewidth}{lX}
+\toprule
+\textbf{Ambito} & \textbf{Comando Reale} \\
+\midrule
+Estrazione HTTP PCAP & \texttt{tshark -r cap.pcap --export-objects http,/tmp/out -q} \\
+Rileva SYN Scan & \texttt{tcpdump -r cap.pcap -nn 'tcp[tcpflags] \& (tcp-syn|tcp-ack) == tcp-syn'} \\
+Processi deleted Linux & \texttt{ls -la /proc/*/exe 2>/dev/null | grep "(deleted)"} \\
+Verifica TrustSec IE & \texttt{show cts role-based sgt-map all} / \texttt{show cts role-based permissions} \\
+Verifica IOx / IPsec IR & \texttt{show app-hosting list} / \texttt{show crypto ikev2 sa detailed} \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\subsection*{Checklist Finale Pre-Esame}
+\begin{itemize}[leftmargin=1.5em]
+    \item[$\square$] Conosco a memoria Syslog 0--7, RADIUS vs TACACS+, TAP vs SPAN e le 5 categorie NSM.
+    \item[$\square$] Riconosco subito Windows Event ID 4624 (Logon Type 2/3/10), 4625, 4688, 4698, 7045, 1102 e Sysmon 1/3/22.
+    \item[$\square$] So leggere regole Snort (\texttt{flow}, \texttt{offset}/\texttt{depth} vs \texttt{distance}/\texttt{within}, \texttt{pcre}) e distinguere TP/FP/TN/FN.
+    \item[$\square$] Padroneggio NIST 800-61r2 (4 fasi), NIST 800-86, RFC 3227 Order of Volatility e VERIS (4 A's).
+    \item[$\square$] Padroneggio l'integrazione Cisco OT: Cyber Vision (IOx DPI passivo) $\rightarrow$ pxGrid $\rightarrow$ Cisco ISE $\rightarrow$ TrustSec SGT/SGACL + SEA su IR1101.
+\end{itemize}
+
+\end{document}

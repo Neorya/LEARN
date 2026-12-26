@@ -1,0 +1,196 @@
+\documentclass[11pt,a4paper]{article}
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage[italian]{babel}
+\usepackage[margin=2.2cm]{geometry}
+\usepackage{amsmath,amssymb}
+\usepackage{booktabs}
+\usepackage{tabularx}
+\usepackage{xcolor}
+\usepackage{enumitem}
+\usepackage{fancyhdr}
+\usepackage{hyperref}
+
+\definecolor{primary}{RGB}{20, 58, 102}
+\definecolor{accent}{RGB}{192, 57, 43}
+\definecolor{lightbg}{RGB}{242, 246, 250}
+
+\hypersetup{
+    colorlinks=true,
+    linkcolor=primary,
+    urlcolor=primary,
+    pdftitle={CEH v13 (312-50 & CEH Practical) --- Guida Completa di Studio},
+    pdfauthor={Manuale di Preparazione Cybersecurity}
+}
+
+\pagestyle{fancy}
+\fancyhf{}
+\fancyhead[L]{\small\textcolor{primary}{\textbf{CEH v13 (312-50 \& Practical) --- Study Guide}}}
+\fancyhead[R]{\small\textcolor{gray}{EC-Council Certified Ethical Hacker}}
+\fancyfoot[C]{\small\thepage}
+
+\setlength{\parskip}{0.45em}
+\setlength{\parindent}{0pt}
+
+\begin{document}
+
+\begin{titlepage}
+    \centering
+    \vspace*{2.2cm}
+    {\Huge\bfseries\textcolor{primary}{EC-Council CEH v13}\par}
+    \vspace{0.3cm}
+    {\LARGE\bfseries\textcolor{primary}{Certified Ethical Hacker (312-50 \& Practical)}\par}
+    \vspace{0.5cm}
+    {\Large\textcolor{accent}{Guida Completa di Studio, Cheat Sheet e Riferimento Rapido}\par}
+    \vspace{1.2cm}
+    \hrule
+    \vspace{0.8cm}
+    {\large Copertura Integrale dei 20 Moduli Ufficiali in 6 Aree Approfondite:\\
+    Footprint, Recon \& Scanning $\cdot$ Enumeration \& Vulnerability Analysis\\
+    System Hacking \& Privilege Escalation $\cdot$ Sniffing, MITM, Session \& IDS\\
+    Web App, API \& Wireless (WPA3) $\cdot$ Cloud, IoT/OT, Cryptography \& AI\par}
+    \vspace{0.8cm}
+    \hrule
+    \vfill
+    \begin{tabularx}{0.9\textwidth}{lX}
+        \toprule
+        \textbf{Codice Esame} & 312-50 (ANSI Teorico) + CEH Practical (Live Lab) \\
+        \textbf{Durata e Formato} & 4 ore, 125 domande MCQ (312-50) | 6 ore, 20 sfide (Practical) \\
+        \textbf{Passing Score} & 60\%--85\% variabile (312-50) | 70\% / 14 su 20 (Practical) \\
+        \textbf{Validit\`a} & 3 anni (120 crediti ECE) \\
+        \textbf{Novit\`a v13} & Integrazione trasversale AI-Assisted Ethical Hacking \& LLM Security \\
+        \bottomrule
+    \end{tabularx}
+    \vspace{1.5cm}
+\end{titlepage}
+
+\tableofcontents
+\newpage
+
+\section{Capitolo 1 --- Footprinting, Reconnaissance \& Scanning (Moduli 01--03)}
+
+\subsection{Metodologia, Legalit\`a e Tipologie di Test}
+\begin{itemize}[leftmargin=*]
+    \item \textbf{5 Fasi dell'Ethical Hacking}: Reconnaissance $\rightarrow$ Scanning $\rightarrow$ Gaining Access $\rightarrow$ Maintaining Access $\rightarrow$ Clearing Tracks.
+    \item \textbf{Rules of Engagement (RoE)}: Autorizzazione scritta, scope esatto (IP/domini), finestre orarie, limiti (es. no DoS), NDA e contatti di emergenza.
+    \item \textbf{Modelli di Test}: \emph{Black Box} (zero info), \emph{White Box} (accesso completo a codice/architettura), \emph{Gray Box} (conoscenza parziale).
+    \item \textbf{Footprinting Passivo vs Attivo}: Passivo usa solo OSINT/terze parti (WHOIS, DNS pubblici, \texttt{crt.sh}, Shodan, Google Dorks); Attivo interagisce direttamente con il target (Zone Transfer \texttt{AXFR}, banner grabbing).
+\end{itemize}
+
+\subsection{Cheat Sheet Nmap \& Tecniche di Scansione}
+\begin{tabularx}{\textwidth}{l l X}
+    \toprule
+    \textbf{Flag Nmap} & \textbf{Tecnica} & \textbf{Comportamento e Note d'Esame} \\
+    \midrule
+    \texttt{-sn} & Ping Sweep & Solo Host Discovery, nessun port scan. \\
+    \texttt{-Pn} & No Ping & Tratta tutti gli host come attivi (utile se ICMP \`e bloccato). \\
+    \texttt{-sS} & TCP SYN (Stealth) & Half-open (\texttt{SYN} $\rightarrow$ \texttt{SYN/ACK} $\rightarrow$ \texttt{RST}); richiede \texttt{root}. \\
+    \texttt{-sT} & TCP Connect & Handshake completo; non richiede \texttt{root}; loggato dalle app. \\
+    \texttt{-sU} & UDP Scan & Lenta; porta chiusa risponde con \texttt{ICMP Type 3 Code 3}. \\
+    \texttt{-sF / -sX / -sN} & FIN / Xmas / Null & Inefficaci su Windows (risponde sempre \texttt{RST}). \\
+    \texttt{-sA} & TCP ACK Scan & Mappa regole firewall (\texttt{unfiltered} se \texttt{RST}, \texttt{filtered} se drop). \\
+    \texttt{-sI <zombie>} & Idle Scan & Usa uno zombie con \textbf{IPID incrementale prevedibile}. \\
+    \texttt{-sV / -O / -sC} & Version / OS / NSE & Fingerprinting servizi, OS (TTL: Linux 64, Win 128, Cisco 255) e script. \\
+    \texttt{-oA <nome>} & Output All & Salva contemporaneamente \texttt{.nmap}, \texttt{.xml}, \texttt{.gnmap}. \\
+    \bottomrule
+\end{tabularx}
+
+\section{Capitolo 2 --- Enumeration \& Vulnerability Analysis (Moduli 04--05)}
+
+\subsection{Porte e Protocolli Fondamentali di Enumerazione}
+\begin{tabularx}{\textwidth}{l l X}
+    \toprule
+    \textbf{Protocollo} & \textbf{Porta} & \textbf{Rischi Principali e Contromisure} \\
+    \midrule
+    DNS & 53 TCP/UDP & Zone Transfer (\texttt{AXFR}); limitare \texttt{allow-transfer}. \\
+    SMTP & 25 / 587 TCP & Enumerazione utenti con \texttt{VRFY}, \texttt{EXPN}, \texttt{RCPT TO}; disabilitarli. \\
+    NTP & 123 UDP & Comando legacy \texttt{monlist} (amplificazione DDoS); impostare \texttt{noquery}. \\
+    NetBIOS / SMB & 137--139 / 445 & Null Session (\texttt{IPC\$}), SMBv1, SMB Signing non richiesto (rischio Relay). \\
+    SNMP & 161 / 162 UDP & v1/v2c usano community string in chiaro; migrare a \textbf{SNMPv3 \texttt{authPriv}}. \\
+    LDAP / LDAPS & 389 / 636 TCP & Anonymous Bind su Active Directory; imporre LDAPS e binding autenticato. \\
+    NFS & 2049 TCP/UDP & Export permissivi e \texttt{no\_root\_squash}; usare \texttt{root\_squash} e NFSv4 Kerberos. \\
+    \bottomrule
+\end{tabularx}
+
+\subsection{Vulnerability Management e Metriche}
+\begin{itemize}[leftmargin=*]
+    \item \textbf{Credentialed vs Non-Credentialed Scan}: La scansione autenticata (SSH/WMI) \`e molto pi\`u accurata e riduce i falsi positivi rispetto a quella esterna.
+    \item \textbf{Standard}: \textbf{CVE} (ID vulnerabilit\`a), \textbf{CWE} (categoria debolezza), \textbf{CVSS} (0.0--10.0; Critical $\ge 9.0$).
+    \item \textbf{False Positive vs False Negative}: False Positive = segnalata ma inesistente (es. patch backportata su RHEL); False Negative = reale ma non rilevata (pi\`u pericoloso).
+\end{itemize}
+
+\section{Capitolo 3 --- System Hacking, Malware \& Privilege Escalation (Moduli 06--07)}
+
+\subsection{Credenziali, Active Directory e Difese}
+\begin{itemize}[leftmargin=*]
+    \item \textbf{Storage Credenziali}: Windows \texttt{SAM} / \texttt{NTDS.dit} e memoria \texttt{lsass.exe} (NTLM senza salt); Linux \texttt{/etc/shadow} (SHA-512 \texttt{\$6\$} o yescrypt \texttt{\$y\$} con salt).
+    \item \textbf{Password Spraying vs Credential Stuffing}: Spraying usa 1 password comune su molti account per evitare lockout; Stuffing riusa coppie rubate da altri breach.
+    \item \textbf{Active Directory (Concettuale)}:
+    \begin{itemize}
+        \item \textbf{Pass-the-Hash (PtH)}: Riutilizzo hash NT in NTLM. Difesa: LAPS, Credential Guard, Protected Users.
+        \item \textbf{Kerberoasting}: Richiesta TGS per account con SPN e analisi offline. Difesa: \textbf{gMSA} e cifratura AES-256.
+        \item \textbf{Golden Ticket}: Forgiatura TGT con hash \texttt{krbtgt}. Difesa/Remediation: resettare password \texttt{krbtgt} \textbf{due volte} a distanza $\ge 10$ ore.
+        \item \textbf{Credential Dumping (es. Mimikatz concettuale)}: Lettura memoria LSASS. Difesa: \texttt{RunAsPPL}, Credential Guard, rimozione \texttt{SeDebugPrivilege}.
+    \end{itemize}
+    \item \textbf{Privilege Escalation}: Linux (audit \texttt{sudo -l}, binari SUID \texttt{-perm -4000}, cron scrivibili, capabilities); Windows (Unquoted Service Paths, permessi servizi deboli, \texttt{AlwaysInstallElevated}).
+\end{itemize}
+
+\subsection{Malware Threats \& Analysis}
+\begin{itemize}[leftmargin=*]
+    \item \textbf{Categorie}: Virus (serve host/utente), Worm (autonomo in rete), Trojan/RAT, Rootkit (User/Kernel-mode), Ransomware, Fileless Malware (RAM / Living off the Land), Logic Bomb.
+    \item \textbf{Static vs Dynamic Analysis}: Statica senza esecuzione (\texttt{sha256sum}, \texttt{strings}, header PE, entropia); Dinamica in sandbox isolata (Procmon, Regshot, Wireshark).
+    \item \textbf{NTFS ADS \& Steganografia}: Alternate Data Streams visibili con \texttt{dir /R}; Steganografia (LSB) rilevata tramite \emph{Steganalysis}.
+\end{itemize}
+
+\section{Capitolo 4 --- Sniffing, Social Eng., DoS, Session \& IDS (Moduli 08--12)}
+
+\begin{itemize}[leftmargin=*]
+    \item \textbf{Sniffing \& Layer 2}: ARP Spoofing mitigato da \textbf{DHCP Snooping + DAI (Dynamic ARP Inspection)}; MAC Flooding mitigato da \textbf{Port Security}; VLAN Hopping mitigato disabilitando DTP.
+    \item \textbf{Wireshark Display Filters}: \texttt{ip.src == X}, \texttt{tcp.flags.syn == 1 and tcp.flags.ack == 0}, \texttt{http.request.method == "POST"}, \texttt{arp.opcode == 2}.
+    \item \textbf{Social Engineering}: Phishing, Spear Phishing, Whaling (C-level), Vishing, Smishing, Watering Hole, BEC, Pretexting, Tailgating. Difesa: MFA FIDO2, SPF/DKIM/DMARC (\texttt{p=reject}), training.
+    \item \textbf{DoS / DDoS}: Volumetric (DNS/NTP amplification), Protocol (SYN Flood --- difesa \textbf{SYN Cookies}; Smurf = ICMP broadcast, Fraggle = UDP broadcast), Application Layer (\textbf{Slowloris}).
+    \item \textbf{Session Hijacking}: Session Fixation (rigenerare ID al login); Cookie sicuri con \textbf{\texttt{Secure}}, \textbf{\texttt{HttpOnly}} (anti-XSS), \textbf{\texttt{SameSite=Strict/Lax}} (anti-CSRF).
+    \item \textbf{IDS / IPS / WAF / Honeypot}: IDS passivo (SPAN/TAP, azione \texttt{alert}); IPS inline (azione \texttt{drop}); WAF a livello L7; Honeypot per deception. Regole Snort custom usano \texttt{sid >= 1000000}.
+\end{itemize}
+
+\section{Capitolo 5 --- Web App, API, Wireless \& Mobile (Moduli 13--17)}
+
+\begin{itemize}[leftmargin=*]
+    \item \textbf{Header HTTP Difensivi}: \texttt{HSTS}, \texttt{Content-Security-Policy (CSP)} (anti-XSS), \texttt{X-Frame-Options} (anti-Clickjacking), \texttt{X-Content-Type-Options: nosniff}.
+    \item \textbf{Vulnerabilit\`a Web Critiche}:
+    \begin{itemize}
+        \item \textbf{SQL Injection}: In-Band (Error/UNION), Inferential/Blind (Boolean/Time), Out-of-Band. Difesa definitiva: \textbf{Parameterized Queries (Prepared Statements)}.
+        \item \textbf{XSS} (Reflected, Stored, DOM): Difesa con Output Encoding contestuale + CSP + \texttt{HttpOnly}.
+        \item \textbf{SSRF}: Richieste lato server verso risorse interne (es. \texttt{169.254.169.254}). Difesa: allowlist URL + \textbf{IMDSv2}.
+        \item \textbf{IDOR / BOLA}: Controllo autorizzazione lato server per ogni oggetto richiesto.
+        \item \textbf{JWT}: Imporre algoritmo atteso lato server, rifiutare \texttt{"alg":"none"}, verificare \texttt{exp/iss/aud}.
+    \end{itemize}
+    \item \textbf{Wireless Security}: WEP (RC4, IV 24-bit, rotto) $\rightarrow$ WPA (TKIP, deprecato) $\rightarrow$ WPA2 (AES-CCMP) $\rightarrow$ \textbf{WPA3} (AES-CCMP/GCMP-256, \textbf{SAE / Dragonfly} con Forward Secrecy, \textbf{PMF 802.11w} obbligatorio). Disabilitare sempre \textbf{WPS}.
+    \item \textbf{Bluetooth \& Mobile}: Bluejacking (messaggi), Bluesnarfing (furto dati), Bluebugging (controllo); Mobile difeso con Certificate Pinning, MDM/UEM, Remote Wipe e assenza di Root/Jailbreak.
+\end{itemize}
+
+\section{Capitolo 6 --- Cloud, IoT/OT, Cryptography \& AI (Moduli 18--20 + v13 AI)}
+
+\begin{itemize}[leftmargin=*]
+    \item \textbf{OT / ICS / SCADA}: Priorit\`a \textbf{Availability \& Safety}; evitare scansioni attive sui PLC, preferire monitoring passivo. Protocolli: \textbf{Modbus TCP (502)}, DNP3 (20000), \textbf{MQTT (1883/8883)}, CoAP (5683). Segmentazione tramite \textbf{Modello Purdue} e DMZ IT/OT.
+    \item \textbf{Cloud \& Container}: Nel \emph{Shared Responsibility Model} il cliente \`e \textbf{sempre} responsabile di dati, IAM e configurazioni (anche in SaaS). Difese: Block Public Access S3, Least Privilege IAM, IMDSv2, container non-root, Kubernetes RBAC e NetworkPolicies.
+    \item \textbf{Crittografia \& PKI}:
+    \begin{itemize}
+        \item Simmetrica (veloce): \textbf{AES-256-GCM}, ChaCha20. Asimmetrica: \textbf{RSA 2048+}, \textbf{ECC}, \textbf{ECDHE} (PFS).
+        \item Hashing: \textbf{SHA-256/SHA-3}, Argon2/bcrypt (password); evitare MD5/SHA-1 (collisioni / Birthday Attack).
+        \item Firma Digitale: hash firmato con \textbf{chiave privata} del mittente (Integrit\`a, Autenticazione, Non Ripudio).
+        \item Revoca PKI: \textbf{CRL}, \textbf{OCSP}, \textbf{OCSP Stapling}. Standard Post-Quantum: ML-KEM, ML-DSA.
+    \end{itemize}
+    \item \textbf{CEH v13 AI Security (OWASP LLM Top 10)}: \textbf{Direct/Indirect Prompt Injection} (es. in pipeline RAG), Sensitive Information Disclosure, Data/Model Poisoning, Excessive Agency. Difese: separazione istruzioni/dati, DLP, Human-in-the-Loop e principio del minimo privilegio sui tool AI.
+\end{itemize}
+
+\section{Checklist Finale Pre-Esame}
+\begin{enumerate}[leftmargin=*]
+    \item Conosci a memoria tutti i flag Nmap principali (\texttt{-sS}, \texttt{-sT}, \texttt{-sU}, \texttt{-sA}, \texttt{-sF}, \texttt{-sX}, \texttt{-sN}, \texttt{-sI}, \texttt{-Pn}, \texttt{-sn})?
+    \item Sai distinguere i Capture Filter BPF (\texttt{tcpdump}) dai Display Filter Wireshark (\texttt{==})?
+    \item Ricordi le porte chiave: DNS (53), SMTP (25), NTP (123), SNMP (161), LDAP/S (389/636), SMB (445), Modbus (502), MQTT (1883/8883)?
+    \item Sai associare ogni vulnerabilit\`a alla sua difesa strutturale (SQLi $\rightarrow$ Prepared Statements; XSS $\rightarrow$ Output Encoding + CSP; CSRF $\rightarrow$ Token + SameSite; ARP Spoofing $\rightarrow$ DAI + DHCP Snooping; WPA3 $\rightarrow$ SAE)?
+    \item Hai completato il Mock Exam con almeno 15/20 e rivisto ogni distrattore?
+\end{enumerate}
+
+\end{document}

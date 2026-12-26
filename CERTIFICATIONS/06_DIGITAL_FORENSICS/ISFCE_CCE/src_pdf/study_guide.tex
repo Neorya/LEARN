@@ -1,0 +1,270 @@
+\documentclass[11pt,a4paper]{article}
+
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage[italian]{babel}
+\usepackage[margin=2.2cm]{geometry}
+\usepackage{amsmath}
+\usepackage{booktabs}
+\usepackage{tabularx}
+\usepackage{xcolor}
+\usepackage{enumitem}
+\usepackage{fancyhdr}
+\usepackage{hyperref}
+\usepackage{titlesec}
+
+% Color palette
+\definecolor{cceprimary}{HTML}{1B365D}
+\definecolor{ccesecondary}{HTML}{2C5E8A}
+\definecolor{cceaccent}{HTML}{B83A2D}
+\definecolor{ccelight}{HTML}{F2F5F9}
+\definecolor{ccegray}{HTML}{4A5568}
+
+\hypersetup{
+    colorlinks=true,
+    linkcolor=cceprimary,
+    urlcolor=ccesecondary,
+    pdftitle={ISFCE CCE - Certified Computer Examiner Study Guide},
+    pdfauthor={Digital Forensics Certification Track}
+}
+
+\titleformat{\section}
+  {\Large\bfseries\color{cceprimary}}
+  {\thesection.}{0.6em}{}[\vspace{2pt}\titlerule]
+
+\titleformat{\subsection}
+  {\large\bfseries\color{ccesecondary}}
+  {\thesubsection}{0.5em}{}
+
+\pagestyle{fancy}
+\fancyhf{}
+\fancyhead[L]{\small\color{ccegray}\textbf{ISFCE CCE --- Certified Computer Examiner}}
+\fancyhead[R]{\small\color{ccegray}Study Guide \& Practical Cheat Sheet}
+\fancyfoot[C]{\small\color{ccegray}Pagina \thepage}
+\renewcommand{\headrulewidth}{0.4pt}
+
+\setlist[itemize]{leftmargin=1.5em, itemsep=3pt}
+
+\begin{document}
+
+% ==================== TITLE PAGE ====================
+\begin{titlepage}
+    \centering
+    \vspace*{1.8cm}
+    {\Large\scshape\color{ccesecondary} International Society of Forensic Computer Examiners (ISFCE)\par}
+    \vspace{0.8cm}
+    \rule{\textwidth}{1.5pt}\par
+    \vspace{0.6cm}
+    {\Huge\bfseries\color{cceprimary} Certified Computer Examiner (CCE)\par}
+    \vspace{0.4cm}
+    {\Large\color{ccegray} Study Guide Completo, Cheat Sheet Low-Level \& Workflow Pratico\par}
+    \vspace{0.6cm}
+    \rule{\textwidth}{1.5pt}\par
+    \vspace{1.6cm}
+
+    \begin{tabularx}{0.92\textwidth}{l X}
+        \toprule
+        \textbf{Parametro d'Esame} & \textbf{Specifica Ufficiale ISFCE CCE} \\
+        \midrule
+        Ente Certificatore & ISFCE (International Society of Forensic Computer Examiners) \\
+        Formato d'Esame & 1) Esame Scritto Online ($\ge 80\%$) + 2) 3 Practical Test Media \\
+        Valutazione Pratica & Independent Peer Review su 3 Forensic Examination Reports \\
+        Approccio Tool & Vendor-Neutral (richiesta validazione e verifica incrociata) \\
+        Prerequisiti & 18 mesi esperienza forense o corso approvato + Codice Etico \\
+        Validit\`a & 2 anni (rinnovo con 40 ore CPE o re-examination) \\
+        \bottomrule
+    \end{tabularx}
+
+    \vspace{1.8cm}
+    \fcolorbox{cceprimary}{ccelight}{
+        \parbox{0.88\textwidth}{
+            \vspace{6pt}
+            \textbf{\color{cceprimary}Copertura dei 5 Domini Ufficiali:}\\[4pt]
+            \textbf{1.} Standard ISFCE, Etica, Ammissibilit\`a Legale \& Metodologia (15\%)\\
+            \textbf{2.} Hardware, Media Acquisition \& Verification (20\%)\\
+            \textbf{3.} Low-Level Disk \& File System Analysis: Hex, MBR/GPT, FAT, NTFS (25\%)\\
+            \textbf{4.} File Recovery, Carving, Windows Artifacts \& Decryption (25\%)\\
+            \textbf{5.} Forensic Reporting \& Practical Exam Workflow (15\%)
+            \vspace{6pt}
+        }
+    }
+
+    \vfill
+    {\small\color{ccegray} Percorso Digital Forensics --- Materiale di studio tecnico per uso personale e preparazione d'esame.\par}
+\end{titlepage}
+
+\tableofcontents
+\newpage
+
+% ==================== SECTION 1 ====================
+\section{Standard ISFCE, Etica, Ammissibilit\`a Legale \& Metodologia (15\%)}
+
+\subsection{Principi Forensi e Codice Etico ISFCE}
+L'esaminatore CCE opera come testimone tecnico imparziale. I quattro pilastri sono:
+\begin{itemize}
+    \item \textbf{Preservation}: nessuna alterazione dell'evidenza originale sul supporto sequestrato.
+    \item \textbf{Auditability}: tracciabilit\`a completa tramite \textit{Contemporaneous Notes} e log UTC.
+    \item \textbf{Repeatability \& Reproducibility}: un terzo esaminatore indipendente deve poter ottenere risultati e hash identici seguendo il report.
+    \item \textbf{Unbiased Analysis}: riportare sia prove a carico (\textit{inculpatory}) sia a discarico (\textit{exculpatory}), senza mai esprimere giudizi legali di colpevolezza.
+\end{itemize}
+
+\subsection{Ammissibilit\`a Legale: Daubert vs Frye e FRE}
+\begin{tabularx}{\textwidth}{l X X}
+    \toprule
+    \textbf{Criterio} & \textbf{Frye Standard (1923)} & \textbf{Daubert Standard (1993, FRE 702)} \\
+    \midrule
+    Principio & \textit{General Acceptance} nella comunit\`a scientifica. & Giudice come \textit{gatekeeper} su 5 fattori scientifici. \\
+    Fattori Chiave & Consenso generale della comunit\`a. & Testability, Peer Review, Known Error Rate, Standards/Controls, General Acceptance. \\
+    Ambito & Alcuni tribunali statali USA. & Tribunali federali USA e maggioranza degli stati. \\
+    \bottomrule
+\end{tabularx}
+
+\vspace{0.5em}
+\noindent\textbf{Federal Rules of Evidence (FRE) essenziali}:
+\begin{itemize}
+    \item \textbf{FRE 702}: testimonianza dell'esperto basata su metodi affidabili e validati.
+    \item \textbf{FRE 803(6)}: eccezione \textit{Hearsay} per log generati regolarmente (\textit{Business Records}).
+    \item \textbf{FRE 901 / 902(13)-(14)}: autenticazione evidenze tramite \textbf{Chain of Custody + Hash Verification}.
+    \item \textbf{FRE 1001--1003 (Best Evidence Rule)}: un'immagine bitstream con hash identico all'originale equivale legalmente all'originale (\textit{Duplicate}).
+\end{itemize}
+
+\subsection{Chain of Custody, Validazione Tool e BIOS Clock Skew}
+\begin{itemize}
+    \item \textbf{Chain of Custody (CoC)}: deve registrare Case \#, Item ID, produttore/modello/Serial Number, data/ora UTC, sigillo anti-manomissione, registro trasferimenti (\textit{Released By / Received By / Purpose}) e hash di acquisizione.
+    \item \textbf{Tool Validation (NIST CFTT / SWGDE)}: validare ogni tool su immagini note prima dell'uso; applicare \textbf{Dual-Tool Verification} (es. GUI + TSK/Hex manuale) su tutte le evidenze critiche.
+    \item \textbf{Regola BIOS Clock}: \textbf{mai modificare} l'orologio BIOS del sistema sequestrato; annotare lo scarto rispetto a NTP/UTC (\textit{clock skew}) e applicarlo solo analiticamente nella timeline.
+\end{itemize}
+
+% ==================== SECTION 2 ====================
+\section{Hardware, Media Acquisition \& Verification (20\%)}
+
+\subsection{HDD vs SSD/NVMe e Rischio TRIM}
+\begin{tabularx}{\textwidth}{l X X}
+    \toprule
+    \textbf{Caratteristica} & \textbf{HDD (Magnetico)} & \textbf{SSD / NVMe (NAND Flash)} \\
+    \midrule
+    Eliminazione dati & Restano in unallocated finch\'e sovrascritti. & \textbf{TRIM/UNMAP/Deallocate} + \textbf{Garbage Collection (GC)}. \\
+    Write Blocker & Protegge completamente da scritture. & Blocca scritture dall'host, ma \textbf{non blocca GC interna} dell'SSD alimentato. \\
+    Wear Leveling & Assente. & Controller FTL rialloca fisicamente i blocchi NAND. \\
+    \bottomrule
+\end{tabularx}
+
+\subsection{Write Blockers, Formati Immagine e Hashing}
+\begin{itemize}
+    \item \textbf{Hardware Write Blocker} (es. Tableau, WiebeTech): Gold Standard per acquisizioni dead-box. Su Linux software read-only: \texttt{blockdev --setro /dev/sdb} e mount con \texttt{-o ro,noexec,noload} (evita replay del journal!).
+    \item \textbf{Order of Volatility (RFC 3227)}: Registri CPU/Cache $\rightarrow$ RAM/Rete/Processi $\rightarrow$ File temporanei/Swap $\rightarrow$ Dischi fissi $\rightarrow$ Log remoti $\rightarrow$ Backup offline.
+    \item \textbf{Formati}: \textbf{RAW} (\texttt{.raw/.dd}, nessuna compressione/metadati, massima compatibilit\`a), \textbf{E01/Ex01} (metadati caso + compressione zlib + hash/CRC integrati, standard tribunale), \textbf{AFF4} (aperto, SHA-256/512).
+    \item \textbf{Dual Hashing}: calcolare sempre \textbf{MD5 + SHA-256} in 3 fasi: Acquisizione, Verifica post-imaging e Pre-Analisi sulla \textit{Working Copy} (lasciando la \textit{Master Copy} sigillata).
+    \item \textbf{HPA / DCO / AMAX}: aree nascoste firmware ATA/SATA. Verificare con \texttt{hdparm -N /dev/sdb}, \texttt{hdparm --dco-identify /dev/sdb} o \texttt{disk\_stat}.
+\end{itemize}
+
+% ==================== SECTION 3 ====================
+\section{Low-Level Disk \& File System Analysis (25\%)}
+
+\subsection{MBR vs GPT (Partizionamento)}
+\begin{itemize}
+    \item \textbf{MBR (LBA 0, 512B)}: 446B bootloader, 4 Partition Entries da 16B (\texttt{0x1BE--0x1FD}), Boot Signature \texttt{55 AA} (\texttt{0x1FE}). Limite: 4 primarie, 2 TiB.
+    \item \textbf{Campi MBR Entry (16B)}: \texttt{+0x00} Boot Flag (\texttt{0x80}), \texttt{+0x04} Partition Type (\texttt{0x07}=NTFS/exFAT, \texttt{0x0B/0x0C}=FAT32, \texttt{0x83}=Linux, \texttt{0xEE}=GPT Protective), \texttt{+0x08} Starting LBA (4B Little-Endian), \texttt{+0x0C} Total Sectors (4B LE).
+    \item \textbf{GPT (UEFI)}: LBA 0 Protective MBR (\texttt{0xEE}), LBA 1 Primary GPT Header (\texttt{EFI PART}), LBA 2--33 Partition Array (128 partizioni), \textbf{ultimi 33 settori} = Backup GPT Array + Backup Header (essenziali per recovery!).
+\end{itemize}
+
+\subsection{FAT12 / FAT16 / FAT32 Internals}
+Struttura partizione: \texttt{[Reserved Area (VBR)] -> [FAT1 + FAT2] -> [Data Area (Cluster 2..N)]}.\\[4pt]
+\textbf{Formula LBA di un Cluster FAT32}:
+\[
+\text{DataStartLBA} = \text{PartStartLBA} + \text{ReservedSectors} + (\text{NumFATs} \times \text{SectorsPerFAT})
+\]
+\[
+\text{ClusterLBA}(C) = \text{DataStartLBA} + (C - 2) \times \text{SectorsPerCluster}
+\]
+\begin{itemize}
+    \item \textbf{Directory Entry (32B)}: primo byte \texttt{0xE5} = file eliminato; attributo \texttt{0x0F} = Long File Name (LFN).
+    \item \textbf{Trappola FAT32}: eliminando un file su FAT32, Windows imposta \texttt{0xE5}, azzera la FAT chain e \textbf{azzera i 2 byte High Cluster (\texttt{0x14--0x15})}.
+    \item \textbf{Timestamp FAT}: memorizzati in \textbf{ora locale} (nessun fuso orario), risoluzione 2s per \textit{Modified}, \textbf{solo data} per \textit{Accessed}.
+\end{itemize}
+
+\subsection{NTFS Internals, MFT e Data Runs}
+Ogni file/cartella ha un record MFT da \textbf{1024 byte} con firma \texttt{FILE} (\texttt{46 49 4C 45}). Flag \texttt{+0x16}: \texttt{0x0000}=File eliminato, \texttt{0x0001}=File attivo, \texttt{0x0002}=Dir eliminata, \texttt{0x0003}=Dir attiva.
+
+\begin{tabularx}{\textwidth}{l l X}
+    \toprule
+    \textbf{ID Hex} & \textbf{Attributo NTFS} & \textbf{Rilevanza Forense} \\
+    \midrule
+    \texttt{0x10} & \texttt{\$STANDARD\_INFORMATION} & Timestamp MACB UTC (alterabili via \textit{timestomping}). \\
+    \texttt{0x30} & \texttt{\$FILE\_NAME} & Nome UTF-16LE + MACB gestiti solo dal kernel NTFS (anti-timestomp). \\
+    \texttt{0x80} & \texttt{\$DATA} & \textbf{Resident} (< $\sim$700B nel record MFT) o \textbf{Non-Resident} (Data Runs). Supporta \textbf{ADS} (es. \texttt{Zone.Identifier}). \\
+    \bottomrule
+\end{tabularx}
+
+\vspace{0.5em}
+\noindent\textbf{Decodifica rapida Data Run}: es. \texttt{32 20 00 40 01 00 00} $\rightarrow$ byte \texttt{0x32}: nibble basso \texttt{2} = 2 byte lunghezza (\texttt{20 00} LE = 32 cluster), nibble alto \texttt{3} = 3 byte offset iniziale (\texttt{40 01 00} LE = Cluster 320). I run successivi hanno offset \textit{relativo signed} al precedente.
+
+\vspace{0.3em}
+\noindent\textbf{Slack Space}: \textit{File Slack} (tra EOF e fine cluster), \textit{RAM Slack} (tra EOF e fine ultimo settore 512B), \textit{Volume Slack} (tra fine FS e fine partizione).
+
+% ==================== SECTION 4 ====================
+\section{File Recovery, Carving, Artifacts \& Decryption (25\%)}
+
+\subsection{Cheat Sheet Magic Bytes (File Signatures)}
+\begin{tabularx}{\textwidth}{l l l X}
+    \toprule
+    \textbf{Formato} & \textbf{Header (Hex)} & \textbf{Footer (Hex)} & \textbf{Note Forensi} \\
+    \midrule
+    JPEG & \texttt{FF D8 FF E0/E1} & \texttt{FF D9} & Attenzione a \texttt{FF D9} interno della thumbnail EXIF! \\
+    PNG & \texttt{89 50 4E 47 0D 0A 1A 0A} & \texttt{49 45 4E 44 AE 42 60 82} & Chunk finale \texttt{IEND}. \\
+    PDF & \texttt{25 50 44 46 2D} & \texttt{25 25 45 4F 46} & \texttt{\%PDF-} ... \texttt{\%\%EOF} (pu\`o avere pi\`u \texttt{\%\%EOF}). \\
+    ZIP / OOXML & \texttt{50 4B 03 04} & \texttt{50 4B 05 06} (+18B) & \texttt{.docx/.xlsx/.pptx} sono archivi ZIP! \\
+    OLE2 Office & \texttt{D0 CF 11 E0 A1 B1 1A E1} & Nessuno fisso & \texttt{.doc/.xls/.ppt/.msg} legacy. \\
+    Windows PE & \texttt{4D 5A} (\texttt{MZ}) & Nessuno fisso & Eseguibili \texttt{.exe/.dll}. \\
+    LNK Shortcut & \texttt{4C 00 00 00 01 14 02 00} & Nessuno fisso & Target path, Volume S/N, MAC address. \\
+    SQLite 3 & \texttt{53 51 4C 69 74 65 20 66...} & Nessuno fisso & DB browser Chrome/Edge/Firefox. \\
+    Registry / EVTX & \texttt{72 65 67 66} / \texttt{45 6C 66 46} & Nessuno fisso & \texttt{regf} (Hive) / \texttt{ElfFile} (Event Log). \\
+    \bottomrule
+\end{tabularx}
+
+\subsection{Windows Forensic Artifacts Chiave}
+\begin{itemize}
+    \item \textbf{SYSTEM Hive}: \texttt{TimeZoneInformation} (fuso orario), \texttt{Enum\textbackslash USBSTOR} \& \texttt{MountedDevices} (USB serial number e lettere unit\`a), \texttt{ComputerName}.
+    \item \textbf{SOFTWARE / SAM}: versione OS, \texttt{InstallDate}, account locali, RID, ultimo logon.
+    \item \textbf{NTUSER.DAT}: \texttt{RecentDocs}, \texttt{TypedPaths}, \texttt{RunMRU}, \textbf{UserAssist} (programmi GUI eseguiti, codificati in \textbf{ROT-13}!).
+    \item \textbf{UsrClass.dat (Shellbags)}: \texttt{BagMRU} dimostra la navigazione di cartelle anche eliminate o su USB rimossi.
+    \item \textbf{Prefetch (\texttt{C:\textbackslash Windows\textbackslash Prefetch})}: prova esecuzione programmi (fino a 8 timestamp e run count).
+    \item \textbf{Recycle Bin (\texttt{\$Recycle.Bin\textbackslash<SID>})}: \texttt{\$I*} = metadati (percorso originale, dimensione, timestamp UTC cancellazione); \texttt{\$R*} = contenuto reale del file.
+    \item \textbf{Event Logs (\texttt{.evtx})}: Security \textbf{4624} (Logon OK), \textbf{4625} (Logon Fail), \textbf{4672} (Admin Privs), \textbf{1102} (Log Cleared); System \textbf{7045} (Nuovo servizio).
+    \item \textbf{Metadati \& Decryption}: ispezionare EXIF (GPS, fotocamera, thumbnail, commenti), \texttt{docProps/core.xml} (OOXML), trailing data dopo \texttt{FF D9}. Per file protetti: generare wordlist dalle stringhe dell'immagine + \texttt{zip2john/office2john/pdf2john} + \texttt{john}.
+\end{itemize}
+
+% ==================== SECTION 5 ====================
+\section{Forensic Reporting \& Practical Exam Workflow (15\%)}
+
+\subsection{Cheat Sheet Comandi CLI Forensi}
+{\small
+\begin{tabularx}{\textwidth}{>{\raggedright\arraybackslash}p{8.2cm} X}
+    \toprule
+    \textbf{Comando CLI} & \textbf{Funzione Forense} \\
+    \midrule
+    \texttt{dc3dd if=/dev/sdb of=img.raw hash=md5 hash=sha256 rec=on log=acq.log} & Acquisizione RAW bitstream con dual hashing e gestione bad sector. \\
+    \texttt{ewfacquire -t img -f encase6 -c fast -d sha256 /dev/sdb} & Acquisizione in formato EnCase E01 con metadati e SHA-256. \\
+    \texttt{ewfverify img.E01} / \texttt{ewfinfo img.E01} & Verifica integrit\`a e lettura metadati di un'immagine E01. \\
+    \texttt{mmls img.raw} & Analisi tabella partizioni (MBR/GPT) e offset LBA. \\
+    \texttt{fsstat -o 2048 img.raw} & Dettagli VBR/Superblock, cluster size, FAT/MFT. \\
+    \texttt{fls -r -p -o 2048 img.raw} & Lista ricorsiva file attivi ed eliminati (\texttt{*}). \\
+    \texttt{istat -o 2048 img.raw <inode>} / \texttt{icat ... > out} & Ispezione record MFT/Inode ed estrazione file grezzo. \\
+    \texttt{blkls -o 2048 img.raw > unalloc.bin} & Estrazione completa unallocated space per carving e string search. \\
+    \texttt{fls -r -m "C:/" -o 2048 img.raw > body.txt \&\& mactime -b body.txt -d -z UTC} & Creazione timeline MACB normalizzata in UTC. \\
+    \texttt{file *} / \texttt{exiftool -a -u -g1 <file>} / \texttt{xxd -s <off> -l <len>} & Signature mismatch check, metadati completi, ispezione Hex. \\
+    \bottomrule
+\end{tabularx}
+}
+
+\subsection{Checklist Anti-Bocciatura per i 3 Practical Test Media CCE}
+\begin{enumerate}
+    \item \textbf{Hash ovunque}: verificare e riportare MD5 + SHA-256 dell'immagine (ricezione + verifica) e di \textbf{ogni singolo file probatorio} estratto.
+    \item \textbf{Signature Mismatch}: controllare l'header binario del 100\% dei file (non fidarsi mai dell'estensione!).
+    \item \textbf{Copertura totale aree nascoste}: ispezionare Unallocated Space, File Slack, Recycle Bin (\texttt{\$I/\$R}), ADS, metadati EXIF/Office/PDF e dati appesi dopo il footer (\texttt{FF D9}).
+    \item \textbf{Fuso Orario Esplicito}: etichettare ogni timestamp con \textbf{UTC} (e documentare \texttt{TimeZoneInformation} + eventuale BIOS clock skew).
+    \item \textbf{Linguaggio Oggettivo}: mai scrivere ``colpevole'', ``intenzionalmente'' o ``ha rubato''; riportare solo fatti tecnici verificabili con percorso completo, offset LBA/byte, inode/MFT e versione esatta dei tool utilizzati.
+    \item \textbf{Dual-Tool Verification}: confermare ogni reperto critico con un secondo strumento o ispezione manuale in Hex Editor.
+\end{enumerate}
+
+\end{document}

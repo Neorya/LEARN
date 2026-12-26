@@ -1,0 +1,81 @@
+\documentclass[aspectratio=169,11pt]{beamer}
+\usetheme{Madrid}
+\usepackage[utf8]{inputenc}\usepackage[T1]{fontenc}\usepackage[italian]{babel}
+\usepackage{lmodern}\usepackage{booktabs}\usepackage{xcolor}\usepackage{listings}
+
+\definecolor{navy}{HTML}{0F172A}\definecolor{academicblue}{HTML}{1D4ED8}
+\definecolor{tealaccent}{HTML}{0F766E}\definecolor{warmorange}{HTML}{C2410C}\definecolor{softbg}{HTML}{F1F5F9}
+\setbeamercolor{palette primary}{bg=navy,fg=white}\setbeamercolor{palette secondary}{bg=academicblue,fg=white}
+\setbeamercolor{palette tertiary}{bg=tealaccent,fg=white}\setbeamercolor{structure}{fg=academicblue}
+\setbeamercolor{frametitle}{bg=navy,fg=white}\setbeamercolor{title}{bg=navy,fg=white}
+\setbeamercolor{block title}{bg=academicblue,fg=white}\setbeamercolor{block body}{bg=softbg,fg=black}
+\setbeamercolor{block title example}{bg=tealaccent,fg=white}\setbeamercolor{block title alerted}{bg=warmorange,fg=white}
+\setbeamertemplate{navigation symbols}{}
+\lstset{basicstyle=\ttfamily\footnotesize, backgroundcolor=\color{softbg}, frame=single, rulecolor=\color{navy!25}, breaklines=true}
+
+\title[Linux SysAdmin --- Lez. 05]{Lezione 05: Performance USE, Memoria, \texttt{perf}, eBPF \& \texttt{sysctl}}
+\subtitle{Corso Universitario di Sistemi Operativi \& Amministrazione Linux / SRE}
+\author[Accademia LEARN]{Cattedra di Sistemi Operativi \& Ingegneria delle Infrastrutture}
+\institute[LEARN]{Allineata a \texttt{06\_LINUX\_SYSADMIN (Mod. 04)} $\bullet$ \emph{OSTEP (VM)}}
+\date{Anno Accademico 2026/2027}
+
+\begin{document}
+\begin{frame}\titlepage\end{frame}
+
+\begin{frame}{1. Metodo USE \& Lettura Rapida di \texttt{vmstat} / \texttt{iostat}}
+    \begin{itemize}
+        \item \textbf{USE:} Utilization, Saturation (code), Errors su CPU, RAM, Disco, Rete, FD.
+        \item \textbf{\texttt{vmstat 1}:} \texttt{r > nproc} (CPU), \texttt{b > 0} (I/O), \texttt{si/so > 0} (swap thrashing!), \texttt{wa} (I/O wait), \textbf{\texttt{st}} (CPU Steal su cloud!).
+        \item \textbf{\texttt{iostat -xz 1}:} guarda \textbf{\texttt{r\_await}/\texttt{w\_await}} ($<2$ ms NVMe, $<5$ ms SSD) pi\`u di \texttt{\%util}.
+        \item \textbf{Load Average:} task \texttt{R} + task \texttt{D} (I/O). Load alto + CPU bassa = Disco/NFS bloccato!
+    \end{itemize}
+\end{frame}
+
+\begin{frame}{2. Memoria Linux: \texttt{available}, \texttt{PSS}, \texttt{Slab}, THP \& PSI}
+    \begin{columns}[T]
+        \begin{column}{0.49\textwidth}
+            \begin{block}{Metriche Reali}
+                \begin{itemize}
+                    \item \texttt{free -h}: guarda \textbf{\texttt{available}}, mai \texttt{free}!
+                    \item \textbf{\texttt{PSS}} (\texttt{smaps\_rollup}) = RAM fisica reale (divide librerie condivise).
+                    \item \textbf{\texttt{slabtop}}: trova leak kernel (\texttt{SUnreclaim}).
+                \end{itemize}
+            \end{block}
+        \end{column}
+        \begin{column}{0.47\textwidth}
+            \begin{alertblock}{PSI, THP \& OOM}
+                \begin{itemize}
+                    \item \texttt{/proc/pressure/*}: \% reale di tempo in stallo.
+                    \item \textbf{THP:} \texttt{madvise}/\texttt{never} su Redis/Postgres.
+                    \item \texttt{OOMScoreAdjust=-900} su servizi critici.
+                \end{itemize}
+            \end{alertblock}
+        \end{column}
+    \end{columns}
+\end{frame}
+
+\begin{frame}[fragile]{3. \texttt{perf} Flame Graphs, \texttt{bpftrace} \& Benchmark \texttt{fio}}
+    \begin{lstlisting}[language=bash]
+sudo perf stat -a sleep 5                 # IPC < 0.8 = CPU stallata su cache/RAM!
+sudo perf record -F 99 -a -g -- sleep 30  # Base per Flame Graph SVG
+sudo execsnoop-bpfcc                      # Processi brevi invisibili a top
+sudo bpftrace -e 'tracepoint:syscalls:sys_enter_fsync { printf("%s fsync\n", comm); }'
+fio --name=t --filename=/tmp/f --size=1G --rw=randrw --bs=4k --direct=1 --iodepth=32
+    \end{lstlisting}
+\end{frame}
+
+\begin{frame}[fragile]{4. \texttt{LimitNOFILE} \& \texttt{/etc/sysctl.d/99-production.conf}}
+    \begin{lstlisting}
+net.core.somaxconn = 4096
+net.ipv4.tcp_syncookies = 1
+net.ipv4.tcp_tw_reuse = 1
+net.core.default_qdisc = fq
+net.ipv4.tcp_congestion_control = bbr
+fs.inotify.max_user_watches = 524288
+vm.swappiness = 10
+    \end{lstlisting}
+    \begin{exampleblock}{Applica a caldo \& Letture}
+        \texttt{sudo sysctl --system}. Letture \emph{OSTEP}: \texttt{09\_vm-intro.pdf}, \texttt{37\_vm-paging.pdf}, \texttt{41\_vm-tlbs.pdf}.
+    \end{exampleblock}
+\end{frame}
+\end{document}

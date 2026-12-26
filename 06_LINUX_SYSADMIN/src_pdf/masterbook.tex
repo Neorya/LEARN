@@ -1,0 +1,143 @@
+\documentclass[11pt,a4paper]{report}
+
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage{lmodern}
+\usepackage[margin=2.2cm, headheight=15pt]{geometry}
+\usepackage{xcolor}
+\usepackage[most]{tcolorbox}
+\usepackage{listings}
+\usepackage{fancyhdr}
+\usepackage{hyperref}
+\usepackage{array}
+
+\definecolor{linorange}{HTML}{C2410C}
+\definecolor{lincyan}{HTML}{0284C7}
+\definecolor{darkblue}{HTML}{0F172A}
+\definecolor{slate}{HTML}{334155}
+\definecolor{lightbg}{HTML}{F8FAFC}
+\definecolor{secgreen}{HTML}{059669}
+\definecolor{secbg}{HTML}{ECFDF5}
+\definecolor{dangerred}{HTML}{DC2626}
+\definecolor{dangerbg}{HTML}{FEF2F2}
+
+\hypersetup{
+    colorlinks=true, linkcolor=linorange, urlcolor=lincyan,
+    pdftitle={Linux System Administration \& SRE - Masterbook Completo}
+}
+
+\pagestyle{fancy}
+\fancyhf{}
+\fancyhead[L]{\textcolor{slate}{\small\textbf{Linux System Administration \& SRE Masterbook}}}
+\fancyhead[R]{\textcolor{slate}{\small\nouppercase{\leftmark}}}
+\fancyfoot[C]{\textcolor{slate}{\small Pagina \thepage}}
+\renewcommand{\headrulewidth}{0.4pt}
+
+\newtcolorbox{sysbox}[1]{
+    colback=lightbg, colframe=linorange, fonttitle=\bfseries,
+    title={Principio da Senior SysAdmin: #1}, arc=3pt, boxrule=0.8pt
+}
+\newtcolorbox{secbox}[1]{
+    colback=secbg, colframe=secgreen, fonttitle=\bfseries,
+    title={Security \& Production Best Practice: #1}, arc=3pt, boxrule=0.8pt
+}
+\newtcolorbox{incbox}[1]{
+    colback=dangerbg, colframe=dangerred, fonttitle=\bfseries,
+    title={Incident Response Playbook: #1}, arc=3pt, boxrule=0.8pt
+}
+
+\setlength{\parskip}{0.55em}
+\setlength{\parindent}{0pt}
+
+\begin{document}
+
+\begin{titlepage}
+    \pagecolor{darkblue}
+    \color{white}
+    \vspace*{2.0cm}
+    \begin{center}
+        {\large\texttt{MANUALE DI INGEGNERIA DEI SISTEMI LINUX \& SRE}}\\[0.6cm]
+        \rule{\textwidth}{1.5pt}\\[0.8cm]
+        {\Huge\bfseries LINUX SYSTEM\\[0.3cm] ADMINISTRATION}\\[0.6cm]
+        {\Large\textcolor{lincyan}{FHS, Permessi \& ACL, Processi \& systemd, Storage LVM/RAID,\\Networking \& SSH Tunneling, Metodo USE, sysctl \& Incident Response}}\\[0.8cm]
+        \rule{\textwidth}{1.5pt}\\[2.0cm]
+
+        \begin{tcolorbox}[colback=slate!40!black, colframe=lincyan, width=0.92\textwidth, arc=4pt]
+            \color{white}\small
+            \textbf{Struttura del Manuale:}
+            \begin{itemize}
+                \item \textbf{Cap. 1}: Filesystem FHS, Utenti/Sudoers (\texttt{visudo}), Permessi POSIX, SUID/SGID/Sticky \& ACL.
+                \item \textbf{Cap. 2}: Processi (\texttt{R/S/D/Z}), \texttt{lsof}/\texttt{strace}, Unit \texttt{systemd} Hardened e \texttt{journalctl}.
+                \item \textbf{Cap. 3}: Storage, Inode Exhaustion (\texttt{df -i}), \texttt{/etc/fstab}, LVM Resize a caldo e RAID.
+                \item \textbf{Cap. 4}: Networking (\texttt{iproute2}, \texttt{ss}, \texttt{dig}, \texttt{tcpdump}), Firewall e SSH Tunneling (\texttt{-L/-R/-D/-J}).
+                \item \textbf{Cap. 5}: Performance Troubleshooting (Metodo USE in 60s), Page Cache RAM e \texttt{sysctl}.
+                \item \textbf{Cap. 6}: Server Hardening, Backup 3-2-1 e Playbook di Incident Response.
+            \end{itemize}
+        \end{tcolorbox}
+    \end{center}
+\end{titlepage}
+\nopagecolor
+\color{black}
+
+\tableofcontents
+\newpage
+
+\chapter{Filesystem FHS, Utenti, Permessi POSIX e ACL}
+
+\section{Gerarchia FHS e Bit Speciali di Sicurezza}
+\begin{itemize}
+    \item \textbf{\texttt{/etc}} (configurazioni), \textbf{\texttt{/var/log}} e \textbf{\texttt{/var/lib}} (dati/log variabili), \textbf{\texttt{/proc}} e \textbf{\texttt{/sys}} (filesystem virtuali in RAM del kernel), \textbf{\texttt{/run}} (stato runtime \texttt{tmpfs}).
+    \item \textbf{Permessi Ottali}: \texttt{r=4}, \texttt{w=2}, \texttt{x=1} (su una directory, \texttt{x} permette di entrarci con \texttt{cd}!). Usa \texttt{600} per chiavi private SSH, \texttt{755} per eseguibili/directory, \texttt{750} per cartelle di servizio.
+    \item \textbf{Bit Speciali}: \textbf{SUID (\texttt{4xxx})} esegue come proprietario; \textbf{SGID (\texttt{2xxx})} fa ereditare il gruppo della directory ai nuovi file; \textbf{Sticky Bit (\texttt{1777})} su \texttt{/tmp} impedisce di cancellare file altrui.
+    \item \textbf{Sudoers}: Usa sempre \texttt{sudo visudo -f /etc/sudoers.d/<file>} per validare la sintassi ed evitare di bloccare \texttt{sudo} sul server!
+\end{itemize}
+
+\chapter{Processi, Segnali POSIX, \texttt{systemd} e \texttt{journalctl}}
+
+\begin{itemize}
+    \item \textbf{Stati Critici}: \textbf{\texttt{D} (Uninterruptible Sleep)} = bloccato su I/O disco/NFS (non killabile neanche con \texttt{kill -9}!); \textbf{\texttt{Z} (Zombie)} = morto ma padre non ha fatto \texttt{waitpid()}.
+    \item \textbf{Segnali}: \texttt{SIGTERM} (15, chiusura pulita), \texttt{SIGHUP} (1, ricarica config a caldo), \texttt{SIGKILL} (9, uccisione forzata ultima spiaggia).
+    \item \textbf{\texttt{systemd} Hardening}: Usa \texttt{ProtectSystem=strict}, \texttt{PrivateTmp=true}, \texttt{NoNewPrivileges=true}, \texttt{MemoryMax=512M}, \texttt{LimitNOFILE=65536}, \texttt{Restart=on-failure}. Ricorda sempre \texttt{systemctl daemon-reload} dopo modifiche!
+    \item \textbf{\texttt{journalctl}}: \texttt{journalctl -u nginx -f}, \texttt{journalctl -b -p err} (errori dal boot), \texttt{journalctl -b -1} (log del boot precedente a un crash!).
+\end{itemize}
+
+\chapter{Storage, Esaurimento Inode, \texttt{fstab} e LVM}
+
+\begin{sysbox}{Due Regole Salva-Server su Storage e \texttt{/etc/fstab}}
+\begin{enumerate}
+    \item Controlla sempre sia \texttt{df -h} (spazio) sia \textbf{\texttt{df -i} (Inode)}: milioni di piccoli file esauriscono gli inode al 100\% causando \emph{No space left on device} anche con GB liberi!
+    \item In \texttt{/etc/fstab}, monta sempre per \textbf{\texttt{UUID=...}} (mai \texttt{/dev/sdb1}), aggiungi \textbf{\texttt{nofail}} sui dischi secondari e testa con \textbf{\texttt{sudo mount -a}} prima di riavviare!
+\end{enumerate}
+\end{sysbox}
+
+\textbf{LVM Online Resize}: \texttt{pvcreate /dev/sdc} $\rightarrow$ \texttt{vgextend vg\_data /dev/sdc} $\rightarrow$ \texttt{lvextend -r -L +50G /dev/vg\_data/lv\_db} (il flag \texttt{-r} ridimensiona anche \texttt{ext4}/\texttt{xfs} a caldo!).
+
+\chapter{Networking (\texttt{iproute2}, \texttt{ss}), Firewall e SSH Tunneling}
+
+\begin{itemize}
+    \item \textbf{Comandi Moderni}: \texttt{ip -br addr}, \texttt{ip route}, \textbf{\texttt{sudo ss -tulpn}} (porte in ascolto e PID), \texttt{dig @8.8.8.8 domain +trace}, \texttt{nc -zv host port}, \texttt{sudo tcpdump -i any -nn port 5432}.
+    \item \textbf{SSH Hardening}: Chiavi \texttt{Ed25519}, \texttt{PermitRootLogin no}, \texttt{PasswordAuthentication no}, testa con \texttt{sudo sshd -t}.
+    \item \textbf{SSH Tunneling}:
+    \begin{itemize}
+        \item \textbf{Local (\texttt{-L})}: \texttt{ssh -N -L 127.0.0.1:5433:db\_privato:5432 user@bastion}
+        \item \textbf{Remote (\texttt{-R})}: \texttt{ssh -N -R 9000:127.0.0.1:8000 user@pubblico}
+        \item \textbf{Dynamic SOCKS5 (\texttt{-D})}: \texttt{ssh -N -D 127.0.0.1:1080 user@bastion}
+        \item \textbf{Jump Host (\texttt{-J})}: \texttt{ssh -J user@bastion admin@10.0.1.50}
+    \end{itemize}
+\end{itemize}
+
+\chapter{Performance Troubleshooting (Metodo USE), \texttt{sysctl} e Incident Response}
+
+\begin{sysbox}{Memoria Linux: Guarda Sempre \texttt{available}, MAI \texttt{free}!}
+Il kernel usa la RAM inutilizzata come \textbf{Page Cache (\texttt{buff/cache})} e la rilascia istantaneamente appena un processo ne ha bisogno. Il vero indicatore di RAM libera in \texttt{free -h} \`e la colonna \textbf{\texttt{available}}.
+\end{sysbox}
+
+\begin{incbox}{Top 3 Emergenze Reali e Risoluzione Immediata}
+\begin{enumerate}
+    \item \textbf{Disco 100\% pieno in \texttt{df -h} ma \texttt{du} non trova i file}: Un processo tiene ancora aperto un file cancellato! Esegui \textbf{\texttt{sudo lsof +L1}} e riavvia/ricarica quel servizio (o tronca \texttt{: > /proc/<PID>/fd/<FD>}).
+    \item \textbf{Load Average altissimo ma CPU al 5\%}: Guarda \texttt{wa} in \texttt{vmstat 1} e processi in stato \texttt{D} $\rightarrow$ Collo di bottiglia \textbf{I/O Disco / NFS}, individua il processo con \texttt{sudo iotop -oPa}.
+    \item \textbf{Processo sparito senza log applicativi}: Controlla l'\textbf{OOM Killer} del kernel con \textbf{\texttt{dmesg -T | grep -i oom}}.
+\end{enumerate}
+\end{incbox}
+
+\end{document}

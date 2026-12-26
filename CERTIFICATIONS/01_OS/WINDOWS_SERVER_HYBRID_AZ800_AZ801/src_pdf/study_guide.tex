@@ -1,0 +1,424 @@
+\documentclass[10pt,a4paper]{article}
+\usepackage[T1]{fontenc}
+\usepackage{lmodern}
+\usepackage[margin=2cm,headheight=14pt]{geometry}
+\usepackage[table]{xcolor}
+\usepackage{tcolorbox}
+\usepackage{fancyhdr}
+\usepackage{hyperref}
+\usepackage{array}
+\usepackage{listings}
+
+% Palette colori Microsoft / Azure
+\definecolor{msblue}{RGB}{0,103,184}
+\definecolor{msdark}{RGB}{24,42,68}
+\definecolor{mslight}{RGB}{238,245,252}
+\definecolor{trapbg}{RGB}{255,244,235}
+\definecolor{trapborder}{RGB}{209,52,56}
+\definecolor{codebg}{RGB}{246,248,250}
+\definecolor{codeborder}{RGB}{200,210,220}
+
+\hypersetup{
+  colorlinks=true,
+  linkcolor=msblue,
+  urlcolor=msblue,
+  pdftitle={Windows Server Hybrid Administrator Associate (AZ-800 \& AZ-801) Study Guide},
+  pdfauthor={Corso Completo AZ-800 \& AZ-801}
+}
+
+\pagestyle{fancy}
+\fancyhf{}
+\fancyhead[L]{\textcolor{msdark}{\small\textbf{AZ-800 \& AZ-801 Study Guide}}}
+\fancyhead[R]{\textcolor{msblue}{\small Windows Server Hybrid Administrator Associate}}
+\fancyfoot[C]{\thepage}
+\renewcommand{\headrulewidth}{0.5pt}
+
+\newtcolorbox{trapbox}[1]{
+  colback=trapbg,
+  colframe=trapborder,
+  fonttitle=\bfseries,
+  title={#1},
+  boxrule=0.8pt,
+  arc=3pt,
+  left=6pt,right=6pt,top=5pt,bottom=5pt
+}
+
+\newtcolorbox{infobox}[1]{
+  colback=mslight,
+  colframe=msblue,
+  fonttitle=\bfseries,
+  title={#1},
+  boxrule=0.8pt,
+  arc=3pt,
+  left=6pt,right=6pt,top=5pt,bottom=5pt
+}
+
+\lstdefinelanguage{PowerShell}{
+  morekeywords={Get-ADForest,Get-ADDomain,Move-ADDirectoryServerOperationMasterRole,Add-KdsRootKey,New-ADServiceAccount,Install-ADServiceAccount,Test-ADServiceAccount,New-VMSwitch,Set-VMProcessor,Set-VMNetworkAdapter,Set-VMMemory,New-Cluster,Test-Cluster,Set-ClusterQuorum,Add-ClusterSharedVolume,Get-ClusterLog,New-PSRoleCapabilityFile,New-PSSessionConfigurationFile,Register-PSSessionConfiguration,New-NetIPsecRule,Invoke-AzStorageSyncChangeDetection,Test-ComputerSecureChannel,Start-ClusterNode,Get-ClusterNode,Test-SRTopology,New-SRPartnership,Update-LapsADSchema,Set-LapsADComputerSelfPermission,Get-LapsADPassword,Set-ADComputer,New-CIPolicy,ConvertFrom-CIPolicy,azcmagent,repadmin,dcdiag,bcdedit,gpresult,dfsrmig,az,setspn,klist},
+  sensitive=false,
+  morecomment=[l]{\#},
+  morestring=[b]",
+  morestring=[b]'
+}
+
+\lstset{
+  language=PowerShell,
+  backgroundcolor=\color{codebg},
+  frame=single,
+  rulecolor=\color{codeborder},
+  basicstyle=\ttfamily\footnotesize,
+  keywordstyle=\color{msblue}\bfseries,
+  commentstyle=\color{gray}\itshape,
+  stringstyle=\color{msdark},
+  breaklines=true,
+  showstringspaces=false,
+  columns=flexible,
+  xleftmargin=4pt,
+  xrightmargin=4pt
+}
+
+\setlength{\parskip}{5pt}
+\setlength{\parindent}{0pt}
+
+\begin{document}
+
+% --- COPERTINA ---
+\begin{titlepage}
+\centering
+\vspace*{2cm}
+{\color{msblue}\rule{\linewidth}{2pt}}\\[0.6cm]
+{\Huge\bfseries\color{msdark} Microsoft Certified:\\Windows Server Hybrid Administrator Associate}\\[0.4cm]
+{\LARGE\color{msblue} Guida di Studio Completa -- Esami AZ-800 \& AZ-801}\\[0.6cm]
+{\color{msblue}\rule{\linewidth}{2pt}}\\[1.5cm]
+
+\begin{infobox}{Blueprint Ufficiale degli Esami}
+\textbf{AZ-800 (Administering Windows Server Hybrid Core Infrastructure):} 100 min, $\sim$40--60 domande, Passing Score \textbf{700/1000}.\\
+Domini: AD DS On-Prem \& Cloud (30--35\%), Windows Server Hybrid (10--15\%), Hyper-V \& Containers (15--20\%), Hybrid Networking (10--15\%), Storage \& File Services (15--20\%).\\[6pt]
+\textbf{AZ-801 (Configuring Windows Server Hybrid Advanced Services):} 100 min, $\sim$40--60 domande, Passing Score \textbf{700/1000}.\\
+Domini: Sicurezza On-Prem \& Hybrid (25--30\%), High Availability (10--15\%), Disaster Recovery (10--15\%), Migrazione Workloads (20--25\%), Monitoraggio \& Troubleshooting (20--25\%).
+\end{infobox}
+
+\vfill
+{\large Compendio Architetturale, Tabelle Comparative, Cmdlet PowerShell e Trappole d'Esame}\\
+{\small Edizione di Studio Autosufficiente -- Windows Server 2022 \& Microsoft Azure}
+\end{titlepage}
+
+\tableofcontents
+\newpage
+
+% =====================================================================
+\section{AZ-800: Active Directory, Identit\`a Ibrida e Gestione Cloud}
+% =====================================================================
+
+\subsection{Architettura AD DS e i 5 Ruoli FSMO}
+Active Directory Domain Services (AD DS) memorizza i dati nel database ESE \texttt{ntds.dit} suddiviso in 4 partizioni: \textbf{Schema} (foresta), \textbf{Configuration} (foresta), \textbf{Domain} (singolo dominio) e \textbf{Application} (es. zone DNS AD-Integrated). La \textbf{Foresta} \`e il confine di sicurezza; il \textbf{Dominio} \`e il confine di replicazione.
+
+\begin{center}
+\renewcommand{\arraystretch}{1.25}
+\begin{tabular}{|>{\bfseries}p{3.1cm}|p{2.2cm}|p{5.5cm}|p{4.8cm}|}
+\hline
+\rowcolor{mslight} Ruolo FSMO & Ambito & Funzione Principale & Note Critiche / Impatto \\
+\hline
+Schema Master & Foresta (1) & Modifiche allo schema AD (\texttt{adprep}) & Necessario solo per aggiornamenti schema. \\
+\hline
+Domain Naming Master & Foresta (1) & Aggiunta/rimozione domini e partizioni app & Richiesto solo in modifiche topologia domini. \\
+\hline
+PDC Emulator & Dominio (1) & Sincronizzazione NTP, cambi password urgenti, account lockout, editing GPO & Impatto immediato su auth e drift orario ($>$5 min blocca Kerberos). \\
+\hline
+RID Master & Dominio (1) & Alloca pool di 500 RID a ogni DC scrivibile & I DC esauriscono il pool locale prima di fallire la creazione oggetti. \\
+\hline
+Infrastructure Master & Dominio (1) & Aggiorna riferimenti phantom cross-domain & \textbf{Non} posizionare su un GC in foreste multi-dominio (salvo tutti i DC siano GC). \\
+\hline
+\end{tabular}
+\end{center}
+
+\textbf{Cmdlet Essenziali FSMO, gMSA e Azure Arc:}
+\begin{lstlisting}
+# Verifica e trasferimento ordinato (Transfer) / forzato (Seize con -Force) ruoli FSMO
+netdom query fsmo
+Move-ADDirectoryServerOperationMasterRole -Identity "DC02" -OperationMasterRole PDCEmulator,RIDMaster
+
+# Creazione KDS Root Key e Group Managed Service Account (gMSA)
+Add-KdsRootKey -EffectiveTime ((Get-Date).AddHours(-10))
+New-ADServiceAccount -Name "svc_app" -DNSHostName "svc_app.contoso.com" `
+    -PrincipalsAllowedToRetrieveManagedPassword "GMSA_WebServers"
+Install-ADServiceAccount -Identity "svc_app"; Test-ADServiceAccount -Identity "svc_app"
+
+# Verifica agente Azure Arc per server Windows on-premises (porta outbound HTTPS 443)
+azcmagent show
+azcmagent check
+\end{lstlisting}
+
+\subsection{Group Policy (GPO), RODC e Identit\`a Ibrida (Entra Connect)}
+\begin{itemize}
+  \item \textbf{Elaborazione GPO (LSDOU):} Local $\rightarrow$ Site $\rightarrow$ Domain $\rightarrow$ OU (l'ultima vince). \textit{Enforced} prevale su \textit{Block Inheritance}. Con \textbf{Loopback Processing} su RDSH/AVD: \textit{Replace} ignora le GPO utente; \textit{Merge} le combina dando precedenza al computer.
+  \item \textbf{RODC:} Database read-only, replica unidirezionale, account \texttt{krbtgt\_<n>} dedicato, cache credenziali governata da \textit{Password Replication Policy (PRP)} e supporto \textit{Administrator Role Separation}.
+  \item \textbf{Microsoft Entra Domain Services (PaaS):} DC gestiti in VNet Azure (LDAP/Kerberos/NTLM) senza gestire OS; \textbf{non} concede Domain Admin, \textbf{non} consente estensioni schema, sync unidirezionale da Entra ID.
+\end{itemize}
+
+\begin{center}
+\renewcommand{\arraystretch}{1.25}
+\begin{tabular}{|>{\bfseries}p{3.0cm}|p{4.2cm}|p{4.2cm}|p{4.2cm}|}
+\hline
+\rowcolor{mslight} Caratteristica & Password Hash Sync (PHS) & Pass-Through Auth (PTA) & Federation (AD FS) \\
+\hline
+Validazione password & Nel cloud (Entra ID, hash di hash SHA-256) & On-premises (PTA Agent verso DC locali) & On-premises (farm AD FS + WAP) \\
+\hline
+Resilienza downtime on-prem & \textbf{S\`i} (continua ad autenticare) & \textbf{No} (richiede PTA Agent + DC online) & \textbf{No} (richiede farm AD FS online) \\
+\hline
+Policy AD real-time & No logon hours; sync ogni 30 min & \textbf{S\`i} (valutazione immediata su AD) & \textbf{S\`i} (plus MFA on-prem / smart card) \\
+\hline
+Leaked Credentials & \textbf{S\`i} (richiede PHS) & Solo con PHS come backup & Solo con PHS come backup \\
+\hline
+\end{tabular}
+\end{center}
+
+\begin{trapbox}{Trappole d'Esame AZ-800 (AD DS \& Identit\`a Ibrida)}
+\begin{itemize}
+  \item \textbf{Foreste disconnesse senza trust:} Per sincronizzare due foreste isolate verso lo stesso tenant Entra ID usare \textbf{Microsoft Entra Connect Cloud Sync} (Provisioning Agent leggero), non Entra Connect Sync classico.
+  \item \textbf{GPO Security Filtering (MS16-072):} Rimuovendo \texttt{Authenticated Users}, concedere sempre almeno \textbf{Read} a \texttt{Domain Computers} (o \texttt{Authenticated Users}) in \textit{Delegation}, altrimenti la GPO non viene letta.
+  \item \textbf{Seize FSMO:} Mai riaccendere in rete un DC a cui sono stati \textit{seized} RID/Schema/Domain Naming Master.
+\end{itemize}
+\end{trapbox}
+
+% =====================================================================
+\section{AZ-800: Hyper-V, Container, Networking Ibrido e Storage}
+% =====================================================================
+
+\subsection{Hyper-V, Nested Virtualization, SET e Windows Containers}
+\begin{itemize}
+  \item \textbf{Gen 1 vs Gen 2:} Gen 2 usa UEFI, Secure Boot, vTPM (richiesto per BitLocker/Shielded VM/Credential Guard), boot SCSI su VHDX (fino a 64 TB vs 2 TB VHD). Nessuna conversione in-place da Gen 1 a Gen 2.
+  \item \textbf{Switch Embedded Teaming (SET):} Unico teaming supportato per Hyper-V Virtual Switch su Windows Server 2022 (LBFO deprecato su vSwitch). Richiede 1--8 NIC fisiche identiche; supporta RDMA e VMMQ.
+  \item \textbf{Windows Containers:} \textit{Process Isolation} (\texttt{--isolation=process}) condivide il kernel dell'host (richiede match di build); \textit{Hyper-V Isolation} (\texttt{--isolation=hyperv}) usa una Utility VM dedicata e consente a un host WS 2022 di eseguire immagini WS 2019 con isolamento hardware.
+\end{itemize}
+
+\begin{lstlisting}
+# Virtual Switch con Switch Embedded Teaming (SET) su Windows Server 2022
+New-VMSwitch -Name "vSwitch-SET" -NetAdapterName "NIC1","NIC2" -EnableEmbeddedTeaming $true -AllowManagementOS $true
+
+# Nested Virtualization (VM spenta, Dynamic Memory OFF, MAC Address Spoofing ON)
+Set-VMProcessor -VMName "HyperV-Nested" -ExposeVirtualizationExtensions $true
+Set-VMMemory -VMName "HyperV-Nested" -DynamicMemoryEnabled $false -StartupBytes 8GB
+Get-VMNetworkAdapter -VMName "HyperV-Nested" | Set-VMNetworkAdapter -MacAddressSpoofing On
+\end{lstlisting}
+
+\subsection{Networking Ibrido, Storage Spaces Direct e Azure File Sync}
+\begin{itemize}
+  \item \textbf{DHCP Failover (solo IPv4):} \textit{Load Balance} (Active-Active nello stesso sito, es. 50/50) vs \textit{Hot Standby} (sede periferica Active + sede centrale Standby). Parametro \textbf{MCLT} (default 1 ora) previene conflitti IP.
+  \item \textbf{Azure Extended Network:} Estende una subnet on-premises in Azure tramite tunnel VXLAN Layer 2 (orchestrato da Windows Admin Center) per mantenere gli \textbf{stessi IP privati} durante la migrazione di app legacy.
+  \item \textbf{Storage Spaces Direct (S2D):} 2--16 nodi Windows Server Datacenter, dischi locali HBA pass-through (mai RAID hardware), traffico SMB 3.0/RDMA. 2 nodi = 2-Way Mirror; 3 nodi = 3-Way Mirror; 4+ nodi = 3-Way Mirror / Dual Parity / Mirror-Accelerated Parity.
+  \item \textbf{Azure File Sync:} 1 server registrabile in \textbf{un solo} Storage Sync Service; 1 Sync Group = \textbf{1 Cloud Endpoint} (Azure File Share) + N Server Endpoints (solo NTFS, mai Cloud Tiering su \texttt{C:\textbackslash}). Le modifiche dirette sulla Azure File Share sono rilevate ogni \textbf{24 ore} (forzabile con \texttt{Invoke-AzStorageSyncChangeDetection}). Compatibile con DFS-N, \textbf{incompatibile} con DFS-R sulla stessa cartella.
+\end{itemize}
+
+% =====================================================================
+\section{AZ-801: Sicurezza, Hardening OS, AD DS e Defender}
+% =====================================================================
+
+\subsection{Hardening OS e Application Control}
+\begin{itemize}
+  \item \textbf{Credential Guard (VBS):} Isola \texttt{LsaIso.exe} in VTL1 (richiede UEFI, Secure Boot, SLAT, TPM 2.0) mitigando Pass-the-Hash e Pass-the-Ticket.
+  \item \textbf{WDAC vs AppLocker:} \textbf{WDAC} opera in \textbf{kernel-mode} (blocca driver non firmati, non aggirabile da Local Admin, non distingue per utente); \textbf{AppLocker} opera in \textbf{user-mode} e permette regole differenziate per gruppi AD.
+  \item \textbf{Just Enough Administration (JEA):} RBAC per PowerShell Remoting tramite account virtuale temporaneo. Richiede due file: \textbf{\texttt{.psrc}} (Role Capability: \textit{COSA} eseguire, \texttt{VisibleCmdlets}) e \textbf{\texttt{.pssc}} (Session Configuration: \textit{CHI} accede, \texttt{RoleDefinitions}, \texttt{RunAsVirtualAccount}, \texttt{RestrictedRemoteServer}).
+\end{itemize}
+
+\subsection{AD DS Security, IPsec, Defender for Cloud e Sentinel}
+\begin{itemize}
+  \item \textbf{Protected Users:} Per account umani privilegiati (MAI account di servizio!). Blocca NTLM, DES/RC4, Kerberos delegation, cached logon; limita TGT a \textbf{4 ore non rinnovabili}.
+  \item \textbf{Authentication Policy Silos:} Richiedono DFL 2012 R2+ e Kerberos Armoring (FAST); vincolano utenti privilegiati a fare logon solo da dispositivi PAW e server del medesimo Silo.
+  \item \textbf{Windows LAPS:} Ruota password locali e DSRM salvandole crittografate in AD DS (\texttt{msLAPS-EncryptedPassword}, richiede \textbf{DFL 2016+} e \texttt{Update-LapsADSchema}) o in Entra ID.
+  \item \textbf{Kerberos Delegation:} Evitare \textit{Unconstrained}. Usare \textit{Constrained (KCD)} sul front-end o \textbf{Resource-Based Constrained Delegation (RBCD)} sul \textbf{back-end} (funziona cross-domain senza Domain Admin).
+  \item \textbf{Defender for Servers:} \textbf{Plan 1} = Defender for Endpoint (EDR) + Vulnerability Management. \textbf{Plan 2} aggiunge \textbf{JIT VM Access}, \textbf{File Integrity Monitoring (FIM)}, Adaptive App Controls e 500 MB/giorno gratis di log in Log Analytics (alimentando \textbf{Microsoft Sentinel} via AMA/DCR).
+\end{itemize}
+
+\begin{lstlisting}
+# Registrazione endpoint JEA e creazione regola IPsec Server Isolation
+New-PSRoleCapabilityFile -Path "...\DnsOps.psrc" -VisibleCmdlets 'Restart-Service'
+New-PSSessionConfigurationFile -Path "C:\JEA\Dns.pssc" -SessionType RestrictedRemoteServer `
+    -RunAsVirtualAccount -RoleDefinitions @{ 'CONTOSO\HelpDesk' = @{ RoleCapabilities = 'DnsOps' } }
+Register-PSSessionConfiguration -Name "DnsJEA" -Path "C:\JEA\Dns.pssc" -Force
+
+New-NetIPsecRule -DisplayName "Require-IPsec-SQL" -InboundSecurity Require -OutboundSecurity Request `
+    -Protocol TCP -LocalPort 1433
+\end{lstlisting}
+
+% =====================================================================
+\section{AZ-801: Alta Disponibilit\`a (WSFC) e Disaster Recovery}
+% =====================================================================
+
+\subsection{WSFC, Quorum Witness, CSV, SOFS e Storage Replica}
+Il \textbf{Quorum} previene lo Split-Brain richiedendo $\lfloor V/2 \rfloor + 1$ voti. \textbf{Dynamic Quorum} e \textbf{Dynamic Witness} (default WS 2012 R2+) ricalcolano automaticamente i voti fino a \textit{Last-Man-Standing}.
+
+\begin{center}
+\renewcommand{\arraystretch}{1.25}
+\begin{tabular}{|>{\bfseries}p{3.0cm}|p{5.5cm}|p{7.1cm}|}
+\hline
+\rowcolor{mslight} Tipo Witness & Requisito Tecnico & Caso d'Uso Ideale \\
+\hline
+Disk Witness & LUN condiviso SAN (512 MB--1 GB) visibile a tutti i nodi & Cluster classico su SAN in singolo sito (NON S2D). \\
+\hline
+File Share Witness & Share SMB su 3\textdegree{} server (Full Control al CNO) & Cluster S2D, SQL Always On AG, Stretch Cluster con 3\textdegree{} sito on-prem. \\
+\hline
+Cloud Witness & Azure Storage Account (Blob via HTTPS 443) & \textbf{Best practice} per Stretch Cluster 2 siti o ROBO senza 3\textdegree{} datacenter. \\
+\hline
+\end{tabular}
+\end{center}
+
+\begin{center}
+\renewcommand{\arraystretch}{1.25}
+\begin{tabular}{|>{\bfseries}p{3.2cm}|p{6.0cm}|p{6.4cm}|}
+\hline
+\rowcolor{mslight} Storage Replica & Replica Sincrona & Replica Asincrona \\
+\hline
+RPO / Latenza RTT & \textbf{RPO = 0} (zero data loss); RTT \textbf{$\le$ 5 ms} & \textbf{RPO $>$ 0}; qualsiasi latenza WAN \\
+\hline
+Failover & \textbf{Automatico} in Stretch Cluster (con Cloud/3\textdegree{} Witness) & \textbf{Manuale} (Disaster Recovery multi-sito) \\
+\hline
+Edizione OS & Datacenter (Standard limitato a 1 volume $\le$ 2 TB) & Datacenter (Standard limitato a 1 volume $\le$ 2 TB) \\
+\hline
+\end{tabular}
+\end{center}
+
+\begin{itemize}
+  \item \textbf{CSV \& SOFS:} CSV permette accesso simultaneo R/W da tutti i nodi (\texttt{C:\textbackslash ClusterStorage\textbackslash Volume1}). \textbf{SOFS} (Active-Active su CSV) \`e solo per VHDX Hyper-V e SQL Server (NO DFS-R, NO FSRM); per file utente usare \textit{File Server for General Use} (Active-Passive).
+  \item \textbf{Cluster-Aware Updating (CAU):} Aggiorna i nodi a rotazione con zero downtime (Drain Roles $\rightarrow$ Patch $\rightarrow$ Reboot $\rightarrow$ Resume).
+\end{itemize}
+
+\subsection{Azure Backup e Azure Site Recovery (ASR)}
+\begin{center}
+\renewcommand{\arraystretch}{1.25}
+\begin{tabular}{|>{\bfseries}p{3.2cm}|p{6.0cm}|p{6.4cm}|}
+\hline
+\rowcolor{mslight} Soluzione DR/Backup & Architettura / Componenti & Ambito e RPO \\
+\hline
+MARS Agent & Agente leggero diretto su Recovery Services Vault & File, cartelle, System State. \textbf{NO} SQL/Exchange/VM/BMR. \\
+\hline
+MABS (Backup Server) & Server dedicato on-prem (D2D2C) & VM Hyper-V/VMware, \textbf{SQL}, Exchange, SharePoint, BMR. \\
+\hline
+ASR (Hyper-V $\rightarrow$ Azure) & ASR Provider + MARS sugli \textbf{host Hyper-V} & Nessun agente nei guest; RPO: 30s, 5m o 15m. \\
+\hline
+ASR (VMware/Fisici) & \textbf{Replication Appliance} + \textbf{Mobility Service} nei guest & Replica continua quasi real-time (RPO $<$ 30s). \\
+\hline
+\end{tabular}
+\end{center}
+
+\begin{trapbox}{Trappole d'Esame AZ-801 (HA \& DR)}
+\begin{itemize}
+  \item \textbf{Test Failover ASR:} Usare sempre una \textbf{VNet di test isolata}; non interrompe la replica n\'e impatta la produzione.
+  \item \textbf{Latenza Stretch Cluster:} Se la latenza tra i due siti supera \textbf{5 ms}, la replica sincrona e il failover automatico NON sono supportati.
+  \item \textbf{Backup SQL on-premises:} MARS Agent non supporta SQL Server application-aware $\rightarrow$ usare \textbf{MABS}.
+\end{itemize}
+\end{trapbox}
+
+% =====================================================================
+\section{AZ-801: Migrazione, Monitoraggio Ibrido e Troubleshooting}
+% =====================================================================
+
+\subsection{Strumenti di Migrazione}
+\begin{itemize}
+  \item \textbf{Storage Migration Service (SMS):} Orchestrato via WAC in 3 fasi (\textit{Inventory $\rightarrow$ Transfer $\rightarrow$ Cutover}). Migra File Server legacy (anche Samba/NetApp) preservando ACL, share SMB e trasferendo \textbf{nome server e IP originali} al nuovo server.
+  \item \textbf{Migrazione AD DS:} Verificare SYSVOL su \textbf{DFSR} (\texttt{dfsrmig /getglobalstate} = Eliminated, FRS non supportato in WS 2019/2022). Per migrazioni cross-forest usare \textbf{ADMT} (con SID History e Password Export Server).
+  \item \textbf{Azure Migrate:} Discovery e Assessment \textbf{agentless} per Hyper-V e VMware tramite \textit{Azure Migrate Appliance} (sizing \textit{Performance-based} raccomandato per ottimizzare i costi); \textit{agent-based} solo per server fisici/cloud terzi. Per siti IIS usare \textbf{Web Deploy (\texttt{msdeploy.exe})} o \textit{App Service Migration Assistant}.
+\end{itemize}
+
+\subsection{Monitoraggio Ibrido e Troubleshooting Essenziale}
+\begin{itemize}
+  \item \textbf{Monitoraggio Moderno:} \textbf{Azure Monitor Agent (AMA)} + \textbf{Data Collection Rules (DCR)} con filtri XPath (sostituisce il deprecato MMA) sia su Azure VM che su server \textbf{Azure Arc}. \textbf{VM Insights} + Dependency Agent forniscono metriche e Service Map. On-prem su larga scala: \textbf{Windows Event Forwarding (WEF)} in modalit\`a \textit{Source-Initiated}.
+  \item \textbf{Boot \& Azure VM Repair:} UEFI usa \texttt{bootmgfw.efi} $\rightarrow$ BCD $\rightarrow$ \texttt{winload.efi}. Riparazione con \texttt{bcdedit /enum all} e \texttt{bcdboot C:\textbackslash Windows /s S: /f UEFI}. Su Azure VM: \textit{Boot Diagnostics}, \textit{Serial Console (SAC)} e \texttt{az vm repair create}.
+\end{itemize}
+
+\begin{lstlisting}
+# Diagnostica Active Directory Replication, DNS, GPO e Secure Channel
+repadmin /replsummary
+repadmin /syncall /AdeP
+dcdiag /v /c /e /test:DNS
+gpresult /h C:\Temp\gporeport.html /f
+Test-ComputerSecureChannel -Repair -Credential (Get-Credential)
+
+# Diagnostica Failover Cluster (WSFC)
+Test-Cluster -Node "NODE01","NODE02"
+Set-ClusterQuorum -Cluster "CLU-PROD01" -CloudWitness -AccountName "stwitness" -AccessKey "<KEY>"
+Get-ClusterLog -Destination C:\ClusterLogs -TimeSpan 60 -UseLocalTime
+\end{lstlisting}
+
+\begin{infobox}{Promemoria KQL (Log Analytics / Microsoft Sentinel)}
+Eventi di sicurezza Windows in \texttt{SecurityEvent} (es. \texttt{4625} Failed Logon, \texttt{4740} Lockout), contatori prestazionali in \texttt{Perf} / \texttt{InsightsMetrics}, disponibilit\`a agenti in \texttt{Heartbeat}. Esempio: \texttt{SecurityEvent | where EventID == 4625 | summarize count() by TargetAccount | where count\_ > 5}.
+\end{infobox}
+
+\newpage
+% =====================================================================
+\section{Deep Dive Tecnico: Matrici Decisionali, Internals e Playbook}
+% =====================================================================
+
+\subsection{Matrice Decisionale Rapida (Quando Usare X vs Y)}
+\begin{center}
+\renewcommand{\arraystretch}{1.25}
+\begin{tabular}{|>{\bfseries}p{4.6cm}|p{4.4cm}|p{6.6cm}|}
+\hline
+\rowcolor{mslight} Requisito d'Esame & Soluzione Corretta & Razionale / Alternativa da Scartare \\
+\hline
+Due foreste AD isolate senza routing/trust verso 1 tenant Entra ID & \textbf{Entra Connect Cloud Sync} & Entra Connect Sync classico richiede connettivit\`a diretta verso tutti i DC. \\
+\hline
+App legacy in Azure con LDAP/Kerberos senza gestire OS DC & \textbf{Entra Domain Services} & Se servono Schema Admin, Domain Admin o two-way trust $\rightarrow$ AD DS IaaS. \\
+\hline
+DNS ibrido bidirezionale senza VM DNS IaaS in Azure & \textbf{Azure DNS Private Resolver} & Inbound Endpoint (on-prem $\rightarrow$ Azure) + Outbound/Ruleset (Azure $\rightarrow$ on-prem). \\
+\hline
+Migrare File Server mantenendo nome UNC e IP originali & \textbf{Storage Migration Service} & Fase \textit{Cutover} trasferisce identit\`a AD e IP (Robocopy/AFS non lo fanno). \\
+\hline
+File Server HA per home folder con FSRM Quotas / Screening & \textbf{File Server for General Use} & SOFS \`e solo per VHDX/SQL e \textbf{non} supporta FSRM n\'e DFS-R. \\
+\hline
+Bloccare driver kernel non firmati e Local Admin & \textbf{WDAC (Code Integrity)} & AppLocker \`e user-mode; usare AppLocker solo per regole per-utente/gruppo. \\
+\hline
+Delega Kerberos cross-domain senza Domain Admin & \textbf{RBCD (sul Back-End)} & KCD classica si configura sul front-end e richiede Domain Admin. \\
+\hline
+JEA con accesso a risorse remote (es. AD DS) & \textbf{gMSA nel file \texttt{.pssc}} & \texttt{RunAsVirtualAccount} non ha identit\`a di dominio per double-hop remoto. \\
+\hline
+Backup SQL Server on-prem / BMR con retention cloud & \textbf{MABS (Backup Server)} & MARS Agent supporta solo file, cartelle e System State. \\
+\hline
+Raccogliere solo Event ID 4625/4740 minimizzando costi & \textbf{AMA + DCR (XPath)} & MMA \`e deprecato e non filtra singoli Event ID lato agente. \\
+\hline
+\end{tabular}
+\end{center}
+
+\subsection{Internals Critici e Soglie Numeriche da Memorizzare}
+\begin{itemize}
+  \item \textbf{AD DS Internals:} DC Locator usa DNS SRV + CLDAP Ping (UDP 389); subnet mancanti in \textit{AD Sites and Services} generano \texttt{NO\_CLIENT\_SITE} in \texttt{netlogon.log}. \textbf{Tombstone Lifetime} default = \textbf{180 giorni} (oltre $\rightarrow$ Error \textbf{8614}); \textbf{USN Rollback} da snapshot senza VM-GenerationID $\rightarrow$ Event ID \textbf{2095}. Remediation unica per entrambi: \textbf{demote forzato} (\texttt{-ForceRemoval}) + \textbf{Metadata Cleanup} + ri-promozione.
+  \item \textbf{Migrazione SYSVOL da FRS a DFSR:} Obbligatoria prima di promuovere DC Windows Server 2019/2022. Sequenza rigorosa: \texttt{dfsrmig /setglobalstate 1} (Prepared) $\rightarrow$ \texttt{2} (Redirected) $\rightarrow$ \texttt{3} (Eliminated), verificando con \texttt{dfsrmig /getmigrationstate}.
+  \item \textbf{Entra Connect Sync \& Seamless SSO:} Delta Sync oggetti ogni \textbf{30 min}; \textbf{PHS} ogni \textbf{2 min} (PBKDF2-HMAC-SHA256, 1.000 iterazioni su NT Hash). Seamless SSO usa \texttt{AZUREADSSOACC\$} (ruotare chiave ogni 30 gg) e GPO Intranet Zone per \texttt{https://autologon.microsoftazuread-sso.com}.
+  \item \textbf{WSFC Heartbeat \& Force Quorum:} Default \texttt{SameSubnetThreshold = 10} (10s), \texttt{CrossSubnetThreshold = 20} (20s) su UDP 3343. In caso di perdita catastrofica del quorum (es. Sito A + Cloud Witness gi\`u), avviare il nodo sano con \texttt{Start-ClusterNode -FixQuorum} e azzerare \texttt{NodeWeight = 0} sui nodi morti.
+  \item \textbf{Rotazione \texttt{krbtgt} (Golden Ticket):} Resettare la password di \texttt{krbtgt} \textbf{due volte} attendendo almeno \textbf{10 ore} (durata TGT) e replica completa tra i due reset.
+\end{itemize}
+
+\subsection{Playbook CLI Avanzati (Windows LAPS, RBCD, Force Quorum, Azure VM Repair)}
+\begin{lstlisting}
+# 1. Windows LAPS Encrypted + DSRM Backup (DFL >= 2016) e RBCD sul Back-End (SQL01)
+Update-LapsADSchema
+Set-LapsADComputerSelfPermission -Identity "OU=Domain Controllers,DC=contoso,DC=com"
+Get-LapsADPassword -Identity "WEB01" -AsPlainText
+Set-ADComputer -Identity "SQL01" -PrincipalsAllowedToDelegateToAccount (Get-ADComputer "WEB01")
+
+# 2. Storage Replica Sincrona (RTT <= 5 ms) & Force Quorum in Stretch Cluster
+Test-SRTopology -SourceComputerName "NODE-A1" -SourceVolumeName "F:" -SourceLogVolumeName "L:" `
+    -DestinationComputerName "NODE-B1" -DestinationVolumeName "F:" -DestinationLogVolumeName "L:"
+Start-ClusterNode -Name "NODE-B1" -FixQuorum
+(Get-ClusterNode -Name "NODE-A1").NodeWeight = 0
+
+# 3. Riparazione offline Azure VM Windows con BCD corrotto (0xc000000f) via Azure CLI
+az vm repair create -g RG-Prod -n VM-Broken --repair-username repairadmin --repair-password "<PASS>"
+az vm repair run -g RG-Prod -n VM-Broken --run-id win-fix-bcd --run-on-repair
+az vm repair restore -g RG-Prod -n VM-Broken
+
+# 4. Diagnostica Kerberos (purge token SYSTEM per gMSA e ricerca SPN duplicati nella foresta)
+klist -li 0x3e7 purge
+setspn -X -F
+\end{lstlisting}
+
+\begin{trapbox}{Edge-Case e Trappole Avanzate (AZ-800 \& AZ-801)}
+\begin{itemize}
+  \item \textbf{Clonazione VM con Azure Arc:} Eseguire sempre \texttt{azcmagent disconnect} prima del Sysprep, altrimenti le VM clonate condividono lo stesso Resource ID sovrascrivendosi in Azure.
+  \item \textbf{Windows LAPS su RODC:} Il backup della password DSRM tramite Windows LAPS \textbf{non} \`e supportato sui Read-Only Domain Controller.
+  \item \textbf{ADMT Cross-Forest \& SID Filtering:} Per far funzionare \texttt{sIDHistory} su un Forest Trust occorre abilitare temporaneamente \texttt{netdom trust <Dest> /domain:<Src> /enablesidhistory:yes}.
+  \item \textbf{DFS-R Dirty Shutdown (Event ID 2213):} Blocca la replica SYSVOL/GPO dopo blackout; verificare auto-recovery o eseguire \texttt{ResumeReplication} via WMI.
+\end{itemize}
+\end{trapbox}
+
+\end{document}

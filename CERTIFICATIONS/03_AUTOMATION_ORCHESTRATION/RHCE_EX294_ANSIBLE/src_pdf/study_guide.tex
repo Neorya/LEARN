@@ -1,0 +1,436 @@
+\documentclass[11pt,a4paper]{report}
+
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage[italian]{babel}
+\usepackage[margin=2.2cm]{geometry}
+\usepackage{xcolor}
+\usepackage{hyperref}
+\usepackage{listings}
+\usepackage{booktabs}
+\usepackage{longtable}
+\usepackage{fancyhdr}
+\usepackage{titlesec}
+
+\definecolor{rhred}{HTML}{CC0000}
+\definecolor{rhdark}{HTML}{1F2937}
+\definecolor{codebg}{HTML}{F4F6F8}
+\definecolor{codeborder}{HTML}{CBD5E1}
+
+\hypersetup{
+  colorlinks=true,
+  linkcolor=rhred,
+  urlcolor=rhred,
+  pdftitle={RHCE EX294 Study Guide (RHEL 9 / Ansible Automation Platform 2)},
+  pdfauthor={RHCE EX294 Self-Contained Course}
+}
+
+\lstset{
+  basicstyle=\ttfamily\footnotesize,
+  backgroundcolor=\color{codebg},
+  frame=single,
+  rulecolor=\color{codeborder},
+  breaklines=true,
+  showstringspaces=false,
+  tabsize=2,
+  columns=fullflexible
+}
+
+\pagestyle{fancy}
+\fancyhf{}
+\fancyhead[L]{\small\textcolor{rhdark}{RHCE EX294 Study Guide --- RHEL 9 \& Ansible Automation Platform 2}}
+\fancyhead[R]{\small\textcolor{rhred}{\thepage}}
+\renewcommand{\headrulewidth}{0.4pt}
+
+\titleformat{\chapter}[display]
+  {\normalfont\huge\bfseries\color{rhdark}}
+  {\chaptertitlename\ \thechapter}{10pt}{\Huge\color{rhred}}
+\titlespacing*{\chapter}{0pt}{-15pt}{15pt}
+
+\title{\textbf{\Huge Red Hat Certified Engineer (RHCE --- EX294)}\\[0.5em]
+\Large Guida Completa allo Studio su RHEL 9 con Ansible Automation Platform 2}
+\author{Manuale Tecnico Indipendente --- Riferimento Rapido, Architettura e Checklist d'Esame}
+\date{Edizione RHEL 9 / \texttt{ansible-core} 2.14+ / \texttt{ansible-navigator}}
+
+\begin{document}
+
+\maketitle
+\tableofcontents
+\newpage
+
+% ============================================================================
+\chapter{Blueprint d'Esame, Architettura, \texttt{ansible-navigator} e Inventory}
+% ============================================================================
+
+\section{Blueprint Ufficiale EX294}
+\begin{longtable}{@{}p{4.5cm}p{10.5cm}@{}}
+\toprule
+\textbf{Parametro} & \textbf{Specifica Ufficiale} \\
+\midrule
+Codice Esame & EX294 --- Red Hat Certified Engineer (RHEL 9) \\
+Piattaforma & RHEL 9 + Red Hat Ansible Automation Platform 2 (\texttt{ansible-core}, \texttt{ansible-navigator}, Execution Environments) \\
+Durata e Formato & 4 ore (240 minuti), 100\% pratico (\textit{performance-based}) su VM RHEL 9 \\
+Passing Score & 210 / 300 (70\%) \\
+Prerequisito & Certificazione RHCSA (EX200) valida \\
+Ambiente & 1 Control Node + 4--5 Managed Nodes; \textbf{nessun accesso Internet} \\
+Documentazione & Offline: \texttt{ansible-navigator doc}, \texttt{ansible-doc}, \texttt{man}, \texttt{/usr/share/doc/rhel-system-roles/} \\
+\bottomrule
+\end{longtable}
+
+\section{Architettura Agentless ed Execution Environments (EE)}
+Ansible \`e un motore \textbf{agentless} e \textbf{push-based} via OpenSSH. Per ogni task il Control Node compila il modulo Python (\textit{AnsiballZ}), lo trasferisce via SFTP/\texttt{piped} sul Managed Node, esegue l'eventuale escalation con \texttt{become} (\texttt{sudo}), raccoglie l'output JSON (\texttt{changed}, \texttt{failed}, \texttt{ansible\_facts}) e ripulisce i file temporanei.
+
+In Ansible Automation Platform 2:
+\begin{itemize}
+  \item \texttt{ansible-core} fornisce solo il motore e i moduli \texttt{ansible.builtin.*}.
+  \item I moduli estesi vivono in \textbf{Collections} (\texttt{ansible.posix}, \texttt{community.general}, \texttt{redhat.rhel\_system\_roles}).
+  \item Gli \textbf{Execution Environments (EE)} sono immagini container Podman (UBI RHEL) contenenti \texttt{ansible-core}, Python e Collections.
+  \item \texttt{ansible-navigator} esegue playbook e \texttt{doc} dentro l'EE (modalit\`a \texttt{stdout} o \texttt{interactive}).
+\end{itemize}
+
+\section{Precedenza \texttt{ansible.cfg} e Configurazione Standard}
+Ansible carica \textbf{un solo} file \texttt{ansible.cfg} in quest'ordine:
+\begin{enumerate}
+  \item Variabile d'ambiente \texttt{ANSIBLE\_CONFIG}
+  \item \texttt{./ansible.cfg} (ignorato se la directory \`e \textit{world-writable}!)
+  \item \texttt{\~/.ansible.cfg}
+  \item \texttt{/etc/ansible/ansible.cfg}
+\end{enumerate}
+
+\begin{lstlisting}
+[defaults]
+inventory = ./inventory
+remote_user = devops
+roles_path = ./roles:/usr/share/ansible/roles:/etc/ansible/roles
+collections_path = ./collections:/usr/share/ansible/collections
+host_key_checking = False
+ask_pass = False
+
+[privilege_escalation]
+become = True
+become_method = sudo
+become_user = root
+become_ask_pass = False
+\end{lstlisting}
+
+Configurazione tipica di \texttt{ansible-navigator.yml} per ambiente offline:
+\begin{lstlisting}
+---
+ansible-navigator:
+  ansible:
+    config:
+      path: ./ansible.cfg
+    inventory:
+      entries:
+        - ./inventory
+  execution-environment:
+    enabled: true
+    image: utility.example.com/ee-supported-rhel8:latest
+    pull:
+      policy: missing
+  mode: stdout
+  playbook-artifact:
+    enable: false
+\end{lstlisting}
+
+\section{Inventory Statico (INI) e Comandi Ad-Hoc}
+\begin{lstlisting}
+[dev]
+node1.example.com
+
+[test]
+node2.example.com
+
+[prod]
+node3.example.com
+node4.example.com
+
+[balancers]
+node5.example.com
+
+[webservers:children]
+prod
+\end{lstlisting}
+
+\begin{lstlisting}
+ansible --version
+ansible-inventory --graph
+ansible all -m ping
+ansible all -m command -a 'id' -b
+ansible 'prod:&webservers' --list-hosts
+\end{lstlisting}
+
+% ============================================================================
+\chapter{Playbook, Precedenza Variabili, Facts e Controllo di Flusso}
+% ============================================================================
+
+\section{Tabella di Precedenza delle Variabili (da Bassa ad Alta)}
+\begin{longtable}{@{}clp{8cm}@{}}
+\toprule
+\textbf{Liv.} & \textbf{Sorgente} & \textbf{Note EX294} \\
+\midrule
+1 & \texttt{roles/<r>/defaults/main.yml} & Priorit\`a minima: ideale per default di ruolo \\
+2 & Inventory \texttt{[gruppo:vars]} & Variabili inline nell'inventory \\
+3--4 & \texttt{group\_vars/all} & Prima inventory, poi playbook \\
+5--6 & \texttt{group\_vars/<gruppo>} & I gruppi figli battono i padri \\
+7--8 & \texttt{host\_vars/<host>} & Specifiche per singolo host \\
+9 & \texttt{ansible\_facts} & Raccolti dal modulo \texttt{setup} \\
+10 & Play \texttt{vars:} & Definite nel blocco play \\
+11 & Play \texttt{vars\_files:} & File esterni (\texttt{user\_list.yml}, \texttt{locker.yml}) \\
+12 & \texttt{roles/<r>/vars/main.yml} & \textbf{Attenzione}: batte \texttt{host\_vars} e \texttt{group\_vars}! \\
+13 & Task / Block \texttt{vars:} & Limitate al singolo task o blocco \\
+14 & \texttt{set\_fact} / \texttt{register} & Calcolate a runtime \\
+15 & \textbf{Extra vars (\texttt{-e})} & \textbf{Priorit\`a massima: vince sempre su tutto!} \\
+\bottomrule
+\end{longtable}
+
+\section{Ansible Facts, Custom Facts e Magic Variables}
+Facts moderni pi\`u usati in EX294:
+\begin{itemize}
+  \item \texttt{ansible\_facts['hostname']}, \texttt{ansible\_facts['fqdn']}
+  \item \texttt{ansible\_facts['default\_ipv4']['address']}
+  \item \texttt{ansible\_facts['memtotal\_mb']}, \texttt{ansible\_facts['bios\_version']}
+  \item \texttt{ansible\_facts['distribution']}, \texttt{ansible\_facts['distribution\_major\_version']} (stringa!)
+  \item \texttt{ansible\_facts['devices']['vdb']['size']}
+  \item \texttt{ansible\_facts['lvm']['vgs']} e \texttt{ansible\_facts['lvm']['lvs']}
+\end{itemize}
+
+\textbf{Custom Facts}: file INI o JSON in \texttt{/etc/ansible/facts.d/*.fact} sui managed nodes, accessibili tramite \texttt{ansible\_facts['ansible\_local'][<file>][<sezione>][<chiave>]}.
+
+\textbf{Magic Variables}: \texttt{inventory\_hostname}, \texttt{group\_names}, \texttt{groups['all']}, \texttt{hostvars[host]['ansible\_facts']...}, \texttt{ansible\_play\_hosts}. Ricorda che per leggere \texttt{hostvars[h]['ansible\_facts']} occorre prima aver raccolto i facts su tutti gli host con un play su \texttt{hosts: all}.
+
+\section{Cicli, Condizionali, Handlers e \texttt{block/rescue/always}}
+\begin{itemize}
+  \item \textbf{Cicli}: \texttt{loop:} su liste semplici, liste di dizionari (con \texttt{loop\_control: \{ label: "\{\{ item.name \}\}" \}}), dizionari via \texttt{dict2items}, liste annidate via \texttt{subelements}.
+  \item \textbf{Condizionali}: \texttt{when:} \textbf{senza} \texttt{\{\{ \}\}}. Usa \texttt{| int} per confronti numerici con stringhe (\texttt{distribution\_major\_version | int >= 9}).
+  \item \textbf{Idempotenza su command/shell}: usa \texttt{register:}, \texttt{changed\_when: false} per comandi read-only e \texttt{failed\_when:} per codici di ritorno custom.
+  \item \textbf{Handlers}: eseguiti una volta sola alla fine del play se notificati da un task \texttt{changed}. Usa \texttt{ansible.builtin.meta: flush\_handlers} per eseguirli subito e \texttt{force\_handlers: true} per eseguirli anche in caso di errore successivo.
+  \item \textbf{Gestione Errori}: \texttt{block} (esecuzione normale), \texttt{rescue} (fallback se \texttt{block} fallisce, azzera lo stato di fallimento), \texttt{always} (eseguito sempre).
+\end{itemize}
+
+% ============================================================================
+\chapter{Jinja2 Templates, Filtri Essenziali e Ansible Vault}
+% ============================================================================
+
+\section{Template Jinja2 e Filtri EX294}
+Delimitatori: \texttt{\{\{ expr \}\}} (stampa), \texttt{\{\% stmt \%\}} (controllo flusso), \texttt{\{\# commento \#\}}. Aggiungi \texttt{-} (\texttt{\{\%-}, \texttt{-\%\}}) per rimuovere whitespace/righe vuote.
+
+Esempio \texttt{hosts.j2}:
+\begin{lstlisting}
+127.0.0.1   localhost localhost.localdomain
+{% for host in groups['all'] %}
+{{ hostvars[host]['ansible_facts']['default_ipv4']['address'] }} {{ hostvars[host]['ansible_facts']['fqdn'] }} {{ hostvars[host]['ansible_facts']['hostname'] }}
+{% endfor %}
+\end{lstlisting}
+
+\begin{longtable}{@{}p{4.5cm}p{10.5cm}@{}}
+\toprule
+\textbf{Filtro / Modulo} & \textbf{Uso Principale} \\
+\midrule
+\texttt{default('NONE')} & Fallback se variabile non definita \\
+\texttt{mandatory} & Fallisce immediatamente se variabile mancante \\
+\texttt{int} / \texttt{bool} & Conversione esplicita di tipo \\
+\texttt{password\_hash('sha512', salt)} & Hash SHA-512 per \texttt{/etc/shadow}; passa un salt deterministico per idempotenza \\
+\texttt{regex\_replace(p, r)} & Sostituzione tramite regex \\
+\texttt{combine(dict2, recursive=True)} & Merge profondo di dizionari \\
+\texttt{to\_nice\_yaml} & Serializzazione YAML leggibile \\
+\texttt{lineinfile} / \texttt{blockinfile} & Modifica singola riga o blocco multi-riga in file esistenti \\
+\texttt{lookup('file', path)} & Legge un file \textbf{sul Control Node} \\
+\bottomrule
+\end{longtable}
+
+\section{Comandi Ansible Vault}
+\begin{lstlisting}
+ansible-vault create locker.yml
+ansible-vault view --vault-password-file=secret.txt locker.yml
+ansible-vault edit --vault-password-file=secret.txt locker.yml
+ansible-vault encrypt --vault-password-file=secret.txt locker.yml
+ansible-vault decrypt locker.yml
+ansible-vault rekey --vault-password-file=old.txt --new-vault-password-file=new.txt salaries.yml
+ansible-vault encrypt_string 'MySecret' --name 'db_pass'
+ansible-playbook users.yml --vault-password-file=secret.txt
+\end{lstlisting}
+\textbf{Best practice}: separa \texttt{group\_vars/prod/vars.yml} (in chiaro) e \texttt{group\_vars/prod/vault.yml} (cifrato). Assicurati che \texttt{secret.txt} abbia permessi \texttt{0600} e \textbf{mai} \texttt{+x}!
+
+% ============================================================================
+\chapter{Roles, Collections (FQCN) e RHEL System Roles}
+% ============================================================================
+
+\section{Struttura Role, Ordine di Esecuzione e \texttt{requirements.yml}}
+Crea uno scheletro con \texttt{ansible-galaxy role init roles/apache}. Le directory principali sono \texttt{defaults/}, \texttt{vars/}, \texttt{tasks/}, \texttt{handlers/}, \texttt{templates/}, \texttt{files/}, \texttt{meta/}.
+
+Ordine rigoroso in un Play: \textbf{1. \texttt{pre\_tasks}} $\rightarrow$ \textbf{2. \texttt{roles}} $\rightarrow$ \textbf{3. \texttt{tasks}} $\rightarrow$ \textbf{4. \texttt{post\_tasks}}.
+\begin{itemize}
+  \item \texttt{import\_role}: statico (parsing-time), niente \texttt{loop:}.
+  \item \texttt{include\_role}: dinamico (runtime), supporta \texttt{loop:} e nomi variabili.
+\end{itemize}
+
+\begin{lstlisting}
+ansible-galaxy role install -r roles/requirements.yml -p roles/
+ansible-galaxy collection install -r collections/requirements.yml -p collections/
+ansible-galaxy role list
+ansible-galaxy collection list
+ansible-navigator doc ansible.posix.firewalld -m stdout
+\end{lstlisting}
+
+\section{RHEL System Roles Principali}
+Installa con \texttt{sudo dnf install -y rhel-system-roles}. Documentazione ed esempi offline in \texttt{/usr/share/doc/rhel-system-roles/<ruolo>/README.md}. Assicurati che \texttt{roles\_path} includa \texttt{/usr/share/ansible/roles}.
+
+\begin{itemize}
+  \item \textbf{\texttt{rhel-system-roles.timesync}}: variabile \texttt{timesync\_ntp\_servers: [\{ hostname: ..., iburst: true \}]}.
+  \item \textbf{\texttt{rhel-system-roles.selinux}}: \texttt{selinux\_policy: targeted}, \texttt{selinux\_state: enforcing}, \texttt{selinux\_booleans}, \texttt{selinux\_fcontexts}, \texttt{selinux\_restore\_dirs}.
+  \item \textbf{\texttt{rhel-system-roles.storage}}: \texttt{storage\_pools} con \texttt{disks}, \texttt{volumes} (\texttt{size}, \texttt{fs\_type}, \texttt{mount\_point}).
+  \item \textbf{\texttt{rhel-system-roles.firewall}}: lista \texttt{firewall} con \texttt{service}, \texttt{port}, \texttt{permanent: true}, \texttt{immediate: true}.
+  \item \textbf{\texttt{rhel-system-roles.network}}: lista \texttt{network\_connections} (NetworkManager).
+\end{itemize}
+
+% ============================================================================
+\chapter{Automazione Sistema RHEL 9, Storage/LVM e Sicurezza}
+% ============================================================================
+
+\section{Pacchetti, Utenti, Servizi e Cron}
+\begin{itemize}
+  \item \textbf{Repository}: \texttt{ansible.builtin.yum\_repository} + \texttt{ansible.builtin.rpm\_key}.
+  \item \textbf{Pacchetti}: \texttt{ansible.builtin.dnf} (\texttt{name: '@RPM Development Tools'} per gruppi RPM, \texttt{name: '*'} con \texttt{state: latest} per aggiornamento totale).
+  \item \textbf{Utenti}: \texttt{ansible.builtin.user} con \texttt{append: true}, \texttt{groups:}, \texttt{password: "\{\{ pw | password\_hash('sha512', salt) \}\}"}.
+  \item \textbf{Servizi e Cron}: \texttt{ansible.builtin.systemd} (\texttt{state: started}, \texttt{enabled: true}), \texttt{ansible.builtin.cron} (\texttt{minute: "*/2"}, \texttt{user:}, \texttt{job:}), \texttt{ansible.posix.at}.
+\end{itemize}
+
+\section{Storage e LVM con Fallback \texttt{block/rescue}}
+Pipeline: \texttt{community.general.parted} $\rightarrow$ \texttt{community.general.lvg} $\rightarrow$ \texttt{community.general.lvol} $\rightarrow$ \texttt{community.general.filesystem} $\rightarrow$ \texttt{ansible.posix.mount} (\texttt{state: mounted}).
+
+\begin{lstlisting}
+- name: Creare LV data con fallback 1500m -> 800m
+  when: "'research' in ansible_facts['lvm']['vgs']"
+  block:
+    - community.general.lvol:
+        vg: research
+        lv: data
+        size: 1500m
+  rescue:
+    - ansible.builtin.debug:
+        msg: "Could not create logical volume of that size"
+    - community.general.lvol:
+        vg: research
+        lv: data
+        size: 800m
+  always:
+    - community.general.filesystem:
+        fstype: ext4
+        dev: /dev/research/data
+    - ansible.posix.mount:
+        path: /mnt/data
+        src: /dev/research/data
+        fstype: ext4
+        state: mounted
+\end{lstlisting}
+
+\section{SELinux e Firewalld}
+\begin{itemize}
+  \item \textbf{SELinux}: \texttt{ansible.posix.selinux} (\texttt{enforcing}), \texttt{ansible.posix.seboolean} (\texttt{persistent: true}), \texttt{community.general.sefcontext} seguito sempre da \texttt{restorecon -Rv <dir>}, e \texttt{community.general.seport} per porte custom (\texttt{http\_port\_t}, \texttt{ssh\_port\_t}).
+  \item \textbf{Firewalld}: \texttt{ansible.posix.firewalld} impostando \textbf{sempre} \texttt{permanent: true} e \texttt{immediate: true} (per \texttt{service:}, \texttt{port:}, \texttt{rich\_rule:}).
+\end{itemize}
+
+% ============================================================================
+\chapter{Deep Dive Tecnico: Internals, Matrici Decisionali e Troubleshooting}
+% ============================================================================
+
+\section{Internals: Pipeline EE, \texttt{pipelining} e Formato Ansible Vault}
+Quando \texttt{ansible-navigator} esegue un playbook con Execution Environment attivo:
+\begin{enumerate}
+  \item Avvia un container Podman effimero montando \texttt{\$PWD} (non \texttt{/tmp} n\'e \texttt{/usr/share/ansible/roles} se non configurati in \texttt{volume-mounts}) e la socket \texttt{SSH\_AUTH\_SOCK}.
+  \item \texttt{ansible-runner} invoca \texttt{ansible-playbook}, compila il modulo in un payload ZIP autoestraente (\textit{AnsiballZ}) e apre connessioni OpenSSH parallele (\texttt{forks}, \texttt{ControlMaster=auto}, \texttt{ControlPersist=60s}).
+  \item Con \texttt{pipelining = True} in \texttt{[ssh\_connection]}, lo script Python viene inviato su \texttt{stdin} di \texttt{python3} senza file temporanei SFTP (richiede \texttt{requiretty} disabilitato in \texttt{/etc/sudoers}, default su RHEL 9).
+  \item \textbf{Ansible Vault}: header \texttt{\$ANSIBLE\_VAULT;1.1;AES256} (singola password) oppure \texttt{1.2;AES256;<vault\_id>} (Multi-Vault ID con \texttt{--vault-id label@file}). Derivazione chiavi via PBKDF2-HMAC-SHA256, cifratura AES-256-CTR e integrit\`a HMAC-SHA256 (\textit{Encrypt-then-MAC}).
+\end{enumerate}
+
+\section{Flag CLI Chiave di \texttt{ansible-navigator}}
+\begin{longtable}{@{}p{4.8cm}p{10.2cm}@{}}
+\toprule
+\textbf{Flag / Sottocomando} & \textbf{Funzione Pratica EX294} \\
+\midrule
+\texttt{run pb.yml -m stdout} & Esegue il playbook in modalit\`a testo classico (no TUI) \\
+\texttt{--ee true|false}, \texttt{--eei <img>} & Attiva/disattiva Execution Environment o sceglie immagine \\
+\texttt{--pp missing|never} & Pull policy offline (evita errori DNS verso registry!) \\
+\texttt{--pae false} & Disabilita creazione di file \texttt{*-artifact-*.json} \\
+\texttt{--eem src:dest:ro,Z} & Monta directory host (es. \texttt{/usr/share/ansible/roles}) nell'EE \\
+\texttt{--penv VAR} / \texttt{--senv K=V} & Passa o imposta variabili d'ambiente dentro il container EE \\
+\texttt{doc <fqcn> -m stdout} & Consulta documentazione offline del modulo nell'EE \\
+\texttt{config dump --only-changed} & Verifica quali direttive \texttt{ansible.cfg} sono realmente attive \\
+\texttt{collections -m stdout} & Elenca le collections e versioni visibili dentro l'EE \\
+\bottomrule
+\end{longtable}
+
+\section{Matrici Decisionali (Quando Usare X vs Y)}
+
+\subsection{\texttt{import\_*} (Statico) vs \texttt{include\_*} (Dinamico)}
+\begin{longtable}{@{}p{4.0cm}p{5.4cm}p{5.4cm}@{}}
+\toprule
+\textbf{Criterio} & \textbf{\texttt{import\_role} / \texttt{import\_tasks}} & \textbf{\texttt{include\_role} / \texttt{include\_tasks}} \\
+\midrule
+Valutazione & Parsing-time (statico) & Runtime (dinamico) \\
+Supporto \texttt{loop:} & \textbf{NO} (errore di sintassi) & \textbf{S\`I} \\
+Comportamento \texttt{when:} & Copiato su ogni task interno & Valutato una sola volta all'include \\
+Visibilit\`a \texttt{--tags} & Propaga tag ai task interni & Solo sul task include (usa \texttt{apply:}) \\
+\bottomrule
+\end{longtable}
+
+\subsection{Moduli File ed Esecuzione Comandi}
+\begin{longtable}{@{}p{3.8cm}p{11.2cm}@{}}
+\toprule
+\textbf{Modulo} & \textbf{Quando Sceglierlo in EX294} \\
+\midrule
+\texttt{copy} / \texttt{template} & File gestiti integralmente (statici o Jinja2); supportano \texttt{validate:} \\
+\texttt{lineinfile} & Singola riga in file esistente (\texttt{sshd\_config}); usa regex ancorate \texttt{\^{}\#?Param\textbackslash s+} \\
+\texttt{blockinfile} & Blocco multi-riga; usa sempre \texttt{marker:} univoci se pi\`u blocchi sullo stesso file \\
+\texttt{command} vs \texttt{shell} & \texttt{command} (no shell, sicuro) come default; \texttt{shell} solo per pipe, redirect o globbing \\
+\texttt{raw} vs \texttt{script} & \texttt{raw} per bootstrap senza Python3; \texttt{script} per eseguire script locali sui nodi \\
+\texttt{delegate\_to: localhost} & Esegue sul control node nel contesto dell'host remoto (aggiungi \texttt{become: false} e \texttt{run\_once: true} se file unico!) \\
+\bottomrule
+\end{longtable}
+
+\section{Playbook di Troubleshooting Rapido}
+\begin{itemize}
+  \item \textbf{SSH / UNREACHABLE nell'EE}: testa \texttt{ssh -vvv devops@node1}; verifica \texttt{ssh-add -l} e \texttt{SSH\_AUTH\_SOCK}; controlla che \texttt{ls -ld .} non sia \textit{world-writable} (\texttt{o+w}).
+  \item \textbf{Modulo non trovato (\texttt{couldn't resolve})}: verifica \texttt{ansible-navigator collections -m stdout} e \texttt{collections\_path = ./collections:...} in \texttt{ansible.cfg}.
+  \item \textbf{Vault Decryption Failed}: controlla \texttt{head -n 1 file.yml} (header \texttt{1.2} richiede \texttt{--vault-id}), permessi \texttt{0600} su \texttt{secret.txt} (mai \texttt{+x}) e assenza di spazi con \texttt{cat -A secret.txt}.
+  \item \textbf{Non idempotente (\texttt{changed > 0} al 2\textdegree{} run)}: esegui \texttt{ansible-playbook site.yml --diff -vv}. Controlla \texttt{password\_hash} (usa salt deterministico \texttt{item.name | hash('sha256') | truncate(16, true, '')}, sempre valido per \texttt{crypt(3)} anche se il nome ha trattini!), \texttt{command} senza \texttt{changed\_when: false}, o \texttt{blockinfile} con marker duplicati.
+  \item \textbf{SELinux 403 / bind failed}: ispeziona \texttt{ausearch -m avc -ts recent}, verifica \texttt{semanage fcontext -l -C} + \texttt{restorecon -Rv} per docroot custom e \texttt{semanage port -l} + \texttt{community.general.seport} per porte custom (\texttt{8082}, \texttt{2222}).
+\end{itemize}
+
+% ============================================================================
+\chapter{Cheat-Sheet Comandi, Trappole e Checklist Finale EX294}
+% ============================================================================
+
+\section{Top 10 Trappole d'Esame da Evitare}
+\begin{enumerate}
+  \item Directory di progetto \textit{world-writable} (\texttt{chmod o+w}): Ansible ignora \texttt{./ansible.cfg}!
+  \item \texttt{vault\_password\_file} con permesso \texttt{+x}: usa sempre \texttt{chmod 0600 secret.txt}.
+  \item Dimenticare \texttt{/usr/share/ansible/roles} in \texttt{roles\_path} (non trova i RHEL System Roles).
+  \item Usare \texttt{ansible.posix.mount} con \texttt{state: present} invece di \texttt{state: mounted}.
+  \item Dimenticare \texttt{permanent: true} o \texttt{immediate: true} in \texttt{ansible.posix.firewalld}.
+  \item Usare \texttt{sefcontext} senza eseguire \texttt{restorecon -Rv}.
+  \item Dimenticare \texttt{append: true} in \texttt{ansible.builtin.user} (sovrascrive i gruppi secondari).
+  \item Confrontare \texttt{distribution\_major\_version} come intero senza \texttt{| int}.
+  \item Usare \texttt{hostvars[h]['ansible\_facts']} senza aver prima raccolto i facts su \texttt{hosts: all}.
+  \item Non rieseguire i playbook una seconda volta per verificare l'idempotenza (\texttt{changed=0}).
+\end{enumerate}
+
+\section{Checklist Finale (Ultimi 30 Minuti d'Esame)}
+\begin{lstlisting}
+# 1. Configurazione e inventory
+ansible --version
+ansible-inventory --graph
+ansible all -m ping
+
+# 2. Verifica stato servizi, firewall, SELinux, storage, cron
+ansible all -m command -a 'getenforce' -b
+ansible webservers -m command -a 'firewall-cmd --list-all --permanent' -b
+ansible all -m command -a 'lvs; df -h /mnt/data; grep /mnt/data /etc/fstab' -b
+ansible prod -m command -a 'crontab -l -u devops' -b
+ansible all -m command -a 'chronyc sources' -b
+
+# 3. Verifica idempotenza: rieseguire tutti i playbook creati!
+\end{lstlisting}
+
+\end{document}

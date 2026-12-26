@@ -1,0 +1,52 @@
+\documentclass[aspectratio=169,11pt]{beamer}
+\usetheme{Madrid}
+\usepackage[utf8]{inputenc}\usepackage[T1]{fontenc}\usepackage[italian]{babel}
+\usepackage{lmodern}\usepackage{booktabs}\usepackage{xcolor}\usepackage{listings}
+
+\definecolor{navy}{HTML}{0F172A}\definecolor{academicblue}{HTML}{1D4ED8}
+\definecolor{tealaccent}{HTML}{0F766E}\definecolor{warmorange}{HTML}{C2410C}\definecolor{softbg}{HTML}{F1F5F9}
+\setbeamercolor{palette primary}{bg=navy,fg=white}\setbeamercolor{palette secondary}{bg=academicblue,fg=white}
+\setbeamercolor{palette tertiary}{bg=tealaccent,fg=white}\setbeamercolor{structure}{fg=academicblue}
+\setbeamercolor{frametitle}{bg=navy,fg=white}\setbeamercolor{title}{bg=navy,fg=white}
+\setbeamercolor{block title}{bg=academicblue,fg=white}\setbeamercolor{block body}{bg=softbg,fg=black}
+\setbeamercolor{block title example}{bg=tealaccent,fg=white}\setbeamercolor{block title alerted}{bg=warmorange,fg=white}
+\setbeamertemplate{navigation symbols}{}
+\lstset{basicstyle=\ttfamily\footnotesize, backgroundcolor=\color{softbg}, frame=single, rulecolor=\color{navy!25}, breaklines=true}
+
+\title[Linux SysAdmin --- Lez. 10]{Lezione 10: Kernel Internals, Namespaces, Seccomp, eBPF \& KVM}
+\subtitle{Corso Universitario di Sistemi Operativi \& Amministrazione Linux / SRE}
+\author[Accademia LEARN]{Cattedra di Sistemi Operativi \& Ingegneria delle Infrastrutture}
+\institute[LEARN]{Allineata a \texttt{06\_LINUX\_SYSADMIN (Mod. 09)} $\bullet$ \emph{xv6 MIT}}
+\date{Anno Accademico 2026/2027}
+
+\begin{document}
+\begin{frame}\titlepage\end{frame}
+
+\begin{frame}{1. Ring 3 vs Ring 0, System Calls \& vDSO}
+    \begin{itemize}
+        \item \textbf{Ring 3 (User) $\to$ Ring 0 (Kernel):} \texttt{RAX}=numero syscall, \texttt{RDI/RSI/RDX}=argomenti $\to$ \texttt{syscall} $\to$ Seccomp/Capabilities/LSM $\to$ \texttt{sysret}.
+        \item \textbf{vDSO (\texttt{linux-vdso.so.1}):} mappa \texttt{clock\_gettime()} in User Space in sola lettura $\to$ $\sim 15$ ns senza context switch!
+    \end{itemize}
+\end{frame}
+
+\begin{frame}[fragile]{2. Gli 8 Namespaces (\texttt{unshare} / \texttt{nsenter}) \& Seccomp-BPF}
+    \begin{block}{Cos'\`e Davvero un Container Linux}
+        \textbf{8 Namespaces} (\texttt{mnt}, \texttt{pid}, \texttt{net}, \texttt{uts}, \texttt{ipc}, \texttt{user}, \texttt{cgroup}, \texttt{time}) + \textbf{cgroups v2} + \textbf{Capabilities} + \textbf{Seccomp-BPF} (filtra $>400$ syscall!).
+    \end{block}
+    \begin{lstlisting}[language=bash]
+unshare --user --map-root-user --pid --uts --mount --fork --mount-proc /bin/bash
+sudo nsenter -t <CONTAINER_PID> -n tcpdump -i any -nn -c 20   # Debug distroless!
+grep Seccomp /proc/<PID>/status
+    \end{lstlisting}
+\end{frame}
+
+\begin{frame}[fragile]{3. eBPF (Verifier, JIT, XDP, LSM) \& Hypervisor KVM/QEMU}
+    \begin{itemize}
+        \item \textbf{eBPF:} Clang $\to$ \textbf{Verifier} (zero Kernel Panic!) $\to$ \textbf{JIT} $\to$ Hook (\textbf{XDP}/Cilium, \textbf{kprobes}/\texttt{bpftrace}, \textbf{LSM}/Falco) + \textbf{Maps}. Ispezione: \texttt{sudo bpftool prog list}.
+        \item \textbf{KVM/QEMU/\texttt{libvirt}:} VT-x/AMD-V (\texttt{/dev/kvm}), kernel isolato per ogni VM, driver paravirtualizzati \texttt{virtio}, gestione con \texttt{virsh}.
+    \end{itemize}
+    \begin{exampleblock}{Fine Corso 01! Letture \texttt{BOOKS\_FREE\_PDF/}}
+        MIT \texttt{04\_OS\_xv6\_RISCV\_MIT\_Book.pdf} $\bullet$ \emph{OSTEP} \texttt{20\_cpu-mechanisms.pdf} \& \texttt{52\_vmm-intro.pdf}.
+    \end{exampleblock}
+\end{frame}
+\end{document}

@@ -1,0 +1,209 @@
+\documentclass[11pt,a4paper]{article}
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage{lmodern}
+\usepackage[margin=2cm]{geometry}
+\usepackage{xcolor}
+\usepackage{tcolorbox}
+\usepackage{fancyhdr}
+\usepackage{hyperref}
+\usepackage{array}
+\usepackage{listings}
+
+\definecolor{comptiared}{RGB}{190, 30, 45}
+\definecolor{comptiadark}{RGB}{35, 38, 45}
+\definecolor{comptiabg}{RGB}{252, 244, 245}
+\definecolor{codebg}{RGB}{245, 245, 245}
+
+\hypersetup{
+    colorlinks=true,
+    linkcolor=comptiared,
+    urlcolor=comptiared,
+    pdftitle={CompTIA Network+ N10-009 Study Guide},
+    pdfauthor={Antigravity Networking Academy}
+}
+
+\pagestyle{fancy}
+\fancyhf{}
+\fancyhead[L]{\textcolor{comptiadark}{\textbf{CompTIA Network+ (N10-009) — Guida Completa di Studio}}}
+\fancyhead[R]{\textcolor{comptiared}{Vendor-Neutral Certification}}
+\fancyfoot[C]{\thepage}
+\renewcommand{\headrulewidth}{0.5pt}
+
+\lstset{
+    backgroundcolor=\color{codebg},
+    basicstyle=\ttfamily\small,
+    breaklines=true,
+    frame=single,
+    rulecolor=\color{comptiared!40},
+    columns=fullflexible
+}
+
+\newtcolorbox{exambox}[1]{
+    colback=comptiabg,
+    colframe=comptiared,
+    fonttitle=\bfseries,
+    title=#1
+}
+
+\title{\vspace{-1cm}\textcolor{comptiadark}{\Huge\textbf{CompTIA Network+ (N10-009)}}\\[0.3cm]
+\textcolor{comptiared}{\Large Guida Completa e Autosufficiente per l'Esame}\\[0.2cm]
+\normalsize Tutti i 5 Domini Ufficiali, Cablaggi, Servizi Core, DR, Sicurezza e Troubleshooting 7 Passi}
+\author{Percorso di Certificazione Networking — Edizione Italiana}
+\date{Versione Esame N10-009}
+
+\begin{document}
+\maketitle
+\tableofcontents
+\vspace{0.5cm}
+
+\begin{exambox}{Blueprint Ufficiale d'Esame — CompTIA Network+ N10-009}
+\textbf{Codice:} N10-009 \quad|\quad \textbf{Durata:} 90 minuti \quad|\quad \textbf{Domande:} Max 90 (incl. PBQ) \quad|\quad \textbf{Passing Score:} 720 / 900\\[0.2cm]
+\textbf{Domini:} 1. Networking Concepts (23\%) $\cdot$ 2. Network Implementation (20\%) $\cdot$ 3. Network Operations (19\%) $\cdot$ 4. Network Security (14\%) $\cdot$ 5. Network Troubleshooting (24\%).
+\end{exambox}
+
+\section{Dominio 1: Networking Concepts (23\%)}
+
+\subsection{Modello OSI, Porte e Protocolli Fondamentali}
+\begin{itemize}
+    \item \textbf{OSI 7 Livelli:} 1 Physical (Bits) $\cdot$ 2 Data Link (Frame, MAC, Switch) $\cdot$ 3 Network (Packet, IP, Router) $\cdot$ 4 Transport (Segment/Datagram, TCP/UDP) $\cdot$ 5 Session $\cdot$ 6 Presentation (TLS/codifica) $\cdot$ 7 Application.
+    \item \textbf{Porte Chiave:} FTP (20/21), SSH/SFTP (22), Telnet (23), SMTP (25/587), DNS (53), DHCP (67/68), TFTP (69), HTTP/S (80/443), NTP (123), IMAP/S (143/993), SNMP (161/162), LDAP/S (389/636), SMB (445), Syslog (514), RDP (3389), SIP (5060/5061).
+\end{itemize}
+
+\subsection{Cablaggi Rame (Cat5e--Cat8) e Fibra Ottica (SMF vs MMF)}
+\begin{center}
+\begin{tabular}{|l|l|c|l|}
+\hline
+\textbf{Mezzo} & \textbf{Velocita Max} & \textbf{Distanza} & \textbf{Note Principali} \\
+\hline
+Cat 5e & 1 Gbps & 100 m & Legacy minimo \\
+Cat 6 & 1G (100m) / 10G (55m) & 55--100 m & Separatore anti-crosstalk \\
+\textbf{Cat 6A} & \textbf{10 Gbps} & \textbf{100 m} & Standard per 10GBASE-T su 100m \\
+Cat 8 & 25 / 40 Gbps & 30 m & Solo Data Center (ToR $\leftrightarrow$ Server) \\
+\textbf{MMF (OM3/4)} & 10 / 40 / 100 Gbps & 300--550 m & Core 50 $\mu$m, LED/VCSEL, guaina acqua \\
+\textbf{SMF (OS2)} & 10 / 40 / 100+ Gbps & 10--80+ km & Core 9 $\mu$m, Laser, guaina gialla \\
+\hline
+\end{tabular}
+\end{center}
+\textbf{Sicurezza cavi:} Usare guaina \textbf{Plenum (CMP)} nei controsoffitti di aerazione. Connettori fibra: \textbf{LC} (SFP), \textbf{SC} (quadrato), \textbf{ST} (baionetta), \textbf{MPO/MTP} (40G/100G multi-fibra). Non mischiare mai \textbf{UPC (blu)} con \textbf{APC (verde)}.
+
+\subsection{Subnetting IPv4/IPv6 e Servizi Core (DNS, DHCP, NTP)}
+\begin{itemize}
+    \item \textbf{Magic Number:} $256 - \mathrm{Ottetto\ Mask}$. \textbf{VLSM:} Allocare sempre dalla sottorete piu grande alla piu piccola. \textbf{APIPA:} \texttt{169.254.0.0/16} (fallimento DHCP).
+    \item \textbf{IPv6:} 128 bit, nessun Broadcast. GUA \texttt{2000::/3}, ULA \texttt{fc00::/7}, Link-Local \texttt{fe80::/10}. SLAAC + NDP (RS/RA/NS/NA) + EUI-64 (\texttt{FFFE} + inversione 7\textdegree{} bit).
+    \item \textbf{Record DNS:} \texttt{A} (IPv4), \texttt{AAAA} (IPv6), \texttt{CNAME} (alias), \texttt{MX} (mail), \texttt{PTR} (reverse IP$\rightarrow$nome), \texttt{TXT} (SPF/DKIM/DMARC), \texttt{SRV} (servizi/porte), \texttt{NS/SOA}. Sicurezza: DNSSEC, DoH (443), DoT (853).
+    \item \textbf{DHCP (DORA):} Discover, Offer, Request, Acknowledge. Scope, Exclusion, Reservation (MAC), Lease, DHCP Relay.
+\end{itemize}
+
+\section{Dominio 2: Network Implementation (20\%)}
+\begin{itemize}
+    \item \textbf{Routing:} Distance Vector (RIP), Hybrid (EIGRP), Link-State (\textbf{OSPF}, IS-IS — algoritmo SPF/Dijkstra), Path Vector (\textbf{BGP} TCP 179 — unico EGP su Internet tra AS). \textbf{FHRP:} VRRP (standard aperto), HSRP (Cisco).
+    \item \textbf{Switching:} VLAN 802.1Q (tag 4 byte, Native VLAN untagged), \textbf{RSTP 802.1w} (anti-loop, 1--2s convergenza, PortFast/BPDU Guard), \textbf{LACP 802.3ad} (Link Aggregation), \textbf{PoE} (802.3af 15.4W, 802.3at 30W, 802.3bt 60--100W), \textbf{SPAN} (Port Mirroring), \textbf{Jumbo Frames} (MTU 9000 end-to-end).
+    \item \textbf{Wireless (802.11):} Wi-Fi 5 (\texttt{ac}, solo 5 GHz), Wi-Fi 6/6E (\texttt{ax}, OFDMA, 2.4/5/6 GHz), Wi-Fi 7 (\texttt{be}, 320 MHz, MLO). Banda 2.4 GHz: canali non sovrapposti \textbf{1, 6, 11}. Antenne: Omnidirezionali (uffici) vs Direzionali Yagi/Paraboliche (P2P). Metriche: RSSI (dBm) e SNR (dB).
+    \item \textbf{Installazioni Fisiche:} MDF (sala principale, Demarc ISP), IDF (armadi di piano), Rack (1U = 1.75 in), UPS/PDU/ATS, HVAC (40--60\% umidita anti-ESD), Hot/Cold Aisle Containment.
+\end{itemize}
+
+\section{Dominio 3: Network Operations (19\%)}
+\begin{itemize}
+    \item \textbf{Documentazione \& Change Mgmt:} Diagrammi fisici/logici, SOP, Runbook, IPAM. Ogni modifica richiede RFC, approvazione CAB, Maintenance Window e \textbf{Rollback Plan}.
+    \item \textbf{Metriche Critiche:} \textbf{SLA} (uptime garantito), \textbf{MTBF} (tempo medio tra guasti), \textbf{MTTR} (tempo medio di ripristino), \textbf{RPO} (massima perdita di dati tollerabile $\rightarrow$ frequenza backup), \textbf{RTO} (massimo tempo di fermo tollerabile $\rightarrow$ scelta sito DR).
+    \item \textbf{Monitoraggio:} \textbf{Baseline} e soglie, \textbf{SNMPv3 (authPriv)} con MIB/OID/Trap, \textbf{Syslog} (sincronizzato con NTP), \textbf{NetFlow/sFlow/IPFIX} (metadati flussi e top talkers), \textbf{SIEM}, Packet Capture (PCAP / TAP / SPAN).
+    \item \textbf{HA \& Siti DR:} Active-Active vs Active-Passive, Load Balancing, NIC Teaming. \textbf{Cold Site} (solo locali, RTO giorni/settimane), \textbf{Warm Site} (hardware pronto, backup da caricare, RTO ore/giorni), \textbf{Hot Site} (replica real-time, RTO minuti).
+    \item \textbf{Accesso Remoto:} \textbf{Out-of-Band (OOB)} tramite Console Server LTE/5G o BMC/iDRAC quando la rete In-Band e giu; Jump Host / Bastion; VPN Full Tunnel vs Split Tunnel.
+\end{itemize}
+
+\section{Dominio 4: Network Security (14\%)}
+\begin{itemize}
+    \item \textbf{Architettura:} Triade CIA, Defense in Depth, Least Privilege, \textbf{Zero Trust} (\textit{never trust, always verify}).
+    \item \textbf{Access Control:} \textbf{RADIUS} (UDP 1812/1813, 802.1X/VPN) vs \textbf{TACACS+} (TCP 49, Device Admin CLI). \textbf{802.1X} (Supplicant/Authenticator/Server) + \textbf{NAC} (Posture Assessment e Quarantine VLAN).
+    \item \textbf{Difese Perimetrali \& L2:} Screened Subnet (DMZ), NGFW (L7 DPI), \textbf{IDS} (passivo, alert) vs \textbf{IPS} (inline, blocca), Proxy. Layer 2: Port Security, \textbf{DHCP Snooping}, \textbf{DAI} (anti-ARP Spoofing).
+    \item \textbf{Attacchi \& Mitigazioni:} DoS/DDoS (rate limit/scrubbing), ARP Poisoning (DAI), DNS Poisoning (DNSSEC), VLAN Hopping (no DTP, cambio Native VLAN), Rogue AP / Evil Twin (WIPS, 802.1X EAP-TLS), Deauth (WPA3/PMF).
+    \item \textbf{Hardening \& Sicurezza Fisica:} Disabilitare porte/servizi inutili, cambiare password default, solo protocolli cifrati, patch regolari; Badge, Biometria, Mantrap (anti-tailgating), CCTV.
+\end{itemize}
+
+\section{Dominio 5: Network Troubleshooting (24\%)}
+
+\begin{exambox}{Metodologia Ufficiale CompTIA in 7 Passi (Memorizzare l'Ordine!)}
+1. \textbf{Identify the problem} (sintomi, cambiamenti recenti, domande utenti)\\
+2. \textbf{Establish a theory of probable cause} (parti dalle cause piu ovvie / L1)\\
+3. \textbf{Test the theory} (se NON confermata $\rightarrow$ torna al Passo 2 o escala!)\\
+4. \textbf{Establish a plan of action} (valuta impatti, Change Mgmt, Rollback Plan)\\
+5. \textbf{Implement the solution} (o escala se necessario)\\
+6. \textbf{Verify full system functionality} (e implementa misure preventive)\\
+7. \textbf{Document findings, actions, outcomes, and lessons learned}
+\end{exambox}
+
+\subsection{Strumenti Hardware e Comandi CLI Essenziali}
+\begin{itemize}
+    \item \textbf{Hardware:} Cable Tester (continuità/wiremap), Cable Certifier (standard Cat6A/fibra), \textbf{TDR} (distanza guasto su rame), \textbf{OTDR} (distanza guasto su fibra ottica), Tone Generator \& Probe (traccia cavi), Loopback Plug, Optical Power Meter, Spectrum Analyzer (interferenze RF).
+    \item \textbf{Sintomi Classici:} IP \texttt{169.254.x.x} = problema DHCP/Relay/VLAN; Ping IP OK ma nomi KO = \textbf{DNS}; Late Collisions/CRC = \textbf{Duplex Mismatch}; Pacchetti grandi bloccati = \textbf{MTU Mismatch}; \texttt{* * *} su singolo hop di \texttt{traceroute} con destinazione raggiunta = router blocca solo ICMP.
+\end{itemize}
+
+\begin{lstlisting}
+# Comandi Diagnostici Fondamentali (Linux / Windows):
+ip addr show          | ipconfig /all         # IP, Mask, MAC, DHCP, DNS
+ip -s -s link         | ethtool eth0          # Errori CRC/Drop, Speed/Duplex
+ip route / ip route get | route print         # Tabella routing e Gateway
+ip neigh / arp -a     | arp -a                # Cache ARP (rileva Spoofing!)
+ping -M do -s 1472 IP | ping -f -l 1472 IP    # Test MTU / PMTUD Blackhole
+traceroute / mtr <IP> | tracert / pathping    # Percorso hop-by-hop (TTL)
+dig +dnssec +short    | nslookup <dom>        # Risoluzione DNS / DNSSEC
+ss -tulnp             | netstat -ano          # Porte in ascolto e PID
+tcpdump -i eth0 -nn -e 'vlan 20'              # Cattura 802.1Q / filtri BPF
+iperf3 -c <srv> -u -b 50M                     # Throughput, Jitter, Loss VoIP
+snmpwalk -v3 -l authPriv -a SHA -x AES <IP>   # Polling SNMPv3 cifrato
+\end{lstlisting}
+
+\section{Deep Dive Tecnico, Matrici Decisionali e Trappole d'Esame}
+
+\subsection{Tabella Rapida CIDR / Subnetting IPv4 e Contatori Interfaccia}
+\begin{center}
+\begin{tabular}{|c|l|c|c|l|}
+\hline
+\textbf{CIDR} & \textbf{Subnet Mask} & \textbf{Magic} & \textbf{Host Utili} & \textbf{Uso Tipico} \\
+\hline
+\texttt{/24} & \texttt{255.255.255.0} & 1 (3\textdegree{} ott.) & 254 & LAN uffici standard \\
+\texttt{/25} & \texttt{255.255.255.128} & 128 & 126 & Meta /24 (2 reparti) \\
+\texttt{/26} & \texttt{255.255.255.192} & 64 & 62 & DMZ / Piccola filiale \\
+\texttt{/27} & \texttt{255.255.255.224} & 32 & 30 & Subnet server / Mgmt \\
+\texttt{/28} & \texttt{255.255.255.240} & 16 & 14 & Piccola DMZ / Firewall \\
+\texttt{/29} & \texttt{255.255.255.248} & 8 & 6 & Blocco IP pubblici ISP \\
+\texttt{/30} & \texttt{255.255.255.252} & 4 & 2 & Link Point-to-Point \\
+\hline
+\end{tabular}
+\end{center}
+
+\subsection{Matrice Decisionale Rapida (Quando Usare X vs Y)}
+\begin{center}
+\begin{tabular}{|l|p{5.5cm}|p{5.5cm}|}
+\hline
+\textbf{Ambito} & \textbf{Opzione A} & \textbf{Opzione B} \\
+\hline
+\textbf{AAA} & \textbf{RADIUS (UDP 1812/1813)}: 802.1X, Wi-Fi Enterprise, VPN utenti & \textbf{TACACS+ (TCP 49)}: Admin CLI switch/router, cifra tutto, per-command auth \\
+\textbf{Sicurezza} & \textbf{IDS (Passivo via SPAN/TAP)}: solo rilevazione e alert & \textbf{IPS (Inline)}: rilevazione e blocco attivo del traffico \\
+\textbf{IPsec} & \textbf{AH (Proto 51)}: solo integrita, NON funziona con NAT & \textbf{ESP (Proto 50)}: cifratura + integrita, compatibile NAT-T (UDP 4500) \\
+\textbf{Visibilita} & \textbf{NetFlow/sFlow/IPFIX}: solo metadati flussi (\textit{top talkers}) & \textbf{PCAP (SPAN/TAP)}: cattura completa payload e header L2--L7 \\
+\textbf{Cavi Guasti} & \textbf{TDR}: distanza guasto su cavo in \textbf{rame} & \textbf{OTDR}: distanza rottura/piega su \textbf{fibra ottica} \\
+\textbf{Routing} & \textbf{OSPF / EIGRP (IGP)}: routing interno aziendale & \textbf{eBGP (TCP 179, EGP)}: peering con ISP esterni (Multi-Homed) \\
+\hline
+\end{tabular}
+\end{center}
+
+\subsection{Contatori Errori Interfaccia e Livelli Syslog (RFC 5424)}
+\begin{itemize}
+    \item \textbf{Contatori Critici:} \textbf{CRC/FCS Errors} + \textbf{Runts} (lato Full-Duplex) e \textbf{Late Collisions} (lato Half-Duplex) = \textbf{Duplex Mismatch} (o cavo/EMI); \textbf{Giants} = Jumbo Frames non configurati end-to-end; \textbf{Drops} = congestione/mancanza QoS.
+    \item \textbf{Syslog Severity (Ordine Inverso!):} \texttt{0} Emergency (piu grave) $\cdot$ \texttt{1} Alert $\cdot$ \texttt{2} Critical $\cdot$ \texttt{3} Error $\cdot$ \texttt{4} Warning $\cdot$ \texttt{5} Notice $\cdot$ \texttt{6} Informational $\cdot$ \texttt{7} Debug (meno grave).
+\end{itemize}
+
+\begin{exambox}{Top Trappole d'Esame CompTIA Network+ (N10-009)}
+\begin{enumerate}
+    \item \textbf{Longest Prefix Match vince SEMPRE su AD e Metrica:} una rotta OSPF \texttt{/24} (AD 110) batte una Static \texttt{/16} (AD 1) per un IP in quella \texttt{/24}!
+    \item \textbf{DNSSEC NON cifra le query:} garantisce solo integrita/autenticita (anti-poisoning). Per la cifratura servono \textbf{DoH (TCP 443)} o \textbf{DoT (TCP 853)}.
+    \item \textbf{Cat 6 a 10 Gbps:} arriva solo a \textbf{55 metri} (non 100 m $\rightarrow$ serve \textbf{Cat 6A}). Nei controsoffitti di aerazione usare sempre \textbf{Plenum (CMP)}.
+    \item \textbf{RPO vs RTO:} \textbf{RPO} = perdita massima di \textit{dati} (frequenza backup); \textbf{RTO} = tempo massimo di \textit{fermo} (Cold/Warm/Hot Site).
+    \item \textbf{Wi-Fi 2.4 GHz:} usare solo canali \textbf{1, 6, 11} a 20 MHz. L'Adjacent-Channel Interference (es. canali 1 e 3) e peggiore della Co-Channel Interference! Calcolo SNR: $\mathrm{SNR} = \mathrm{RSSI} - \mathrm{Noise\ Floor}$ (sotto 20 dB = prestazioni degradate).
+    \item \textbf{Metodologia 7 Passi:} se al Passo 3 la teoria fallisce $\rightarrow$ torna al Passo 2 (nuova teoria) o escala. Il \textbf{Rollback Plan} va definito al Passo 4 prima dell'implementazione (Passo 5).
+\end{enumerate}
+\end{exambox}
+
+\end{document}

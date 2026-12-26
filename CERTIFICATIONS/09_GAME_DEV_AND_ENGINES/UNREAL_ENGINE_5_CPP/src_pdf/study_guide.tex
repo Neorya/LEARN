@@ -1,0 +1,201 @@
+\documentclass[11pt,a4paper]{article}
+
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage{lmodern}
+\usepackage[margin=2.2cm]{geometry}
+\usepackage{xcolor}
+\usepackage{tcolorbox}
+\usepackage{fancyhdr}
+\usepackage{hyperref}
+\usepackage{array}
+\usepackage{listings}
+
+\definecolor{primary}{RGB}{22, 34, 56}
+\definecolor{accent}{RGB}{0, 114, 188}
+\definecolor{bglight}{RGB}{244, 247, 252}
+\definecolor{warnbg}{RGB}{255, 245, 235}
+\definecolor{warnborder}{RGB}{200, 90, 20}
+\definecolor{codebg}{RGB}{246, 247, 249}
+
+\hypersetup{
+    colorlinks=true,
+    linkcolor=primary,
+    urlcolor=accent,
+    pdftitle={Unreal Engine 5 C++ & Blueprints - Study Guide},
+    pdfauthor={Manuale di Preparazione Ufficiale}
+}
+
+\pagestyle{fancy}
+\fancyhf{}
+\fancyhead[L]{\small\color{primary}\textbf{Unreal Engine 5 C++ \& Blueprints --- Study Guide}}
+\fancyhead[R]{\small\color{gray}Manuale Ufficiale d'Esame}
+\fancyfoot[C]{\small\thepage}
+\renewcommand{\headrulewidth}{0.4pt}
+
+\lstset{
+    basicstyle=\ttfamily\footnotesize,
+    backgroundcolor=\color{codebg},
+    frame=single,
+    rulecolor=\color{gray!40},
+    breaklines=true,
+    numbers=left,
+    numberstyle=\tiny\color{gray},
+    keywordstyle=\color{primary}\bfseries,
+    commentstyle=\color{green!45!black}\itshape,
+    stringstyle=\color{orange!70!black},
+    showstringspaces=false,
+    tabsize=4
+}
+
+\newtcolorbox{examtip}[1][Trappola d'Esame]{
+    colback=warnbg,
+    colframe=warnborder,
+    fonttitle=\bfseries,
+    title=#1,
+    boxrule=0.8pt,
+    arc=3pt
+}
+
+\newtcolorbox{keybox}[1][Concetto Chiave]{
+    colback=bglight,
+    colframe=primary,
+    fonttitle=\bfseries,
+    title=#1,
+    boxrule=0.8pt,
+    arc=3pt
+}
+
+\begin{document}
+
+\begin{titlepage}
+    \centering
+    \vspace*{2cm}
+    {\Huge\bfseries\color{primary} Unreal Engine 5\\C++ \& Blueprints\par}
+    \vspace{0.8cm}
+    {\Large\color{accent} Guida Completa di Studio e Manuale d'Esame\par}
+    \vspace{1.5cm}
+    \begin{tcolorbox}[colback=bglight,colframe=primary,width=0.9\textwidth,arc=4pt]
+        \centering
+        \textbf{Domini Coperti:}\\[0.3cm]
+        Architettura UObject / AActor / UActorComponent \& UHT Reflection\\
+        Garbage Collection, Smart Pointers \& Lifecycle\\
+        Gameplay Framework, Integrazione C++ \& Blueprints, Enhanced Input\\
+        Gameplay Ability System (GAS): ASC, Attributes, Effects, Tags \& Prediction\\
+        Rendering UE5 (Nanite, Lumen, Niagara) \& AI (Behavior Trees, StateTree, EQS)\\
+        Multiplayer Replication, ReplicatedUsing, RPCs \& Profiling
+    \end{tcolorbox}
+    \vfill
+    {\large Versione Target: Unreal Engine 5.3 / 5.4 / 5.5 LTS\par}
+    \vspace{0.5cm}
+    {\normalsize Livello: Gameplay \& Systems Programmer (Mid / Senior)\par}
+\end{titlepage}
+
+\tableofcontents
+\newpage
+
+\section{Architettura UObject, Reflection System \& Garbage Collection}
+
+\subsection{Gerarchia e Istanziazione}
+Tutte le classi gestite da Unreal ereditano da \texttt{UObject}. I prefissi (\texttt{U}, \texttt{A}, \texttt{F}, \texttt{E}, \texttt{I}, \texttt{T}) sono obbligatori per \textbf{Unreal Header Tool (UHT)}, che elabora le macro \texttt{UCLASS}, \texttt{USTRUCT}, \texttt{UENUM}, \texttt{UPROPERTY}, \texttt{UFUNCTION} e genera \texttt{*.generated.h} (sempre l'\textbf{ultimo} \texttt{\#include} nell'header).
+
+\begin{itemize}
+    \item \texttt{CreateDefaultSubobject<T>(TEXT("Name"))}: solo nel costruttore (per il CDO).
+    \item \texttt{NewObject<T>(Outer)}: istanzia \texttt{UObject} a runtime (per Componenti dinamici aggiungere \texttt{RegisterComponent()}).
+    \item \texttt{GetWorld()->SpawnActor<T>(...)}: istanzia \texttt{AActor} nel mondo.
+\end{itemize}
+
+\begin{examtip}[Garbage Collection e Puntatori Sicuri]
+Il GC Mark-and-Sweep di UE5 traccia i \texttt{UObject} \textbf{solo} tramite puntatori marcati \texttt{UPROPERTY()} (in UE5: \texttt{TObjectPtr<T>}). Un puntatore membro \texttt{UObject*} senza \texttt{UPROPERTY()} viene distrutto al primo ciclo GC ($\approx$60s) causando crash casuali! Usa sempre \texttt{IsValid(Obj)} invece di \texttt{Obj != nullptr} per rilevare oggetti \texttt{PendingKill/Garbage}. Non usare mai \texttt{TSharedPtr} su un \texttt{UObject}.
+\end{examtip}
+
+\section{Gameplay Framework, C++ \& Blueprints e Enhanced Input}
+
+\subsection{Esistenza in Rete delle Classi del Gameplay Framework}
+\begin{center}
+\begin{tabular}{|l|c|c|c|l|}
+\hline
+\textbf{Classe} & \textbf{Server} & \textbf{Client Owner} & \textbf{Altri Client} & \textbf{Ruolo Principale} \\
+\hline
+\texttt{UGameInstance} & Si & Si & Si (locale) & Persistente tra livelli \\
+\texttt{AGameModeBase} & \textbf{Solo qui} & \textbf{NO} & \textbf{NO} & Regole di gioco \& Spawn \\
+\texttt{AGameStateBase} & Si & Si & Si & Stato partita condiviso \\
+\texttt{APlayerController} & Si & Si (proprio) & NO & Input, Camera, RPC \\
+\texttt{APlayerState} & Si & Si & Si & Score, Ping, GAS ASC \\
+\texttt{APawn / ACharacter} & Si & Si & Si & Corpo fisico nel mondo \\
+\hline
+\end{tabular}
+\end{center}
+
+\subsection{Integrazione Ibrida C++ \& Blueprints}
+\begin{itemize}
+    \item \textbf{Componenti}: usa \texttt{UPROPERTY(VisibleAnywhere, BlueprintReadOnly)} (mai \texttt{EditAnywhere} sul puntatore del componente!).
+    \item \textbf{\texttt{BlueprintCallable}} / \textbf{\texttt{BlueprintPure}}: BP chiama C++.
+    \item \textbf{\texttt{BlueprintImplementableEvent}}: C++ chiama BP (nessun corpo C++).
+    \item \textbf{\texttt{BlueprintNativeEvent}}: C++ chiama BP con fallback obbligatorio in \texttt{FuncName\_Implementation()}.
+    \item \textbf{UMG}: collega i widget al C++ tramite \texttt{UPROPERTY(meta = (BindWidget))}.
+    \item \textbf{Enhanced Input}: registra \texttt{UInputMappingContext} tramite \texttt{UEnhancedInputLocalPlayerSubsystem} sul \texttt{LocalPlayer} e fai binding in \texttt{SetupPlayerInputComponent} con \texttt{UEnhancedInputComponent::BindAction}.
+\end{itemize}
+
+\section{Gameplay Ability System (GAS)}
+
+GAS fornisce un'architettura completa e replicata per abilita', attributi, buff/debuff e \textbf{Client-Side Prediction}.
+
+\begin{keybox}[Dove Mettere l'AbilitySystemComponent (ASC)?]
+\begin{itemize}
+    \item \textbf{Su \texttt{APlayerState}} (Player Multiplayer con respawn): \texttt{ReplicationMode = Mixed}. Inizializza \texttt{InitAbilityActorInfo(PS, Character)} in \texttt{PossessedBy()} (Server) e \texttt{OnRep\_PlayerState()} (Client).
+    \item \textbf{Su \texttt{ACharacter}} (AI / Nemici): \texttt{ReplicationMode = Minimal} per risparmiare banda.
+\end{itemize}
+\end{keybox}
+
+\begin{itemize}
+    \item \textbf{\texttt{UAttributeSet}}: memorizza \texttt{FGameplayAttributeData} (\texttt{BaseValue} vs \texttt{CurrentValue}). Usa sempre \texttt{REPNOTIFY\_Always} in \texttt{DOREPLIFETIME\_CONDITION\_NOTIFY} per supportare il rollback della Prediction.
+    \item \textbf{\texttt{PreAttributeChange}}: solo per clamping di \texttt{CurrentValue}.
+    \item \textbf{\texttt{PostGameplayEffectExecute}}: eseguito dopo GE \texttt{Instant} (o periodici) sul \texttt{BaseValue}; punto autorevole per Meta-Attributes (\texttt{IncomingDamage}) e logica di morte.
+    \item \textbf{\texttt{UGameplayAbility}}: \texttt{InstancedPerActor} + \texttt{LocalPredicted}; chiama sempre \texttt{CommitAbility()} e \texttt{EndAbility()} in tutti i rami di uscita. Usa \texttt{FGameplayTag} gerarchici per \texttt{ActivationBlockedTags} e Cooldown.
+\end{itemize}
+
+\section{Rendering UE5 (Nanite, Lumen, Niagara) \& AI}
+
+\subsection{Nanite, Lumen e Niagara}
+\begin{itemize}
+    \item \textbf{Nanite}: geometria virtualizzata basata su cluster e DAG + Virtual Shadow Maps (VSM). \textbf{Limite critico}: non supporta materiali \texttt{Translucent} (solo \texttt{Opaque} e \texttt{Masked}); richiede SM6 (DX12/Vulkan/Console).
+    \item \textbf{Lumen}: GI e riflessi dinamici in tempo reale. \textbf{Software Ray Tracing} (default) usa Signed Distance Fields (SDF) e Surface Cache (richiede mesh modulari separate); \textbf{Hardware Ray Tracing} offre massima accuratezza ma costo GPU superiore.
+    \item \textbf{Niagara}: per gli Emitter in \textbf{GPU Simulation} e' obbligatorio impostare \textbf{\texttt{Fixed Bounds}}, altrimenti le particelle scompaiono per frustum culling.
+\end{itemize}
+
+\subsection{AI: Behavior Trees, StateTree, EQS \& Perception}
+\begin{itemize}
+    \item \texttt{AAIController} esiste \textbf{solo sul Server} in multiplayer.
+    \item \texttt{UAIPerceptionComponent} (Sight/Hearing/Damage) aggiorna le chiavi del \texttt{UBlackboardComponent}.
+    \item Nei \textbf{Behavior Trees} (\texttt{Selector} = OR, \texttt{Sequence} = AND), imposta \textbf{\texttt{Observer Aborts = Lower Priority}} (o \texttt{Both}) sui Decorator dei rami ad alta priorita' per interrompere istantaneamente task lunghi come \texttt{Patrol}.
+    \item \textbf{StateTree} unisce la selezione gerarchica dei BT agli stati/transizioni delle FSM con architettura data-oriented.
+    \item \textbf{EQS} (Generators + Filter/Score Tests) risolve query spaziali complesse (coperture, linea di tiro, punti tattici).
+\end{itemize}
+
+\section{Multiplayer Replication, RPCs \& Profiling}
+
+\subsection{Network Roles, Property Replication e RPCs}
+\begin{itemize}
+    \item \texttt{ROLE\_Authority} (Server, \texttt{HasAuthority()}), \texttt{ROLE\_AutonomousProxy} (Client Owner, \texttt{IsLocallyControlled()}), \texttt{ROLE\_SimulatedProxy} (altri Client).
+    \item \textbf{Stato persistente} (porte, salute, inventario): usa sempre \texttt{UPROPERTY(ReplicatedUsing = OnRep\_...)} + \texttt{DOREPLIFETIME} (supporta i \textit{Late Joiners}!). Per array grandi usa \texttt{FFastArraySerializer}.
+    \item \textbf{Eventi transitori} (sparo, input, FX): usa RPC \texttt{Server}, \texttt{Client}, \texttt{NetMulticast}.
+\end{itemize}
+
+\begin{lstlisting}[language=C++,caption={Server RPC con Validazione e Multicast Unreliable}]
+UFUNCTION(Server, Reliable, WithValidation)
+void ServerRequestFire(FVector_NetQuantize MuzzleLoc);
+
+UFUNCTION(NetMulticast, Unreliable)
+void MulticastPlayFireFX(FVector_NetQuantize MuzzleLoc);
+\end{lstlisting}
+
+\begin{examtip}[Le 3 Regole d'Oro del Networking UE5]
+\begin{enumerate}
+    \item In \textbf{C++}, \texttt{ReplicatedUsing} invoca \texttt{OnRep\_...} \textbf{solo sui Client}, MAI automaticamente sul Listen Server (chiamala manualmente sul Server!).
+    \item Una \textbf{\texttt{Server} RPC} chiamata da un Client funziona \textbf{solo} su un Actor di cui il Client ha la Net Ownership (\texttt{PlayerController} o \texttt{Character}); altrimenti viene droppata!
+    \item Mai chiamare RPC \texttt{Reliable} in \texttt{Tick()} (satura il buffer e disconnette il Client). Usa \texttt{stat unit} (Game vs Draw vs GPU) e \texttt{stat net} / Unreal Insights per il profiling.
+\end{enumerate}
+\end{examtip}
+
+\end{document}

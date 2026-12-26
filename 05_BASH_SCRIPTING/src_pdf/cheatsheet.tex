@@ -1,0 +1,121 @@
+\documentclass[10pt,a4paper,landscape]{article}
+
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage{lmodern}
+\usepackage[margin=0.75cm]{geometry}
+\usepackage{multicol}
+\usepackage{xcolor}
+\usepackage[most]{tcolorbox}
+\usepackage{array}
+
+\definecolor{bashgreen}{HTML}{15803D}
+\definecolor{bashcyan}{HTML}{0284C7}
+\definecolor{lightbg}{HTML}{F8FAFC}
+\definecolor{warnorange}{HTML}{D97706}
+\definecolor{dangerred}{HTML}{DC2626}
+
+\pagestyle{empty}
+\setlength{\parindent}{0pt}
+\setlength{\parskip}{1pt}
+
+\newtcolorbox{cbox}[2][bashgreen]{
+    colback=lightbg, colframe=#1, fonttitle=\bfseries\footnotesize,
+    title={#2}, arc=2pt, boxrule=0.6pt,
+    left=3pt, right=3pt, top=2pt, bottom=2pt, before skip=3pt, after skip=3pt
+}
+
+\begin{document}
+
+\begin{center}
+    {\Large\bfseries\textcolor{bashgreen}{BASH SCRIPTING \& TEXT PROCESSING --- SYSADMIN CHEAT SHEET}}\\[2pt]
+    {\footnotesize Riferimento Rapido: Quoting, Parameter Expansion, Redirections, Strict Mode, Trap, awk/sed/jq One-Liners \& Production Locking}
+\end{center}
+\vspace{-4pt}
+
+\begin{multicols}{3}
+\small
+
+\begin{cbox}{1. Header Difensivo di Produzione}
+{\footnotesize\ttfamily
+\#!/usr/bin/env bash\\
+set -euo pipefail\\
+SCRIPT\_DIR="\$(cd -- "\$(dirname -- "\$\{BASH\_SOURCE[0]\}")" \&\& pwd -P)"\\
+TMP\_DIR=\$(mktemp -d)\\
+trap 'rm -rf "\$TMP\_DIR"' EXIT\\
+exec 200>/tmp/myjob.lock\\
+flock -n 200 || exit 0
+}
+\end{cbox}
+
+\begin{cbox}[bashcyan]{2. Parameter Expansion (\texttt{\$\{VAR...\}})}
+\renewcommand{\arraystretch}{1.15}
+{\footnotesize
+\begin{tabular}{|p{2.7cm}|p{5.0cm}|}
+\hline
+\textbf{Sintassi} & \textbf{Effetto} \\
+\hline
+\texttt{\$\{V:-def\}} & Usa \texttt{def} se \texttt{V} vuota o unset. \\
+\hline
+\texttt{\$\{V:?err\}} & Esce con errore \texttt{err} se \texttt{V} manca! \\
+\hline
+\texttt{\$\{\#V\}} & Lunghezza stringa (o elementi array). \\
+\hline
+\texttt{\$\{F\#\#*/\}} & Solo nome file (\texttt{basename}). \\
+\hline
+\texttt{\$\{F\%/*\}} & Solo directory (\texttt{dirname}). \\
+\hline
+\texttt{\$\{F\%.*\}} & Rimuove l'ultima estensione. \\
+\hline
+\texttt{\$\{V//a/b\}} & Sostituisce tutte le \texttt{a} con \texttt{b}. \\
+\hline
+\texttt{\$\{V,,\}} / \texttt{\$\{V\textasciicircum\textasciicircum\}} & Minuscolo / MAIUSCOLO. \\
+\hline
+\end{tabular}
+}
+\end{cbox}
+
+\begin{cbox}[warnorange]{3. Redirections, FD \& Process Substitution}
+\begin{itemize}\setlength\itemsep{0pt}
+    \item \texttt{0} = \texttt{stdin} | \texttt{1} = \texttt{stdout} | \texttt{2} = \texttt{stderr}
+    \item \texttt{cmd > f.log 2>\&1} (o \texttt{\&> f.log}): cattura \textbf{tutto} (ordine critico!).
+    \item \texttt{echo "ERR" >\&2}: scrive un messaggio su \texttt{stderr}.
+    \item \texttt{cmd 2>\&1 | tee -a f.log}: stampa a video \textbf{E} accoda su file.
+    \item \texttt{diff <(cmd1) <(cmd2)}: confronta 2 output come file!
+    \item \texttt{cat <<'EOF' > conf}: Here-Doc \textbf{senza} espandere \texttt{\$var}.
+    \item \textbf{Leggere file senza subshell}: \texttt{while IFS= read -r l; do ...; done < f}
+\end{itemize}
+\end{cbox}
+
+\begin{cbox}[bashgreen]{4. Test \texttt{[[ ... ]]} \& Array Associativi}
+\begin{itemize}\setlength\itemsep{0pt}
+    \item \textbf{File}: \texttt{-f} (file), \texttt{-d} (dir), \texttt{-e} (esiste), \texttt{-s} (non vuoto), \texttt{-x} (eseguibile).
+    \item \textbf{Stringhe}: \texttt{-z "\$s"} (vuota), \texttt{-n "\$s"} (non vuota), \texttt{==}, \texttt{=\~{}} (Regex).
+    \item \textbf{Numeri}: \texttt{(( a >= 10 \&\& b < 5 ))} oppure \texttt{-eq -ne -gt -ge -lt -le}.
+    \item \textbf{Array}: \texttt{ARR=("a b" "c")}; itera sempre con \texttt{"\$\{ARR[@]\}"} (mai \texttt{\$*}!).
+    \item \textbf{Mappa}: \texttt{declare -A M=([k1]=v1)}; chiavi con \texttt{"\$\{!M[@]\}"}.
+\end{itemize}
+\end{cbox}
+
+\begin{cbox}[bashcyan]{5. One-Liner \texttt{awk}, \texttt{sed}, \texttt{jq} \& \texttt{xargs}}
+\begin{itemize}\setlength\itemsep{0pt}
+    \item \textbf{Top 10 IP}: \texttt{awk '\{print \$1\}' log | sort | uniq -c | sort -nr | head}
+    \item \textbf{Media col 10}: \texttt{awk '\{s+=\$10;n++\} END \{print s/n\}' log}
+    \item \textbf{Group By}: \texttt{awk '\{c[\$9]++\} END \{for(k in c) print k,c[k]\}' log}
+    \item \textbf{Sed in-place}: \texttt{sed -i.bak 's|old|new|g' file.conf}
+    \item \textbf{JQ filter}: \texttt{jq -r 'select(.level=="ERROR") | .msg' app.jsonl}
+    \item \textbf{Parallelo}: \texttt{find . -name "*.log" -print0 | xargs -0 -P 4 gzip}
+\end{itemize}
+\end{cbox}
+
+\begin{cbox}[dangerred]{6. Debugging, Cron \& Qualit\`a Codice}
+\begin{itemize}\setlength\itemsep{0pt}
+    \item \textbf{Debug con riga \& funzione}:\\
+    \texttt{PS4='+(\$\{BASH\_SOURCE\}:\$\{LINENO\}): ' bash -x script.sh}
+    \item \textbf{Analisi Statica}: Passa sempre ogni script a \textbf{\texttt{shellcheck}}!
+    \item \textbf{Trappole Cron}: Imposta sempre \texttt{PATH} completo nello script, usa percorsi assoluti, non mettere \texttt{\%} grezzi nel crontab e usa \texttt{flock}.
+\end{itemize}
+\end{cbox}
+
+\end{multicols}
+\end{document}

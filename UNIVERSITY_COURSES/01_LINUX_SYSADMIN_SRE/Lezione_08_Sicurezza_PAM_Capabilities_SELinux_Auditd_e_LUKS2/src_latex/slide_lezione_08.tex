@@ -1,0 +1,60 @@
+\documentclass[aspectratio=169,11pt]{beamer}
+\usetheme{Madrid}
+\usepackage[utf8]{inputenc}\usepackage[T1]{fontenc}\usepackage[italian]{babel}
+\usepackage{lmodern}\usepackage{booktabs}\usepackage{xcolor}\usepackage{listings}
+
+\definecolor{navy}{HTML}{0F172A}\definecolor{academicblue}{HTML}{1D4ED8}
+\definecolor{tealaccent}{HTML}{0F766E}\definecolor{warmorange}{HTML}{C2410C}\definecolor{softbg}{HTML}{F1F5F9}
+\setbeamercolor{palette primary}{bg=navy,fg=white}\setbeamercolor{palette secondary}{bg=academicblue,fg=white}
+\setbeamercolor{palette tertiary}{bg=tealaccent,fg=white}\setbeamercolor{structure}{fg=academicblue}
+\setbeamercolor{frametitle}{bg=navy,fg=white}\setbeamercolor{title}{bg=navy,fg=white}
+\setbeamercolor{block title}{bg=academicblue,fg=white}\setbeamercolor{block body}{bg=softbg,fg=black}
+\setbeamercolor{block title example}{bg=tealaccent,fg=white}\setbeamercolor{block title alerted}{bg=warmorange,fg=white}
+\setbeamertemplate{navigation symbols}{}
+\lstset{basicstyle=\ttfamily\footnotesize, backgroundcolor=\color{softbg}, frame=single, rulecolor=\color{navy!25}, breaklines=true}
+
+\title[Linux SysAdmin --- Lez. 08]{Lezione 08: PAM, Capabilities, SELinux, \texttt{auditd}, LUKS2 \& PKI}
+\subtitle{Corso Universitario di Sistemi Operativi \& Amministrazione Linux / SRE}
+\author[Accademia LEARN]{Cattedra di Sistemi Operativi \& Ingegneria delle Infrastrutture}
+\institute[LEARN]{Allineata a \texttt{06\_LINUX\_SYSADMIN (Mod. 07)} $\bullet$ \texttt{RHCSA} $\bullet$ \texttt{Security+}}
+\date{Anno Accademico 2026/2027}
+
+\begin{document}
+\begin{frame}\titlepage\end{frame}
+
+\begin{frame}{1. PAM \& i 5 Set di Linux Capabilities}
+    \begin{itemize}
+        \item \textbf{PAM (\texttt{/etc/pam.d/}):} \texttt{auth}, \texttt{account}, \texttt{password}, \texttt{session}; \texttt{pam\_faillock} contro brute-force (\texttt{faillock --reset}). Tieni sempre una shell \texttt{root} aperta quando editi PAM!
+        \item \textbf{Capabilities (\texttt{/proc/<PID>/status}):} \texttt{CapEff}, \texttt{CapPrm}, \texttt{CapInh}, \texttt{CapBnd} (tetto assoluto), \texttt{CapAmb}.
+        \item \texttt{setcap 'cap\_net\_bind\_service=+ep' /opt/app} $\bullet$ \texttt{capsh --decode=<hex>}.
+    \end{itemize}
+\end{frame}
+
+\begin{frame}[fragile]{2. SELinux Deep Dive (Domain Transitions, MCS, \texttt{cp} vs \texttt{mv})}
+    \begin{alertblock}{Mai \texttt{setenforce 0} in produzione!}
+        \texttt{mv} conserva il vecchio contesto SELinux causando \texttt{403} anche con \texttt{chmod 777}! Usa \texttt{restorecon -Rv}.
+    \end{alertblock}
+    \begin{lstlisting}[language=bash]
+sudo semanage fcontext -a -t httpd_sys_content_t "/srv/webapp(/.*)?"
+sudo restorecon -Rv /srv/webapp
+sudo semanage port -a -t http_port_t -p tcp 8443
+sudo setsebool -P httpd_can_network_connect on
+sudo ausearch -m avc -ts recent | audit2why
+    \end{lstlisting}
+\end{frame}
+
+\begin{frame}[fragile]{3. \texttt{auditd}, LUKS2 (TPM2 + Header Backup) \& PKI/mTLS}
+    \begin{lstlisting}[language=bash]
+# auditd (auid smaschera l'utente umano anche dopo sudo su!):
+sudo ausearch -k root_exec -i && sudo aureport --auth --failed
+
+# LUKS2 + backup vitale header + auto-unlock TPM2:
+sudo cryptsetup luksHeaderBackup /dev/sdb1 --header-backup-file /offline/sdb1.hdr
+sudo systemd-cryptenroll --tpm2-device=auto --tpm2-pcrs=7 /dev/sdb1
+
+# Verifica corrispondenza certificato/chiave (RSA ed ECDSA):
+openssl x509 -pubkey -noout -in server.crt | sha256sum
+openssl pkey -pubout -in server.key | sha256sum
+    \end{lstlisting}
+\end{frame}
+\end{document}

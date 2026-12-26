@@ -1,0 +1,235 @@
+\documentclass[11pt,a4paper]{article}
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage[italian]{babel}
+\usepackage[margin=2.2cm]{geometry}
+\usepackage{booktabs}
+\usepackage{tabularx}
+\usepackage{xcolor}
+\usepackage{enumitem}
+\usepackage{amsmath}
+\usepackage{amssymb}
+\usepackage{fancyhdr}
+\usepackage{hyperref}
+
+\definecolor{primary}{HTML}{0F3D5E}
+\definecolor{accent}{HTML}{1B7A8C}
+\definecolor{softbg}{HTML}{F3F7FA}
+\definecolor{warncolor}{HTML}{9E2A2B}
+
+\hypersetup{
+    colorlinks=true,
+    linkcolor=primary,
+    urlcolor=accent,
+    pdftitle={Certified IoT Developer / Expert (GTC) - Study Guide},
+    pdfauthor={GTC IoT Certification Track}
+}
+
+\pagestyle{fancy}
+\fancyhf{}
+\fancyhead[L]{\footnotesize\textcolor{primary}{\textbf{Certified IoT Developer / Expert (GTC)}}}
+\fancyhead[R]{\footnotesize\textcolor{accent}{Study Guide \& Cheat Sheet}}
+\fancyfoot[C]{\footnotesize Pagina \thepage}
+\renewcommand{\headrulewidth}{0.4pt}
+
+\setlength{\parskip}{0.45em}
+\setlength{\parindent}{0pt}
+
+\newcommand{\examtrap}[1]{%
+    \par\vspace{0.3em}%
+    \noindent\colorbox{softbg}{\parbox{\dimexpr\linewidth-2\fboxsep\relax}{%
+        \textcolor{warncolor}{\textbf{Trappola d'esame:}} #1%
+    }}%
+    \par\vspace{0.3em}%
+}
+
+\begin{document}
+
+% ==================== TITLE PAGE ====================
+\begin{titlepage}
+    \centering
+    \vspace*{2cm}
+    {\color{accent}\rule{\linewidth}{2pt}}\\[0.8cm]
+    {\Huge\bfseries\color{primary} Certified IoT Developer / Expert}\\[0.4cm]
+    {\Large\color{accent} Global Tech Council (GTC) --- Study Guide Completo}\\[0.8cm]
+    {\color{accent}\rule{\linewidth}{2pt}}\\[1.5cm]
+
+    \textbf{\large Blueprint End-to-End (5 Domini Ufficiali -- 100\%)}\\[0.6cm]
+    \begin{tabularx}{0.92\linewidth}{c X c}
+        \toprule
+        \textbf{\#} & \textbf{Dominio Tecnico} & \textbf{Peso} \\
+        \midrule
+        1 & Architettura IoT End-to-End \& Hardware Layer & 20\% \\
+        2 & Connettivit\`a \& Protocolli di Rete IoT & 20\% \\
+        3 & Protocolli Applicativi \& Messaging & 20\% \\
+        4 & Edge Computing, Cloud Ingestion \& Time-Series Data & 20\% \\
+        5 & Security-by-Design, Provisioning \& Ciclo di Vita IoT & 20\% \\
+        \bottomrule
+    \end{tabularx}
+
+    \vfill
+    \begin{tabular}{ll}
+        \textbf{Codici Track:} & \texttt{GTC-CIOTD} / \texttt{GTC-CIOTE} \\
+        \textbf{Formato Esame:} & 50--60 domande, 90 minuti, Passing Score 60\%--70\% \\
+        \textbf{Target Consigliato:} & $\ge$ 85\% sul Mock Exam + 3 Laboratori Pratici completati \\
+    \end{tabular}
+    \vspace*{1cm}
+\end{titlepage}
+
+\tableofcontents
+\newpage
+
+% ==================== DOMINIO 1 ====================
+\section{Dominio 1: Architettura IoT \& Hardware Layer (20\%)}
+
+\subsection{Architettura a 5 Livelli e Scelta Hardware (MCU vs SBC)}
+Lo stack IoT separa: (1) \textbf{Perception Layer} (sensori/attuatori), (2) \textbf{Network Layer} (RF/bus), (3) \textbf{Edge/Gateway Layer} (traduzione protocolli, Store-and-Forward, filtering), (4) \textbf{Cloud Ingestion \& Digital Twin}, (5) \textbf{Application Layer}.
+
+\begin{tabularx}{\linewidth}{l X X}
+    \toprule
+    \textbf{Parametro} & \textbf{MCU (ESP32, STM32, RP2040)} & \textbf{SBC (Raspberry Pi, Jetson)} \\
+    \midrule
+    OS & Bare-metal / RTOS (FreeRTOS, Zephyr) & Linux completo (Yocto, Debian, Ubuntu Core) \\
+    Consumo & 5 $\mu$A (Deep Sleep) -- 250 mA & 2 W -- 15 W (richiede rete / PoE) \\
+    Real-Time & Deterministico (microsecondi) & Non deterministico (senza \texttt{PREEMPT\_RT}) \\
+    Uso tipico & Nodi sensori a batteria, attuatori & Edge Gateway, Docker, Computer Vision \\
+    \bottomrule
+\end{tabularx}
+
+\subsection{ADC, DAC, PWM e Power Budget}
+\begin{itemize}[leftmargin=1.5em]
+    \item \textbf{Risoluzione ADC}: $2^n$ livelli (10-bit = 1024; 12-bit = 4096). Step $\text{LSB} = V_{\text{ref}} / (2^n - 1)$. Per $V_{\text{ref}} = 3.3\text{ V}$ a 12-bit: $\text{LSB} \approx 0.81\text{ mV}$.
+    \item \textbf{Nyquist-Shannon}: $f_s \ge 2 \cdot f_{\max}$ (in pratica $5\text{--}10 \cdot f_{\max}$ + filtro anti-aliasing).
+    \item \textbf{Loop 4--20 mA}: immune alle cadute di tensione su cavi lunghi; 0 mA indica cavo interrotto (\emph{live zero}).
+    \item \textbf{PWM}: $V_{\text{avg}} = D \cdot V_{cc}$ con Duty Cycle $D = T_{\text{on}} / T_{\text{period}}$.
+    \item \textbf{Autonomia Batteria}: $I_{\text{avg}} = \frac{\sum I_k t_k}{T}$, $\text{Ore} = \frac{C_{\text{mAh}} \cdot \eta}{I_{\text{avg}}}$ ($\eta \approx 0.75\text{--}0.85$).
+\end{itemize}
+
+\subsection{Bus di Comunicazione Hardware}
+\begin{tabularx}{\linewidth}{l l l l X}
+    \toprule
+    \textbf{Bus} & \textbf{Fili} & \textbf{Velocit\`a} & \textbf{Distanza} & \textbf{Caratteristica Chiave} \\
+    \midrule
+    I2C & 2 (SDA/SCL) & 100k--1M Hz & $<$ 1 m & Open-drain (richiede \textbf{pull-up}), indirizzi 7-bit \\
+    SPI & 4 (+1 CS/slave) & 1--50+ MHz & $<$ 30 cm & Full-duplex, 4 Mode (CPOL/CPHA), alta velocit\`a \\
+    UART & 2 (TX/RX) & 9.6k--921k bps & $<$ 2 m TTL & Point-to-point (fino a 1200 m via RS-485) \\
+    1-Wire & 1 (DQ)+GND & 16.3 kbps & 50--100 m & ROM ID 64-bit, parasitic power (DS18B20) \\
+    CAN & 2 diff. & 125k--1 Mbps & 40 m--1 km & Terminazione 120 $\Omega$, arbitraggio bit-a-bit (ID basso = priorit\`a alta) \\
+    \bottomrule
+\end{tabularx}
+
+\examtrap{Se un MCU in Deep Sleep assorbe ancora 4--6 mA su una dev-board, la causa \`e quasi sempre hardware: LDO ad alta corrente di quiescenza (\texttt{AMS1117}), LED power o chip USB-UART sempre alimentati.}
+
+% ==================== DOMINIO 2 ====================
+\section{Dominio 2: Connettivit\`a \& Protocolli di Rete IoT (20\%)}
+
+\begin{tabularx}{\linewidth}{l l l l c X}
+    \toprule
+    \textbf{Tecnologia} & \textbf{Banda} & \textbf{Range} & \textbf{Consumo} & \textbf{IP} & \textbf{Caso d'Uso} \\
+    \midrule
+    Wi-Fi 6 (TWT) & 2.4/5 GHz & 30--100 m & Alto & S\`i & Video, gateway, rete AC \\
+    BLE 5.x (GATT) & 2.4 GHz & 10--100 m & Molto basso & No & Wearables, beacon, commissioning \\
+    Zigbee 3.0 & 2.4 GHz & 10--100 m/hop & Basso & No & Smart home con hub/coordinator \\
+    Thread / Matter & 2.4 GHz & 10--100 m/hop & Basso & S\`i & Mesh IPv6 auto-riparante interoperabile \\
+    LoRaWAN & Sub-GHz & 2--15+ km & Ultra-basso & No & Agricoltura, metering, rurale \\
+    NB-IoT & LTE lic. & 10+ km & Basso & S\`i & Contatori interrati fissi (no handover) \\
+    LTE-M (Cat-M1) & LTE lic. & 5--10 km & Medio-basso & S\`i & Fleet tracking mobile, VoLTE \\
+    \bottomrule
+\end{tabularx}
+
+\subsection{Concetti Critici d'Esame}
+\begin{itemize}[leftmargin=1.5em]
+    \item \textbf{BLE GATT}: \texttt{NOTIFY} = senza ACK applicativo; \texttt{INDICATE} = con ACK applicativo obbligatorio.
+    \item \textbf{6LoWPAN}: adatta IPv6 (MTU 1280 B) su IEEE 802.15.4 (MTU 127 B) tramite compressione header (IPHC) e frammentazione.
+    \item \textbf{Matter vs Thread}: \textbf{Matter} \`e il livello applicativo interoperabile; gira sopra \textbf{Thread}, Wi-Fi o Ethernet (BLE solo per commissioning).
+    \item \textbf{LoRaWAN Classi}: \textbf{Class A} (minimo consumo, RX1/RX2 solo dopo uplink), \textbf{Class B} (ping slot sincronizzati via Beacon), \textbf{Class C} (ascolto continuo, latenza downlink minima, alimentato a rete).
+    \item \textbf{LoRaWAN EU868}: Duty cycle massimo \textbf{1\%} (36 s/ora); payload max \textbf{51 byte} a SF12 (222 byte a SF7); usare \textbf{OTAA} (non ABP) per chiavi di sessione dinamiche (\texttt{NwkSKey}/\texttt{AppSKey}). \textbf{ADR} solo su nodi statici.
+    \item \textbf{NB-IoT vs LTE-M}: risparmio energetico con \textbf{PSM} e \textbf{eDRX}. NB-IoT eccelle in penetrazione indoor (+20 dB) ma \textbf{non supporta handover mobile}; LTE-M supporta piena mobilit\`a e voce.
+\end{itemize}
+
+% ==================== DOMINIO 3 ====================
+\section{Dominio 3: Protocolli Applicativi \& Messaging (20\%)}
+
+\subsection{MQTT (3.1.1 / 5.0) e Eclipse Sparkplug B}
+\begin{itemize}[leftmargin=1.5em]
+    \item \textbf{Porte standard}: \texttt{1883} (plaintext), \texttt{8883} (TLS/mTLS), \texttt{8083/8084} (WebSockets).
+    \item \textbf{Wildcard}: \texttt{+} (un solo livello), \texttt{\#} (multi-livello, \textbf{solo alla fine} del topic filter).
+    \item \textbf{QoS}: \textbf{0} (\emph{at most once}), \textbf{1} (\emph{at least once}, possibili duplicati), \textbf{2} (\emph{exactly once}, 4-way handshake \texttt{PUBLISH/PUBREC/PUBREL/PUBCOMP}). Il QoS consegnato \`e sempre $\min(\text{QoS}_{\text{pub}}, \text{QoS}_{\text{sub}})$.
+    \item \textbf{Retained Message}: ultimo stato salvato dal broker per i nuovi subscriber (cancellato pubblicando payload vuoto con \texttt{retain=true}).
+    \item \textbf{LWT (Last Will and Testament)}: pubblicato dal broker \textbf{solo} su disconnessione anomala (timeout $1.5 \times \text{KeepAlive}$), mai su \texttt{DISCONNECT} pulito.
+    \item \textbf{Sparkplug B}: standard IIoT su MQTT con namespace \texttt{spBv1.0/<group>/<type>/<node>[/<dev>]}, payload \textbf{Protobuf}, report-by-exception (\texttt{NBIRTH/NDATA/NDEATH}).
+\end{itemize}
+
+\subsection{CoAP/DTLS, HTTP/REST, WebSockets e Serializzazione}
+\begin{tabularx}{\linewidth}{l l l l X}
+    \toprule
+    \textbf{Protocollo} & \textbf{Trasporto} & \textbf{Porte} & \textbf{Modello} & \textbf{Ideale Per} \\
+    \midrule
+    MQTT & TCP (TLS) & 1883 / 8883 & Pub/Sub & Telemetria 1-to-N, IIoT, comandi \\
+    CoAP & UDP (DTLS) & 5683 / 5684 & Req/Res (+Observe) & Nodi constrained 6LoWPAN/NB-IoT (header 4 B) \\
+    HTTP/REST & TCP (TLS) & 80 / 443 & Req/Res & API Cloud, attraversamento firewall \\
+    WebSockets & TCP (TLS) & 80 / 443 & Full-Duplex & Dashboard live browser, streaming \\
+    \bottomrule
+\end{tabularx}
+
+\begin{itemize}[leftmargin=1.5em]
+    \item \textbf{CoAP Messaggi}: \texttt{CON} (affidabile con \texttt{ACK}), \texttt{NON} (fire-and-forget), \texttt{ACK}, \texttt{RST}. Discovery via \texttt{GET /.well-known/core}.
+    \item \textbf{Serializzazione}: \textbf{JSON} (leggibile, verboso) vs \textbf{CBOR} (binario schema-less, compatto per CoAP/LoRa) vs \textbf{Protobuf} (binario con schema \texttt{.proto}, minima dimensione per Sparkplug B / grandi flotte).
+\end{itemize}
+
+% ==================== DOMINIO 4 ====================
+\section{Dominio 4: Edge Computing, Cloud Ingestion \& Time-Series (20\%)}
+
+\begin{itemize}[leftmargin=1.5em]
+    \item \textbf{Edge Computing}: riduce latenza ($<$ 10 ms), banda WAN (deadbanding/FFT locale) e garantisce continuit\`a offline (\textbf{Store-and-Forward} con \texttt{persistence true} e \texttt{cleansession false} su Mosquitto Bridge).
+    \item \textbf{Docker su Edge}: immagini leggere (\texttt{alpine}), mount selettivo device (\texttt{--device /dev/i2c-1}), limiti log per proteggere microSD/eMMC.
+    \item \textbf{Mosquitto vs EMQX}: Mosquitto (C, leggero) ideale su Edge; EMQX (Erlang cluster, SQL Rule Engine) ideale su Cloud per milioni di connessioni.
+    \item \textbf{InfluxDB vs TimescaleDB}: InfluxDB (Line Protocol: \texttt{measurement,tags fields ts}) ottimo per telemetria pura; TimescaleDB (Hypertables su PostgreSQL + \texttt{time\_bucket()}) ottimo quando servono \textbf{JOIN SQL} con anagrafiche asset.
+    \item \textbf{Digital Twin (Device Shadow)}: riconciliazione asincrona tramite stato \texttt{desired}, \texttt{reported} e \texttt{delta} con \texttt{version} ottimistica.
+    \item \textbf{OTA Updates}: partizionamento \textbf{A/B (Dual-Bank)} con stato \texttt{PENDING\_VERIFY}, self-test con Hardware Watchdog e rollback automatico su \texttt{ota\_0}; rollout progressivo \textbf{Canary} (1\% $\to$ 10\% $\to$ 100\%).
+\end{itemize}
+
+\examtrap{In InfluxDB non mettere mai UUID o misure float nei \textbf{Tags} (indicizzati in RAM): provoca \emph{Series Cardinality Explosion} e crash OOM. Inoltre, CRC32/SHA-256 sull'OTA garantisce solo integrit\`a, mai autenticit\`a (serve firma asimmetrica).}
+
+% ==================== DOMINIO 5 ====================
+\section{Dominio 5: Security-by-Design, Provisioning \& Lifecycle (20\%)}
+
+\begin{itemize}[leftmargin=1.5em]
+    \item \textbf{OWASP IoT Top 10}: eliminare password hardcoded/default (Mirai), chiudere porte debug/Telnet, cifrare transito e storage, hardening fisico (disabilitare \textbf{JTAG/SWD} via eFuse).
+    \item \textbf{mTLS \& Per-Device Identity}: ogni dispositivo possiede un certificato X.509 univoco \textbf{ECDSA P-256} (pi\`u leggero di RSA-3072) custodito in un \textbf{Secure Element} (\texttt{ATECC608B}, \texttt{SE050}, TPM). Permette revoca selettiva (CRL/OCSP) senza impattare la flotta.
+    \item \textbf{Hardware Root of Trust}: ROM Bootloader immutabile $\to$ 2nd-stage Bootloader firmato (hash chiave pubblica in \textbf{eFuse/OTP}) $\to$ Applicazione firmata.
+    \item \textbf{Anti-Rollback}: contatore monotonico in eFuse che blocca i \emph{downgrade attack} verso firmware vecchi ufficialmente firmati ma vulnerabili.
+    \item \textbf{Flash Encryption (AES-XTS)}: impedisce il dump del codice e delle chiavi via \emph{chip-off attack}.
+    \item \textbf{Provisioning Scalabile}: Factory Pre-Provisioning (SE), \textbf{JITP} (Just-in-Time Provisioning), Fleet Provisioning by Claim, \textbf{FIDO Device Onboard (FDO)}.
+    \item \textbf{Lifecycle (5--15 anni)}: \textbf{Certificate Rotation} automatica prima della scadenza, \textbf{SBOM} per CVE, conformit\`a (EU CRA, ETSI EN 303 645, NIST IR 8259), \textbf{Decommissioning} (revoca certificato + \emph{crypto-shredding}).
+\end{itemize}
+
+% ==================== CHEAT SHEET & CHECKLIST ====================
+\section{Cheat Sheet Comandi CLI \& Formule Chiave}
+
+\begin{tabularx}{\linewidth}{l X}
+    \toprule
+    \textbf{Ambito} & \textbf{Comando / Configurazione Chiave} \\
+    \midrule
+    I2C / CAN Linux & \texttt{i2cdetect -y 1} \quad|\quad \texttt{ip link set can0 type can bitrate 500000} \\
+    MQTT TLS + LWT & \texttt{mosquitto\_pub -p 8883 --cafile ca.crt -q 1 -r --will-topic dev/st --will-payload off -t dev/t -m '\{"t":22\}'} \\
+    ACL Least-Privilege & \texttt{pattern readwrite devices/\%u/telemetry} (con \texttt{use\_identity\_as\_username true}) \\
+    PKI ECDSA P-256 & \texttt{openssl ecparam -name prime256v1 -genkey -noout -out dev.key} \\
+    Firma OTA ECDSA & \texttt{openssl dgst -sha256 -sign priv.pem -out fw.sig fw.bin} \\
+    Verifica OTA & \texttt{openssl dgst -sha256 -verify pub.pem -signature fw.sig fw.bin} \\
+    TimescaleDB & \texttt{SELECT time\_bucket('15 min', ts), AVG(temp) FROM sensor\_data GROUP BY 1;} \\
+    \bottomrule
+\end{tabularx}
+
+\subsection{Checklist Pre-Esame}
+\begin{itemize}[leftmargin=1.5em]
+    \item[$\square$] So calcolare rapidamente risoluzione ADC ($\text{LSB} = V_{\text{ref}} / (2^n - 1)$) e autonomia batteria ($C \cdot \eta / I_{\text{avg}}$).
+    \item[$\square$] Distinguo immediatamente I2C (2 fili + pull-up), SPI (veloce, 4 fili + CS), UART, 1-Wire e CAN (120 $\Omega$, arbitraggio).
+    \item[$\square$] Padroneggio LoRaWAN Class A/B/C, SF7 vs SF12 (51 B), EU868 1\%, OTAA vs ABP, NB-IoT vs LTE-M, Thread vs Matter.
+    \item[$\square$] Conosco porte e semantica di MQTT (QoS 0/1/2, LWT, Retained, Sparkplug B) e CoAP/DTLS (\texttt{CON/NON/ACK/RST}).
+    \item[$\square$] So spiegare InfluxDB Tags vs Fields, Device Shadow (\texttt{desired/reported/delta}) e OTA A/B con rollback.
+    \item[$\square$] Conosco mTLS per-dispositivo, ECDSA vs RSA, Secure Boot, Anti-Rollback eFuse, Flash Encryption e Certificate Rotation.
+    \item[$\square$] Ho completato i 3 laboratori pratici e ottenuto almeno \textbf{17/20} nel Mock Exam.
+\end{itemize}
+
+\end{document}

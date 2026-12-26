@@ -1,0 +1,92 @@
+\documentclass[11pt,a4paper]{report}
+\usepackage[utf8]{inputenc}\usepackage[T1]{fontenc}\usepackage{lmodern}
+\usepackage[margin=2.1cm, headheight=15pt]{geometry}\usepackage{xcolor}\usepackage[most]{tcolorbox}\usepackage{fancyhdr}\usepackage{hyperref}\usepackage{array}
+
+\definecolor{dockerblue}{HTML}{0B5394}\definecolor{dockercyan}{HTML}{0284C7}\definecolor{darkblue}{HTML}{0F172A}\definecolor{slate}{HTML}{334155}\definecolor{lightbg}{HTML}{F8FAFC}\definecolor{warnorange}{HTML}{D97706}\definecolor{warnbg}{HTML}{FFFBEB}\definecolor{secgreen}{HTML}{059669}\definecolor{secbg}{HTML}{ECFDF5}
+\hypersetup{colorlinks=true, linkcolor=dockerblue, urlcolor=dockercyan, pdftitle={Docker SysAdmin Microservices Catalog}}
+\pagestyle{fancy}\fancyhf{}
+\fancyhead[L]{\textcolor{slate}{\small\textbf{Docker SysAdmin Microservices Catalog}}}
+\fancyhead[R]{\textcolor{slate}{\small\nouppercase{\leftmark}}}
+\fancyfoot[C]{\textcolor{slate}{\small Pagina \thepage}}
+
+\newtcolorbox{warnbox}[1]{colback=warnbg, colframe=warnorange, fonttitle=\bfseries, title={Trappola di Produzione SysAdmin: #1}, arc=3pt, boxrule=0.8pt}
+\newtcolorbox{secbox}[1]{colback=secbg, colframe=secgreen, fonttitle=\bfseries, title={Hardening \& Best Practice: #1}, arc=3pt, boxrule=0.8pt}
+\setlength{\parskip}{0.55em}\setlength{\parindent}{0pt}
+
+\begin{document}
+\begin{titlepage}
+    \pagecolor{darkblue}\color{white}\vspace*{2.0cm}
+    \begin{center}
+        {\large\texttt{GUIDA OPERATIVA AI SERVIZI INFRASTRUTTURALI SU DOCKER}}\\[0.6cm]\rule{\textwidth}{1.5pt}\\[0.8cm]
+        {\Huge\bfseries CATALOGO MICROSERVIZI\\[0.3cm] PER SYSTEM ADMINISTRATOR}\\[0.6cm]
+        {\Large\textcolor{dockercyan}{Reverse Proxy $\bullet$ Database \& S3 Storage $\bullet$ Message Brokers $\bullet$ Observability $\bullet$ IAM, Vault, VPN \& Socket Proxy}}\\[0.8cm]
+        \rule{\textwidth}{1.5pt}\\[1.8cm]
+        \begin{tcolorbox}[colback=slate!40!black, colframe=dockercyan, width=0.92\textwidth, arc=4pt]
+            \color{white}\small
+            \textbf{Le 6 Famiglie di Microservizi che Ogni SysAdmin Deve Padroneggiare su Docker:}
+            \begin{enumerate}
+                \item \textbf{Edge / Reverse Proxy}: Nginx, Traefik v3, HAProxy, Caddy.
+                \item \textbf{Data, Cache \& Object Storage}: PostgreSQL (+ PgBouncer), MariaDB, Redis/Valkey, MinIO (S3).
+                \item \textbf{Message Brokers}: RabbitMQ (AMQP), Apache Kafka (KRaft) / Redpanda, NATS.
+                \item \textbf{Observability}: Prometheus, cAdvisor, Node Exporter, Grafana, Loki/Promtail, Uptime Kuma, Dozzle.
+                \item \textbf{Security, IAM, DNS \& VPN}: Docker Socket Proxy, HashiCorp Vault, Keycloak, CoreDNS/Pi-hole, WireGuard.
+                \item \textbf{DevOps, Registry \& Backup}: Private Registry / Harbor, Gitea, Portainer/Dockge, Backup Sidecar, Mailpit.
+            \end{enumerate}
+        \end{tcolorbox}
+    \end{center}
+\end{titlepage}
+\nopagecolor\color{black}\tableofcontents\newpage
+
+\chapter{Edge / Reverse Proxy, Database, Storage e Message Brokers}
+
+\section{1. Reverse Proxy \& Ingress}
+\begin{center}\renewcommand{\arraystretch}{1.25}
+\begin{tabular}{|p{2.5cm}|p{3.8cm}|p{1.6cm}|p{7.1cm}|}
+\hline
+\textbf{Servizio} & \textbf{Immagine} & \textbf{Porte} & \textbf{Ruolo \& Quando Sceglierlo} \\
+\hline
+\textbf{Nginx} & \texttt{nginx:1.27-alpine} & 80, 443 & Static files, reverse proxy L7 veloce, caching, rate limiting. \\
+\hline
+\textbf{Traefik v3} & \texttt{traefik:v3.2} & 80, 443 & Discovery dinamico via Docker Labels + Let's Encrypt HTTPS automatico. Usa \texttt{exposedbydefault=false}! \\
+\hline
+\textbf{HAProxy} & \texttt{haproxy:3.0-alpine} & 80, 443 & Load balancing L4/L7 ad altissimo throughput (anche TCP/PostgreSQL!). \\
+\hline
+\textbf{Caddy} & \texttt{caddy:2-alpine} & 80, 443 & \texttt{Caddyfile} minimale con HTTPS automatico e HTTP/3 out-of-the-box. \\
+\hline
+\end{tabular}
+\end{center}
+
+\section{2. Database, Cache, S3 Object Storage e Message Brokers}
+\begin{itemize}
+    \item \textbf{PostgreSQL (\texttt{postgres:16-alpine}, :5432) + PgBouncer (:6432)}: Volume \texttt{/var/lib/postgresql/data}, \textbf{\texttt{shm\_size: 256mb+}}, \texttt{stop\_grace\_period: 30s}, healthcheck \texttt{pg\_isready}.
+    \item \textbf{Redis / Valkey (\texttt{valkey/valkey:8-alpine}, :6379)}: Come cache usa \texttt{--save "" --maxmemory 256mb --maxmemory-policy allkeys-lru}; come store usa \texttt{--appendonly yes} su Named Volume \texttt{/data}.
+    \item \textbf{MinIO (\texttt{minio/minio}, :9000/:9001)}: Object Storage S3-compatible self-hosted per upload, backup cifrati e Terraform Remote State.
+    \item \textbf{RabbitMQ (:5672/:15672) vs Kafka KRaft (:9092) vs NATS (:4222)}: RabbitMQ per task queues/routing AMQP; Kafka (senza ZooKeeper in KRaft mode!) per event streaming ad alta retention; NATS per messaging leggerissimo ($<15\text{ MB}$ RAM).
+\end{itemize}
+
+\begin{warnbox}{Due Trappole Classiche su RabbitMQ e Kafka in Docker}
+1) Su \textbf{RabbitMQ} imposta sempre \texttt{hostname: rabbitmq} fisso, altrimenti a ogni ricreazione del container cambia il nome del nodo Erlang e perdi l'accesso al DB Mnesia nel volume!\\
+2) Su \textbf{Kafka} configura due listener separati in \texttt{KAFKA\_ADVERTISED\_LISTENERS}: uno interno per i container (\texttt{kafka:29092}) e uno esterno per l'host (\texttt{localhost:9092})!
+\end{warnbox}
+
+\chapter{Observability, Sicurezza/IAM, Rete e Operazioni DevOps}
+
+\section{3. Observability Stack}
+\begin{itemize}
+    \item \textbf{Prometheus (:9090) + cAdvisor (:8080) + Node Exporter (:9100)}: Raccolta metriche pull-based di tutti i container (CPU throttling, Working Set RAM) e dell'host Linux.
+    \item \textbf{Grafana (:3000) + Loki (:3100) / Promtail}: Dashboarding e log aggregation leggera senza il peso RAM di Elasticsearch.
+    \item \textbf{Uptime Kuma (:3001) \& Dozzle (:8080)}: Status Page/alerting HTTP-TLS-DNS e viewer live dei \texttt{docker logs} in 15 MB di RAM!
+\end{itemize}
+
+\section{4. Security, Identit\`a, VPN \& DevOps Ops}
+\begin{secbox}{Zero-Trust su \texttt{/var/run/docker.sock}: Usa \texttt{docker-socket-proxy}!}
+Non montare MAI \texttt{/var/run/docker.sock} direttamente dentro Traefik, Dozzle o Portainer (equivale a dare accesso \texttt{root} all'host!). Isola il socket dentro \texttt{tecnativa/docker-socket-proxy} su una rete \texttt{internal: true} abilitando solo \texttt{CONTAINERS=1} e bloccando \texttt{POST=0} ed \texttt{EXEC=0}!
+\end{secbox}
+
+\begin{itemize}
+    \item \textbf{HashiCorp Vault (:8200)}: Segreti dinamici e PKI interna (richiede \texttt{cap\_add: [IPC\_LOCK]} contro lo swap!).
+    \item \textbf{Keycloak (:8080)}: Identity Provider SSO/OIDC/OAuth2/SAML aziendale.
+    \item \textbf{WireGuard (\texttt{wg-easy}, :51820/udp) \& CoreDNS/Pi-hole (:53)}: Accesso VPN cifrato alle dashboard interne senza esporre porte admin su Internet + DNS interno Split-Horizon.
+    \item \textbf{Registry Privato (\texttt{registry:2} / Harbor), Gitea, Mailpit (:1025/:8025) \& Backup Sidecar}: Ciclo di vita completo di immagini, codice, email di staging e dump automatici cifrati!
+\end{itemize}
+\end{document}

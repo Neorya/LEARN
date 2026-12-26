@@ -1,0 +1,266 @@
+\documentclass[11pt,a4paper]{article}
+
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage[italian]{babel}
+\usepackage[margin=2.2cm]{geometry}
+\usepackage{booktabs}
+\usepackage{tabularx}
+\usepackage{xcolor}
+\usepackage{enumitem}
+\usepackage{fancyhdr}
+\usepackage{hyperref}
+
+\definecolor{PrimaryBlue}{HTML}{0B3D91}
+\definecolor{AccentTeal}{HTML}{006D77}
+\definecolor{DarkGray}{HTML}{2B2D42}
+\definecolor{LightBg}{HTML}{F4F6F9}
+\definecolor{WarnRed}{HTML}{B00020}
+
+\hypersetup{
+  colorlinks=true,
+  linkcolor=PrimaryBlue,
+  urlcolor=AccentTeal,
+  pdftitle={OpenText EnCE - Study Guide Completo},
+  pdfauthor={Corso di Certificazione Digital Forensics}
+}
+
+\pagestyle{fancy}
+\fancyhf{}
+\fancyhead[L]{\small\textcolor{DarkGray}{\textbf{OpenText EnCE} -- EnCase Certified Examiner}}
+\fancyhead[R]{\small\textcolor{DarkGray}{Study Guide Ufficiale}}
+\fancyfoot[C]{\small\thepage}
+\renewcommand{\headrulewidth}{0.4pt}
+\renewcommand{\footrulewidth}{0.2pt}
+
+\setlist[itemize]{leftmargin=1.4em, itemsep=2pt, topsep=3pt}
+\setlist[enumerate]{leftmargin=1.6em, itemsep=2pt, topsep=3pt}
+
+\newcommand{\examtrap}[1]{%
+  \vspace{4pt}\noindent\fcolorbox{WarnRed}{LightBg}{%
+    \parbox{\dimexpr\textwidth-2\fboxsep-2\fboxrule\relax}{%
+      \textbf{\textcolor{WarnRed}{Trappola d'esame:}} #1%
+    }%
+  }\vspace{6pt}%
+}
+
+\begin{document}
+
+% ==============================================================================
+% TITLE PAGE
+% ==============================================================================
+\begin{titlepage}
+  \centering
+  \vspace*{2.2cm}
+  {\Large\textcolor{AccentTeal}{\textbf{CERTIFICAZIONE DIGITAL FORENSICS}}}\\[0.6cm]
+  \rule{\textwidth}{1.5pt}\\[0.6cm]
+  {\Huge\textbf{\textcolor{PrimaryBlue}{OpenText EnCE}}}\\[0.35cm]
+  {\LARGE\textbf{\textcolor{DarkGray}{EnCase Certified Examiner}}}\\[0.4cm]
+  {\large Study Guide Completo per Fase I (Esame Scritto) e Fase II (Esame Pratico)}\\[0.6cm]
+  \rule{\textwidth}{1.5pt}\\[1.6cm]
+
+  \begin{tabularx}{0.88\textwidth}{lX}
+    \toprule
+    \textbf{Parametro} & \textbf{Specifica Ufficiale OpenText EnCE} \\
+    \midrule
+    Ente Certificatore & OpenText (ex Guidance Software) \\
+    Fase I (Written) & 180 domande, 120 minuti, Passing Score \textbf{80\%} (144/180) \\
+    Fase II (Practical) & Analisi Evidence Files con EnCase + Forensic Report, 60 giorni, Passing Score \textbf{85\%} \\
+    Prerequisiti & 64 ore di training ufficiale OpenText oppure 12 mesi di esperienza documentata \\
+    Validit\`a / Rinnovo & 3 anni (32 CPE nel triennio + renewal fee) \\
+    \bottomrule
+  \end{tabularx}
+
+  \vfill
+  {\small\textcolor{DarkGray}{Guida di ripasso rapido, tabelle comparative, sintassi GREP/CLI, artefatti Windows e checklist operativa.}}\\[0.3cm]
+  {\small\textcolor{DarkGray}{Versione 2026 -- Uso Didattico e Preparazione Esame}}
+\end{titlepage}
+
+\tableofcontents
+\newpage
+
+% ==============================================================================
+% DOMINIO 1
+% ==============================================================================
+\section{Dominio 1: Architettura EnCase, Evidence Files e Acquisizione (20\%)}
+
+EnCase Forensic opera in modalit\`a rigorosamente \textbf{read-only} rispetto ai file di evidenza originali. Tutti i metadati di lavoro, gli indici, i bookmark e i risultati dell'Evidence Processor vengono salvati nel file \texttt{.case} e nella \textbf{Evidence Cache}.
+
+\subsection{Confronto Formati Evidence Files EnCase}
+\begin{center}
+\begin{tabularx}{\textwidth}{l l l X}
+\toprule
+\textbf{Formato} & \textbf{Tipo} & \textbf{Crittografia / Compr.} & \textbf{Uso Tipico} \\
+\midrule
+\texttt{.E01} & Fisico / Volume & Deflate; no AES nativo & Massima compatibilit\`a con tool forensi (EWF v1). \\
+\texttt{.Ex01} & Fisico / Volume & Deflate/\texttt{bzip2} + \textbf{AES-256} & Acquisizioni moderne con requisiti di cifratura (EWF v2). \\
+\texttt{.L01} & Logico (LEF v1) & Deflate; no AES nativo & Acquisizione mirata di file/cartelle (triage, file server). \\
+\texttt{.Lx01} & Logico (LEF v2) & Deflate/\texttt{bzip2} + \textbf{AES-256} & Acquisizione logica cifrata. \\
+\texttt{.raw/.dd} & Bit-stream grezzo & Nessuna & Interoperabilit\`a universale; nessun CRC/metadato interno. \\
+\bottomrule
+\end{tabularx}
+\end{center}
+
+\subsection{Dettagli Tecnici Chiave sull'Acquisizione}
+\begin{itemize}
+  \item \textbf{Struttura \texttt{.E01}}: Header magic \texttt{45 56 46 09 0D 0A FF 00} (\texttt{EVF}), chunk default di \textbf{64 settori} (32 KiB) protetti da \textbf{Adler-32 CRC}, sezione Hash (MD5/SHA-1) calcolata sullo stream \textbf{raw non compresso}.
+  \item \textbf{Error Granularity}: impostare \textbf{1 settore} su dischi con bad sectors per azzerare solo il singolo settore illeggibile anzich\'e un intero blocco da 64 settori.
+  \item \textbf{Write Blockers Tableau}: bridge hardware (T35u, T8u, T7u, TX1) che bloccano i comandi di scrittura a livello SATA/USB/NVMe e rilevano aree nascoste \textbf{HPA} e \textbf{DCO}.
+  \item \textbf{Verifica Integrit\`a}: verificare sempre \texttt{Acquisition Hash == Verification Hash} con 0 errori CRC prima di avviare l'analisi.
+\end{itemize}
+
+\examtrap{Un Logical Evidence File (\texttt{.L01}/\texttt{.Lx01}) \textbf{non} contiene unallocated clusters n\'e volume slack. Inoltre, cambiare compressione o dimensione segmento di un \texttt{.E01} modifica l'hash del file contenitore su disco, ma \textbf{non} modifica l'Acquisition Hash interno calcolato sui dati raw.}
+
+% ==============================================================================
+% DOMINIO 2
+% ==============================================================================
+\section{Dominio 2: Case Management, Evidence Processing e Indexing (20\%)}
+
+\subsection{EnCase Evidence Processor (EEP) e Time Zone}
+Prima di generare timeline o bookmark, configurare la \textbf{Time Zone} esatta del sistema sospetto (da \texttt{SYSTEM\textbackslash ControlSet00X\textbackslash Control\textbackslash TimeZoneInformation}): NTFS salva i timestamp in \textbf{UTC} (\texttt{FILETIME}), mentre FAT salva in \textbf{Local Time}.
+
+\begin{center}
+\begin{tabularx}{\textwidth}{l X}
+\toprule
+\textbf{Modulo EEP} & \textbf{Funzione Forense Principale} \\
+\midrule
+Recover Folders & Ricostruisce directory e file eliminati da metadati residui in spazio non allocato. \\
+File Signature Analysis & Confronta i magic bytes (header) con l'estensione del file (\texttt{Match}, \texttt{Alias}, \texttt{Bad}, \texttt{Unknown}). \\
+Hash Analysis & Calcola MD5/SHA-1 e confronta con Hash Libraries: \textbf{Known} (NSRL, benigni) vs \textbf{Notable} (Project VIC / malware). \\
+Expand Compound Files & Espande archivi (\texttt{.zip}, \texttt{.docx}, \texttt{.pst}, Registry hives) rendendoli indicizzabili e ricercabili. \\
+Index Text & Crea indice full-text per ricerche booleane istantanee (non copre unallocated grezzo). \\
+File Carver & Estrae file da unallocated/slack basandosi su header e footer (senza nomi/timestamp di file system). \\
+\bottomrule
+\end{tabularx}
+\end{center}
+
+\subsection{Signature Analysis e Sintassi GREP EnCase}
+\begin{itemize}
+  \item \textbf{Match}: header ed estensione coerenti. \textbf{Alias}: header di tipo noto ma estensione di \emph{altro} tipo noto (occultamento!). \textbf{Bad}: estensione nota ma header non valido/corrotto/cifrato. \textbf{Unknown}: entrambi sconosciuti.
+  \item \textbf{GREP EnCase}: \texttt{\#} = cifra decimale \texttt{0-9} (es. SSN: \texttt{\#\#\#-\#\#-\#\#\#\#}); \texttt{\textbackslash xNN} = byte hex; \texttt{\textbackslash <} e \texttt{\textbackslash >} = confini parola; abilitare sempre \textbf{Unicode} (UTF-16LE) per testo Windows.
+\end{itemize}
+
+\examtrap{In EnCase GREP si usa \texttt{\#} per le cifre numeriche (non \texttt{\textbackslash d}). Se si lancia \textbf{Index Text} senza aver prima abilitato \textbf{Expand Compound Files}, il testo dentro file \texttt{.zip} o allegati compressi non sar\`a indicizzato.}
+
+% ==============================================================================
+% DOMINIO 3
+% ==============================================================================
+\section{Dominio 3: File Systems e Low-Level Forensics in EnCase (25\%)}
+
+\subsection{Partizionamento MBR e GPT}
+\begin{itemize}
+  \item \textbf{MBR (Settore 0, 512 byte)}: 446 byte boot code, 4 partition entries da 16 byte a offset \texttt{0x1BE}--\texttt{0x1FD}, boot signature \texttt{55 AA} a \texttt{0x1FE}. Nella entry: \texttt{+0x00} Bootable (\texttt{0x80}), \texttt{+0x04} Partition Type (\texttt{0x07} NTFS, \texttt{0x0B/0x0C} FAT32, \texttt{0xEE} Protective MBR), \texttt{+0x08} Starting LBA (4 byte \textbf{Little-Endian}), \texttt{+0x0C} Total Sectors (4 byte Little-Endian).
+  \item \textbf{GPT}: Protective MBR al settore 0, GPT Header (\texttt{EFI PART}) al settore 1, 128 partizioni nei settori 2--33, copia di backup negli ultimi 33 settori del disco.
+\end{itemize}
+
+\subsection{Confronto File Systems: FAT32 vs NTFS vs ext4 vs APFS}
+\begin{center}
+\begin{tabularx}{\textwidth}{l l l X}
+\toprule
+\textbf{FS} & \textbf{Struttura Chiave} & \textbf{Timestamp} & \textbf{Comportamento alla Cancellazione} \\
+\midrule
+FAT32 & FAT1/FAT2 + Dir Entry (32 B) & Local Time & Primo byte nome = \texttt{0xE5}; catena FAT azzerata (difficile recuperare frammentati). \\
+NTFS & \texttt{\$MFT} (record 1024 B, \texttt{FILE}) & UTC (\texttt{FILETIME}) & Flag \texttt{0x01->0x00}; \texttt{\$Bitmap} libero; \textbf{Data Runs intatti} (recupero frammentati possibile). \\
+ext4 & Superblock (1024 B) + Inode & UTC (Epoch 1970) & Puntatori blocchi azzerati nell'inode; \texttt{dtime} valorizzato; serve carving/journal. \\
+APFS & Container + CoW + Snapshots & UTC (1 ns, 1970) & Copy-on-Write; snapshot possono preservare stati precedenti dei file. \\
+\bottomrule
+\end{tabularx}
+\end{center}
+
+\subsection{NTFS Avanzato, Slack Space e RAID}
+\begin{itemize}
+  \item \textbf{\texttt{\$STANDARD\_INFORMATION} (\texttt{0x10}) vs \texttt{\$FILE\_NAME} (\texttt{0x30})}: \texttt{\$SI} \`e modificabile da tool di \textbf{timestomping}; \texttt{\$FN} \`e gestito solo dal kernel. Se \texttt{\$SI Created < \$FN Created}, sospettare manipolazione!
+  \item \textbf{Resident Files}: piccoli file ($\le 700$ byte) salvati direttamente dentro il record \texttt{\$MFT}; occupano \textbf{0 byte di file slack}.
+  \item \textbf{Alternate Data Streams (ADS)}: es. \texttt{file.exe:Zone.Identifier} (\texttt{ZoneId=3} indica download da Internet).
+  \item \textbf{RAID Reconstruction}: RAID 0 (tutti i dischi), RAID 1 (basta 1 disco), RAID 5 (tollera 1 disco mancante; servono ordine dischi, Stripe Size e schema parit\`a).
+\end{itemize}
+
+% ==============================================================================
+% DOMINIO 4
+% ==============================================================================
+\section{Dominio 4: Windows Artifacts, Registry, Email e Browser (20\%)}
+
+\subsection{Percorsi Chiave Windows Registry (Hive Offline)}
+\begin{center}
+\begin{tabularx}{\textwidth}{l l X}
+\toprule
+\textbf{Hive} & \textbf{Chiave / Percorso} & \textbf{Informazione Forense} \\
+\midrule
+\texttt{SYSTEM} & \texttt{Select\textbackslash Current} & Indica il ControlSet attivo (\texttt{ControlSet001}/\texttt{002}). \\
+\texttt{SYSTEM} & \texttt{ControlSet00X\textbackslash Control\textbackslash TimeZoneInformation} & Fuso orario di sistema (\texttt{ActiveTimeBias}). \\
+\texttt{SYSTEM} & \texttt{ControlSet00X\textbackslash Enum\textbackslash USBSTOR} & Vendor, Product e Serial Number dispositivi USB. \\
+\texttt{SYSTEM} & \texttt{MountedDevices} & Mapping lettera unit\`a / Volume GUID / seriale USB. \\
+\texttt{SOFTWARE} & \texttt{Microsoft\textbackslash Windows NT\textbackslash CurrentVersion\textbackslash ProfileList} & Corrispondenza tra SID e profilo utente. \\
+\texttt{SAM} & \texttt{SAM\textbackslash Domains\textbackslash Account\textbackslash Users} & Utenti locali, RID (500=Admin, 1000+=utenti), Last Login. \\
+\texttt{NTUSER.DAT} & \texttt{...\textbackslash Explorer\textbackslash UserAssist\textbackslash ...\textbackslash Count} & Programmi lanciati via GUI, codificati in \textbf{ROT13}. \\
+\texttt{UsrClass.dat} & \texttt{Local Settings\textbackslash Software\textbackslash ...\textbackslash BagMRU} & \textbf{ShellBags}: cartelle esplorate (anche USB/cancellate). \\
+\bottomrule
+\end{tabularx}
+\end{center}
+
+\subsection{Altri Artefatti Windows, Email e Browser}
+\begin{itemize}
+  \item \textbf{Recycle Bin (\texttt{\$Recycle.Bin\textbackslash <SID>\textbackslash})}: \texttt{\$I<rand>} = metadati (dimensione, timestamp eliminazione UTC, percorso originale UTF-16LE); \texttt{\$R<rand>} = contenuto reale. \texttt{Shift+Canc} bypassa il Cestino.
+  \item \textbf{LNK Files (\texttt{4C 00 00 00})}: contengono timestamp target, Volume Serial Number, percorso locale/UNC, NetBIOS MachineID e MAC address.
+  \item \textbf{Event Logs (\texttt{.evtx}, header \texttt{ElfFile})}: \texttt{4624}/\texttt{4625} (Logon ok/fail; Type 2=Interactive, 3=Network, 10=RDP), \texttt{4688} (Process creation), \texttt{1102} (Audit log cleared).
+  \item \textbf{Email}: Outlook \texttt{.pst}/\texttt{.ost} (header \texttt{!BDN}); leggere sempre gli header \texttt{Received:} \textbf{dal basso verso l'alto} verificando SPF/DKIM/DMARC.
+  \item \textbf{Browser SQLite}: Chrome/Edge (\texttt{History}) = microsecondi dal \textbf{1601} UTC (WebKit); Firefox (\texttt{places.sqlite}) = microsecondi dal \textbf{1970} UTC (PRTime); Safari (\texttt{History.db}) = secondi dal \textbf{2001} UTC. Analizzare sempre i file companion \texttt{-wal} e \texttt{-shm}.
+  \item \textbf{EnScript}: linguaggio orientato agli oggetti simile a C++/Java per automazione forense e bookmarking massivo (\texttt{.EnPack}).
+\end{itemize}
+
+% ==============================================================================
+% DOMINIO 5
+% ==============================================================================
+\section{Dominio 5: Bookmarking, Reporting e Preparazione Fase I \& II (15\%)}
+
+\begin{itemize}
+  \item \textbf{Tipi di Bookmark}: \emph{Notable/Entry Bookmark} (interi file/cartelle), \emph{Highlighted/Swept Data Bookmark} (byte selezionati in Hex/Text con decodifica Data Type), \emph{Folder Bookmark} (organizzazione per quesito), \emph{Notes Bookmark} (correlazioni esaminatore).
+  \item \textbf{Report Fase II EnCE (Passing Score 85\%, 60 giorni)}: deve includere Executive Summary, Chain of Custody, verifica hash (\texttt{Acquisition == Verification}), metodologia e versione tool, Time Zone applicata, System Info/Utenti, Findings dettagliati (percorso, hash, timestamp UTC/Local, bookmark) e Timeline consolidata.
+  \item \textbf{Imparzialit\`a}: mai esprimere giudizi legali di colpevolezza; riportare esclusivamente fatti tecnici verificabili e ripetibili (\emph{dual-tool verification} sui reperti critici).
+\end{itemize}
+
+% ==============================================================================
+% CHEAT SHEET & CHECKLIST
+% ==============================================================================
+\section{Cheat Sheet Magic Bytes, Comandi CLI e Checklist Pre-Esame}
+
+\subsection{Magic Bytes Essenziali da Memorizzare}
+\begin{center}
+\begin{tabularx}{\textwidth}{l l l X}
+\toprule
+\textbf{Tipo File} & \textbf{Header (Hex)} & \textbf{Footer (Hex)} & \textbf{Note} \\
+\midrule
+EnCase EWF & \texttt{45 56 46 09 0D 0A FF 00} & -- & Firma \texttt{EVF} file \texttt{.E01} \\
+JPEG & \texttt{FF D8 FF E0} / \texttt{E1} & \texttt{FF D9} & Immagini + EXIF \\
+PNG & \texttt{89 50 4E 47 0D 0A 1A 0A} & \texttt{49 45 4E 44 AE 42 60 82} & Footer \texttt{IEND} \\
+PDF & \texttt{25 50 44 46 2D} & \texttt{25 25 45 4F 46} & \texttt{\%PDF-} \dots \texttt{\%\%EOF} \\
+ZIP / DOCX & \texttt{50 4B 03 04} & \texttt{50 4B 05 06} & Compound OOXML/ZIP \\
+OLE2 Office & \texttt{D0 CF 11 E0 A1 B1 1A E1} & Variabile & \texttt{.doc}, \texttt{.xls}, \texttt{.msg}, JumpList \\
+PE Executable & \texttt{4D 5A} (\texttt{MZ}) & -- & \texttt{.exe}, \texttt{.dll} \\
+NTFS MFT & \texttt{46 49 4C 45} (\texttt{FILE}) & -- & Record 1024 byte \\
+Registry Hive & \texttt{72 65 67 66} (\texttt{regf}) & -- & \texttt{SYSTEM}, \texttt{SAM}, \texttt{NTUSER.DAT} \\
+LNK Shortcut & \texttt{4C 00 00 00 01 14 02 00} & -- & Windows Shortcut \\
+SQLite 3 & \texttt{53 51 4C 69 74 65 20 66} & -- & \texttt{SQLite format 3} \\
+Outlook PST & \texttt{21 42 44 4E} (\texttt{!BDN}) & -- & Archivio \texttt{.pst}/\texttt{.ost} \\
+\bottomrule
+\end{tabularx}
+\end{center}
+
+\subsection{Comandi CLI Utili per Lab e Dual-Tool Verification}
+\begin{itemize}
+  \item \texttt{ewfacquire -f encase6 -c fast -S 2GiB -g 1 -d sha1 -t out /dev/sdX} -- Acquisizione \texttt{.E01}.
+  \item \texttt{ewfinfo out.E01} / \texttt{ewfverify -d sha1 out.E01} -- Metadati e verifica integrit\`a CRC/Hash.
+  \item \texttt{mmls out.E01} / \texttt{fsstat -o 2048 out.E01} -- Partizioni MBR/GPT e dettagli NTFS/FAT.
+  \item \texttt{fls -r -p -o 2048 out.E01} / \texttt{istat -o 2048 out.E01 42} -- Lista file e ispezione record MFT.
+  \item \texttt{sqlite3 History "SELECT datetime(visit\_time/1000000-11644473600,'unixepoch'), url ..."} -- Chrome UTC.
+\end{itemize}
+
+\subsection{Checklist Pre-Esame (Fase I e Fase II)}
+\begin{enumerate}
+  \item \textbf{Fase I (180 domande / 120 min)}: ritmo medio 40 sec/domanda; applicare la tecnica dei 2 passaggi e non lasciare risposte vuote.
+  \item \textbf{Little-Endian}: ripassare la lettura di Starting LBA da MBR (\texttt{00 08 00 00} = 2048).
+  \item \textbf{EnCase Specifics}: ricordare \texttt{\#} in GREP, 64 settori/chunk CRC, \texttt{Alias} vs \texttt{Bad}, \texttt{Known} vs \texttt{Notable}, \texttt{Ex01}/\texttt{Lx01} per AES-256.
+  \item \textbf{Fase II (60 giorni)}: verificare subito gli hash, impostare la Time Zone dal Registry, abilitare \emph{Expand Compound Files}, verificare \texttt{Alias}, \texttt{\$Recycle.Bin}, \texttt{USBSTOR}, \texttt{UserAssist} e consegnare con 48 ore di anticipo.
+\end{enumerate}
+
+\end{document}

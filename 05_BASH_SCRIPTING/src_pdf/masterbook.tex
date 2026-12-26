@@ -1,0 +1,159 @@
+\documentclass[11pt,a4paper]{report}
+
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage{lmodern}
+\usepackage[margin=2.2cm, headheight=15pt]{geometry}
+\usepackage{xcolor}
+\usepackage[most]{tcolorbox}
+\usepackage{listings}
+\usepackage{fancyhdr}
+\usepackage{hyperref}
+\usepackage{array}
+
+\definecolor{bashgreen}{HTML}{15803D}
+\definecolor{bashcyan}{HTML}{0284C7}
+\definecolor{darkblue}{HTML}{0F172A}
+\definecolor{slate}{HTML}{334155}
+\definecolor{lightbg}{HTML}{F8FAFC}
+\definecolor{warnorange}{HTML}{D97706}
+\definecolor{warnbg}{HTML}{FFFBEB}
+\definecolor{dangerred}{HTML}{DC2626}
+\definecolor{dangerbg}{HTML}{FEF2F2}
+
+\hypersetup{
+    colorlinks=true, linkcolor=bashgreen, urlcolor=bashcyan,
+    pdftitle={Bash Scripting per System Administrator - Masterbook}
+}
+
+\pagestyle{fancy}
+\fancyhf{}
+\fancyhead[L]{\textcolor{slate}{\small\textbf{Bash Scripting \& Text Processing Masterbook}}}
+\fancyhead[R]{\textcolor{slate}{\small\nouppercase{\leftmark}}}
+\fancyfoot[C]{\textcolor{slate}{\small Pagina \thepage}}
+\renewcommand{\headrulewidth}{0.4pt}
+
+\newtcolorbox{sysbox}[1]{
+    colback=lightbg, colframe=bashgreen, fonttitle=\bfseries,
+    title={Regola del System Administrator: #1}, arc=3pt, boxrule=0.8pt
+}
+\newtcolorbox{warnbox}[1]{
+    colback=warnbg, colframe=warnorange, fonttitle=\bfseries,
+    title={Trappola Classica in Produzione: #1}, arc=3pt, boxrule=0.8pt
+}
+
+\lstset{
+    backgroundcolor=\color{lightbg}, basicstyle=\ttfamily\small\color{darkblue},
+    breaklines=true, frame=single, rulecolor=\color{bashgreen!40},
+    keywordstyle=\bfseries\color{bashgreen}, commentstyle=\itshape\color{slate!80},
+    showstringspaces=false, tabsize=2
+}
+
+\setlength{\parskip}{0.55em}
+\setlength{\parindent}{0pt}
+
+\begin{document}
+
+\begin{titlepage}
+    \pagecolor{darkblue}
+    \color{white}
+    \vspace*{2.0cm}
+    \begin{center}
+        {\large\texttt{MANUALE DI AUTOMAZIONE \& SCRIPTING DIFENSIVO}}\\[0.6cm]
+        \rule{\textwidth}{1.5pt}\\[0.8cm]
+        {\Huge\bfseries BASH SCRIPTING\\[0.3cm] PER SYSTEM ADMINISTRATOR}\\[0.6cm]
+        {\Large\textcolor{bashcyan}{Quoting, Parameter Expansion, File Descriptors, Strict Mode,\\trap, awk, sed, jq, flock \& Pattern di Produzione}}\\[0.8cm]
+        \rule{\textwidth}{1.5pt}\\[2.0cm]
+
+        \begin{tcolorbox}[colback=slate!40!black, colframe=bashcyan, width=0.92\textwidth, arc=4pt]
+            \color{white}\small
+            \textbf{Contenuto del Manuale:}
+            \begin{itemize}
+                \item \textbf{Cap. 1}: Quoting (\texttt{"..."} vs \texttt{'...'}), Parameter Expansion (\texttt{\$\{VAR...\}}) e Array Associativi.
+                \item \textbf{Cap. 2}: File Descriptors (\texttt{0/1/2}), Redirections, Process Substitution \texttt{<(cmd)} e Subshell Trap.
+                \item \textbf{Cap. 3}: Controllo del Flusso (\texttt{[[ ... ]]}), Funzioni \texttt{local}, \texttt{getopts}, Strict Mode e \texttt{trap EXIT}.
+                \item \textbf{Cap. 4}: Text Processing ad Alte Prestazioni: \texttt{grep}, \texttt{sed}, \texttt{awk}, \texttt{jq} e \texttt{xargs -P}.
+                \item \textbf{Cap. 5}: Produzione: Mutua Esclusione Kernel con \texttt{flock}, Trappole di \texttt{cron} e \texttt{ShellCheck}.
+            \end{itemize}
+        \end{tcolorbox}
+    \end{center}
+\end{titlepage}
+\nopagecolor
+\color{black}
+
+\tableofcontents
+\newpage
+
+\chapter{Quoting, Parameter Expansion e Array}
+
+\begin{sysbox}{La Regola d'Oro del Quoting}
+Quota \textbf{sempre} le variabili con i doppi apici (\texttt{"\$var"}) per prevenire il \emph{Word Splitting} sugli spazi e l'espansione indesiderata dei caratteri wildcard (\texttt{*}). Usa gli apici singoli (\texttt{'...'}) per stringhe letterali pure (pattern \texttt{awk}, regex \texttt{grep}) e usa \texttt{\$(cmd)} al posto dei vecchi backtick.
+\end{sysbox}
+
+\section{Parameter Expansion Nativa (\texttt{\$\{VAR...\}}) senza Fork di Processi}
+\begin{center}
+\renewcommand{\arraystretch}{1.28}
+\begin{tabular}{|p{4.0cm}|p{11.0cm}|}
+\hline
+\textbf{Espressione} & \textbf{Comportamento} \\
+\hline
+\texttt{\$\{VAR:-default\}} & Restituisce \texttt{default} se \texttt{VAR} \`e vuota o non definita. \\
+\hline
+\texttt{\$\{VAR:?messaggio\}} & Stampa \texttt{messaggio} su \texttt{stderr} ed esce subito con errore se \texttt{VAR} manca (Fail-Fast!). \\
+\hline
+\texttt{\$\{FILE\#\#*/\}} & Estrae il nome del file rimuovendo il percorso (come \texttt{basename}, ma in microsecondi!). \\
+\hline
+\texttt{\$\{FILE\%/*\}} & Estrae la directory padre (come \texttt{dirname}). \\
+\hline
+\texttt{\$\{FILE\%.*\}} & Rimuove l'estensione del file (match pi\`u corto da destra). \\
+\hline
+\texttt{\$\{VAR,,\}} / \texttt{\$\{VAR\textasciicircum\textasciicircum\}} & Converte in tutto minuscolo / tutto MAIUSCOLO. \\
+\hline
+\end{tabular}
+\end{center}
+
+\chapter{File Descriptors, Redirections e Subshells}
+
+Ogni processo Linux apre 3 File Descriptors: \textbf{\texttt{0} (\texttt{stdin})}, \textbf{\texttt{1} (\texttt{stdout})} e \textbf{\texttt{2} (\texttt{stderr})}.
+\begin{warnbox}{Ordine delle Redirection e Trappola della Subshell nelle Pipe}
+\begin{itemize}
+    \item \texttt{cmd > out.log 2>\&1}: manda \textbf{entrambi} \texttt{stdout} e \texttt{stderr} in \texttt{out.log}. Invertire l'ordine (\texttt{2>\&1 > out.log}) lascia \texttt{stderr} sullo schermo!
+    \item \textbf{Subshell Trap}: In \texttt{cat file | while read line; do ((c++)); done}, il ciclo gira in una subshell figlia e la variabile \texttt{c} resta \texttt{0} fuori dal ciclo! Usa sempre la redirection diretta \texttt{while IFS= read -r line; do ... done < file} oppure Process Substitution \texttt{< <(cmd)}.
+\end{itemize}
+\end{warnbox}
+
+\chapter{Strict Mode (\texttt{set -euo pipefail}), \texttt{getopts} e \texttt{trap}}
+
+Ogni script di produzione deve iniziare con lo \textbf{Strict Mode} e registrare un gestore di pulizia su \texttt{EXIT}:
+\begin{lstlisting}[language=bash]
+#!/usr/bin/env bash
+set -euo pipefail   # -e: esci su errore | -u: errore su var vuote | pipefail: errore nelle pipe
+
+TMP_DIR=$(mktemp -d)
+cleanup() { rm -rf "$TMP_DIR"; }
+trap cleanup EXIT
+\end{lstlisting}
+
+\chapter{Text Processing: \texttt{grep}, \texttt{sed}, \texttt{awk}, \texttt{jq} e \texttt{xargs -P}}
+
+\begin{itemize}
+    \item \textbf{Top 10 IP da un log}: \texttt{awk '\{print \$1\}' access.log | sort | uniq -c | sort -nr | head -n 10}
+    \item \textbf{Media numerica su colonna 11}: \texttt{awk '\{s+=\$11; n++\} END \{printf "\%.2f ms\textbackslash n", s/n\}' access.log}
+    \item \textbf{GROUP BY in \texttt{awk}}: \texttt{awk '\{c[\$9]++\} END \{for (k in c) print k, c[k]\}' access.log}
+    \item \textbf{Pulizia config con \texttt{sed}}: \texttt{sed -E '/\textasciicircum\textbackslash s*(\$|\#)/d' /etc/ssh/sshd\_config}
+    \item \textbf{Filtrare JSON con \texttt{jq}}: \texttt{jq -r 'select(.level=="ERROR") | "\textbackslash(.service): \textbackslash(.msg)"' app.jsonl}
+    \item \textbf{Parallelismo multi-core}: \texttt{find /var/log -name "*.log" -print0 | xargs -0 -n 1 -P 4 gzip}
+\end{itemize}
+
+\chapter{Pattern di Produzione: \texttt{flock}, \texttt{cron} e \texttt{ShellCheck}}
+
+\begin{sysbox}{Mutua Esclusione Kernel con \texttt{flock} (Mai pi\`u Cron Sovrapposti!)}
+Apri un descrittore su un file di lock e chiedi un lock esclusivo non bloccante al kernel Linux:\\
+\texttt{exec 200>/tmp/job.lock}\\
+\texttt{flock -n 200 || \{ echo "Job gia' attivo!" >\&2; exit 0; \}}\\
+Anche se lo script viene ucciso con \texttt{kill -9}, il kernel chiude automaticamente FD 200 e rilascia il lock!
+\end{sysbox}
+
+In \texttt{cron}, imposta sempre esplicitamente il \texttt{PATH} in cima allo script, calcola \texttt{SCRIPT\_DIR} da \texttt{BASH\_SOURCE[0]} e valida sempre ogni script con \textbf{\texttt{shellcheck}}.
+
+\end{document}

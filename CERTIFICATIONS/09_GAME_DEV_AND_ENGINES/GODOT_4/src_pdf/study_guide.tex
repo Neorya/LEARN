@@ -1,0 +1,209 @@
+\documentclass[11pt,a4paper]{article}
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage{lmodern}
+\usepackage[margin=2.2cm]{geometry}
+\usepackage[table]{xcolor}
+\usepackage{tcolorbox}
+\usepackage{fancyhdr}
+\usepackage{hyperref}
+\usepackage{array}
+\usepackage{listings}
+
+\definecolor{godotblue}{HTML}{2C5F8A}
+\definecolor{godotaccent}{HTML}{478CBF}
+\definecolor{softbg}{HTML}{F2F6FA}
+\definecolor{codebg}{HTML}{F8F9FA}
+\definecolor{bordergray}{HTML}{D0D7DE}
+
+\hypersetup{
+    colorlinks=true,
+    linkcolor=godotblue,
+    urlcolor=godotaccent,
+    pdftitle={Godot 4 Engine Mastery - Study Guide},
+    pdfauthor={Manuale Universitario e Professionale}
+}
+
+\pagestyle{fancy}
+\fancyhf{}
+\fancyhead[L]{\small\textcolor{godotblue}{\textbf{Godot 4 Engine Mastery}}}
+\fancyhead[R]{\small\textcolor{gray}{Study Guide Completa}}
+\fancyfoot[C]{\small\thepage}
+\renewcommand{\headrulewidth}{0.4pt}
+
+\tcbset{
+    colback=softbg,
+    colframe=godotblue,
+    fonttitle=\bfseries,
+    arc=3pt,
+    boxrule=0.8pt
+}
+
+\lstset{
+    backgroundcolor=\color{codebg},
+    frame=single,
+    rulecolor=\color{bordergray},
+    basicstyle=\ttfamily\small,
+    breaklines=true,
+    keywordstyle=\color{godotblue}\bfseries,
+    commentstyle=\color{gray}\itshape,
+    stringstyle=\color{godotaccent},
+    showstringspaces=false
+}
+
+\title{\vspace{-1cm}\textbf{\Huge Godot 4 Engine Mastery}\\[0.4cm]
+\large\textcolor{godotaccent}{Manuale di Riferimento Rapido — Architettura, GDScript 2.0/C\#, Fisica, Shader e Multiplayer}}
+\author{Percorso Certificativo Game Dev \& Engines}
+\date{Edizione 2026 (Godot 4.3+ / 4.4)}
+
+\begin{document}
+\maketitle
+\thispagestyle{empty}
+
+\begin{tcolorbox}[title=Obiettivo di questa Study Guide]
+Questa guida sintetizza l'architettura completa di \textbf{Godot 4}: paradigma Scene Tree \& Composizione, Signals (\textit{Call Down, Signal Up}), Custom Resources, GDScript 2.0 strettamente tipizzato e C\# (.NET 8), Fisica 2D/3D con \texttt{CharacterBody} e \texttt{TileMapLayer}, \texttt{AnimationTree}, Godot Shading Language, ottimizzazione GPU/CPU e High-Level Multiplayer autorevole.
+\end{tcolorbox}
+
+\tableofcontents
+\newpage
+
+\section{Architettura: Scene Tree, Nodes, Signals e Resources}
+
+\subsection{Composizione e Lifecycle dei Nodi}
+In Godot ogni elemento e una \textbf{Scena} (\texttt{.tscn}) composta da un sotto-albero di \textbf{Nodi}. L'ordine delle callback di ciclo di vita e rigoroso:
+\begin{enumerate}
+    \item \texttt{\_init()}: Costruttore in memoria (i figli non esistono ancora).
+    \item \texttt{\_enter\_tree()}: Chiamato \textbf{dall'alto verso il basso} (Padre $\rightarrow$ Figli).
+    \item \texttt{\_ready()}: Chiamato \textbf{dal basso verso l'alto} (prima tutti i Figli, poi il Padre).
+    \item \texttt{\_process(delta)}: Ad ogni frame di rendering (frequenza variabile).
+    \item \texttt{\_physics\_process(delta)}: A timestep fisso (default 60 Hz). Obbligatorio per la fisica.
+    \item \texttt{queue\_free()}: Distruzione sicura pianificata alla fine del frame corrente.
+\end{enumerate}
+
+\subsection{Call Down, Signal Up e Custom Resources}
+\begin{itemize}
+    \item \textbf{Call Down:} Il padre chiama metodi sui figli (usando \texttt{\%UniqueName} o \texttt{@export}).
+    \item \textbf{Signal Up:} Il figlio emette segnali tipizzati (\texttt{signal died}) senza mai dipendere da \texttt{get\_parent()}. Per comunicazioni trasversali (es. Player $\rightarrow$ HUD) si usa un \textbf{Event Bus Autoload}.
+    \item \textbf{Custom \texttt{Resource} (\texttt{.tres}):} Contenitori di dati condivisi in memoria (\textit{Flyweight Pattern}). Non mutare a runtime una risorsa condivisa senza copiarne lo stato o attivare \texttt{resource\_local\_to\_scene}.
+\end{itemize}
+
+\section{GDScript 2.0 Tipizzato, C\# (.NET 8) e Design Pattern}
+
+\subsection{Static Typing, Callable e State Machine a Nodi}
+La tipizzazione statica in GDScript 2.0 accelera la VM del 20--50\% e cattura bug a compile-time. Per evitare script monolitici (\textit{God Node}), si usa una \textbf{Finite State Machine basata su Nodi} (\texttt{StateMachine} con figli \texttt{Idle}, \texttt{Run}, \texttt{Jump}, \texttt{Fall}).
+
+\begin{lstlisting}[caption=GDScript 2.0 Tipizzato - HealthComponent]
+class_name HealthComponent
+extends Node
+
+signal health_changed(current_hp: int, max_hp: int)
+signal died
+
+@export var max_hp: int = 100
+var current_hp: int
+
+func _ready() -> void:
+    current_hp = max_hp
+
+func take_damage(amount: int) -> void:
+    if amount <= 0 or current_hp <= 0:
+        return
+    current_hp = maxi(current_hp - amount, 0)
+    health_changed.emit(current_hp, max_hp)
+    if current_hp == 0:
+        died.emit()
+\end{lstlisting}
+
+\subsection{C\# (.NET 8) e Salvataggi Sicuri}
+\begin{itemize}
+    \item \textbf{C\# (.NET 8):} Ideale per algoritmi CPU-bound (generazione procedurale, simulazioni dense). Evitare allocazioni LINQ in \texttt{\_Process()} per prevenire GC spikes.
+    \item \textbf{Sicurezza Salvataggi:} Salvare sempre in \texttt{user://} usando \textbf{JSON} o \texttt{ConfigFile}. Non caricare mai file \texttt{.tres} non fidati con \texttt{ResourceLoader}, poiche possono incorporare script arbitrari (RCE).
+\end{itemize}
+
+\section{Fisica 2D/3D, CharacterBody e TileMapLayer}
+
+\subsection{Collision Layers vs Masks e Tipi di Body}
+\begin{itemize}
+    \item \texttt{collision\_layer}: Dove \textbf{esiste} l'oggetto (bitmask 32-bit).
+    \item \texttt{collision\_mask}: Quali layer l'oggetto \textbf{rileva}.
+    \item \textbf{Regola critica:} Non modificare mai \texttt{scale} su \texttt{CollisionShape2D/3D} o \texttt{PhysicsBody} (usare sempre \texttt{scale = (1, 1)} e ridimensionare la \texttt{shape}).
+\end{itemize}
+
+\begin{center}
+\renewcommand{\arraystretch}{1.2}
+\begin{tabular}{|>{\bfseries}p{3.8cm}|p{10.2cm}|}
+\hline
+\rowcolor{godotblue}\textcolor{white}{Nodo Fisico} & \textcolor{white}{\textbf{Ruolo e Utilizzo Ottimale}} \\
+\hline
+StaticBody2D/3D & Geometria statica immobile (muri, pavimenti, terreno). \\
+\hline
+AnimatableBody2D/3D & Piattaforme mobili (\texttt{sync\_to\_physics = true}); trascina i CharacterBody. \\
+\hline
+RigidBody2D/3D & Corpi guidati da forze/impulsi; mai manipolare \texttt{position} direttamente. \\
+\hline
+CharacterBody2D/3D & Controllo preciso via \texttt{velocity} e \texttt{move\_and\_slide()} in \texttt{\_physics\_process}. \\
+\hline
+Area2D/3D & Volumi trigger non bloccanti (hitbox, hurtbox, pickup, sensori). \\
+\hline
+\end{tabular}
+\end{center}
+
+\subsection{TileMapLayer (Godot 4.3+)}
+Il nodo \texttt{TileMapLayer} sostituisce il deprecato \texttt{TileMap}: ogni layer e un nodo indipendente nel Scene Tree (con propri \texttt{Z-Index}, \texttt{Y-Sort} e shader) che condivide un unico \texttt{TileSet} dotato di Physics Layers, Terrains (autotiling) e Custom Data Layers interrogabili via \texttt{get\_cell\_tile\_data(cell).get\_custom\_data("...")}.
+
+\section{AnimationTree, UI, Godot Shading Language e Rendering}
+
+\subsection{AnimationTree e UI Responsive}
+\begin{itemize}
+    \item \texttt{AnimationTree} separa le clip (\texttt{AnimationPlayer}) dal grafo di stati (\texttt{AnimationNodeStateMachine}, \texttt{BlendSpace2D}, \texttt{OneShot}). Non animare mai la \texttt{position} della radice fisica \texttt{CharacterBody}.
+    \item L'UI basata su \texttt{Control} usa \textbf{Anchors}, \textbf{Containers} (\texttt{VBox}, \texttt{HBox}, \texttt{MarginContainer}) e \texttt{CanvasLayer} per isolare l'HUD dalla camera.
+\end{itemize}
+
+\subsection{Godot Shading Language (2D/3D) e Renderer}
+\begin{lstlisting}[caption=Shader 2D Hit Flash con instance uniform (zero duplicazione materiale)]
+shader_type canvas_item;
+uniform vec4 flash_color : source_color = vec4(1.0, 1.0, 1.0, 1.0);
+instance uniform float flash_amount : hint_range(0.0, 1.0) = 0.0;
+
+void fragment() {
+    vec4 tex = texture(TEXTURE, UV);
+    COLOR = vec4(mix(tex.rgb, flash_color.rgb, flash_amount), tex.a);
+}
+\end{lstlisting}
+
+\begin{itemize}
+    \item \textbf{Forward+ (Vulkan/D3D12/Metal):} Desktop/Console 3D avanzato (SDFGI, Volumetric Fog, Compute Shaders).
+    \item \textbf{Mobile (Vulkan/D3D12/Metal):} Mobile, VR Standalone e GPU integrate.
+    \item \textbf{Compatibility (OpenGL ES 3.0 / WebGL 2):} Hardware datato ed \textbf{Export Web HTML5}.
+\end{itemize}
+
+\section{Ottimizzazione, Profiling e High-Level Multiplayer}
+
+\subsection{Frame Budget (16.67 ms a 60 FPS) e Ottimizzazione}
+\begin{itemize}
+    \item \textbf{Strumenti:} Debugger $\rightarrow$ Monitors (\textit{Draw Calls}, \textit{Orphan Nodes}), CPU Profiler e Visual Profiler GPU.
+    \item \textbf{GPU:} \texttt{MultiMeshInstance3D} (migliaia di istanze in 1 draw call), Mesh LOD, \texttt{OccluderInstance3D} e \texttt{VisibleOnScreenEnabler}.
+    \item \textbf{CPU \& Threading:} \texttt{ResourceLoader.load\_threaded\_request()} per caricamenti asincroni senza freeze; \texttt{WorkerThreadPool} + \texttt{call\_deferred()} per interagire in sicurezza con il Scene Tree.
+\end{itemize}
+
+\subsection{High-Level Multiplayer API (Server-Authoritative)}
+\begin{tcolorbox}[title=Architettura Multiplayer Godot 4]
+\begin{itemize}
+    \item \textbf{Trasporto:} \texttt{ENetMultiplayerPeer} (UDP bassa latenza, Server = Peer ID \texttt{1}) o \texttt{WebSocketMultiplayerPeer} (Web).
+    \item \textbf{\texttt{MultiplayerSpawner}:} Replica automaticamente spawn/despawn dal Server ai Client (incluso \textit{late join}).
+    \item \textbf{\texttt{MultiplayerSynchronizer}:} Sincronizza proprieta dal nodo autorevole (\texttt{Always} per posizioni, \texttt{On Change} per HP/stati). L'autorita va sempre impostata in \textbf{\texttt{\_enter\_tree()}}!
+    \item \textbf{\texttt{@rpc} Sicure:} Validare sempre \texttt{multiplayer.is\_server()} e \texttt{multiplayer.get\_remote\_sender\_id()} contro spoofing e cheat.
+\end{itemize}
+\end{tcolorbox}
+
+\begin{lstlisting}[caption=RPC Client-to-Server con validazione anti-spoofing]
+@rpc("any_peer", "call_local", "reliable")
+func request_fire(aim_dir: Vector2) -> void:
+    if not multiplayer.is_server():
+        return
+    if multiplayer.get_remote_sender_id() != get_multiplayer_authority():
+        return
+    _spawn_server_projectile(aim_dir.normalized())
+\end{lstlisting}
+
+\end{document}

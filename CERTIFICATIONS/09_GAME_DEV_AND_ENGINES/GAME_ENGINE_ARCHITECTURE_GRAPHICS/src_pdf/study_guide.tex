@@ -1,0 +1,228 @@
+\documentclass[11pt,a4paper]{article}
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage{lmodern}
+\usepackage[margin=2.1cm]{geometry}
+\usepackage{amsmath,amssymb}
+\usepackage{xcolor}
+\usepackage{tcolorbox}
+\usepackage{fancyhdr}
+\usepackage{array}
+\usepackage{listings}
+\usepackage{hyperref}
+
+\definecolor{PrimaryBlue}{HTML}{1B365D}
+\definecolor{AccentTeal}{HTML}{0E7490}
+\definecolor{CodeBg}{HTML}{F4F6F8}
+\definecolor{BoxBg}{HTML}{EEF4FA}
+\definecolor{WarnBg}{HTML}{FFF4E5}
+\definecolor{WarnBorder}{HTML}{D97706}
+
+\hypersetup{
+    colorlinks=true,
+    linkcolor=PrimaryBlue,
+    urlcolor=AccentTeal,
+    pdftitle={Game Engine Architecture, Matematica 3D \& Graphics Programming - Study Guide}
+}
+
+\pagestyle{fancy}
+\fancyhf{}
+\fancyhead[L]{\small\textcolor{PrimaryBlue}{\textbf{Game Engine Architecture \& Graphics Programming}}}
+\fancyhead[R]{\small\textcolor{gray}{Study Guide Universitario / Senior}}
+\fancyfoot[C]{\small\thepage}
+\renewcommand{\headrulewidth}{0.4pt}
+
+\lstset{
+    backgroundcolor=\color{CodeBg},
+    basicstyle=\ttfamily\footnotesize,
+    breaklines=true,
+    frame=single,
+    rulecolor=\color{gray!40},
+    keywordstyle=\color{PrimaryBlue}\bfseries,
+    commentstyle=\color{AccentTeal}\itshape,
+    stringstyle=\color{red!60!black},
+    tabsize=4,
+    showstringspaces=false
+}
+
+\newtcolorbox{keybox}[1]{
+    colback=BoxBg,
+    colframe=PrimaryBlue,
+    fonttitle=\bfseries,
+    title=#1
+}
+
+\newtcolorbox{warnbox}[1]{
+    colback=WarnBg,
+    colframe=WarnBorder,
+    fonttitle=\bfseries,
+    title=#1
+}
+
+\begin{document}
+
+\begin{titlepage}
+    \centering
+    \vspace*{2.2cm}
+    {\color{PrimaryBlue}\rule{\linewidth}{2pt}}\\[0.6cm]
+    {\Huge\bfseries\color{PrimaryBlue} Game Engine Architecture,\\[0.25cm] Matematica 3D \& Graphics Programming}\\[0.5cm]
+    {\Large\color{AccentTeal} Compendio Universitario \& Guida Senior System Design}\\[0.4cm]
+    {\color{PrimaryBlue}\rule{\linewidth}{2pt}}\\[1.5cm]
+
+    \begin{tcolorbox}[colback=BoxBg,colframe=PrimaryBlue,width=0.88\linewidth]
+        \textbf{Ambiti Coperti:}
+        \begin{itemize}
+            \item Matematica 3D: Vettori (Dot/Cross), Matrici MVP, Reverse-Z, Quaternioni, Gimbal Lock, Lerp/Nlerp/Slerp
+            \item Architettura Engine: Fixed Timestep + Accumulator, Data-Oriented Design (AoS vs SoA), Archetype vs Sparse-Set ECS, Custom Memory Allocators
+            \item Pipeline Grafica GPU: OpenGL vs Vulkan vs DirectX 12, Shaders GLSL/HLSL, PBR Metallic-Roughness (Cook-Torrance GGX), Shadow Mapping \& CSM
+            \item Fisica \& Collision Detection: Semi-Implicit Euler, AABB, OBB, SAT (15 assi), GJK/EPA, Quadtree, Octree, BVH con SAH
+            \item Pathfinding \& AI Spaziale: A*, NavMesh (Recast/Detour), Funnel Algorithm, ORCA, Work-Stealing Job System
+        \end{itemize}
+    \end{tcolorbox}
+
+    \vfill
+    {\large Edizione Tecnica Completa -- Budget Real-Time 16.67 ms @ 60 FPS}
+\end{titlepage}
+
+\tableofcontents
+\newpage
+
+\section{Matematica 3D: Vettori, Matrici MVP \& Quaternioni}
+
+\subsection{Algebra Vettoriale: Dot \& Cross Product}
+Per due vettori $\mathbf{a}, \mathbf{b} \in \mathbb{R}^3$:
+\begin{align*}
+    \mathbf{a} \cdot \mathbf{b} &= a_x b_x + a_y b_y + a_z b_z = \|\mathbf{a}\|\,\|\mathbf{b}\|\cos\theta \\
+    \mathbf{a} \times \mathbf{b} &= (a_y b_z - a_z b_y,\; a_z b_x - a_x b_z,\; a_x b_y - a_y b_x)^T
+\end{align*}
+Il prodotto scalare governa il \textbf{Backface Culling}, la proiezione ortogonale e il modello diffuso di Lambert ($\max(0, \hat{\mathbf{N}}\cdot\hat{\mathbf{L}})$). Il prodotto vettoriale calcola le normali ai triangoli e costruisce basi ortonormali per la matrice View (\texttt{LookAt}).
+
+\subsection{Coordinate Omogenee, Matrici MVP e Reverse-Z}
+La pipeline trasforma i vertici attraverso cinque spazi:
+\begin{center}
+    \textbf{Object Space} $\xrightarrow{M}$ \textbf{World Space} $\xrightarrow{V}$ \textbf{View Space} $\xrightarrow{P}$ \textbf{Clip Space} $\xrightarrow{/w}$ \textbf{NDC} $\rightarrow$ \textbf{Screen Space}
+\end{center}
+La matrice Model si compone nell'ordine $M = T \cdot R \cdot S$. In presenza di scala non uniforme ($s_x \neq s_y$), le normali vanno trasformate con la \textbf{Normal Matrix}:
+\[
+    \mathbf{n}' = \text{normalize}\big((M_{3\times 3}^{-1})^T\,\mathbf{n}\big)
+\]
+
+\begin{keybox}{Reverse-Z con Depth Buffer Floating-Point (D32\_SFLOAT)}
+La profondità dopo la divisione prospettica varia come $1/z_{\text{view}}$. Mappando \texttt{near} $\to 1.0$ e \texttt{far} $\to 0.0$ (con confronto \texttt{GREATER}), la distribuzione logaritmica dell'esponente IEEE-754 vicino allo zero compensa la non-linearità prospettica ed elimina lo \textbf{Z-Fighting} su mondi aperti di decine di chilometri.
+\end{keybox}
+
+\subsection{Quaternioni, Gimbal Lock e Lerp / Nlerp / Slerp}
+Gli angoli di Eulero soffrono di \textbf{Gimbal Lock} (perdita di 1 grado di libertà quando l'asse intermedio ruota di $\pm 90^\circ$). Un quaternione unitario $\mathbf{q} = (\cos\frac{\theta}{2}, \hat{\mathbf{u}}\sin\frac{\theta}{2})$ occupa 16 byte, evita il Gimbal Lock e supporta composizione tramite prodotto di Hamilton.
+\begin{itemize}
+    \item \textbf{Nlerp}: veloce, commutativa, geodetica; ideale per skeletal animation ad alto volume (SIMD).
+    \item \textbf{Slerp}: velocità angolare costante su $S^3$:
+    \[
+        \text{Slerp}(\mathbf{q}_0, \mathbf{q}_1, t) = \frac{\sin((1-t)\Omega)}{\sin\Omega}\mathbf{q}_0 + \frac{\sin(t\Omega)}{\sin\Omega}\mathbf{q}_1, \quad \cos\Omega = \mathbf{q}_0 \cdot \mathbf{q}_1
+    \]
+\end{itemize}
+
+\begin{warnbox}{Double Cover nei Quaternioni}
+Poiché $\mathbf{q}$ e $-\mathbf{q}$ rappresentano la stessa rotazione 3D, prima di eseguire Slerp o Nlerp verificare sempre \texttt{if (dot(q0, q1) < 0) q1 = -q1;} per evitare l'arco lungo ($>180^\circ$).
+\end{warnbox}
+
+\section{Architettura Engine: Game Loop, DOD, ECS \& Allocators}
+
+\subsection{Fixed Timestep Game Loop con Accumulator}
+Per garantire determinismo fisico e stabilità numerica si disaccoppia il passo fisico fisso (\texttt{FIXED\_DT = 1/60 s}) dal frame rate variabile del renderer, interpolando lo stato visivo con $\alpha = \text{accumulator} / \text{FIXED\_DT}$. Il clamp \texttt{min(frameTime, 0.25)} previene la \textbf{Spiral of Death}.
+
+\begin{lstlisting}[language=C++, caption={Fixed Timestep Loop con protezione Spiral of Death}]
+constexpr double FIXED_DT = 1.0 / 60.0;
+double accumulator = 0.0;
+while (running) {
+    double frameTime = std::min(getDeltaTime(), 0.25);
+    accumulator += frameTime;
+    while (accumulator >= FIXED_DT) {
+        prevState = currState;
+        stepPhysics(currState, FIXED_DT);
+        accumulator -= FIXED_DT;
+    }
+    double alpha = accumulator / FIXED_DT;
+    render(interpolate(prevState, currState, alpha));
+}
+\end{lstlisting}
+
+\subsection{Data-Oriented Design (DOD), Cache Locality \& ECS}
+Una \textbf{Cache Line} misura 64 byte; un miss in RAM costa 300--400 cicli CPU contro 4 cicli in L1. Organizzare i dati caldi in \textbf{SoA (Structure of Arrays)} anziché AoS satura il prefetcher hardware e abilita istruzioni SIMD (AVX2). Nel multi-threading, isolare contatori per-thread con \texttt{alignas(64)} elimina il \textbf{False Sharing}.
+
+\begin{center}
+\renewcommand{\arraystretch}{1.25}
+\begin{tabular}{|>{\bfseries}p{3.4cm}|p{5.5cm}|p{5.5cm}|}
+\hline
+\textbf{Criterio} & \textbf{Archetype ECS (DOTS, Bevy, Flecs)} & \textbf{Sparse-Set ECS (EnTT)} \\
+\hline
+Iterazione query & Massima (chunk 16 KB SoA contigui) & Molto alta (1 indirection \texttt{sparse[e]}) \\
+\hline
+Add/Remove Comp. & Costoso (migrazione completa tra chunk) & $O(1)$ sul singolo pool (swap-and-pop) \\
+\hline
+Tag dinamici & Rischio frammentazione degli archetype & Naturale ed economico \\
+\hline
+\end{tabular}
+\end{center}
+
+\subsection{Custom Memory Allocators}
+Evitare \texttt{malloc}/\texttt{new} nel game loop previene stutter e frammentazione esterna:
+\begin{itemize}
+    \item \textbf{Linear / Arena Allocator}: bump pointer con \texttt{reset()} in $O(1)$; perfetto come \emph{Frame Allocator}.
+    \item \textbf{Stack Allocator}: rilascio LIFO tramite marker salvati; ideale per caricamento livelli annidati.
+    \item \textbf{Pool Allocator}: blocchi a taglia fissa con \emph{intrusive free-list} $O(1)$; ideale per proiettili, particelle e nodi BVH.
+\end{itemize}
+
+\section{Pipeline Grafica GPU, Shaders, PBR \& Shadow Mapping}
+
+\subsection{Hardware GPU e API Moderne (OpenGL vs Vulkan vs DX12)}
+Le GPU eseguono thread in gruppi SIMT (\textbf{Warp} da 32 su NVIDIA, \textbf{Wavefront} da 32/64 su AMD). Due insidie chiave: \textbf{Branch Divergence} (rami diversi nello stesso Warp serializzano l'esecuzione) e \textbf{Quad Overdraw} (blocchi $2\times 2$ per calcolare \texttt{dFdx}/\texttt{dFdy}). Inoltre \texttt{discard} disabilita \textbf{Early-Z}.
+
+Vulkan e DirectX 12 sostituiscono lo stato globale di OpenGL con \textbf{PSO immutabili} (pre-compilati offline per evitare Shader Stutter), registrazione parallela di \textbf{Command Buffers} e sincronizzazione esplicita gestita ad alto livello tramite \textbf{Render Graph}.
+
+\subsection{PBR Metallic-Roughness (BRDF di Cook-Torrance)}
+In spazio lineare (Albedo sRGB convertita in hardware), la BRDF combina diffusione Lambertiana e speculare a micro-faccette:
+\[
+    f_r = k_d\frac{\mathbf{c}_{\text{albedo}}}{\pi} + \frac{D_{\text{GGX}}(\mathbf{h})\,F_{\text{Schlick}}(\omega_o,\mathbf{h})\,G_{\text{Smith}}(\mathbf{n},\omega_i,\omega_o)}{4(\mathbf{n}\cdot\omega_o)(\mathbf{n}\cdot\omega_i)}
+\]
+con $\mathbf{F}_0 = \text{mix}(0.04, \mathbf{c}_{\text{albedo}}, \text{metallic})$ e $k_d = (1 - F)(1 - \text{metallic})$. L'output HDR viene compresso con \textbf{ACES Filmic Tone Mapping} prima dell'encoding sRGB.
+
+\subsection{Shadow Mapping \& Cascaded Shadow Maps (CSM)}
+Lo Shadow Mapping renderizza prima la profondità dalla luce e poi confronta \texttt{currentDepth} nel lighting pass:
+\begin{itemize}
+    \item \textbf{Shadow Acne}: mitigato con \emph{Slope-Scaled Depth Bias} e \emph{Normal Offset Bias}.
+    \item \textbf{Peter-Panning}: ridotto limitando il bias e usando Front-Face Culling nello shadow pass.
+    \item \textbf{CSM + Texel Snapping}: suddivide il frustum in 3--4 cascate allineate ai texel per eliminare lo shimmering durante il movimento della telecamera.
+\end{itemize}
+
+\section{Fisica, Collision Detection \& Spatial Partitioning}
+
+\subsection{Integrazione e Narrow Phase (AABB, OBB, SAT)}
+Lo standard per i corpi rigidi è \textbf{Semi-Implicit (Symplectic) Euler} ($\mathbf{v}_{n+1} = \mathbf{v}_n + \mathbf{a}_n\Delta t$, poi $\mathbf{x}_{n+1} = \mathbf{x}_n + \mathbf{v}_{n+1}\Delta t$). Per la Narrow Phase:
+\begin{itemize}
+    \item \textbf{AABB}: 6 confronti scalari, velocissimo ma non ruota con l'oggetto.
+    \item \textbf{OBB \& SAT (Separating Axis Theorem)}: due poliedri convessi sono separati sse esiste un asse su cui le proiezioni non si sovrappongono. Per due OBB 3D si testano al massimo \textbf{15 assi} (3 facce A + 3 facce B + 9 cross product $\mathbf{A}_i \times \mathbf{B}_j$, con guardia $\epsilon$ contro spigoli paralleli).
+    \item \textbf{GJK + EPA}: usati per convex hull arbitrari tramite Minkowski Difference.
+\end{itemize}
+
+\subsection{Spatial Partitioning: Quadtree, Octree e BVH (SAH)}
+Per ridurre la Broad Phase da $O(N^2)$ a $O(N\log N)$:
+\begin{itemize}
+    \item \textbf{Quadtree (2D) / Octree (3D)}: partizionamento dello spazio fisso; ottimi per terreni/statici.
+    \item \textbf{BVH (Bounding Volume Hierarchy)}: partizionamento degli oggetti in array flat cache-friendly costruito con \textbf{Surface Area Heuristic (SAH)}:
+    \[
+        C_{\text{split}} = C_{\text{trav}} + \frac{SA(B_L)}{SA(B_P)}N_L C_{\text{isect}} + \frac{SA(B_R)}{SA(B_P)}N_R C_{\text{isect}}
+    \]
+    È lo standard per Raycasting (Ray-AABB Slab Method), Frustum Culling e Broad Phase dinamica.
+\end{itemize}
+
+\section{Pathfinding A*, NavMesh \& Architetture Multi-Thread}
+
+\subsection{A* e Ottimizzazioni di Produzione}
+A* minimizza $f(n) = g(n) + h(n)$. Un'euristica \textbf{ammissibile} ($h \le h^*$) garantisce il percorso ottimo; \textbf{Weighted A*} ($w > 1$) scambia ottimalità stretta per velocità fino a 10x. In produzione si usano Binary/4-ary Min-Heap, \textbf{Generation Counter} per reset $O(1)$ senza \texttt{memset}, \textbf{Time-Slicing} e \textbf{HPA*}.
+
+\subsection{NavMesh, Funnel Algorithm, ORCA \& Job System}
+La \textbf{NavMesh} (Recast/Detour) decompone lo spazio calpestabile 3D in poligoni convessi. Dopo A* sul grafo dei poligoni (che produce un \emph{corridor} di portali), il \textbf{Simple Stupid Funnel Algorithm} calcola il percorso euclideo più breve in tempo lineare $O(P)$. L'evitamento locale tra agenti dinamici è affidato a \textbf{ORCA/RVO2}.
+
+Infine, l'intero motore scala su CPU multi-core tramite un \textbf{Work-Stealing Job System} (1 worker per core fisico, dipendenze via \emph{Atomic Counter} e cooperative helping durante le attese per evitare deadlock da thread-pool starvation).
+
+\end{document}

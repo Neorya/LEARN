@@ -1,0 +1,213 @@
+\documentclass[11pt,a4paper]{article}
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage[italian]{babel}
+\usepackage{lmodern}
+\usepackage[margin=2.2cm]{geometry}
+\usepackage{xcolor}
+\usepackage{hyperref}
+\usepackage{booktabs}
+\usepackage{tabularx}
+\usepackage{enumitem}
+\usepackage{tcolorbox}
+\usepackage{fancyhdr}
+\usepackage{titlesec}
+
+\definecolor{azuredark}{HTML}{003366}
+\definecolor{azureblue}{HTML}{0078D4}
+\definecolor{lightgray}{HTML}{F4F8FC}
+
+\hypersetup{
+    colorlinks=true,
+    linkcolor=azuredark,
+    urlcolor=azureblue,
+    pdftitle={Microsoft Certified: Azure Administrator Associate (AZ-104) - Study Guide},
+    pdfauthor={Guida d'Esame Completa}
+}
+
+\pagestyle{fancy}
+\fancyhf{}
+\fancyhead[L]{\small\textcolor{azuredark}{\textbf{Microsoft AZ-104} -- Study Guide}}
+\fancyhead[R]{\small\textcolor{gray}{Azure Administrator Associate}}
+\fancyfoot[C]{\small\thepage}
+\renewcommand{\headrulewidth}{0.5pt}
+
+\titleformat{\section}{\Large\bfseries\color{azuredark}}{\thesection}{0.8em}{}[\titlerule]
+\titleformat{\subsection}{\large\bfseries\color{azureblue}}{\thesubsection}{0.6em}{}
+
+\newtcolorbox{examtip}[1][Trappola d'Esame AZ-104]{
+    colback=lightgray,
+    colframe=azureblue,
+    fonttitle=\bfseries,
+    title=#1,
+    boxrule=0.8pt,
+    arc=3pt
+}
+
+\begin{document}
+
+\begin{titlepage}
+    \centering
+    \vspace*{2.2cm}
+    {\color{azureblue}\rule{\linewidth}{2.5pt}}\\[0.6cm]
+    {\Huge\bfseries\color{azuredark} Microsoft Certified:\\[0.2cm] Azure Administrator Associate (AZ-104)}\\[0.4cm]
+    {\Large\color{azuredark!75} Manuale Compatto di Ripasso, Matrici Decisionali e KQL}\\[0.5cm]
+    {\color{azureblue}\rule{\linewidth}{2.5pt}}\\[1.3cm]
+
+    \begin{tabularx}{0.92\linewidth}{lX}
+        \toprule
+        \textbf{Codice Esame} & AZ-104 (Associate -- Role-Based) \\
+        \textbf{Durata / Formato} & 100 minuti -- 40--60 domande (Open Book con Microsoft Learn) \\
+        \textbf{Passing Score} & 700 / 1000 (rinnovo gratuito annuale online) \\
+        \textbf{Dominio 1 (20--25\%)} & Manage Azure Identities and Governance \\
+        \textbf{Dominio 2 (15--20\%)} & Implement and Manage Storage \\
+        \textbf{Dominio 3 (20--25\%)} & Deploy and Manage Azure Compute Resources \\
+        \textbf{Dominio 4 (15--20\%)} & Implement and Manage Virtual Networking \\
+        \textbf{Dominio 5 (10--15\%)} & Monitor and Maintain Azure Resources \\
+        \bottomrule
+    \end{tabularx}
+    \vfill
+    {\small\color{gray} Corso Autosufficiente in Italiano -- Livello Manuale d'Esame}
+\end{titlepage}
+
+\tableofcontents
+\newpage
+
+\section{Entra ID, RBAC e Governance (20--25\%)}
+
+\begin{itemize}[noitemsep]
+    \item \textbf{Microsoft Entra ID}: Gruppi \textit{Security} (RBAC) vs \textit{Microsoft 365}. \textbf{Dynamic Groups} e \textbf{SSPR Password Writeback} richiedono licenza \textbf{Entra ID P1/P2}. \textbf{Administrative Units} delegano la gestione di un sottoinsieme di utenti.
+    \item \textbf{Gerarchia}: \texttt{Management Group} $\rightarrow$ \texttt{Subscription} $\rightarrow$ \texttt{Resource Group} $\rightarrow$ \texttt{Resource}. RBAC, Policy e Locks vengono ereditati; i \textbf{Tag NON vengono ereditati} automaticamente (usa Azure Policy \texttt{Inherit a tag...}).
+    \item \textbf{RBAC vs Policy vs Locks}:
+    \begin{itemize}[noitemsep]
+        \item \textbf{RBAC}: \textit{Owner} (tutto + delega accessi), \textit{Contributor} (tutto tranne delega accessi), \textit{Reader}, \textit{User Access Administrator}.
+        \item \textbf{Azure Policy}: Impone standard/compliance (es. Region consentite, SKU VM) \textbf{anche agli Owner} (effetti: \texttt{Deny}, \texttt{Audit}, \texttt{Modify}, \texttt{DeployIfNotExists}).
+        \item \textbf{Resource Locks}: \texttt{CanNotDelete} e \texttt{ReadOnly} (bloccano anche gli Owner; rimovibili solo da Owner o User Access Administrator).
+    \end{itemize}
+    \item \textbf{Managed Identities}: \textbf{System-Assigned} (1-a-1, ciclo di vita legato alla risorsa) vs \textbf{User-Assigned} (condivisibile tra più risorse). Eliminano segreti nel codice.
+\end{itemize}
+
+\section{Azure Storage (15--20\%)}
+
+\begin{table}[h!]
+\centering
+\small
+\begin{tabularx}{\linewidth}{lXX}
+\toprule
+\textbf{Ridondanza} & \textbf{Copie / Protezione} & \textbf{Lettura Secondaria} \\
+\midrule
+\textbf{LRS} & 3 copie in 1 Datacenter (1 AZ) & No \\
+\textbf{ZRS} & 3 copie su \textbf{3 Availability Zones} & No \\
+\textbf{GRS / RA-GRS} & 3 LRS Primaria + 3 asincrone Paired Region & No / \textbf{Sì} (\texttt{-secondary}) \\
+\textbf{GZRS / RA-GZRS} & 3 AZ Primaria + 3 LRS Paired Region & No / \textbf{Sì} (\texttt{-secondary}) \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\begin{itemize}[noitemsep]
+    \item \textbf{Blob Access Tiers}: \textit{Hot} (0g), \textit{Cool} (30g), \textit{Cold} (90g, online), \textbf{Archive} (180g, \textbf{offline} -- richiede \textbf{Rehydration}: Standard fino a 15h, High Priority < 1h per blob < 10 GB).
+    \item \textbf{Sicurezza Storage}: Preferisci \textbf{Entra ID RBAC} (\texttt{Storage Blob Data Reader/Contributor}). Tra i SAS, il più sicuro è \textbf{User Delegation SAS} (Entra ID). Per revocare un \textbf{Service SAS} senza rigenerare l'Account Key, legarlo a una \textbf{Stored Access Policy}.
+    \item \textbf{Azure Files \& File Sync}: SMB 3.0 (porta 445) / NFS 4.1 (Premium). \textbf{Azure File Sync} fa da cache locale su Windows Server on-prem con \textit{Cloud Tiering}. \textbf{AzCopy} per trasferimenti CLI veloci.
+\end{itemize}
+
+\section{Azure Compute: VM, App Service e Container (20--25\%)}
+
+\begin{itemize}[noitemsep]
+    \item \textbf{SLA VM}: Singola VM con Premium SSD = \textbf{99.9\%}; \textbf{Availability Set} ($\ge 2$ VM, Fault/Update Domains) = \textbf{99.95\%}; \textbf{Availability Zones} ($\ge 2$ VM) = \textbf{99.99\%}. Non si può spostare una VM esistente in un Availability Set/Zone senza ricrearla.
+    \item \textbf{VMSS}: Orchestrazione \textit{Flexible} (consigliata) o \textit{Uniform}; autoscaling orizzontale su metriche/schedule.
+    \item \textbf{ARM / Bicep}: Modalità \textbf{Incremental} (sicura, default) vs \textbf{Complete} (\textbf{elimina} risorse nel RG non presenti nel template!). Usa sempre \texttt{az deployment group what-if}.
+    \item \textbf{App Service Plans}: \textbf{Deployment Slots} (zero-downtime swap) richiedono almeno tier \textbf{Standard (S1)} (fino a 5 slot; Premium fino a 20). Custom domains richiedono record \texttt{CNAME/A} + \texttt{TXT} (\texttt{asuid}).
+    \item \textbf{Container}: \textbf{ACI} (singoli container serverless), \textbf{Azure Container Apps} (microservizi KEDA scale-to-zero), \textbf{AKS} (Kubernetes completo; usa \textbf{Azure CNI} per assegnare IP reali della VNet ai Pod; ruolo \texttt{AcrPull} per ACR).
+\end{itemize}
+
+\section{Virtual Networking e Load Balancing (15--20\%)}
+
+\begin{itemize}[noitemsep]
+    \item \textbf{Subnet Riservate (Nomi Esatti)}: \texttt{GatewaySubnet} (VPN/ER), \texttt{AzureBastionSubnet} (min \texttt{/26}), \texttt{AzureFirewallSubnet} (min \texttt{/26}). Ogni subnet riserva \textbf{5 IP}.
+    \item \textbf{VNet Peering}: Non accetta CIDR sovrapposti, bidirezionale, \textbf{non transitivo}. Per hub-and-spoke transitivo usa \textbf{Azure Firewall / NVA} (con \textbf{IP Forwarding}) + \textbf{UDR} (oppure \textit{Allow Gateway Transit} + \textit{Use Remote Gateways} per VPN/ER).
+    \item \textbf{NSG vs ASG}: NSG stateful (priorità 100--4096, Inbound: prima Subnet poi NIC; Outbound: prima NIC poi Subnet). ASG raggruppa NIC nella stessa VNet.
+    \item \textbf{Service vs Private Endpoint}: \textbf{Private Endpoint} assegna un \textbf{IP privato della VNet} al servizio PaaS (raggiungibile anche da on-prem via VPN/ER).
+    \item \textbf{Load Balancing}:
+    \begin{itemize}[noitemsep]
+        \item \textbf{Standard Load Balancer}: L4 TCP/UDP regionale, \textit{secure by default} (richiede NSG esplicito!).
+        \item \textbf{Application Gateway (v2)}: L7 HTTP/HTTPS regionale, path/host routing, SSL offloading, \textbf{WAF}.
+        \item \textbf{Azure Front Door}: L7 HTTP/HTTPS \textbf{globale} + CDN + WAF. \textbf{Traffic Manager}: DNS globale.
+    \end{itemize}
+    \item \textbf{Network Watcher}: \textbf{IP Flow Verify} (testa regole NSG), \textbf{Next Hop} (testa UDR/routing), \textbf{Effective security rules} sulla NIC.
+\end{itemize}
+
+\section{Azure Monitor, KQL, Backup e Site Recovery (10--15\%)}
+
+\begin{itemize}[noitemsep]
+    \item \textbf{Azure Monitor}: Metriche (93g) vs Log Analytics Workspace (KQL). Usa \textbf{Azure Monitor Agent (AMA)} + \textbf{Data Collection Rules (DCR)}. \textbf{Activity Log} (90g control plane) $\rightarrow$ Diagnostic Settings per retention lunga. \textbf{Action Groups} notificano/eseguono automazioni; \textbf{Alert Processing Rules} sopprimono alert in manutenzione.
+    \item \textbf{Azure Backup}: Il \textbf{Recovery Services Vault} deve essere nella \textbf{stessa Region} delle VM. La ridondanza (LRS/ZRS/GRS) va scelta \textbf{prima} di proteggere elementi. \textbf{Soft Delete} protegge i backup eliminati per $\ge 14$ giorni. Agente \textbf{MARS} solo per file/cartelle Windows on-prem.
+    \item \textbf{Azure Site Recovery (ASR)}: Replica continua DR (RPO secondi/minuti). Valida sempre con \textbf{Test Failover} in una VNet di test isolata senza impattare la produzione.
+\end{itemize}
+
+\begin{examtip}[Sintassi KQL Rapida per l'Esame]
+\texttt{Heartbeat | summarize LastHB = max(TimeGenerated) by Computer | where LastHB < ago(10m)}\\
+\texttt{Perf | where ObjectName == "Processor" | summarize AvgCPU = avg(CounterValue) by Computer, bin(TimeGenerated, 5m)}\\
+\texttt{AzureActivity | where ActivityStatusValue == "Failed" | summarize count() by OperationNameValue, Caller}
+\end{examtip}
+
+\newpage
+\section{Deep Dive Tecnico, Matrici Decisionali e Troubleshooting}
+
+\subsection{Ordine di Valutazione Autorizzazioni e Regole Custom RBAC}
+\begin{itemize}[noitemsep]
+    \item \textbf{Pipeline ARM}: (1) \textbf{Deny Assignments} $\rightarrow$ (2) \textbf{Azure RBAC} (Allow additivo) $\rightarrow$ (3) \textbf{Resource Locks} (\texttt{ReadOnly} / \texttt{CanNotDelete}) $\rightarrow$ (4) \textbf{Azure Policy} (\texttt{Append}/\texttt{Modify} $\rightarrow$ \texttt{Deny} $\rightarrow$ \texttt{Audit} $\rightarrow$ \texttt{DeployIfNotExists}).
+    \item \textbf{Custom RBAC Roles}: Max \textbf{5.000} per Tenant. Se il ruolo include \texttt{DataActions}, \texttt{AssignableScopes} \textbf{NON può} contenere un Management Group (solo Subscription, RG o risorsa).
+    \item \textbf{Control Plane vs Data Plane}: \texttt{Owner} e \texttt{Contributor} non concedono accesso Data Plane ai Blob via Entra ID (\texttt{403 AuthorizationPermissionMismatch}) $\rightarrow$ assegna \texttt{Storage Blob Data Reader/Contributor}.
+    \item \textbf{Policy Remediation}: \texttt{Modify} e \texttt{DeployIfNotExists} richiedono una \textbf{Managed Identity} con ruolo RBAC adeguato + un \textbf{Remediation Task} per correggere le risorse già esistenti.
+\end{itemize}
+
+\subsection{Matrice Decisionale Rapida (Quando Usare X vs Y)}
+\begin{table}[h!]
+\centering
+\small
+\begin{tabularx}{\linewidth}{lXX}
+\toprule
+\textbf{Scenario d'Esame} & \textbf{Soluzione Corretta} & \textbf{Trappola / Motivo} \\
+\midrule
+Accesso temporaneo Blob revocabile subito & \textbf{Service SAS + Stored Access Policy} (o User Delegation SAS) & SAS ad-hoc non revocabile senza rigenerare Account Key \\
+Accesso Storage/SQL da on-prem via VPN/ER & \textbf{Private Endpoint} + Private DNS Zone & Service Endpoint \textbf{non} è raggiungibile da on-prem \\
+Outbound VM dietro Standard Internal LB & \textbf{Azure NAT Gateway} (64.512 porte SNAT/IP) & Precedenza outbound: NAT GW $>$ LB Outbound $>$ PIP \\
+Pod AKS con IP reali della subnet VNet & \textbf{Azure CNI} & Formula IP: $(N+1) \times (1+\mathrm{maxPods}) + 5$ \\
+Routing HTTP path-based + SSL + WAF & \textbf{Application Gateway v2 + WAF} & Standard LB è solo Layer 4 TCP/UDP \\
+Failover globale HTTP/S + CDN + WAF & \textbf{Azure Front Door} & Traffic Manager è solo DNS (non proxy, non WAF) \\
+Silenzia alert in finestra di manutenzione & \textbf{Alert Processing Rule} (Suppress) & Non disabilitare manualmente le Alert Rules \\
+DR VM con RPO $<$ 5 min e validazione live & \textbf{Azure Site Recovery} + \textbf{Test Failover} & Azure Backup ha RPO tipico 24h \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\subsection{Playbook di Troubleshooting e Limiti Numerici d'Esame}
+\begin{table}[h!]
+\centering
+\small
+\begin{tabularx}{\linewidth}{lX}
+\toprule
+\textbf{Voce / Limite AZ-104} & \textbf{Valore Esatto / Azione Diagnostica} \\
+\midrule
+IP riservati per ogni subnet Azure & \textbf{5 IP} (\texttt{.0}, \texttt{.1}, \texttt{.2}, \texttt{.3}, broadcast) \\
+Subnet minime riservate & \texttt{AzureBastionSubnet} / \texttt{AzureFirewallSubnet}: min \textbf{/26} (59 IP); \texttt{GatewaySubnet}: cons. \textbf{/27} \\
+Early Deletion Blob Storage & Cool: \textbf{30g} \textbar{} Cold: \textbf{90g} \textbar{} Archive: \textbf{180g} (Rehydration: Std $\le$ 15h, High $<$ 1h per $<$ 10 GB) \\
+Max Stored Access Policies & \textbf{5} per container / file share \\
+App Service Deployment Slots & Free/Shared/Basic: \textbf{0} \textbar{} Standard: \textbf{5} \textbar{} Premium/Isolated: \textbf{20} (usa \textit{Slot Settings} sticky!) \\
+Retention Metrics / Activity Log & Metrics: \textbf{93 giorni} \textbar{} Activity Log: \textbf{90 giorni} (gratuito) \\
+Backup Soft Delete / Instant Restore & Soft Delete: $\ge$ \textbf{14 giorni} (max 180g) \textbar{} Instant Restore snapshot: \textbf{1--5 giorni} (default 2g) \\
+Troubleshooting Rete / Peering & \textbf{IP Flow Verify} (NSG) $\rightarrow$ \textbf{Next Hop} / \textbf{Effective Routes} (UDR + IP Forwarding su NVA) \\
+Troubleshooting Private Endpoint 403 & Verifica \texttt{nslookup}: se risolve IP pubblico manca \textbf{VNet Link} (o DNS Forwarder on-prem) su \texttt{privatelink.*} \\
+Troubleshooting Backup VM fallito & Verifica stessa Region del Vault, VM Agent attivo, assenza di Lock \textbf{ReadOnly} sul RG \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\begin{examtip}[Comandi Azure CLI Essenziali da Ricordare]
+\texttt{az deployment group what-if -g rg-app --template-file main.bicep}\\
+\texttt{az storage blob generate-sas --account-name st01 -c docs -n f.pdf --permissions r --auth-mode login --as-user}\\
+\texttt{az network watcher test-ip-flow --direction Outbound --protocol TCP --vm vm1 -g rg-app --local 10.0.1.4:50000 --remote 10.0.2.4:1433}\\
+\texttt{az backup vault backup-properties set -n rsv01 -g rg-bk --backup-storage-redundancy GeoRedundant --cross-region-restore-flag true}
+\end{examtip}
+
+\end{document}

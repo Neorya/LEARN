@@ -1,0 +1,81 @@
+\documentclass[aspectratio=169,11pt]{beamer}
+\usetheme{Madrid}
+\usepackage[utf8]{inputenc}\usepackage[T1]{fontenc}\usepackage[italian]{babel}
+\usepackage{lmodern}\usepackage{booktabs}\usepackage{xcolor}\usepackage{listings}
+
+\definecolor{navy}{HTML}{0F172A}\definecolor{academicblue}{HTML}{1D4ED8}
+\definecolor{tealaccent}{HTML}{0F766E}\definecolor{warmorange}{HTML}{C2410C}\definecolor{softbg}{HTML}{F1F5F9}
+\setbeamercolor{palette primary}{bg=navy,fg=white}\setbeamercolor{palette secondary}{bg=academicblue,fg=white}
+\setbeamercolor{palette tertiary}{bg=tealaccent,fg=white}\setbeamercolor{structure}{fg=academicblue}
+\setbeamercolor{frametitle}{bg=navy,fg=white}\setbeamercolor{title}{bg=navy,fg=white}
+\setbeamercolor{block title}{bg=academicblue,fg=white}\setbeamercolor{block body}{bg=softbg,fg=black}
+\setbeamercolor{block title example}{bg=tealaccent,fg=white}\setbeamercolor{block title alerted}{bg=warmorange,fg=white}
+\setbeamertemplate{navigation symbols}{}
+\lstset{basicstyle=\ttfamily\footnotesize, backgroundcolor=\color{softbg}, frame=single, rulecolor=\color{navy!25}, breaklines=true}
+
+\title[Linux SysAdmin --- Lez. 04]{Lezione 04: Networking Kernel, \texttt{nftables}, WireGuard \& SSH}
+\subtitle{Corso Universitario di Sistemi Operativi \& Amministrazione Linux / SRE}
+\author[Accademia LEARN]{Cattedra di Sistemi Operativi \& Ingegneria delle Infrastrutture}
+\institute[LEARN]{Allineata a \texttt{06\_LINUX\_SYSADMIN (Mod. 03)} $\bullet$ \texttt{CCNA} $\bullet$ \emph{Dordal}}
+\date{Anno Accademico 2026/2027}
+
+\begin{document}
+\begin{frame}\titlepage\end{frame}
+
+\begin{frame}{1. Packet Flow Kernel \& Drop Silenziosi (\texttt{nf\_conntrack})}
+    \begin{block}{Pipeline del Pacchetto}
+        NIC RX Ring (\texttt{ethtool -g}) $\to$ SoftIRQ/NAPI (\texttt{/proc/net/softnet\_stat}) $\to$ XDP/TC $\to$ \textbf{Netfilter \texttt{PREROUTING} (Conntrack)} $\to$ Routing $\to$ \texttt{INPUT}/\texttt{FORWARD} $\to$ Socket.
+    \end{block}
+    \begin{alertblock}{Trappola \#1: \texttt{nf\_conntrack: table full, dropping packet}}
+        Controlla \texttt{sysctl net.netfilter.nf\_conntrack\_count net.netfilter.nf\_conntrack\_max}. Su firewall/NAT/K8s alza il tetto a \texttt{262144+}.
+    \end{alertblock}
+\end{frame}
+
+\begin{frame}{2. Stati TCP (\texttt{ss -tan}) \& Bug MTU / PMTUD Blackhole}
+    \begin{itemize}
+        \item \textbf{\texttt{SYN-RECV} alto:} SYN flood o backlog \texttt{somaxconn} pieno $\to$ \texttt{tcp\_syncookies=1}.
+        \item \textbf{\texttt{CLOSE-WAIT} alto:} \textbf{bug applicativo locale} (socket mai chiuso con \texttt{close()}).
+        \item \textbf{\texttt{TIME-WAIT} $>20$k:} usa HTTP Keep-Alive verso upstream + \texttt{tcp\_tw\_reuse=1}.
+        \item \textbf{MTU Blackhole (VPN/GRE):} SSH fa login ma si blocca su output grandi $\to$ testa con \texttt{ping -M do -s 1472 <IP>}.
+    \end{itemize}
+\end{frame}
+
+\begin{frame}[fragile]{3. VLAN, Bridge, Bonding, Policy Routing \& \texttt{ip netns}}
+    \begin{lstlisting}[language=bash]
+# Config persistente sicura da remoto (rollback 120s su Ubuntu):
+sudo netplan try
+
+# Policy-Based Routing (evita routing asimmetrico con 2 NIC / 2 gateway):
+sudo ip route add default via 10.20.0.1 dev eth1 table 100
+sudo ip rule add from 10.20.0.5/32 table 100 priority 100
+
+# Network Namespace + veth pair (motore rete container):
+sudo ip netns add lab-ns && sudo ip link add veth-h type veth peer name veth-n
+sudo ip link set veth-n netns lab-ns
+    \end{lstlisting}
+\end{frame}
+
+\begin{frame}[fragile]{4. \texttt{tcpdump} BPF, \texttt{nftables} \& WireGuard}
+    \begin{lstlisting}[language=bash]
+# Solo SYN/FIN/RST TCP (identifica subito firewall drop vs connection refused):
+sudo tcpdump -i any -nn 'tcp[tcpflags] & (tcp-syn|tcp-fin|tcp-rst) != 0 and port 443'
+# Validazione nftables senza applicare (-c):
+sudo nft -c -f /etc/nftables.conf && sudo nft list ruleset
+# VPN WireGuard (kernel-space, ChaCha20/Curve25519, invisibile a port-scan!):
+sudo wg show
+    \end{lstlisting}
+\end{frame}
+
+\begin{frame}{5. SSH Hardening, SSH CA \& i 4 Tunnel (\texttt{-L}, \texttt{-R}, \texttt{-D}, \texttt{-J})}
+    \begin{itemize}
+        \item \textbf{Hardening:} chiavi \texttt{Ed25519}, \texttt{PermitRootLogin no}, \texttt{PasswordAuthentication no}; testa sempre con \texttt{sudo sshd -t} prima di \texttt{reload}!
+        \item \textbf{\texttt{-L 127.0.0.1:5433:db:5432}:} Local Forward verso DB privato dietro bastion.
+        \item \textbf{\texttt{-R 9000:127.0.0.1:8000}:} Remote Forward (espone app locale su server remoto).
+        \item \textbf{\texttt{-D 127.0.0.1:1080}:} Proxy SOCKS5 dinamico.
+        \item \textbf{\texttt{-J bastion target}:} ProxyJump senza mai copiare la chiave privata sul bastion!
+    \end{itemize}
+    \begin{exampleblock}{Letture in \texttt{BOOKS\_FREE\_PDF/}}
+        P. Dordal, \emph{An Introduction to Computer Networks} $\bullet$ \emph{Beej's Guide to Network Programming}.
+    \end{exampleblock}
+\end{frame}
+\end{document}

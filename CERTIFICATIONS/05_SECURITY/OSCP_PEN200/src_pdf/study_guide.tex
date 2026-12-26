@@ -1,0 +1,203 @@
+\documentclass[11pt,a4paper]{article}
+
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage[italian]{babel}
+\usepackage[margin=2.2cm]{geometry}
+\usepackage{booktabs}
+\usepackage{tabularx}
+\usepackage{xcolor}
+\usepackage{enumitem}
+\usepackage{fancyhdr}
+\usepackage{hyperref}
+
+\definecolor{primary}{HTML}{1B365D}
+\definecolor{accent}{HTML}{2E6B9E}
+\definecolor{lightgray}{HTML}{F4F6F9}
+
+\hypersetup{
+    colorlinks=true,
+    linkcolor=primary,
+    urlcolor=accent,
+    pdftitle={OSCP (PEN-200) Study Guide},
+    pdfauthor={LEARN\_VIRTUALIZATION}
+}
+
+\pagestyle{fancy}
+\fancyhf{}
+\fancyhead[L]{\small\textcolor{primary}{\textbf{OSCP -- OffSec Certified Professional (PEN-200)}}}
+\fancyhead[R]{\small\textcolor{accent}{Study Guide}}
+\fancyfoot[C]{\small\thepage}
+\renewcommand{\headrulewidth}{0.4pt}
+
+\setlength{\parindent}{0pt}
+\setlength{\parskip}{6pt}
+
+\begin{document}
+
+% --- Title Page ---
+\begin{titlepage}
+    \centering
+    \vspace*{2.5cm}
+    {\Large\textcolor{accent}{\textbf{CERTIFICATION STUDY GUIDE}}\par}
+    \vspace{0.8cm}
+    {\Huge\textcolor{primary}{\textbf{OSCP --- OffSec Certified Professional}}\par}
+    \vspace{0.4cm}
+    {\LARGE\textbf{PEN-200 Blueprint \& Architectural Reference}\par}
+    \vspace{1.5cm}
+    \rule{0.75\textwidth}{1pt}
+    \vspace{1.2cm}
+
+    \begin{tabular}{ll}
+        \textbf{Codice Esame:} & PEN-200 (OSCP / OSCP+) \\
+        \textbf{Ente:} & OffSec (Offensive Security) \\
+        \textbf{Formato:} & 23h 45m esame pratico + 24h stesura report \\
+        \textbf{Struttura:} & Active Directory (40 pt) + 3 Standalone (60 pt) \\
+        \textbf{Passing Score:} & 70 / 100 punti \\
+    \end{tabular}
+
+    \vfill
+    {\small Documentazione tecnica in italiano con terminologia ufficiale d'esame.\par}
+    {\small Percorso: \texttt{CERTIFICATIONS/05\_SECURITY/OSCP\_PEN200}\par}
+\end{titlepage}
+
+\tableofcontents
+\newpage
+
+\section{Panoramica dell'Esame PEN-200}
+La certificazione \textbf{OSCP (PEN-200)} valuta la capacità di applicare una metodologia rigorosa di analisi della sicurezza in un ambiente di rete realistico composto da un dominio Active Directory e tre sistemi standalone. Il punteggio minimo per il superamento è \textbf{70/100}, supportato da un report tecnico completo, chiaro e riproducibile consegnato entro 24 ore dal termine della sessione pratica.
+
+\begin{table}[h!]
+\centering
+\renewcommand{\arraystretch}{1.25}
+\begin{tabularx}{\textwidth}{c l X c}
+\toprule
+\textbf{\#} & \textbf{Modulo} & \textbf{Focus Principale} & \textbf{Peso} \\
+\midrule
+01 & Metodologia \& Enumeration & Inventario porte TCP/UDP, SMB, RPC, WinRM, SNMP & 15\% \\
+02 & Web Application Security & SQLi, LFI/RFI, SSTI, Deserialization, Command Injection & 20\% \\
+03 & Memory Safety \& Code Review & Layout memoria, NX/ASLR/Canary, porting Python/C & 10\% \\
+04 & Linux Privilege Hardening & SUID, capabilities, cron, PATH, container isolation & 15\% \\
+05 & Windows Privilege Hardening & Access Token, servizi, unquoted paths, registry ACL & 15\% \\
+06 & Active Directory \& Reti & Kerberos, SPN, AS-REP, AD Tiering, segmentazione & 25\% \\
+\bottomrule
+\end{tabularx}
+\caption{Domini del corso OSCP (PEN-200) e pesi indicativi.}
+\end{table}
+
+\section{Dominio 01: Metodologia \& Enumeration Sistematica}
+Una valutazione strutturata separa nettamente la fase di inventario dalla fase di verifica. Saltare la mappatura completa delle porte o dei virtual host è una delle cause più frequenti di stallo durante l'esame.
+
+\begin{table}[h!]
+\centering
+\renewcommand{\arraystretch}{1.2}
+\begin{tabularx}{\textwidth}{l l X X}
+\toprule
+\textbf{Protocollo} & \textbf{Porte} & \textbf{Rischio Tipico} & \textbf{Mitigazione} \\
+\midrule
+HTTP/HTTPS & 80, 443, 8080 & Directory listing, vhost esposti, banner dettagliati & TLS moderno, header di sicurezza, WAF \\
+SMB & 445/TCP & Accesso guest, signing disabilitato & SMBv3 con signing e ACL restrittive \\
+RPC & 135/TCP & Interfacce amministrative esposte & Filtraggio firewall e VLAN dedicate \\
+WinRM & 5985, 5986 & Trasporto HTTP in chiaro su 5985 & Solo HTTPS (5986) e IP allowlist \\
+SNMP & 161/UDP & Community string predefinite (v1/v2c) & Migrazione a SNMPv3 (\texttt{authPriv}) \\
+\bottomrule
+\end{tabularx}
+\caption{Riepilogo protocolli di rete e contromisure.}
+\end{table}
+
+\section{Dominio 02: Web Application Security}
+Le vulnerabilità applicative derivano principalmente dalla mancata separazione tra dati non fidati e istruzioni interpretate dal backend.
+
+\begin{table}[h!]
+\centering
+\renewcommand{\arraystretch}{1.2}
+\begin{tabularx}{\textwidth}{l X X}
+\toprule
+\textbf{Classe} & \textbf{Causa Radice} & \textbf{Contromisura Strutturale} \\
+\midrule
+SQL Injection & Concatenazione di input in query SQL & Prepared statements / query parametrizzate \\
+LFI / RFI & Inclusione dinamica di percorsi controllati & Allowlist statica, disabilitare inclusioni remote \\
+SSTI & Input utente inserito nel codice del template & Separare dati di contesto dal template \\
+Deserialization & Deserializzazione nativa di flussi non fidati & Formati data-only (JSON) con schema e firma \\
+Command Injection & Passaggio di parametri a shell di sistema & API senza shell (\texttt{execve}) e allowlist \\
+\bottomrule
+\end{tabularx}
+\caption{Principali classi di vulnerabilità web e mitigazioni.}
+\end{table}
+
+\section{Dominio 03: Memory Safety \& Code Review}
+La comprensione del layout di memoria (Text, Data/BSS, Heap, Stack) e delle protezioni moderne permette di analizzare difetti binari e revisionare codice legacy in C o Python.
+
+\begin{itemize}[leftmargin=1.5em]
+    \item \textbf{DEP / NX}: impedisce l'esecuzione di istruzioni da pagine dati (stack e heap).
+    \item \textbf{ASLR \& PIE}: randomizzano gli indirizzi base di librerie, stack, heap ed eseguibile.
+    \item \textbf{Stack Canaries \& RELRO}: proteggono l'indirizzo di ritorno e la Global Offset Table.
+    \item \textbf{Porting Python 2 $\rightarrow$ 3}: gestione esplicita della separazione tra \texttt{str} e \texttt{bytes} sui socket.
+\end{itemize}
+
+\section{Dominio 04: Linux Privilege Model \& Hardening}
+La separazione dei privilegi su Linux si basa su UID/GID, permessi filesystem, POSIX capabilities, namespace e profili MAC (AppArmor/SELinux).
+
+\begin{table}[h!]
+\centering
+\renewcommand{\arraystretch}{1.2}
+\begin{tabularx}{\textwidth}{l X X}
+\toprule
+\textbf{Area} & \textbf{Errore Comune} & \textbf{Hardening} \\
+\midrule
+SUID / SGID & Bit SUID su interpreti o tool generici & Rimuovere SUID superflui, usare \texttt{nosuid} \\
+Capabilities & \texttt{cap\_setuid} o \texttt{cap\_dac\_override} su binari & Limitare alle sole capability minime (\texttt{getcap}) \\
+Cron / Timer & Script root scrivibili o \texttt{PATH} relativo & Percorsi assoluti, permessi \texttt{700}, owner \texttt{root} \\
+Container & Utenti ordinari nei gruppi \texttt{docker}/\texttt{lxd} & Container rootless e separazione gruppi \\
+\bottomrule
+\end{tabularx}
+\caption{Audit e hardening dei privilegi Linux.}
+\end{table}
+
+\section{Dominio 05: Windows Privilege Model \& Hardening}
+Su Windows il controllo accessi combina Access Token (SID, Integrity Level, Privilegi) e DACL sugli oggetti di sistema.
+
+\begin{itemize}[leftmargin=1.5em]
+    \item \textbf{Token Privileges}: monitorare account di servizio dotati di \texttt{SeImpersonatePrivilege} e privilegiare Virtual Accounts o gMSA.
+    \item \textbf{Servizi e Unquoted Paths}: racchiudere sempre \texttt{ImagePath} tra virgolette e verificare le ACL sia sul servizio (\texttt{sc sdshow}) sia sulle directory (\texttt{icacls}).
+    \item \textbf{Registry}: mantenere disabilitata la policy \texttt{AlwaysInstallElevated} su \texttt{HKLM} e \texttt{HKCU}.
+\end{itemize}
+
+\section{Dominio 06: Active Directory \& Network Segmentation}
+Active Directory richiede una visione olistica che integri autenticazione Kerberos, grafi di delega e topologia di rete.
+
+\begin{table}[h!]
+\centering
+\renewcommand{\arraystretch}{1.2}
+\begin{tabularx}{\textwidth}{l X X}
+\toprule
+\textbf{Area AD / Rete} & \textbf{Rischio Principale} & \textbf{Controllo Difensivo} \\
+\midrule
+Grafi ACL / Deleghe & Percorsi indiretti verso gruppi Tier-0 & Modello AD Tiering e audit periodico ACL \\
+SPN / Kerberoasting & Password deboli su account di servizio & gMSA, password $>25$ caratteri, AES-256 \\
+AS-REP Pre-Auth & Pre-autenticazione Kerberos disabilitata & Mantenere pre-auth attiva su tutti gli account \\
+Credenziali Locali & Riutilizzo hash NTLM / ticket in memoria & Windows LAPS, Credential Guard, Protected Users \\
+Tunneling / Pivoting & Host dual-homed senza filtri interni & Micro-segmentazione, firewall host, bastion \\
+\bottomrule
+\end{tabularx}
+\caption{Architettura difensiva Active Directory e segmentazione.}
+\end{table}
+
+\section{Cheat Sheet Comandi di Audit Difensivo}
+\begin{itemize}[leftmargin=1.5em]
+    \item \textbf{Rete Linux}: \texttt{ss -tulpn}, \texttt{ip a}, \texttt{ip route}, \texttt{openssl s\_client -connect host:443 -brief}
+    \item \textbf{Audit Linux}: \texttt{id}, \texttt{sudo -l}, \texttt{find / -perm -4000 -type f 2>/dev/null}, \texttt{getcap -r / 2>/dev/null}
+    \item \textbf{Compilazione sicura C}: \texttt{gcc -O2 -fstack-protector-strong -fPIE -pie -Wl,-z,relro,-z,now}
+    \item \textbf{Audit Windows}: \texttt{whoami /all}, \texttt{icacls <path>}, \texttt{Get-CimInstance Win32\_Service}
+\end{itemize}
+
+\section{Checklist Pre-Esame}
+\begin{enumerate}[leftmargin=1.5em]
+    \item Preparare template di note e struttura cartelle per AD set e 3 macchine standalone.
+    \item Verificare stabilità VPN, snapshot VM di lavoro e strumenti di acquisizione screenshot.
+    \item Pianificare pause regolari durante le 24 ore per mantenere lucidità metodologica.
+    \item Documentare ogni evidenza (IP, hostname, output essenziali, remediation) in tempo reale.
+    \item Riservare almeno 2--3 ore finali alla revisione qualitativa del report PDF prima dell'invio.
+\end{enumerate}
+
+\end{document}
